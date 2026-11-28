@@ -1,0 +1,10 @@
+<span class="@(Zero ? "is-zero" : null)">
+    <i class="ms-swatch @Role.ToCssClass()" aria-hidden="true"></i>
+    <b>@ChildContent</b>
+</span>
+
+@code {
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+    [Parameter] public bool Zero { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

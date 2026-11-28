@@ -121,7 +121,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                         {
                             _channels.Remove(channel.Id);
                             retired.Add(channel);
-                            RecordActivation(entry, $"DataChannel:channel:{channel.Id}", "Retired because its role was quarantined.", ActivationMode.Disabled);
+                            RecordActivation(entry, $"DataChannel:channel:{channel.Id}", "Retired because its role was quarantined.", ResourceActivationReasonCode.DataChannelRetired, ActivationMode.Disabled);
                         }
                         entry.Materialized = false;
                         entry.Channels = [];
@@ -282,7 +282,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
                 foreach (var channel in channels)
                 {
                     _channels.Add(channel.Id, channel);
-                    RecordActivation(entry, $"DataChannel:channel:{channel.Id}", "Materialized by its selected setup; readiness is reported by the channel.");
+                    RecordActivation(entry, $"DataChannel:channel:{channel.Id}", "Materialized by its selected setup; readiness is reported by the channel.", ResourceActivationReasonCode.DataChannelMaterialized);
                 }
             }
         }
@@ -378,18 +378,30 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             entry.Error = error;
             RecordActivation(entry, $"DataChannel:setup:{entry.Registration.ImplementationType.FullName}",
                 $"Setup lifecycle: {state}. Inspect DataChannel for channel readiness and operation errors.",
+                state switch
+                {
+                    DataChannelSetupState.Held => ResourceActivationReasonCode.DataChannelHeld,
+                    DataChannelSetupState.Disabled => ResourceActivationReasonCode.DataChannelDisabled,
+                    DataChannelSetupState.Stopped => ResourceActivationReasonCode.DataChannelStopped,
+                    DataChannelSetupState.Starting => ResourceActivationReasonCode.DataChannelStarting,
+                    DataChannelSetupState.Running => ResourceActivationReasonCode.DataChannelRunning,
+                    DataChannelSetupState.Stopping => ResourceActivationReasonCode.DataChannelStopping,
+                    _ => ResourceActivationReasonCode.DataChannelFailed
+                },
                 state == DataChannelSetupState.Disabled ? ActivationMode.Disabled : entry.Registration.Mode);
         }
     }
 
-    private void RecordActivation(SetupEntry entry, string key, string reason, ActivationMode? mode = null) => _application.RecordActivation(new ResourceActivation
+    private void RecordActivation(SetupEntry entry, string key, string reason, ResourceActivationReasonCode code, ActivationMode? mode = null) => _application.RecordActivation(new ResourceActivation
     {
         Key = key,
         ImplementationType = entry.Registration.ImplementationType,
         RegistrationOwner = entry.Registration.RegistrationOwner,
         Kind = TypeActivationKind.DataChannel,
         Mode = mode ?? entry.Registration.Mode,
-        Reason = reason
+        ModuleType = typeof(ModuleDataChannel),
+        Reason = reason,
+        ReasonCode = code
     });
 
     /// <inheritdoc />

@@ -1,0 +1,4 @@
+.ms-glossary { display: grid; gap: 12px; margin: 0; }
+.ms-glossary > div { display: grid; gap: 2px; }
+.ms-glossary dt { font-size: 13px; font-weight: 650; }
+.ms-glossary dd { margin: 0; color: var(--mud-palette-text-secondary); font-size: 13px; }

@@ -1,25 +1,22 @@
-@using Microsoft.Extensions.Localization
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-<div class="load-state" role="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Failed ? "alert" : "status")">
-    @if (Session.LoadState == ModuleSystemWorkbenchLoadState.Failed)
-    {
-        <MoIcon Icon="@MoIcons.Error" Style="color:var(--mud-palette-error)" Size="2.25rem" />
-        <MudText Typo="Typo.h6">@L["Load:FailedTitle"]</MudText>
-        <MudText Typo="Typo.body2">@L["Load:FailedDescription"]</MudText>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@RetryRequested">
-            @L["Actions:Retry"]
-        </MudButton>
-    }
-    else
-    {
+@if (Session.LoadState == ModuleSystemWorkbenchLoadState.Failed)
+{
+    <MoContentState role="alert">
+        <MoIcon Icon="@MoIcons.Error" Size="32px" />
+        <strong>@L["Load:FailedTitle"]</strong>
+        <p>@L["Load:FailedDescription"]</p>
+        <MudButton Color="Color.Primary" OnClick="RetryRequested">@L["Actions:Retry"]</MudButton>
+    </MoContentState>
+}
+else
+{
+    <MoContentState Loading="true">
         <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-        <MudText Typo="Typo.body1">@L["Load:Loading"]</MudText>
-    }
-</div>
+        <strong>@L["Load:Loading"]</strong>
+        <p>@L["Workbench:LoadingBody"]</p>
+    </MoContentState>
+}
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;

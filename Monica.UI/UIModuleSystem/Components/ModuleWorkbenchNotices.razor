@@ -1,0 +1,51 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+
+@if (Session.RefreshError is not null && Session.Snapshot is { } retained)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Workbench:Stale:Title"]">
+        <p>@L["Workbench:Stale:Body", UiTime.Format(retained.CapturedAtUtc)]</p>
+        <MudButton OnClick="RefreshRequested" Variant="Variant.Text" Size="Size.Small">@L["Actions:Retry"]</MudButton>
+    </MoSemanticCallout>
+}
+@if (Session.Comparison is { } comparison)
+{
+    <div class="ms-baseline-bar @MoVisualRole.Info.ToCssClass()">
+        <MoIcon Icon="@MoIcons.ArrowLeftRight" Size="18px" />
+        <div class="ms-baseline-copy">
+            <b>@L["Workbench:Baseline:Active", comparison.Baseline.ApplicationVersion ?? comparison.Baseline.ApplicationName ?? L["Common:Unknown"].Value, comparison.Baseline.Revision]</b>
+            <span>@L["Comparison:Active", Signed(comparison.TotalDurationDeltaMs), comparison.AddedModules.Count, comparison.RemovedModules.Count]</span>
+        </div>
+        <div class="ms-baseline-actions">
+            @if (Route.Section != ModuleSystemWorkbenchSection.Performance)
+            {
+                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance)">@L["Workbench:Baseline:ViewDiff"]</a>
+            }
+            <button class="ms-action" type="button" @onclick="Session.RemoveBaseline">@L["Actions:RemoveBaseline"]</button>
+        </div>
+    </div>
+}
+@if (Session.BaselineError != ModuleDiagnosticsBaselineError.None)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L[$"Comparison:Errors:{Session.BaselineError}"]">
+        @L["Workbench:Baseline:ImportHelp"]
+    </MoSemanticCallout>
+}
+@if (Route.Section == ModuleSystemWorkbenchSection.Overview && Session.Snapshot?.Host.DebugMode == true)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Workbench:Debug:Title"]">
+        <p>@L["Workbench:Debug:Body"]</p>
+    </MoSemanticCallout>
+}
+@if (Session.Snapshot?.Host.OptionDiagnosticsExposure == ModuleOptionDiagnosticsExposureMode.RevealSensitive)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["ModuleDrawer:Options:RevealPolicyTitle"]">
+        <p>@L["ModuleDrawer:Options:RevealPolicy"]</p>
+    </MoSemanticCallout>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter] public EventCallback RefreshRequested { get; set; }
+}

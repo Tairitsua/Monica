@@ -59,6 +59,8 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     /// <summary>Gets the latest internally consistent snapshot.</summary>
     public ModuleDiagnosticsSnapshot? Snapshot { get; private set; }
 
+    internal ModuleWorkbenchEvidence Evidence { get; private set; } = default!;
+
     /// <summary>Gets the main snapshot request state.</summary>
     public ModuleSystemWorkbenchLoadState LoadState { get; private set; } =
         ModuleSystemWorkbenchLoadState.InitialLoading;
@@ -712,9 +714,21 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
     /// <summary>Removes the client-owned baseline without changing the live snapshot.</summary>
     public void RemoveBaseline()
     {
+        Interlocked.Increment(ref _baselineRequestVersion);
         Comparison = null;
         BaselineError = ModuleDiagnosticsBaselineError.None;
         NotifyChanged();
+    }
+
+    internal async Task<bool> UseCurrentBaselineAsync()
+    {
+        var version = Interlocked.Increment(ref _baselineRequestVersion);
+        var result = await CreateExportAsync();
+        if (_disposed || version != Volatile.Read(ref _baselineRequestVersion)) return true;
+        if (result.IsFailure() || result.Data is not { } baseline) return false;
+
+        CompleteBaselineRequest(version, baseline, ModuleDiagnosticsBaselineError.None);
+        return true;
     }
 
     /// <summary>Updates all module catalog filters atomically and returns to page one.</summary>
@@ -844,6 +858,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
             return true;
         }
 
+        if (!ReferenceEquals(Snapshot, snapshot)) Evidence = new(snapshot);
         Snapshot = snapshot;
         LoadState = ModuleSystemWorkbenchLoadState.Ready;
         LoadError = null;

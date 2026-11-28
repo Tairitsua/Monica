@@ -84,7 +84,14 @@ public sealed class ModuleSeeder : MonicaModule<ModuleSeederOption>
                         Key = $"seeder:{descriptor.SeederTypeName}",
                         ImplementationType = descriptor.SeederType,
                         Kind = TypeActivationKind.Seeder,
+                        ModuleType = typeof(ModuleSeeder),
                         Mode = dependencyHold is null ? descriptor.Activation : ActivationMode.Manual,
+                        ReasonCode = dependencyHold is not null ? ResourceActivationReasonCode.SeederDependencyHeld : descriptor.Activation switch
+                        {
+                            ActivationMode.Disabled => ResourceActivationReasonCode.OwnerIneligible,
+                            ActivationMode.Manual => ResourceActivationReasonCode.ManualSeeder,
+                            _ => ResourceActivationReasonCode.AutomaticAdmitted
+                        },
                         Reason = dependencyHold ?? (descriptor.Activation switch
                         {
                             ActivationMode.Disabled => "The seeder is unavailable in this application's placement.",

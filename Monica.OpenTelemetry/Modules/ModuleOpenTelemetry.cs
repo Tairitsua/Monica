@@ -75,6 +75,8 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
                 Key = "OpenTelemetry:otlp-export",
                 Kind = TypeActivationKind.HostedService,
                 Mode = ActivationMode.Manual,
+                ModuleType = typeof(ModuleOpenTelemetry),
+                ReasonCode = ResourceActivationReasonCode.TelemetryLocalOnly,
                 Reason = "External telemetry export is held; in-process observations and local console output remain available."
             });
         }

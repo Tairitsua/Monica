@@ -1,316 +1,272 @@
-@using Microsoft.Extensions.Localization
-@using System.Globalization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-<section class="modules-layout" aria-labelledby="module-catalog-title">
-    <header class="module-catalog-heading">
-        <div class="module-catalog-total" aria-label="@L["Overview:Kpis:Declared", Session.Snapshot?.Modules.Length ?? 0]">
-            <span>@(Session.Snapshot?.Modules.Length ?? 0)</span>
-            <small>@L["Modules:Columns:Module"]</small>
-        </div>
-        <div class="module-catalog-heading__copy">
-            <span class="module-catalog-eyebrow">@L["Modules:Eyebrow"]</span>
-            <h2 id="module-catalog-title">@L["Modules:Title"]</h2>
-        </div>
-    </header>
-
-    <div class="module-catalog-context">
-        <MoFactGrid Facts="@SummaryFacts" />
-        <p class="module-summary-hint">@L["Modules:Summary:ScopeHint"]</p>
-    </div>
-
-    <div class="module-filter-panel">
-        <div class="module-filters">
-            <div class="module-filter-field module-filter-field--search">
-                <MudTextField T="string"
-                              Label="@L["Modules:Filters:Search"]"
-                              Placeholder="@L["Modules:Filters:SearchPlaceholder"]"
-                              Value="@Session.ModuleSearch"
-                              ValueChanged="@SetSearch"
-                              Immediate="true"
-                              Clearable="true"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@MoIcons.Search"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense" ClearIcon="@MoIcons.Close" />
-            </div>
-            <div class="module-filter-field">
-                <MudSelect T="ModuleCatalogStateFilter"
-                           Label="@L["Modules:Filters:State"]"
-                           Value="@Session.ModuleStateFilter"
-                           ValueChanged="@SetStateFilter"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                    @foreach (var state in Enum.GetValues<ModuleCatalogStateFilter>())
-                    {
-                        <MudSelectItem T="ModuleCatalogStateFilter" Value="@state">@L[$"Enums:CatalogState:{state}"]</MudSelectItem>
-                    }
-                </MudSelect>
-            </div>
-            <div class="module-filter-field">
-                <MudSelect T="ModuleCatalogCapabilityFilter"
-                           Label="@L["Modules:Filters:Capability"]"
-                           Value="@Session.ModuleCapabilityFilter"
-                           ValueChanged="@SetCapabilityFilter"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                    @foreach (var capability in Enum.GetValues<ModuleCatalogCapabilityFilter>())
-                    {
-                        <MudSelectItem T="ModuleCatalogCapabilityFilter" Value="@capability">@L[$"Enums:CatalogCapability:{capability}"]</MudSelectItem>
-                    }
-                </MudSelect>
-            </div>
-            <div class="module-filter-field">
-                <MudSelect T="string"
-                           Label="@L["Modules:Filters:Assembly"]"
-                           Value="@Session.ModuleAssemblyFilter"
-                           ValueChanged="@SetAssemblyFilter"
-                           Clearable="true"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" ClearIcon="@MoIcons.Close">
-                    @foreach (var assembly in Session.ModuleAssemblies)
-                    {
-                        <MudSelectItem T="string" Value="@assembly">@assembly</MudSelectItem>
-                    }
-                </MudSelect>
-            </div>
-        </div>
-        <div class="module-filter-options">
-            <div class="module-filter-field module-filter-field--cost">
-                <MudNumericField T="double"
-                                 Label="@L["Modules:Filters:MinimumCost"]"
-                                 Value="@Session.MinimumModuleCostMs"
-                                 ValueChanged="@SetMinimumCost"
-                                 Min="0"
-                                 Variant="Variant.Outlined"
-                                 Margin="Margin.Dense" />
-            </div>
-            <div class="module-filter-dependencies">
-                <MudSwitch T="bool"
-                           Label="@L["Modules:Filters:HasDependencies"]"
-                           Value="@Session.OnlyModulesWithDependencies"
-                           ValueChanged="@SetDependencyFilter"
-                           Color="Color.Primary" />
-            </div>
-            @if (HasActiveFilters)
+@{
+    var snapshot = Session.Snapshot!;
+    var summary = snapshot.Summary;
+    var all = snapshot.Modules;
+    var active = Session.Evidence.Active;
+    var attention = snapshot.Findings.SelectMany(finding => finding.RelatedModules).ToHashSet();
+    var faults = all.Count(module => NeedsAttention(module, attention));
+    var cohorts = active.GroupBy(module => module.DependencyDepth).OrderBy(group => group.Key).ToArray();
+    var assemblies = all.Select(module => module.AssemblyName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+    var search = Route.Get("q") ?? string.Empty;
+    var state = Route.Choice("state", "all", States);
+    var capability = Route.Choice("cap", "all", Capabilities);
+    var depth = Route.Number("layer", -1, 0);
+    var assembly = Route.Get("asm") ?? string.Empty;
+    var sort = Route.Choice("sort", "cost", SortOptions);
+    var hasFilters = state != "all" || capability != "all" || depth >= 0 || search.Length > 0 || assembly.Length > 0;
+    var results = Sort(all.Where(module => MatchesState(module, state, attention)
+        && MatchesCapability(module, capability)
+        && (depth < 0 || module.IsActive && module.DependencyDepth == depth)
+        && (assembly.Length == 0 || module.AssemblyName == assembly)
+        && (module.FullTypeName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || module.AssemblyName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))), sort).ToArray();
+    var page = Math.Min(Route.Number("page", 1), Math.Max(1, (results.Length + PAGE_SIZE - 1) / PAGE_SIZE));
+    var offset = (page - 1) * PAGE_SIZE;
+    var pageRecords = results.Skip(offset).Take(PAGE_SIZE).ToArray();
+    var maximumCost = pageRecords.Select(Cost).DefaultIfEmpty().Max();
+}
+<section class="ms-sig">
+    <ModuleWorkbenchDecision Value="@summary.ActiveModuleCount.ToString("N0")" Label="@L["Workbench:Modules:ActiveLabel"]"
+                             Population="@L["Workbench:Modules:Population", summary.ModuleCount, assemblies.Length]">
+        <Reasons>
+            @foreach (var cap in MatrixCapabilities)
             {
-                <div class="module-filter-actions">
-                    <MudButton Variant="Variant.Text"
-                               Size="Size.Small"
-                               StartIcon="@MoIcons.FilterOff"
-                               OnClick="ResetFilters">
-                        @L["Actions:Reset"]
-                    </MudButton>
-                </div>
+                <ModuleWorkbenchReason Role="@CapabilityRole(cap)">@active.Count(module => MatchesCapability(module, cap)) @L[$"Workbench:Capabilities:{cap}"]</ModuleWorkbenchReason>
             }
-        </div>
-        <div class="module-cost-context">
-            <span class="module-catalog-result" aria-live="polite">@L["Modules:ResultCount", Session.FilteredModules.Count, Session.Snapshot?.Modules.Length ?? 0]</span>
-            <div class="mo-vl-legend" aria-label="@L["Modules:Cost:Legend"]">
-                <span><i class="mo-vl-swatch mo-vl-role--primary"></i>@L["Modules:Cost:Callbacks"]</span>
-                <span><i class="mo-vl-swatch mo-vl-role--info"></i>@L["Modules:Cost:StartupWork"]</span>
+            <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(summary.DisabledModuleCount == 0)">@L["Workbench:Modules:DisabledCount", summary.DisabledModuleCount]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Role="MoVisualRole.Error" Zero="@(faults == 0)">@L["Workbench:Modules:AttentionCount", faults]</ModuleWorkbenchReason>
+        </Reasons>
+        <Finding>
+            @if (faults > 0)
+            {
+                <MoValueMark Role="MoVisualRole.Error" Href="@Route.With(("state", "failed"), ("layer", null), ("page", null))">@L["Workbench:Modules:AttentionCount", faults]</MoValueMark>
+                @(" ")
+            }
+            @if (summary.DisabledModuleCount > 0)
+            {
+                <MoValueMark Role="MoVisualRole.Warning" Href="@Route.With(("state", "disabled"), ("layer", null), ("page", null))">@L["Workbench:Modules:DisabledCount", summary.DisabledModuleCount]</MoValueMark>
+                @(" ")
+            }
+            @if (active.OrderByDescending(Cost).FirstOrDefault() is { } mostExpensive)
+            {
+                <MoRichFinding Template="@L["Workbench:Overview:Largest"]" Values="@(new RenderFragment[]
+                {
+                    ValueMark(mostExpensive.TypeName, href: Route.Inspect(mostExpensive.ModuleKey.Id, "timing")),
+                    ValueMark(Fmt(Cost(mostExpensive)), MoVisualRole.Third)
+                })" />
+            }
+        </Finding>
+    </ModuleWorkbenchDecision>
+    <section class="ms-matrix">
+        <header class="ms-matrix-head">
+            <div><h2>@L["Workbench:Modules:Matrix"]</h2><p>@L["Workbench:Modules:MatrixHelp"]</p></div>
+            <div class="ms-matrix-readout mo-vl-mono" aria-live="polite">
+                @if (_preview is { } highlighted)
+                {
+                    <i class="ms-swatch @Role(highlighted)"></i><b>@highlighted.TypeName</b><span>D@(highlighted.DependencyDepth) · @Fmt(Cost(highlighted))</span>
+                }
+                else if (depth >= 0 || capability != "all")
+                {
+                    <button class="ms-action ms-ghost" type="button" @onclick='@(() => Route.Replace(("layer", null), ("cap", null), ("page", null)))'>@L["Workbench:Modules:ClearMatrix"]</button>
+                }
             </div>
-            <p>@L["Modules:Cost:ScaleHint"]</p>
-        </div>
-    </div>
-
-    <div class="module-table-wrapper" role="region" aria-label="@L["Aria:ModuleCatalog"]" tabindex="0">
-        <MudTable T="ModuleDiagnosticsModule"
-                  Items="@Session.PagedModules"
-                  Dense="true"
-                  Hover="true"
-                  Elevation="0"
-                  Breakpoint="Breakpoint.None"
-                  RowClassFunc="@ModuleRowClass">
-            <HeaderContent>
-                <MudTh>@L["Modules:Columns:Module"]</MudTh>
-                <MudTh>@L["Modules:Columns:Dependencies"]</MudTh>
-                <MudTh>@L["Modules:Columns:Cost"]</MudTh>
-                <MudTh>@L["Modules:Columns:Actions"]</MudTh>
-            </HeaderContent>
-            <RowTemplate Context="module">
-                <MudTd DataLabel="@L["Modules:Columns:Module"]">
-                    <div class="module-name-cell" @key="module.ModuleKey">
-                        <span class="module-glyph @(module.IsUiModule ? "module-glyph--ui" : module.IsWebModule ? "module-glyph--web" : null)" aria-hidden="true"><MoIcon Icon="@ModuleIcon(module)" Size="1.25rem" /></span>
-                        <div class="module-name-cell__identity">
-                            <button type="button" class="module-type-name" title="@module.FullTypeName" aria-label="@L["Aria:InspectModule", module.TypeName]" @onclick="@(() => ModuleSelected.InvokeAsync(module))">@module.TypeName</button>
-                            <div class="module-full-identity"><IdentifierValue Value="@module.FullTypeName" /></div>
-                            <div class="module-source-cell">
-                                <code title="@L["Modules:Columns:Assembly"]">@module.AssemblyName</code>
-                                <span>@L["Modules:Columns:Depth"] <b>@module.DependencyDepth</b></span>
-                                <span>@L["ModuleDrawer:Fields:Order"] <b>@(module.RegistrationOrder?.ToString() ?? L["Common:NotAvailable"].Value)</b></span>
+        </header>
+        @if (cohorts.Length == 0)
+        {
+            <MoContentState Compact="true">@L["Workbench:Modules:NoActive"]</MoContentState>
+        }
+        else
+        {
+            <div class="ms-mx-grid" role="group" aria-label="@L["Workbench:Modules:Matrix"]">
+                <div class="ms-mx-row is-head">
+                    <span></span>
+                    @foreach (var cap in MatrixCapabilities)
+                    {
+                        <button class="ms-mx-colhead @CapabilityRole(cap).ToCssClass() @(capability == cap ? "is-active" : null)" type="button"
+                                aria-pressed="@(capability == cap ? "true" : "false")" @onclick='@(() => SetFilter("cap", capability == cap ? null : cap))'>
+                            <i class="ms-swatch"></i>@L[$"Workbench:Capabilities:{cap}"]
+                        </button>
+                    }
+                </div>
+                @foreach (var group in cohorts)
+                {
+                    <div class="ms-mx-row">
+                        <button type="button" class="ms-mx-rowhead @(group.Key == depth ? "is-active" : null)"
+                                aria-pressed="@(group.Key == depth ? "true" : "false")" @onclick='@(() => SetFilter("layer", depth == group.Key ? null : group.Key))'>
+                            <span class="ms-layer-tag mo-vl-mono">D@(group.Key)</span><span>@L[group.Key == 0 ? "Workbench:Depth:None" : "Workbench:Depth:Chain", group.Key]</span>
+                            <span class="ms-count">@group.Count()</span>
+                        </button>
+                        @foreach (var cap in MatrixCapabilities)
+                        {
+                            var items = group.Where(module => MatchesCapability(module, cap)).OrderBy(module => module.TypeName, StringComparer.Ordinal).ToArray();
+                            <div class="ms-mx-cell">
+                                @if (items.Length == 0) { <span class="ms-mx-empty" aria-hidden="true">—</span> }
+                                @foreach (var module in items)
+                                {
+                                    var label = $"{module.TypeName} · D{module.DependencyDepth} · {Fmt(Cost(module))}";
+                                    <a class="ms-mx-sq @Role(module) @(Route.ModuleId == module.ModuleKey.Id ? "is-selected" : null)" href="@Route.Inspect(module.ModuleKey.Id)"
+                                       title="@label" aria-label="@label" @onmouseenter="() => _preview = module" @onmouseleave="() => _preview = null"
+                                       @onfocus="() => _preview = module" @onblur="() => _preview = null"></a>
+                                }
                             </div>
-                            <div class="module-identity-facts">
-                                <span class="module-state @(module.IsActive ? "module-state--active" : "module-state--disabled")"
-                                      title="@L["Modules:Columns:State"]">
-                                    @(module.IsActive ? L["Enums:ModuleState:Active"] : L["Enums:ModuleState:Disabled"])
-                                </span>
-                                <span class="module-capabilities">
-                                    @if (module.IsUiModule)
-                                    {
-                                        <span class="module-capability--ui">@L["Enums:CatalogCapability:Ui"]</span>
-                                    }
-                                    @if (module.IsWebModule)
-                                    {
-                                        <span class="module-capability--web">@L["Enums:CatalogCapability:Web"]</span>
-                                    }
-                                    @if (module.RequiresWebHost)
-                                    {
-                                        <span>@L["Enums:CatalogCapability:WebHostRequired"]</span>
-                                    }
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="@L["Modules:Columns:Dependencies"]">
-                    <dl class="module-relationships" aria-label="@L["Modules:DependencyCounts", module.DirectDependencyCount, module.DirectDependentCount]">
-                        <div><dt>@L["Dependencies:Legend:Requires"]</dt><dd>@module.DirectDependencyCount</dd></div>
-                        <div><dt>@L["Dependencies:Legend:RequiredBy"]</dt><dd>@module.DirectDependentCount</dd></div>
-                    </dl>
-                </MudTd>
-                <MudTd DataLabel="@L["Modules:Columns:Cost"]">
-                    <div class="module-record-cost">
-                        <strong class="module-record-total">@ModuleDiagnosticsDisplay.Duration(ModuleCost(module))</strong>
-                        @{
-                            string? workCaption = null;
-                            if (module.StartupWorkDurationMs > 0)
-                            {
-                                workCaption = L["Overview:Ledger:Cap:Work", ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs)];
-                            }
                         }
-                        <MoTwoRoleMeter PrimaryValue="@module.SerialCallbackDurationMs"
-                                        SecondaryValue="@module.StartupWorkDurationMs"
-                                        ScaleMaximum="@MaximumModuleCost"
-                                        PrimaryCaption="@L["Overview:Ledger:Cap:Callback", ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs)]"
-                                        SecondaryCaption="@workCaption"
-                                        AccessibleDescription="@L["Modules:Cost:MeterAria",
-                                            module.TypeName,
-                                            ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs),
-                                            ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs)]" />
                     </div>
-                </MudTd>
-                <MudTd DataLabel="@L["Modules:Columns:Actions"]">
-                    <div class="module-record-action">
-                        <MudIconButton Icon="@MoIcons.ChevronRight"
-                                       Color="Color.Default"
-                                       OnClick="@(() => ModuleSelected.InvokeAsync(module))"
-                                       aria-label="@L["Aria:InspectModule", module.TypeName]" />
-                    </div>
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent>
-                <MoContentState Compact="true"><p>@L["Modules:Empty"]</p></MoContentState>
-            </NoRecordsContent>
-        </MudTable>
-    </div>
-
-    <footer class="module-pagination">
-        <MudPagination Count="@Session.ModulePageCount"
-                       Selected="@Session.ModulePage"
-                       SelectedChanged="@SetPage"
-                       ShowFirstButton="true"
-                       ShowLastButton="true" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" />
-        <div class="module-page-size">
-            <MudSelect T="int"
-                       Label="@L["Common:RowsPerPage"]"
-                       Value="@Session.ModulePageSize"
-                       ValueChanged="@SetPageSize"
-                       Dense="true"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                <MudSelectItem T="int" Value="25">25</MudSelectItem>
-                <MudSelectItem T="int" Value="50">50</MudSelectItem>
-                <MudSelectItem T="int" Value="100">100</MudSelectItem>
-            </MudSelect>
-        </div>
-    </footer>
+                }
+            </div>
+        }
+    </section>
 </section>
+
+<ModuleWorkbenchSurface Title="@L["Workbench:Modules:Registry"]" Icon="@MoIcons.Grid"
+                        Description="@(results.Length == 0 ? L["Workbench:Modules:NoMatches"] : L["Workbench:Modules:Range", offset + 1, offset + pageRecords.Length, results.Length, all.Length])">
+    <Aside>
+        <div class="ms-legend-inline">
+            <span><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Performance:Columns:Callbacks"]</span>
+            <span><i class="ms-swatch @MoVisualRole.Info.ToCssClass()"></i>@L["Performance:Columns:StartupWork"]</span>
+        </div>
+    </Aside>
+    <ChildContent>
+        <div class="ms-toolbar">
+            <div class="ms-toolbar-row">
+                <ModuleWorkbenchSearch Label="@L["Workbench:Modules:Search"]" Value="@search" ValueChanged='@(value => SetFilter("q", value))' />
+                <MudSelect T="string" Value="@state" ValueChanged='@(value => SetFilter("state", value == "all" ? null : value))'
+                           aria-label="@L["Workbench:Modules:State"]" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Class="ms-select">
+                    @foreach (var choice in States)
+                    {
+                        <MudSelectItem T="string" Value="@choice">@L[$"Workbench:Modules:States:{choice}"]</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" Value="@assembly" ValueChanged='@(value => SetFilter("asm", value))'
+                           aria-label="@L["Workbench:Modules:Assemblies"]" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Class="ms-select">
+                    <MudSelectItem T="string" Value="@string.Empty">@L["Workbench:Modules:Assemblies"]</MudSelectItem>
+                    @foreach (var item in assemblies)
+                    {
+                        <MudSelectItem T="string" Value="@item">@item</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="string" Value="@sort" ValueChanged='@(value => SetFilter("sort", value == "cost" ? null : value))'
+                           aria-label="@L["Workbench:Modules:Sort"]" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Class="ms-select">
+                    @foreach (var choice in SortOptions)
+                    {
+                        <MudSelectItem T="string" Value="@choice">@L[$"Workbench:Modules:Sorts:{choice}"]</MudSelectItem>
+                    }
+                </MudSelect>
+                @if (hasFilters)
+                {
+                    <button type="button" class="ms-action ms-ghost" @onclick="ClearFilters"><MoIcon Icon="@MoIcons.FilterOff" Size="14px" /> @L["Workbench:Reset"]</button>
+                }
+            </div>
+            <div class="ms-filter-group" aria-label="@L["Workbench:Modules:Capability"]" role="group">
+                @foreach (var cap in Capabilities)
+                {
+                    <MoFilterChip Pill="true" ShowDot="@(cap != "all")" Role="@CapabilityRole(cap)" Count="@all.Count(module => MatchesCapability(module, cap))"
+                                  Label="@L[cap == "all" ? "Common:All" : $"Workbench:Capabilities:{cap}"]" Selected="@(capability == cap)"
+                                  SelectedChanged='@(enabled => SetFilter("cap", enabled && cap != "all" ? cap : null))' />
+                }
+            </div>
+        </div>
+        @if (results.Length == 0)
+        {
+            <MoContentState Compact="true">
+                <MoIcon Icon="@MoIcons.SearchOff" Size="20px" /><span>@L["Workbench:Modules:NoMatches"]</span>
+                @if (hasFilters) { <button type="button" class="ms-action" @onclick="ClearFilters">@L["Workbench:Reset"]</button> }
+            </MoContentState>
+        }
+        else
+        {
+            <div class="ms-table-wrap">
+                <table class="ms-table ms-mod-table">
+                    <thead><tr>
+                        <th>@L["Workbench:Module"]</th><th>@L["Workbench:Depth:Label"]</th><th>@L["Sections:Dependencies"]</th>
+                        <th>@L["Workbench:Modules:Cost"]</th><th>@L["Workbench:Modules:RowActions"]</th>
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var module in pageRecords)
+                        {
+                            var failed = NeedsAttention(module, attention);
+                            <tr @key="module.ModuleKey" class="@(Route.ModuleId == module.ModuleKey.Id ? "is-selected" : null) @(!module.IsActive ? "is-disabled-row" : null)">
+                                <td data-label="@L["Workbench:Module"]">
+                                    <div class="ms-mod-cell">
+                                        <div class="ms-mod-top"><a class="ms-row-link" href="@Route.Inspect(module.ModuleKey.Id)">@module.TypeName</a>
+                                            <ModuleWorkbenchCapabilityPills Module="module" />
+                                            @if (!module.IsActive) { <span class="ms-cap-pill @MoVisualRole.Neutral.ToCssClass()">@L["Enums:ModuleState:Disabled"]</span> }
+                                            @if (failed) { <span class="ms-cap-pill @(module.ErrorCount > 0 ? MoVisualRole.Error.ToCssClass() : MoVisualRole.Warning.ToCssClass())">@L["Workbench:Attention"]</span> }
+                                        </div>
+                                        <span class="ms-mod-sub mo-vl-mono">@module.AssemblyName</span>
+                                    </div>
+                                </td>
+                                <td data-label="@L["Workbench:Depth:Label"]"><span class="ms-layer-cell">
+                                    <span class="ms-layer-tag mo-vl-mono">@(!module.IsActive ? "—" : $"D{module.DependencyDepth}")</span>
+                                    <span class="ms-dim mo-vl-mono">@(module.RegistrationOrder is { } order ? $"#{order}" : "—")</span>
+                                </span></td>
+                                <td data-label="@L["Sections:Dependencies"]"><span class="ms-deg-pair mo-vl-mono" title="@L["Workbench:Topology:Degree", module.DirectDependencyCount, module.DirectDependentCount]">→ @module.DirectDependencyCount / <b>← @module.DirectDependentCount</b></span></td>
+                                <td data-label="@L["Workbench:Modules:Cost"]">
+                                    <div class="ms-cost-cell">
+                                        <span class="ms-cost-top mo-vl-mono"><b>@(Cost(module) > 0 ? Fmt(Cost(module)) : "—")</b>
+                                            @if (module.StartupWorkDurationMs > 0) { <span class="ms-cost-work">@L["Workbench:Performance:Work", Fmt(module.StartupWorkDurationMs)]</span> }
+                                        </span>
+                                        @if (Cost(module) > 0)
+                                        {
+                                            <MoTwoRoleMeter PrimaryValue="@module.SerialCallbackDurationMs" SecondaryValue="@module.StartupWorkDurationMs"
+                                                            ScaleMaximum="maximumCost" AccessibleDescription="@Fmt(Cost(module))" />
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="@L["Workbench:Modules:RowActions"]"><div class="ms-row-actions">
+                                    <a class="ms-action" href="@Route.Inspect(module.ModuleKey.Id, "options")"><MoIcon Icon="@MoIcons.Sliders" Size="14px" /> @L["ModuleDrawer:Tabs:Configuration"]</a>
+                                    @if (module.IsActive)
+                                    {
+                                        <a class="ms-action ms-ghost" href="@Route.To(ModuleSystemWorkbenchSection.Dependencies, ("scope", "neighborhood"), ("focus", module.ModuleKey.Id))"
+                                           title="@L["ModuleDrawer:Dependencies:OpenExplorer"]" aria-label="@L["ModuleDrawer:Dependencies:OpenExplorer"]"><MoIcon Icon="@MoIcons.Workflow" Size="15px" /></a>
+                                    }
+                                </div></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <MoCompactPager Page="page" PageSize="PAGE_SIZE" Total="@results.Length" ShowSinglePage="true"
+                            PageChanged='@(number => Route.Replace(("page", number == 1 ? null : number)))' />
+        }
+    </ChildContent>
+</ModuleWorkbenchSurface>
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
-    [Parameter] public EventCallback<ModuleDiagnosticsModule> ModuleSelected { get; set; }
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    private const int PAGE_SIZE = 15;
+    private ModuleDiagnosticsModule? _preview;
+    private static readonly string[] MatrixCapabilities = ["core", "web", "ui"];
+    private static readonly string[] Capabilities = ["all", "core", "web", "ui", "webHost"];
+    private static readonly string[] States = ["all", "active", "disabled", "failed"];
+    private static readonly string[] SortOptions = ["cost", "order", "dependents", "depth", "name"];
 
-    private IReadOnlyList<MoFact> SummaryFacts =>
-    [
-        new(L["Modules:Summary:Active"], ActiveModuleCount.ToString(CultureInfo.InvariantCulture)),
-        new(L["Modules:Summary:Ui"], UiModuleCount.ToString(CultureInfo.InvariantCulture)),
-        new(L["Modules:Summary:Web"], WebModuleCount.ToString(CultureInfo.InvariantCulture)),
-        new(L["Modules:Summary:MaximumDepth"], MaximumDependencyDepth.ToString(CultureInfo.InvariantCulture)),
-    ];
+    private static bool NeedsAttention(ModuleDiagnosticsModule module, IReadOnlySet<ModuleKey> findings) =>
+        module.ErrorCount > 0 || findings.Contains(module.ModuleKey);
 
-    private void SetSearch(string? value) => SetFilters(search: value ?? string.Empty);
-    private void SetStateFilter(ModuleCatalogStateFilter value) => SetFilters(state: value);
-    private void SetCapabilityFilter(ModuleCatalogCapabilityFilter value) => SetFilters(capability: value);
-    private void SetAssemblyFilter(string? value) => Session.SetModuleFilters(
-        Session.ModuleSearch,
-        Session.ModuleStateFilter,
-        Session.ModuleCapabilityFilter,
-        value,
-        Session.OnlyModulesWithDependencies,
-        Session.MinimumModuleCostMs);
-    private void SetDependencyFilter(bool value) => SetFilters(onlyWithDependencies: value);
-    private void SetMinimumCost(double value) => SetFilters(minimumCost: value);
-
-    private void SetFilters(
-        string? search = null,
-        ModuleCatalogStateFilter? state = null,
-        ModuleCatalogCapabilityFilter? capability = null,
-        bool? onlyWithDependencies = null,
-        double? minimumCost = null)
+    private static bool MatchesState(ModuleDiagnosticsModule module, string state, IReadOnlySet<ModuleKey> findings) => state switch
     {
-        Session.SetModuleFilters(
-            search ?? Session.ModuleSearch,
-            state ?? Session.ModuleStateFilter,
-            capability ?? Session.ModuleCapabilityFilter,
-            Session.ModuleAssemblyFilter,
-            onlyWithDependencies ?? Session.OnlyModulesWithDependencies,
-            minimumCost ?? Session.MinimumModuleCostMs);
-    }
-
-    private void SetPage(int page) => Session.SetModulePaging(page, Session.ModulePageSize);
-    private void SetPageSize(int pageSize) => Session.SetModulePaging(1, pageSize);
-
-    private int ActiveModuleCount => Session.Snapshot?.Modules.Count(static module => module.IsActive) ?? 0;
-    private int UiModuleCount => Session.Snapshot?.Modules.Count(static module => module.IsUiModule) ?? 0;
-    private int WebModuleCount => Session.Snapshot?.Modules.Count(static module => module.IsWebModule) ?? 0;
-    private int MaximumDependencyDepth => Session.Snapshot?.Modules
-        .Select(static module => module.DependencyDepth)
-        .DefaultIfEmpty(0)
-        .Max() ?? 0;
-    private double MaximumModuleCost => Session.Snapshot?.Modules
-        .Select(ModuleCost)
-        .DefaultIfEmpty(0)
-        .Max() ?? 0;
-    private bool HasActiveFilters => !string.IsNullOrWhiteSpace(Session.ModuleSearch)
-                                     || Session.ModuleStateFilter != ModuleCatalogStateFilter.All
-                                     || Session.ModuleCapabilityFilter != ModuleCatalogCapabilityFilter.All
-                                     || !string.IsNullOrWhiteSpace(Session.ModuleAssemblyFilter)
-                                     || Session.OnlyModulesWithDependencies
-                                     || Session.MinimumModuleCostMs > 0;
-
-    private void ResetFilters() => Session.SetModuleFilters(
-        string.Empty,
-        ModuleCatalogStateFilter.All,
-        ModuleCatalogCapabilityFilter.All,
-        assembly: null,
-        onlyWithDependencies: false,
-        minimumCostMs: 0);
-
-    private string ModuleRowClass(ModuleDiagnosticsModule module, int _) =>
-        Session.SelectedModule?.ModuleKey == module.ModuleKey ? "module-row-selected" : string.Empty;
-
-    private static string ModuleIcon(ModuleDiagnosticsModule module) => module switch
-    {
-        { IsUiModule: true } => MoIcons.Dashboard,
-        { IsWebModule: true } => MoIcons.Globe,
-        _ => MoIcons.Puzzle
+        "active" => module.IsActive,
+        "disabled" => !module.IsActive,
+        "failed" => NeedsAttention(module, findings),
+        _ => true
     };
 
-    private static double ModuleCost(ModuleDiagnosticsModule module) =>
-        module.SerialCallbackDurationMs + module.StartupWorkDurationMs;
+    private static IOrderedEnumerable<ModuleDiagnosticsModule> Sort(IEnumerable<ModuleDiagnosticsModule> modules, string sort)
+    {
+        var primary = sort switch
+        {
+            "order" => modules.OrderBy(module => module.RegistrationOrder ?? int.MaxValue),
+            "dependents" => modules.OrderByDescending(module => module.DirectDependentCount).ThenByDescending(Cost),
+            "depth" => modules.OrderByDescending(module => module.IsActive).ThenByDescending(module => module.DependencyDepth),
+            "name" => modules.OrderBy(module => module.TypeName, StringComparer.OrdinalIgnoreCase),
+            _ => modules.OrderByDescending(Cost)
+        };
+        return primary.ThenBy(module => module.TypeName, StringComparer.OrdinalIgnoreCase).ThenBy(module => module.ModuleKey.Id, StringComparer.Ordinal);
+    }
+
+    private void SetFilter(string key, object? value) => Route.Replace((key, value is "" ? null : value), ("page", null));
+    private void ClearFilters() => Route.Replace(("q", null), ("state", null), ("cap", null), ("layer", null), ("asm", null), ("page", null));
+    private static string Fmt(double duration) => ModuleDiagnosticsDisplay.Duration(duration);
 }

@@ -78,6 +78,9 @@ public sealed record ModuleDiagnosticsHostContext
     /// <summary>Gets the host's frozen Application:DebugMode policy. This does not grant access to diagnostics.</summary>
     public bool DebugMode { get; init; }
 
+    /// <summary>Gets the host's configured option-inspection exposure policy. Portable exports omit this setting.</summary>
+    public ModuleOptionDiagnosticsExposureMode OptionDiagnosticsExposure { get; init; }
+
     /// <summary>Gets the configured application display name.</summary>
     public string? ApplicationName { get; init; }
 

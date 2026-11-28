@@ -23,6 +23,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<ModuleSystemResource>>(
             moduleSystemLocalizer ?? new EchoStringLocalizer<ModuleSystemResource>());
+        Services.AddSingleton<IStringLocalizer<SharedResource>>(new EchoStringLocalizer<SharedResource>());
         configureServices?.Invoke(Services);
 
         var pages = new PageRegistry();

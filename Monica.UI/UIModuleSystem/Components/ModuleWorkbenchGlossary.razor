@@ -1,0 +1,24 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+<MudDialog>
+    <DialogContent>
+        <dl class="ms-glossary">
+            @foreach (var key in Topics)
+            {
+                <div>
+                    <dt>@L[$"Workbench:Glossary:{key}:Title"]</dt>
+                    <dd>@L[$"Workbench:Glossary:{key}:Description"]</dd>
+                </div>
+            }
+        </dl>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">@L["Workbench:Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    private static readonly string[] Topics = ["Clock", "Roles", "Depth", "Impact", "Baseline", "Privacy"];
+    private void Close() => Dialog.Close();
+}

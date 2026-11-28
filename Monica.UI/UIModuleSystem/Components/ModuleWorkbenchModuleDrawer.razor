@@ -1,207 +1,240 @@
-@using Microsoft.Extensions.Localization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-@using Monica.UI.Shared.Components.Dialogs
-
-@if (Session.IsModuleDrawerOpen && Session.SelectedModule is { } module && Session.Snapshot is { } snapshot)
+@if (Route.ModuleId is { } moduleId && Session.Snapshot is { } snapshot)
 {
-    <MoSideSheet ActiveTabIndex="@Session.ModuleDrawerTabIndex" ActiveTabIndexChanged="@OnTabChangedAsync" Open="true" OpenChanged="@OpenChanged" CloseLabel="@L["Aria:CloseModuleDrawer"]">
-        <TitleContent><div class="drawer-identity"><span class="drawer-eyebrow">@L["ModuleDrawer:Eyebrow"]</span><h2>@module.TypeName</h2></div></TitleContent>
-        <TabPanels>
-            <MudTabPanel Text="@L["ModuleDrawer:Tabs:Summary"]">
-                <div class="drawer-section-stack">
-                    <section class="drawer-cost" aria-label="@L["ModuleDrawer:Performance:Recorded"]">
-                        @{ var total = module.SerialCallbackDurationMs + module.StartupWorkDurationMs;
-                           var duration = ModuleDiagnosticsDisplay.Duration(total).Split(' ', 2); }
-                        <MoDisplayValue Class="drawer-total" Value="@duration[0]" Unit="@duration[1]"
-                                        AccessibleLabel="@L["ModuleDrawer:Performance:RecordedValue", ModuleDiagnosticsDisplay.Duration(total)]" />
-                        <p class="drawer-cost-label">@L["ModuleDrawer:Performance:Recorded"]</p>
-                        <div class="drawer-split">
-                            <MoTwoRoleMeter PrimaryValue="@module.SerialCallbackDurationMs"
-                                            SecondaryValue="@module.StartupWorkDurationMs"
-                                            ScaleMaximum="@total"
-                                            AccessibleDescription="@L["ModuleDrawer:Performance:Breakdown", ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs), ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs), ModuleDiagnosticsDisplay.Duration(total)]" />
-                            <dl class="drawer-cost-legend">
-                                <div class="drawer-cost-category--callback"><dt><i aria-hidden="true"></i>@L["Performance:Columns:Callbacks"]</dt><dd>@ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs)</dd></div>
-                                <div class="drawer-cost-category--work"><dt><i aria-hidden="true"></i>@L["Performance:Columns:StartupWork"]</dt><dd>@ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs)</dd></div>
-                            </dl>
-                        </div>
-                    </section>
-                    <section>
-                        <h3 class="drawer-section-title">@L["ModuleDrawer:Identity"]</h3>
-                        <dl class="drawer-identity-grid">
-                            <dt>@L["ModuleDrawer:Fields:State"]</dt><dd><span class="drawer-state @(module.IsActive ? "drawer-state--active" : null)">@(module.IsActive ? L["Enums:ModuleState:Active"] : L["Enums:ModuleState:Disabled"])</span></dd>
-                            <dt>@L["ModuleDrawer:Fields:Phase"]</dt><dd>@ModuleDiagnosticsDisplay.Phase(module.Phase, L)</dd>
-                            <dt>@L["ModuleDrawer:Fields:Order"]</dt><dd class="mo-vl-mono">@(module.RegistrationOrder?.ToString() ?? L["Common:NotAvailable"])</dd>
-                            <dt>@L["ModuleDrawer:Fields:Depth"]</dt><dd class="mo-vl-mono">@($"L{module.DependencyDepth}")</dd>
-                            <dt>@L["ModuleDrawer:Fields:Assembly"]</dt><dd class="mo-vl-mono">@module.AssemblyName</dd>
-                            <dt>@L["ModuleDrawer:Fields:FullType"]</dt><dd class="mo-vl-mono">@module.FullTypeName</dd>
-                            <dt>@L["ModuleDrawer:Capabilities:Title"]</dt>
-                            <dd class="capability-chips">
-                                @if (module.IsUiModule) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Info" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@L["ModuleDrawer:Capabilities:UI"]</MudChip> }
-                                @if (module.IsWebModule) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@L["ModuleDrawer:Capabilities:Web"]</MudChip> }
-                                @if (module.RequiresWebHost) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@L["ModuleDrawer:Capabilities:WebHost"]</MudChip> }
-                                @if (!module.IsUiModule && !module.IsWebModule && !module.RequiresWebHost) { <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Default" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@L["ModuleDrawer:Capabilities:Core"]</MudChip> }
-                            </dd>
-                            <dt>@L["ModuleDrawer:Fields:Errors"]</dt><dd class="mo-vl-mono">@module.ErrorCount</dd>
-                        </dl>
-                    </section>
-                    @if (!string.IsNullOrWhiteSpace(module.DisabledReason))
-                    {
-                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Icon="@MoIcons.Info">@module.DisabledReason</MudAlert>
-                    }
-                    <RelationshipList Title="@L["Dependencies:Selected:Requires"]" Modules="@RequiredModules(module, snapshot)"
-                                      Compact="true" ModuleSelected="@ModuleSelected" />
-                    <RelationshipList Title="@L["Dependencies:Selected:RequiredBy"]" Modules="@DependentModules(module, snapshot)"
-                                      Compact="true" ModuleSelected="@ModuleSelected" />
-                </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["ModuleDrawer:Tabs:Performance"]">
-                <div class="drawer-section-stack">
-                    <dl class="drawer-cost-legend drawer-performance-totals">
-                        <div class="drawer-cost-category--callback"><dt><i aria-hidden="true"></i>@L["Performance:Columns:Callbacks"]</dt><dd>@ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs)</dd></div>
-                        <div class="drawer-cost-category--work"><dt><i aria-hidden="true"></i>@L["Performance:Columns:StartupWork"]</dt><dd>@ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs)</dd></div>
-                    </dl>
-                    <section>
-                        <h3 class="drawer-section-title">@L["ModuleDrawer:Performance:Spans"]</h3>
-                        <ol class="drawer-spans">
-                            @foreach (var span in snapshot.TraceSpans.Where(span => span.ModuleKey == module.ModuleKey))
+    var module = snapshot.Modules.FirstOrDefault(record => record.ModuleKey.Id == moduleId);
+    var findings = module is null ? [] : snapshot.Findings.Where(finding => finding.RelatedModules.Contains(module.ModuleKey)).ToArray();
+    if (module is null)
+    {
+        <MoSideSheet Open="true" Width="560px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true" DismissRequested="DismissRequested"
+                     CloseLabel="@L["Aria:CloseModuleDrawer"]" Title="@L["Workbench:Drawer:Unknown"]">
+            <ChildContent>
+                <MoContentState Compact="true" role="status">
+                    <MoIcon Icon="@MoIcons.SearchOff" Size="24px" />
+                    <code class="ms-dim">@moduleId</code>
+                    <p>@L["Workbench:Drawer:UnknownBody"]</p>
+                    <button type="button" class="ms-action" @onclick="DismissRequested">@L["Workbench:Close"]</button>
+                </MoContentState>
+            </ChildContent>
+        </MoSideSheet>
+    }
+    else
+    {
+        <MoSideSheet Open="true" Width="560px" Compact="true" InsetHeader="true" WrapTabs="true" FocusCloseOnOpen="true"
+                     DismissRequested="DismissRequested" CloseLabel="@L["Aria:CloseModuleDrawer"]"
+                     ActiveTabIndex="@Route.TabIndex" ActiveTabIndexChanged="ChangeTab">
+            <TitleContent>
+                <div class="ms-sheet-head-top">
+                    <span class="mo-vl-tile @Role(module)"><MoIcon Icon="@(module.IsUiModule ? MoIcons.Dashboard : module.IsWebModule ? MoIcons.Globe : MoIcons.Package)" Size="19px" /></span>
+                    <div class="ms-sheet-id">
+                        <div class="ms-sheet-eyebrow-row">
+                            <span class="mo-vl-eyebrow">@L["ModuleDrawer:Eyebrow"]</span>
+                            <span class="ms-layer-tag mo-vl-mono">@(module.IsActive ? $"D{module.DependencyDepth}" : "—")</span>
+                            <ModuleWorkbenchCapabilityPills Module="module" />
+                            @if (!module.IsActive || module.ErrorCount > 0)
                             {
-                                <li class="drawer-span @SpanRoleClass(span.Kind)" @key="span.SpanId">
-                                    <div class="drawer-span__identity">
-                                        <strong>@SpanName(span)</strong>
-                                        <small>@SpanActivity(span)</small>
-                                        <details><summary>@L["ModuleDrawer:Performance:SpanIdentity"]</summary><code>@span.SpanId</code></details>
+                                <span class="ms-cap-pill @(module.ErrorCount > 0 ? MoVisualRole.Error.ToCssClass() : MoVisualRole.Neutral.ToCssClass())">
+                                    @L[module.ErrorCount > 0 ? "Workbench:Attention" : "Enums:ModuleState:Disabled"]
+                                </span>
+                            }
+                        </div>
+                        <h2>@module.TypeName</h2>
+                        <div class="ms-sheet-sub"><code class="mo-vl-mono">@module.AssemblyName</code>
+                            <MoCopyButton Value="@module.ModuleKey.Id" Label="@L["Workbench:Drawer:CopyId"]" />
+                        </div>
+                    </div>
+                </div>
+            </TitleContent>
+            <HeaderContent>
+                <div class="ms-sheet-head-facts">
+                    <span class="mo-vl-mono">@Fmt(Cost(module)) · @L["Workbench:Topology:Degree", module.DirectDependencyCount, module.DirectDependentCount]</span>
+                    @if (module.IsActive)
+                    {
+                        <a class="ms-action" href="@GraphLink(module)"><MoIcon Icon="@MoIcons.Workflow" Size="14px" /> @L["ModuleDrawer:Dependencies:OpenExplorer"]</a>
+                    }
+                </div>
+            </HeaderContent>
+            <TabPanels>
+                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Summary"]">
+                    <div class="ms-sheet-stack" @key="module.ModuleKey">
+                        @if (module.DisabledReason is not null)
+                        {
+                            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Enums:ModuleState:Disabled"]">@module.DisabledReason</MoSemanticCallout>
+                        }
+                        <section class="ms-sheet-cost">
+                            @{ var display = DisplayDuration(Cost(module)); }
+                            <div class="ms-sheet-cost-top">
+                                <MoDisplayValue Compact="true" Class="ms-sheet-display" Value="@display.Value" Unit="@display.Unit" />
+                                <span class="ms-sheet-cost-lbl">@L["ModuleDrawer:Performance:Recorded"]</span>
+                            </div>
+                            @if (Cost(module) > 0)
+                            {
+                                <MoTwoRoleMeter PrimaryValue="@module.SerialCallbackDurationMs" SecondaryValue="@module.StartupWorkDurationMs"
+                                                ScaleMaximum="@Cost(module)" AccessibleDescription="@L["ModuleDrawer:Performance:Breakdown", Fmt(module.SerialCallbackDurationMs), Fmt(module.StartupWorkDurationMs), Fmt(Cost(module))]" />
+                            }
+                            <div class="ms-sheet-timing-bar">
+                                <ModuleWorkbenchReason>@L["Workbench:Performance:Callbacks", Fmt(module.SerialCallbackDurationMs)]</ModuleWorkbenchReason>
+                                @if (module.StartupWorkDurationMs > 0) { <ModuleWorkbenchReason Role="MoVisualRole.Info">@L["Workbench:Performance:Work", Fmt(module.StartupWorkDurationMs)]</ModuleWorkbenchReason> }
+                            </div>
+                        </section>
+
+                        <section class="ms-sheet-sec">
+                            <h3>@L["ModuleDrawer:Identity"]</h3>
+                            <dl class="ms-sheet-facts">
+                                <div><dt>@L["ModuleDrawer:Fields:State"]</dt><dd>@L[module.IsActive ? "Enums:ModuleState:Active" : "Enums:ModuleState:Disabled"]</dd></div>
+                                <div><dt>@L["ModuleDrawer:Fields:Phase"]</dt><dd>@ModuleDiagnosticsDisplay.Phase(module.Phase, L)</dd></div>
+                                <div><dt>@L["ModuleDrawer:Fields:Order"]</dt><dd class="mo-vl-mono">@(module.RegistrationOrder is { } order ? $"#{order}" : "—")</dd></div>
+                                <div><dt>@L["Workbench:Depth:Label"]</dt><dd class="mo-vl-mono">@(module.IsActive ? $"D{module.DependencyDepth}" : "—")</dd></div>
+                                <div><dt>@L["ModuleDrawer:Fields:Assembly"]</dt><dd><code class="mo-vl-mono">@module.AssemblyName</code></dd></div>
+                                <div><dt>@L["ModuleDrawer:Fields:FullType"]</dt><dd><code class="mo-vl-mono">@module.FullTypeName</code></dd></div>
+                                @if (module.WebHostRequirementReason is not null)
+                                {
+                                    <div><dt>@L["Workbench:Capabilities:requiresWeb"]</dt><dd>@module.WebHostRequirementReason</dd></div>
+                                }
+                            </dl>
+                        </section>
+
+                        @if (ModuleResources(module) is { Length: > 0 } resources)
+                        {
+                            <section class="ms-sheet-sec">
+                                <h3>@L["Workbench:Resources:Title"]</h3>
+                                <ul class="ms-sheet-spans">
+                                    @foreach (var resource in resources)
+                                    {
+                                        <li class="ms-sheet-span"><div class="ms-sheet-span-top"><code class="mo-vl-mono">@resource.Key</code>
+                                            <span class="ms-cap-pill @(resource.Mode == ActivationMode.Automatic ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Warning.ToCssClass())">
+                                                @L[$"Workbench:Resources:Modes:{resource.Mode}"]</span>
+                                            </div><p class="ms-dim">@ModuleDiagnosticsDisplay.ActivationReason(resource, L)</p>
+                                        </li>
+                                    }
+                                </ul>
+                            </section>
+                        }
+                        <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:Requires"]" Items="@Session.Evidence.Requires(module.ModuleKey)" Href="id => Route.Inspect(id)" Chips="true" />
+                        <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:RequiredBy"]" Items="@Session.Evidence.Dependents(module.ModuleKey)" Href="id => Route.Inspect(id)" Chips="true" />
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Timing"]">
+                    <div class="ms-sheet-stack" @key="module.ModuleKey">
+                        @{ var spans = snapshot.TraceSpans.Where(span => span.ModuleKey == module.ModuleKey).ToArray();
+                           var maximum = spans.Select(Duration).DefaultIfEmpty().Max(); }
+                        <div class="ms-sheet-timing-bar">
+                            <ModuleWorkbenchReason>@L["Workbench:Performance:Callbacks", Fmt(module.SerialCallbackDurationMs)]</ModuleWorkbenchReason>
+                            @if (module.StartupWorkDurationMs > 0) { <ModuleWorkbenchReason Role="MoVisualRole.Info">@L["Workbench:Performance:Work", Fmt(module.StartupWorkDurationMs)]</ModuleWorkbenchReason> }
+                        </div>
+                        @if (spans.Length == 0)
+                        {
+                            <MoContentState Compact="true">@L["Workbench:Drawer:NoTiming"]</MoContentState>
+                        }
+                        else
+                        {
+                            <ol class="ms-sheet-spans">
+                            @foreach (var span in spans)
+                            {
+                                var label = ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L);
+                                <li class="ms-sheet-span @((span.IsFailed ? MoVisualRole.Error : TimingRole(span.Kind)).ToCssClass())" @key="span.SpanId">
+                                    <div class="ms-sheet-span-top">
+                                        <span class="ms-sheet-span-title"><i class="ms-swatch"></i><b>@(span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork ? label.Primary : label.Secondary)</b></span>
+                                        <code class="mo-vl-mono">@Fmt(Duration(span))</code>
                                     </div>
-                                    <code title="@ModuleDiagnosticsDisplay.ExactMilliseconds(span.DurationMs)">@ModuleDiagnosticsDisplay.Duration(span.DurationMs)</code>
+                                    <div class="ms-sheet-span-track"><i class="ms-sheet-span-fill" style="width:@Percent(Duration(span), maximum)"></i></div>
+                                    <div class="ms-sheet-span-meta mo-vl-mono">
+                                        <span>@L["Workbench:Waterfall:Range", Fmt(span.StartedOffsetMs), Fmt(span.EndedOffsetMs)]</span>
+                                        @if (span.QueueDurationMs is { } queue) { <span>@L["Workbench:Performance:Queue", Fmt(queue)]</span> }
+                                    </div>
                                 </li>
                             }
-                        </ol>
-                    </section>
-                    @if (!snapshot.TraceSpans.Any(span => span.ModuleKey == module.ModuleKey))
-                    {
-                        <MoContentState Compact="true">@L["ModuleDrawer:Performance:Empty"]</MoContentState>
-                    }
-                </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["ModuleDrawer:Tabs:Dependencies"]">
-                <div class="drawer-section-stack">
-                    <RelationshipList Title="@L["Dependencies:Selected:Requires"]"
-                                      Modules="@RequiredModules(module, snapshot)" Compact="true" ModuleSelected="@ModuleSelected" />
-                    <RelationshipList Title="@L["Dependencies:Selected:RequiredBy"]"
-                                      Modules="@DependentModules(module, snapshot)" Compact="true" ModuleSelected="@ModuleSelected" />
-                    <MudButton Class="drawer-explorer-button" Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               StartIcon="@MoIcons.Workflow"
-                               OnClick="@NavigateToDependencies">
-                        @L["ModuleDrawer:Dependencies:OpenExplorer"]
-                    </MudButton>
-                </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["ModuleDrawer:Tabs:Configuration"]">
-                <div class="drawer-section-stack">
-                    @switch (Session.SelectedModuleOptionsState)
-                    {
-                        case ModuleSystemLazyLoadState.NotRequested:
-                        case ModuleSystemLazyLoadState.Loading:
-                            <MoContentState Loading="true" Compact="true">
-                                <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-                                <span>@L["ModuleDrawer:Options:Loading"]</span>
-                            </MoContentState>
-                            break;
-                        case ModuleSystemLazyLoadState.Failed:
-                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
-                                @L["ModuleDrawer:Options:Failed"]
-                                <MudButton Variant="Variant.Text" OnClick="@RetryOptionsAsync">@L["Actions:Retry"]</MudButton>
-                            </MudAlert>
-                            break;
-                        case ModuleSystemLazyLoadState.Ready when Session.SelectedModuleOptions is { } options:
-                            <ModuleOptionDiagnosticsPanel Diagnostics="@options" />
-                            break;
-                    }
-                </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["ModuleDrawer:Tabs:Errors"]">
-                <div class="drawer-section-stack">
-                    @foreach (var finding in snapshot.Findings.Where(finding => finding.RelatedModules.Contains(module.ModuleKey)))
-                    {
-                        <MoSemanticCallout Severity="@FindingRole(finding.Severity)" Title="@ModuleDiagnosticsDisplay.FindingTitle(finding, L)">
-                            <p>@ModuleDiagnosticsDisplay.FindingEvidence(finding, L)</p>
-                            <details class="finding-diagnostics"><summary>@L["Overview:Findings:DiagnosticCode"]</summary><code>@finding.Code</code></details>
-                        </MoSemanticCallout>
-                    }
-                    @if (!snapshot.Findings.Any(finding => finding.RelatedModules.Contains(module.ModuleKey)))
-                    {
-                        <MoContentState Compact="true"><MoIcon Size="1.5rem" Icon="@MoIcons.ClipboardCheck" />@L["ModuleDrawer:Errors:Empty"]</MoContentState>
-                    }
-                </div>
-            </MudTabPanel>
-        </TabPanels>
-    </MoSideSheet>
+                            </ol>
+                            <div class="ms-sheet-actions">
+                                <a class="ms-action" href="@Route.To(ModuleSystemWorkbenchSection.Performance, ("span", spans[0].SpanId))"><MoIcon Icon="@MoIcons.ChartLine" Size="14px" />@L["Workbench:Timeline:Waterfall"]</a>
+                            </div>
+                        }
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Dependencies"]">
+                    <div class="ms-sheet-stack" @key="module.ModuleKey">
+                        <dl class="ms-impact-stats">
+                            <div><dt>@L["Dependencies:Selected:Requires"]</dt><dd>@module.DirectDependencyCount</dd></div>
+                            <div><dt>@L["Workbench:Topology:TransitiveUp"]</dt><dd>@Session.Evidence.Upstream(module.ModuleKey).Count</dd></div>
+                            <div><dt>@L["Dependencies:Selected:RequiredBy"]</dt><dd>@module.DirectDependentCount</dd></div>
+                            <div><dt>@L["Workbench:Topology:Blast"]</dt><dd>@Session.Evidence.Downstream(module.ModuleKey).Count</dd></div>
+                        </dl>
+                        <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:Requires"]" Items="@Session.Evidence.Requires(module.ModuleKey)" Href='@(id => Route.Inspect(id, "dependencies"))' Chips="true" />
+                        <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:RequiredBy"]" Items="@Session.Evidence.Dependents(module.ModuleKey)" Href='@(id => Route.Inspect(id, "dependencies"))' Chips="true" />
+                        @if (module.IsActive)
+                        {
+                            <div class="ms-sheet-actions"><a class="ms-action ms-primary" href="@GraphLink(module)"><MoIcon Icon="@MoIcons.Workflow" Size="14px" /> @L["ModuleDrawer:Dependencies:OpenExplorer"]</a></div>
+                        }
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Configuration"]">
+                    <div class="ms-sheet-stack" @key="module.ModuleKey">
+                        @switch (Session.SelectedModuleOptionsState)
+                        {
+                            case ModuleSystemLazyLoadState.NotRequested:
+                            case ModuleSystemLazyLoadState.Loading:
+                                <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["ModuleDrawer:Options:Loading"]</MoContentState>
+                                break;
+                            case ModuleSystemLazyLoadState.Failed:
+                                <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["ModuleDrawer:Options:Failed"]">
+                                    <button type="button" class="ms-action" @onclick="RetryOptions">@L["Actions:Retry"]</button>
+                                </MoSemanticCallout>
+                                break;
+                            case ModuleSystemLazyLoadState.Ready when Session.SelectedModuleOptions is { } options:
+                                <ModuleWorkbenchOptions Diagnostics="options" Route="Route" />
+                                break;
+                        }
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Errors"]">
+                    <TabContent>
+                        <span>@L["ModuleDrawer:Tabs:Errors"]</span>
+                        @if (findings.Length > 0)
+                        {
+                            <span class="ms-tab-badge @MoVisualRole.Error.ToCssClass()" aria-label="@L["Workbench:Drawer:FindingCount", findings.Length]">@findings.Length</span>
+                        }
+                    </TabContent>
+                    <ChildContent><div class="ms-sheet-stack" @key="module.ModuleKey">
+                        @foreach (var finding in findings)
+                        {
+                            <MoSemanticCallout Severity="@FindingRole(finding.Severity)" Title="@ModuleDiagnosticsDisplay.FindingTitle(finding, L)">
+                                <p>@ModuleDiagnosticsDisplay.FindingEvidence(finding, L)</p>
+                                <details><summary>@L["Overview:Findings:DiagnosticCode"]</summary><code>@finding.Code</code></details>
+                            </MoSemanticCallout>
+                        }
+                        @if (Session.AssemblyInventory?.Assemblies.FirstOrDefault(record => record.Name == module.AssemblyName && record.Failure is not null) is { } assembly)
+                        {
+                            <MoSemanticCallout Severity="@(assembly.Outcome == TypeDiscoveryAssemblyOutcome.ResolutionFailed ? MoVisualRole.Error : MoVisualRole.Warning)" Title="@L[$"Enums:AssemblyOutcome:{assembly.Outcome}"]">
+                                <p>@assembly.Failure</p>
+                                <a class="ms-inline-link" href="@Route.To(ModuleSystemWorkbenchSection.Discovery, ("facet", "attention"), ("q", assembly.Name))">@L["Sections:Discovery"]</a>
+                            </MoSemanticCallout>
+                        }
+                        else if (findings.Length == 0)
+                        {
+                            <MoContentState Compact="true"><MoIcon Size="20px" Icon="@MoIcons.ClipboardCheck" />@L["ModuleDrawer:Errors:Empty"]</MoContentState>
+                        }
+                    </div></ChildContent>
+                </MudTabPanel>
+            </TabPanels>
+        </MoSideSheet>
+    }
 }
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
-    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-    [Parameter] public EventCallback NavigateToDependencies { get; set; }
-    /// <summary>Requests inspection of a related module through the owning page's exact identity and route.</summary>
-    [Parameter] public EventCallback<ModuleDiagnosticsModule> ModuleSelected { get; set; }
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter] public EventCallback DismissRequested { get; set; }
 
-    private async Task OnTabChangedAsync(int tabIndex)
+    private void ChangeTab(int index)
     {
-        Session.SetModuleDrawerTab(tabIndex);
-        if (tabIndex == 3)
-        {
-            await Session.EnsureSelectedModuleOptionsLoadedAsync();
-        }
+        if (index < 0 || index >= ModuleWorkbenchRoute.Tabs.Length || index == Route.TabIndex) return;
+        Route.Replace(("tab", index == 0 ? null : ModuleWorkbenchRoute.Tabs[index]));
     }
 
-    private Task RetryOptionsAsync() => Session.EnsureSelectedModuleOptionsLoadedAsync(retry: true);
-
-    private string SpanName(ModuleDiagnosticsTraceSpan span) => span.SystemStage is { } stage
-        ? ModuleDiagnosticsDisplay.Stage(stage, L)
-        : span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork && !string.IsNullOrWhiteSpace(span.Name)
-            ? span.Name
-            : span.ModulePhase is { } phase
-                ? ModuleDiagnosticsDisplay.Phase(phase, L)
-                : span.Name ?? L[$"Enums:TraceKind:{span.Kind}"];
-
-    private string SpanActivity(ModuleDiagnosticsTraceSpan span) => span.CallbackKind is { } callback
-        ? ModuleDiagnosticsDisplay.Callback(callback, L)
-        : span.ModulePhase is { } phase
-            ? ModuleDiagnosticsDisplay.Phase(phase, L)
-            : L[$"Enums:TraceKind:{span.Kind}"];
-
-    private static IReadOnlyList<ModuleDiagnosticsModule> RequiredModules(
-        ModuleDiagnosticsModule module,
-        ModuleDiagnosticsSnapshot snapshot) => snapshot.Topology.Edges
-        .Where(edge => edge.SourceModule == module.ModuleKey)
-        .Select(edge => snapshot.Modules.First(candidate => candidate.ModuleKey == edge.TargetModule))
-        .ToArray();
-
-    private static IReadOnlyList<ModuleDiagnosticsModule> DependentModules(
-        ModuleDiagnosticsModule module,
-        ModuleDiagnosticsSnapshot snapshot) => snapshot.Topology.Edges
-        .Where(edge => edge.TargetModule == module.ModuleKey)
-        .Select(edge => snapshot.Modules.First(candidate => candidate.ModuleKey == edge.SourceModule))
-        .ToArray();
-
-    private static string SpanRoleClass(ModuleDiagnosticsTraceSpanKind kind) => kind switch
-    {
-        ModuleDiagnosticsTraceSpanKind.StartupWork => "drawer-span--work",
-        ModuleDiagnosticsTraceSpanKind.StartupBarrier => "drawer-span--barrier",
-        ModuleDiagnosticsTraceSpanKind.SystemStage => "drawer-span--system",
-        _ => "drawer-span--callback"
-    };
-
-    private static MoVisualRole FindingRole(ModuleDiagnosticFindingSeverity severity) => severity switch
-    {
-        ModuleDiagnosticFindingSeverity.Error => MoVisualRole.Error,
-        ModuleDiagnosticFindingSeverity.Warning => MoVisualRole.Warning,
-        _ => MoVisualRole.Info
-    };
+    private Task RetryOptions() => Session.EnsureSelectedModuleOptionsLoadedAsync(retry: true);
+    private string GraphLink(ModuleDiagnosticsModule module) => Route.To(ModuleSystemWorkbenchSection.Dependencies, ("scope", "neighborhood"), ("focus", module.ModuleKey.Id));
+    private ResourceActivationObservation[] ModuleResources(ModuleDiagnosticsModule module) => Session.ResourceActivations?
+        .Where(resource => resource.ModuleId == module.ModuleKey.Id || resource.RegistrationOwnerTypeName == module.ModuleKey.Value)
+        .ToArray() ?? [];
+    private static string Fmt(double duration) => ModuleDiagnosticsDisplay.Duration(duration);
 }

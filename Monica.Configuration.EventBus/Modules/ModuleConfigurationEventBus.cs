@@ -30,6 +30,8 @@ public sealed class ModuleConfigurationEventBus : MonicaModule<ModuleConfigurati
             ImplementationType = typeof(ConfigurationEventBusSubscriptionHostedService),
             Kind = TypeActivationKind.ExternalSubscription,
             Mode = Application.Application.AutonomousWork ? ActivationMode.Automatic : ActivationMode.Manual,
+            ModuleType = typeof(ModuleConfigurationEventBus),
+            ReasonCode = Application.Application.AutonomousWork ? ResourceActivationReasonCode.ReloadSubscribed : ResourceActivationReasonCode.ReloadManual,
             Reason = Application.Application.AutonomousWork ? "Configuration reload notifications are subscribed automatically."
                 : "Automatic configuration reload subscriptions are disabled; explicit edits may publish invalidation metadata."
         });

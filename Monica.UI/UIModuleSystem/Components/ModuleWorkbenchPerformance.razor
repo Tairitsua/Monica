@@ -1,283 +1,165 @@
-@using Microsoft.Extensions.Localization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.Core.Modularity.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-@if (Session.Snapshot is { } snapshot)
-{
-    <div class="performance-layout">
-        <ModuleCompositionWaterfall Session="@Session" ModuleSelected="@ModuleSelected" />
-
-        @if (snapshot.Summary.PerformanceBudgets.Length > 0)
-        {
-            <section class="mo-vl-panel performance-panel performance-budgets" aria-labelledby="performance-budgets-title">
-                <header class="mo-vl-panel-head">
-                    <div>
-                        <p class="mo-vl-eyebrow">@L["Performance:Budgets:Eyebrow"]</p>
-                        <h2 id="performance-budgets-title" class="mo-vl-panel-title">@L["Performance:Budgets:Title"]</h2>
-                    </div>
-                </header>
-                <div class="budget-list">
-                    @foreach (var budget in snapshot.Summary.PerformanceBudgets)
-                    {
-                        <article class="budget-row" data-budget-exceeded="@(budget.IsExceeded ? "true" : "false")">
-                            <div class="budget-row__identity">
-                                <strong>@L[$"Enums:Budget:{budget.Kind}"]</strong>
-                                <span>@L["Performance:Budgets:Measurement",
-                                    ModuleDiagnosticsDisplay.Duration(budget.ActualDurationMs),
-                                    ModuleDiagnosticsDisplay.Duration(budget.LimitDurationMs)]</span>
-                            </div>
-                            <MoTwoRoleMeter PrimaryValue="@budget.ActualDurationMs"
-                                            ScaleMaximum="@budget.LimitDurationMs"
-                                            PrimaryRole="@(budget.IsExceeded ? MoVisualRole.Warning : MoVisualRole.Success)"
-                                            AccessibleDescription="@L["Performance:Budgets:MeterAria",
-                                                L[$"Enums:Budget:{budget.Kind}"],
-                                                ModuleDiagnosticsDisplay.Duration(budget.ActualDurationMs),
-                                                ModuleDiagnosticsDisplay.Duration(budget.LimitDurationMs)]" />
-                            <span class="budget-row__utilization mo-vl-mono">@L["Performance:Budgets:Utilization", budget.Utilization.ToString("P0")]</span>
-                        </article>
-                    }
-                </div>
-            </section>
-        }
-
-        <div class="performance-grid @(!snapshot.BlockingChain.IsEmpty ? "performance-grid--causal" : null)">
-            <section class="mo-vl-panel performance-panel performance-contributors" aria-labelledby="contributors-title">
-                <header class="mo-vl-panel-head">
-                    <div>
-                        <p class="mo-vl-eyebrow">@L["Performance:Contributors:Eyebrow"]</p>
-                        <h2 id="contributors-title" class="mo-vl-panel-title">@L["Performance:Contributors:Title"] <span class="performance-record-count">@Session.PerformanceContributors.Count</span></h2>
-                    </div>
-                    <div class="mo-vl-legend">
-                        <span><i class="mo-vl-swatch mo-vl-role--primary"></i>@L["Modules:Cost:Callbacks"]</span>
-                        <span><i class="mo-vl-swatch mo-vl-role--info"></i>@L["Modules:Cost:StartupWork"]</span>
-                    </div>
-                </header>
-                <div class="contributor-filters">
-                    <div class="performance-field">
-                        <MudSelect T="int" Label="@L["Performance:Filters:Limit"]" Value="@Session.PerformanceContributorLimit" ValueChanged="@SetContributorLimit" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                            <MudSelectItem T="int" Value="10">10</MudSelectItem>
-                            <MudSelectItem T="int" Value="25">25</MudSelectItem>
-                            <MudSelectItem T="int" Value="50">50</MudSelectItem>
-                            <MudSelectItem T="int" Value="0">@L["Common:All"]</MudSelectItem>
-                        </MudSelect>
-                    </div>
-                    <div class="performance-field">
-                        <MudNumericField T="double" Label="@L["Performance:Filters:MinimumMs"]" Value="@Session.PerformanceMinimumDurationMs" ValueChanged="@SetMinimumDuration" Min="0" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    </div>
-                    <div class="performance-field performance-field--switch">
-                        <MudSwitch T="bool" Label="@L["Performance:Filters:HideZero"]" Value="@Session.HideZeroDurationContributors" ValueChanged="@SetHideZero" Color="Color.Primary" />
-                    </div>
-                </div>
-                <MoRankedLedger Rows="@ContributorRows"
-                                AriaLabel="@L["Overview:Ledger:Aria"]"
-                                EmptyText="@L["Performance:Contributors:Empty"]"
-                                HeaderLabels="@ContributorHeaders"
-                                FooterNote="@L["Modules:Cost:ScaleHint"]"
-                                OnRowSelected="@SelectContributorAsync" />
-            </section>
-
-            @if (snapshot.BlockingChain.IsEmpty)
+@{
+    var summary = Snapshot.Summary;
+    var spans = Snapshot.TraceSpans;
+    var budgets = summary.PerformanceBudgets;
+    var exceeded = budgets.Count(budget => budget.IsExceeded);
+    var display = DisplayDuration(summary.TotalCompositionDurationMs);
+    var slowest = spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage).MaxBy(Duration);
+    var longest = spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.ModuleCallback && span.ModuleKey.HasValue).MaxBy(Duration);
+    var work = spans.Where(span => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork).OrderByDescending(Duration).ToArray();
+    var comparison = Session.Comparison;
+}
+<section class="ms-sig">
+    <ModuleWorkbenchDecision Label="@L["Workbench:Overview:Composition"]" Value="@display.Value" Unit="@display.Unit"
+                             Population="@L["Workbench:Performance:Population", spans.Length, Fmt(summary.ServiceRegistrationDurationMs)]"
+                             Role="@(exceeded > 0 ? MoVisualRole.Warning : MoVisualRole.Primary)">
+        <Reasons>
+            <ModuleWorkbenchReason>@L["Workbench:Performance:Callbacks", Fmt(Snapshot.Modules.Sum(module => module.SerialCallbackDurationMs))]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Role="MoVisualRole.Info" Zero="@(work.Length == 0)">@L["Workbench:Performance:Work", Fmt(work.Sum(Duration))]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(summary.AggregateBarrierWaitDurationMs == 0)">@L["Workbench:Performance:Wait", Fmt(summary.AggregateBarrierWaitDurationMs)]</ModuleWorkbenchReason>
+            @if (!budgets.IsEmpty)
             {
-                <section class="performance-blocking-summary" aria-labelledby="blocking-title">
-                    <MoIcon Icon="@MoIcons.Unlink" Size="1.25rem" />
-                    <div><h2 id="blocking-title">@L["Performance:Blocking:Title"]</h2><p>@L["Performance:Blocking:Empty"]</p></div>
-                </section>
+                <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(exceeded == 0)">@L["Workbench:Performance:BudgetCount", exceeded, budgets.Length]</ModuleWorkbenchReason>
+            }
+            @if (comparison is not null)
+            {
+                <span class="ms-delta-pill @DeltaRole(comparison.TotalDurationDeltaMs).ToCssClass()">@Signed(comparison.TotalDurationDeltaMs)</span>
+            }
+        </Reasons>
+        <Finding>
+            @if (exceeded > 0)
+            {
+                <MoValueMark Role="MoVisualRole.Warning" Href="@ModuleWorkbenchRoute.Anchor(Route.With(("panel", "budgets")), "module-performance-budgets")">@L["Workbench:Performance:BudgetCount", exceeded, budgets.Length]</MoValueMark>
+                @(" ")
+            }
+            @if (slowest is not null)
+            {
+                var stage = ModuleDiagnosticsDisplay.TraceSpan(slowest, Snapshot, L);
+                <MoRichFinding Template="@L["Workbench:Performance:Slowest"]" Values="@(new RenderFragment[]
+                {
+                    ValueMark(stage.Primary, MoVisualRole.Third, Route.With(("span", slowest.SpanId))),
+                    ValueMark(Fmt(Duration(slowest)), MoVisualRole.Third)
+                })" />
+            }
+            @if (longest?.ModuleKey is { } key && Session.Evidence.Modules.TryGetValue(key, out var module))
+            {
+                @(" ")
+                <MoRichFinding Template="@L["Workbench:Performance:Longest"]" Values="@(new RenderFragment[]
+                {
+                    ValueMark(module.TypeName, href: Route.Inspect(key.Id, "timing")),
+                    ValueMark(Fmt(Duration(longest)))
+                })" />
+            }
+        </Finding>
+    </ModuleWorkbenchDecision>
+    <ModuleCompositionWaterfall Session="Session" Route="Route" />
+</section>
+
+<div class="ms-perf-grid">
+    <div class="@(Route.Get("panel") == "budgets" ? "ms-target" : null)" id="module-performance-budgets">
+        <ModuleWorkbenchSurface Title="@L["Workbench:Performance:Budgets"]" Icon="@MoIcons.Gauge" Role="MoVisualRole.Warning" BodyClass="ms-budget-list">
+            @if (budgets.IsEmpty)
+            {
+                <MoContentState Compact="true">@L["Workbench:Performance:NoBudgets"]</MoContentState>
+            }
+            @foreach (var budget in budgets.OrderByDescending(item => item.IsExceeded).ThenByDescending(item => item.Utilization))
+            {
+                var role = budget.IsExceeded ? MoVisualRole.Warning : MoVisualRole.Success;
+                <div class="ms-budget-row @role.ToCssClass()">
+                    <div class="ms-budget-top"><b>@L[$"Enums:Budget:{budget.Kind}"]</b>
+                        <span class="ms-cap-pill @role.ToCssClass()">@L[budget.IsExceeded ? "Workbench:Performance:Exceeded" : "Workbench:Performance:Within"]</span></div>
+                    <div class="ms-budget-track">
+                        <span class="ms-budget-fill" style="width:@Percent(budget.ActualDurationMs, Math.Max(budget.ActualDurationMs, budget.LimitDurationMs))"></span>
+                        <i class="ms-budget-limit" style="left:@Percent(budget.LimitDurationMs, Math.Max(budget.ActualDurationMs, budget.LimitDurationMs))"></i>
+                    </div>
+                    <div class="ms-budget-meta mo-vl-mono"><span>@L["Workbench:Performance:Actual", Fmt(budget.ActualDurationMs)]</span><span>@L["Workbench:Performance:Limit", Fmt(budget.LimitDurationMs)]</span></div>
+                </div>
+            }
+        </ModuleWorkbenchSurface>
+    </div>
+    <ModuleWorkbenchSurface Title="@L["Workbench:Performance:Blocking"]" Icon="@MoIcons.Workflow" Role="MoVisualRole.Info" BodyClass="ms-blocks">
+        @if (Snapshot.BlockingChain.IsEmpty && work.Length == 0)
+        {
+            <MoContentState Compact="true"><MoIcon Icon="@MoIcons.BadgeCheck" Size="18px" />@L["Workbench:Performance:NoBlocking"]</MoContentState>
+        }
+        @foreach (var segment in Snapshot.BlockingChain.OrderByDescending(segment => segment.BlockingDurationMs))
+        {
+            var name = spans.FirstOrDefault(span => span.SpanId == segment.WorkSpanId)?.Name;
+            <div class="ms-block-row">
+                <i class="ms-swatch @MoVisualRole.Warning.ToCssClass()"></i>
+                <div><a class="ms-row-link" href="@Route.Inspect(segment.ModuleKey.Id, "timing")">@ModuleName(segment.ModuleKey)</a>
+                    <small>@L[$"Enums:Barrier:{segment.Barrier}"] @if (!string.IsNullOrWhiteSpace(name)) { <text> · @name</text> }</small></div>
+                <span class="mo-vl-mono">@Fmt(segment.BlockingDurationMs)</span>
+            </div>
+        }
+        @if (work.Length > 0)
+        {
+            <h3 class="ms-subtitle">@L["Workbench:Performance:StartupWork"]</h3>
+            @foreach (var span in work)
+            {
+                <div class="ms-block-row">
+                    <i class="ms-swatch @TimingRole(span.Kind).ToCssClass()"></i>
+                    <div>
+                        @if (span.ModuleKey is { } owner)
+                        {
+                            <a class="ms-row-link" href="@Route.Inspect(owner.Id, "timing")">@ModuleDiagnosticsDisplay.WorkName(span, L)</a><small>@ModuleName(owner)</small>
+                        }
+                        else { <b>@ModuleDiagnosticsDisplay.WorkName(span, L)</b> }
+                        @if (span.QueueDurationMs is { } queue) { <small>@L["Workbench:Performance:Queue", Fmt(queue)]</small> }
+                    </div>
+                    <span class="mo-vl-mono">@Fmt(Duration(span))</span>
+                </div>
+            }
+        }
+    </ModuleWorkbenchSurface>
+</div>
+
+@if (comparison is not null)
+{
+    var oldCosts = comparison.Baseline.Modules.ToDictionary(module => module.ModuleId, module => module.SerialCallbackDurationMs + module.StartupWorkDurationMs, StringComparer.Ordinal);
+    var deltas = Snapshot.Modules.Where(module => oldCosts.ContainsKey(module.ModuleKey.Id))
+        .Select(module => (Module: module, Delta: Cost(module) - oldCosts[module.ModuleKey.Id]))
+        .Where(row => Math.Abs(row.Delta) >= 0.01).OrderByDescending(row => Math.Abs(row.Delta)).ToArray();
+    <ModuleWorkbenchSurface Title="@L["Workbench:Baseline:Diff"]" Icon="@MoIcons.ArrowLeftRight" Role="MoVisualRole.Info">
+        <Aside><button type="button" class="ms-action" @onclick="Session.RemoveBaseline">@L["Actions:RemoveBaseline"]</button></Aside>
+        <ChildContent>
+            <dl class="ms-impact-stats ms-baseline-stats">
+                <div><dt>@L["Workbench:Overview:Startup"]</dt><dd title="@(comparison.ApplicationStartupDurationDeltaMs is { } exact ? ModuleDiagnosticsDisplay.ExactMilliseconds(exact) : null)">@(comparison.ApplicationStartupDurationDeltaMs is { } delta ? Signed(delta) : L["Workbench:Unavailable"].Value)</dd></div>
+                <div><dt>@L["Workbench:Overview:Composition"]</dt><dd class="@DeltaRole(comparison.TotalDurationDeltaMs).ToCssClass()">@Signed(comparison.TotalDurationDeltaMs)</dd></div>
+                <div><dt>@L["Sections:Discovery"]</dt><dd>@Signed(comparison.TypeDiscoveryDurationDeltaMs)</dd></div>
+                <div><dt>@L["Sections:Modules"]</dt><dd>+@comparison.AddedModules.Count / −@comparison.RemovedModules.Count</dd></div>
+            </dl>
+            @if (deltas.Length == 0)
+            {
+                <MoContentState Compact="true">@L["Workbench:Baseline:NoDeltas"]</MoContentState>
             }
             else
             {
-                <section class="mo-vl-panel performance-panel performance-blocking" aria-labelledby="blocking-title">
-                    <header class="mo-vl-panel-head">
-                        <div>
-                            <p class="mo-vl-eyebrow">@L["Performance:Blocking:Eyebrow"]</p>
-                            <h2 id="blocking-title" class="mo-vl-panel-title">@L["Performance:Blocking:Title"]</h2>
-                        </div>
-                    </header>
-                    <div class="blocking-list">
-                        @foreach (var segment in snapshot.BlockingChain.OrderByDescending(static segment => segment.BlockingDurationMs))
-                        {
-                            var module = snapshot.Modules.FirstOrDefault(candidate => candidate.ModuleKey == segment.ModuleKey);
-                            <article @key="segment.SegmentId">
-                                <button type="button" disabled="@(module is null)" @onclick="@(() => SelectModuleAsync(module))">
-                                    <span><strong>@(module?.TypeName ?? segment.ModuleKey.Value)</strong><small>@L[$"Enums:Barrier:{segment.Barrier}"] · @segment.WorkItemId</small></span>
-                                    <code>@ModuleDiagnosticsDisplay.Duration(segment.BlockingDurationMs)</code>
-                                </button>
-                                <div class="blocking-linkage">
-                                    <div><span>@L["Performance:Blocking:BarrierSpan"]</span><IdentifierValue Value="@segment.BarrierSpanId" /></div>
-                                    <div><span>@L["Performance:Blocking:WorkSpan"]</span><IdentifierValue Value="@segment.WorkSpanId" /></div>
-                                    @if (!string.IsNullOrWhiteSpace(segment.CommitSpanId))
-                                    {
-                                        <div><span>@L["Performance:Blocking:CommitSpan", ModuleDiagnosticsDisplay.Duration(segment.CommitDurationMs)]</span><IdentifierValue Value="@(segment.CommitSpanId!)" /></div>
-                                    }
-                                </div>
-                            </article>
-                        }
-                    </div>
-                </section>
+                <div class="ms-perf-grid ms-delta-grid">
+                    @foreach (var slower in new[] { true, false })
+                    {
+                        <section>
+                            <h3 class="ms-subtitle">@L[slower ? "Workbench:Baseline:Regressions" : "Workbench:Baseline:Improvements"]</h3>
+                            @foreach (var row in deltas.Where(row => (row.Delta > 0) == slower).Take(6))
+                            {
+                                <div class="ms-diff-row"><a class="ms-row-link" href="@Route.Inspect(row.Module.ModuleKey.Id, "timing")">@row.Module.TypeName</a>
+                                    <span class="ms-delta-pill @DeltaRole(row.Delta).ToCssClass()">@Signed(row.Delta)</span></div>
+                            }
+                        </section>
+                    }
+                </div>
             }
-        </div>
-
-        @if (Session.Comparison is { } comparison)
-        {
-            <section class="mo-vl-panel performance-panel comparison-evidence" aria-labelledby="comparison-evidence-title">
-                <header class="mo-vl-panel-head">
-                    <div>
-                        <p class="mo-vl-eyebrow">@L["Comparison:Eyebrow"]</p>
-                        <h2 id="comparison-evidence-title" class="mo-vl-panel-title">@L["Comparison:EvidenceTitle"]</h2>
-                    </div>
-                </header>
-                <div class="comparison-facts">
-                    <MoFactGrid Facts="ComparisonFacts(comparison)" />
-                </div>
-                <div class="comparison-changes">
-                    <MudExpansionPanels MultiExpansion="true">
-                        <MudExpansionPanel Text="@L["Comparison:AddedModules", comparison.AddedModules.Count]" Icon="@MoIcons.ChevronDown"><ChangeList Values="@comparison.AddedModules" EmptyText="@L["Comparison:NoChanges"]" /></MudExpansionPanel>
-                        <MudExpansionPanel Text="@L["Comparison:RemovedModules", comparison.RemovedModules.Count]" Icon="@MoIcons.ChevronDown"><ChangeList Values="@comparison.RemovedModules" EmptyText="@L["Comparison:NoChanges"]" /></MudExpansionPanel>
-                        <MudExpansionPanel Text="@L["Comparison:AddedEdges", comparison.AddedEdges.Count]" Icon="@MoIcons.ChevronDown"><ChangeList Values="@comparison.AddedEdges" EmptyText="@L["Comparison:NoChanges"]" /></MudExpansionPanel>
-                        <MudExpansionPanel Text="@L["Comparison:RemovedEdges", comparison.RemovedEdges.Count]" Icon="@MoIcons.ChevronDown"><ChangeList Values="@comparison.RemovedEdges" EmptyText="@L["Comparison:NoChanges"]" /></MudExpansionPanel>
-                    </MudExpansionPanels>
-                </div>
-            </section>
-        }
-
-        <section class="mo-vl-panel performance-panel performance-discovery" aria-labelledby="discovery-stages-title">
-            <header class="mo-vl-panel-head">
-                <div>
-                    <p class="mo-vl-eyebrow">@L["Performance:Discovery:Eyebrow"]</p>
-                    <h2 id="discovery-stages-title" class="mo-vl-panel-title">@L["Performance:Discovery:Title"]</h2>
-                </div>
-            </header>
-            <ol class="stage-strip" role="region" aria-labelledby="discovery-stages-title" tabindex="0">
-                @foreach (var stage in snapshot.TypeDiscovery.Stages)
-                {
-                    <li>
-                        <span>@ModuleDiagnosticsDisplay.Stage(stage.Stage, L)</span>
-                        <MoTwoRoleMeter PrimaryValue="@stage.DurationMs"
-                                        ScaleMaximum="@TotalDiscoveryDurationMs"
-                                        AccessibleDescription="@L["Performance:Discovery:StageAria",
-                                            ModuleDiagnosticsDisplay.Stage(stage.Stage, L),
-                                            ModuleDiagnosticsDisplay.Duration(stage.DurationMs)]" />
-                        <strong title="@ModuleDiagnosticsDisplay.ExactMilliseconds(stage.DurationMs)">@ModuleDiagnosticsDisplay.Duration(stage.DurationMs)</strong>
-                    </li>
-                }
-            </ol>
-        </section>
-
-        <section class="mo-vl-panel performance-panel performance-startup-work" aria-labelledby="startup-work-title">
-            <header class="mo-vl-panel-head">
-                <div>
-                    <p class="mo-vl-eyebrow">@L["Performance:StartupWork:Eyebrow"]</p>
-                    <h2 id="startup-work-title" class="mo-vl-panel-title">@L["Performance:StartupWork:Title"]</h2>
-                </div>
-            </header>
-            <div class="startup-work-table-wrapper" role="region" aria-labelledby="startup-work-title" tabindex="0">
-                <MudTable T="ModuleDiagnosticsTraceSpan" Items="@StartupWorkSpans" RowsPerPage="10" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
-                    <HeaderContent>
-                        <MudTh>@L["Performance:Columns:Module"]</MudTh>
-                        <MudTh>@L["Performance:Columns:WorkItem"]</MudTh>
-                        <MudTh>@L["Performance:Columns:Queue"]</MudTh>
-                        <MudTh>@L["Performance:Columns:Duration"]</MudTh>
-                        <MudTh>@L["Performance:Columns:State"]</MudTh>
-                    </HeaderContent>
-                    <RowTemplate Context="work">
-                        <MudTd DataLabel="@L["Performance:Columns:Module"]">@TracePrimaryLabel(work)</MudTd>
-                        <MudTd DataLabel="@L["Performance:Columns:WorkItem"]"><code>@(work.WorkItemId ?? work.Name ?? L["Common:NotAvailable"])</code></MudTd>
-                        <MudTd DataLabel="@L["Performance:Columns:Queue"]"><code>@ModuleDiagnosticsDisplay.Duration(work.QueueDurationMs ?? 0)</code></MudTd>
-                        <MudTd DataLabel="@L["Performance:Columns:Duration"]"><code>@ModuleDiagnosticsDisplay.Duration(work.DurationMs)</code></MudTd>
-                        <MudTd DataLabel="@L["Performance:Columns:State"]">
-                            <span class="performance-work-state @(work.IsFailed ? "performance-work-state--failed" : work.IsComplete ? "performance-work-state--complete" : "performance-work-state--running")">
-                                @(work.IsFailed ? L["Enums:SpanState:Failed"] : work.IsComplete ? L["Enums:SpanState:Complete"] : L["Enums:SpanState:Running"])
-                            </span>
-                        </MudTd>
-                    </RowTemplate>
-                    <NoRecordsContent><MoContentState Compact="true"><p>@L["Performance:StartupWork:Empty"]</p></MoContentState></NoRecordsContent>
-                    <PagerContent><MudTablePager PageSizeOptions="@(new[] { 10, 25, 50 })" RowsPerPageString="@L["Common:RowsPerPage"]" InfoFormat="@L["Common:PagerInfo"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /></PagerContent>
-                </MudTable>
-            </div>
-        </section>
-    </div>
+        </ChildContent>
+    </ModuleWorkbenchSurface>
 }
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
-    [Parameter] public EventCallback<ModuleDiagnosticsModule> ModuleSelected { get; set; }
-
-    private MoLedgerHeaderLabels ContributorHeaders => new(
-        L["Overview:Ledger:Column:Rank"],
-        L["Modules:Columns:Module"],
-        L["Modules:Columns:Cost"],
-        L["Performance:Columns:Total"]);
-
-    private IReadOnlyList<MoLedgerRow> ContributorRows => Session.PerformanceContributors
-        .Select(module => new MoLedgerRow(
-            module.TypeName,
-            module.AssemblyName,
-            PrimaryValue: module.SerialCallbackDurationMs,
-            SecondaryValue: module.StartupWorkDurationMs,
-            MeterScale: MaximumModuleCost,
-            MeterPrimaryCaption: L["Overview:Ledger:Cap:Callback", ModuleDiagnosticsDisplay.Duration(module.SerialCallbackDurationMs)],
-            MeterSecondaryCaption: L["Overview:Ledger:Cap:Work", ModuleDiagnosticsDisplay.Duration(module.StartupWorkDurationMs)],
-            Total: ModuleDiagnosticsDisplay.Duration(ModuleCost(module)),
-            Key: module.ModuleKey.Id))
-        .ToArray();
-
-    private Task SelectContributorAsync(MoLedgerRow row) => SelectModuleAsync(
-        Session.Snapshot?.Modules.FirstOrDefault(module => module.ModuleKey.Id == row.Key));
-
-    private IReadOnlyList<ModuleDiagnosticsTraceSpan> StartupWorkSpans => Session.Snapshot?.TraceSpans
-        .Where(static span => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork)
-        .OrderByDescending(static span => span.DurationMs)
-        .ToArray() ?? [];
-
-    private double MaximumModuleCost => Session.Snapshot?.Modules
-        .Select(ModuleCost)
-        .DefaultIfEmpty(0)
-        .Max() ?? 0;
-
-    private string TracePrimaryLabel(ModuleDiagnosticsTraceSpan span) => Session.Snapshot is { } snapshot
-        ? ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L).Primary
-        : span.Name ?? L[$"Enums:TraceKind:{span.Kind}"];
-
-    private void SetContributorLimit(int value) => Session.SetPerformanceFilters(
-        value,
-        Session.PerformanceMinimumDurationMs,
-        Session.HideZeroDurationContributors);
-
-    private void SetMinimumDuration(double value) => Session.SetPerformanceFilters(
-        Session.PerformanceContributorLimit,
-        value,
-        Session.HideZeroDurationContributors);
-
-    private void SetHideZero(bool value) => Session.SetPerformanceFilters(
-        Session.PerformanceContributorLimit,
-        Session.PerformanceMinimumDurationMs,
-        value);
-
-    private async Task SelectModuleAsync(ModuleDiagnosticsModule? module)
-    {
-        if (module is not null)
-        {
-            await ModuleSelected.InvokeAsync(module);
-        }
-    }
-
-    private static double ModuleCost(ModuleDiagnosticsModule module) =>
-        module.SerialCallbackDurationMs + module.StartupWorkDurationMs;
-
-    private IReadOnlyList<MoFact> ComparisonFacts(ModuleDiagnosticsComparison comparison) =>
-    [
-        new(L["Overview:Kpis:Composition"], SignedDuration(comparison.TotalDurationDeltaMs)),
-        new(L["Overview:Kpis:TypeDiscovery"], SignedDuration(comparison.TypeDiscoveryDurationDeltaMs)),
-        new(L["Comparison:ModulesChanged"], $"+{comparison.AddedModules.Count} / -{comparison.RemovedModules.Count}"),
-        new(L["Comparison:EdgesChanged"], $"+{comparison.AddedEdges.Count} / -{comparison.RemovedEdges.Count}"),
-    ];
-
-    private double TotalDiscoveryDurationMs => Session.Snapshot?.TypeDiscovery.Stages
-        .Sum(static stage => stage.DurationMs) ?? 0;
-
-    private static string SignedDuration(double duration) =>
-        $"{(duration > 0 ? "+" : duration < 0 ? "-" : string.Empty)}{ModuleDiagnosticsDisplay.Duration(Math.Abs(duration))}";
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    private ModuleDiagnosticsSnapshot Snapshot => Session.Snapshot!;
+    private string ModuleName(ModuleKey key) => Session.Evidence.Modules.TryGetValue(key, out var module) ? module.TypeName : key.Value;
+    private static string Fmt(double value) => ModuleDiagnosticsDisplay.Duration(value);
+    private static MoVisualRole DeltaRole(double value) => value > 0 ? MoVisualRole.Warning : value < 0 ? MoVisualRole.Success : MoVisualRole.Neutral;
 }

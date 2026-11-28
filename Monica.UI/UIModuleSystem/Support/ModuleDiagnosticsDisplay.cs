@@ -10,6 +10,7 @@ internal static class ModuleDiagnosticsDisplay
 {
     internal static string Duration(double milliseconds) => milliseconds switch
     {
+        0 => "0 ms",
         < 0.01 => "<0.01 ms",
         < 10 => string.Create(CultureInfo.InvariantCulture, $"{milliseconds:F2} ms"),
         < 1_000 => string.Create(CultureInfo.InvariantCulture, $"{milliseconds:F1} ms"),
@@ -38,6 +39,29 @@ internal static class ModuleDiagnosticsDisplay
     internal static string Callback(ModuleCallbackKind kind, IStringLocalizer<ModuleSystemResource> localizer) =>
         localizer[$"Enums:Callback:{kind}"];
 
+    internal static string WorkName(ModuleDiagnosticsTraceSpan span, IStringLocalizer<ModuleSystemResource> localizer) =>
+        string.IsNullOrWhiteSpace(span.Name) || span.Name.StartsWith("startup-work-", StringComparison.Ordinal)
+            ? localizer["Workbench:Timing:UnnamedWork"]
+            : span.Name;
+
+    internal static string ActivationReason(ResourceActivationObservation resource, IStringLocalizer<ModuleSystemResource> localizer) =>
+        resource.ReasonCode is { } code ? localizer[$"Workbench:Resources:Reasons:{code}"] : resource.Reason;
+
+    internal static string QueryScope(TypeDiscoveryQueryCriteria criteria, IStringLocalizer<ModuleSystemResource> localizer)
+    {
+        if (criteria.Kind is TypeDiscoveryCriterionKind.Conjunction or TypeDiscoveryCriterionKind.Disjunction)
+        {
+            var separator = localizer[criteria.Kind == TypeDiscoveryCriterionKind.Conjunction
+                ? "Workbench:Discovery:Criteria:And" : "Workbench:Discovery:Criteria:Or"].Value;
+            return "(" + string.Join(separator, criteria.Operands.Select(operand => QueryScope(operand, localizer))) + ")";
+        }
+        if (criteria.Kind == TypeDiscoveryCriterionKind.Negated)
+            return localizer["Workbench:Discovery:Criteria:Negated", QueryScope(criteria.Operands[0], localizer)];
+
+        var label = $"Workbench:Discovery:Criteria:{criteria.Kind}";
+        return criteria.TypeName is { } type ? localizer[label, type] : localizer[label];
+    }
+
     internal static ModuleDiagnosticsTraceDisplay TraceSpan(
         ModuleDiagnosticsTraceSpan span,
         ModuleDiagnosticsSnapshot snapshot,
@@ -50,24 +74,36 @@ internal static class ModuleDiagnosticsDisplay
         var moduleName = span.ModuleKey is { } moduleKey
             ? snapshot.Modules.FirstOrDefault(module => module.ModuleKey == moduleKey)?.TypeName
             : null;
-        var primary = span.SystemStage is { } stage
-            ? Stage(stage, localizer)
-            : !string.IsNullOrWhiteSpace(moduleName)
-                ? moduleName
-                : span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier && span.Barrier is { } barrier
-                    ? localizer[$"Enums:Barrier:{barrier}"]
-                    : span.Name ?? localizer[$"Enums:TraceKind:{span.Kind}"];
+        var category = localizer[$"Enums:TraceKind:{span.Kind}"];
+        if (span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage)
+        {
+            if (span.SystemStage is { } stage)
+                return new(Stage(stage, localizer), localizer[$"Workbench:Timing:Activities:{stage}"]);
 
-        var activity = span.CallbackKind is { } callback
-            ? Callback(callback, localizer)
-            : span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier && span.Barrier is { } activityBarrier
-                ? localizer[$"Enums:Barrier:{activityBarrier}"]
-                : span.WorkItemId ?? span.Name ?? localizer[$"Enums:TraceKind:{span.Kind}"];
-        var secondary = span.ModulePhase is { } phase
-            ? $"{activity} · {Phase(phase, localizer)}"
-            : activity;
+            var phaseName = span.Name switch
+            {
+                "Describe" => "Describe",
+                "FinalizeOptions" => "FinalizeOptions",
+                "DeclareContracts" => "DeclareContracts",
+                "ConfigureBuilder / ConfigureServices" or "ConfigureServices" => "RegisterServices",
+                "PostConfigureServices" => "PostConfigureServices",
+                "ConfigApplicationPipeline_BeforeRouting" => "BeforeRouting",
+                "ConfigApplicationPipeline_AfterRouting" => "AfterRouting",
+                "ConfigureEndpoints" => "ConfigureEndpoints",
+                _ => "Other"
+            };
+            return new(localizer[$"Workbench:Timing:Phases:{phaseName}"], category);
+        }
 
-        return new ModuleDiagnosticsTraceDisplay(primary, secondary);
+        if (span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork)
+            return new(WorkName(span, localizer), moduleName ?? category.Value);
+        if (span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier)
+            return new(span.Barrier is { } barrier ? localizer[$"Enums:Barrier:{barrier}"] : category, category);
+
+        var activity = span.CallbackKind is { } callback && callback != ModuleCallbackKind.Lifecycle
+            ? Callback(callback, localizer) : null;
+        var phase = span.ModulePhase is { } modulePhase ? Phase(modulePhase, localizer) : category.Value;
+        return new(moduleName ?? category.Value, activity is null ? phase : $"{phase} · {activity}");
     }
 
     internal static string Finding(
@@ -91,8 +127,7 @@ internal static class ModuleDiagnosticsDisplay
                     : localizer["Common:Unknown"]],
             ModuleDiagnosticFindingCodes.STARTUP_WORK_FAILED => localizer[
                 "Findings:StartupWorkFailed",
-                finding.RelatedModules.FirstOrDefault().Value,
-                finding.Evidence.WorkItemId ?? string.Empty],
+                finding.RelatedModules.FirstOrDefault().Value],
             ModuleDiagnosticFindingCodes.STARTUP_WORK_COMMIT_FAILED => localizer[
                 "Findings:StartupWorkCommitFailed",
                 finding.RelatedModules.FirstOrDefault().Value,

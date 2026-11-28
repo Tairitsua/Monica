@@ -599,7 +599,14 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 ImplementationType = implementation,
                 RegistrationOwner = owner,
                 Kind = TypeActivationKind.HostedService,
+                ModuleType = owner is not null && typeof(IModule).IsAssignableFrom(owner) ? owner : null,
                 Mode = mode,
+                ReasonCode = admitted is not null ? ResourceActivationReasonCode.Infrastructure : mode switch
+                {
+                    ActivationMode.Manual => ResourceActivationReasonCode.PolicyHeld,
+                    ActivationMode.Disabled => ResourceActivationReasonCode.OwnerIneligible,
+                    _ => ResourceActivationReasonCode.AutomaticAdmitted
+                },
                 Reason = admitted is not null ? "Module lifecycle and explicit execution infrastructure."
                     : mode switch
                     {
@@ -987,7 +994,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
                         .Select(plan => application.Dependencies.ResolveModuleKey(plan.Registration.ModuleType))
                         .Distinct()
                         .ToImmutableArray(),
-                    MatchCount = compilation.GetMatches(query).Count
+                    MatchCount = compilation.GetMatches(query).Count,
+                    Criteria = TypeQueryDiagnostics.Describe(query)
                 })
                 .ToArray();
             application.Profiling.RecordTypeDiscoveryCompilation(

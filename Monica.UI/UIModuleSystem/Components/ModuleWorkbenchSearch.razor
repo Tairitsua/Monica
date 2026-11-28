@@ -1,0 +1,20 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+<div class="ms-search-field">
+    <MoIcon Icon="@MoIcons.Search" Size="16px" />
+    <input type="search" autocomplete="off" placeholder="@Label" aria-label="@Label"
+           @bind:event="oninput" @bind:get="Value" @bind:set="ValueChanged.InvokeAsync" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="mo-vl-search-clear" title="@L["Workbench:ClearSearch"]"
+                aria-label="@L["Workbench:ClearSearch"]" @onclick="() => ValueChanged.InvokeAsync(string.Empty)">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+}

@@ -10,3 +10,7 @@ export function downloadJson(fileName, json) {
     anchor.remove();
     URL.revokeObjectURL(url);
 }
+export function selectFile(input) {
+    input.value = "";
+    input.click();
+}

@@ -9,55 +9,33 @@
     }
   },
   "Page": {
-    "Eyebrow": "MONICA / COMPOSITION FLIGHT RECORDER",
-    "Title": "Module workbench"
+    "Eyebrow": "Platform / Module System"
   },
   "Access": {
-    "Checking": "Checking diagnostics access…",
     "DeniedTitle": "Module diagnostics are unavailable",
     "DeniedDescription": "This workbench is enabled automatically only in Development. Other environments require explicit enablement and an authorized host policy."
   },
   "Actions": {
-    "ImportBaseline": "Compare",
+    "ImportBaseline": "Import JSON baseline",
     "Export": "Export",
     "Refresh": "Refresh",
-    "RemoveBaseline": "Remove baseline",
+    "RemoveBaseline": "Clear baseline",
     "Retry": "Retry",
-    "Reset": "Reset",
     "CopyCompositionId": "Copy full composition ID"
   },
   "Aria": {
     "SectionNavigation": "Module workbench sections",
-    "SnapshotIdentity": "Diagnostics snapshot identity",
-    "SummaryMetrics": "Composition summary metrics",
-    "OpenHelp": "Open diagnostics help",
-    "CloseHelp": "Close diagnostics help",
-    "ModuleCatalog": "Module catalog",
-    "InspectModule": "Inspect module {0}",
-    "CloseModuleDrawer": "Close module details",
-    "OptionDiagnostics": "Module configuration diagnostics",
+    "OpenHelp": "Diagnostics glossary",
+    "CloseModuleDrawer": "Close module evidence",
     "DependencyGraph": "Dependency graph with {0} modules and {1} direct edges",
-    "DependencyInspector": "Selected module dependency inspector",
-    "DependencyTable": "Direct dependency edge table"
+    "OptionDiagnostics": "Module configuration diagnostics"
   },
   "Common": {
     "All": "All",
-    "Final": "Final",
-    "Live": "Live",
-    "Revision": "Revision",
-    "Section": "Section",
-    "CapturedAt": "Captured {0}",
-    "RowsPerPage": "Rows per page",
     "Unknown": "Unknown",
     "NotAvailable": "N/A",
     "Unavailable": "Unavailable",
-    "Null": "null",
-    "Yes": "Yes",
-    "No": "No",
-    "None": "None",
-    "PagerInfo": "{first_item}-{last_item} of {all_items}",
-    "Copied": "Copied",
-    "CopyFailed": "Copy failed"
+    "Null": "null"
   },
   "Sections": {
     "Overview": "Overview",
@@ -69,77 +47,23 @@
   "Load": {
     "Loading": "Loading the first immutable snapshot…",
     "FailedTitle": "The diagnostics snapshot could not be loaded",
-    "FailedDescription": "No partial data is shown. Retry to request another internally consistent revision.",
-    "RefreshFailed": "The refresh failed; the previous revision remains visible."
+    "FailedDescription": "No partial data is shown. Retry to request another internally consistent revision."
   },
   "Export": {
     "Failed": "The sanitized diagnostics export could not be created."
   },
   "Comparison": {
     "Active": "Baseline active · total delta {0} · {1} module(s) added · {2} removed",
-    "Faster": "{0} faster",
-    "Slower": "{0} slower",
-    "Unchanged": "Unchanged",
     "FileTooLarge": "The selected baseline exceeds the 10 MB import limit.",
-    "Eyebrow": "PORTABLE BASELINE",
-    "EvidenceTitle": "Regression evidence",
-    "BaselineTimeline": "Baseline",
-    "ModulesChanged": "Module changes",
-    "EdgesChanged": "Edge changes",
-    "AddedModules": "Added modules ({0})",
-    "RemovedModules": "Removed modules ({0})",
-    "AddedEdges": "Added direct edges ({0})",
-    "RemovedEdges": "Removed direct edges ({0})",
-    "NoChanges": "No changes in this category.",
     "Errors": {
       "InvalidJson": "The selected file is not a valid module diagnostics export.",
       "IncompatibleSchema": "This export uses an incompatible diagnostics schema version.",
       "SnapshotUnavailable": "Load a current snapshot before importing a baseline."
     }
   },
-  "ResourceActivations": {
-    "Title": "Resource activation",
-    "Description": "Current admission decisions. Refresh after a manual operation; these records do not indicate execution success.",
-    "Filter": "Resource activation filter",
-    "Held": "Held or disabled",
-    "Count": "{0} held or disabled · {1} resources",
-    "Resource": "Resource",
-    "Owner": "Registration owner",
-    "Mode": "Activation",
-    "Reason": "Reason",
-    "Disabled": "Disabled",
-    "Manual": "Manual",
-    "Automatic": "Automatic",
-    "OpaqueFactory": "Factory implementation not resolved",
-    "NoExplicitOwner": "No explicit registration owner",
-    "Loading": "Loading resource activation…",
-    "LoadFailed": "Resource activation could not be loaded. Retry to read the current decisions.",
-    "RefreshFailed": "Refresh failed. The last successful resource view remains visible.",
-    "NoHeld": "No resources are currently held or disabled.",
-    "Empty": "No resource activation records have been reported."
-  },
   "Overview": {
-    "DebugModeEnabled": "Application debug mode is enabled. Registered capabilities may disclose stack traces, SQL and parameter values; authorization remains independent.",
-    "DebugModeDisabled": "Application debug mode is disabled. Server exception logs and trace identifiers remain available. Change Application:DebugMode and restart to enable additional diagnostics.",
-    "Kpis": {
-      "Composition": "Module composition",
-      "ActiveModules": "Active modules",
-      "Declared": "{0} declared",
-      "ServiceRegistration": "Service registration",
-      "TypeDiscovery": "Type discovery"
-    },
-    "CriticalPath": {
-      "Title": "Causal sequence",
-      "Hint": "Select evidence to synchronize timeline, module, and dependency context.",
-      "Count": "{0} causal intervals",
-      "Empty": "No causal blocking path was recorded.",
-      "SpanDescription": "{0}; {1}; duration {2}."
-    },
     "Findings": {
       "Title": "Findings",
-      "Sub": "{0} findings · {1} error(s)",
-      "Empty": "No structural or configured-budget findings.",
-      "Remaining": "Show {0} more findings",
       "BudgetTitle": "{0} exceeded budget",
       "BudgetEvidence": "Recorded {0}; configured budget {1}.",
       "DiagnosticCode": "Diagnostic code",
@@ -148,401 +72,62 @@
       "StartupWorkCommitFailed": "Startup work commit failed",
       "CompositionFailed": "Module composition failed",
       "Unknown": "Unrecognized diagnostic finding"
-    },
-    "Score": {
-      "Eyebrow": {
-        "Startup": "APPLICATION STARTUP",
-        "Composition": "MODULE COMPOSITION"
-      },
-      "Display": {
-        "Aria": "Recorded duration {0}"
-      },
-      "Lede": {
-        "OfWhich": "Recorded separately: ",
-        "Joiner": "; "
-      },
-      "Mark": {
-        "Composition": "Monica composition {0}",
-        "Work": "aggregate startup work {0}"
-      },
-      "Longest": {
-        "Prefix": ". Largest startup-work contributor: ",
-        "Suffix": "."
-      }
-    },
-    "Ledger": {
-      "Title": "Module contributions",
-      "Sub": "Ranked by registration callback + startup-work duration · {0} declared",
-      "SearchPlaceholder": "Name or assembly",
-      "FilterAria": "Capability filters",
-      "Filter": {
-        "HasStartupWork": "Has startup work",
-        "Web": "Web",
-        "Ui": "UI",
-        "Disabled": "Disabled"
-      },
-      "Aria": "Ranked module contributions",
-      "Column": {
-        "Rank": "#",
-        "Name": "Module",
-        "Recorded": "Recorded duration",
-        "Total": "Total"
-      },
-      "Cap": {
-        "Callback": "callbacks {0}",
-        "Work": "work {0}"
-      },
-      "Badge": {
-        "Disabled": "Disabled"
-      },
-      "Empty": "No module matches “{0}”",
-      "ShowMore": "Show remaining modules",
-      "ShowLess": "Collapse",
-      "Filtered": "Showing {0} of {1} modules",
-      "FullRegistry": "The full registry lives in the Modules section.",
-      "Legend": {
-        "Callback": "Registration callbacks",
-        "Work": "Startup work"
-      }
-    },
-    "Depth": {
-      "Title": "Dependency depth",
-      "Sub": "Level distribution of {0} active modules",
-      "Empty": "No active modules."
-    },
-    "Trace": {
-      "Eyebrow": "STARTUP TRACE",
-      "Title": "How startup unfolded",
-      "Count": "{0} spans"
     }
-  },
-  "Timeline": {
-    "Origin": "Elapsed from composition start",
-    "Expand": "Inspect {0} stages",
-    "Collapse": "Group stages",
-    "Lane": {
-      "Aria": "{0}, {1}",
-      "AggregateAria": "{0}, {1} recorded spans, aggregate duration {2}",
-      "Framework": "Framework stages",
-      "Discovery": "Type discovery",
-      "Registration": "Service callbacks",
-      "Lifecycle": "Lifecycle callbacks",
-      "Barriers": "Barrier waits",
-      "Work": "Startup work"
-    },
-    "Detail": {
-      "Select": "Inspect a recorded span",
-      "Aggregate": "{0} spans · {1} aggregate",
-      "Interval": "{0} → {1}",
-      "Duration": "Duration {0}"
-    },
-    "Note": {
-      "Intervals": "Bars use recorded offsets. Overlapping spans are not additive elapsed time."
-    },
-    "Empty": "No startup intervals were recorded."
   },
   "Performance": {
-    "Budgets": {
-      "Eyebrow": "CONFIGURED LIMITS",
-      "Title": "Performance budgets",
-      "Measurement": "{0} actual / {1} limit",
-      "Utilization": "{0} utilization",
-      "MeterAria": "{0}: {1} actual against a {2} budget."
-    },
-    "Waterfall": {
-      "Eyebrow": "STARTUP TIMELINE",
-      "Title": "Composition waterfall",
-      "Duration": "{0} total",
-      "Hint": "Select any interval to inspect its exact timing and synchronize its owning module.",
-      "VisibleCount": "Showing {0} of {1} intervals",
-      "Legend": "Timeline interval categories",
-      "Zoom": "Timeline zoom controls",
-      "ZoomOut": "Zoom out",
-      "Fit": "Fit entire composition",
-      "FocusSelected": "Focus selected interval",
-      "ZoomIn": "Zoom in",
-      "ZoomLevel": "Zoom level {0}",
-      "Omitted": "{0} lower-contribution intervals are omitted from the visual timeline. Open the table alternative for the selected projection.",
-      "Empty": "No composition intervals were recorded.",
-      "TimelineRegion": "Interactive module composition timeline",
-      "Selected": "Selected interval",
-      "TableAlternative": "Interval table alternative",
-      "SpanDescription": "{0}; {1}; starts at {2}; ends at {3}; duration {4}.",
-      "SpanId": "Span ID"
-    },
-    "Contributors": {
-      "Eyebrow": "SERIAL + STARTUP WORK",
-      "Title": "Top contributors",
-      "Empty": "No module contributions match these filters."
-    },
-    "Filters": {
-      "Limit": "Rows",
-      "MinimumMs": "Minimum ms",
-      "HideZero": "Hide zero-duration"
-    },
-    "Blocking": {
-      "Eyebrow": "BARRIER CAUSALITY",
-      "Title": "Blocking chain",
-      "Empty": "No startup-work item delayed a required barrier.",
-      "BarrierSpan": "Barrier span",
-      "WorkSpan": "Work span",
-      "CommitSpan": "Commit span · {0}"
-    },
-    "Discovery": {
-      "Eyebrow": "ONE DISCOVERY COMPILATION",
-      "Title": "Typed discovery stages",
-      "StageAria": "{0}, {1}."
-    },
-    "StartupWork": {
-      "Eyebrow": "SCHEDULED STARTUP WORK",
-      "Title": "Startup-work executions",
-      "Empty": "No startup-work spans were recorded."
-    },
     "Columns": {
-      "Span": "Span",
-      "Start": "Start",
-      "Duration": "Duration",
-      "Kind": "Kind",
       "Callbacks": "Callbacks",
-      "StartupWork": "Startup work",
-      "Total": "Total",
-      "Module": "Module",
-      "WorkItem": "Work item",
-      "Queue": "Queue",
-      "State": "State",
-      "End": "End"
-    }
-  },
-  "Modules": {
-    "Eyebrow": "DECLARED MODULE INVENTORY",
-    "Title": "Module catalog",
-    "ResultCount": "{0} of {1} modules",
-    "Empty": "No module matches the current filters.",
-    "DependencyCounts": "{0} requires · {1} dependents",
-    "Cost": {
-      "Legend": "Recorded cost composition",
-      "Callbacks": "Serial callbacks",
-      "StartupWork": "Startup work",
-      "ScaleHint": "Bar width is relative to the highest recorded module cost. Colors separate serial callbacks from startup work.",
-      "MeterAria": "{0}: callbacks {1}, startup work {2}."
-    },
-    "Summary": {
-      "Active": "Active",
-      "Ui": "UI modules",
-      "Web": "Web modules",
-      "MaximumDepth": "Maximum depth",
-      "ScopeHint": "Whole-snapshot totals; UI and Web capabilities may overlap."
-    },
-    "Filters": {
-      "Search": "Search modules",
-      "SearchPlaceholder": "Type, namespace, or assembly",
-      "State": "State",
-      "Capability": "Capability",
-      "Assembly": "Assembly",
-      "MinimumCost": "Minimum cost (ms)",
-      "HasDependencies": "Has direct dependencies"
-    },
-    "Columns": {
-      "Module": "Module",
-      "State": "State",
-      "Assembly": "Assembly",
-      "Depth": "Depth",
-      "Dependencies": "Direct relationships",
-      "Cost": "Recorded cost",
-      "Actions": "Actions"
+      "StartupWork": "Startup work"
     }
   },
   "Dependencies": {
-    "Eyebrow": "DIRECT COMPILED TOPOLOGY",
-    "Title": "Module topology",
-    "Description": "Explore the complete compiled host graph, then focus any module to inspect its direct neighborhood and causal role.",
-    "FocusModule": "Focus module",
-    "Expand": "Expand past {0} hop(s)",
     "Controls": {
-      "Label": "Dependency graph controls",
-      "Scope": "Dependency graph scope",
-      "FullHost": "Full host",
-      "Neighborhood": "Selected neighborhood",
-      "Layout": "Layout",
-      "Search": "Highlight modules",
-      "SearchPlaceholder": "Module name",
-      "ZoomIn": "Zoom in",
-      "ZoomOut": "Zoom out",
       "Fit": "Fit graph",
       "FocusSelected": "Center selected module"
     },
-    "Layouts": {
-      "Force": "Force layout",
-      "Layered": "Dependency layers",
-      "Radial": "Radial depth"
-    },
-    "Overview": {
-      "Modules": "Modules",
-      "Edges": "Direct edges",
-      "Depth": "Maximum depth",
-      "UiModules": "UI modules",
-      "WebModules": "Web modules"
-    },
-    "Legend": {
-      "Title": "Dependency graph legend",
-      "Core": "Core",
-      "Ui": "UI",
-      "Web": "Web",
-      "HostRequired": "Web host required",
-      "Requires": "Requires",
-      "RequiredBy": "Required by"
-    },
     "Graph": {
       "Rendering": "Rendering module topology…",
-      "Failed": "The dependency graph could not be rendered.",
-      "FullHostMode": "Full-host mode",
-      "NeighborhoodMode": "{0}-hop neighborhood"
+      "Failed": "The dependency graph could not be rendered."
     },
     "Selected": {
-      "Eyebrow": "SELECTED MODULE",
-      "Depth": "Depth {0}",
-      "RequiresCount": "{0} direct dependencies",
-      "RequiredByCount": "{0} direct dependents",
-      "InspectHint": "Select to inspect module details.",
       "Requires": "Direct dependencies",
-      "RequiredBy": "Direct dependents",
-      "NoDependencies": "No direct dependencies",
-      "NoDependents": "No direct dependents",
-      "Inspect": "Inspect module"
-    },
-    "Table": {
-      "Show": "Show direct-edge table",
-      "Hide": "Hide direct-edge table",
-      "Source": "Requiring module",
-      "Target": "Required module"
+      "RequiredBy": "Direct dependents"
     }
   },
   "Discovery": {
-    "Eyebrow": "TYPE DISCOVERY COMPILER",
-    "Title": "Discovery evidence",
-    "Description": "One plan declaration pass, one centralized compilation, and one registration commit boundary.",
-    "Counts": {
-      "Assemblies": "Assemblies",
-      "Types": "Types enumerated",
-      "Plans": "Non-empty plans",
-      "Queries": "Distinct queries",
-      "Matches": "Matches",
-      "ScopeHint": "Matches count type-query observations and can exceed the number of enumerated types."
-    },
-    "Stages": {
-      "Title": "Recorded discovery stages",
-      "Description": "Recorded in execution order. Expand a stage to inspect its span identity.",
-      "SpanId": "Span identity",
-      "Empty": "No discovery stage intervals were recorded."
-    },
-    "Queries": {
-      "Title": "Query contributions",
-      "Description": "Structurally identical queries are evaluated once and shared by their consuming modules.",
-      "QueryId": "Query ID",
-      "Consumers": "Consumers",
-      "Matches": "Matches",
-      "Empty": "No non-empty discovery query was compiled."
-    },
-    "Commit": {
-      "Title": "Registration commit outcomes",
-      "Callbacks": "Commit callbacks",
-      "Added": "Services added",
-      "Replaced": "Services replaced",
-      "Skipped": "Conditional adds skipped",
-      "Excluded": "Types excluded",
-      "Description": "Service mutations recorded at the discovery commit boundary."
-    },
-    "Inventory": {
-      "Eyebrow": "ASSEMBLY RESOLUTION",
-      "Title": "Assembly inventory",
-      "Description": "Loaded lazily when Discovery opens, issue-first, searchable, and locally paged.",
-      "Loading": "Loading the cached assembly inventory…",
-      "Failed": "The assembly inventory could not be loaded.",
-      "PanelTitle": "Assembly records and scan evidence",
-      "Search": "Search assemblies or paths",
-      "Summary": {
-        "EntryAssembly": "Entry assembly",
-        "ScanScope": "Scan scope",
-        "Considered": "Considered",
-        "Attention": "Needs attention"
-      },
-      "Configuration": {
-        "Title": "Scan configuration",
-        "CapturedAt": "Captured {0}",
-        "DefaultAssemblies": "Use default assemblies",
-        "Includes": "Include patterns",
-        "Excludes": "Exclude patterns"
-      },
-      "Records": {
-        "Title": "Assembly records",
-        "ResultCount": "{0} of {1} assemblies",
-        "Empty": "No assembly matches the current search and outcome scope."
-      },
-      "Facets": {
-        "Label": "Assembly outcome scope",
-        "Attention": "Attention ({0})",
-        "ScanScope": "Scan scope ({0})",
-        "Excluded": "Excluded ({0})",
-        "All": "All ({0})",
-        "Hint": "Attention and scan scope can overlap. Counts describe the complete cached inventory."
-      },
-      "Columns": {
-        "Outcome": "Outcome",
-        "Assembly": "Assembly",
-        "Version": "Version",
-        "Path": "Local path",
-        "Failure": "Failure evidence"
-      },
-      "Markers": {
-        "EntryAssembly": "Entry assembly"
-      }
+    "Assemblies": {
+      "Loading": "Reading assembly inventory…",
+      "LoadFailed": "Unable to read assembly inventory."
     }
   },
   "ModuleDrawer": {
     "Eyebrow": "MODULE DETAILS",
     "Tabs": {
       "Summary": "Summary",
-      "Performance": "Performance",
       "Dependencies": "Dependencies",
-      "Configuration": "Configuration",
-      "Errors": "Errors"
+      "Configuration": "Options",
+      "Errors": "Findings",
+      "Timing": "Timing"
     },
     "Fields": {
       "State": "State",
       "Phase": "Last phase",
       "Order": "Registration order",
-      "Depth": "Dependency depth",
       "Assembly": "Assembly",
-      "Errors": "Errors",
       "FullType": "Full type"
     },
-    "Capabilities": {
-      "Title": "Capabilities",
-      "UI": "UI",
-      "Web": "Web",
-      "WebHost": "Web host required",
-      "Core": "Core"
-    },
     "Performance": {
-      "Spans": "Recorded spans",
-      "Empty": "No module-owned spans were recorded.",
       "Recorded": "Cumulative recorded time",
-      "RecordedValue": "{0} cumulative recorded time",
-      "Breakdown": "Callbacks {0}; startup work {1}; cumulative recorded time {2}.",
-      "SpanIdentity": "Interval ID"
+      "Breakdown": "Callbacks {0}; startup work {1}; cumulative recorded time {2}."
     },
     "Dependencies": {
-      "OpenExplorer": "Open neighborhood explorer",
-      "Empty": "None"
+      "OpenExplorer": "Open neighborhood explorer"
     },
     "Options": {
       "RedactedPolicyTitle": "Complete configuration view",
       "RedactedPolicy": "Every public property on the module option type is listed. Sensitive values are redacted and nested values are bounded; computed and runtime-only values remain identified by property and type.",
       "RevealPolicyTitle": "Sensitive debug disclosure is active",
       "RevealPolicy": "Sensitive markers are bypassed in this Development-only live view, so credentials, tokens, and private endpoints may be visible. Avoid screenshots or shared recordings.",
-      "Projection": "MODULE CONFIGURATION",
-      "ProjectionSummary": "Module configuration summary",
-      "Profile": "Profile · {0}",
       "VisibleCount": "{0} entries shown",
       "SensitiveCount": "{0} sensitive",
       "ProjectionTruncated": "Some nested values or collection items are truncated",
@@ -551,16 +136,19 @@
       "Failed": "Module configuration could not be loaded.",
       "UnfinalizedTitle": "Configuration is still being finalized",
       "Unfinalized": "Module configuration will be available after option finalization completes.",
-      "EmptyTitle": "No public configuration properties",
       "Empty": "This option type defines no public configuration properties.",
       "Present": "Configured (value redacted)",
       "NotPresent": "Not configured",
-      "Truncated": "{0}… (truncated)",
       "CollectionCount": "{0} item(s)",
       "ObjectCount": "{0} properties",
       "Unsupported": "Value not projected",
       "SensitiveProtected": "Sensitive · protected",
-      "SensitiveRevealed": "Sensitive · visible"
+      "SensitiveRevealed": "Sensitive · visible",
+      "EmptyTitle": "No public configuration properties",
+      "Profile": "Profile · {0}",
+      "Projection": "MODULE CONFIGURATION",
+      "ProjectionSummary": "Module configuration summary",
+      "Truncated": "{0}… (truncated)"
     },
     "Errors": {
       "Empty": "No structured finding is related to this module."
@@ -568,24 +156,7 @@
     "Identity": "Identity"
   },
   "Help": {
-    "Eyebrow": "READING THE WORKBENCH",
-    "Title": "Diagnostics glossary",
-    "CriticalPath": {
-      "Title": "Critical path",
-      "Description": "The causal wall-clock chain that determines when the host can accept traffic."
-    },
-    "Outcome": {
-      "Title": "Structural outcome",
-      "Description": "Succeeded, degraded, or failed is separate from optional, host-configured performance budgets."
-    },
-    "Discovery": {
-      "Title": "Discovery compilation",
-      "Description": "Queries compile once against the cached business-type snapshot; commit consumes matches without scanning again."
-    },
-    "Privacy": {
-      "Title": "Safe diagnostics",
-      "Description": "Exports always omit options, paths, stack traces, and raw failures. The live view lists all public configuration properties; marked sensitive values are redacted unless the host enables Development-only sensitive debugging."
-    }
+    "Title": "Diagnostics glossary"
   },
   "Enums": {
     "Outcome": {
@@ -642,17 +213,6 @@
       "StartupWork": "Startup work",
       "StartupBarrier": "Startup barrier"
     },
-    "CatalogState": {
-      "All": "All states",
-      "Active": "Active",
-      "Disabled": "Disabled"
-    },
-    "CatalogCapability": {
-      "All": "All capabilities",
-      "Ui": "UI",
-      "Web": "Web",
-      "WebHostRequired": "Web host required"
-    },
     "ModuleState": {
       "Active": "Active",
       "Disabled": "Disabled"
@@ -663,34 +223,434 @@
       "Excluded": "Excluded",
       "ResolutionFailed": "Resolution failed",
       "PartialTypeLoad": "Partial type load"
-    },
-    "OptionKind": {
-      "Value": "Scalar value",
-      "Presence": "Protected presence",
-      "Count": "Collection count",
-      "Object": "Configuration group",
-      "Collection": "Collection",
-      "Unavailable": "Unavailable",
-      "Unsupported": "Value not projected"
-    },
-    "SpanState": {
-      "Complete": "Complete",
-      "Running": "Running",
-      "Failed": "Failed"
     }
   },
   "Findings": {
     "PerformanceBudgetExceeded": "{0} took {1}, exceeding the configured {2} budget.",
     "RegistrationFailed": "Module {0} failed during {1}.",
-    "StartupWorkFailed": "Module {0} startup work {1} failed.",
+    "StartupWorkFailed": "Startup work failed in {0}.",
     "StartupWorkCommitFailed": "Module {0} failed while committing startup work from {1}.",
     "CompositionFailed": "Module composition failed. Inspect the related modules and trace spans for causal evidence.",
     "Unknown": "Unrecognized finding code: {0}"
   },
-  "Atlas": {
+  "Workbench": {
+    "Titles": {
+      "Overview": "Module System Overview",
+      "Performance": "Startup Timing & Performance",
+      "Modules": "Module Catalog & Options",
+      "Dependencies": "Module Dependency Topology",
+      "Discovery": "Assemblies & Type Discovery"
+    },
+    "Outcomes": {
+      "Succeeded": "Final · Healthy",
+      "Degraded": "Final · Degraded",
+      "Failed": "Final · Failed",
+      "Live": "Live · Composing"
+    },
+    "Environment": {
+      "Development": "Development",
+      "Production": "Production",
+      "Staging": "Staging"
+    },
+    "HostSnapshot": "Host snapshot",
+    "Revision": "Rev #{0}",
+    "Captured": "Captured",
+    "NotCaptured": "Not yet captured",
+    "Close": "Close",
+    "Duration": "Duration",
+    "Attention": "Needs attention",
+    "Enabled": "Enabled",
+    "Unavailable": "Unavailable",
+    "Module": "Module",
+    "InspectModule": "Open module evidence",
+    "Reset": "Reset filters",
+    "ClearSearch": "Clear search",
+    "LoadingBody": "Reading the host’s registrations, topology, and startup timings.",
+    "EmptyTitle": "This host has no declared modules",
+    "EmptyBody": "This revision contains zero module registrations. Refresh after composition to check for new evidence.",
+    "Capabilities": {
+      "core": "Core",
+      "web": "Web",
+      "ui": "UI",
+      "webHost": "Requires Web host",
+      "requiresWeb": "Requires Web host"
+    },
+    "Depth": {
+      "Label": "Depth",
+      "None": "No prerequisites",
+      "Chain": "{0}-hop chain"
+    },
+    "Stale": {
+      "Title": "Refresh failed · last snapshot retained",
+      "Body": "The last successful capture was at {0}. Retry to read the current revision."
+    },
+    "Debug": {
+      "Title": "Application debug mode is enabled",
+      "Body": "Debug diagnostics can include additional context. Workbench access still follows the host’s authorization policy."
+    },
+    "Baseline": {
+      "Compare": "Compare baseline",
+      "Capture": "Use current snapshot as baseline",
+      "Active": "Baseline {0} · revision #{1}",
+      "ViewDiff": "View performance diff",
+      "Diff": "Baseline comparison",
+      "Ghost": "Baseline timing",
+      "NoDeltas": "No measurable change in module cost.",
+      "Regressions": "Largest regressions",
+      "Improvements": "Largest improvements",
+      "ImportHelp": "Select a JSON snapshot exported from the Module System workbench."
+    },
     "Overview": {
-      "StartupNotTracked": "Application startup was not tracked in this host.",
-      "DirectDependencies": "Direct dependencies"
+      "Startup": "Application startup to readiness",
+      "Composition": "Monica module composition",
+      "StartupPopulation": "Total startup · Monica composition {0}",
+      "CompositionPopulation": "Measured from the start of composition",
+      "Overhead": "Host time outside module composition · {0}",
+      "Untracked": "End-to-end application startup was untracked. The timeline uses only the Monica composition clock.",
+      "Active": "{0}/{1} active modules",
+      "Errors": "{0} startup errors",
+      "Budgets": "{0} over budget",
+      "Barriers": "Blocking segments · {0}",
+      "Held": "{0} held or disabled resources",
+      "ActiveTitle": "Active modules",
+      "ActiveMeta": "{0} declared · {1} disabled",
+      "CompositionMeta": "Service registration {0} · Discovery {1}",
+      "Topology": "Dependency edges & depth",
+      "DepthMeta": "Longest prerequisite chain D{0}",
+      "Types": "Discovered types",
+      "TypeMeta": "{0:N0} assemblies · {1:N0} services added",
+      "Attention": "Review {0} from this composition.",
+      "FindingsShort": "{0} startup findings",
+      "Calm": "Composition completed without startup findings.",
+      "Live": "Composition is still in progress.",
+      "Largest": "The highest recorded module cost is {0} at {1}.",
+      "FindingMeta": "{0} findings · {1} startup errors",
+      "NoFindings": "No startup findings or budget breaches were recorded.",
+      "Top": "Five slowest modules",
+      "TopMeta": "Recorded serial callbacks and parallel startup work.",
+      "NoCost": "No module timing has been recorded.",
+      "DepthTitle": "Dependency depth distribution",
+      "DepthPopulation": "{0} active modules by longest prerequisite chain and capability."
+    },
+    "Timeline": {
+      "Title": "Composition timeline",
+      "Clock": "Monica composition clock · 0 ms to {0}. Application startup uses a separate clock.",
+      "Waterfall": "View execution waterfall",
+      "Empty": "No composition timing has been recorded yet.",
+      "Hint": "Hover or focus a lane to preview it. Select a lane to pin the readout.",
+      "Readout": "{0} spans · offsets {1}–{2}",
+      "Lanes": {
+        "setup": "Configuration & setup",
+        "discovery": "Type discovery",
+        "registration": "Service registration",
+        "work": "Parallel startup work",
+        "barrier": "Startup barriers",
+        "pipeline": "Pipeline & endpoints"
+      }
+    },
+    "Resources": {
+      "Title": "Resource admission watch",
+      "Description": "Live activation decisions for the current host.",
+      "Refresh": "Refresh resources",
+      "Resource": "Resource",
+      "Kind": "Kind",
+      "Mode": "Activation",
+      "Reason": "Reason",
+      "Calm": "No held or disabled resources.",
+      "Empty": "No resource observations were published.",
+      "Unavailable": "Resource refresh failed",
+      "RefreshFailed": "Retry to read the current activation decisions.",
+      "Modes": {
+        "Automatic": "Automatic",
+        "Manual": "Manual · held",
+        "Disabled": "Disabled"
+      },
+      "Kinds": {
+        "Service": "Service",
+        "RequestHandler": "Request handler",
+        "ExternalSubscription": "Event subscription",
+        "Job": "Scheduled job",
+        "HostedService": "Hosted service",
+        "Endpoint": "Endpoint",
+        "Seeder": "Startup seeder",
+        "Outbox": "Transactional outbox",
+        "DataChannel": "Data channel"
+      },
+      "Reasons": {
+        "Infrastructure": "Module lifecycle or explicit execution infrastructure is admitted.",
+        "PolicyHeld": "Automatic execution is held by host policy.",
+        "OwnerIneligible": "The resource owner is ineligible in this host.",
+        "AutomaticAdmitted": "The resource is permitted to run automatically.",
+        "PassiveLocal": "The subscription is passive and in-process.",
+        "TestDeliveryOnly": "Only explicit local test delivery is admitted.",
+        "IsolatedJobStore": "Explicit jobs use the isolated in-memory store.",
+        "SeederDependencyHeld": "An automatic seeder dependency is held.",
+        "ManualSeeder": "The seeder requires an explicit request.",
+        "ConfigurationReadOnly": "Managed configuration can read its existing store.",
+        "ConfigurationWritable": "Managed configuration can publish and initialize its store.",
+        "ReloadSubscribed": "Configuration reload notifications are automatically subscribed.",
+        "ReloadManual": "Explicit edits can publish invalidations without automatic reload subscriptions.",
+        "TelemetryLocalOnly": "Only in-process telemetry and local console output are admitted.",
+        "DataChannelSetupAllowed": "The setup may declare and materialize channels.",
+        "DataChannelSetupHeld": "The setup is held before construction.",
+        "DataChannelMaterialized": "A channel has been materialized by its setup.",
+        "DataChannelRetired": "A channel has been retired because its role was quarantined.",
+        "DataChannelHeld": "The channel setup has not been run.",
+        "DataChannelDisabled": "The channel setup owner is ineligible.",
+        "DataChannelStopped": "The channel setup endpoints are stopped.",
+        "DataChannelStarting": "The channel setup is starting.",
+        "DataChannelRunning": "The channel setup has initialized its channels.",
+        "DataChannelStopping": "The channel setup is stopping.",
+        "DataChannelFailed": "The channel setup lifecycle operation failed.",
+        "DiscoveryRegistryReadOnly": "The registry permits queries and holds writes and background work.",
+        "DiscoveryRegistryWritable": "Registration, heartbeat, and election are permitted.",
+        "OutboxStagingOnly": "Transactional staging remains available while background dispatch is held.",
+        "OutboxDispatch": "Automatic transactional outbox dispatch is permitted."
+      }
+    },
+    "Performance": {
+      "Population": "{0:N0} recorded spans · service registration {1}",
+      "Callbacks": "Serial callbacks {0}",
+      "Work": "Parallel work {0}",
+      "Wait": "Barrier waits {0}",
+      "BudgetCount": "{0}/{1} over budget",
+      "Slowest": "The slowest framework stage is {0} at {1}.",
+      "Longest": "The longest module callback is in {0} at {1}.",
+      "Budgets": "Performance budgets",
+      "NoBudgets": "No startup budgets are configured for this host.",
+      "Exceeded": "Over budget",
+      "Within": "Within budget",
+      "Actual": "Observed {0}",
+      "Limit": "Limit {0}",
+      "Blocking": "Blocking chain & parallel startup work",
+      "NoBlocking": "No blocking waits or startup tasks were recorded.",
+      "StartupWork": "Parallel startup work",
+      "Queue": "Queued {0}"
+    },
+    "Waterfall": {
+      "Title": "Composition execution waterfall",
+      "Description": "Offsets start at composition entry. Select a span to read its exact interval and inspect its module.",
+      "Zoom": "Waterfall zoom",
+      "ZoomIn": "Zoom in",
+      "ZoomOut": "Zoom out",
+      "Fit": "Fit",
+      "Stage": "Stage / module",
+      "Start": "Start offset",
+      "Activity": "Activity",
+      "Range": "Offset {0}–{1}",
+      "Table": "Trace span table",
+      "Empty": "No spans match this selection.",
+      "Kinds": {
+        "SystemStage": "Framework stages",
+        "discovery": "Type discovery",
+        "ModuleCallback": "Module callbacks",
+        "StartupWork": "Parallel startup work",
+        "StartupBarrier": "Barrier waits"
+      }
+    },
+    "Timing": {
+      "UnnamedWork": "Startup task",
+      "Phases": {
+        "Describe": "Dependency resolution",
+        "FinalizeOptions": "Finalize module options",
+        "DeclareContracts": "Declare service contracts",
+        "RegisterServices": "Register host services",
+        "PostConfigureServices": "Post-configure services",
+        "BeforeRouting": "Assemble middleware before routing",
+        "AfterRouting": "Assemble middleware after routing",
+        "ConfigureEndpoints": "Map HTTP and hub endpoints",
+        "Other": "Framework stage"
+      },
+      "Activities": {
+        "ApplicationConfiguration": "Apply the host’s AddMonica registrations",
+        "TypeDiscoveryPlanDeclaration": "Collect the modules’ structural scan queries",
+        "TypeDiscoveryAssemblyResolution": "Resolve the configured assembly scope",
+        "TypeDiscoveryTypeEnumeration": "Read the types in the scan scope",
+        "TypeDiscoveryQueryEvaluation": "Match business types against compiled queries",
+        "TypeDiscoveryRegistrationCommit": "Apply matching service registrations"
+      }
+    },
+    "Modules": {
+      "ActiveLabel": "Active declared modules",
+      "Population": "of {0} declared · across {1} assemblies",
+      "DisabledCount": "{0} disabled",
+      "AttentionCount": "{0} need attention",
+      "Matrix": "Dependency depth × capability",
+      "MatrixHelp": "Select a depth or capability to filter the registry. Open a square for module evidence.",
+      "ClearMatrix": "Clear matrix filters",
+      "NoActive": "No active modules in the dependency graph.",
+      "Registry": "Declared module registry",
+      "NoMatches": "No modules match the current filters.",
+      "Range": "Showing {0}–{1} of {2} matching modules · {3} declared",
+      "Search": "Find modules or assemblies…",
+      "State": "Module state",
+      "Assemblies": "All assemblies",
+      "Sort": "Sort modules",
+      "Capability": "Capabilities",
+      "Cost": "Recorded cost",
+      "RowActions": "Actions",
+      "States": {
+        "all": "All states",
+        "active": "Active",
+        "disabled": "Disabled",
+        "failed": "Needs attention"
+      },
+      "Sorts": {
+        "cost": "Duration",
+        "order": "Registration order",
+        "dependents": "Dependents",
+        "depth": "Dependency depth",
+        "name": "Name"
+      }
+    },
+    "Topology": {
+      "DirectEdges": "Direct dependency edges",
+      "Population": "connecting {0} active modules · max depth D{1}",
+      "Roots": "{0} roots (D0)",
+      "Hubs": "{0} hubs (≥{1} direct dependents)",
+      "Leaves": "{0} modules with no dependents",
+      "HubFinding": "{0} has the most direct dependents ({2}) and a transitive blast radius of {1}.",
+      "Deepest": "The longest prerequisite chain ends at {0}.",
+      "NoEdges": "No direct dependencies match this view.",
+      "Graph": "Module dependency graph",
+      "Scope": "Graph scope",
+      "Scopes": {
+        "full": "Full host",
+        "neighborhood": "Focus neighborhood"
+      },
+      "HopsLabel": "Neighborhood hops",
+      "Hops": "{0} hop(s)",
+      "Layout": "Graph layout",
+      "Layouts": {
+        "constellation": "Constellation",
+        "radial": "Orbital rings",
+        "layered": "Depth flow"
+      },
+      "Search": "Highlight modules…",
+      "Expand": "Expand canvas",
+      "Collapse": "Collapse canvas",
+      "Trace": "Trace mode",
+      "Traces": {
+        "direct": "Direct",
+        "upstream": "Upstream chain",
+        "downstream": "Blast radius"
+      },
+      "Dock": "Module impact",
+      "NoFocus": "No module focused",
+      "ClearFocus": "Clear graph focus",
+      "DockHint": "Select a node to inspect its impact",
+      "DockDescription": "Explore its prerequisites and dependents. Larger nodes have more direct dependents.",
+      "HubList": "Highest direct fan-in",
+      "TransitiveUp": "All prerequisites",
+      "Blast": "Blast radius",
+      "NoRelations": "No modules in this direction.",
+      "Degree": "{0} requires · {1} dependents",
+      "NodeLabel": "{0}, depth D{1}, {2} prerequisites, {3} direct dependents",
+      "HoverHint": "Hover or focus a node to preview details. Select to lock focus.",
+      "Viewport": "Graph viewport controls",
+      "FanInSize": "Node size · direct dependents",
+      "EdgeTable": "Direct dependency ledger",
+      "EdgeSearch": "Search requiring or required modules…",
+      "RequiringModule": "Requiring module",
+      "RequiredModule": "Required module"
+    },
+    "Discovery": {
+      "Issues": "Assemblies needing attention",
+      "InventoryUnknown": "Assembly inventory unavailable",
+      "Population": "load issues · {0}/{1} scanned",
+      "Count": {
+        "Scanned": "{0} scanned",
+        "PartialTypeLoad": "{0} partial type loads",
+        "ResolutionFailed": "{0} resolution failures",
+        "Excluded": "{0} excluded",
+        "ResolvedNotScanned": "{0} resolved, not scanned"
+      },
+      "AttentionCount": "{0} assembly load warnings",
+      "Find": "Enumerated {0} types. Query matching took {1} of discovery time ({2}) and committed {3}.",
+      "Added": "{0:N0} services added",
+      "Pipeline": "5-stage type discovery pipeline",
+      "PipelineMeta": "Assembly scan, matching, and registration were recorded in {0}.",
+      "Commit": {
+        "Added": "Services added",
+        "Skipped": "Skipped (already registered)",
+        "Replaced": "Replaced",
+        "Callbacks": "Commit callbacks"
+      },
+      "Consumers": "Type consumption by module",
+      "ConsumersMeta": "A shared query runs once and is credited to each consuming module.",
+      "NoConsumers": "No modules declared type discovery queries.",
+      "QueryCount": "Compiled queries · {0:N0}",
+      "Matches": "{0:N0} matches",
+      "Inventory": "Assembly resolution & scan inventory",
+      "Entry": "Entry assembly · {0} ({1})",
+      "EntryBadge": "Entry",
+      "DefaultAssemblies": "Default project assemblies",
+      "Include": "Include patterns",
+      "Exclude": "Exclude patterns",
+      "Search": "Find assembly or path…",
+      "NoAssemblies": "No assemblies match this view.",
+      "Facets": {
+        "attention": "Needs attention",
+        "scanned": "Scanned",
+        "excluded": "Excluded",
+        "all": "All"
+      },
+      "StageCounts": {
+        "Plans": "{0:N0} module plans",
+        "Scan": "{0:N0} in scope · {1:N0} excluded",
+        "Types": "{0:N0} types · {1:N0} excluded",
+        "Queries": "{0:N0} queries · {1:N0} matches"
+      },
+      "Criteria": {
+        "All": "All discovered business types",
+        "None": "No business types",
+        "ConcreteClass": "Concrete classes",
+        "ClosedClass": "Closed concrete classes",
+        "AssignableTo": "Assignable to {0}",
+        "SubclassOf": "Subclass of {0}",
+        "DeclaredAttribute": "Declares the {0} attribute",
+        "InheritedAttribute": "Declares or inherits the {0} attribute",
+        "OpenGenericInterface": "Implements {0}",
+        "Negated": "Excluding {0}",
+        "And": " and ",
+        "Or": " or "
+      }
+    },
+    "Drawer": {
+      "Unknown": "Module unavailable in this snapshot",
+      "UnknownBody": "The exact module identity is absent from the current composition revision.",
+      "CopyId": "Copy portable module ID",
+      "NoTiming": "No trace spans were recorded for this module.",
+      "FindingCount": "Findings ({0})",
+      "OptionSearch": "Search option names and paths…",
+      "NoOptionsMatch": "No option entries match this search.",
+      "OptionsJson": "Finalized default profile · JSON"
+    },
+    "Glossary": {
+      "Clock": {
+        "Title": "Startup and composition clocks",
+        "Description": "Application startup ends when the host is ready. The waterfall and swimlane start at Monica composition entry."
+      },
+      "Roles": {
+        "Title": "Module capabilities",
+        "Description": "Core modules carry core infrastructure. Web and UI are separate capabilities and can overlap."
+      },
+      "Depth": {
+        "Title": "Dependency depth",
+        "Description": "D0 has no prerequisite. Each successive depth adds one step along the longest prerequisite chain."
+      },
+      "Impact": {
+        "Title": "Impact and blast radius",
+        "Description": "Upstream counts prerequisites. Blast radius counts modules that depend on the selected module through one or more edges."
+      },
+      "Baseline": {
+        "Title": "Baseline overlays",
+        "Description": "A saved or imported snapshot provides timing overlays and shows how module cost changed."
+      },
+      "Privacy": {
+        "Title": "Diagnostic disclosure",
+        "Description": "Portable snapshots omit option values, local paths, stack traces, and raw exceptions."
+      }
     }
   }
 }

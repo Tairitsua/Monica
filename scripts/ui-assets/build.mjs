@@ -55,7 +55,7 @@ const d3 = await build({
     ...options,
     stdin: {
         contents: [
-            'export { drag, forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation,',
+            'export { drag, forceCenter, forceCollide, forceLink, forceManyBody, forceRadial, forceSimulation,',
             '         forceX, forceY, group, max, min, select, zoom, zoomIdentity, zoomTransform } from "d3";'
         ].join('\n'),
         resolveDir: root,

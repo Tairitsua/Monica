@@ -193,6 +193,8 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
             ImplementationType = typeof(ServiceDiscoveryClientHostedService),
             Kind = TypeActivationKind.HostedService,
             Mode = autonomous ? ActivationMode.Automatic : ActivationMode.Manual,
+            ModuleType = typeof(ModuleServiceDiscovery),
+            ReasonCode = autonomous ? ResourceActivationReasonCode.DiscoveryRegistryWritable : ResourceActivationReasonCode.DiscoveryRegistryReadOnly,
             Reason = autonomous ? "Registration, heartbeat and election permitted."
                 : "Registry queries remain available; registration, heartbeat, election and deletion are held."
         });

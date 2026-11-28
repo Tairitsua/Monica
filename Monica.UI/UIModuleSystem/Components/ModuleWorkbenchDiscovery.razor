@@ -1,146 +1,241 @@
-@using Microsoft.Extensions.Localization
-@using System.Globalization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-@if (Session.Snapshot is { } snapshot)
-{
-    <div class="discovery-layout">
-        <header class="discovery-summary" aria-labelledby="discovery-title">
-            <div class="discovery-summary__copy">
-                <span class="discovery-eyebrow">@L["Discovery:Eyebrow"]</span>
-                <h2 id="discovery-title">@L["Discovery:Title"]</h2>
-                <p>@L["Discovery:Description"]</p>
-            </div>
-            <div class="discovery-type-total">
-                <span>@snapshot.TypeDiscovery.Statistics.EnumeratedTypeCount.ToString("N0", CultureInfo.CurrentCulture)</span>
-                <small>@L["Discovery:Counts:Types"]</small>
-            </div>
-            <div class="discovery-counts"><MoFactGrid Facts="@DiscoveryFacts" /></div>
-            <p class="discovery-count-scope">@L["Discovery:Counts:ScopeHint"]</p>
-        </header>
-
-        <section class="discovery-stage-ledger" aria-labelledby="discovery-stages-title">
-            <header class="discovery-stage-heading">
-                <span class="discovery-stage-heading__icon" aria-hidden="true"><MoIcon Size="1.5rem" Icon="@MoIcons.Workflow" /></span>
-                <h3 id="discovery-stages-title">@L["Discovery:Stages:Title"]</h3>
-                <p>@L["Discovery:Stages:Description"]</p>
-                <span class="discovery-stage-total">@L["Performance:Waterfall:Duration", ModuleDiagnosticsDisplay.Duration(TotalStageDurationMs)]</span>
-            </header>
-            @if (snapshot.TypeDiscovery.Stages.Length == 0)
+@{
+    var snapshot = Session.Snapshot!;
+    var discovery = snapshot.TypeDiscovery;
+    var stats = discovery.Statistics;
+    var registrations = stats.ServiceRegistrations;
+    var inventory = Session.AssemblyInventory;
+    var issues = Session.AssemblyAttentionCount;
+    var scanned = inventory is null ? 0 : inventory.ScannedCount + inventory.PartialTypeLoadCount;
+    var stages = discovery.Stages.ToDictionary(stage => stage.Stage);
+    var maximum = discovery.Stages.Select(stage => stage.DurationMs).DefaultIfEmpty().Max();
+    var matchTime = stages.GetValueOrDefault(ModuleSystemStage.TypeDiscoveryQueryEvaluation)?.DurationMs ?? 0;
+    var share = snapshot.Summary.TypeDiscoveryDurationMs > 0 ? (matchTime / snapshot.Summary.TypeDiscoveryDurationMs).ToString("0%") : "—";
+    var facet = Route.Choice("facet", issues > 0 ? "attention" : "all", Facets);
+    var search = Route.Get("q") ?? string.Empty;
+    var assemblies = inventory?.Assemblies.Where(record => MatchesFacet(record, facet) &&
+        (record.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            record.Location?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) == true)).ToArray() ?? [];
+    var page = Math.Min(Route.Number("page", 1), Math.Max(1, (assemblies.Length + PAGE_SIZE - 1) / PAGE_SIZE));
+    var consumers = discovery.Queries.SelectMany(query => query.ConsumerModules.Select(consumer => (Consumer: consumer, Query: query)))
+        .GroupBy(row => row.Consumer).Select(group => new
+        {
+            Key = group.Key, Queries = group.Select(row => row.Query).ToArray(),
+            Matches = group.Sum(row => (long)row.Query.MatchCount)
+        }).OrderByDescending(record => record.Matches).ThenBy(record => record.Key.Value, StringComparer.Ordinal).ToArray();
+    var maxMatches = consumers.Select(consumer => consumer.Matches).DefaultIfEmpty().Max();
+}
+<section class="ms-sig ms-sig-compact">
+    <ModuleWorkbenchDecision Label="@L["Workbench:Discovery:Issues"]" Value="@(inventory is not null ? issues.ToString("N0") : "—")"
+                             Population="@(inventory is null ? L["Workbench:Discovery:InventoryUnknown"] : L["Workbench:Discovery:Population", scanned, inventory.Assemblies.Length])"
+                             Role="@(issues > 0 ? MoVisualRole.Warning : inventory is null ? MoVisualRole.Neutral : MoVisualRole.Success)">
+        <Reasons>
+            @if (inventory is not null)
             {
-                <MoContentState Compact="true"><p>@L["Discovery:Stages:Empty"]</p></MoContentState>
+                <ModuleWorkbenchReason Role="MoVisualRole.Success" Zero="@(inventory.ScannedCount == 0)">@L["Workbench:Discovery:Count:Scanned", inventory.ScannedCount]</ModuleWorkbenchReason>
+                <ModuleWorkbenchReason Role="MoVisualRole.Warning" Zero="@(inventory.PartialTypeLoadCount == 0)">@L["Workbench:Discovery:Count:PartialTypeLoad", inventory.PartialTypeLoadCount]</ModuleWorkbenchReason>
+                <ModuleWorkbenchReason Role="MoVisualRole.Error" Zero="@(inventory.ResolutionFailedCount == 0)">@L["Workbench:Discovery:Count:ResolutionFailed", inventory.ResolutionFailedCount]</ModuleWorkbenchReason>
+                <ModuleWorkbenchReason Role="MoVisualRole.Neutral" Zero="@(inventory.ExcludedCount == 0)">@L["Workbench:Discovery:Count:Excluded", inventory.ExcludedCount]</ModuleWorkbenchReason>
+                @if (inventory.NotScannedCount > 0)
+                {
+                    <ModuleWorkbenchReason Role="MoVisualRole.Third">@L["Workbench:Discovery:Count:ResolvedNotScanned", inventory.NotScannedCount]</ModuleWorkbenchReason>
+                }
+            }
+        </Reasons>
+        <Finding>
+            @if (issues > 0)
+            {
+                <MoValueMark Role="MoVisualRole.Warning" Href="@Route.With(("facet", "attention"), ("page", null))">@L["Workbench:Discovery:AttentionCount", issues]</MoValueMark>@(" ")
+            }
+            <MoRichFinding Template="@L["Workbench:Discovery:Find", stats.EnumeratedTypeCount.ToString("N0"), "{0}", Fmt(matchTime), "{1}"]" Values="@(new RenderFragment[]
+            {
+                ValueMark(share, MoVisualRole.Third),
+                ValueMark(L["Workbench:Discovery:Added", registrations.AddedCount], MoVisualRole.Success)
+            })" />
+        </Finding>
+    </ModuleWorkbenchDecision>
+    <section class="ms-funnel">
+        <header class="ms-funnel-head"><h2>@L["Workbench:Discovery:Pipeline"]</h2><p>@L["Workbench:Discovery:PipelineMeta", Fmt(snapshot.Summary.TypeDiscoveryDurationMs)]</p></header>
+        <ol class="ms-funnel-steps">
+            @for (var index = 0; index < Pipeline.Length; index++)
+            {
+                var (stage, role) = Pipeline[index];
+                stages.TryGetValue(stage, out var metric);
+                <li class="ms-funnel-step @role.ToCssClass()">
+                    <div class="ms-funnel-step-top">
+                        <b><i class="ms-swatch"></i> @(index + 1). @L[$"Enums:Stage:{stage}"]</b>
+                        <span class="mo-vl-mono">@(metric is not null ? Fmt(metric.DurationMs) : "—")</span>
+                    </div>
+                    <p>@StageCount(stage, stats, inventory)</p>
+                    <div class="ms-funnel-bar" aria-hidden="true"><i style="width:@Percent(metric?.DurationMs ?? 0, maximum)"></i></div>
+                </li>
+            }
+        </ol>
+    </section>
+    <dl class="ms-facts">
+        <div><dt><i class="ms-swatch @MoVisualRole.Success.ToCssClass()"></i>@L["Workbench:Discovery:Commit:Added"]</dt><dd>@registrations.AddedCount.ToString("N0")</dd></div>
+        <div><dt><i class="ms-swatch @MoVisualRole.Third.ToCssClass()"></i>@L["Workbench:Discovery:Commit:Skipped"]</dt><dd>@registrations.SkippedCount.ToString("N0")</dd></div>
+        <div><dt><i class="ms-swatch @MoVisualRole.Warning.ToCssClass()"></i>@L["Workbench:Discovery:Commit:Replaced"]</dt><dd>@registrations.ReplacedCount.ToString("N0")</dd></div>
+        <div><dt><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Workbench:Discovery:Commit:Callbacks"]</dt><dd>@stats.CommitCallbackCount.ToString("N0")</dd></div>
+    </dl>
+</section>
+
+<div class="ms-disc-grid">
+    <ModuleWorkbenchSurface Title="@L["Workbench:Discovery:Consumers"]" Icon="@MoIcons.Layers" Role="MoVisualRole.Third"
+                            Description="@L["Workbench:Discovery:ConsumersMeta"]" BodyClass="ms-consumer-list">
+        <Aside><span class="ms-count">@consumers.Length</span></Aside>
+        <ChildContent>
+            @if (consumers.Length == 0)
+            {
+                <MoContentState Compact="true">@L["Workbench:Discovery:NoConsumers"]</MoContentState>
+            }
+            @foreach (var consumer in consumers)
+            {
+                <article class="ms-consumer-row">
+                    <div class="ms-consumer-top">
+                        <a class="ms-row-link" href="@Route.Inspect(consumer.Key.Id)">@(Session.Evidence.Modules.TryGetValue(consumer.Key, out var module) ? module.TypeName : consumer.Key.Value)</a>
+                        <span class="ms-kind-tag">@L["Workbench:Discovery:QueryCount", consumer.Queries.Length]</span>
+                        <span class="ms-consumer-match mo-vl-mono">@L["Workbench:Discovery:Matches", consumer.Matches]</span>
+                    </div>
+                    @if (consumer.Queries.Any(query => query.Criteria is not null))
+                    {
+                        <p class="ms-dim ms-consumer-scope">
+                            @string.Join(" · ", consumer.Queries.Where(query => query.Criteria is not null)
+                                .Select(query => ModuleDiagnosticsDisplay.QueryScope(query.Criteria!, L)).Distinct())
+                        </p>
+                    }
+                    <div class="ms-consumer-bar" aria-hidden="true"><i style="width:@Percent(consumer.Matches, maxMatches)"></i></div>
+                </article>
+            }
+        </ChildContent>
+    </ModuleWorkbenchSurface>
+
+    <ModuleWorkbenchSurface Title="@L["Workbench:Discovery:Inventory"]" Icon="@MoIcons.FileSearch" Role="MoVisualRole.Info"
+                            Description="@(inventory?.Assemblies.FirstOrDefault(item => item.IsEntryAssembly) is { } entry ? L["Workbench:Discovery:Entry", entry.Name, entry.Version ?? "—"].Value : null)">
+        <Aside>@if (inventory is not null) { <span class="ms-count">@inventory.Assemblies.Length</span> }</Aside>
+        <ChildContent>
+            @if (inventory is null)
+            {
+                if (Session.AssemblyInventoryState == ModuleSystemLazyLoadState.Failed)
+                {
+                    <MoContentState role="alert" Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" />@L["Discovery:Assemblies:LoadFailed"]
+                        <button class="ms-action" type="button" @onclick="Session.EnsureAssemblyInventoryLoadedAsync">@L["Actions:Retry"]</button>
+                    </MoContentState>
+                }
+                else
+                {
+                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["Discovery:Assemblies:Loading"]</MoContentState>
+                }
             }
             else
             {
-                <ol class="discovery-stages">
-                    @for (var stageIndex = 0; stageIndex < snapshot.TypeDiscovery.Stages.Length; stageIndex++)
-                    {
-                        var stage = snapshot.TypeDiscovery.Stages[stageIndex];
-                        <li class="discovery-stage @StageRole(stage.Stage).ToCssClass()" @key="stage.SpanId">
-                            <span class="discovery-stage-number" aria-hidden="true">@((stageIndex + 1).ToString("D2"))</span>
-                            <span class="discovery-stage-name">@ModuleDiagnosticsDisplay.Stage(stage.Stage, L)</span>
-                            <MoTwoRoleMeter PrimaryValue="@stage.DurationMs"
-                                            ScaleMaximum="@TotalStageDurationMs"
-                                            PrimaryRole="@StageRole(stage.Stage)"
-                                            AccessibleDescription="@L["Performance:Discovery:StageAria",
-                                                ModuleDiagnosticsDisplay.Stage(stage.Stage, L),
-                                                ModuleDiagnosticsDisplay.Duration(stage.DurationMs)]" />
-                            <strong class="discovery-stage-duration" title="@ModuleDiagnosticsDisplay.ExactMilliseconds(stage.DurationMs)">@ModuleDiagnosticsDisplay.Duration(stage.DurationMs)</strong>
-                            <details class="discovery-stage-evidence">
-                                <summary>@L["Discovery:Stages:SpanId"]</summary>
-                                <IdentifierValue Value="@stage.SpanId" />
-                            </details>
-                        </li>
-                    }
-                </ol>
-            }
-        </section>
-
-        <ModuleWorkbenchAssemblyExplorer Session="@Session" />
-
-        <div class="discovery-grid">
-            <section class="discovery-query-ledger" aria-labelledby="query-title">
-                <header class="discovery-evidence-heading">
-                    <h3 id="query-title">@L["Discovery:Queries:Title"]</h3>
-                    <p>@L["Discovery:Queries:Description"]</p>
-                </header>
-                <div class="query-table-wrapper" role="region" aria-labelledby="query-title" tabindex="0">
-                    <MudTable T="TypeDiscoveryQuerySummary"
-                              Items="@snapshot.TypeDiscovery.Queries"
-                              Dense="true"
-                              Hover="true"
-                              Elevation="0"
-                              Breakpoint="Breakpoint.None">
-                        <HeaderContent>
-                            <MudTh>@L["Discovery:Queries:QueryId"]</MudTh>
-                            <MudTh>@L["Discovery:Queries:Consumers"]</MudTh>
-                            <MudTh>@L["Discovery:Queries:Matches"]</MudTh>
-                        </HeaderContent>
-                        <RowTemplate Context="query">
-                            <MudTd DataLabel="@L["Discovery:Queries:QueryId"]">
-                                <div class="query-identity"><IdentifierValue Value="@query.QueryId" /></div>
-                            </MudTd>
-                            <MudTd DataLabel="@L["Discovery:Queries:Consumers"]">
-                                <span class="query-consumers">@(query.ConsumerModules.Length == 0 ? L["Common:None"].Value : ConsumerNames(query))</span>
-                            </MudTd>
-                            <MudTd DataLabel="@L["Discovery:Queries:Matches"]"><span class="query-match-count">@query.MatchCount</span></MudTd>
-                        </RowTemplate>
-                        <NoRecordsContent>
-                            <MoContentState Compact="true"><p>@L["Discovery:Queries:Empty"]</p></MoContentState>
-                        </NoRecordsContent>
-                    </MudTable>
+                <div class="ms-scan-rules">
+                    <p>@L["Workbench:Discovery:DefaultAssemblies"] <span class="ms-cap-pill @(inventory.UsesDefaultProjectAssemblies ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Neutral.ToCssClass())">
+                        @L[inventory.UsesDefaultProjectAssemblies ? "Workbench:Enabled" : "Enums:ModuleState:Disabled"]</span></p>
+                    <p>@L["Workbench:Discovery:Include"]
+                        @foreach (var pattern in inventory.IncludePatterns) { <code class="ms-cap-pill @MoVisualRole.Info.ToCssClass()">@pattern</code> }
+                        @if (inventory.IncludePatterns.IsEmpty) { <span class="ms-dim">—</span> }
+                    </p>
+                    <p>@L["Workbench:Discovery:Exclude"]
+                        @foreach (var pattern in inventory.ExcludePatterns) { <code class="ms-cap-pill @MoVisualRole.Warning.ToCssClass()">@pattern</code> }
+                        @if (inventory.ExcludePatterns.IsEmpty) { <span class="ms-dim">—</span> }
+                    </p>
                 </div>
-            </section>
-
-            <section class="discovery-commit" aria-labelledby="commit-title">
-                <header class="discovery-evidence-heading">
-                    <h3 id="commit-title">@L["Discovery:Commit:Title"]</h3>
-                    <p>@L["Discovery:Commit:Description"]</p>
-                </header>
-                <div class="discovery-commit-facts"><MoFactGrid Facts="@CommitFacts" /></div>
-            </section>
-        </div>
-    </div>
-}
+                <div class="ms-asm-tools">
+                    <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Discovery:Inventory"]">
+                        @foreach (var item in Facets)
+                        {
+                            <MoFilterChip Pill="true" ShowDot="@(item != "all")" Role="@FacetRole(item)" Count="@inventory.Assemblies.Count(record => MatchesFacet(record, item))"
+                                          Label="@L[$"Workbench:Discovery:Facets:{item}"]" Selected="@(facet == item)"
+                                          SelectedChanged="_ => SetFacet(item)" />
+                        }
+                    </div>
+                    <ModuleWorkbenchSearch Label="@L["Workbench:Discovery:Search"]" Value="@search" ValueChanged="Search" />
+                </div>
+                @if (assemblies.Length == 0)
+                {
+                    <MoContentState Compact="true"><MoIcon Icon="@MoIcons.SearchOff" Size="20px" />@L["Workbench:Discovery:NoAssemblies"]</MoContentState>
+                }
+                else
+                {
+                    <div class="ms-asm-list">
+                        @foreach (var record in assemblies.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
+                        {
+                            var role = OutcomeRole(record.Outcome);
+                            <article class="ms-asm-card @role.ToCssClass()">
+                                <div class="ms-asm-card-top">
+                                    <div class="ms-asm-name"><b>@record.Name</b>
+                                        @if (record.Version is not null) { <span class="mo-vl-mono ms-dim">@record.Version</span> }
+                                        @if (record.IsEntryAssembly) { <span class="ms-kind-tag">@L["Workbench:Discovery:EntryBadge"]</span> }
+                                    </div>
+                                    <span class="ms-cap-pill @role.ToCssClass()">@L[$"Enums:AssemblyOutcome:{record.Outcome}"]</span>
+                                </div>
+                                @if (record.Location is not null)
+                                {
+                                    <code class="ms-asm-path mo-vl-mono">@record.Location</code>
+                                }
+                                @if (record.Failure is not null)
+                                {
+                                    <div class="ms-asm-fail @role.ToCssClass()"><MoIcon Icon="@MoIcons.Warning" Size="14px" /><span>@record.Failure</span></div>
+                                }
+                            </article>
+                        }
+                    </div>
+                    <MoCompactPager Page="page" PageSize="PAGE_SIZE" Total="@assemblies.Length" PageChanged='@(number => Route.Replace(("page", number == 1 ? null : number)))' />
+                }
+            }
+        </ChildContent>
+    </ModuleWorkbenchSurface>
+</div>
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    private const int PAGE_SIZE = 10;
+    private static readonly string[] Facets = ["attention", "scanned", "excluded", "all"];
 
-    private IReadOnlyList<MoFact> DiscoveryFacts => Session.Snapshot is { } snapshot
-        ?
-        [
-            new(L["Discovery:Counts:Assemblies"], snapshot.TypeDiscovery.Statistics.AssemblyCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Counts:Plans"], snapshot.TypeDiscovery.Statistics.PlanCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Counts:Queries"], snapshot.TypeDiscovery.Statistics.DistinctQueryCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Counts:Matches"], snapshot.TypeDiscovery.Statistics.MatchCount.ToString(CultureInfo.InvariantCulture)),
-        ]
-        : [];
+    private static readonly (ModuleSystemStage Stage, MoVisualRole Role)[] Pipeline =
+    [
+        (ModuleSystemStage.TypeDiscoveryPlanDeclaration, MoVisualRole.Primary),
+        (ModuleSystemStage.TypeDiscoveryAssemblyResolution, MoVisualRole.Info),
+        (ModuleSystemStage.TypeDiscoveryTypeEnumeration, MoVisualRole.Info),
+        (ModuleSystemStage.TypeDiscoveryQueryEvaluation, MoVisualRole.Third),
+        (ModuleSystemStage.TypeDiscoveryRegistrationCommit, MoVisualRole.Success)
+    ];
 
-    private IReadOnlyList<MoFact> CommitFacts => Session.Snapshot is { } snapshot
-        ?
-        [
-            new(L["Discovery:Commit:Callbacks"], snapshot.TypeDiscovery.Statistics.CommitCallbackCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Commit:Added"], snapshot.TypeDiscovery.Statistics.ServiceRegistrations.AddedCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Commit:Replaced"], snapshot.TypeDiscovery.Statistics.ServiceRegistrations.ReplacedCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Commit:Skipped"], snapshot.TypeDiscovery.Statistics.ServiceRegistrations.SkippedCount.ToString(CultureInfo.InvariantCulture)),
-            new(L["Discovery:Commit:Excluded"], snapshot.TypeDiscovery.Statistics.ExcludedTypeCount.ToString(CultureInfo.InvariantCulture)),
-        ]
-        : [];
-
-    private double TotalStageDurationMs => Session.Snapshot?.TypeDiscovery.Stages.Sum(static stage => stage.DurationMs) ?? 0;
-
-    private string ConsumerNames(TypeDiscoveryQuerySummary query) => string.Join(", ", query.ConsumerModules.Select(key =>
-        Session.Snapshot?.Modules.FirstOrDefault(module => module.ModuleKey == key)?.TypeName ?? key.Value));
-
-    private static MoVisualRole StageRole(ModuleSystemStage stage) => stage switch
+    private string StageCount(ModuleSystemStage stage, TypeDiscoveryStatistics stats, TypeDiscoveryAssemblyInventory? inventory) => stage switch
     {
-        ModuleSystemStage.TypeDiscoveryAssemblyResolution or ModuleSystemStage.TypeDiscoveryTypeEnumeration => MoVisualRole.Info,
-        ModuleSystemStage.TypeDiscoveryQueryEvaluation => MoVisualRole.Secondary,
-        _ => MoVisualRole.Primary
+        ModuleSystemStage.TypeDiscoveryPlanDeclaration => L["Workbench:Discovery:StageCounts:Plans", stats.PlanCount],
+        ModuleSystemStage.TypeDiscoveryAssemblyResolution => inventory is null ? L["Workbench:Discovery:InventoryUnknown"] : L["Workbench:Discovery:StageCounts:Scan", stats.AssemblyCount, inventory.ExcludedCount],
+        ModuleSystemStage.TypeDiscoveryTypeEnumeration => L["Workbench:Discovery:StageCounts:Types", stats.EnumeratedTypeCount, stats.ExcludedTypeCount],
+        ModuleSystemStage.TypeDiscoveryQueryEvaluation => L["Workbench:Discovery:StageCounts:Queries", stats.DistinctQueryCount, stats.MatchCount],
+        _ => L["Workbench:Discovery:Added", stats.ServiceRegistrations.AddedCount]
     };
 
+    private static bool MatchesFacet(TypeDiscoveryAssemblyRecord record, string facet) => facet switch
+    {
+        "attention" => record.Outcome is TypeDiscoveryAssemblyOutcome.PartialTypeLoad or TypeDiscoveryAssemblyOutcome.ResolutionFailed,
+        "scanned" => record.Outcome is TypeDiscoveryAssemblyOutcome.Scanned or TypeDiscoveryAssemblyOutcome.PartialTypeLoad,
+        "excluded" => record.Outcome == TypeDiscoveryAssemblyOutcome.Excluded,
+        _ => true
+    };
+
+    private static MoVisualRole FacetRole(string facet) => facet switch
+    {
+        "attention" => MoVisualRole.Warning, "scanned" => MoVisualRole.Success, "excluded" => MoVisualRole.Third, _ => MoVisualRole.Primary
+    };
+
+    private static MoVisualRole OutcomeRole(TypeDiscoveryAssemblyOutcome outcome) => outcome switch
+    {
+        TypeDiscoveryAssemblyOutcome.Scanned => MoVisualRole.Success,
+        TypeDiscoveryAssemblyOutcome.PartialTypeLoad => MoVisualRole.Warning,
+        TypeDiscoveryAssemblyOutcome.ResolutionFailed => MoVisualRole.Error,
+        TypeDiscoveryAssemblyOutcome.ResolvedNotScanned => MoVisualRole.Info,
+        _ => MoVisualRole.Neutral
+    };
+
+    private void SetFacet(string value) => Route.Replace(("facet", value), ("page", null));
+    private void Search(string value) => Route.Replace(("q", value.Length == 0 ? null : value), ("page", null));
+    private static string Fmt(double value) => ModuleDiagnosticsDisplay.Duration(value);
 }

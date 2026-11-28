@@ -1,4 +1,5 @@
 using Monica.Core.Modularity.Diagnostics.Models;
+using Monica.Core.Modularity.Models;
 
 namespace Monica.UI.UIModuleSystem.Support;
 
@@ -30,6 +31,34 @@ public sealed record ModuleDiagnosticsComparison
 
     /// <summary>Gets direct edges removed since the baseline.</summary>
     public IReadOnlyList<string> RemovedEdges { get; init; } = [];
+
+    internal IReadOnlyDictionary<string, ModuleDiagnosticsExportTraceSpan> MatchSpans(
+        ModuleDiagnosticsSnapshot snapshot)
+    {
+        if (Baseline.CompositionId == snapshot.CompositionId)
+            return Baseline.TraceSpans.ToDictionary(span => span.SpanId, StringComparer.Ordinal);
+
+        var source = Baseline.TraceSpans.Where(span => span.Kind != ModuleDiagnosticsTraceSpanKind.SystemStage
+                                                       || span.SystemStage.HasValue || span.FrameworkPhaseName is not null)
+            .GroupBy(span => new SpanIdentity(span.Kind, span.ModuleId, span.SystemStage, span.FrameworkPhaseName,
+                span.ModulePhase, span.CallbackKind, span.Barrier))
+            .ToDictionary(group => group.Key, group => group.OrderBy(span => span.StartedOffsetMs).ToArray());
+        var matched = new Dictionary<string, ModuleDiagnosticsExportTraceSpan>(StringComparer.Ordinal);
+        foreach (var group in snapshot.TraceSpans.GroupBy(span => new SpanIdentity(
+                     span.Kind, span.ModuleKey?.Id, span.SystemStage,
+                     span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage ? span.Name : null,
+                     span.ModulePhase, span.CallbackKind, span.Barrier)))
+        {
+            if (!source.TryGetValue(group.Key, out var baseline) || group.Count() != baseline.Length) continue;
+            foreach (var (currentSpan, baselineSpan) in group.OrderBy(span => span.StartedOffsetMs).Zip(baseline))
+                matched.Add(currentSpan.SpanId, baselineSpan);
+        }
+        return matched;
+    }
+
+    private sealed record SpanIdentity(
+        ModuleDiagnosticsTraceSpanKind Kind, string? ModuleId, ModuleSystemStage? Stage, string? FrameworkPhase,
+        ModulePhase? Phase, ModuleCallbackKind? Callback, ModuleStartupWorkBarrier? Barrier);
 
     internal static ModuleDiagnosticsComparison Create(
         ModuleDiagnosticsSnapshot current,

@@ -1,141 +1,132 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Microsoft.Extensions.Localization
-@using System.Globalization
 @using Microsoft.AspNetCore.Components.Forms
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
+@using System.Globalization
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<ModuleSystemResource> L
-@inject IJSRuntime JS
-@inject ISnackbar Snackbar
 
-<header class="mo-vl-masthead">
-    <div class="mo-vl-masthead__identity">
-        <p class="mo-vl-crumb">@L["Page:Eyebrow"]</p>
-        <h1 class="mo-vl-title">@L["Page:Title"]</h1>
-        @if (Session.Snapshot is { } current)
-        {
-            <div class="mo-vl-meta" aria-label="@L["Aria:SnapshotIdentity"]">
-                <span class="mo-vl-status @OutcomeRoleClass(current.Outcome)">
-                    <span class="mo-vl-status-dot" aria-hidden="true"></span>
-                    @(current.IsFinal ? L["Common:Final"] : L["Common:Live"]) · @ModuleDiagnosticsDisplay.Outcome(current.Outcome, L)
+<div class="ms-masthead">
+    <MoPageMasthead Icon="@SectionIcon" Crumb="@L["Page:Eyebrow"]" Title="@L[$"Workbench:Titles:{Route.Section}"]">
+        <Meta>
+            <span class="mo-vl-status mo-vl-status--pill @OutcomeRole().ToCssClass() @(Snapshot is { IsFinal: false } ? "mo-vl-status--live" : null)">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                @OutcomeLabel()
+            </span>
+            @if (Snapshot is { } snapshot)
+            {
+                <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">
+                    <MoIcon Icon="@MoIcons.Hash" Size="12px" /> @L["Workbench:Revision", snapshot.Revision]
                 </span>
-                <span class="mo-vl-sep" aria-hidden="true"></span>
-                <span>@L["Common:Revision"] <span class="mo-vl-mono">#@current.Revision</span></span>
-                <span class="mo-vl-sep" aria-hidden="true"></span>
-                <MudTooltip Text="@current.CompositionId">
-                    <button type="button" class="mo-vl-id-chip" aria-label="@L["Actions:CopyCompositionId"]" @onclick="() => CopyCompositionIdAsync(current.CompositionId)">
-                        <span class="mo-vl-mono">@ShortIdentity(current.CompositionId)</span>
-                        <MoIcon Size="1.5rem" Icon="@MoIcons.Copy" />
-                    </button>
-                </MudTooltip>
-                <span class="mo-vl-sep" aria-hidden="true"></span>
-                <span>@L["Common:CapturedAt", UiTime.FormatTime(current.CapturedAtUtc)]</span>
+                <MoCopyButton Value="@snapshot.CompositionId" Label="@L["Actions:CopyCompositionId"]">
+                    <span class="mo-vl-mono">@ShortIdentity(snapshot.CompositionId)</span>
+                </MoCopyButton>
+                <span class="mo-vl-capsule mo-vl-capsule--outline" title="@snapshot.Host.ApplicationVersion">
+                    <MoIcon Icon="@MoIcons.Server" Size="13px" /> @snapshot.Host.ApplicationName · @EnvironmentLabel(snapshot.Host.EnvironmentName)
+                </span>
+                <span class="mo-vl-capsule @MoVisualRole.Third.ToCssClass()">@L["Workbench:HostSnapshot"]</span>
+            }
+        </Meta>
+        <Actions>
+            <div class="ms-capture">
+                <span>@L["Workbench:Captured"]</span>
+                @if (Snapshot is { } current)
+                {
+                    <time class="mo-vl-mono" datetime="@current.CapturedAtUtc.ToString("O", CultureInfo.InvariantCulture)" title="@UiTime.Format(current.CapturedAtUtc)">
+                        @UiTime.FormatTime(current.CapturedAtUtc)
+                    </time>
+                }
+                else { <span>@L["Workbench:NotCaptured"]</span> }
             </div>
-        }
-    </div>
-
-    <div class="mo-vl-actions">
-        <label class="baseline-file-button">
-            <MoIcon Icon="@MoIcons.ArrowLeftRight" Size="1.25rem" />
-            <span>@L["Actions:ImportBaseline"]</span>
-            <InputFile OnChange="@BaselineSelected" accept="application/json,.json" />
-        </label>
-        <MudButton Variant="Variant.Outlined"
-                   StartIcon="@MoIcons.Download"
-                   OnClick="@ExportRequested">
-            @L["Actions:Export"]
-        </MudButton>
-        <MudButton Variant="Variant.Filled"
-                   Color="Color.Primary"
-                   StartIcon="@MoIcons.Refresh"
-                   OnClick="@RefreshRequested"
-                   Disabled="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Refreshing)">
-            @L["Actions:Refresh"]
-        </MudButton>
-        <MudIconButton Icon="@MoIcons.Help"
-                       OnClick="@HelpRequested"
-                       aria-label="@L["Aria:OpenHelp"]" />
-    </div>
-</header>
-
-@if (Session.Comparison is { } comparison)
-{
-    <div class="comparison-banner">
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Info">
-            @L["Comparison:Active",
-                SignedDuration(comparison.TotalDurationDeltaMs),
-                comparison.AddedModules.Count,
-                comparison.RemovedModules.Count]
-            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@Session.RemoveBaseline">
-                @L["Actions:RemoveBaseline"]
-            </MudButton>
-        </MudAlert>
-    </div>
-}
-else if (Session.BaselineError != ModuleDiagnosticsBaselineError.None)
-{
-    <div class="comparison-banner">
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Error">
-            @L[$"Comparison:Errors:{Session.BaselineError}"]
-        </MudAlert>
-    </div>
-}
-
-@if (!string.IsNullOrWhiteSpace(Session.RefreshError))
-{
-    <div class="comparison-banner">
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
-            @L["Load:RefreshFailed"]
-            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@RefreshRequested">
-                @L["Actions:Retry"]
-            </MudButton>
-        </MudAlert>
-    </div>
-}
+            @if (Snapshot is not null)
+            {
+                <div @onkeydown="HandleBaselineKey">
+                    <MudMenu @ref="_menu" @bind-Open="_menuOpen" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeftRight"
+                             Label="@L["Workbench:Baseline:Compare"]" Dense="true" Class="ms-baseline-menu">
+                        <MudMenuItem Icon="@MoIcons.Clock" OnClick="CaptureBaselineRequested">@L["Workbench:Baseline:Capture"]</MudMenuItem>
+                        <MudMenuItem Icon="@MoIcons.Upload" OnClick="ImportBaseline">@L["Actions:ImportBaseline"]</MudMenuItem>
+                        @if (Session.Comparison is not null)
+                        {
+                            <MudMenuItem Icon="@MoIcons.Close" OnClick="ClearBaseline">@L["Actions:RemoveBaseline"]</MudMenuItem>
+                        }
+                    </MudMenu>
+                </div>
+                <label for="@_fileId" class="ms-file-input">
+                    <InputFile id="@_fileId" OnChange="BaselineSelected" accept="application/json,.json" @ref="_baselineFile" tabindex="-1" />
+                </label>
+                <MudButton StartIcon="@MoIcons.Download" Variant="Variant.Outlined" OnClick="ExportRequested" Size="Size.Small">@L["Actions:Export"]</MudButton>
+            }
+            <MudButton StartIcon="@MoIcons.Refresh" Color="Color.Primary" Variant="Variant.Filled" OnClick="RefreshRequested"
+                       Disabled="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Refreshing)" Size="Size.Small">@L["Actions:Refresh"]</MudButton>
+            <MudIconButton Icon="@MoIcons.Help" OnClick="HelpRequested" aria-label="@L["Aria:OpenHelp"]" title="@L["Aria:OpenHelp"]" Size="Size.Small" />
+        </Actions>
+    </MoPageMasthead>
+</div>
 
 @code {
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter, EditorRequired] public string SectionIcon { get; set; } = string.Empty;
     [Parameter] public EventCallback RefreshRequested { get; set; }
     [Parameter] public EventCallback ExportRequested { get; set; }
     [Parameter] public EventCallback<InputFileChangeEventArgs> BaselineSelected { get; set; }
+    [Parameter] public EventCallback CaptureBaselineRequested { get; set; }
     [Parameter] public EventCallback HelpRequested { get; set; }
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private readonly string _fileId = $"module-baseline-{Guid.NewGuid():N}";
+    private InputFile? _baselineFile;
+    private MudMenu? _menu;
+    private bool _menuOpen;
+    private ModuleDiagnosticsSnapshot? Snapshot => Session.Snapshot;
+
+    private Task HandleBaselineKey(KeyboardEventArgs args) =>
+        args.Key == "Escape" && _menuOpen && _menu is { } menu ? menu.CloseAllMenusAsync() : Task.CompletedTask;
+
+    private async Task ImportBaseline()
+    {
+        if (_baselineFile?.Element is not { } element) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI/js/module-workbench-file.js");
+            await module.InvokeVoidAsync("selectFile", element);
+        }
+        catch (JSDisconnectedException)
+        {
+            // A disposed circuit no longer owns the picker.
+        }
+    }
+
+    private void ClearBaseline() => Session.RemoveBaseline();
 
     private static string ShortIdentity(string identity) => identity.Length > 16
         ? $"{identity[..8]}…{identity[^4..]}"
         : identity;
 
-    private async Task CopyCompositionIdAsync(string identity)
-    {
-        try
-        {
-            if (await JS.InvokeAsync<bool>("MoClipboard.copyText", identity))
-            {
-                Snackbar.Add(L["Common:Copied"], Severity.Success);
-                return;
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            return;
-        }
-        catch (Exception exception) when (exception is JSException or TaskCanceledException)
-        {
-            // A denied browser clipboard write receives the same localized feedback as a refused copy.
-        }
+    private string OutcomeLabel() => Session.LoadState == ModuleSystemWorkbenchLoadState.Failed ? L["Load:FailedTitle"]
+        : Session.RefreshError is not null ? L["Workbench:Stale:Title"]
+        : Snapshot is { } current ? CompositionOutcome(current)
+        : L["Load:Loading"];
 
-        Snackbar.Add(L["Common:CopyFailed"], Severity.Error);
+    private string CompositionOutcome(ModuleDiagnosticsSnapshot current)
+    {
+        var outcome = current.IsFinal ? current.Outcome?.ToString() ?? "Live" : "Live";
+        return L[$"Workbench:Outcomes:{outcome}"];
     }
 
-    private static string OutcomeRoleClass(ModuleCompositionOutcome? outcome) => outcome switch
-    {
-        ModuleCompositionOutcome.Succeeded => "mo-vl-role--success",
-        ModuleCompositionOutcome.Degraded => "mo-vl-role--warning",
-        ModuleCompositionOutcome.Failed => "mo-vl-role--error",
-        _ => "mo-vl-role--info"
-    };
+    private MoVisualRole OutcomeRole() => Session.LoadState == ModuleSystemWorkbenchLoadState.Failed ? MoVisualRole.Error
+        : Session.RefreshError is not null ? MoVisualRole.Warning
+        : Snapshot?.Outcome switch
+        {
+            ModuleCompositionOutcome.Succeeded => MoVisualRole.Success,
+            ModuleCompositionOutcome.Degraded => MoVisualRole.Warning,
+            ModuleCompositionOutcome.Failed => MoVisualRole.Error,
+            _ => MoVisualRole.Info
+        };
 
-    private static string SignedDuration(double duration) =>
-        $"{(duration > 0 ? "+" : duration < 0 ? "-" : string.Empty)}{ModuleDiagnosticsDisplay.Duration(Math.Abs(duration))}";
+    private string EnvironmentLabel(string? value) => value switch
+    {
+        "Development" => L["Workbench:Environment:Development"],
+        "Production" => L["Workbench:Environment:Production"],
+        "Staging" => L["Workbench:Environment:Staging"],
+        null or "" => L["Common:Unknown"],
+        _ => value
+    };
 }

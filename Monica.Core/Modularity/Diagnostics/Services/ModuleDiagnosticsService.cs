@@ -133,7 +133,8 @@ internal sealed class ModuleDiagnosticsService
         {
             Key = resource.Key, ImplementationTypeName = resource.ImplementationType?.FullName,
             RegistrationOwnerTypeName = resource.RegistrationOwner?.FullName,
-            Kind = resource.Kind, Mode = resource.Mode, Reason = resource.Reason
+            ModuleId = resource.ModuleType is { } moduleType ? ModuleKey.FromModuleType(moduleType).Id : null,
+            Kind = resource.Kind, Mode = resource.Mode, Reason = resource.Reason, ReasonCode = resource.ReasonCode
         }).ToArray());
 
     /// <summary>Gets the public option-property catalog with bounded values for one active module and profile.</summary>
@@ -270,8 +271,10 @@ internal sealed class ModuleDiagnosticsService
                 Kind = span.Kind,
                 ModuleId = span.ModuleKey?.Id,
                 SystemStage = span.SystemStage,
+                FrameworkPhaseName = span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage ? span.Name : null,
                 ModulePhase = span.ModulePhase,
                 CallbackKind = span.CallbackKind,
+                Barrier = span.Barrier,
                 StartedOffsetMs = span.StartedOffsetMs,
                 EndedOffsetMs = span.EndedOffsetMs
             }).ToImmutableArray(),
@@ -401,6 +404,7 @@ internal sealed class ModuleDiagnosticsService
                 ApplicationName = _application.Application.AppName ?? _hostEnvironment.ApplicationName,
                 ApplicationVersion = _application.Application.AppVersion,
                 DebugMode = _application.Application.DebugMode,
+                OptionDiagnosticsExposure = _application.ModuleSystem.OptionDiagnosticsExposureMode,
                 EnvironmentName = _hostEnvironment.EnvironmentName,
                 HostKind = source.Composition.HostBuilderType?.Name
             },

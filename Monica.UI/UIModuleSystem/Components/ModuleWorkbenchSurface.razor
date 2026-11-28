@@ -1,0 +1,22 @@
+<section class="mo-vl-surface @Class">
+    <div class="mo-vl-surface-heading ms-surface-head">
+        <span class="mo-vl-tile @Role.ToCssClass()"><MoIcon Icon="@Icon" Size="16px" /></span>
+        <div class="ms-surface-title">
+            <h2>@Title</h2>
+            @if (Description is not null) { <p>@Description</p> }
+        </div>
+        @Aside
+    </div>
+    <div class="mo-vl-surface-body @BodyClass">@ChildContent</div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? BodyClass { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+    [Parameter] public RenderFragment? Aside { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

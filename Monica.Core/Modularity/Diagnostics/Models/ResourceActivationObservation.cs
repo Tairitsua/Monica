@@ -1,4 +1,5 @@
 using Monica.Core.TypeDiscovery.Abstractions;
+using Monica.Core.TypeDiscovery.Models;
 
 namespace Monica.Core.Modularity.Diagnostics.Models;
 
@@ -11,10 +12,14 @@ public sealed record ResourceActivationObservation
     public string? ImplementationTypeName { get; init; }
     /// <summary>Gets the declaring owner or resource anchor's CLR name, or null for unowned infrastructure.</summary>
     public string? RegistrationOwnerTypeName { get; init; }
+    /// <summary>Gets the portable identity of the module publishing the observation, when known.</summary>
+    public string? ModuleId { get; init; }
     /// <summary>Gets the native capability responsible for admission.</summary>
     public required TypeActivationKind Kind { get; init; }
     /// <summary>Gets the current activation decision.</summary>
     public required ActivationMode Mode { get; init; }
     /// <summary>Gets the module-authored explanation without configuration or exception payloads.</summary>
     public required string Reason { get; init; }
+    /// <summary>Gets the optional framework reason code used for localized presentation.</summary>
+    public ResourceActivationReasonCode? ReasonCode { get; init; }
 }

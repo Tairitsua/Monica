@@ -1,0 +1,17 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+<span class="ms-cap-group">
+    @foreach (var capability in Capabilities.Where(capability => MatchesCapability(Module, capability)))
+    {
+        <span class="ms-cap-pill @CapabilityRole(capability).ToCssClass()">@L[$"Workbench:Capabilities:{capability}"]</span>
+    }
+    @if (Module.RequiresWebHost)
+    {
+        <span class="ms-cap-pill @MoVisualRole.Warning.ToCssClass()">@L["Workbench:Capabilities:requiresWeb"]</span>
+    }
+</span>
+
+@code {
+    private static readonly string[] Capabilities = ["core", "web", "ui"];
+    [Parameter, EditorRequired] public ModuleDiagnosticsModule Module { get; set; } = default!;
+}

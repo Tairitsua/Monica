@@ -1,269 +1,246 @@
-
-@using Microsoft.Extensions.Localization
-@using System.Globalization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-@if (Session.Snapshot is { } snapshot)
-{
-    <div class="dependencies-layout">
-        <section class="topology-workspace" aria-labelledby="dependencies-title">
-            <header class="topology-heading">
-                <div class="topology-heading__identity">
-                    <span class="topology-eyebrow">@L["Dependencies:Eyebrow"]</span>
-                    <h2 id="dependencies-title">@L["Dependencies:Title"]</h2>
-                    <p>@L["Dependencies:Description"]</p>
-                </div>
-                <div class="graph-scope-actions" aria-label="@L["Dependencies:Controls:Scope"]">
-                    <MudButton Variant="@(Session.ShowFullDependencyGraph ? Variant.Filled : Variant.Text)"
-                               Color="Color.Primary"
-                               StartIcon="@MoIcons.Globe"
-                               aria-pressed="@(Session.ShowFullDependencyGraph ? "true" : "false")"
-                               OnClick="@(() => SetGraphScope(true))">
-                        @L["Dependencies:Controls:FullHost"]
-                    </MudButton>
-                    <MudButton Variant="@(!Session.ShowFullDependencyGraph ? Variant.Filled : Variant.Text)"
-                               Color="Color.Primary"
-                               StartIcon="@MoIcons.Focus"
-                               aria-pressed="@(!Session.ShowFullDependencyGraph ? "true" : "false")"
-                               OnClick="@(() => SetGraphScope(false))">
-                        @L["Dependencies:Controls:Neighborhood"]
-                    </MudButton>
-                </div>
-            </header>
-
-            <div class="topology-scope-summary">
-                <div class="topology-scope-evidence">
-                    <strong>@Session.VisibleDependencyModules.Count</strong>
-                    <div>
-                        <span>@L["Dependencies:Overview:Modules"]</span>
-                        <small>@(Session.ShowFullDependencyGraph
-                            ? L["Dependencies:Graph:FullHostMode"]
-                            : L["Dependencies:Graph:NeighborhoodMode", Session.DependencyNeighborhoodDepth])</small>
-                    </div>
-                </div>
-                <div class="topology-facts"><MoFactGrid Facts="@TopologyFacts" /></div>
-            </div>
-
-            <div class="graph-command-deck" aria-label="@L["Dependencies:Controls:Label"]">
-                <div class="graph-field graph-field--focus">
-                    <MudAutocomplete T="string"
-                                     Label="@L["Dependencies:FocusModule"]"
-                                     Value="@Session.SelectedModule?.ModuleKey.Id"
-                                     ValueChanged="@SelectModuleById"
-                                     SearchFunc="@SearchModules"
-                                     ToStringFunc="@ModuleDisplayName"
-                                     Clearable="false"
-                                     CoerceValue="false"
-                                     SelectValueOnTab="true"
-                                     Variant="Variant.Outlined"
-                                     Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" />
-                </div>
-                <div class="graph-field graph-field--highlight">
-                    <MudTextField T="string"
-                                  Label="@L["Dependencies:Controls:Search"]"
-                                  Placeholder="@L["Dependencies:Controls:SearchPlaceholder"]"
-                                  Value="@_searchText"
-                                  ValueChanged="@SetSearchText"
-                                  Immediate="true"
-                                  Clearable="true"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@MoIcons.Search" ClearIcon="@MoIcons.Close" />
-                </div>
-                <div class="graph-field graph-field--layout">
-                    <MudSelect T="string"
-                               Label="@L["Dependencies:Controls:Layout"]"
-                               Value="@_layout"
-                               ValueChanged="@SetLayout"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Dense="true" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                        <MudSelectItem T="string" Value="@("force")">@L["Dependencies:Layouts:Force"]</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("layered")">@L["Dependencies:Layouts:Layered"]</MudSelectItem>
-                        <MudSelectItem T="string" Value="@("radial")">@L["Dependencies:Layouts:Radial"]</MudSelectItem>
-                    </MudSelect>
-                </div>
-                <div class="graph-command-actions">
-                    @if (!Session.ShowFullDependencyGraph)
-                    {
-                        <MudButton Variant="Variant.Outlined"
-                                   StartIcon="@MoIcons.Maximize"
-                                   Disabled="@(Session.DependencyNeighborhoodDepth >= 3)"
-                                   OnClick="@Session.ExpandDependencyNeighborhood">
-                            @L["Dependencies:Expand", Session.DependencyNeighborhoodDepth]
-                        </MudButton>
-                    }
-                    <div class="graph-viewport-actions">
-                        <MudTooltip Text="@L["Dependencies:Controls:ZoomIn"]">
-                            <MudIconButton Icon="@MoIcons.ZoomIn" OnClick="@ZoomInAsync" aria-label="@L["Dependencies:Controls:ZoomIn"]" />
-                        </MudTooltip>
-                        <MudTooltip Text="@L["Dependencies:Controls:ZoomOut"]">
-                            <MudIconButton Icon="@MoIcons.ZoomOut" OnClick="@ZoomOutAsync" aria-label="@L["Dependencies:Controls:ZoomOut"]" />
-                        </MudTooltip>
-                        <MudTooltip Text="@L["Dependencies:Controls:Fit"]">
-                            <MudIconButton Icon="@MoIcons.Scan" OnClick="@FitAsync" aria-label="@L["Dependencies:Controls:Fit"]" />
-                        </MudTooltip>
-                        <MudTooltip Text="@L["Dependencies:Controls:FocusSelected"]">
-                            <MudIconButton Icon="@MoIcons.Crosshair" Disabled="@(Session.SelectedModule is null)" OnClick="@FocusSelectedAsync" aria-label="@L["Dependencies:Controls:FocusSelected"]" />
-                        </MudTooltip>
-                    </div>
-                </div>
-            </div>
-
-            <div class="topology-working-area">
-                <section class="dependency-graph-panel" aria-label="@L["Aria:DependencyGraph", Session.VisibleDependencyModules.Count, Session.VisibleDependencyEdges.Count]">
-                    <ModuleDependencyGraphCanvas @ref="_graphCanvas"
-                                                 Session="@Session"
-                                                 Layout="@_layout"
-                                                 SearchText="@_searchText"
-                                                 ModuleSelected="@ModuleSelected" />
-                    <div class="graph-legend" aria-label="@L["Dependencies:Legend:Title"]">
-                        <span class="legend-core">@L["Dependencies:Legend:Core"]</span>
-                        <span class="legend-ui">@L["Dependencies:Legend:Ui"]</span>
-                        <span class="legend-web">@L["Dependencies:Legend:Web"]</span>
-                        <span class="legend-host">@L["Dependencies:Legend:HostRequired"]</span>
-                        <span class="legend-outgoing">@L["Dependencies:Legend:Requires"]</span>
-                        <span class="legend-incoming">@L["Dependencies:Legend:RequiredBy"]</span>
-                    </div>
-                </section>
-
-                @if (Session.SelectedModule is { } selected)
+@{
+    var evidence = Session.Evidence;
+    var edges = Snapshot.Topology.Edges;
+    var active = evidence.Active;
+    var roots = active.Count(module => module.DependencyDepth == 0);
+    var leaves = active.Count(module => module.DirectDependentCount == 0);
+    var ranked = active.OrderByDescending(module => module.DirectDependentCount).ThenByDescending(module => module.DirectDependencyCount).ToArray();
+    var hub = ranked.FirstOrDefault(module => module.DirectDependentCount > 0);
+    var deepest = active.OrderByDescending(module => module.DependencyDepth).ThenBy(module => module.TypeName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+    var scope = Route.Choice("scope", active.Length > LARGE_HOST_SIZE ? "neighborhood" : "full", "full", "neighborhood");
+    var requestedFocus = Route.Get("focus");
+    var focus = active.FirstOrDefault(module => module.ModuleKey.Id == requestedFocus);
+    if (scope == "neighborhood") focus ??= hub ?? ranked.FirstOrDefault();
+    var layout = Route.Choice("layout", "constellation", Layouts);
+    var hops = Route.Number("hops", 1, 1, 3);
+    var mode = Route.Choice("impact", "direct", TraceModes);
+    var capability = Route.Choice("cap", "all", Capabilities);
+    var search = Route.Get("q") ?? string.Empty;
+    var expanded = Route.Get("expanded") == "1";
+    var showTable = Route.Get("edges") == "1";
+    var upstream = focus is null ? [] : evidence.Upstream(focus.ModuleKey).Select(key => key.Id).ToArray();
+    var downstream = focus is null ? [] : evidence.Downstream(focus.ModuleKey).Select(key => key.Id).ToArray();
+    var visible = active;
+    if (scope == "neighborhood" && focus is not null)
+    {
+        var neighbors = evidence.Neighborhood(focus.ModuleKey, hops);
+        visible = active.Where(module => module.ModuleKey == focus.ModuleKey || neighbors.Contains(module.ModuleKey)).ToArray();
+    }
+    var visibleKeys = visible.Select(module => module.ModuleKey).ToHashSet();
+    var links = edges.Where(edge => visibleKeys.Contains(edge.SourceModule) && visibleKeys.Contains(edge.TargetModule)).ToArray();
+    var connected = edges.SelectMany(edge => new[] { edge.SourceModule, edge.TargetModule }).Distinct().Count();
+    var tableSearch = Route.Get("edgeQ") ?? string.Empty;
+    var tableRows = edges.Where(edge => MatchesEdge(edge, tableSearch)).ToArray();
+    var tablePage = Math.Min(Route.Number("edgePage", 1), Math.Max(1, (tableRows.Length + EDGE_PAGE_SIZE - 1) / EDGE_PAGE_SIZE));
+}
+<section class="ms-sig ms-sig-compact">
+    <ModuleWorkbenchDecision Label="@L["Workbench:Topology:DirectEdges"]" Value="@edges.Length.ToString("N0")"
+                             Population="@L["Workbench:Topology:Population", connected, Snapshot.Topology.MaximumDepth]">
+        <Reasons>
+            <ModuleWorkbenchReason Zero="@(roots == 0)">@L["Workbench:Topology:Roots", roots]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Role="MoVisualRole.Info" Zero="@(hub is null || hub.DirectDependentCount < HUB_SIZE)">@L["Workbench:Topology:Hubs", ranked.Count(module => module.DirectDependentCount >= HUB_SIZE), HUB_SIZE]</ModuleWorkbenchReason>
+            <ModuleWorkbenchReason Role="MoVisualRole.Third" Zero="@(leaves == 0)">@L["Workbench:Topology:Leaves", leaves]</ModuleWorkbenchReason>
+        </Reasons>
+        <Finding>
+            @if (hub is not null)
+            {
+                <MoRichFinding Template="@L["Workbench:Topology:HubFinding"]" Values="@(new RenderFragment[]
                 {
-                    <aside class="dependency-inspector @(selected.IsUiModule ? "mo-vl-role--info" : selected.IsWebModule ? "mo-vl-role--secondary" : "mo-vl-role--primary")" aria-label="@L["Aria:DependencyInspector"]" @key="selected.ModuleKey">
-                        <header class="selected-module-identity">
-                            <span class="topology-eyebrow">@L["Dependencies:Selected:Eyebrow"]</span>
-                            <h3>@selected.TypeName</h3>
-                            <IdentifierValue Value="@selected.FullTypeName" />
-                            <div class="selected-capabilities">
-                                <span>@L["Dependencies:Selected:Depth", selected.DependencyDepth]</span>
-                                @if (selected.IsUiModule) { <span>@L["ModuleDrawer:Capabilities:UI"]</span> }
-                                @if (selected.IsWebModule) { <span>@L["ModuleDrawer:Capabilities:Web"]</span> }
-                                @if (selected.RequiresWebHost) { <span>@L["ModuleDrawer:Capabilities:WebHost"]</span> }
-                            </div>
-                            <MudButton Variant="Variant.Text"
-                                       EndIcon="@MoIcons.ArrowRight"
-                                       OnClick="@(() => ModuleSelected.InvokeAsync(selected))">
-                                @L["Dependencies:Selected:Inspect"]
-                            </MudButton>
-                        </header>
-                        <div class="selected-module-relations">
-                            <RelationshipList Title="@L["Dependencies:Selected:Requires"]"
-                                              EmptyText="@L["Dependencies:Selected:NoDependencies"]"
-                                              Modules="@RequiredModules(selected)"
-                                              ModuleSelected="@ModuleSelected" />
-                            <RelationshipList Title="@L["Dependencies:Selected:RequiredBy"]"
-                                              EmptyText="@L["Dependencies:Selected:NoDependents"]"
-                                              Modules="@DependentModules(selected)"
-                                              ModuleSelected="@ModuleSelected" />
-                        </div>
-                    </aside>
+                    ValueMark(hub.TypeName, href: Route.With(("focus", hub.ModuleKey.Id))),
+                    ValueMark(evidence.Downstream(hub.ModuleKey).Count.ToString(), MoVisualRole.Info, Route.With(("focus", hub.ModuleKey.Id), ("impact", "downstream"))),
+                    ValueMark(hub.DirectDependentCount.ToString(), MoVisualRole.Neutral)
+                })" />
+            }
+            else { @L["Workbench:Topology:NoEdges"] }
+            @if (deepest is not null && deepest.DependencyDepth > 0)
+            {
+                @(" ")
+                <MoRichFinding Template="@L["Workbench:Topology:Deepest"]" Values="@(new RenderFragment[]
+                {
+                    ValueMark($"D{deepest.DependencyDepth} · {deepest.TypeName}", MoVisualRole.Third, Route.With(("focus", deepest.ModuleKey.Id), ("layout", "layered")))
+                })" />
+            }
+        </Finding>
+    </ModuleWorkbenchDecision>
+</section>
+
+<div class="ms-dep-workbench @(expanded ? "is-expanded" : null)">
+    <section class="mo-vl-surface ms-dep-canvas-card" aria-label="@L["Workbench:Topology:Graph"]">
+        <div class="ms-dep-canvas-head">
+            <div class="ms-dep-controls">
+                <div class="ms-segment" role="group" aria-label="@L["Workbench:Topology:Scope"]">
+                    @foreach (var option in Scopes)
+                    {
+                        <button type="button" aria-pressed="@(scope == option ? "true" : "false")" @onclick='@(() => Route.Replace(("scope", option), ("hops", null)))'>@L[$"Workbench:Topology:Scopes:{option}"]</button>
+                    }
+                </div>
+                @if (scope == "neighborhood")
+                {
+                    <div class="ms-segment" role="group" aria-label="@L["Workbench:Topology:HopsLabel"]">
+                        @foreach (var option in HopOptions)
+                        {
+                            <button type="button" aria-pressed="@(hops == option ? "true" : "false")" @onclick='@(() => Route.Replace(("hops", option)))'>@L["Workbench:Topology:Hops", option]</button>
+                        }
+                    </div>
+                }
+                <div class="ms-segment" role="group" aria-label="@L["Workbench:Topology:Layout"]">
+                    @foreach (var option in Layouts)
+                    {
+                        <button type="button" aria-pressed="@(layout == option ? "true" : "false")" @onclick='@(() => Route.Replace(("layout", option == "constellation" ? null : option)))'>@L[$"Workbench:Topology:Layouts:{option}"]</button>
+                    }
+                </div>
+                <div class="ms-dep-search"><ModuleWorkbenchSearch Label="@L["Workbench:Topology:Search"]" Value="@search" ValueChanged='@(value => Route.Replace(("q", value.Length == 0 ? null : value)))' /></div>
+            </div>
+            <button type="button" class="ms-action ms-dep-aside" aria-expanded="@(expanded ? "true" : "false")" @onclick='@(() => Route.Replace(("expanded", expanded ? null : "1")))'>
+                <MoIcon Icon="@(expanded ? MoIcons.Minimize : MoIcons.Maximize)" Size="14px" /> @L[expanded ? "Workbench:Topology:Collapse" : "Workbench:Topology:Expand"]
+            </button>
+        </div>
+        <div class="ms-dep-subbar">
+            <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Modules:Capability"]">
+                @foreach (var cap in Capabilities)
+                {
+                    <MoFilterChip Pill="true" ShowDot="@(cap != "all")" Role="@CapabilityRole(cap)"
+                                  Label="@L[cap == "all" ? "Common:All" : $"Workbench:Capabilities:{cap}"]" Selected="@(capability == cap)"
+                                  SelectedChanged='@(enabled => Route.Replace(("cap", enabled && cap != "all" ? cap : null)))' />
                 }
             </div>
+            @if (focus is not null)
+            {
+                <div class="ms-segment ms-impact-seg" role="group" aria-label="@L["Workbench:Topology:Trace"]">
+                    @foreach (var item in TraceModes)
+                    {
+                        <button type="button" aria-pressed="@(mode == item ? "true" : "false")" @onclick='@(() => Route.Replace(("impact", item == "direct" ? null : item)))'>@L[$"Workbench:Topology:Traces:{item}"]</button>
+                    }
+                </div>
+            }
+        </div>
+        @if (visible.Length == 0)
+        {
+            <MoContentState>@L["Workbench:Modules:NoActive"]</MoContentState>
+        }
+        else
+        {
+            <ModuleDependencyGraphCanvas Session="Session" Nodes="visible" Edges="links" FocusId="@focus?.ModuleKey.Id"
+                                         Layout="@(layout)" SearchText="@search" Capability="@capability" Impact="@mode"
+                                         Upstream="upstream" Downstream="downstream" FocusRequested="Focus" InspectRequested="Inspect" />
+        }
+    </section>
 
-            <section class="dependency-table-section">
-                <MudButton Variant="Variant.Text"
-                           StartIcon="@MoIcons.Rows"
-                           OnClick="@(() => Session.SetShowDependencyTable(!Session.ShowDependencyTable))"
-                           aria-expanded="@(Session.ShowDependencyTable ? "true" : "false")">
-                    @(Session.ShowDependencyTable ? L["Dependencies:Table:Hide"] : L["Dependencies:Table:Show"])
-                </MudButton>
-                <MudCollapse Expanded="@Session.ShowDependencyTable">
-                    <div class="dependency-table-wrapper" role="region" aria-label="@L["Aria:DependencyTable"]" tabindex="0">
-                        <MudTable T="ModuleDiagnosticsDependencyEdge" Items="@Session.VisibleDependencyEdges" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
-                            <HeaderContent>
-                                <MudTh>@L["Dependencies:Table:Source"]</MudTh>
-                                <MudTh>@L["Dependencies:Table:Target"]</MudTh>
-                            </HeaderContent>
-                            <RowTemplate Context="edge">
-                                <MudTd DataLabel="@L["Dependencies:Table:Source"]">@ModuleName(edge.SourceModule)</MudTd>
-                                <MudTd DataLabel="@L["Dependencies:Table:Target"]">@ModuleName(edge.TargetModule)</MudTd>
-                            </RowTemplate>
-                        </MudTable>
+    <aside class="mo-vl-surface ms-dep-dock" aria-labelledby="module-impact-title">
+        <div class="ms-dep-dock-head">
+            <div class="ms-dep-dock-title">
+                <span class="mo-vl-tile @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@MoIcons.Crosshair" Size="16px" /></span>
+                <div><h2 id="module-impact-title">@L["Workbench:Topology:Dock"]</h2><p class="ms-dim">@(focus?.TypeName ?? L["Workbench:Topology:NoFocus"].Value)</p></div>
+            </div>
+            @if (focus is not null)
+            {
+                <button class="ms-action ms-icon-action ms-ghost" type="button" title="@L["Workbench:Topology:ClearFocus"]" aria-label="@L["Workbench:Topology:ClearFocus"]" @onclick="() => Focus(null)"><MoIcon Icon="@MoIcons.Close" Size="15px" /></button>
+            }
+        </div>
+        <div class="ms-dep-dock-body">
+            @if (focus is null)
+            {
+                <div class="ms-dock-empty"><p class="ms-dock-empty-title">@L["Workbench:Topology:DockHint"]</p><p class="ms-dim">@L["Workbench:Topology:DockDescription"]</p></div>
+                @if (hub is not null)
+                {
+                    <div class="ms-dock-hubs">
+                        <h3>@L["Workbench:Topology:HubList"]</h3>
+                        @foreach (var item in ranked.Where(module => module.DirectDependentCount > 0).Take(6))
+                        {
+                            <button type="button" class="ms-dock-hub-row" @onclick="() => Focus(item.ModuleKey.Id)"><i class="ms-swatch @Role(item)"></i>
+                                <b>@item.TypeName</b><span class="ms-dim mo-vl-mono">← @item.DirectDependentCount</span></button>
+                        }
                     </div>
-                </MudCollapse>
-            </section>
-        </section>
+                }
+            }
+            else
+            {
+                <div class="ms-dock-identity">
+                    <div class="ms-dock-badges"><span class="ms-layer-tag mo-vl-mono">D@(focus.DependencyDepth)</span><ModuleWorkbenchCapabilityPills Module="focus" />
+                        <span class="ms-dim mo-vl-mono">@ModuleDiagnosticsDisplay.Duration(Cost(focus))</span></div>
+                    <a class="ms-action ms-primary" href="@Route.Inspect(focus.ModuleKey.Id, "dependencies")">@L["Workbench:InspectModule"]</a>
+                </div>
+                <dl class="ms-impact-stats">
+                    <div><dt>@L["Dependencies:Selected:Requires"]</dt><dd class="mo-vl-mono">@focus.DirectDependencyCount</dd></div>
+                    <div><dt>@L["Workbench:Topology:TransitiveUp"]</dt><dd class="mo-vl-mono">@upstream.Length</dd></div>
+                    <div><dt>@L["Dependencies:Selected:RequiredBy"]</dt><dd class="mo-vl-mono">@focus.DirectDependentCount</dd></div>
+                    <div><dt>@L["Workbench:Topology:Blast"]</dt><dd class="mo-vl-mono">@downstream.Length</dd></div>
+                </dl>
+                <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:Requires"]" Items="@evidence.Requires(focus.ModuleKey)" Href='@(id => Route.With(("focus", id)))' />
+                <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:RequiredBy"]" Items="@evidence.Dependents(focus.ModuleKey)" Href='@(id => Route.With(("focus", id)))' />
+            }
+        </div>
+    </aside>
+</div>
+
+<section class="mo-vl-surface ms-edge-table-panel">
+    <div class="ms-edge-table-head">
+        <button class="ms-action ms-ghost" type="button" aria-expanded="@(showTable ? "true" : "false")"
+                @onclick='@(() => Route.Replace(("edges", showTable ? null : "1")))'>
+            <MoIcon Icon="@(showTable ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="15px" /> @L["Workbench:Topology:EdgeTable"] <span class="ms-count">@edges.Length</span>
+        </button>
     </div>
-}
+    @if (showTable)
+    {
+        <div class="mo-vl-surface-body">
+            <ModuleWorkbenchSearch Label="@L["Workbench:Topology:EdgeSearch"]" Value="@tableSearch"
+                                   ValueChanged='@(value => Route.Replace(("edgeQ", value.Length == 0 ? null : value), ("edgePage", null)))' />
+            @if (tableRows.Length == 0)
+            {
+                <MoContentState Compact="true">@L["Workbench:Topology:NoEdges"]</MoContentState>
+            }
+            else
+            {
+                <div class="ms-table-wrap">
+                    <table class="ms-table">
+                        <thead><tr><th>@L["Workbench:Topology:RequiringModule"]</th><th>@L["Workbench:Topology:RequiredModule"]</th><th>@L["Workbench:Depth:Label"]</th></tr></thead>
+                        <tbody>
+                        @foreach (var edge in tableRows.Skip((tablePage - 1) * EDGE_PAGE_SIZE).Take(EDGE_PAGE_SIZE))
+                        {
+                            var source = evidence.Modules[edge.SourceModule];
+                            var target = evidence.Modules[edge.TargetModule];
+                            <tr>
+                                <td data-label="@L["Workbench:Topology:RequiringModule"]"><a class="ms-row-link" href="@Route.With(("focus", edge.SourceModule.Id))">@source.TypeName</a></td>
+                                <td data-label="@L["Workbench:Topology:RequiredModule"]"><a class="ms-row-link" href="@Route.With(("focus", edge.TargetModule.Id))">@target.TypeName</a></td>
+                                <td data-label="@L["Workbench:Depth:Label"]" class="mo-vl-mono">D@(source.DependencyDepth) → D@(target.DependencyDepth)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <MoCompactPager Page="tablePage" PageSize="EDGE_PAGE_SIZE" Total="@tableRows.Length" PageChanged='@(number => Route.Replace(("edgePage", number)))' />
+            }
+        </div>
+    }
+</section>
 
 @code {
-    private ModuleDependencyGraphCanvas? _graphCanvas;
-    private string _layout = "force";
-    private string _searchText = string.Empty;
-
     [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
-    [Parameter] public EventCallback<ModuleDiagnosticsModule> ModuleSelected { get; set; }
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    private ModuleDiagnosticsSnapshot Snapshot => Session.Snapshot!;
+    private const int LARGE_HOST_SIZE = 60;
+    private const int HUB_SIZE = 5;
+    private const int EDGE_PAGE_SIZE = 25;
+    private static readonly string[] Scopes = ["full", "neighborhood"];
+    private static readonly string[] Layouts = ["constellation", "radial", "layered"];
+    private static readonly string[] TraceModes = ["direct", "upstream", "downstream"];
+    private static readonly string[] Capabilities = ["all", "core", "web", "ui"];
+    private static readonly int[] HopOptions = [1, 2, 3];
 
-    private IReadOnlyList<MoFact> TopologyFacts => Session.Snapshot is null
-        ? []
-        :
-        [
-            new(L["Dependencies:Overview:Edges"], Session.VisibleDependencyEdges.Count.ToString(CultureInfo.InvariantCulture)),
-            new(L["Dependencies:Overview:Depth"], Session.VisibleDependencyModules.Select(static module => module.DependencyDepth).DefaultIfEmpty().Max().ToString(CultureInfo.InvariantCulture)),
-            new(L["Dependencies:Overview:UiModules"], Session.VisibleDependencyModules.Count(static module => module.IsUiModule).ToString(CultureInfo.InvariantCulture)),
-            new(L["Dependencies:Overview:WebModules"], Session.VisibleDependencyModules.Count(static module => module.IsWebModule).ToString(CultureInfo.InvariantCulture)),
-        ];
-
-    private void SetGraphScope(bool fullHost) => Session.SetShowFullDependencyGraph(fullHost);
-    private void SetLayout(string value) => _layout = value;
-    private void SetSearchText(string? value) => _searchText = value ?? string.Empty;
-    private Task ZoomInAsync() => _graphCanvas?.ZoomInAsync() ?? Task.CompletedTask;
-    private Task ZoomOutAsync() => _graphCanvas?.ZoomOutAsync() ?? Task.CompletedTask;
-    private Task FitAsync() => _graphCanvas?.FitAsync() ?? Task.CompletedTask;
-    private Task FocusSelectedAsync() => _graphCanvas?.FocusSelectedAsync() ?? Task.CompletedTask;
-
-    private async Task SelectModuleById(string moduleId)
+    private void Focus(string? id)
     {
-        var module = Session.Snapshot?.Modules.FirstOrDefault(candidate =>
-            string.Equals(candidate.ModuleKey.Id, moduleId, StringComparison.Ordinal));
-        if (module is not null)
-        {
-            Session.SelectModule(module, openDrawer: false);
-            await ModuleSelected.InvokeAsync(module);
-            Session.CloseModuleDrawer();
-        }
+        if (id is null)
+            Route.Replace(("focus", null), ("impact", null), ("scope", "full"), ("hops", null));
+        else
+            Route.Replace(("focus", id));
     }
 
-    private Task<IEnumerable<string>> SearchModules(string? value, CancellationToken cancellationToken)
-    {
-        var modules = Session.Snapshot?.Modules
-            .Where(module => string.IsNullOrWhiteSpace(value)
-                             || module.TypeName.Contains(value, StringComparison.OrdinalIgnoreCase)
-                             || module.FullTypeName.Contains(value, StringComparison.OrdinalIgnoreCase))
-            .Select(static module => module.ModuleKey.Id)
-            ?? [];
-        return Task.FromResult(modules);
-    }
+    private void Inspect(string id) => Navigation.NavigateTo(Route.Inspect(id, "dependencies"));
 
-    private string ModuleDisplayName(string? moduleId) => Session.Snapshot?.Modules
-        .FirstOrDefault(module => string.Equals(module.ModuleKey.Id, moduleId, StringComparison.Ordinal))?.TypeName
-        ?? moduleId
-        ?? string.Empty;
-
-    private IReadOnlyList<ModuleDiagnosticsModule> RequiredModules(ModuleDiagnosticsModule module) =>
-        RelatedModules(snapshotEdge => snapshotEdge.SourceModule == module.ModuleKey, static edge => edge.TargetModule);
-
-    private IReadOnlyList<ModuleDiagnosticsModule> DependentModules(ModuleDiagnosticsModule module) =>
-        RelatedModules(snapshotEdge => snapshotEdge.TargetModule == module.ModuleKey, static edge => edge.SourceModule);
-
-    private IReadOnlyList<ModuleDiagnosticsModule> RelatedModules(
-        Func<ModuleDiagnosticsDependencyEdge, bool> predicate,
-        Func<ModuleDiagnosticsDependencyEdge, Monica.Core.Modularity.Models.ModuleKey> keySelector)
-    {
-        if (Session.Snapshot is not { } snapshot)
-        {
-            return [];
-        }
-
-        var keys = snapshot.Topology.Edges.Where(predicate).Select(keySelector).ToHashSet();
-        return snapshot.Modules.Where(module => keys.Contains(module.ModuleKey)).ToArray();
-    }
-
-    private string ModuleName(Monica.Core.Modularity.Models.ModuleKey key) =>
-        Session.Snapshot?.Modules.FirstOrDefault(module => module.ModuleKey == key)?.TypeName ?? key.Value;
+    private bool MatchesEdge(ModuleDiagnosticsDependencyEdge edge, string search) =>
+        edge.SourceModule.Value.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+        edge.TargetModule.Value.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
 }

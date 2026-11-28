@@ -202,7 +202,13 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
                     Application.RecordActivation(new ResourceActivation
                     {
                         Key = $"job:{match.Type.FullName}", ImplementationType = match.Type,
-                        Kind = TypeActivationKind.Job, Mode = mode,
+                        ModuleType = typeof(ModuleJobScheduler), Kind = TypeActivationKind.Job, Mode = mode,
+                        ReasonCode = mode switch
+                        {
+                            ActivationMode.Manual => ResourceActivationReasonCode.IsolatedJobStore,
+                            ActivationMode.Disabled => ResourceActivationReasonCode.OwnerIneligible,
+                            _ => ResourceActivationReasonCode.AutomaticAdmitted
+                        },
                         Reason = mode switch
                         {
                             ActivationMode.Manual => "Explicit jobs execute in this process's isolated memory store.",

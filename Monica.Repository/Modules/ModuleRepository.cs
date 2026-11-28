@@ -225,6 +225,8 @@ public static class ModuleRepositoryRegistrationExtensions
                 RegistrationOwner = context.RegistrationOwner,
                 Kind = TypeActivationKind.Outbox,
                 Mode = mode,
+                ModuleType = typeof(ModuleRepository),
+                ReasonCode = mode == ActivationMode.Automatic ? ResourceActivationReasonCode.OutboxDispatch : ResourceActivationReasonCode.OutboxStagingOnly,
                 Reason = mode == ActivationMode.Automatic ? "Automatic dispatch permitted for this context."
                     : "Background dispatch is held; transactional staging remains available."
             });

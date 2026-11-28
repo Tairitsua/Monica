@@ -70,7 +70,15 @@ public class EventSubscriptionRegistry(
             ImplementationType = handler,
             RegistrationOwner = descriptor.RegistrationOwner,
             Kind = TypeActivationKind.ExternalSubscription,
+            ModuleType = typeof(Monica.Modules.ModuleEventBus),
             Mode = mode,
+            ReasonCode = mode switch
+            {
+                ActivationMode.Manual => ResourceActivationReasonCode.TestDeliveryOnly,
+                ActivationMode.Disabled => ResourceActivationReasonCode.OwnerIneligible,
+                _ => descriptor.Scope == EventSubscriptionScope.Local
+                    ? ResourceActivationReasonCode.PassiveLocal : ResourceActivationReasonCode.AutomaticAdmitted
+            },
             Reason = mode switch
             {
                 ActivationMode.Manual => "Held for explicit local test delivery; no transport subscription.",

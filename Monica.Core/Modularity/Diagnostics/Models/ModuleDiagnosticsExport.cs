@@ -130,11 +130,17 @@ public sealed record ModuleDiagnosticsExportTraceSpan
     /// <summary>Gets the typed framework stage.</summary>
     public ModuleSystemStage? SystemStage { get; init; }
 
+    /// <summary>Gets the stable framework phase name for system spans without a typed stage.</summary>
+    public string? FrameworkPhaseName { get; init; }
+
     /// <summary>Gets the module phase.</summary>
     public ModulePhase? ModulePhase { get; init; }
 
     /// <summary>Gets the callback kind.</summary>
     public ModuleCallbackKind? CallbackKind { get; init; }
+
+    /// <summary>Gets the typed startup-work barrier when recorded.</summary>
+    public ModuleStartupWorkBarrier? Barrier { get; init; }
 
     /// <summary>Gets the span start offset in milliseconds.</summary>
     public double StartedOffsetMs { get; init; }

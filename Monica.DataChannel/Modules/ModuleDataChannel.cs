@@ -224,6 +224,8 @@ public static class ModuleDataChannelBuilderExtensions
                         RegistrationOwner = context.RegistrationOwner,
                         Kind = TypeActivationKind.DataChannel,
                         Mode = mode,
+                        ModuleType = typeof(ModuleDataChannel),
+                        ReasonCode = mode == ActivationMode.Automatic ? ResourceActivationReasonCode.DataChannelSetupAllowed : ResourceActivationReasonCode.DataChannelSetupHeld,
                         Reason = mode == ActivationMode.Automatic ? "Setup may declare and materialize channels."
                             : "Setup is held before construction; its channel factories and endpoints are not materialized."
                     });

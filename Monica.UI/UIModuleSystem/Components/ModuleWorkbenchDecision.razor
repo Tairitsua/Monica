@@ -1,0 +1,23 @@
+<div class="ms-decision">
+    <div class="ms-decision-main">
+        <p class="ms-display-label"><i class="ms-swatch @Role.ToCssClass()" aria-hidden="true"></i>@Label</p>
+        <div class="ms-value-line">
+            <MoDisplayValue Value="@Value" Unit="@Unit" Compact="true" />
+            @if (Population is not null) { <span class="ms-population">@Population</span> }
+        </div>
+        @if (Reasons is not null) { <div class="ms-reasons">@Reasons</div> }
+        @Extra
+    </div>
+    @if (Finding is not null) { <p class="ms-lede">@Finding</p> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public string? Population { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+    [Parameter] public RenderFragment? Reasons { get; set; }
+    [Parameter] public RenderFragment? Extra { get; set; }
+    [Parameter] public RenderFragment? Finding { get; set; }
+}

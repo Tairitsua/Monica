@@ -1,0 +1,93 @@
+@using System.Collections.Immutable
+@using System.Text.Json
+@using Monica.UI.Shared.Components.Json
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@{
+    var reveal = Diagnostics.ExposureMode == ModuleOptionDiagnosticsExposureMode.RevealSensitive;
+    var query = Route.Get("optionQ") ?? string.Empty;
+    var visible = Filter(Diagnostics.Entries, query.Trim());
+}
+<MoSemanticCallout Severity="@(reveal ? MoVisualRole.Error : MoVisualRole.Info)"
+                   Title="@L[reveal ? "ModuleDrawer:Options:RevealPolicyTitle" : "ModuleDrawer:Options:RedactedPolicyTitle"]">
+    @L[reveal ? "ModuleDrawer:Options:RevealPolicy" : "ModuleDrawer:Options:RedactedPolicy"]
+</MoSemanticCallout>
+<div class="ms-opt-header">
+    <code class="ms-opt-type mo-vl-mono">@Diagnostics.OptionTypeName</code>
+    <span class="ms-opt-chips">
+        <span class="ms-count">@L["ModuleDrawer:Options:VisibleCount", visible.Sum(CountEntries)]</span>
+        @if (Diagnostics.SensitiveEntryCount > 0)
+        {
+            <span class="ms-cap-pill @(reveal ? MoVisualRole.Error.ToCssClass() : MoVisualRole.Warning.ToCssClass())">@L["ModuleDrawer:Options:SensitiveCount", Diagnostics.SensitiveEntryCount]</span>
+        }
+        @if (Diagnostics.IsTruncated)
+        {
+            <span class="ms-cap-pill @MoVisualRole.Warning.ToCssClass()">@L["ModuleDrawer:Options:ProjectionTruncated"]</span>
+        }
+    </span>
+</div>
+@if (!Diagnostics.IsFinalized)
+{
+    <MoContentState Compact="true" role="status">
+        <strong>@L["ModuleDrawer:Options:UnfinalizedTitle"]</strong><p>@L["ModuleDrawer:Options:Unfinalized"]</p>
+    </MoContentState>
+}
+else
+{
+    <ModuleWorkbenchSearch Label="@L["Workbench:Drawer:OptionSearch"]" Value="@query" ValueChanged="Search" />
+    @if (visible.IsEmpty)
+    {
+        <MoContentState Compact="true" role="status">@L[query.Length == 0 ? "ModuleDrawer:Options:Empty" : "Workbench:Drawer:NoOptionsMatch"]</MoContentState>
+    }
+    else
+    {
+        <div class="ms-opt-tree" role="list">
+            @foreach (var entry in visible)
+            {
+                <ModuleWorkbenchOptionEntry Entry="entry" RevealSensitiveMode="reveal" />
+            }
+        </div>
+    }
+    @if (!Diagnostics.ContainsRevealedSensitiveValues && !Diagnostics.Entries.IsEmpty)
+    {
+        <details class="ms-options-json">
+            <summary>@L["Workbench:Drawer:OptionsJson"]</summary>
+            <MoJson Value="@_json" Label="@L["Workbench:Drawer:OptionsJson"]" WrapLines="true" MaxHeight="300px" />
+        </details>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ModuleOptionDiagnostics Diagnostics { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    private ModuleOptionDiagnostics? _serialized;
+    private string? _json;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_serialized, Diagnostics)) return;
+        _serialized = Diagnostics;
+        _json = Diagnostics.ContainsRevealedSensitiveValues ? null : JsonSerializer.Serialize(Diagnostics.Entries);
+    }
+
+    private void Search(string value) => Route.Replace(("optionQ", value.Length == 0 ? null : value));
+    private static int CountEntries(ModuleOptionDiagnosticEntry entry) => 1 + entry.Children.Sum(CountEntries);
+
+    private static ImmutableArray<ModuleOptionDiagnosticEntry> Filter(ImmutableArray<ModuleOptionDiagnosticEntry> entries, string search)
+    {
+        if (search.Length == 0) return entries;
+        var result = ImmutableArray.CreateBuilder<ModuleOptionDiagnosticEntry>();
+        foreach (var entry in entries)
+        {
+            if (entry.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                entry.Path.Contains(search, StringComparison.OrdinalIgnoreCase))
+            {
+                result.Add(entry);
+                continue;
+            }
+            var children = Filter(entry.Children, search);
+            if (!children.IsEmpty) result.Add(entry with { Children = children });
+        }
+        return result.ToImmutable();
+    }
+}

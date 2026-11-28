@@ -1,4 +1,0 @@
-.change-list { display: grid; gap: 0; min-width: 0; }
-.change-list ::deep .identifier-value { min-width: 0; padding: 10px 0; border-bottom: 1px solid var(--mud-palette-lines-default); }
-.change-list ::deep code { overflow-wrap: anywhere; white-space: normal; }
-.change-list > span { color: var(--module-workbench-muted-text, var(--mud-palette-text-primary)); font-size: 12px; line-height: 1.8; }

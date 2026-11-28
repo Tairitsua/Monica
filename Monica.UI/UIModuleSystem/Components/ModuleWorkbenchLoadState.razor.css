@@ -1,3 +1,0 @@
-.load-state { display: flex; min-height: 22rem; align-items: center; justify-content: center; flex-direction: column; gap: 16px; padding: 32px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); text-align: center; }
-.load-state ::deep .mud-typography-h6 { font-size: 22px; font-weight: 500; }
-.load-state ::deep .mud-typography-body2 { max-width: 32rem; color: var(--module-workbench-muted-text, var(--mud-palette-text-primary)); font-size: 13px; line-height: 1.8; }

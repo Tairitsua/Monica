@@ -1,458 +1,157 @@
-
-@using Microsoft.Extensions.Localization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.Core.Modularity.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
 @inject IStringLocalizer<ModuleSystemResource> L
 
-@if (Session.Snapshot is { } snapshot)
-{
-    <section class="timeline-waterfall"
-             aria-labelledby="waterfall-title"
-             data-zoom-level="@_zoomLevel"
-             data-axis-start="@SvgNumber(AxisRange.StartMs)"
-             data-axis-width="@SvgNumber(AxisRange.WidthMs)">
-        <header class="timeline-waterfall__heading">
-            <div class="timeline-waterfall__identity">
-                <span class="timeline-waterfall__eyebrow">@L["Performance:Waterfall:Eyebrow"]</span>
-                <h2 id="waterfall-title">@L["Performance:Waterfall:Title"]</h2>
-                <p>@L["Performance:Waterfall:Hint"]</p>
-            </div>
-            <div class="timeline-waterfall__summary">
-                <strong title="@ModuleDiagnosticsDisplay.ExactMilliseconds(snapshot.Summary.TotalCompositionDurationMs)">@L["Performance:Waterfall:Duration", ModuleDiagnosticsDisplay.Duration(snapshot.Summary.TotalCompositionDurationMs)]</strong>
-                <span>@L["Performance:Waterfall:VisibleCount", VisibleTimelineRows.Count, snapshot.TraceSpans.Length]</span>
-            </div>
-        </header>
-
-        <div class="timeline-waterfall__toolbar">
-            <div class="timeline-waterfall__legend" aria-label="@L["Performance:Waterfall:Legend"]">
-                @foreach (var kind in TimelineKinds)
-                {
-                    <span class="timeline-waterfall__legend-item @SpanKindClass(kind)">@L[$"Enums:TraceKind:{kind}"]</span>
-                }
-                @if (Session.Comparison is not null)
-                {
-                    <span class="timeline-waterfall__legend-item timeline-waterfall__legend-item--baseline">@L["Comparison:BaselineTimeline"]</span>
-                }
-            </div>
-            <div class="timeline-waterfall__zoom" aria-label="@L["Performance:Waterfall:Zoom"]">
-                <MudTooltip Text="@L["Performance:Waterfall:ZoomOut"]">
-                    <MudIconButton Icon="@MoIcons.ZoomOut" Size="Size.Small" Disabled="@(_zoomLevel == MIN_ZOOM_LEVEL)" OnClick="ZoomOut" aria-label="@L["Performance:Waterfall:ZoomOut"]" />
-                </MudTooltip>
-                <MudTooltip Text="@L["Performance:Waterfall:Fit"]">
-                    <MudIconButton Icon="@MoIcons.Scan" Size="Size.Small" OnClick="FitTimeline" aria-label="@L["Performance:Waterfall:Fit"]" />
-                </MudTooltip>
-                <MudTooltip Text="@L["Performance:Waterfall:FocusSelected"]">
-                    <MudIconButton Icon="@MoIcons.Focus" Size="Size.Small" Disabled="@(SelectedSpan is null)" OnClick="FocusSelected" aria-label="@L["Performance:Waterfall:FocusSelected"]" />
-                </MudTooltip>
-                <MudTooltip Text="@L["Performance:Waterfall:ZoomIn"]">
-                    <MudIconButton Icon="@MoIcons.ZoomIn" Size="Size.Small" Disabled="@(_zoomLevel == MAX_ZOOM_LEVEL)" OnClick="ZoomIn" aria-label="@L["Performance:Waterfall:ZoomIn"]" />
-                </MudTooltip>
-                <span>@L["Performance:Waterfall:ZoomLevel", _zoomLevel]</span>
-            </div>
-        </div>
-
-        @if (TimelineRows.Count < snapshot.TraceSpans.Length)
-        {
-            <p class="timeline-waterfall__projection-note">
-                <MoIcon Icon="@MoIcons.Info" Size="1.25rem" />
-                @L["Performance:Waterfall:Omitted", snapshot.TraceSpans.Length - TimelineRows.Count]
-            </p>
-        }
-
-        @if (TimelineRows.Count == 0)
-        {
-            <MoContentState>
-                <MoIcon Icon="@MoIcons.ChartLine" Size="2.25rem" />
-                <p>@L["Performance:Waterfall:Empty"]</p>
-            </MoContentState>
-        }
-        else
-        {
-            <div class="timeline-waterfall__viewport" role="region" aria-label="@L["Performance:Waterfall:TimelineRegion"]" tabindex="0">
-                <div class="timeline-waterfall__canvas">
-                    <div class="timeline-waterfall__axis">
-                        <span>@L["Performance:Columns:Span"]</span>
-                        <div>
-                            @foreach (var tick in AxisTicks)
-                            {
-                                <span style="left: @(SvgNumber(tick * 100))%">@AxisTickLabel(AxisRange.StartMs + AxisRange.WidthMs * tick)</span>
-                            }
-                        </div>
-                    </div>
-                    @foreach (var span in VisibleTimelineRows)
-                    {
-                        var display = ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L);
-                        var isSelected = IsSelected(span);
-                        <article class="timeline-waterfall__row @(isSelected ? "timeline-waterfall__row--selected" : null)" data-span-id="@span.SpanId">
-                            <button type="button" class="timeline-waterfall__label" data-span-id="@span.SpanId" aria-pressed="@(isSelected ? "true" : "false")" @onclick="@(() => SelectSpanAsync(span))">
-                                <span class="timeline-waterfall__kind @SpanKindClass(span.Kind)" aria-hidden="true"></span>
-                                <span>
-                                    <strong title="@display.Primary">@display.Primary</strong>
-                                    <small title="@display.Secondary">@display.Secondary</small>
-                                </span>
-                                <code title="@ModuleDiagnosticsDisplay.ExactMilliseconds(span.DurationMs)">@ModuleDiagnosticsDisplay.Duration(span.DurationMs)</code>
-                            </button>
-                            <div class="timeline-waterfall__track-owner">
-                                <MudTooltip Text="@TimelineTooltip(span, display)">
-                                    <button type="button" class="timeline-waterfall__track-button" data-span-id="@span.SpanId" aria-label="@TimelineTooltip(span, display)" aria-pressed="@(isSelected ? "true" : "false")" @onclick="@(() => SelectSpanAsync(span))">
-                                        <svg viewBox="0 0 1000 32" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                                            @if (BaselineTimelineRows.TryGetValue(span.SpanId, out var baselineSpan) && BaselineTimelineWidth(baselineSpan) > 0)
-                                            {
-                                                <rect class="timeline-waterfall__baseline" x="@SvgNumber(BaselineTimelineX(baselineSpan))" y="4" width="@SvgNumber(BaselineTimelineWidth(baselineSpan))" height="24" rx="4" />
-                                            }
-                                            <rect class="timeline-waterfall__bar @SpanKindClass(span.Kind) @(span.IsFailed ? "timeline-waterfall__bar--failed" : null) @(isSelected ? "timeline-bar-selected" : null)"
-                                                  data-span-id="@span.SpanId" x="@SvgNumber(TimelineX(span.StartedOffsetMs))" y="9" width="@SvgNumber(TimelineWidth(span.StartedOffsetMs, span.EndedOffsetMs))" height="14" rx="4" />
-                                        </svg>
-                                    </button>
-                                </MudTooltip>
-                            </div>
-                        </article>
-                    }
-                </div>
-            </div>
-
-            @if (SelectedSpan is { } selectedSpan)
-            {
-                var selectedDisplay = ModuleDiagnosticsDisplay.TraceSpan(selectedSpan, snapshot, L);
-                <aside class="timeline-waterfall__selection" aria-live="polite">
-                    <div class="timeline-waterfall__selected-identity">
-                        <small><span class="timeline-waterfall__kind @SpanKindClass(selectedSpan.Kind)" aria-hidden="true"></span>@L["Performance:Waterfall:Selected"]</small>
-                        <strong>@selectedDisplay.Primary</strong>
-                        <span>@selectedDisplay.Secondary</span>
-                        <div class="timeline-waterfall__selected-id">
-                            <small>@L["Performance:Waterfall:SpanId"]</small>
-                            <IdentifierValue Value="@selectedSpan.SpanId" />
-                        </div>
-                    </div>
-                    <dl>
-                        <div><dt>@L["Performance:Columns:Start"]</dt><dd title="@ModuleDiagnosticsDisplay.ExactMilliseconds(selectedSpan.StartedOffsetMs)">@ModuleDiagnosticsDisplay.Duration(selectedSpan.StartedOffsetMs)</dd></div>
-                        <div><dt>@L["Performance:Columns:End"]</dt><dd title="@ModuleDiagnosticsDisplay.ExactMilliseconds(selectedSpan.EndedOffsetMs)">@ModuleDiagnosticsDisplay.Duration(selectedSpan.EndedOffsetMs)</dd></div>
-                        <div><dt>@L["Performance:Columns:Duration"]</dt><dd title="@ModuleDiagnosticsDisplay.ExactMilliseconds(selectedSpan.DurationMs)">@ModuleDiagnosticsDisplay.Duration(selectedSpan.DurationMs)</dd></div>
-                        <div><dt>@L["Performance:Columns:Kind"]</dt><dd class="timeline-waterfall__selected-kind">@L[$"Enums:TraceKind:{selectedSpan.Kind}"]</dd></div>
-                    </dl>
-                </aside>
-            }
-
-            <div class="timeline-waterfall__table-alternative">
-                <MudExpansionPanels>
-                    <MudExpansionPanel Text="@L["Performance:Waterfall:TableAlternative"]" Icon="@MoIcons.ChevronDown">
-                        <div class="timeline-waterfall__table-wrapper" role="region" aria-label="@L["Performance:Waterfall:TableAlternative"]" tabindex="0">
-                            <MudTable T="ModuleDiagnosticsTraceSpan" Items="@TimelineRows" Dense="true" Hover="true" FixedHeader="true" Breakpoint="Breakpoint.None" RowClassFunc="@TimelineRowClass">
-                                <HeaderContent>
-                                    <MudTh>@L["Performance:Columns:Span"]</MudTh>
-                                    <MudTh>@L["Performance:Columns:Start"]</MudTh>
-                                    <MudTh>@L["Performance:Columns:Duration"]</MudTh>
-                                    <MudTh>@L["Performance:Columns:Kind"]</MudTh>
-                                </HeaderContent>
-                                <RowTemplate Context="span">
-                                    <MudTd DataLabel="@L["Performance:Columns:Span"]">
-                                        <button type="button" class="timeline-value" data-span-id="@span.SpanId" aria-current="@(IsSelected(span) ? "true" : null)" @onclick="@(() => SelectSpanAsync(span))">@ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L).Primary</button>
-                                    </MudTd>
-                                    <MudTd DataLabel="@L["Performance:Columns:Start"]">@ModuleDiagnosticsDisplay.Duration(span.StartedOffsetMs)</MudTd>
-                                    <MudTd DataLabel="@L["Performance:Columns:Duration"]">@ModuleDiagnosticsDisplay.Duration(span.DurationMs)</MudTd>
-                                    <MudTd DataLabel="@L["Performance:Columns:Kind"]">@L[$"Enums:TraceKind:{span.Kind}"]</MudTd>
-                                </RowTemplate>
-                            </MudTable>
-                        </div>
-                    </MudExpansionPanel>
-                </MudExpansionPanels>
-            </div>
-        }
-    </section>
+@{
+    var snapshot = Session.Snapshot!;
+    var all = snapshot.TraceSpans;
+    var requested = Route.Get("kind");
+    var filtered = all.Where(span => Matches(span, requested)).ToArray();
+    var selected = filtered.FirstOrDefault(span => span.SpanId == Route.Get("span")) ?? filtered.FirstOrDefault();
+    var zoom = Route.Number("zoom", 1) is var requestedZoom && requestedZoom is 1 or 2 or 4 or 8 ? requestedZoom : 1;
+    var comparison = Session.Comparison;
+    var baseline = comparison?.MatchSpans(snapshot);
+    var axisMax = Math.Max(1, Math.Max(snapshot.Summary.TotalCompositionDurationMs, all.Select(span => span.EndedOffsetMs).DefaultIfEmpty().Max()));
+    if (comparison is not null)
+        axisMax = Math.Max(axisMax, comparison.Baseline.Summary.TotalCompositionDurationMs);
+    var viewWidth = axisMax / zoom;
+    var center = selected is null ? axisMax / 2 : (selected.StartedOffsetMs + selected.EndedOffsetMs) / 2;
+    var start = Math.Clamp(center - viewWidth / 2, 0, axisMax - viewWidth);
+    var end = start + viewWidth;
+    var visible = filtered.Where(span => span.EndedOffsetMs >= start && span.StartedOffsetMs <= end).ToArray();
+    var showTable = Route.Get("traceTable") == "1";
 }
+<div class="ms-wf">
+    <div class="ms-wf-head">
+        <div><h2>@L["Workbench:Waterfall:Title"]</h2><p>@L["Workbench:Waterfall:Description"]</p></div>
+        <div class="ms-wf-zoom" role="group" aria-label="@L["Workbench:Waterfall:Zoom"]">
+            <button type="button" class="ms-action" disabled="@(zoom <= 1)" @onclick="() => SetZoom(zoom / 2)"><MoIcon Icon="@MoIcons.ZoomOut" Size="14px" /> @L["Workbench:Waterfall:ZoomOut"]</button>
+            <span class="mo-vl-mono ms-zoom-readout">@(zoom)×</span>
+            <button type="button" class="ms-action" disabled="@(zoom >= 8)" @onclick="() => SetZoom(zoom * 2)"><MoIcon Icon="@MoIcons.ZoomIn" Size="14px" /> @L["Workbench:Waterfall:ZoomIn"]</button>
+            <button type="button" class="ms-action ms-ghost" disabled="@(zoom <= 1)" @onclick="() => SetZoom(1)">@L["Workbench:Waterfall:Fit"]</button>
+        </div>
+    </div>
+    <div class="ms-wf-filters">
+        <div class="ms-filter-group" role="group" aria-label="@L["Workbench:Waterfall:Title"]">
+            <MoFilterChip Pill="true" Role="MoVisualRole.Primary" Count="@all.Length" Label="@L["Common:All"]"
+                          Selected="@(requested is null)" SelectedChanged="_ => Filter(null)" />
+            @foreach (var filter in Filters)
+            {
+                <MoFilterChip Pill="true" ShowDot="true" Role="@filter.Role" Count="@all.Count(span => Matches(span, filter.Key))"
+                              Label="@L[$"Workbench:Waterfall:Kinds:{filter.Key}"]" Selected="@(requested == filter.Key)"
+                              SelectedChanged="enabled => Filter(enabled ? filter.Key : null)" />
+            }
+        </div>
+        @if (baseline is not null)
+        {
+            <span class="ms-wf-ghost-legend"><i class="ms-ghost-swatch" aria-hidden="true"></i>@L["Workbench:Baseline:Ghost"]</span>
+        }
+    </div>
+    @if (visible.Length == 0)
+    {
+        <MoContentState Compact="true">@L["Workbench:Waterfall:Empty"]</MoContentState>
+    }
+    else
+    {
+        <div class="ms-wf-axis mo-vl-mono" aria-hidden="true"><span>@L["Workbench:Waterfall:Stage"]</span>
+            <div class="ms-wf-axis-track">
+                @for (var tick = 0; tick <= 4; tick++)
+                {
+                    <span class="ms-sl-tick @(tick == 4 ? "is-end" : null)" style="left:@Percent(tick, 4)">@Fmt(start + viewWidth * tick / 4)</span>
+                }
+            </div><span class="ms-wf-axis-dur">@L["Workbench:Duration"]</span>
+        </div>
+        <div class="ms-wf-body" aria-label="@L["Workbench:Waterfall:Title"]">
+            @foreach (var span in visible)
+            {
+                var label = ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L);
+                var role = span.IsFailed ? MoVisualRole.Error : TimingRole(span.Kind);
+                var active = span == selected;
+                <button type="button" class="ms-wf-row @role.ToCssClass() @(active ? "is-selected" : null)" aria-pressed="@(active ? "true" : "false")" data-span-id="@span.SpanId"
+                        @key="span.SpanId" @onclick='@(() => Route.Replace(("span", span.SpanId)))'>
+                    <span class="ms-wf-label"><i class="ms-swatch" aria-hidden="true"></i><span class="ms-wf-txt"><b title="@label.Primary">@label.Primary</b><small title="@label.Secondary">@label.Secondary</small></span></span>
+                    <span class="ms-wf-track" aria-hidden="true">
+                        @for (var tick = 1; tick < 4; tick++) { <i class="ms-sl-grid" style="left:@Percent(tick, 4)"></i> }
+                        @if (baseline?.GetValueOrDefault(span.SpanId) is { } ghost && ghost.EndedOffsetMs >= start && ghost.StartedOffsetMs <= end)
+                        {
+                            <i class="ms-wf-bar-ghost" style="@Bar(ghost.StartedOffsetMs, ghost.EndedOffsetMs, start, end)"></i>
+                        }
+                        <i class="ms-wf-bar @(span.CompletedAtUtc is null ? "is-live" : null)" style="@Bar(span.StartedOffsetMs, span.EndedOffsetMs, start, end)"></i>
+                    </span>
+                    <span class="ms-wf-dur mo-vl-mono">@Fmt(Duration(span))</span>
+                </button>
+            }
+        </div>
+    }
+    @if (selected is not null)
+    {
+        var label = ModuleDiagnosticsDisplay.TraceSpan(selected, snapshot, L);
+        <div class="ms-wf-selection">
+            <div class="ms-wf-sel-id" aria-live="polite"><i class="ms-swatch @TimingRole(selected.Kind).ToCssClass()"></i><b>@label.Primary</b><span class="ms-dim">@label.Secondary</span></div>
+            <div class="ms-wf-sel-metrics mo-vl-mono" title="@L["Workbench:Waterfall:Range", ModuleDiagnosticsDisplay.ExactMilliseconds(selected.StartedOffsetMs), ModuleDiagnosticsDisplay.ExactMilliseconds(selected.EndedOffsetMs)]">
+                @L["Workbench:Waterfall:Range", Fmt(selected.StartedOffsetMs), Fmt(selected.EndedOffsetMs)] · <b>@Fmt(Duration(selected))</b>
+                @if (baseline?.GetValueOrDefault(selected.SpanId) is { } prior)
+                {
+                    <span>· Δ @Signed(Duration(selected) - (prior.EndedOffsetMs - prior.StartedOffsetMs))</span>
+                }
+            </div>
+            @if (selected.ModuleKey is { } module)
+            {
+                <a class="ms-action" href="@Route.Inspect(module.Id, "timing")">@L["Workbench:InspectModule"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a>
+            }
+        </div>
+    }
+    <div class="ms-wf-table-foot">
+        <button type="button" class="ms-action ms-ghost" aria-expanded="@(showTable ? "true" : "false")" @onclick='@(() => Route.Replace(("traceTable", showTable ? null : "1")))'>
+            <MoIcon Icon="@(showTable ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" /> @L["Workbench:Waterfall:Table"]
+        </button>
+        @if (showTable)
+        {
+            <div class="ms-table-wrap">
+                <table class="ms-table">
+                    <thead><tr><th>@L["Workbench:Waterfall:Stage"]</th><th>@L["Workbench:Waterfall:Activity"]</th><th>@L["Workbench:Waterfall:Start"]</th><th>@L["Workbench:Duration"]</th></tr></thead>
+                    <tbody>
+                    @foreach (var span in filtered)
+                    {
+                        var label = ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L);
+                        <tr>
+                            <td data-label="@L["Workbench:Waterfall:Stage"]">
+                                @if (span.ModuleKey is { } owner) { <a class="ms-row-link" href="@Route.Inspect(owner.Id, "timing")">@label.Primary</a> }
+                                else { <b>@label.Primary</b> }
+                            </td>
+                            <td data-label="@L["Workbench:Waterfall:Activity"]">@label.Secondary</td>
+                            <td data-label="@L["Workbench:Waterfall:Start"]" class="mo-vl-mono">@Fmt(span.StartedOffsetMs)</td>
+                            <td data-label="@L["Workbench:Duration"]" class="mo-vl-mono">@Fmt(Duration(span))</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
 
 @code {
-    private const int MAX_TIMELINE_ROWS = 80;
-    private const int MIN_ZOOM_LEVEL = 1;
-    private const int MAX_ZOOM_LEVEL = 4;
-    private static readonly double[] AxisTicks = [0, .25, .5, .75, 1];
-    private static readonly ModuleDiagnosticsTraceSpanKind[] TimelineKinds =
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    private static readonly (string Key, MoVisualRole Role)[] Filters =
     [
-        ModuleDiagnosticsTraceSpanKind.SystemStage,
-        ModuleDiagnosticsTraceSpanKind.ModuleCallback,
-        ModuleDiagnosticsTraceSpanKind.StartupWork,
-        ModuleDiagnosticsTraceSpanKind.StartupBarrier
+        ("SystemStage", MoVisualRole.Third), ("discovery", MoVisualRole.Info), ("ModuleCallback", MoVisualRole.Primary),
+        ("StartupWork", MoVisualRole.Info), ("StartupBarrier", MoVisualRole.Warning)
     ];
 
-    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
-    [Parameter] public EventCallback<ModuleDiagnosticsModule> ModuleSelected { get; set; }
-
-    private ModuleDiagnosticsSnapshot? _timelineSnapshot;
-    private ModuleDiagnosticsComparison? _timelineComparison;
-    private string? _timelineSelectedSpanId;
-    private TimelineProjection _timeline = TimelineProjection.Empty;
-    private int _zoomLevel = MIN_ZOOM_LEVEL;
-
-    private IReadOnlyList<ModuleDiagnosticsTraceSpan> TimelineRows => GetTimelineProjection().Current;
-    private IReadOnlyDictionary<string, ModuleDiagnosticsExportTraceSpan> BaselineTimelineRows =>
-        GetTimelineProjection().Baseline;
-    private ModuleDiagnosticsTraceSpan? SelectedSpan => Session.Snapshot?.TraceSpans.FirstOrDefault(span =>
-        string.Equals(span.SpanId, Session.SelectedTraceSpanId, StringComparison.Ordinal));
-    private TimelineAxisRange AxisRange => CreateAxisRange();
-    private IReadOnlyList<ModuleDiagnosticsTraceSpan> VisibleTimelineRows
+    private static bool Matches(ModuleDiagnosticsTraceSpan span, string? filter) => filter switch
     {
-        get
-        {
-            var range = AxisRange;
-            return TimelineRows
-                .Where(span => span.EndedOffsetMs >= range.StartMs && span.StartedOffsetMs <= range.EndMs)
-                .ToArray();
-        }
-    }
-
-    private TimelineProjection GetTimelineProjection()
-    {
-        var snapshot = Session.Snapshot;
-        var comparison = Session.Comparison;
-        if (ReferenceEquals(snapshot, _timelineSnapshot)
-            && ReferenceEquals(comparison, _timelineComparison)
-            && string.Equals(Session.SelectedTraceSpanId, _timelineSelectedSpanId, StringComparison.Ordinal))
-        {
-            return _timeline;
-        }
-
-        var current = SelectCurrentRows(snapshot, Session.SelectedTraceSpanId);
-        IReadOnlyDictionary<string, ModuleDiagnosticsExportTraceSpan> baseline = comparison is null
-            ? new Dictionary<string, ModuleDiagnosticsExportTraceSpan>(StringComparer.Ordinal)
-            : MatchBaselineRows(current, comparison.Baseline.TraceSpans);
-        var axisMaximum = Math.Max(
-            Math.Max(
-                snapshot?.Summary.TotalCompositionDurationMs ?? 1,
-                current.Select(static span => span.EndedOffsetMs).DefaultIfEmpty(1).Max()),
-            Math.Max(
-                comparison?.Baseline.Summary.TotalCompositionDurationMs ?? 1,
-                baseline.Values.Select(static span => span.EndedOffsetMs).DefaultIfEmpty(1).Max()));
-
-        _timelineSnapshot = snapshot;
-        _timelineComparison = comparison;
-        _timelineSelectedSpanId = Session.SelectedTraceSpanId;
-        _timeline = new TimelineProjection(current, baseline, Math.Max(1, axisMaximum));
-        return _timeline;
-    }
-
-    private static IReadOnlyList<ModuleDiagnosticsTraceSpan> SelectCurrentRows(
-        ModuleDiagnosticsSnapshot? snapshot,
-        string? selectedSpanId)
-    {
-        if (snapshot is null)
-        {
-            return [];
-        }
-
-        var selected = new Dictionary<string, ModuleDiagnosticsTraceSpan>(StringComparer.Ordinal);
-        var essential = snapshot.TraceSpans
-            .Where(span => span.SystemStage is not null
-                           || span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier
-                           || string.Equals(span.SpanId, selectedSpanId, StringComparison.Ordinal))
-            .OrderByDescending(span => string.Equals(span.SpanId, selectedSpanId, StringComparison.Ordinal))
-            .ThenByDescending(static span => span.IsFailed)
-            .ThenByDescending(static span => span.SystemStage is not null)
-            .ThenByDescending(static span => span.DurationMs);
-        AddUntilFull(selected, essential);
-
-        var contributors = snapshot.TraceSpans
-            .Where(static span => span.IsFailed || span.DurationMs > 0)
-            .OrderByDescending(static span => span.IsFailed)
-            .ThenByDescending(static span => span.DurationMs);
-        AddUntilFull(selected, contributors);
-
-        return selected.Values
-            .OrderBy(static span => span.StartedOffsetMs)
-            .ThenBy(static span => span.SpanId, StringComparer.Ordinal)
-            .ToArray();
-
-        static void AddUntilFull(
-            Dictionary<string, ModuleDiagnosticsTraceSpan> destination,
-            IEnumerable<ModuleDiagnosticsTraceSpan> candidates)
-        {
-            foreach (var span in candidates)
-            {
-                destination.TryAdd(span.SpanId, span);
-                if (destination.Count == MAX_TIMELINE_ROWS)
-                {
-                    return;
-                }
-            }
-        }
-    }
-
-    private TimelineAxisRange CreateAxisRange()
-    {
-        var maximum = GetTimelineProjection().AxisMaximum;
-        var width = maximum / Math.Pow(2, _zoomLevel - MIN_ZOOM_LEVEL);
-        var center = SelectedSpan is { } selected
-            ? (selected.StartedOffsetMs + selected.EndedOffsetMs) / 2
-            : maximum / 2;
-        var start = Math.Clamp(center - width / 2, 0, Math.Max(0, maximum - width));
-        return new TimelineAxisRange(start, width);
-    }
-
-    private bool IsSelected(ModuleDiagnosticsTraceSpan span) =>
-        string.Equals(Session.SelectedTraceSpanId, span.SpanId, StringComparison.Ordinal);
-
-    private string TimelineRowClass(ModuleDiagnosticsTraceSpan span, int _) =>
-        IsSelected(span) ? "timeline-row-selected" : string.Empty;
-
-    private double TimelineX(double startedOffsetMs) => Math.Clamp(
-        (startedOffsetMs - AxisRange.StartMs) / AxisRange.WidthMs * 1000,
-        0,
-        1000);
-
-    private double TimelineWidth(double startedOffsetMs, double endedOffsetMs)
-    {
-        var clippedStart = Math.Max(startedOffsetMs, AxisRange.StartMs);
-        var clippedEnd = Math.Min(endedOffsetMs, AxisRange.EndMs);
-        return clippedEnd <= clippedStart
-            ? 0
-            : Math.Clamp((clippedEnd - clippedStart) / AxisRange.WidthMs * 1000, 2, 1000);
-    }
-
-    private double BaselineTimelineX(ModuleDiagnosticsExportTraceSpan span) => TimelineX(span.StartedOffsetMs);
-
-    private double BaselineTimelineWidth(ModuleDiagnosticsExportTraceSpan span) =>
-        TimelineWidth(span.StartedOffsetMs, span.EndedOffsetMs);
-
-    private async Task SelectSpanAsync(ModuleDiagnosticsTraceSpan span)
-    {
-        Session.SelectTraceSpan(span);
-        if (span.ModuleKey is not { } moduleKey || Session.Snapshot is null)
-        {
-            return;
-        }
-
-        var module = Session.Snapshot.Modules.FirstOrDefault(candidate => candidate.ModuleKey == moduleKey);
-        if (module is not null)
-        {
-            await ModuleSelected.InvokeAsync(module);
-        }
-    }
-
-    private string TimelineTooltip(ModuleDiagnosticsTraceSpan span, ModuleDiagnosticsTraceDisplay display) => L[
-        "Performance:Waterfall:SpanDescription",
-        display.Primary,
-        display.Secondary,
-        ModuleDiagnosticsDisplay.Duration(span.StartedOffsetMs),
-        ModuleDiagnosticsDisplay.Duration(span.EndedOffsetMs),
-        ModuleDiagnosticsDisplay.Duration(span.DurationMs)];
-
-    private void ZoomIn() => _zoomLevel = Math.Min(MAX_ZOOM_LEVEL, _zoomLevel + 1);
-    private void ZoomOut() => _zoomLevel = Math.Max(MIN_ZOOM_LEVEL, _zoomLevel - 1);
-    private void FitTimeline() => _zoomLevel = MIN_ZOOM_LEVEL;
-    private void FocusSelected()
-    {
-        if (SelectedSpan is not { } selected)
-        {
-            return;
-        }
-
-        var maximum = GetTimelineProjection().AxisMaximum;
-        var desiredWidth = selected.DurationMs * 1.15;
-        var level = MIN_ZOOM_LEVEL;
-        for (var candidate = MIN_ZOOM_LEVEL; candidate <= MAX_ZOOM_LEVEL; candidate++)
-        {
-            var candidateWidth = maximum / Math.Pow(2, candidate - MIN_ZOOM_LEVEL);
-            if (candidateWidth < desiredWidth)
-            {
-                break;
-            }
-
-            level = candidate;
-        }
-
-        _zoomLevel = level;
-    }
-
-    private static string SpanKindClass(ModuleDiagnosticsTraceSpanKind kind) => kind switch
-    {
-        ModuleDiagnosticsTraceSpanKind.SystemStage => "timeline-kind--system",
-        ModuleDiagnosticsTraceSpanKind.ModuleCallback => "timeline-kind--callback",
-        ModuleDiagnosticsTraceSpanKind.StartupWork => "timeline-kind--work",
-        ModuleDiagnosticsTraceSpanKind.StartupBarrier => "timeline-kind--barrier",
-        _ => "timeline-kind--system"
+        "discovery" => span.SystemStage is not null and not ModuleSystemStage.ApplicationConfiguration,
+        "SystemStage" => span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage && (span.SystemStage is null or ModuleSystemStage.ApplicationConfiguration),
+        "ModuleCallback" => span.Kind == ModuleDiagnosticsTraceSpanKind.ModuleCallback,
+        "StartupWork" => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork,
+        "StartupBarrier" => span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier,
+        _ => true
     };
 
-    private static string TimelineIdentity(
-        ModuleDiagnosticsTraceSpanKind kind,
-        string? moduleId,
-        ModuleSystemStage? systemStage,
-        ModulePhase? modulePhase,
-        ModuleCallbackKind? callbackKind) =>
-        $"{kind}|{moduleId}|{systemStage}|{modulePhase}|{callbackKind}";
+    private static string Bar(double from, double to, double start, double end) =>
+        $"left:{Percent(from - start, end - start)};width:{Percent(Math.Max(0, Math.Min(to, end) - Math.Max(from, start)), end - start)}";
 
-    private static IReadOnlyDictionary<string, ModuleDiagnosticsExportTraceSpan> MatchBaselineRows(
-        IReadOnlyList<ModuleDiagnosticsTraceSpan> current,
-        IReadOnlyList<ModuleDiagnosticsExportTraceSpan> baseline)
-    {
-        var orderedBaseline = baseline.OrderBy(static span => span.StartedOffsetMs).ToArray();
-        var baselineById = orderedBaseline.ToDictionary(static span => span.SpanId, StringComparer.Ordinal);
-        var usedBaselineIds = new HashSet<string>(StringComparer.Ordinal);
-        var matches = new Dictionary<string, ModuleDiagnosticsExportTraceSpan>(StringComparer.Ordinal);
-        var unmatchedCurrent = new List<ModuleDiagnosticsTraceSpan>();
-        foreach (var span in current)
-        {
-            if (baselineById.TryGetValue(span.SpanId, out var exact))
-            {
-                matches.Add(span.SpanId, exact);
-                usedBaselineIds.Add(exact.SpanId);
-            }
-            else
-            {
-                unmatchedCurrent.Add(span);
-            }
-        }
-
-        var remainingByIdentity = orderedBaseline
-            .Where(span => !usedBaselineIds.Contains(span.SpanId))
-            .GroupBy(static span => TimelineIdentity(
-                    span.Kind,
-                    span.ModuleId,
-                    span.SystemStage,
-                    span.ModulePhase,
-                    span.CallbackKind),
-                StringComparer.Ordinal)
-            .ToDictionary(
-                static group => group.Key,
-                static group => new Queue<ModuleDiagnosticsExportTraceSpan>(group),
-                StringComparer.Ordinal);
-        foreach (var span in unmatchedCurrent)
-        {
-            var identity = TimelineIdentity(
-                span.Kind,
-                span.ModuleKey?.Id,
-                span.SystemStage,
-                span.ModulePhase,
-                span.CallbackKind);
-            if (remainingByIdentity.TryGetValue(identity, out var candidates) && candidates.TryDequeue(out var match))
-            {
-                matches.Add(span.SpanId, match);
-            }
-        }
-
-        return matches;
-    }
-
-    private static string SvgNumber(double value) =>
-        value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-
-    private static string AxisTickLabel(double milliseconds) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{milliseconds:0.##} ms");
-
-    private sealed record TimelineProjection(
-        IReadOnlyList<ModuleDiagnosticsTraceSpan> Current,
-        IReadOnlyDictionary<string, ModuleDiagnosticsExportTraceSpan> Baseline,
-        double AxisMaximum)
-    {
-        internal static TimelineProjection Empty { get; } = new(
-            [],
-            new Dictionary<string, ModuleDiagnosticsExportTraceSpan>(StringComparer.Ordinal),
-            1);
-    }
-
-    private readonly record struct TimelineAxisRange(double StartMs, double WidthMs)
-    {
-        internal double EndMs => StartMs + WidthMs;
-    }
+    private void Filter(string? key) => Route.Replace(("kind", key), ("span", null));
+    private void SetZoom(int zoom) => Route.Replace(("zoom", zoom == 1 ? null : zoom));
+    private static string Fmt(double duration) => ModuleDiagnosticsDisplay.Duration(duration);
 }

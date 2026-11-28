@@ -79,6 +79,9 @@ public sealed record TypeDiscoveryQuerySummary
 
     /// <summary>Gets the number of business types matched by this query.</summary>
     public int MatchCount { get; init; }
+
+    /// <summary>Gets the structural scan condition, when captured. It describes the compiler query, not a consumer callback.</summary>
+    public TypeDiscoveryQueryCriteria? Criteria { get; init; }
 }
 
 /// <summary>

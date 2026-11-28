@@ -99,9 +99,9 @@ public sealed class ModuleSystemWorkbenchComponentTests
             new Uri(navigation.Uri).PathAndQuery.Should().Be("/module-system-dashboard/modules");
         });
 
-        cut.FindAll(".workbench-desktop-sections button")[1].Click();
-
-        new Uri(navigation.Uri).PathAndQuery.Should().Be("/module-system-dashboard/performance");
+        var performance = cut.FindAll(".mo-workbench-navigation a")
+            .Single(link => link.GetAttribute("href")!.EndsWith("/performance", StringComparison.Ordinal));
+        new Uri(performance.GetAttribute("href")!).PathAndQuery.Should().Be("/module-system-dashboard/performance");
     }
 
     [Fact]
@@ -155,64 +155,42 @@ public sealed class ModuleSystemWorkbenchComponentTests
         var request = session.BeginSnapshotRequest(isInitial: false);
         session.CompleteSnapshotRequest(request, Result.Failure<ModuleDiagnosticsSnapshot>("offline"));
 
-        var cut = context.Render<ModuleWorkbenchHeader>(parameters => parameters
-            .Add(component => component.Session, session));
+        var cut = context.Render<ModuleWorkbenchNotices>(parameters => parameters
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/performance")));
 
-        cut.Markup.Should().Contain("Load:RefreshFailed");
+        cut.Markup.Should().Contain("Workbench:Stale:Title");
         cut.Markup.Should().Contain("Actions:Retry");
     }
 
     [Fact]
-    public async Task Module_catalog_renders_the_session_filter_projection()
+    public async Task Module_catalog_filters_records_from_the_URL()
     {
         await using var context = new ModuleSystemWorkbenchUiTestContext();
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
         await session.InitializeAsync();
-        session.SetModuleFilters(
-            "Beta",
-            ModuleCatalogStateFilter.Active,
-            ModuleCatalogCapabilityFilter.Web,
-            assembly: null,
-            onlyWithDependencies: false,
-            minimumCostMs: 0);
-
         var cut = context.Render<ModuleWorkbenchModules>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/modules?q=Beta&state=active&cap=web")));
 
-        cut.Markup.Should().Contain("BetaModule");
-        cut.Markup.Should().NotContain("AlphaModule");
+        cut.Find(".ms-mod-table").TextContent.Should().Contain("BetaModule");
+        cut.Find(".ms-mod-table").TextContent.Should().NotContain("AlphaModule");
     }
 
     [Fact]
-    public async Task Overview_metrics_render_as_one_contiguous_fact_grid()
-    {
-        await using var context = new ModuleSystemWorkbenchUiTestContext();
-        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
-        await session.InitializeAsync();
-
-        var cut = context.Render<ModuleWorkbenchOverview>(parameters => parameters
-            .Add(component => component.Session, session));
-
-        var facts = cut.FindAll(".mo-vl-facts > .mo-vl-fact");
-
-        facts.Should().HaveCount(4);
-        facts.Should().AllSatisfy(fact => fact.QuerySelector(".mo-card-surface").Should().BeNull());
-        cut.Find(".overview-score .startup-timeline").Should().NotBeNull();
-    }
-
-    [Fact]
-    public async Task Module_catalog_renders_truncated_identifiers_without_clipboard_actions()
+    public async Task Module_catalog_opens_full_identity_without_copying_from_the_row()
     {
         await using var context = new ModuleSystemWorkbenchUiTestContext();
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
         await session.InitializeAsync();
 
         var cut = context.Render<ModuleWorkbenchModules>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/modules")));
 
-        cut.FindAll(".identifier-value").Should().HaveCount(session.PagedModules.Count);
-        cut.FindAll(".copyable-identifier").Should().BeEmpty();
-        cut.FindAll("button[aria-label^='Aria:Copy']").Should().BeEmpty();
+        var link = cut.FindAll(".ms-mod-table a.ms-row-link").Single(anchor => anchor.TextContent == "BetaModule");
+        Uri.UnescapeDataString(link.GetAttribute("href")!).Should().Contain(ModuleSystemWorkbenchTestData.BetaKey.Id);
+        cut.FindAll(".ms-mod-table .mo-copy-button").Should().BeEmpty();
     }
 
     [Fact]
@@ -228,14 +206,17 @@ public sealed class ModuleSystemWorkbenchComponentTests
             }));
         await session.InitializeAsync();
 
+        await session.EnsureAssemblyInventoryLoadedAsync();
         var cut = context.Render<ModuleWorkbenchDiscovery>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/discovery")));
         cut.WaitForAssertion(() =>
         {
             session.AssemblyInventoryState.Should().Be(ModuleSystemLazyLoadState.Ready);
             session.AssemblyFacet.Should().Be(AssemblyInventoryFacet.Attention);
             cut.Markup.Should().Contain("Failed.Assembly");
-            cut.Markup.Should().Contain("Scanned.Assembly");
+            cut.FindAll(".ms-asm-card").Should().ContainSingle();
+            cut.Find(".ms-asm-card").TextContent.Should().NotContain("Scanned.Assembly");
             cut.Markup.Should().Contain("Test.*");
 
         });
@@ -254,7 +235,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
         session.SelectModule(session.Snapshot!.Modules[1]);
 
         var cut = context.Render<ModuleWorkbenchModuleDrawer>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, $"?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}")));
 
         cut.Markup.Should().Contain("BetaModule");
         cut.Markup.Should().Contain("ModuleDrawer:Tabs:Summary");
@@ -488,11 +470,11 @@ public sealed class ModuleSystemWorkbenchComponentTests
         await session.InitializeAsync();
 
         var cut = context.Render<ModuleWorkbenchOverview>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context)));
 
-        cut.Markup.Should().Contain(expectedMessage);
+        cut.Find("#module-findings").TextContent.Should().Contain(expectedMessage);
         cut.Markup.Should().NotContain("Findings:PerformanceBudgetExceeded");
-        cut.Markup.Should().Contain(ModuleDiagnosticFindingCodes.PERFORMANCE_BUDGET_EXCEEDED);
     }
 
     [Fact]
@@ -505,34 +487,34 @@ public sealed class ModuleSystemWorkbenchComponentTests
         await session.InitializeAsync();
 
         var cut = context.Render<ModuleWorkbenchOverview>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context)));
 
-        cut.FindAll(".score-note").Should().ContainSingle();
-        cut.Markup.Should().NotContain("Overview:Score:Eyebrow:Startup");
-        cut.Find(".mo-vl-display__value").TextContent.Trim().Should().Be("24.0");
-        cut.Find(".mo-vl-display__unit").TextContent.Trim().Should().Be("ms");
-        cut.Find(".score-exact").TextContent.Trim().Should().Be("24.0000 ms");
-        cut.FindAll(".mo-vl-fact").Should().HaveCount(4);
+        cut.Find(".ms-untracked-note").TextContent.Should().Contain("Workbench:Overview:Untracked");
+        cut.Find(".ms-decision .ms-display-label").TextContent.Should().Contain("Workbench:Overview:Composition");
+        cut.Find(".ms-decision .mo-vl-display__value").TextContent.Trim().Should().Be("24.0");
+        cut.Find(".ms-decision .mo-vl-display__unit").TextContent.Trim().Should().Be("ms");
     }
 
     [Fact]
-    public async Task Overview_WithTrackedBaseline_ShouldRenderExactApplicationStartupDelta()
+    public async Task Performance_WithTrackedBaseline_ShouldRenderExactApplicationStartupDelta()
     {
         await using var context = new ModuleSystemWorkbenchUiTestContext();
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
         await session.InitializeAsync();
         await ImportBaselineAsync(session, ModuleSystemWorkbenchTestData.Export(applicationStartupDurationMs: 30));
 
-        var cut = context.Render<ModuleWorkbenchOverview>(parameters => parameters
-            .Add(component => component.Session, session));
+        var cut = context.Render<ModuleWorkbenchPerformance>(parameters => parameters
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/performance")));
 
-        cut.Find(".score-delta").TextContent.Should().Contain("6.1250 ms");
+        cut.Find(".ms-baseline-stats dd[title]").GetAttribute("title").Should().Be("6.1250 ms");
     }
 
     [Theory]
     [InlineData(null, 30d)]
     [InlineData(36.125d, null)]
-    public async Task Overview_WhenEitherSnapshotIsUntracked_ShouldOmitApplicationStartupDelta(
+    public async Task Performance_WhenEitherSnapshotIsUntracked_ShouldMarkApplicationStartupDeltaUnavailable(
         double? currentStartupDurationMs,
         double? baselineStartupDurationMs)
     {
@@ -547,14 +529,15 @@ public sealed class ModuleSystemWorkbenchComponentTests
             ModuleSystemWorkbenchTestData.Export(
                 applicationStartupDurationMs: baselineStartupDurationMs));
 
-        var cut = context.Render<ModuleWorkbenchOverview>(parameters => parameters
-            .Add(component => component.Session, session));
+        var cut = context.Render<ModuleWorkbenchPerformance>(parameters => parameters
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/performance")));
 
-        cut.FindAll(".score-delta").Should().BeEmpty();
+        cut.Find(".ms-baseline-stats dd").TextContent.Should().Contain("Workbench:Unavailable");
     }
 
     [Fact]
-    public async Task CriticalPath_WhenChainExceedsTenSpans_ShouldRenderCompleteOrderAndHighlightSelection()
+    public async Task Blocking_chain_renders_each_record_and_highlights_a_deep_linked_span()
     {
         var workSpans = Enumerable.Range(0, 12)
             .Select(index => new ModuleDiagnosticsTraceSpan
@@ -604,25 +587,14 @@ public sealed class ModuleSystemWorkbenchComponentTests
             ModuleSystemWorkbenchTestData.Calls(snapshot: () => Result.Success(snapshot)));
         await session.InitializeAsync();
 
-        var ribbon = context.Render<ModuleWorkbenchCriticalPathRibbon>(parameters => parameters
-            .Add(component => component.Session, session));
-        var buttons = ribbon.FindAll("button.ribbon-segment");
-
-        buttons.Select(button => button.GetAttribute("data-span-id"))
-            .Should().Equal(workSpans.Select(static span => span.SpanId).Append(barrierSpan.SpanId));
-        buttons.Should().HaveCount(13);
-        ribbon.Markup.Should().NotContain(unrelatedSpan.SpanId);
-
-        buttons[11].Click();
-        session.SelectedTraceSpanId.Should().Be(workSpans[11].SpanId);
-
         var performance = context.Render<ModuleWorkbenchPerformance>(parameters => parameters
-            .Add(component => component.Session, session));
-        performance.Find($"rect.timeline-bar-selected[data-span-id='{workSpans[11].SpanId}']")
-            .Should().NotBeNull();
-        performance.Find($".timeline-value[data-span-id='{workSpans[11].SpanId}']")
-            .GetAttribute("aria-current").Should().Be("true");
-        performance.FindAll("tr.timeline-row-selected").Should().ContainSingle();
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, $"/performance?span={workSpans[11].SpanId}")));
+
+        var barrierRows = performance.FindAll(".ms-block-row")
+            .Where(row => row.TextContent.Contains("Enums:Barrier:BeforePostConfigureServices", StringComparison.Ordinal));
+        barrierRows.Should().HaveCount(workSpans.Length);
+        performance.Find($"button[data-span-id='{workSpans[11].SpanId}']").GetAttribute("aria-pressed").Should().Be("true");
     }
 
     [Fact]
@@ -632,22 +604,16 @@ public sealed class ModuleSystemWorkbenchComponentTests
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
         await session.InitializeAsync();
         var cut = context.Render<ModuleCompositionWaterfall>(parameters => parameters
-            .Add(component => component.Session, session));
+            .Add(component => component.Session, session)
+            .Add(component => component.Route, CreateRoute(context, "/performance?span=span-alpha")));
 
-        cut.Find("button.timeline-waterfall__track-button[data-span-id='span-alpha']").Click();
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        cut.Find("button[data-span-id='span-alpha']").GetAttribute("aria-pressed").Should().Be("true");
+        cut.Find(".ms-wf-selection").TextContent.Should().Contain("AlphaModule");
+        cut.Find(".ms-wf-selection a").GetAttribute("href").Should().Contain("tab=timing");
+        cut.FindAll(".ms-wf-zoom button")[1].Click();
 
-        session.SelectedTraceSpanId.Should().Be("span-alpha");
-        session.SelectedModule!.TypeName.Should().Be("AlphaModule");
-        cut.Find(".timeline-waterfall__selection").TextContent.Should().Contain("AlphaModule");
-
-        var waterfall = cut.Find("section.timeline-waterfall");
-        ParseSvgNumber(waterfall.GetAttribute("data-axis-width")).Should().BeApproximately(24, .001);
-        cut.Find("button[aria-label='Performance:Waterfall:FocusSelected']").Click();
-
-        cut.Find("section.timeline-waterfall").GetAttribute("data-zoom-level").Should().Be("2");
-        ParseSvgNumber(cut.Find("section.timeline-waterfall").GetAttribute("data-axis-width"))
-            .Should().BeApproximately(12, .001);
-        cut.Find("rect.timeline-bar-selected[data-span-id='span-alpha']").Should().NotBeNull();
+        new Uri(navigation.Uri).Query.Should().Contain("zoom=2").And.Contain("span=span-alpha");
     }
 
     private static void AddOperationalAccess(IServiceCollection services, string environmentName)
@@ -659,8 +625,12 @@ public sealed class ModuleSystemWorkbenchComponentTests
         services.AddSingleton<OperationalPageAccessPolicy<ModuleSystemUIOption>>();
     }
 
-    private static double ParseSvgNumber(string? value) =>
-        double.Parse(value!, NumberStyles.Float, CultureInfo.InvariantCulture);
+    private static ModuleWorkbenchRoute CreateRoute(ModuleSystemWorkbenchUiTestContext context, string suffix = "")
+    {
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo($"/module-system-dashboard{suffix}");
+        return new ModuleWorkbenchRoute(navigation);
+    }
 
     private static async Task ImportBaselineAsync(
         ModuleSystemWorkbenchSession session,

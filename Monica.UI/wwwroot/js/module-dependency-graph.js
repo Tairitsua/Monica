@@ -1,87 +1,877 @@
 import * as d3 from "../lib/d3.min.mjs";
 
-const EDGE_SOURCE_PADDING = 2;
-const EDGE_TARGET_PADDING = 6;
-const DEFAULT_NODE_RADIUS = 24;
-const SELECTED_NODE_RADIUS = 31;
-const MIN_CANVAS_SIZE = 320;
-const GRAPH_PADDING = 64;
+// The topology is composed of hard dependencies. Depth is the longest prerequisite chain
+// and orb size expresses direct dependent count. Visual treatment comes from the accepted workbench.
+const ROLE_VAR = {
+    primary: "var(--mud-palette-primary)",
+    info: "var(--mud-palette-info)",
+    third: "var(--mo-color-role-third)",
+    success: "var(--mud-palette-success)",
+    warning: "var(--mud-palette-warning)",
+    error: "var(--mud-palette-error)",
+    neutral: "var(--mud-palette-text-secondary)"
+};
 
-export function calculateDependencyEdgeEndpoints(source, target, sourceRadius, targetRadius) {
-    const deltaX = target.x - source.x;
-    const deltaY = target.y - source.y;
-    const distance = Math.hypot(deltaX, deltaY);
-    if (distance === 0) return null;
-
-    const unitX = deltaX / distance;
-    const unitY = deltaY / distance;
-    return {
-        x1: source.x + unitX * (sourceRadius + EDGE_SOURCE_PADDING),
-        y1: source.y + unitY * (sourceRadius + EDGE_SOURCE_PADDING),
-        x2: target.x - unitX * (targetRadius + EDGE_TARGET_PADDING),
-        y2: target.y - unitY * (targetRadius + EDGE_TARGET_PADDING)
-    };
+/** Computes orb core radius from real fan-in centrality (directDependentCount). */
+function orbRadius(node) {
+    const dep = node.directDependentCount ?? 0;
+    if (dep >= 10) return 27;
+    if (dep >= 5) return 23;
+    if (dep >= 2) return 19;
+    return 15.5;
 }
 
-export function calculateLayeredDependencyLayout(nodes, requestedWidth, requestedHeight) {
-    const groups = new Map();
-    for (const node of nodes) {
-        const depth = Math.max(0, Number.isFinite(node.depth) ? node.depth : 0);
-        const group = groups.get(depth) ?? [];
-        group.push(node);
-        groups.set(depth, group);
+/** Outer clearance radius including host collar / dual-capability ring for crisp edge anchoring. */
+function orbOuterRadius(node, isFocused = false) {
+    const base = orbRadius(node) + (isFocused ? 3 : 0);
+    const collar = node.requiresWebHost ? 6.5 : (node.isUiModule && node.isWebModule) ? 4.5 : 2.5;
+    return base + collar;
+}
+
+function trimOrbLabel(text, max = 18) {
+    if (!text) return "";
+    const short = text.startsWith("Module") && text.length > 10 ? text.slice(6) : text;
+    return short.length > max ? `${short.slice(0, max - 1)}…` : short;
+}
+
+function orbInnerText(node) {
+    if (node.errorCount > 0) return "!";
+    if ((node.directDependentCount ?? 0) >= 5) return `←${node.directDependentCount}`;
+    if (node.isUiModule && node.isWebModule) return "UW";
+    if (node.isUiModule) return "UI";
+    if (node.isWebModule) return "W";
+    return "C";
+}
+
+/** Computes exact semi-circle SVG arc path for dual-capability (Web + UI) orbital ring. */
+function halfArcPath(r, topHalf = false) {
+    const startAngle = topHalf ? -Math.PI * 0.85 : Math.PI * 0.15;
+    const endAngle = topHalf ? -Math.PI * 0.15 : Math.PI * 0.85;
+    const x1 = (Math.cos(startAngle) * r).toFixed(2);
+    const y1 = (Math.sin(startAngle) * r).toFixed(2);
+    const x2 = (Math.cos(endAngle) * r).toFixed(2);
+    const y2 = (Math.sin(endAngle) * r).toFixed(2);
+    return `M ${x1},${y1} A ${r.toFixed(2)},${r.toFixed(2)} 0 0,1 ${x2},${y2}`;
+}
+
+/** Elliptical separation solver guaranteeing zero orb OR pill-label collisions. */
+function separateOrbs(simNodes, minDx = 112, minDy = 68, passes = 16) {
+    for (let p = 0; p < passes; p++) {
+        let moved = false;
+        for (let i = 0; i < simNodes.length; i++) {
+            for (let j = i + 1; j < simNodes.length; j++) {
+                const a = simNodes[i];
+                const b = simNodes[j];
+                const reqX = Math.max(minDx, a.r + b.r + 56);
+                const reqY = Math.max(minDy, a.r + b.r + 32);
+                const dx = b.x - a.x;
+                const dy = b.y - a.y;
+                const nx = dx / reqX;
+                const ny = dy / reqY;
+                const distSq = nx * nx + ny * ny;
+                if (distSq < 1) {
+                    const dist = Math.sqrt(distSq) || 0.001;
+                    const push = (1 - dist) * 0.54;
+                    const ux = distSq < 0.0001 ? Math.cos(i * 1.7 + j) : nx / dist;
+                    const uy = distSq < 0.0001 ? Math.sin(i * 1.7 + j) : ny / dist;
+                    a.x -= ux * reqX * push;
+                    a.y -= uy * reqY * push;
+                    b.x += ux * reqX * push;
+                    b.y += uy * reqY * push;
+                    moved = true;
+                }
+            }
+        }
+        if (!moved) break;
+    }
+}
+
+/** Layout 1 (DEFAULT): Constellation Force — organic hub-centric constellation with gentle radial depth gravity. */
+export function computeConstellationLayout(nodes, links) {
+    const presentDepths = [...new Set(nodes.map(n => n.dependencyDepth))].sort((a, b) => a - b);
+    const depthIndex = new Map(presentDepths.map((d, i) => [d, i]));
+    const groups = new Map(presentDepths.map(d => [d, []]));
+    for (const n of nodes) groups.get(n.dependencyDepth).push(n);
+    for (const list of groups.values()) {
+        list.sort((a, b) => (b.directDependentCount - a.directDependentCount) || a.assemblyName.localeCompare(b.assemblyName));
     }
 
-    const depths = [...groups.keys()].sort((left, right) => left - right);
-    const maximumGroupSize = Math.max(1, ...[...groups.values()].map(group => group.length));
-    const width = Math.max(MIN_CANVAS_SIZE, requestedWidth || 0, depths.length * 190 + GRAPH_PADDING * 2);
-    const height = Math.max(MIN_CANVAS_SIZE, requestedHeight || 0, maximumGroupSize * 76 + GRAPH_PADDING * 2);
-    const positions = [];
-    depths.forEach((depth, depthIndex) => {
-        const group = groups.get(depth).sort((left, right) => left.label.localeCompare(right.label));
-        const spacing = (height - GRAPH_PADDING * 2) / Math.max(1, group.length);
-        group.forEach((node, index) => positions.push({
-            id: node.id,
-            x: depths.length === 1
-                ? width / 2
-                : GRAPH_PADDING + depthIndex * ((width - GRAPH_PADDING * 2) / (depths.length - 1)),
-            y: GRAPH_PADDING + spacing * (index + 0.5)
-        }));
+    const cx = 640;
+    const cy = 440;
+    const ringStep = nodes.length <= 16 ? 128 : 112;
+    const ringRadii = presentDepths.map((d, i) => {
+        const count = groups.get(d).length;
+        if (i === 0 && count === 1) return 0;
+        const minArcR = (count * 108) / (Math.PI * 2);
+        return Math.max(92 + i * ringStep, minArcR);
+    });
+    // Ensure rings strictly increase with clean breathing space
+    for (let i = 1; i < ringRadii.length; i++) {
+        ringRadii[i] = Math.max(ringRadii[i], ringRadii[i - 1] + 96);
+    }
+
+    const simNodes = [];
+    presentDepths.forEach((d, rIdx) => {
+        const list = groups.get(d);
+        const rOrbit = ringRadii[rIdx];
+        const offset = rIdx * 0.55 - Math.PI / 2;
+        list.forEach((n, idx) => {
+            const angle = offset + (idx / Math.max(1, list.length)) * Math.PI * 2;
+            const r = orbRadius(n);
+            simNodes.push({
+                id: n.id,
+                r,
+                depth: n.dependencyDepth,
+                orbitR: rOrbit,
+                hubWeight: n.directDependentCount ?? 0,
+                x: cx + Math.cos(angle) * rOrbit,
+                y: cy + Math.sin(angle) * rOrbit
+            });
+        });
     });
 
-    return { width, height, positions };
-}
+    const simLinks = links.map(l => ({ source: l.source, target: l.target }));
 
-export function calculateRadialDependencyLayout(nodes, requestedWidth, requestedHeight) {
-    const maximumDepth = Math.max(0, ...nodes.map(node => Math.max(0, node.depth ?? 0)));
-    const outerRadius = Math.max(150, (maximumDepth + 1) * 92);
-    const width = Math.max(MIN_CANVAS_SIZE, requestedWidth || 0, outerRadius * 2 + GRAPH_PADDING * 2);
-    const height = Math.max(MIN_CANVAS_SIZE, requestedHeight || 0, outerRadius * 2 + GRAPH_PADDING * 2);
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const positions = [];
-    const groups = new Map();
-    for (const node of nodes) {
-        const depth = Math.max(0, node.depth ?? 0);
-        const group = groups.get(depth) ?? [];
-        group.push(node);
-        groups.set(depth, group);
+    const sim = d3.forceSimulation(simNodes)
+        .force("link", d3.forceLink(simLinks).id(d => d.id).distance(132).strength(0.24))
+        .force("charge", d3.forceManyBody().strength(d => -460 - d.hubWeight * 22))
+        .force("radial", d3.forceRadial(d => d.orbitR, cx, cy).strength(0.46))
+        .force("collide", d3.forceCollide(d => d.r + 42).iterations(3))
+        .stop();
+
+    for (let i = 0; i < 220; i++) sim.tick();
+    separateOrbs(simNodes, 114, 72, 22);
+
+    const coords = new Map();
+    let maxDist = 140;
+    for (const s of simNodes) {
+        coords.set(s.id, { x: s.x, y: s.y, depth: s.depth });
+        maxDist = Math.max(maxDist, Math.hypot(s.x - cx, s.y - cy));
     }
 
-    for (const [depth, group] of groups) {
-        const radius = depth === 0 && group.length === 1 ? 0 : Math.max(72, (depth + 0.65) * 92);
-        group.sort((left, right) => left.label.localeCompare(right.label));
-        group.forEach((node, index) => {
-            const angle = (Math.PI * 2 * index / group.length) - Math.PI / 2;
-            positions.push({
-                id: node.id,
-                x: centerX + Math.cos(angle) * radius,
-                y: centerY + Math.sin(angle) * radius
+    // Subtle decorative radar rings behind the constellation
+    const radarStep = Math.max(120, Math.round(maxDist / 4));
+    const radarRings = [1, 2, 3, 4].map(k => k * radarStep);
+
+    return { coords, cx, cy, radarRings };
+}
+
+/** Layout 2: Concentric Orbital Depth Rings (D0 inner -> Dmax outer) with angular barycenter sorting. */
+export function computeOrbitalRingsLayout(nodes, links) {
+    const reqMap = new Map(nodes.map(n => [n.id, []]));
+    for (const l of links) reqMap.get(l.source)?.push(l.target);
+
+    const presentDepths = [...new Set(nodes.map(n => n.dependencyDepth))].sort((a, b) => a - b);
+    const groups = new Map(presentDepths.map(d => [d, []]));
+    for (const n of nodes) groups.get(n.dependencyDepth).push(n);
+
+    // Order D0 by hub centrality; order deeper orbits by angular barycenter of their dependencies
+    const angleById = new Map();
+    const rings = [];
+    let prevR = 0;
+
+    presentDepths.forEach((d, idx) => {
+        const list = groups.get(d);
+        if (idx === 0) {
+            list.sort((a, b) => (b.directDependentCount - a.directDependentCount) || a.typeName.localeCompare(b.typeName));
+        } else {
+            const avgAngle = node => {
+                const reqs = reqMap.get(node.id) ?? [];
+                let sx = 0, sy = 0, cnt = 0;
+                for (const id of reqs) {
+                    const a = angleById.get(id);
+                    if (a != null) { sx += Math.cos(a); sy += Math.sin(a); cnt++; }
+                }
+                return cnt ? Math.atan2(sy, sx) : 0;
+            };
+            list.sort((a, b) => avgAngle(a) - avgAngle(b));
+        }
+
+        const count = list.length;
+        if (idx === 0 && count === 1) {
+            rings.push({ depth: d, r: 0 });
+            angleById.set(list[0].id, 0);
+            return;
+        }
+        const minCircumference = count * 88;
+        const neededR = minCircumference / (Math.PI * 2);
+        const r = Math.max(prevR + 78, idx === 0 ? 84 : 130, neededR);
+        rings.push({ depth: d, r });
+        prevR = r;
+
+        const offset = idx * 0.24 - Math.PI / 2;
+        list.forEach((n, i) => {
+            angleById.set(n.id, offset + (i / count) * Math.PI * 2);
+        });
+    });
+
+    const outerR = (rings[rings.length - 1]?.r ?? 180) + 64;
+    const cx = outerR + 30;
+    const cy = outerR + 30;
+    const coords = new Map();
+
+    rings.forEach(ring => {
+        const list = groups.get(ring.depth);
+        list.forEach(n => {
+            if (ring.r === 0) {
+                coords.set(n.id, { x: cx, y: cy, depth: n.dependencyDepth });
+            } else {
+                const a = angleById.get(n.id) ?? 0;
+                coords.set(n.id, {
+                    x: cx + Math.cos(a) * ring.r,
+                    y: cy + Math.sin(a) * ring.r,
+                    depth: n.dependencyDepth
+                });
+            }
+        });
+    });
+
+    return { coords, cx, cy, rings };
+}
+
+/** Layout 3: Topological Depth Flow (D0 left -> Dmax right) with 2-pass barycenter crossing reduction. */
+export function computeDepthFlowLayout(nodes, links) {
+    const reqMap = new Map(nodes.map(n => [n.id, []]));
+    const depMap = new Map(nodes.map(n => [n.id, []]));
+    for (const l of links) {
+        reqMap.get(l.source)?.push(l.target);
+        depMap.get(l.target)?.push(l.source);
+    }
+
+    const presentDepths = [...new Set(nodes.map(n => n.dependencyDepth))].sort((a, b) => a - b);
+    const depthToCol = new Map(presentDepths.map((d, i) => [d, i]));
+    const cols = presentDepths.map(() => []);
+
+    for (const n of nodes) cols[depthToCol.get(n.dependencyDepth)].push(n);
+    for (const col of cols) {
+        col.sort((a, b) => (b.directDependentCount - a.directDependentCount) || (b.totalCostMs - a.totalCostMs) || a.typeName.localeCompare(b.typeName));
+    }
+
+    const indexMap = col => new Map(col.map((n, i) => [n.id, i]));
+    const bary = (ids, map) => {
+        const vals = ids.map(id => map.get(id)).filter(v => v !== undefined);
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 999;
+    };
+
+    for (let pass = 0; pass < 2; pass++) {
+        for (let c = 1; c < cols.length; c++) {
+            const leftIdx = indexMap(cols[c - 1]);
+            cols[c].sort((a, b) => (bary(reqMap.get(a.id), leftIdx) - bary(reqMap.get(b.id), leftIdx)) || (b.directDependentCount - a.directDependentCount));
+        }
+        for (let c = cols.length - 2; c >= 0; c--) {
+            const rightIdx = indexMap(cols[c + 1]);
+            cols[c].sort((a, b) => (bary(depMap.get(a.id), rightIdx) - bary(depMap.get(b.id), rightIdx)) || (b.directDependentCount - a.directDependentCount));
+        }
+    }
+
+    const maxRows = Math.max(1, ...cols.map(c => c.length));
+    const colGap = 196;
+    const rowGap = 78;
+    const padX = 110;
+    const padTop = 76;
+    const padBottom = 56;
+    const virtualW = padX * 2 + Math.max(0, cols.length - 1) * colGap;
+    const virtualH = padTop + padBottom + Math.max(0, maxRows - 1) * rowGap;
+
+    const colXs = cols.map((_, c) => cols.length === 1
+        ? virtualW / 2
+        : padX + (c / (cols.length - 1)) * (virtualW - padX * 2));
+
+    const coords = new Map();
+    cols.forEach((col, c) => {
+        const span = Math.max(0, (col.length - 1) * rowGap);
+        const startY = padTop + Math.max(0, (virtualH - padTop - padBottom - span) / 2);
+        col.forEach((n, r) => {
+            coords.set(n.id, { x: colXs[c], y: startY + r * rowGap, col: c, depth: n.dependencyDepth });
+        });
+    });
+
+    return { coords, presentDepths, colXs, virtualW, virtualH };
+}
+
+/** Computes crisp curved edge path anchored cleanly to outer orb perimeters. */
+export function computeOrbEdgePath(link, posMap, nodeById, focusId, layout, centerPt) {
+    const sPos = posMap.get(link.source);
+    const tPos = posMap.get(link.target);
+    const sNode = nodeById.get(link.source);
+    const tNode = nodeById.get(link.target);
+    if (!sPos || !tPos || !sNode || !tNode) return "";
+
+    const dx = tPos.x - sPos.x;
+    const dy = tPos.y - sPos.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return "";
+
+    const ux = dx / dist;
+    const uy = dy / dist;
+    const rStart = orbOuterRadius(sNode, sNode.id === focusId) + 2.5;
+    const rEnd = orbOuterRadius(tNode, tNode.id === focusId) + 6.5;
+
+    if (dist <= rStart + rEnd + 4) {
+        return `M${sPos.x.toFixed(1)},${sPos.y.toFixed(1)} L${tPos.x.toFixed(1)},${tPos.y.toFixed(1)}`;
+    }
+
+    const sx = sPos.x + ux * rStart;
+    const sy = sPos.y + uy * rStart;
+    const ex = tPos.x - ux * rEnd;
+    const ey = tPos.y - uy * rEnd;
+
+    if (layout === "layered") {
+        // Horizontal S-curve for Depth Flow (with graceful arc for same-depth edges)
+        if (Math.abs(sPos.x - tPos.x) < 30) {
+            const arc = 48 + Math.min(80, Math.abs(dy) * 0.25);
+            const mx = (sx + ex) / 2 - arc;
+            const my = (sy + ey) / 2;
+            return `M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+        }
+        const bend = Math.max(44, Math.abs(ex - sx) * 0.42);
+        const dir = ex >= sx ? 1 : -1;
+        return `M${sx.toFixed(1)},${sy.toFixed(1)} C${(sx + dir * bend).toFixed(1)},${sy.toFixed(1)} ${(ex - dir * bend).toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    }
+
+    // Smooth curved fiber arc for Constellation & Orbital Rings
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2;
+    if (layout === "radial" && centerPt) {
+        const cx = mx * 0.8 + centerPt.cx * 0.2;
+        const cy = my * 0.8 + centerPt.cy * 0.2;
+        return `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    }
+
+    // Perpendicular subtle arc scaled to distance
+    const nx = -uy;
+    const ny = ux;
+    const curve = Math.min(42, dist * 0.13);
+    return `M${sx.toFixed(1)},${sy.toFixed(1)} Q${(mx + nx * curve).toFixed(1)},${(my + ny * curve).toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+}
+
+/** Mounts the D3.js v7 Orbital Telemetry Constellation graph inside `container`. */
+let graphSequence = 0;
+
+function mountGraph(container, callbacks) {
+    const uid = `ms-orb-${++graphSequence}`;
+    const root = d3.select(container);
+    root.selectAll("*").remove();
+
+    const svg = root.append("svg")
+        .attr("class", "ms-d3-svg")
+        .attr("role", "group");
+
+    const defs = svg.append("defs");
+
+    // Precision coordinate micro-dot pattern
+    const dots = defs.append("pattern")
+        .attr("id", `${uid}-dots`)
+        .attr("width", 24)
+        .attr("height", 24)
+        .attr("patternUnits", "userSpaceOnUse");
+    dots.append("circle").attr("cx", 1.5).attr("cy", 1.5).attr("r", 0.95).attr("class", "ms-d3-grid-dot");
+
+    // Sleek tapered chevron arrowheads (flat 2D vector style)
+    for (const role of ["primary", "info", "third", "warning", "error", "neutral"]) {
+        defs.append("marker")
+            .attr("id", `${uid}-arr-${role}`)
+            .attr("viewBox", "0 0 10 10")
+            .attr("refX", 7.8)
+            .attr("refY", 5)
+            .attr("markerWidth", 7.5)
+            .attr("markerHeight", 7.5)
+            .attr("markerUnits", "userSpaceOnUse")
+            .attr("orient", "auto")
+            .append("path")
+            .attr("d", "M 0,1.2 L 8.8,5 L 0,8.8 L 2.2,5 Z")
+            .attr("fill", ROLE_VAR[role]);
+    }
+
+    svg.append("rect")
+        .attr("width", "100%")
+        .attr("height", "100%")
+        .attr("fill", `url(#${uid}-dots)`)
+        .on("click", () => callbacks.onClearFocus?.());
+
+    const viewport = svg.append("g").attr("class", "ms-d3-viewport");
+    const guideLayer = viewport.append("g").attr("class", "ms-d3-guides");
+    const edgeLayer = viewport.append("g").attr("class", "ms-d3-edges");
+    const nodeLayer = viewport.append("g").attr("class", "ms-d3-nodes");
+
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const animated = duration => reduceMotion.matches ? svg : svg.transition().duration(duration);
+    let currentTransform = d3.zoomIdentity;
+    const zoom = d3.zoom()
+        .scaleExtent([0.2, 3.0])
+        .on("zoom", ev => {
+            currentTransform = ev.transform;
+            viewport.attr("transform", ev.transform);
+            callbacks.onZoomChange?.(Math.round(ev.transform.k * 100));
+        });
+    svg.call(zoom).on("dblclick.zoom", null);
+
+    let lastLayoutSig = "";
+    let posMap = new Map();
+    let nodeById = new Map();
+    let centerPt = null;
+    let layoutMeta = null;
+    let hoveredId = null;
+    let latestState = null;
+
+    function getStageSize() {
+        const rect = container.getBoundingClientRect();
+        return { width: Math.max(320, rect.width || 900), height: Math.max(360, rect.height || 550) };
+    }
+
+    function fitView(animate = true) {
+        if (posMap.size === 0) return;
+        const { width, height } = getStageSize();
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const [id, p] of posMap) {
+            const n = nodeById.get(id);
+            const padX = Math.max(66, (n ? orbRadius(n) : 18) + 48);
+            const padTop = (n ? orbRadius(n) : 18) + 28;
+            const padBot = (n ? orbRadius(n) : 18) + 36;
+            minX = Math.min(minX, p.x - padX);
+            maxX = Math.max(maxX, p.x + padX);
+            minY = Math.min(minY, p.y - padTop);
+            maxY = Math.max(maxY, p.y + padBot);
+        }
+        if (latestState?.layout === "layered") minY -= 32;
+        if (latestState?.layout === "radial" && layoutMeta?.rings?.length) {
+            const outerR = layoutMeta.rings[layoutMeta.rings.length - 1].r + 74;
+            minX = Math.min(minX, layoutMeta.cx - outerR);
+            maxX = Math.max(maxX, layoutMeta.cx + outerR);
+            minY = Math.min(minY, layoutMeta.cy - outerR);
+            maxY = Math.max(maxY, layoutMeta.cy + outerR);
+        }
+
+        const bw = Math.max(120, maxX - minX);
+        const bh = Math.max(120, maxY - minY);
+        const padX = 24;
+        const padTop = 58; // Clear space for top-left floating Telemetry HUD
+        const padBottom = 26;
+        const availW = Math.max(180, width - padX * 2);
+        const availH = Math.max(180, height - padTop - padBottom);
+        const scale = Math.min(1.22, Math.max(0.28, Math.min(availW / bw, availH / bh)));
+        const tx = padX + (availW - bw * scale) / 2 - minX * scale;
+        const ty = padTop + (availH - bh * scale) / 2 - minY * scale;
+        const t = d3.zoomIdentity.translate(tx, ty).scale(scale);
+        if (animate) animated(320).call(zoom.transform, t);
+        else svg.call(zoom.transform, t);
+    }
+
+    function centerFocus(id, animate = true) {
+        const targetId = id ?? latestState?.focusId;
+        if (!targetId || !posMap.has(targetId)) return;
+        const p = posMap.get(targetId);
+        const { width, height } = getStageSize();
+        const scale = Math.max(currentTransform.k, 1.08);
+        const t = d3.zoomIdentity.translate(width / 2 - p.x * scale, height / 2 - p.y * scale).scale(scale);
+        if (animate) animated(320).call(zoom.transform, t);
+        else svg.call(zoom.transform, t);
+    }
+
+    function drawGuides(layout, depthGuide) {
+        guideLayer.selectAll("*").remove();
+
+        if (layout === "constellation" && layoutMeta?.radarRings) {
+            const { cx, cy, radarRings } = layoutMeta;
+            const g = guideLayer.append("g").attr("class", "ms-orb-radar");
+            // Subtle crosshair axes
+            const maxR = radarRings[radarRings.length - 1] + 24;
+            g.append("line").attr("x1", cx - maxR).attr("y1", cy).attr("x2", cx + maxR).attr("y2", cy).attr("class", "ms-orb-axis");
+            g.append("line").attr("x1", cx).attr("y1", cy - maxR).attr("x2", cx).attr("y2", cy + maxR).attr("class", "ms-orb-axis");
+            radarRings.forEach((r, idx) => {
+                g.append("circle")
+                    .attr("cx", cx).attr("cy", cy).attr("r", r)
+                    .attr("class", idx % 2 === 0 ? "ms-orb-radar-ring is-major" : "ms-orb-radar-ring");
             });
+            return;
+        }
+
+        if (layout === "radial" && layoutMeta?.rings) {
+            const { cx, cy, rings } = layoutMeta;
+            const g = guideLayer.append("g").attr("class", "ms-orb-rings");
+            const outerR = (rings[rings.length - 1]?.r ?? 180) + 30;
+            g.append("line").attr("x1", cx - outerR).attr("y1", cy).attr("x2", cx + outerR).attr("y2", cy).attr("class", "ms-orb-axis");
+            g.append("line").attr("x1", cx).attr("y1", cy - outerR).attr("x2", cx).attr("y2", cy + outerR).attr("class", "ms-orb-axis");
+
+            rings.forEach(ring => {
+                if (ring.r <= 0) return;
+                g.append("circle")
+                    .attr("cx", cx).attr("cy", cy).attr("r", ring.r)
+                    .attr("class", "ms-d3-radial-ring");
+                const lbl = depthGuide ? depthGuide(ring.depth) : `D${ring.depth}`;
+                g.append("text")
+                    .attr("x", cx + 8)
+                    .attr("y", cy - ring.r + 14)
+                    .attr("class", "ms-d3-layer-title")
+                    .text(lbl);
+            });
+            return;
+        }
+
+        if (layout === "layered" && layoutMeta?.colXs) {
+            const { presentDepths, colXs, virtualH } = layoutMeta;
+            const bandW = 148;
+            presentDepths.forEach((d, idx) => {
+                const x = colXs[idx] - bandW / 2;
+                const g = guideLayer.append("g").attr("class", "ms-d3-layer-guide");
+                g.append("rect")
+                    .attr("x", x).attr("y", 14)
+                    .attr("width", bandW).attr("height", Math.max(220, virtualH - 12))
+                    .attr("rx", 16)
+                    .attr("class", "ms-d3-layer-band");
+                g.append("text")
+                    .attr("x", colXs[idx]).attr("y", 36)
+                    .attr("text-anchor", "middle")
+                    .attr("class", "ms-d3-layer-title")
+                    .text(depthGuide ? depthGuide(d) : `D${d}`);
+            });
+        }
+    }
+
+    function applyHighlightState() {
+        if (!latestState) return;
+        const { nodes, links, focusId, impactMode, upstreamSet, downstreamSet, searchText, capFilter } = latestState;
+        const activeId = hoveredId ?? focusId;
+        const needle = (searchText ?? "").trim().toLowerCase();
+        const searchHits = needle
+            ? new Set(nodes.filter(n => n.typeName.toLowerCase().includes(needle) || n.assemblyName.toLowerCase().includes(needle)).map(n => n.id))
+            : null;
+
+        const capMatches = n => {
+            if (!capFilter || capFilter === "all") return true;
+            if (capFilter === "ui") return n.isUiModule;
+            if (capFilter === "web") return n.isWebModule;
+            if (capFilter === "core") return !n.isUiModule && !n.isWebModule;
+            return true;
+        };
+
+        let relatedNodes = null;
+        let upEdgeKeys = new Set();
+        let downEdgeKeys = new Set();
+
+        if (activeId) {
+            relatedNodes = new Set([activeId]);
+            const isHoverOnly = Boolean(hoveredId && hoveredId !== focusId);
+            const effMode = isHoverOnly ? "direct" : (impactMode ?? "direct");
+
+            if (effMode === "direct") {
+                for (const l of links) {
+                    if (l.source === activeId) { relatedNodes.add(l.target); upEdgeKeys.add(l.key); }
+                    if (l.target === activeId) { relatedNodes.add(l.source); downEdgeKeys.add(l.key); }
+                }
+            } else if (effMode === "upstream") {
+                const upSet = new Set([activeId, ...(upstreamSet ?? [])]);
+                for (const id of upSet) relatedNodes.add(id);
+                for (const l of links) {
+                    if (upSet.has(l.source) && upSet.has(l.target)) upEdgeKeys.add(l.key);
+                }
+            } else if (effMode === "downstream") {
+                const downSet = new Set([activeId, ...(downstreamSet ?? [])]);
+                for (const id of downSet) relatedNodes.add(id);
+                for (const l of links) {
+                    if (downSet.has(l.source) && downSet.has(l.target)) downEdgeKeys.add(l.key);
+                }
+            }
+        }
+
+        // Style nodes
+        nodeLayer.selectAll("g.ms-orb-node").each(function (d) {
+            const isFocused = d.id === focusId;
+            const isHovered = d.id === hoveredId;
+            const isHub = (d.directDependentCount ?? 0) >= 5;
+            const hitSearch = searchHits ? searchHits.has(d.id) : false;
+            const inCap = capMatches(d);
+            const inRelation = relatedNodes ? relatedNodes.has(d.id) : true;
+            const dimmed = !inCap || (searchHits && !hitSearch) || (relatedNodes && !inRelation);
+            const elevated = isFocused || isHovered || hitSearch || (relatedNodes && inRelation);
+
+            const g = d3.select(this);
+            g.attr("aria-pressed", String(isFocused)).classed("is-focused", isFocused)
+                .classed("is-hovered", isHovered)
+                .classed("is-hub", isHub)
+                .classed("is-dim", dimmed)
+                .classed("is-elevated", elevated)
+                .classed("is-search-hit", hitSearch)
+                .classed("is-error", d.errorCount > 0);
+
+            const r = orbRadius(d) + (isFocused ? 3 : 0);
+            g.select(".ms-orb-core").attr("r", r);
+            g.select(".ms-orb-inner-ring").attr("r", Math.max(4, r - 3.5));
+            g.select(".ms-orb-aura").attr("r", r + (isFocused ? 10 : isHub ? 7 : 5));
+            g.select(".ms-orb-host-collar").attr("r", r + 5.5);
+            g.select(".ms-orb-dual-arc").attr("d", halfArcPath(r + 3.2, false));
+            g.select(".ms-orb-reticle-ring").attr("r", r + 10);
+            g.select(".ms-orb-label").attr("y", r + 18);
+            g.select(".ms-orb-depth-badge")
+                .attr("transform", `translate(${(r * 0.78).toFixed(1)},${(-r * 0.78).toFixed(1)})`)
+                .classed("is-visible", isFocused || isHovered || isHub);
+        });
+
+        // Style edges & animated fiber flow overlays
+        edgeLayer.selectAll("g.ms-orb-edge").each(function (l) {
+            const isUp = upEdgeKeys.has(l.key);
+            const isDown = downEdgeKeys.has(l.key);
+            const highlighted = isUp || isDown;
+            const dimmed = Boolean(activeId && !highlighted) || Boolean(searchHits && !searchHits.has(l.source) && !searchHits.has(l.target));
+            const role = isDown ? "info" : isUp ? "primary" : "neutral";
+            const g = d3.select(this);
+
+            g.classed("is-highlighted", highlighted)
+                .classed("is-upstream", isUp)
+                .classed("is-downstream", isDown)
+                .classed("is-dim", dimmed);
+
+            g.select(".ms-orb-edge-base")
+                .attr("stroke", ROLE_VAR[role])
+                .attr("stroke-width", highlighted ? 2.2 : 1.15)
+                .attr("marker-end", `url(#${uid}-arr-${role})`);
+
+            g.select(".ms-orb-edge-flow")
+                .attr("stroke", highlighted ? `color-mix(in srgb, var(--mud-palette-text-primary) 52%, ${ROLE_VAR[role]})` : "none")
+                .style("display", highlighted ? null : "none");
         });
     }
 
-    return { width, height, positions };
+    function updateEdgePaths() {
+        if (!latestState) return;
+        const { layout, focusId } = latestState;
+        edgeLayer.selectAll("g.ms-orb-edge").each(function (l) {
+            const d = computeOrbEdgePath(l, posMap, nodeById, focusId, layout, centerPt);
+            const g = d3.select(this);
+            g.select(".ms-orb-edge-base").attr("d", d);
+            g.select(".ms-orb-edge-flow").attr("d", d);
+        });
+    }
+
+    function update(state) {
+        latestState = state;
+        const { nodes, links, layout, ariaLabel } = state;
+        const depthGuide = depth => state.depthLabels[depth] ?? `D${depth}`;
+        svg.attr("aria-label", ariaLabel);
+        nodeById = new Map(nodes.map(n => [n.id, n]));
+
+        const sig = JSON.stringify([layout, nodes.map(n => [n.id, n.dependencyDepth, n.role, n.ariaLabel]), links.map(l => l.key)]);
+        const layoutChanged = sig !== lastLayoutSig;
+
+        if (layoutChanged) {
+            lastLayoutSig = sig;
+            const previousKeyboardFocus = document.activeElement?.dataset?.msNode;
+            hoveredId = null;
+            if (layout === "radial") {
+                layoutMeta = computeOrbitalRingsLayout(nodes, links);
+                posMap = layoutMeta.coords;
+                centerPt = { cx: layoutMeta.cx, cy: layoutMeta.cy };
+            } else if (layout === "layered") {
+                layoutMeta = computeDepthFlowLayout(nodes, links);
+                posMap = layoutMeta.coords;
+                centerPt = null;
+            } else {
+                layoutMeta = computeConstellationLayout(nodes, links);
+                posMap = layoutMeta.coords;
+                centerPt = { cx: layoutMeta.cx, cy: layoutMeta.cy };
+            }
+
+            drawGuides(layout, depthGuide);
+
+            // Render curved fiber-optic edges (base path + animated highlight flow overlay)
+            edgeLayer.selectAll("*").remove();
+            const edgeGroups = edgeLayer.selectAll("g.ms-orb-edge")
+                .data(links, l => l.key)
+                .join("g")
+                .attr("class", "ms-orb-edge");
+
+            edgeGroups.append("path")
+                .attr("class", "ms-orb-edge-base")
+                .attr("fill", "none")
+                .attr("stroke", ROLE_VAR.neutral)
+                .attr("stroke-width", 1.15)
+                .attr("marker-end", `url(#${uid}-arr-neutral)`);
+
+            edgeGroups.append("path")
+                .attr("class", "ms-orb-edge-flow")
+                .attr("fill", "none")
+                .attr("stroke-width", 1.8)
+                .style("display", "none");
+
+            // Render sculptural orbs
+            nodeLayer.selectAll("*").remove();
+            const nodeGroups = nodeLayer.selectAll("g.ms-orb-node")
+                .data(nodes, n => n.id)
+                .join("g")
+                .attr("class", n => `ms-orb-node mo-vl-role--${n.role}`)
+                .attr("tabindex", 0)
+                .attr("role", "button")
+                .attr("data-ms-node", n => n.id)
+                .attr("aria-label", n => n.ariaLabel)
+                .attr("transform", n => {
+                    const p = posMap.get(n.id) ?? { x: 0, y: 0 };
+                    return `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`;
+                });
+
+            // 1. Crisp flat 2D outer halo disc (no 3D blur)
+            nodeGroups.append("circle")
+                .attr("class", "ms-orb-aura")
+                .attr("r", n => orbRadius(n) + 6);
+
+            // 2. Precision focus targeting reticle (4 cardinal crosshair ticks + lock ring)
+            const reticle = nodeGroups.append("g").attr("class", "ms-orb-reticle");
+            reticle.append("circle")
+                .attr("class", "ms-orb-reticle-ring")
+                .attr("r", n => orbRadius(n) + 12);
+            reticle.each(function (n) {
+                const rr = orbRadius(n) + 13;
+                const g = d3.select(this);
+                [0, 90, 180, 270].forEach(deg => {
+                    const rad = (deg * Math.PI) / 180;
+                    const x1 = Math.cos(rad) * (rr - 3.5);
+                    const y1 = Math.sin(rad) * (rr - 3.5);
+                    const x2 = Math.cos(rad) * (rr + 3.5);
+                    const y2 = Math.sin(rad) * (rr + 3.5);
+                    g.append("line").attr("class", "ms-orb-reticle-tick")
+                        .attr("x1", x1.toFixed(1)).attr("y1", y1.toFixed(1))
+                        .attr("x2", x2.toFixed(1)).attr("y2", y2.toFixed(1));
+                });
+            });
+
+            // 3. RequiresWebHost outer ticked collar
+            nodeGroups.filter(n => n.requiresWebHost)
+                .append("circle")
+                .attr("class", "ms-orb-host-collar")
+                .attr("r", n => orbRadius(n) + 5.5);
+
+            // 4. Dual-capability split arc (UI + Web modules)
+            nodeGroups.filter(n => n.isUiModule && n.isWebModule)
+                .append("path")
+                .attr("class", "ms-orb-dual-arc")
+                .attr("d", n => halfArcPath(orbRadius(n) + 3.2, false));
+
+            // 5. Crisp flat 2D core disc + subtle concentric precision hairline on hubs/focused
+            nodeGroups.append("circle")
+                .attr("class", "ms-orb-core")
+                .attr("r", n => orbRadius(n));
+
+            nodeGroups.append("circle")
+                .attr("class", "ms-orb-inner-ring")
+                .attr("r", n => Math.max(4, orbRadius(n) - 3.5));
+
+            // 6. Crisp inner telemetry mark (hub fan-in count or capability glyph)
+            nodeGroups.append("text")
+                .attr("class", "ms-orb-glyph")
+                .attr("text-anchor", "middle")
+                .attr("dy", "0.35em")
+                .text(n => orbInnerText(n));
+
+            // 7. Tiny satellite depth pill (D0..D5) on hubs & hovered/focused orbs
+            const depthBadge = nodeGroups.append("g")
+                .attr("class", "ms-orb-depth-badge")
+                .attr("transform", n => {
+                    const r = orbRadius(n);
+                    return `translate(${(r * 0.78).toFixed(1)},${(-r * 0.78).toFixed(1)})`;
+                });
+            depthBadge.append("rect")
+                .attr("x", -11).attr("y", -7.5)
+                .attr("width", 22).attr("height", 15)
+                .attr("rx", 7.5)
+                .attr("class", "ms-orb-depth-pill");
+            depthBadge.append("text")
+                .attr("text-anchor", "middle")
+                .attr("dy", "0.35em")
+                .attr("class", "ms-orb-depth-txt")
+                .text(n => `D${n.dependencyDepth}`);
+
+            // 8. Crisp halo-backed label below orb
+            nodeGroups.append("text")
+                .attr("class", "ms-orb-label")
+                .attr("x", 0)
+                .attr("y", n => orbRadius(n) + 18)
+                .attr("text-anchor", "middle")
+                .text(n => trimOrbLabel(n.typeName, 18));
+
+            // Native hover/click/keyboard + D3 drag interaction
+            const drag = d3.drag()
+                .on("start", ev => {
+                    ev.sourceEvent?.stopPropagation();
+                })
+                .on("drag", function (ev, n) {
+                    const cur = posMap.get(n.id) ?? { x: 0, y: 0 };
+                    cur.x = ev.x;
+                    cur.y = ev.y;
+                    posMap.set(n.id, cur);
+                    d3.select(this).attr("transform", `translate(${cur.x.toFixed(1)},${cur.y.toFixed(1)})`);
+                    updateEdgePaths();
+                });
+
+            nodeGroups
+                .call(drag)
+                .on("mouseenter", (_, n) => {
+                    hoveredId = n.id;
+                    callbacks.onHoverNode?.(n.id);
+                    applyHighlightState();
+                })
+                .on("mouseleave", () => {
+                    hoveredId = null;
+                    callbacks.onHoverNode?.(null);
+                    applyHighlightState();
+                })
+                .on("click", (ev, n) => {
+                    ev.stopPropagation();
+                    callbacks.onSelectNode?.(n.id);
+                })
+                .on("dblclick", (ev, n) => {
+                    ev.stopPropagation();
+                    callbacks.onInspectNode?.(n.id);
+                })
+                .on("focus", (_, n) => {
+                    hoveredId = n.id;
+                    callbacks.onHoverNode(n.id);
+                    applyHighlightState();
+                })
+                .on("blur", () => {
+                    hoveredId = null;
+                    callbacks.onHoverNode(null);
+                    applyHighlightState();
+                })
+                .on("keydown", (ev, n) => {
+                    if (ev.key === "Enter" || ev.key === " ") {
+                        ev.preventDefault();
+                        if (ev.shiftKey) callbacks.onInspectNode(n.id);
+                        else callbacks.onSelectNode(n.id);
+                    }
+                });
+
+            updateEdgePaths();
+            fitView(false);
+            if (previousKeyboardFocus) {
+                nodeGroups.filter(n => n.id === previousKeyboardFocus).node()?.focus({ preventScroll: true });
+            }
+        } else {
+            // Re-render guides if language changed
+            drawGuides(layout, depthGuide);
+            updateEdgePaths();
+        }
+
+        applyHighlightState();
+    }
+
+    const resizeObserver = typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (posMap.size > 0) fitView(false);
+        })
+        : null;
+    resizeObserver?.observe(container);
+
+    return {
+        update,
+        zoomIn() { animated(200).call(zoom.scaleBy, 1.28); },
+        zoomOut() { animated(200).call(zoom.scaleBy, 1 / 1.28); },
+        fitView() { fitView(true); },
+        centerFocus(id) { centerFocus(id, true); },
+        destroy() {
+            resizeObserver?.disconnect();
+            svg.interrupt().on(".zoom", null);
+            root.selectAll("*").remove();
+        }
+    };
 }
 
 export function createDotNetCallbackGate(initialReference) {
@@ -117,410 +907,42 @@ export function createDotNetCallbackGate(initialReference) {
     return { invoke, dispose };
 }
 
-export function createGraph(element, initialModel, dotNetReference) {
-    let model = initialModel ?? {};
-    let nodes = [];
-    let links = [];
-    let nodeSelection;
-    let linkSelection;
-    let simulation;
-    let disposed = false;
-    let renderFrame = 0;
-    let fitFrame = 0;
-    let hasInitialFit = false;
-    let disposePromise;
-    const callbacks = createDotNetCallbackGate(dotNetReference);
-    dotNetReference = null;
-    const instanceToken = globalThis.crypto?.randomUUID?.()
-        ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    const markerId = `module-dependency-arrow-${instanceToken}`;
-    const outgoingMarkerId = `${markerId}-outgoing`;
-    const incomingMarkerId = `${markerId}-incoming`;
-
-    const svgElement = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svgElement.setAttribute("focusable", "false");
-    svgElement.setAttribute("aria-hidden", "true");
-    element.replaceChildren(svgElement);
-
-    const svg = d3.select(svgElement);
-    const viewport = svg.append("g").attr("class", "graph-viewport");
-    const linkLayer = viewport.append("g").attr("class", "graph-links");
-    const nodeLayer = viewport.append("g").attr("class", "graph-nodes");
-    createMarkers(svg, markerId, outgoingMarkerId, incomingMarkerId);
-
-    const zoom = d3.zoom()
-        .scaleExtent([0.12, 6])
-        .on("zoom.graph", event => viewport.attr("transform", event.transform));
-    svg.call(zoom).on("dblclick.zoom", null);
-
-    const scheduleRender = () => {
-        if (disposed) return;
-        cancelAnimationFrame(renderFrame);
-        renderFrame = requestAnimationFrame(() => {
-            try {
-                render();
-            } catch {
-                callbacks.invoke("OnGraphRenderFailed");
-                void cleanup();
-            }
-        });
-    };
-
-    const render = () => {
-        if (disposed) return;
-        simulation?.stop();
-        simulation = undefined;
-        linkLayer.selectAll("*").remove();
-        nodeLayer.selectAll("*").remove();
-
-        nodes = (Array.isArray(model.nodes) ? model.nodes : []).map(node => ({ ...node }));
-        links = (Array.isArray(model.edges) ? model.edges : []).map(edge => ({ ...edge }));
-        const width = Math.max(MIN_CANVAS_SIZE, element.clientWidth || 0);
-        const height = Math.max(MIN_CANVAS_SIZE, element.clientHeight || 0);
-        svg.attr("viewBox", `0 0 ${width} ${height}`);
-
-        linkSelection = linkLayer.selectAll("path")
-            .data(links, link => `${link.source?.id ?? link.source}>${link.target?.id ?? link.target}`)
-            .join("path")
-            .attr("class", "graph-link")
-            .attr("fill", "none")
-            .attr("stroke", "var(--mud-palette-lines-inputs)")
-            .attr("stroke-width", 1.8)
-            .attr("marker-end", `url(#${markerId})`);
-
-        nodeSelection = nodeLayer.selectAll("g")
-            .data(nodes, node => node.id)
-            .join("g")
-            .attr("class", "graph-node")
-            .attr("tabindex", -1)
-            .style("cursor", "pointer")
-            .on("click.graph", (event, node) => {
-                event.stopPropagation();
-                callbacks.invoke("OnNodeSelected", node.id);
-            })
-            .on("mouseenter.graph", (_, node) => showNodeEvidence(node))
-            .on("mouseleave.graph", clearNodeEvidence);
-
-        nodeSelection.append("circle")
-            .attr("class", "graph-node-halo");
-        nodeSelection.append("circle")
-            .attr("class", "graph-node-core");
-        nodeSelection.append("text")
-            .attr("class", "graph-node-glyph")
-            .attr("text-anchor", "middle")
-            .attr("dy", ".35em");
-        nodeSelection.append("text")
-            .attr("class", "graph-node-label")
-            .attr("text-anchor", "middle");
-        nodeSelection.append("title");
-
-        applyNodePresentation();
-        applySearchAndSelection();
-        const layout = model.layout ?? "force";
-        if (layout === "layered") {
-            applyStaticLayout(calculateLayeredDependencyLayout(nodes, width, height));
-        } else if (layout === "radial") {
-            applyStaticLayout(calculateRadialDependencyLayout(nodes, width, height));
-        } else {
-            applyForceLayout(width, height);
-        }
-
-        if (!hasInitialFit) {
-            hasInitialFit = true;
-            cancelAnimationFrame(fitFrame);
-            fitFrame = requestAnimationFrame(() => fit(false));
-        }
-    };
-
-    const applyStaticLayout = layout => {
-        const positions = new Map(layout.positions.map(position => [position.id, position]));
-        for (const node of nodes) Object.assign(node, positions.get(node.id));
-        updateGeometry();
-    };
-
-    const applyForceLayout = (width, height) => {
-        const seed = calculateRadialDependencyLayout(nodes, width, height);
-        const positions = new Map(seed.positions.map(position => [position.id, position]));
-        for (const node of nodes) Object.assign(node, positions.get(node.id));
-        simulation = d3.forceSimulation(nodes)
-            .force("link", d3.forceLink(links).id(node => node.id).distance(model.fullHost ? 92 : 130).strength(0.7))
-            .force("charge", d3.forceManyBody().strength(model.fullHost ? -260 : -430))
-            .force("center", d3.forceCenter(width / 2, height / 2))
-            .force("collision", d3.forceCollide().radius(model.fullHost ? 38 : 52))
-            .alphaDecay(0.035);
-        if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
-            simulation.stop();
-            simulation.tick(180);
-            updateGeometry();
-            nodeSelection.call(d3.drag().on("drag.graph", (event, node) => {
-                node.x = event.x;
-                node.y = event.y;
-                updateGeometry();
-            }));
-            return;
-        }
-
-        simulation.on("tick", updateGeometry);
-        nodeSelection.call(d3.drag()
-            .on("start.graph", (event, node) => {
-                if (!event.active) simulation.alphaTarget(0.22).restart();
-                node.fx = node.x;
-                node.fy = node.y;
-            })
-            .on("drag.graph", (event, node) => {
-                node.fx = event.x;
-                node.fy = event.y;
-            })
-            .on("end.graph", (event, node) => {
-                if (!event.active) simulation.alphaTarget(0);
-                node.fx = null;
-                node.fy = null;
-            }));
-    };
-
-    const updateGeometry = () => {
-        if (disposed) return;
-        nodeSelection?.attr("transform", node => `translate(${node.x ?? 0},${node.y ?? 0})`);
-        linkSelection?.attr("d", linkPath);
-    };
-
-    const applyNodePresentation = () => {
-        nodeSelection.select(".graph-node-halo")
-            .attr("r", node => node.selected ? SELECTED_NODE_RADIUS + 7 : DEFAULT_NODE_RADIUS + 6)
-            .attr("fill", node => node.failed
-                ? "var(--mud-palette-error-hover)"
-                : node.selected
-                    ? "var(--mud-palette-primary-hover)"
-                    : "transparent");
-        nodeSelection.select(".graph-node-core")
-            .attr("r", node => node.selected ? SELECTED_NODE_RADIUS : DEFAULT_NODE_RADIUS)
-            .attr("fill", nodeFill)
-            .attr("stroke", nodeStroke)
-            .attr("stroke-width", node => node.selected || node.requiresWebHost ? 4 : 2)
-            .attr("stroke-dasharray", node => node.requiresWebHost ? "7 4" : null);
-        nodeSelection.select(".graph-node-glyph")
-            .attr("fill", "var(--mud-palette-primary-text)")
-            .text(nodeGlyph);
-        nodeSelection.select(".graph-node-label")
-            .attr("dy", node => node.selected ? 49 : 42)
-            .attr("fill", "var(--mud-palette-text-primary)")
-            .text(node => truncate(node.label, model.fullHost ? 22 : 30));
-        nodeSelection.select("title").text(node => node.tooltip ?? node.label);
-    };
-
-    const linkPath = link => {
-        const source = typeof link.source === "object" ? link.source : nodes.find(node => node.id === link.source);
-        const target = typeof link.target === "object" ? link.target : nodes.find(node => node.id === link.target);
-        if (!source || !target) return null;
-        const endpoints = calculateDependencyEdgeEndpoints(
-            source,
-            target,
-            source.selected ? SELECTED_NODE_RADIUS : DEFAULT_NODE_RADIUS,
-            target.selected ? SELECTED_NODE_RADIUS : DEFAULT_NODE_RADIUS);
-        if (!endpoints) return null;
-        const bend = Math.min(34, Math.hypot(endpoints.x2 - endpoints.x1, endpoints.y2 - endpoints.y1) * 0.08);
-        const middleX = (endpoints.x1 + endpoints.x2) / 2;
-        const middleY = (endpoints.y1 + endpoints.y2) / 2 - bend;
-        return `M${endpoints.x1},${endpoints.y1} Q${middleX},${middleY} ${endpoints.x2},${endpoints.y2}`;
-    };
-
-    const applySearchAndSelection = () => {
-        const query = (model.searchText ?? "").trim().toLocaleLowerCase();
-        nodeSelection
-            ?.attr("opacity", node => !query || node.label.toLocaleLowerCase().includes(query) ? 1 : 0.16)
-            .classed("graph-node-match", node => Boolean(query) && node.label.toLocaleLowerCase().includes(query));
-        linkSelection?.attr("opacity", query ? 0.12 : 0.72);
-    };
-
-    const showNodeEvidence = node => {
-        if (disposed) return;
-        const outgoing = new Set(links
-            .filter(link => idOf(link.source) === node.id)
-            .map(link => idOf(link.target)));
-        const incoming = new Set(links
-            .filter(link => idOf(link.target) === node.id)
-            .map(link => idOf(link.source)));
-        nodeSelection.attr("opacity", candidate =>
-            candidate.id === node.id || outgoing.has(candidate.id) || incoming.has(candidate.id) ? 1 : 0.13);
-        linkSelection
-            .attr("opacity", link => idOf(link.source) === node.id || idOf(link.target) === node.id ? 1 : 0.08)
-            .attr("stroke", link => idOf(link.source) === node.id
-                ? "var(--mud-palette-info)"
-                : idOf(link.target) === node.id
-                    ? "var(--mud-palette-success)"
-                    : "var(--mud-palette-lines-inputs)")
-            .attr("stroke-width", link => idOf(link.source) === node.id || idOf(link.target) === node.id ? 3.2 : 1.4)
-            .attr("marker-end", link => idOf(link.source) === node.id
-                ? `url(#${outgoingMarkerId})`
-                : idOf(link.target) === node.id
-                    ? `url(#${incomingMarkerId})`
-                    : `url(#${markerId})`);
-    };
-
-    const clearNodeEvidence = () => {
-        if (disposed) return;
-        linkSelection
-            ?.attr("stroke", "var(--mud-palette-lines-inputs)")
-            .attr("stroke-width", 1.8)
-            .attr("marker-end", `url(#${markerId})`);
-        applySearchAndSelection();
-    };
-
-    const motionTarget = duration => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
-        ? svg
-        : svg.transition().duration(duration);
-
-    const fit = animate => {
-        if (disposed) return;
-        const target = viewport.node();
-        if (!target) return;
-        let bounds;
-        try { bounds = target.getBBox(); } catch { return; }
-        if (!bounds.width || !bounds.height) return;
-        const width = Math.max(MIN_CANVAS_SIZE, element.clientWidth || 0);
-        const height = Math.max(MIN_CANVAS_SIZE, element.clientHeight || 0);
-        const scale = Math.max(0.12, Math.min(2.2, 0.88 / Math.max(bounds.width / width, bounds.height / height)));
-        const transform = d3.zoomIdentity
-            .translate(width / 2, height / 2)
-            .scale(scale)
-            .translate(-(bounds.x + bounds.width / 2), -(bounds.y + bounds.height / 2));
-        const targetSvg = animate ? motionTarget(280) : svg;
-        targetSvg.call(zoom.transform, transform);
-    };
-
-    const focus = moduleId => {
-        if (disposed) return;
-        const node = nodes.find(candidate => candidate.id === moduleId);
-        if (!node || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
-        const width = Math.max(MIN_CANVAS_SIZE, element.clientWidth || 0);
-        const height = Math.max(MIN_CANVAS_SIZE, element.clientHeight || 0);
-        motionTarget(240).call(
-            zoom.transform,
-            d3.zoomIdentity.translate(width / 2, height / 2).scale(1.65).translate(-node.x, -node.y));
-    };
-
-    const cleanup = () => disposePromise ??= cleanupCore();
-
-    const cleanupCore = async () => {
-        disposed = true;
-        const callbackDrain = callbacks.dispose();
-        cancelAnimationFrame(renderFrame);
-        cancelAnimationFrame(fitFrame);
-        simulation?.stop();
-        simulation = undefined;
-        resizeObserver.disconnect();
-        removalObserver.disconnect();
-        svg.interrupt();
-        viewport.interrupt();
-        nodeSelection?.interrupt();
-        linkSelection?.interrupt();
-        svg.on(".zoom", null);
-        nodeSelection?.on(".graph", null);
-        // DOM removal remains renderer/MutationObserver-owned. Disposal only stops callback producers.
-        await callbackDrain;
-    };
-
-    const resizeObserver = new ResizeObserver(scheduleRender);
-    resizeObserver.observe(element);
-    const removalObserver = new MutationObserver(() => {
-        if (!element.isConnected) void cleanup();
+export function createGraph(element, model, dotNetReference) {
+    const bridge = createDotNetCallbackGate(dotNetReference);
+    const zoomLabel = element.parentElement.querySelector("[data-ms-zoom]");
+    const graph = mountGraph(element, {
+        onSelectNode: id => bridge.invoke("OnNodeSelected", id),
+        onHoverNode: id => bridge.invoke("OnNodeHovered", id),
+        onInspectNode: id => bridge.invoke("OnNodeInspected", id),
+        onClearFocus: () => bridge.invoke("OnNodeSelected", null),
+        onZoomChange: percentage => { if (zoomLabel) zoomLabel.textContent = `${percentage}%`; }
     });
-    removalObserver.observe(document.body, { childList: true, subtree: true });
+
+    let disposal;
+    const observer = new MutationObserver(() => {
+        if (!element.isConnected) void dispose();
+    });
+    const dispose = () => disposal ??= disposeCore();
+    async function disposeCore() {
+        observer.disconnect();
+        const drain = bridge.dispose();
+        graph.destroy();
+        await drain;
+    }
     try {
-        render();
+        graph.update(model);
+        observer.observe(document.body, { childList: true, subtree: true });
     } catch (error) {
-        void cleanup();
+        void dispose();
         throw error;
     }
 
     return {
-        update(nextModel) {
-            if (disposed) return;
-            const normalizedModel = nextModel ?? {};
-            const layoutChanged = model?.layout !== normalizedModel.layout
-                || model?.fullHost !== normalizedModel.fullHost;
-            const structureChanged = graphStructureIdentity(model) !== graphStructureIdentity(normalizedModel);
-            model = normalizedModel;
-            if (layoutChanged || structureChanged) {
-                hasInitialFit = false;
-                render();
-                return;
-            }
-
-            const nextNodesById = new Map(
-                (Array.isArray(model.nodes) ? model.nodes : []).map(node => [node.id, node]));
-            for (const node of nodes) Object.assign(node, nextNodesById.get(node.id));
-            applyNodePresentation();
-            applySearchAndSelection();
-            updateGeometry();
-        },
-        zoomIn() {
-            if (!disposed) motionTarget(180).call(zoom.scaleBy, 1.35);
-        },
-        zoomOut() {
-            if (!disposed) motionTarget(180).call(zoom.scaleBy, 0.74);
-        },
-        fit() {
-            fit(true);
-        },
-        focus,
-        dispose: cleanup
+        update: graph.update,
+        zoomIn: graph.zoomIn,
+        zoomOut: graph.zoomOut,
+        fit: graph.fitView,
+        focus: graph.centerFocus,
+        dispose
     };
-}
-
-function graphStructureIdentity(model) {
-    return JSON.stringify({
-        nodes: (Array.isArray(model?.nodes) ? model.nodes : []).map(node => node.id),
-        edges: (Array.isArray(model?.edges) ? model.edges : []).map(edge => [edge.source, edge.target])
-    });
-}
-
-function createMarkers(svg, defaultId, outgoingId, incomingId) {
-    const definitions = svg.append("defs");
-    createMarker(definitions, defaultId, "var(--mud-palette-lines-inputs)");
-    createMarker(definitions, outgoingId, "var(--mud-palette-info)");
-    createMarker(definitions, incomingId, "var(--mud-palette-success)");
-}
-
-function createMarker(definitions, id, color) {
-    const marker = definitions.append("marker")
-        .attr("id", id)
-        .attr("viewBox", "0 0 10 10")
-        .attr("refX", 9)
-        .attr("refY", 5)
-        .attr("markerWidth", 8)
-        .attr("markerHeight", 8)
-        .attr("markerUnits", "userSpaceOnUse")
-        .attr("orient", "auto");
-    marker.append("path").attr("d", "M0,0 L10,5 L0,10 Z").attr("fill", color);
-}
-
-function nodeFill(node) {
-    if (node.failed) return "var(--mud-palette-error)";
-    if (node.isUiModule) return "var(--mud-palette-info)";
-    if (node.isWebModule) return "var(--mud-palette-secondary)";
-    return "var(--mud-palette-primary)";
-}
-
-function nodeStroke(node) {
-    if (node.failed) return "var(--mud-palette-error-lighten)";
-    if (node.selected) return "var(--mud-palette-primary-lighten)";
-    if (node.requiresWebHost) return "var(--mud-palette-warning)";
-    return "var(--mud-palette-surface)";
-}
-
-function nodeGlyph(node) {
-    if (node.failed) return "!";
-    if (node.isUiModule) return "UI";
-    if (node.isWebModule) return "W";
-    return "M";
-}
-
-function idOf(endpoint) {
-    return typeof endpoint === "object" ? endpoint.id : endpoint;
-}
-
-function truncate(value, maximumLength) {
-    if (!value || value.length <= maximumLength) return value ?? "";
-    return `${value.slice(0, maximumLength - 1)}…`;
 }

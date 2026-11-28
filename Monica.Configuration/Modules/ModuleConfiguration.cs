@@ -216,6 +216,8 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             ImplementationType = typeof(MonicaConfigurationProviderActivationHostedService),
             Kind = TypeActivationKind.HostedService,
             Mode = _runtimeContext.AutonomousWork ? ActivationMode.Automatic : ActivationMode.Manual,
+            ModuleType = typeof(ModuleConfiguration),
+            ReasonCode = _runtimeContext.AutonomousWork ? ResourceActivationReasonCode.ConfigurationWritable : ResourceActivationReasonCode.ConfigurationReadOnly,
             Reason = _runtimeContext.AutonomousWork ? "Managed configuration may publish and initialize its store."
                 : "Managed configuration reads existing values; publication and initialization are disabled."
         });

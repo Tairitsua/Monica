@@ -1,0 +1,8 @@
+.ms-search-field { position: relative; display: flex; align-items: center; min-width: 0; width: 100%; }
+.ms-search-field ::deep .mo-icon { flex: none; }
+.ms-search-field > ::deep .mo-icon:first-child { position: absolute; inset-inline-start: 10px; color: var(--mud-palette-text-secondary); pointer-events: none; }
+.ms-search-field input { width: 100%; min-width: 0; height: 34px; padding: 0 34px 0 32px; border: 1px solid var(--mud-palette-lines-inputs); border-radius: var(--mo-radius-control, 7px); background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); font: inherit; font-size: 13px; }
+.ms-search-field input::placeholder { color: var(--mud-palette-text-secondary); }
+.ms-search-field input::-webkit-search-cancel-button { appearance: none; }
+.ms-search-field input:focus-visible { outline: 1px solid var(--mud-palette-primary); outline-offset: -1px; }
+.ms-search-field .mo-vl-search-clear { position: absolute; inset-inline-end: 5px; }

@@ -1,261 +1,178 @@
 @implements IAsyncDisposable
-@using Microsoft.Extensions.Localization
-@using Monica.Core.Modularity.Diagnostics.Models
-@using Monica.UI.Localization
-@using Monica.UI.UIModuleSystem.State
-@using Monica.UI.UIModuleSystem.Support
-@inject IJSRuntime JSRuntime
+@using System.Globalization
+@inject IJSRuntime JS
 @inject IStringLocalizer<ModuleSystemResource> L
 
-<div class="dependency-graph-canvas" aria-busy="@(_renderState == GraphRenderState.Loading ? "true" : "false")">
-    <div class="graph-surface"
-         @ref="_graphRoot"
-         role="img"
-         aria-label="@L["Aria:DependencyGraph", Session.VisibleDependencyModules.Count, Session.VisibleDependencyEdges.Count]">
+<div class="ms-d3-wrap" aria-busy="@(_state == GraphState.Loading ? "true" : null)">
+    <div class="ms-d3-stage">
+        <div class="ms-d3-canvas" @ref="_graphRoot"></div>
+        @if (_state == GraphState.Loading)
+        {
+            <div class="ms-d3-overlay" role="status"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["Dependencies:Graph:Rendering"]</div>
+        }
+        else if (_state == GraphState.Failed)
+        {
+            <div class="ms-d3-overlay" role="alert">
+                <MoContentState Compact="true">
+                    <MoIcon Icon="@MoIcons.ImageOff" Size="28px" />
+                    @L["Dependencies:Graph:Failed"]
+                    <button class="ms-action" type="button" @onclick="RetryAsync">@L["Actions:Retry"]</button>
+                </MoContentState>
+            </div>
+        }
+        @if (_state == GraphState.Ready)
+        {
+            <div class="ms-d3-hud @(_hovered is null ? null : "is-live")" aria-live="polite">
+                @if (_hovered is { } module)
+                {
+                    <div class="ms-d3-hud-main">
+                        <div class="ms-d3-hud-top"><i class="ms-swatch @Role(module)"></i><b>@module.TypeName</b><span class="ms-layer-tag mo-vl-mono">D@(module.DependencyDepth)</span>
+                            @if (module.RegistrationOrder is { } order) { <small class="mo-vl-mono">#@order</small> }
+                        </div>
+                        <span class="ms-d3-hud-meta mo-vl-mono">@module.AssemblyName · @L["Workbench:Topology:Degree", module.DirectDependencyCount, module.DirectDependentCount] · @ModuleDiagnosticsDisplay.Duration(Cost(module))</span>
+                    </div>
+                }
+                else
+                {
+                    <span class="ms-d3-hud-idle"><MoIcon Icon="@MoIcons.Info" Size="13px" />@L["Workbench:Topology:HoverHint"]</span>
+                }
+            </div>
+        }
+        <div class="ms-d3-zoom-bar" role="group" aria-label="@L["Workbench:Topology:Viewport"]" hidden="@(_state != GraphState.Ready)">
+            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Workbench:Waterfall:ZoomIn"]" title="@L["Workbench:Waterfall:ZoomIn"]" @onclick='() => Command("zoomIn")'><MoIcon Icon="@MoIcons.ZoomIn" Size="15px" /></button>
+            <span class="ms-d3-zoom-pct mo-vl-mono" data-ms-zoom></span>
+            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Workbench:Waterfall:ZoomOut"]" title="@L["Workbench:Waterfall:ZoomOut"]" @onclick='() => Command("zoomOut")'><MoIcon Icon="@MoIcons.ZoomOut" Size="15px" /></button>
+            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Dependencies:Controls:Fit"]" title="@L["Dependencies:Controls:Fit"]" @onclick='() => Command("fit")'><MoIcon Icon="@MoIcons.Scan" Size="15px" /></button>
+            <button class="ms-action ms-icon-action ms-ghost" type="button" aria-label="@L["Dependencies:Controls:FocusSelected"]" title="@L["Dependencies:Controls:FocusSelected"]"
+                    disabled="@(FocusId is null)" @onclick='() => Command("focus", FocusId)'><MoIcon Icon="@MoIcons.Crosshair" Size="15px" /></button>
+        </div>
     </div>
-    @if (_renderState == GraphRenderState.Loading)
-    {
-        <div class="graph-placeholder">
-            <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
-            <span>@L["Dependencies:Graph:Rendering"]</span>
-        </div>
-    }
-    else if (_renderState == GraphRenderState.Failed)
-    {
-        <div class="graph-placeholder graph-failed" role="alert">
-            <MoIcon Size="1.5rem" Icon="@MoIcons.ImageOff" Style="color:var(--mud-palette-error)" />
-            <span>@L["Dependencies:Graph:Failed"]</span>
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Primary"
-                       StartIcon="@MoIcons.Refresh"
-                       OnClick="@RetryAsync">
-                @L["Actions:Retry"]
-            </MudButton>
-        </div>
-    }
+    <div class="ms-d3-legend">
+        <span><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Workbench:Capabilities:core"]</span>
+        <span><i class="ms-swatch @MoVisualRole.Third.ToCssClass()"></i>@L["Workbench:Capabilities:web"]</span>
+        <span><i class="ms-swatch @MoVisualRole.Info.ToCssClass()"></i>@L["Workbench:Capabilities:ui"]</span>
+        <span class="ms-d3-leg-sep" aria-hidden="true"></span>
+        <span><i class="ms-leg-collar" aria-hidden="true"></i>@L["Workbench:Capabilities:requiresWeb"]</span>
+        <span><i class="ms-leg-orbs" aria-hidden="true"></i>@L["Workbench:Topology:FanInSize"]</span>
+        <span class="ms-d3-leg-sep" aria-hidden="true"></span>
+        <span><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Dependencies:Selected:Requires"]</span>
+        <span><i class="ms-swatch @MoVisualRole.Info.ToCssClass()"></i>@L["Workbench:Topology:Blast"]</span>
+    </div>
 </div>
 
 @code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyList<ModuleDiagnosticsModule> Nodes { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<ModuleDiagnosticsDependencyEdge> Edges { get; set; } = [];
+    [Parameter] public string? FocusId { get; set; }
+    [Parameter] public string Layout { get; set; } = "constellation";
+    [Parameter] public string SearchText { get; set; } = string.Empty;
+    [Parameter] public string Capability { get; set; } = "all";
+    [Parameter] public string Impact { get; set; } = "direct";
+    [Parameter] public string[] Upstream { get; set; } = [];
+    [Parameter] public string[] Downstream { get; set; } = [];
+    [Parameter] public EventCallback<string?> FocusRequested { get; set; }
+    [Parameter] public EventCallback<string> InspectRequested { get; set; }
+
     private ElementReference _graphRoot;
     private ModuleDependencyGraphInteropSession? _interop;
-    private DotNetObjectReference<ModuleDependencyGraphCanvas>? _callbackReference;
-    private GraphRenderState _renderState = GraphRenderState.Loading;
-    private string? _failedRenderIdentity;
-    private readonly SemaphoreSlim _interopOwnershipGate = new(1, 1);
-    private readonly object _disposeSync = new();
-    private Task? _disposeTask;
+    private DotNetObjectReference<ModuleDependencyGraphCanvas>? _callback;
+    private ModuleDiagnosticsModule? _hovered;
+    private string? _submitted;
     private bool _disposed;
+    private GraphState _state = GraphState.Loading;
 
-    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
-    [Parameter] public string Layout { get; set; } = "force";
-    [Parameter] public string SearchText { get; set; } = string.Empty;
-    [Parameter] public EventCallback<ModuleDiagnosticsModule> ModuleSelected { get; set; }
+    protected override void OnParametersSet()
+    {
+        if (_hovered is { } hovered && !Nodes.Any(module => module.ModuleKey == hovered.ModuleKey))
+            _hovered = null;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed)
-        {
-            return;
-        }
+        if (_disposed) return;
+        var identity = $"{Session.Snapshot!.Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
+        if (_submitted == identity) return;
+        _submitted = identity;
+        _interop ??= new(JS);
+        _callback ??= DotNetObjectReference.Create(this);
+        var outcome = await _interop.RenderAsync(_graphRoot, GraphModel(), identity, _callback);
+        if (_disposed || _submitted != identity || outcome == ModuleDependencyGraphRenderOutcome.Cancelled) return;
 
-        var renderIdentity = BuildRenderIdentity();
-        if (_renderState == GraphRenderState.Failed
-            && string.Equals(renderIdentity, _failedRenderIdentity, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _interop ??= new ModuleDependencyGraphInteropSession(JSRuntime);
-        _callbackReference ??= DotNetObjectReference.Create(this);
-        var outcome = await _interop.RenderAsync(
-            _graphRoot,
-            BuildGraphModel(),
-            renderIdentity,
-            _callbackReference);
-        if (_disposed || outcome == ModuleDependencyGraphRenderOutcome.Cancelled)
-        {
-            return;
-        }
-
-        var nextState = outcome == ModuleDependencyGraphRenderOutcome.Rendered
-            ? GraphRenderState.Ready
-            : GraphRenderState.Failed;
-        _failedRenderIdentity = nextState == GraphRenderState.Failed ? renderIdentity : null;
-        if (_renderState != nextState)
-        {
-            _renderState = nextState;
-            await InvokeAsync(StateHasChanged);
-        }
+        var state = outcome == ModuleDependencyGraphRenderOutcome.Rendered ? GraphState.Ready : GraphState.Failed;
+        if (_state == state) return;
+        _state = state;
+        StateHasChanged();
     }
 
-    /// <summary>Zooms this graph instance in around its current viewport center.</summary>
-    public Task ZoomInAsync() => InvokeGraphCommandAsync("zoomIn");
-
-    /// <summary>Zooms this graph instance out around its current viewport center.</summary>
-    public Task ZoomOutAsync() => InvokeGraphCommandAsync("zoomOut");
-
-    /// <summary>Fits every currently visible module into this graph instance.</summary>
-    public Task FitAsync() => InvokeGraphCommandAsync("fit");
-
-    /// <summary>Centers this graph instance on the selected module.</summary>
-    public Task FocusSelectedAsync() => Session.SelectedModule is null
-        ? Task.CompletedTask
-        : InvokeGraphCommandAsync("focus", Session.SelectedModule.ModuleKey.Id);
-
-    /// <summary>Receives a node selection from this graph instance.</summary>
     [JSInvokable]
-    public async Task OnNodeSelected(string moduleId)
-    {
-        if (_disposed || Session.Snapshot is null)
-        {
-            return;
-        }
+    public Task OnNodeSelected(string? moduleId) => _disposed ? Task.CompletedTask : InvokeAsync(() => FocusRequested.InvokeAsync(moduleId));
 
-        var module = Session.Snapshot.Modules.FirstOrDefault(candidate =>
-            string.Equals(candidate.ModuleKey.Id, moduleId, StringComparison.Ordinal));
-        if (module is null)
-        {
-            return;
-        }
-
-        await ModuleSelected.InvokeAsync(module);
-    }
-
-    /// <summary>Transitions this instance to its retryable failure state after a deferred browser render fails.</summary>
     [JSInvokable]
-    public async Task OnGraphRenderFailed()
+    public Task OnNodeInspected(string moduleId) => _disposed ? Task.CompletedTask : InvokeAsync(() => InspectRequested.InvokeAsync(moduleId));
+
+    [JSInvokable]
+    public Task OnNodeHovered(string? moduleId) => InvokeAsync(() =>
     {
-        if (_disposed)
-        {
-            return;
-        }
+        if (_disposed) return;
+        _hovered = Nodes.FirstOrDefault(module => module.ModuleKey.Id == moduleId);
+        StateHasChanged();
+    });
 
-        _failedRenderIdentity = BuildRenderIdentity();
-        _renderState = GraphRenderState.Failed;
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private Task InvokeGraphCommandAsync(string command, object? argument = null) =>
-        _interop?.InvokeAsync(command, argument) ?? Task.CompletedTask;
+    private Task Command(string action, object? argument = null) => _interop?.InvokeAsync(action, argument) ?? Task.CompletedTask;
 
     private async Task RetryAsync()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        await _interopOwnershipGate.WaitAsync();
-        try
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            var interop = _interop;
-            _interop = null;
-            _failedRenderIdentity = null;
-            _renderState = GraphRenderState.Loading;
-            if (interop is not null)
-            {
-                await interop.DisposeAsync();
-            }
-        }
-        finally
-        {
-            _interopOwnershipGate.Release();
-        }
-
-        if (!_disposed)
-        {
-            await InvokeAsync(StateHasChanged);
-        }
+        if (_disposed || _state == GraphState.Loading) return;
+        _state = GraphState.Loading;
+        var interop = _interop;
+        _interop = null;
+        if (interop is not null) await interop.DisposeAsync();
+        if (!_disposed) _submitted = null;
     }
 
-    private object BuildGraphModel()
+    private object GraphModel() => new
     {
-        var selectedKey = Session.SelectedModule?.ModuleKey;
-        return new
+        layout = Layout,
+        focusId = FocusId,
+        searchText = SearchText,
+        capFilter = Capability,
+        impactMode = Impact,
+        upstreamSet = Upstream,
+        downstreamSet = Downstream,
+        ariaLabel = L["Aria:DependencyGraph", Nodes.Count, Edges.Count].Value,
+        depthLabels = Nodes.Select(module => module.DependencyDepth).Distinct().ToDictionary(depth => depth, depth =>
+            L[depth == 0 ? "Workbench:Depth:None" : "Workbench:Depth:Chain", depth].Value),
+        nodes = Nodes.Select(module => new
         {
-            selectedId = selectedKey?.Id,
-            layout = Layout,
-            searchText = SearchText,
-            fullHost = Session.ShowFullDependencyGraph,
-            nodes = Session.VisibleDependencyModules.Select(module => new
-            {
-                id = module.ModuleKey.Id,
-                label = module.TypeName,
-                depth = module.DependencyDepth,
-                selected = module.ModuleKey == selectedKey,
-                failed = module.ErrorCount > 0,
-                module.IsUiModule,
-                module.IsWebModule,
-                module.RequiresWebHost,
-                tooltip = NodeTooltip(module)
-            }).ToArray(),
-            edges = Session.VisibleDependencyEdges.Select(edge => new
-            {
-                source = edge.SourceModule.Id,
-                target = edge.TargetModule.Id
-            }).ToArray()
-        };
-    }
-
-    private string NodeTooltip(ModuleDiagnosticsModule module) => string.Join(Environment.NewLine, [
-        module.TypeName,
-        L["Dependencies:Selected:Depth", module.DependencyDepth],
-        L["Dependencies:Selected:RequiresCount", module.DirectDependencyCount],
-        L["Dependencies:Selected:RequiredByCount", module.DirectDependentCount],
-        L["Dependencies:Selected:InspectHint"]
-    ]);
-
-    private string BuildRenderIdentity()
-    {
-        var moduleIds = string.Join('|', Session.VisibleDependencyModules.Select(static module => module.ModuleKey.Id));
-        var edges = string.Join('|', Session.VisibleDependencyEdges.Select(static edge =>
-            $"{edge.SourceModule.Id}>{edge.TargetModule.Id}"));
-        return $"{Session.SelectedModule?.ModuleKey.Id}:{Layout}:{SearchText}:{Session.ShowFullDependencyGraph}:{moduleIds}:{edges}";
-    }
-
-    public ValueTask DisposeAsync()
-    {
-        lock (_disposeSync)
+            id = module.ModuleKey.Id,
+            module.TypeName,
+            module.AssemblyName,
+            module.DependencyDepth,
+            module.DirectDependencyCount,
+            module.DirectDependentCount,
+            module.IsUiModule,
+            module.IsWebModule,
+            module.RequiresWebHost,
+            module.ErrorCount,
+            role = module.ErrorCount > 0 ? "error" : Capability(module) switch { "ui" => "info", "web" => "third", _ => "primary" },
+            ariaLabel = L["Workbench:Topology:NodeLabel", module.TypeName, module.DependencyDepth, module.DirectDependencyCount, module.DirectDependentCount].Value
+        }).ToArray(),
+        links = Edges.Select(edge => new
         {
-            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
-        }
-    }
+            source = edge.SourceModule.Id,
+            target = edge.TargetModule.Id,
+            key = $"{edge.SourceModule.Id}>{edge.TargetModule.Id}"
+        }).ToArray()
+    };
 
-    private async Task DisposeCoreAsync()
+    public async ValueTask DisposeAsync()
     {
+        if (_disposed) return;
         _disposed = true;
-        await _interopOwnershipGate.WaitAsync();
-        try
-        {
-            var interop = _interop;
-            _interop = null;
-            if (interop is not null)
-            {
-                await interop.DisposeAsync();
-            }
-
-            _callbackReference?.Dispose();
-            _callbackReference = null;
-        }
-        finally
-        {
-            _interopOwnershipGate.Release();
-        }
-
-        // A retry may have observed the pre-disposal state immediately before teardown began and still be
-        // approaching the ownership gate. Keep the gate alive so that closed admission settles without an
-        // ObjectDisposedException after the callback reference has been released.
+        if (_interop is not null) await _interop.DisposeAsync();
+        _callback?.Dispose();
     }
 
-    private enum GraphRenderState
-    {
-        Loading,
-        Ready,
-        Failed
-    }
+    private enum GraphState { Loading, Ready, Failed }
 }

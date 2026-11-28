@@ -1,0 +1,27 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@{
+    var modules = Items.OrderByDescending(module => module.DirectDependentCount).ThenBy(module => module.TypeName, StringComparer.OrdinalIgnoreCase).ToArray();
+}
+<section class="ms-dock-group">
+    <div class="ms-dock-group-head"><h3>@Title</h3><span class="ms-count">@modules.Length</span></div>
+    @if (modules.Length == 0) { <p class="ms-dim">@L["Workbench:Topology:NoRelations"]</p> }
+    else
+    {
+        <div class="@(Chips ? "ms-rel-chips" : "ms-dock-links")">
+            @foreach (var module in modules)
+            {
+                <a class="@(Chips ? "ms-rel-chip" : "ms-dock-mod-btn") @Role(module)" href="@Href(module.ModuleKey.Id)">
+                    <i class="ms-swatch @Role(module)" aria-hidden="true"></i><span>@module.TypeName</span><span class="ms-dim mo-vl-mono">D@(module.DependencyDepth)</span>
+                </a>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IEnumerable<ModuleDiagnosticsModule> Items { get; set; } = [];
+    [Parameter, EditorRequired] public Func<string, string> Href { get; set; } = default!;
+    [Parameter] public bool Chips { get; set; }
+}

@@ -1,0 +1,62 @@
+@inject IStringLocalizer<ModuleSystemResource> L
+
+<div class="ms-opt-item" role="listitem">
+    <div class="ms-opt-row">
+        <div class="ms-opt-key">
+            <b class="mo-vl-mono" title="@Entry.Path">@Entry.Name</b>
+            <small class="mo-vl-mono">@Entry.TypeName</small>
+            @if (Entry.IsSensitive)
+            {
+                <span class="ms-opt-sens @(IsRevealed ? MoVisualRole.Error.ToCssClass() : MoVisualRole.Warning.ToCssClass())">@L[IsRevealed ? "ModuleDrawer:Options:SensitiveRevealed" : "ModuleDrawer:Options:SensitiveProtected"]</span>
+            }
+            @if (Entry.IsTruncated)
+            {
+                <span class="ms-opt-sens @MoVisualRole.Warning.ToCssClass()">@L["ModuleDrawer:Options:EntryTruncated"]</span>
+            }
+        </div>
+        <div class="ms-opt-value-cell">
+            @if (Entry.IsNull || Entry.Kind == ModuleOptionDiagnosticValueKind.Value)
+            {
+                <code class="ms-opt-val mo-vl-mono @(IsRevealed ? "is-revealed" : null)">@FormattedValue()</code>
+            }
+            else
+            {
+                <span class="ms-opt-badge @BadgeRole().ToCssClass()">@FormattedValue()</span>
+            }
+        </div>
+    </div>
+    @if (!Entry.Children.IsEmpty)
+    {
+        <div class="ms-opt-children" role="list">
+            @foreach (var child in Entry.Children)
+            {
+                <ModuleWorkbenchOptionEntry Entry="child" RevealSensitiveMode="RevealSensitiveMode" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ModuleOptionDiagnosticEntry Entry { get; set; } = default!;
+    [Parameter] public bool RevealSensitiveMode { get; set; }
+
+    private bool IsRevealed => RevealSensitiveMode && Entry.IsSensitive && Entry.Kind == ModuleOptionDiagnosticValueKind.Value
+        && !Entry.IsNull && !string.IsNullOrEmpty(Entry.Value);
+
+    private MoVisualRole BadgeRole() => Entry.Kind switch
+    {
+        ModuleOptionDiagnosticValueKind.Presence => MoVisualRole.Warning,
+        ModuleOptionDiagnosticValueKind.Unavailable => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
+    };
+
+    private string FormattedValue() => Entry.IsNull ? L["Common:Null"] : Entry.Kind switch
+    {
+        ModuleOptionDiagnosticValueKind.Value => Entry.Value ?? L["Common:NotAvailable"],
+        ModuleOptionDiagnosticValueKind.Presence => L[Entry.IsPresent == true ? "ModuleDrawer:Options:Present" : "ModuleDrawer:Options:NotPresent"],
+        ModuleOptionDiagnosticValueKind.Count or ModuleOptionDiagnosticValueKind.Collection => L["ModuleDrawer:Options:CollectionCount", Entry.Count ?? Entry.Children.Length],
+        ModuleOptionDiagnosticValueKind.Object => L["ModuleDrawer:Options:ObjectCount", Entry.Children.Length],
+        ModuleOptionDiagnosticValueKind.Unsupported => L["ModuleDrawer:Options:Unsupported"],
+        _ => L["Common:Unavailable"]
+    };
+}

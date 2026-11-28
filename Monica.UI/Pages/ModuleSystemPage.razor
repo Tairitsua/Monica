@@ -7,6 +7,8 @@
 @using Monica.Core.Modularity.Diagnostics.Models
 @using Monica.Core.Results
 @using Monica.UI.Localization
+@using Monica.UI.Shared.Components.Navigation
+@using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shell.Support
 @using Monica.UI.UIModuleSystem.State
 @using Monica.UI.UIModuleSystem.Support
@@ -14,275 +16,218 @@
 @inject PageAccessEvaluator PageAccess
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
+@inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ModuleSystemResource> L
 
-<PageTitle>@L["Page:Title"]</PageTitle>
+<PageTitle>@L[$"Workbench:Titles:{_route.Section}"]</PageTitle>
 
 <div class="module-workbench-page">
     @if (!_accessChecked)
     {
-        <div class="workbench-centered-state" role="status">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
-            <MudText Typo="Typo.body1">@L["Access:Checking"]</MudText>
-        </div>
+        <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /> <strong>@L["Load:Loading"]</strong></MoContentState>
     }
-    else if (!_isAuthorized || _session?.IsAccessDenied == true)
+    else if (_session is null || _session.IsAccessDenied)
     {
-        <div class="workbench-centered-state" role="alert">
-            <MoIcon Icon="@MoIcons.Lock" Style="color:var(--mud-palette-warning)" Size="2.25rem" />
-            <MudText Typo="Typo.h5">@L["Access:DeniedTitle"]</MudText>
-            <MudText Typo="Typo.body1">@L["Access:DeniedDescription"]</MudText>
-        </div>
+        <MoContentState role="alert"><MoIcon Icon="@MoIcons.Lock" Size="32px" /> <strong>@L["Access:DeniedTitle"]</strong><p>@L["Access:DeniedDescription"]</p></MoContentState>
     }
-    else if (_session is not null)
+    else
     {
-        <div class="workbench-content">
-            <ModuleWorkbenchHeader Session="@_session"
-                                   RefreshRequested="@Refresh"
-                                   ExportRequested="@ExportAsync"
-                                   BaselineSelected="@ImportBaselineAsync"
-                                   HelpRequested="@OpenHelp" />
+        <ModuleWorkbenchHeader Session="_session" Route="_route"
+                               SectionIcon="@SectionIcon(_route.Section)"
+                               RefreshRequested="Refresh" ExportRequested="ExportAsync"
+                               BaselineSelected="ImportBaselineAsync" CaptureBaselineRequested="CaptureBaselineAsync"
+                               HelpRequested="OpenHelpAsync" />
 
-            <nav class="workbench-section-navigation" aria-label="@L["Aria:SectionNavigation"]">
-                <div class="workbench-desktop-sections">
-                    @foreach (var workbenchSection in Sections)
+        <MoWorkbenchNavigation Compact="true" Label="@L["Aria:SectionNavigation"]">
+            @foreach (var section in Sections)
+            {
+                var (badge, role) = SectionBadge(section, _session);
+                <a href="@_route.To(section)" aria-current="@(section == _route.Section ? "page" : null)">
+                    <MoIcon Icon="@SectionIcon(section)" Size="15px" />
+                    @L[$"Sections:{section}"]
+                    @if (badge is not null)
                     {
-                        <MudButton Variant="Variant.Text"
-                                   Color="Color.Default"
-                                   Class="@(workbenchSection == _session.Section ? "is-active" : null)"
-                                   StartIcon="@SectionIcon(workbenchSection)"
-                                   aria-current="@(workbenchSection == _session.Section ? "page" : null)"
-                                   OnClick="@(() => NavigateToSection(workbenchSection))">
-                            @SectionText(workbenchSection)
-                        </MudButton>
+                        <span class="ms-wbn-count @role.ToCssClass()">@badge</span>
                     }
-                </div>
-                <div class="workbench-mobile-section">
-                    <MudSelect T="ModuleSystemWorkbenchSection"
-                               Label="@L["Common:Section"]"
-                               Value="@_session.Section"
-                               ValueChanged="@NavigateToSection"
-                               FullWidth="true" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                        @foreach (var workbenchSection in Sections)
-                        {
-                            <MudSelectItem T="ModuleSystemWorkbenchSection" Value="@workbenchSection">
-                                @SectionText(workbenchSection)
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                </div>
-            </nav>
+                </a>
+            }
+        </MoWorkbenchNavigation>
 
-            <main class="workbench-main" id="module-workbench-content">
-                @if (_session.Snapshot is null)
-                {
-                    <ModuleWorkbenchLoadState Session="@_session" RetryRequested="@Refresh" />
-                }
-                else
-                {
-                    @switch (_session.Section)
-                    {
-                        case ModuleSystemWorkbenchSection.Overview:
-                            <ModuleWorkbenchOverview Session="@_session"
-                                                     ModuleSelected="@SelectModule" />
-                            break;
-                        case ModuleSystemWorkbenchSection.Performance:
-                            <ModuleWorkbenchPerformance Session="@_session"
-                                                        ModuleSelected="@SelectModule" />
-                            break;
-                        case ModuleSystemWorkbenchSection.Modules:
-                            <ModuleWorkbenchModules Session="@_session"
-                                                    ModuleSelected="@SelectModule" />
-                            break;
-                        case ModuleSystemWorkbenchSection.Dependencies:
-                            <ModuleWorkbenchDependencies Session="@_session"
-                                                         ModuleSelected="@SelectModule" />
-                            break;
-                        case ModuleSystemWorkbenchSection.Discovery:
-                            <ModuleWorkbenchDiscovery Session="@_session" />
-                            break;
-                    }
-                }
-            </main>
+        <ModuleWorkbenchNotices Session="_session" Route="_route" RefreshRequested="Refresh" />
 
-            <ModuleWorkbenchModuleDrawer Session="@_session"
-                                         OpenChanged="@OnModuleDrawerOpenChanged"
-                                         ModuleSelected="@SelectModule"
-                                         NavigateToDependencies="@OpenSelectedDependencies" />
-            <ModuleWorkbenchHelpDrawer Session="@_session" OpenChanged="@OnHelpOpenChanged" />
+        <div id="module-workbench-content" class="ms-content">
+            @if (_session.Snapshot is null)
+            {
+                <ModuleWorkbenchLoadState Session="_session" RetryRequested="Refresh" />
+            }
+            else if (_session.Snapshot.Summary.ModuleCount == 0)
+            {
+                <MoContentState role="status">
+                    <MoIcon Icon="@MoIcons.Package" Size="32px" />
+                    <strong>@L["Workbench:EmptyTitle"]</strong>
+                    <p>@L["Workbench:EmptyBody"]</p>
+                    <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" OnClick="Refresh">@L["Actions:Refresh"]</MudButton>
+                </MoContentState>
+            }
+            else
+            {
+                @switch (_route.Section)
+                {
+                    case ModuleSystemWorkbenchSection.Overview:
+                        <ModuleWorkbenchOverview Session="_session" Route="_route" />
+                        break;
+                    case ModuleSystemWorkbenchSection.Performance:
+                        <ModuleWorkbenchPerformance Session="_session" Route="_route" />
+                        break;
+                    case ModuleSystemWorkbenchSection.Modules:
+                        <ModuleWorkbenchModules Session="_session" Route="_route" />
+                        break;
+                    case ModuleSystemWorkbenchSection.Dependencies:
+                        <ModuleWorkbenchDependencies Session="_session" Route="_route" />
+                        break;
+                    case ModuleSystemWorkbenchSection.Discovery:
+                        <ModuleWorkbenchDiscovery Session="_session" Route="_route" />
+                        break;
+                }
+            }
         </div>
+
+        <ModuleWorkbenchModuleDrawer Session="_session" Route="_route" DismissRequested="CloseDrawer" />
     }
 </div>
 
 @code {
-    public const string MODULE_SYSTEM_DASHBOARD_URL = "/module-system-dashboard";
-    public const string MODULE_SYSTEM_SECTION_URL = "/module-system-dashboard/{Section}";
+    public const string MODULE_SYSTEM_DASHBOARD_URL = "/" + ModuleWorkbenchRoute.Root;
+    public const string MODULE_SYSTEM_SECTION_URL = MODULE_SYSTEM_DASHBOARD_URL + "/{Section}";
     private const string FILE_TRANSFER_MODULE_PATH = "./_content/Monica.UI/js/module-workbench-file.js";
     private const long MAX_BASELINE_SIZE_BYTES = 10 * 1024 * 1024;
     private static readonly ModuleSystemWorkbenchSection[] Sections = Enum.GetValues<ModuleSystemWorkbenchSection>();
 
     [Parameter] public string? Section { get; set; }
-    [SupplyParameterFromQuery(Name = "module")] public string? SelectedModuleId { get; set; }
 
     private ModuleSystemWorkbenchSession? _session;
+    private ModuleWorkbenchRoute _route = default!;
     private Task _pendingRender = Task.CompletedTask;
     private bool _accessChecked;
-    private bool _isAuthorized;
     private bool _disposed;
 
     protected override async Task OnInitializedAsync()
     {
-        var isAuthorized = await PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL);
-        if (_disposed)
-        {
-            return;
-        }
+        _route = new(Navigation);
+        Navigation.LocationChanged += UpdateRoute;
+        var authorized = await PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL);
+        if (_disposed) return;
 
-        _isAuthorized = isAuthorized;
         _accessChecked = true;
-        if (!isAuthorized)
-        {
-            return;
-        }
+        if (!authorized) return;
 
-        _session = SessionFactory.Create(
-            () => PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL));
+        _session = SessionFactory.Create(() => PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL));
         _session.Changed += HandleSessionChanged;
-        _session.SetSection(ModuleSystemWorkbenchSectionExtensions.Parse(Section));
         await _session.InitializeAsync();
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(SelectedModuleId))
-        {
-            _session.SelectModule(SelectedModuleId, openDrawer: true);
-        }
+        await ApplyRouteAsync();
+        await LoadSecondaryEvidenceAsync();
     }
 
-    protected override void OnParametersSet()
+    private void UpdateRoute(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs arguments)
     {
-        if (_session is null)
-        {
+        if (!Navigation.ToBaseRelativePath(arguments.Location).StartsWith(ModuleWorkbenchRoute.Root, StringComparison.OrdinalIgnoreCase))
             return;
-        }
 
-        _session.SetSection(ModuleSystemWorkbenchSectionExtensions.Parse(Section));
-        if (string.IsNullOrWhiteSpace(SelectedModuleId))
+        _pendingRender = InvokeAsync(async () =>
         {
-            if (_session.IsModuleDrawerOpen)
-            {
-                _session.CloseModuleDrawer();
-            }
-
-            return;
-        }
-
-        if (!_session.IsModuleDrawerOpen
-            || !string.Equals(_session.SelectedModule?.ModuleKey.Id, SelectedModuleId, StringComparison.Ordinal))
-        {
-            _session.SelectModule(SelectedModuleId, openDrawer: true);
-        }
-    }
-
-    private void HandleSessionChanged()
-    {
-        _pendingRender = InvokeAsync(() =>
-        {
-            if (!_disposed)
-            {
-                StateHasChanged();
-            }
+            if (_disposed) return;
+            _route = new(Navigation);
+            await ApplyRouteAsync();
+            if (!_disposed) StateHasChanged();
         });
     }
 
+    private async Task ApplyRouteAsync()
+    {
+        if (_disposed || _session is null || _session.IsAccessDenied) return;
+        _session.SetSection(_route.Section);
+        if (_route.ModuleId is not { } moduleId)
+        {
+            if (_session.IsModuleDrawerOpen) _session.CloseModuleDrawer();
+            return;
+        }
+
+        if (_session.Snapshot is not { } snapshot) return;
+        var selected = snapshot.Modules.FirstOrDefault(module => module.ModuleKey.Id == moduleId);
+        if (_session.SelectedModule?.ModuleKey != selected?.ModuleKey || !_session.IsModuleDrawerOpen)
+            _session.SelectModule(selected, openDrawer: true, drawerTabIndex: _route.TabIndex);
+        else if (_session.ModuleDrawerTabIndex != _route.TabIndex)
+            _session.SetModuleDrawerTab(_route.TabIndex);
+
+        if (_route.TabIndex == 3 && selected is not null)
+            await _session.EnsureSelectedModuleOptionsLoadedAsync();
+    }
+
+    private void HandleSessionChanged() => _pendingRender = InvokeAsync(() =>
+    {
+        if (!_disposed) StateHasChanged();
+    });
+
     private async Task Refresh()
     {
-        if (_session is not null)
-        {
-            await _session.RefreshAsync();
-            if (!_disposed && !_session.IsAccessDenied)
-                await _session.RefreshResourceActivationsAsync();
-        }
+        if (_session is null) return;
+        await _session.RefreshAsync();
+        await ApplyRouteAsync();
+        await LoadSecondaryEvidenceAsync();
     }
 
-    private void NavigateToSection(ModuleSystemWorkbenchSection section)
+    private async Task LoadSecondaryEvidenceAsync()
     {
-        if (_session is null)
-        {
-            return;
-        }
-
-        _session.SetSection(section);
-        var uri = $"{MODULE_SYSTEM_DASHBOARD_URL}/{section.ToRouteSegment()}";
-        if (_session is { IsModuleDrawerOpen: true, SelectedModule: { } selectedModule })
-        {
-            uri = $"{uri}?module={Uri.EscapeDataString(selectedModule.ModuleKey.Id)}";
-        }
-
-        Navigation.NavigateTo(uri, replace: true);
+        if (_disposed || _session is not { IsAccessDenied: false, Snapshot: not null }) return;
+        await _session.EnsureAssemblyInventoryLoadedAsync();
+        if (!_disposed && !_session.IsAccessDenied) await _session.RefreshResourceActivationsAsync();
     }
 
-    private void SelectModule(ModuleDiagnosticsModule module)
+    private void CloseDrawer() =>
+        Navigation.NavigateTo(_route.With(("module", null), ("tab", null), ("optionQ", null)));
+
+    private async Task OpenHelpAsync()
     {
-        if (_session is null)
+        await Dialogs.ShowAsync<ModuleWorkbenchGlossary>(L["Help:Title"], new DialogOptions
         {
-            return;
-        }
-
-        var preserveCriticalSelection = _session.SelectedTraceSpanId is not null
-                                        && _session.SelectedModule?.ModuleKey == module.ModuleKey;
-        _session.SelectModule(
-            module,
-            drawerTabIndex: preserveCriticalSelection ? _session.ModuleDrawerTabIndex : 0);
-        var uri = Navigation.GetUriWithQueryParameter("module", module.ModuleKey.Id);
-        Navigation.NavigateTo(uri, replace: true);
+            FullWidth = true,
+            MaxWidth = MaxWidth.ExtraSmall,
+            CloseButton = false,
+            CloseOnEscapeKey = true
+        });
     }
 
-    private Task OnModuleDrawerOpenChanged(bool isOpen)
+    private async Task CaptureBaselineAsync()
     {
-        if (_session is null)
+        if (_session is not null && !await _session.UseCurrentBaselineAsync() && !_disposed)
+            Snackbar.Add(L["Export:Failed"], Severity.Error);
+    }
+
+    private static (string? Value, MoVisualRole Role) SectionBadge(ModuleSystemWorkbenchSection section, ModuleSystemWorkbenchSession session)
+    {
+        if (session.Snapshot is not { } snapshot) return (null, MoVisualRole.Neutral);
+        var budgets = snapshot.Summary.PerformanceBudgets;
+        var exceeded = budgets.Count(budget => budget.IsExceeded);
+        return section switch
         {
-            return Task.CompletedTask;
-        }
-
-        if (!isOpen)
-        {
-            _session.CloseModuleDrawer();
-            ClearSelectedModuleQuery();
-        }
-
-        return Task.CompletedTask;
+            ModuleSystemWorkbenchSection.Overview when snapshot.Findings.Length > 0 => ($"{snapshot.Findings.Length}", MoVisualRole.Warning),
+            ModuleSystemWorkbenchSection.Performance when !budgets.IsEmpty => ($"{exceeded}/{budgets.Length}", exceeded == 0 ? MoVisualRole.Success : MoVisualRole.Warning),
+            ModuleSystemWorkbenchSection.Modules => ($"{snapshot.Summary.ActiveModuleCount}/{snapshot.Summary.ModuleCount}", MoVisualRole.Primary),
+            ModuleSystemWorkbenchSection.Dependencies => ($"{snapshot.Topology.Edges.Length}", MoVisualRole.Primary),
+            ModuleSystemWorkbenchSection.Discovery when session.AssemblyAttentionCount > 0 => ($"{session.AssemblyAttentionCount}", MoVisualRole.Warning),
+            _ => (null, MoVisualRole.Neutral)
+        };
     }
 
-    private void OpenSelectedDependencies()
+    private static string SectionIcon(ModuleSystemWorkbenchSection section) => section switch
     {
-        _session?.CloseModuleDrawer();
-        NavigateToSection(ModuleSystemWorkbenchSection.Dependencies);
-    }
-
-    private void OpenHelp()
-    {
-        _session?.SetHelpDrawer(true);
-        ClearSelectedModuleQuery();
-    }
-
-    private void ClearSelectedModuleQuery()
-    {
-        var uri = Navigation.GetUriWithQueryParameter("module", (string?)null);
-        if (!string.Equals(uri, Navigation.Uri, StringComparison.Ordinal))
-        {
-            Navigation.NavigateTo(uri, replace: true);
-        }
-    }
-
-    private Task OnHelpOpenChanged(bool isOpen)
-    {
-        _session?.SetHelpDrawer(isOpen);
-        return Task.CompletedTask;
-    }
+        ModuleSystemWorkbenchSection.Performance => MoIcons.ChartLine,
+        ModuleSystemWorkbenchSection.Modules => MoIcons.Grid,
+        ModuleSystemWorkbenchSection.Dependencies => MoIcons.Workflow,
+        ModuleSystemWorkbenchSection.Discovery => MoIcons.FileSearch,
+        _ => MoIcons.Package
+    };
 
     private async Task ExportAsync()
     {
@@ -373,26 +318,13 @@
         }
     }
 
-    private string SectionText(ModuleSystemWorkbenchSection section) => L[$"Sections:{section}"];
 
-    private static string SectionIcon(ModuleSystemWorkbenchSection section) => section switch
-    {
-        ModuleSystemWorkbenchSection.Overview => MoIcons.Dashboard,
-        ModuleSystemWorkbenchSection.Performance => MoIcons.ChartLine,
-        ModuleSystemWorkbenchSection.Modules => MoIcons.Grid,
-        ModuleSystemWorkbenchSection.Dependencies => MoIcons.Workflow,
-        ModuleSystemWorkbenchSection.Discovery => MoIcons.FileSearch,
-        _ => MoIcons.Dashboard
-    };
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
+        if (_disposed) return;
         _disposed = true;
+        Navigation.LocationChanged -= UpdateRoute;
         if (_session is not null)
         {
             _session.Changed -= HandleSessionChanged;

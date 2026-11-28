@@ -17,7 +17,7 @@ internal sealed class ConstantTypeQuery(bool value) : TypeQuery
 
 internal sealed class ClassificationTypeQuery(TypeClassification classification) : TypeQuery
 {
-    private TypeClassification Classification => classification;
+    internal TypeClassification Classification => classification;
 
     internal override TypeFactRequirements Requirements => TypeFactRequirements.Classification;
 
@@ -43,9 +43,9 @@ internal sealed class ClassificationTypeQuery(TypeClassification classification)
 
 internal sealed class RelatedTypeQuery(RelatedTypeRelation relation, Type targetType) : TypeQuery
 {
-    private RelatedTypeRelation Relation => relation;
+    internal RelatedTypeRelation Relation => relation;
 
-    private Type TargetType => targetType;
+    internal Type TargetType => targetType;
 
     internal override TypeFactRequirements Requirements => relation switch
     {
@@ -76,9 +76,9 @@ internal sealed class RelatedTypeQuery(RelatedTypeRelation relation, Type target
 
 internal sealed class AttributeTypeQuery(Type attributeType, bool inherit) : TypeQuery
 {
-    private Type AttributeType => attributeType;
+    internal Type AttributeType => attributeType;
 
-    private bool Inherit => inherit;
+    internal bool Inherit => inherit;
 
     internal override TypeFactRequirements Requirements =>
         TypeFactRequirements.CustomAttributes |
@@ -106,7 +106,7 @@ internal sealed class AttributeTypeQuery(Type attributeType, bool inherit) : Typ
 
 internal sealed class OpenGenericInterfaceTypeQuery(Type openGenericInterface) : TypeQuery
 {
-    private Type OpenGenericInterface => openGenericInterface;
+    internal Type OpenGenericInterface => openGenericInterface;
 
     internal override TypeFactRequirements Requirements => TypeFactRequirements.OpenGenericInterfaces;
 
