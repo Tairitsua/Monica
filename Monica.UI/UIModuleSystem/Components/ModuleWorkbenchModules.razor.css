@@ -1,0 +1,37 @@
+.ms-toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.ms-toolbar-row ::deep .ms-search-field {
+    flex: 1 1 220px;
+    max-inline-size: 380px;
+}
+
+.ms-toolbar-row ::deep .ms-select {
+    flex: 0 1 min-content;
+    min-inline-size: 0;
+    max-inline-size: min(100%, 15rem);
+}
+
+.ms-toolbar-row ::deep .ms-select .mud-input {
+    padding-inline-end: 8px;
+}
+
+.ms-toolbar-row ::deep .ms-select :is(.mud-input, .mud-select-filler .mud-typography) {
+    font-size: 12.5px;
+}
+
+.ms-toolbar-row ::deep .ms-select .mud-input-slot[role="combobox"] {
+    box-sizing: border-box;
+    block-size: 34px;
+    min-inline-size: 0;
+    padding-block: 0;
+    padding-inline: 10px 0;
+    line-height: 34px;
+    text-overflow: ellipsis;
+}
+
+.ms-toolbar-row ::deep .ms-select .mud-input-outlined-border { border-color: var(--mud-palette-lines-inputs); }

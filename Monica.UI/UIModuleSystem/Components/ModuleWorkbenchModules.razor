@@ -131,25 +131,28 @@
             <div class="ms-toolbar-row">
                 <ModuleWorkbenchSearch Label="@L["Workbench:Modules:Search"]" Value="@search" ValueChanged='@(value => SetFilter("q", value))' />
                 <MudSelect T="string" Value="@state" ValueChanged='@(value => SetFilter("state", value == "all" ? null : value))'
-                           aria-label="@L["Workbench:Modules:State"]" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Class="ms-select">
+                           aria-label="@L["Workbench:Modules:State"]" Variant="Variant.Outlined" Dense="true"
+                           FitContent="true" OuterClass="ms-select" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="StateLabel">
                     @foreach (var choice in States)
                     {
-                        <MudSelectItem T="string" Value="@choice">@L[$"Workbench:Modules:States:{choice}"]</MudSelectItem>
+                        <MudSelectItem T="string" Value="@choice" />
                     }
                 </MudSelect>
                 <MudSelect T="string" Value="@assembly" ValueChanged='@(value => SetFilter("asm", value))'
-                           aria-label="@L["Workbench:Modules:Assemblies"]" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Class="ms-select">
-                    <MudSelectItem T="string" Value="@string.Empty">@L["Workbench:Modules:Assemblies"]</MudSelectItem>
+                           aria-label="@L["Workbench:Modules:Assemblies"]" Variant="Variant.Outlined" Dense="true"
+                           FitContent="true" OuterClass="ms-select" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="AssemblyLabel">
+                    <MudSelectItem T="string" Value="@string.Empty" />
                     @foreach (var item in assemblies)
                     {
-                        <MudSelectItem T="string" Value="@item">@item</MudSelectItem>
+                        <MudSelectItem T="string" Value="@item" />
                     }
                 </MudSelect>
                 <MudSelect T="string" Value="@sort" ValueChanged='@(value => SetFilter("sort", value == "cost" ? null : value))'
-                           aria-label="@L["Workbench:Modules:Sort"]" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Class="ms-select">
+                           aria-label="@L["Workbench:Modules:Sort"]" Variant="Variant.Outlined" Dense="true"
+                           FitContent="true" OuterClass="ms-select" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="SortLabel">
                     @foreach (var choice in SortOptions)
                     {
-                        <MudSelectItem T="string" Value="@choice">@L[$"Workbench:Modules:Sorts:{choice}"]</MudSelectItem>
+                        <MudSelectItem T="string" Value="@choice" />
                     }
                 </MudSelect>
                 @if (hasFilters)
@@ -241,6 +244,10 @@
     private static readonly string[] Capabilities = ["all", "core", "web", "ui", "webHost"];
     private static readonly string[] States = ["all", "active", "disabled", "failed"];
     private static readonly string[] SortOptions = ["cost", "order", "dependents", "depth", "name"];
+
+    private string StateLabel(string? state) => state is null ? string.Empty : L[$"Workbench:Modules:States:{state}"];
+    private string AssemblyLabel(string? assembly) => string.IsNullOrEmpty(assembly) ? L["Workbench:Modules:Assemblies"] : assembly;
+    private string SortLabel(string? sort) => sort is null ? string.Empty : L[$"Workbench:Modules:Sorts:{sort}"];
 
     private static bool NeedsAttention(ModuleDiagnosticsModule module, IReadOnlySet<ModuleKey> findings) =>
         module.ErrorCount > 0 || findings.Contains(module.ModuleKey);

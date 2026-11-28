@@ -1,17 +1,20 @@
-.ms-masthead ::deep .mo-vl-masthead { align-items: flex-start; flex-direction: column; gap: 12px; }
+.ms-masthead ::deep .mo-vl-masthead { gap: 12px 24px; }
 .ms-masthead ::deep .mo-vl-masthead__copy { gap: 3px; }
 .ms-masthead ::deep .mo-vl-masthead__seal { width: 50px; height: 50px; }
-.ms-masthead ::deep .mo-vl-masthead__identity { flex: 0 1 auto; gap: 16px; }
+.ms-masthead ::deep .mo-vl-masthead__identity { flex: 1 1 24rem; }
 .ms-masthead ::deep .mo-vl-meta { gap: 5px 8px; }
 .ms-masthead ::deep :is(.mo-vl-capsule, .mo-vl-status--pill) { min-height: 21px; padding: 2px 8px; font-size: 11.5px; }
 .ms-masthead ::deep .mo-copy-button { min-height: 21px; padding: 1px 7px; border: 1px solid var(--mud-palette-lines-default); border-radius: 999px; font-size: 11.5px; }
 .ms-masthead ::deep .mud-button-root { min-height: 32px; padding: 4px 10px; text-transform: none; box-shadow: none; }
 .ms-masthead ::deep .mud-button-outlined { background: var(--mud-palette-surface); border-color: var(--mud-palette-lines-default); }
-.ms-masthead ::deep .mo-vl-actions { gap: 6px 8px; }
-.ms-capture { display: grid; margin-inline-end: 6px; color: var(--mud-palette-text-secondary); font-size: 11px; line-height: 1.3; }
+.ms-masthead ::deep .mo-vl-actions { justify-content: flex-end; max-inline-size: 100%; margin-inline-start: auto; gap: 6px 8px; }
+.ms-capture { display: grid; justify-items: end; margin-inline-end: 6px; color: var(--mud-palette-text-secondary); font-size: 11px; line-height: 1.3; }
 .ms-capture time { color: var(--mud-palette-text-primary); font-size: 12px; font-weight: 600; }
 .ms-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 600px) {
     .ms-masthead ::deep .mo-vl-masthead__seal { width: 46px; height: 46px; }
     .ms-masthead ::deep .mo-vl-title { font-size: 23px; }
+    .ms-masthead ::deep .mo-vl-actions { column-gap: 6px; }
+    .ms-masthead ::deep .mud-button-root { padding-inline: 8px; }
+    .ms-capture { margin-inline-end: 0; }
 }
