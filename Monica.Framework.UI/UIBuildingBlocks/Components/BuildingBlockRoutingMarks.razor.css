@@ -21,6 +21,9 @@
     white-space: nowrap;
 }
 
+.bb-route-badge > span { overflow: hidden; text-overflow: ellipsis; }
+.bb-route-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--vl-role); }
+
 .bb-route-badge.is-dashed {
     background: var(--mud-palette-background-gray);
     box-shadow: none;

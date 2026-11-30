@@ -30,6 +30,10 @@
         _interop = new(JS, "./_content/Monica.UI/js/side-sheet.js");
         try { await _interop.InvokeVoidAsync("bindSheet", _escape, firstRender && FocusCloseOnOpen); }
         catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_retired)
+        {
+            // Closing the sheet can retire the session while the module is still loading.
+        }
     }
 
     public async ValueTask DisposeAsync()

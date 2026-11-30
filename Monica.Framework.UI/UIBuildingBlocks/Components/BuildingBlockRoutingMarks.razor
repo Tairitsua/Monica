@@ -9,11 +9,20 @@
         _ => ("neutral", T("local"))
     };
     <span class="bb-route-badge role-@role @(observation.Route == BuildingBlockInvocationRoute.LocalFirst ? "is-dashed" : null)"
-          title="@observation.RequestKey"><MoIcon Icon="@MoIcons.Route" Size="11px" />@label</span>
+          title="@observation.RequestKey">
+        @if (!DotMarker)
+        { <MoIcon Icon="@MoIcons.Route" Size="11px" /> }
+        else if (observation.Route != BuildingBlockInvocationRoute.LocalFirst)
+        { <i class="bb-route-dot" aria-hidden="true"></i> }
+        <span>@label</span>
+    </span>
 }
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<BuildingBlockInvocation> Invocations { get; set; } = [];
+    /// <summary>Uses a colored dot for compact route evidence. The default uses the route icon.</summary>
+    [Parameter] public bool DotMarker { get; set; }
+
     private string Runtime(BuildingBlockRuntimeStatus? status) => L[$"Workbench:structure:runtimeShort:{status ?? BuildingBlockRuntimeStatus.NotApplicable}"];
     private string T(string key, params object[] args) => L.Workbench("structure:routing:" + key, args);
 }

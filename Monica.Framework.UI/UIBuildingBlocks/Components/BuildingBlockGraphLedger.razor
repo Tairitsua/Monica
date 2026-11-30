@@ -1,3 +1,6 @@
+@using System.Globalization
+@using System.Text.RegularExpressions
+
 @{
     var edges = View.Query["ledger"] == "edges";
     var count = edges ? Graph.Edges.Count : Graph.Nodes.Count;
@@ -5,20 +8,18 @@
 }
 @if (Graph.Mode == "trace" && Graph.Focus is { } subject)
 {
-    <section class="mo-vl-surface bb-ledger-surface">
-        <header class="mo-vl-surface-heading"><span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Route" Size="16px" /></span>
-            <div><h2>@T("traceLedgerTitle", subject.Title)</h2><p>@T("traceLedgerSub")</p></div>
+    var upstream = OrderedHops(upstream: true);
+    var downstream = OrderedHops(upstream: false);
+    <section class="mo-vl-surface bb-ledger-surface" aria-labelledby="bb-trace-ledger-title">
+        <header class="mo-vl-surface-heading">
+            <span class="mo-vl-tile mo-vl-role--primary" aria-hidden="true"><MoIcon Icon="@MoIcons.Route" Size="16px" /></span>
+            <div><h2 id="bb-trace-ledger-title">@T("traceLedgerTitle", subject.Title)</h2><p>@T("traceLedgerSub")</p></div>
+            <span class="bb-hop-count">@(upstream.Length + downstream.Length)</span>
         </header>
         <div class="bb-trace-split">
-            @HopList("traceUpHeading", "traceEmptyUp", Graph.Hops.Where(hop => hop.SignedHop < 0), "success")
-            @HopList("traceDownHeading", "traceEmptyDown", Graph.Hops.Where(hop => hop.SignedHop > 0), "info")
+            @HopList(upstream, upstream: true, subject.Key)
+            @HopList(downstream, upstream: false, subject.Key)
         </div>
-        @if (Graph.Clipped > 0)
-        {
-            <div class="bb-trace-notes">
-                <p>@T("moreBeyondDepth", Graph.Clipped) <button type="button" class="bb-inline-link" @onclick='() => View.Change(("depth", "all"))'>@T("expandHops")</button></p>
-            </div>
-        }
     </section>
 }
 <section class="mo-vl-surface bb-ledger-surface">
@@ -88,6 +89,7 @@
 
 @code {
     private const int PAGE_SIZE = 10;
+    private static readonly Regex ClrBreaks = new("(?<=[.`])|(?<=\\[\\[)");
     [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
     [CascadingParameter] private BuildingBlocksTopology Graph { get; set; } = null!;
     [Parameter, EditorRequired] public EventCallback<string> Trace { get; set; }
@@ -101,26 +103,87 @@
         <button type="button" class="bb-row-title" @onclick="() => Select.InvokeAsync(block.Key)">@block.Title</button><code class="bb-clr-key">@block.Key</code>
     </div>;
 
-    private RenderFragment HopList(string title, string empty, IEnumerable<BuildingBlocksTopology.GraphHop> hops, string role) => @<section class="bb-trace-col">
-        <h3>@T(title)</h3>
-        @if (!hops.Any()) { <p class="bb-sheet-hint">@T(empty)</p> }
-        @foreach (var hop in hops.OrderBy(hop => Math.Abs(hop.SignedHop)).ThenBy(hop => hop.Block.Title))
+    private BuildingBlocksTopology.GraphHop[] OrderedHops(bool upstream)
+    {
+        var byHop = Graph.Hops.Where(hop => upstream ? hop.SignedHop < 0 : hop.SignedHop > 0)
+            .OrderBy(hop => Math.Abs(hop.SignedHop));
+        var ranked = upstream
+            ? byHop.ThenByDescending(hop => Kind(hop.Block.Kind).Entry).ThenByDescending(hop => hop.Block.DependedByCount)
+            : byHop.ThenByDescending(hop => hop.Block.Dependencies.Count);
+
+        return ranked.ThenBy(hop => hop.Block.Title, StringComparer.CurrentCulture).ToArray();
+    }
+
+    private RenderFragment HopList(BuildingBlocksTopology.GraphHop[] hops, bool upstream, string subjectKey) => @<section class="bb-trace-col">
+        @{
+            var role = upstream ? "success" : "info";
+            var showHealth = View.Query.Shows("health");
+            var showStructure = View.Query.Shows("role");
+            var showOwner = View.Query.Shows("owner");
+        }
+        <header class="bb-trace-col-head">
+            <h3><i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-role--@role" aria-hidden="true"></i>@T(upstream ? "traceUpHeading" : "traceDownHeading")</h3>
+            <span class="bb-hop-count">@hops.Length</span>
+        </header>
+        @if (hops.Length == 0)
         {
-            <div class="bb-hop-row">
-                <span class="mo-vl-capsule mo-vl-role--@role">@T("hopBadge", Math.Abs(hop.SignedHop))</span>
-                <div class="bb-cell-id">
-                    <button type="button" class="bb-row-title" @onclick="() => Trace.InvokeAsync(hop.Block.Key)">@hop.Block.Title</button>
-                    @if (hop.Via is { } via && View.ByKey.TryGetValue(via, out var preceding))
-                    { <small>@T("viaText", preceding.Title)</small> }
-                    <div class="bb-inline-chips"><BuildingBlockKindBadge Value="@hop.Block.Kind" Compact="true" />
-                        @if (Kind(hop.Block.Kind).Entry) { <span class="mo-vl-capsule mo-vl-role--primary">@T("entryTag")</span> }
-                        @if (View.Query.Shows("health")) { <BuildingBlockPosture Block="@hop.Block" ShowStructure="false" /> }
-                    </div>
-                </div>
-                <button type="button" class="icon-btn" @onclick="() => View.Inspect(hop.Block.Key)" title="@T("actInspect")" aria-label="@T("actInspect")">
-                    <MoIcon Icon="@MoIcons.ExpandSidebar" Size="15px" />
-                </button>
-            </div>
+            <p class="bb-trace-empty">@T(upstream ? "traceEmptyUp" : "traceEmptyDown")</p>
+        }
+        else
+        {
+            <ol class="bb-trace-list" role="list">
+                @foreach (var hop in hops)
+                {
+                    var block = hop.Block;
+                    var preceding = View.ByKey[hop.Via!];
+                    var invocations = showHealth ? TraceInvocations(block, preceding, upstream) : [];
+                    var kind = L.GetBuildingBlockKindText(block.Kind);
+                    <li @key="block.Key" class="bb-trace-item">
+                        <span class="bb-hop-badge mo-vl-role--@role" title="@T("hopBadge", Math.Abs(hop.SignedHop))">@hop.SignedHop.ToString("+0;-0", CultureInfo.InvariantCulture)</span>
+                        <div class="bb-trace-item-copy">
+                            <div class="bb-trace-item-title">
+                                <button type="button" class="bb-row-title" @onclick="() => Trace.InvokeAsync(block.Key)">@block.Title</button>
+                                @if (upstream && Kind(block.Kind).Entry)
+                                { <span class="bb-hop-entry mo-vl-role--primary">@T("entryTag")</span> }
+                                <BuildingBlockPosture Block="@block" ShowStructure="@showStructure" ShowHealth="@showHealth"
+                                                      ShowRouting="@(invocations.Length == 0)" InlineHealth="true" />
+                                <BuildingBlockRoutingMarks Invocations="@invocations" DotMarker="true" />
+                                @if (showOwner)
+                                {
+                                    <span class="bb-hop-owner" title="@block.Owner">@(block.Owner ?? L["Workbench:structure:unassignedOwner"].Value)</span>
+                                }
+                                @if (block.Alerts.Count > 0)
+                                {
+                                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@AlertRole(block.Alerts.Max(alert => alert.Level))">
+                                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@L.Workbench("ov:alertsBadge", block.Alerts.Count)
+                                    </span>
+                                }
+                            </div>
+                            <span class="bb-trace-item-meta">@(preceding.Key == subjectKey ? kind : T("traceKindVia", kind, preceding.Title))</span>
+                            <code class="bb-clr-key" title="@block.Key">
+                                @foreach (var part in ClrBreaks.Split(block.Key))
+                                {
+                                    @part<wbr />
+                                }
+                            </code>
+                        </div>
+                        <div class="bb-row-actions">
+                            <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)">@L.Workbench("ov:inspect")</button>
+                            <button type="button" class="icon-btn" title="@T("actTrace")" aria-label="@T("traceRow", block.Title)" @onclick="() => Trace.InvokeAsync(block.Key)">
+                                <MoIcon Icon="@MoIcons.Focus" Size="15px" />
+                            </button>
+                        </div>
+                    </li>
+                }
+            </ol>
         }
     </section>;
+
+    private static BuildingBlockInvocation[] TraceInvocations(BuildingBlockSummary block, BuildingBlockSummary preceding, bool upstream)
+    {
+        var source = upstream ? block : preceding;
+        var targetKey = upstream ? preceding.Key : block.Key;
+        return source.Dependencies.FirstOrDefault(edge => edge.Key == targetKey)?.Invocations
+            .Where(invocation => invocation.Route != BuildingBlockInvocationRoute.Local).ToArray() ?? [];
+    }
 }

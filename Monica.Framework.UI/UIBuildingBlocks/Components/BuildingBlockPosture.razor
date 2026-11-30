@@ -1,25 +1,32 @@
+@{
+    var runtime = Block.Runtime;
+    var statusLabel = ShowHealth && runtime is { Status: not BuildingBlockRuntimeStatus.NotApplicable } ? StatusLabel(runtime) : null;
+}
 @if (ShowStructure && StructureLabel(Block) is { Length: > 0 } identity)
 {
-    <span class="bb-struct-pill is-tier-@TierId(Block.Structure?.Tier) role-@TierRole(Block.Structure?.Tier)" title="@identity">
+    <span class="bb-struct-pill is-tier-@TierId(Block.Structure?.Tier) role-@TierRole(Block.Structure?.Tier) @(InlineHealth ? "is-compact" : null)"
+          title="@(InlineHealth && statusLabel is not null ? $"{identity} · {statusLabel}" : identity)">
+        @if (InlineHealth && statusLabel is not null)
+        { <i class="bb-rt-dot role-@RuntimeRole(runtime?.Status)" role="img" aria-label="@statusLabel"></i> }
         <span>@identity</span>
     </span>
 }
-@if (ShowHealth && Block.Runtime is { Status: not BuildingBlockRuntimeStatus.NotApplicable } runtime)
+@if (runtime is not null && statusLabel is not null)
 {
-    var status = L[$"Workbench:structure:runtimeLabels:{runtime.Status}"].Value;
-    var label = runtime.Status == BuildingBlockRuntimeStatus.Inactive && runtime.AssignedAppId is { } app
-        ? L["Workbench:structure:remoteStatus", status, app].Value : status;
-    @if (RoleLink(runtime) is { } href)
+    @if (!InlineHealth)
     {
-        <a class="bb-health-link" href="@href" title="@L["Workbench:structure:inspectRoleHealth"]">
-            <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status) @(runtime.Status == BuildingBlockRuntimeStatus.Inactive ? "is-remote" : null)">
-                <i class="bb-rt-dot" aria-hidden="true"></i>@label <MoIcon Icon="@MoIcons.ExternalLink" Size="10px" />
-            </span>
-        </a>
-    }
-    else
-    {
-        <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status)"><i class="bb-rt-dot" aria-hidden="true"></i>@label</span>
+        @if (RoleLink(runtime) is { } href)
+        {
+            <a class="bb-health-link" href="@href" title="@L["Workbench:structure:inspectRoleHealth"]">
+                <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status) @(runtime.Status == BuildingBlockRuntimeStatus.Inactive ? "is-remote" : null)">
+                    <i class="bb-rt-dot" aria-hidden="true"></i>@statusLabel <MoIcon Icon="@MoIcons.ExternalLink" Size="10px" />
+                </span>
+            </a>
+        }
+        else
+        {
+            <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status)"><i class="bb-rt-dot" aria-hidden="true"></i>@statusLabel</span>
+        }
     }
     @if (ShowRouting && RoutingBadge(runtime) is { } route)
     {
@@ -34,6 +41,16 @@
     [Parameter] public bool ShowStructure { get; set; } = true;
     [Parameter] public bool ShowHealth { get; set; } = true;
     [Parameter] public bool ShowRouting { get; set; } = true;
+
+    /// <summary>Places the status dot inside the structure badge. The default uses a separate status label.</summary>
+    [Parameter] public bool InlineHealth { get; set; }
+
+    private string StatusLabel(BuildingBlockRuntimePosture runtime)
+    {
+        var status = L[$"Workbench:structure:runtimeLabels:{runtime.Status}"].Value;
+        return runtime.Status == BuildingBlockRuntimeStatus.Inactive && runtime.AssignedAppId is { } app
+            ? L["Workbench:structure:remoteStatus", status, app].Value : status;
+    }
 
     private (string Role, string Label, string FullLabel, bool Artifact)? RoutingBadge(BuildingBlockRuntimePosture runtime)
     {

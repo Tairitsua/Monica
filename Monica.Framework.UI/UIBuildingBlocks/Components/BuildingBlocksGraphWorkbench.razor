@@ -45,7 +45,11 @@
                             <MoRichFinding Template="@T("traceKeyEntry")" Values="@TraceEntryFinding(entry)" />
                         }
                         @if (Graph.Clipped > 0)
-                        { <button type="button" class="bb-inline-link" @onclick='() => View.Change(("depth", "all"))'>@T("expandHops")</button> }
+                        {
+                            <button type="button" class="bb-inline-link" title="@T("expandHops")" @onclick='() => View.Change(("depth", "all"))'>
+                                @T("moreBeyondDepth", Graph.Clipped)
+                            </button>
+                        }
                     }
                     else
                     {
