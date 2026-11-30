@@ -11,32 +11,59 @@
     else if (Graph.Picked is { } block)
     {
         <div class="bb-rail-body">
-            <h3>@block.Title</h3><BuildingBlockKindBadge Value="@block.Kind" />
-            <code class="bb-clr-key">@block.Key</code>
-            @if (!Graph.Nodes.Any(node => node.Key == block.Key)) { <p class="bb-sheet-hint">@T("outsideScope")</p> }
-            @if (View.Query.Shows("owner") || View.Query.Shows("role") || View.Query.Shows("health") || View.Query.Shows("tags"))
+            @if (!Graph.Nodes.Any(node => node.Key == block.Key))
             {
-                <div class="bb-rail-meta-box">
-                    <div class="bb-inline-chips">
-                        <BuildingBlockPosture Block="@block" ShowStructure="@View.Query.Shows("role")" ShowHealth="@View.Query.Shows("health")" />
-                    </div>
-                    @if (View.Query.Shows("owner"))
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Icon="@MoIcons.Info" Title="@T("outsideScope")">
+                    <ChildContent></ChildContent>
+                </MoSemanticCallout>
+            }
+            <div class="bb-rail-title">
+                <h3>@block.Title</h3><BuildingBlockKindBadge Value="@block.Kind" Compact="true" />
+            </div>
+            <code class="bb-clr-key">@block.Key</code>
+            <div class="bb-rail-meta-box">
+                <div class="bb-inline-chips">
+                    <BuildingBlockPosture Block="@block" />
+                    @if (block.Runtime is { RequiredRole: not null } or { IsLocallyAvailable: false } && RoutingLink(block.Runtime) is { } routingLink)
                     {
+                        <a class="bb-inline-link" href="@routingLink">@L["Workbench:structure:openServiceDeps"]</a>
+                    }
+                </div>
+                @if (block.Runtime?.FaultSummary is { Length: > 0 } summary)
+                {
+                    <p class="bb-rail-fault mo-vl-role--@RuntimeRole(block.Runtime.Status)">@summary</p>
+                }
+                <div class="bb-rail-meta-line">
+                    <span>@L["Workbench:sheet:kOwner"]
                         <button class="bb-inline-link" type="button" @onclick='() => View.SetFilter("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
                             @(block.Owner ?? L["Workbench:structure:unassignedOwner"])
                         </button>
-                    }
-                    @if (View.Query.Shows("tags"))
+                    </span>
+                    @if (block.Structure?.DomainId is { } domain)
                     {
-                        <div class="bb-inline-chips">
-                            @foreach (var tag in block.Tags)
-                            { <button type="button" class="bb-mini-tag" @onclick='() => View.SetFilter("tag", tag)'>#@tag</button> }
-                        </div>
+                        <span>@L["Workbench:sheet:kDomain"] <strong>@domain</strong></span>
                     }
                 </div>
-            }
+                @if (block.Tags.Count > 0)
+                {
+                    <div class="bb-inline-chips">
+                        @foreach (var tag in block.Tags)
+                        {
+                            <button type="button" class="fchip role-info" title="@T("actFilterTag")" @onclick='() => View.ToggleFacet("tag", tag)'>#@tag</button>
+                        }
+                    </div>
+                }
+            </div>
             @if (block.Description is { } description) { <p class="bb-rail-description">@description</p> }
-            <BuildingBlockContextPips Block="@block" />
+            <div class="bb-inline-chips">
+                <BuildingBlockContextPips Block="@block" />
+                @if (block.Alerts.Count > 0)
+                {
+                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@AlertRole(block.Alerts.Max(alert => alert.Level))">
+                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@L.Workbench("ov:alertsBadge", block.Alerts.Count)
+                    </span>
+                }
+            </div>
             <dl class="bb-rail-facts">
                 <div><dt>@L["Workbench:cat:colDeps"]</dt><dd>@block.Dependencies.Count</dd></div>
                 <div><dt>@L["Workbench:cat:colUsedBy"]</dt><dd>@block.DependedByCount</dd></div>

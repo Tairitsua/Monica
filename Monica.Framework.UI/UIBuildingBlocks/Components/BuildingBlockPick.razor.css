@@ -1,0 +1,7 @@
+.bb-pick-option {
+    display: block;
+    max-inline-size: calc(100vw - 56px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

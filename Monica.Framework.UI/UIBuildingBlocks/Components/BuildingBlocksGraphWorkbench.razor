@@ -110,15 +110,21 @@
                         <aside class="bb-fs-dock @(DockCollapsed ? "is-collapsed" : null)" aria-label="@T("dockTitle")">
                             <header class="bb-fs-dock-head">
                                 <button type="button" class="bb-fs-dock-toggle" aria-expanded="@Bool(!DockCollapsed)" @onclick='() => View.Toggle("dock")'>
-                                    <MoIcon Icon="@MoIcons.Settings" Size="14px" />@T("dockTitle")<MoIcon Icon="@(DockCollapsed ? MoIcons.ChevronDown : MoIcons.ChevronUp)" Size="12px" />
+                                    <MoIcon Icon="@MoIcons.Sliders" Size="14px" />
+                                    <strong>@T(DockCollapsed ? "dockExpand" : "dockTitle")</strong>
+                                    @if (HasFilters)
+                                    { <span class="bb-fs-badge">@ActiveFilterCount</span> }
+                                    <MoIcon Icon="@(DockCollapsed ? MoIcons.ChevronDown : MoIcons.ChevronUp)" Size="14px" />
                                 </button>
+                                @if (DockCollapsed)
+                                { <span class="bb-fs-mode-pill">@T("modes:" + Graph.Mode)</span> }
                                 <button type="button" class="icon-btn" title="@T("fit")" aria-label="@T("fit")" @onclick='() => CameraAction("fit")'><MoIcon Icon="@MoIcons.Focus" Size="15px" /></button>
                                 <button type="button" class="btn btn-outline btn-sm" @onclick="ToggleFullscreen"><MoIcon Icon="@MoIcons.Minimize" Size="14px" />@T("fullscreenExit")</button>
                             </header>
                             @if (!DockCollapsed)
                             {
                                 <div class="bb-fs-dock-body">
-                                    <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockSearchSection")</h3><BuildingBlockTraceFinder Trace="Trace" /></section>
+                                    <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockSearchSection")</h3><BuildingBlockTraceFinder Trace="Trace" Compact="true" /></section>
                                     <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockViewSection")</h3>@ModeButtons(true)@ViewControls(true)</section>
                                     @if (Graph.Mode != "chord")
                                     { <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockDisplaySection")</h3><BuildingBlockDisplayToggles Compact="true" IncludeTags='@(Graph.Mode != "force")' /></section> }
@@ -405,10 +411,10 @@
     private void SetGroup(string group) => View.Change(("group", group), ("chord", null));
 
     private RenderFragment ScopeToggles() => @<text>
-        @if (Graph.Mode is "layered" or "structure" or "groups")
-        { <button type="button" class="fchip role-info" aria-pressed="@Bool(View.Query.IsOn("cross"))" @onclick='() => View.Toggle("cross")'>@T("crossOnlyLabel")</button> }
         @if (Graph.Mode != "trace")
         { <button type="button" class="fchip role-neutral" aria-pressed="@Bool(View.Query.IsOn("hideIso"))" @onclick='() => View.Toggle("hideIso")'>@T("hideIsolated")</button> }
+        @if (Graph.Mode is "layered" or "structure" or "groups")
+        { <button type="button" class="fchip role-info" aria-pressed="@Bool(View.Query.IsOn("cross"))" @onclick='() => View.Toggle("cross")'>@T("crossOnlyLabel")</button> }
     </text>;
 
     private RenderFragment Camera() => @<div class="bb-camera" role="group" aria-label="@T("canvasLabel")">

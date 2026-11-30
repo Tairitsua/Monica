@@ -10,7 +10,8 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
 {
     internal const string Unassigned = "__unassigned__";
     internal const string Untagged = "__untagged__";
-    internal const string DependenciesUrl = "/service-discovery-manage/dependencies?granularity=role&routing=remote";
+    internal const string RoleDependenciesUrl = "/service-discovery-manage/dependencies?granularity=role";
+    internal const string DependenciesUrl = RoleDependenciesUrl + "&routing=remote";
 
     internal BuildingBlockDashboardSnapshot Snapshot { get; } = snapshot;
     internal BuildingBlockQueryState Query { get; } = BuildingBlockQueryState.Read(navigation, path == UIBuildingBlocksCatalogPage.PAGE_URL);

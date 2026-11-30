@@ -1,4 +1,4 @@
-<div class="bb-finder" @onfocusout="() => _open = false">
+<div class="bb-finder @(Compact ? "is-compact" : null)" @onfocusout="() => _open = false">
     <label class="bb-search-box">
         <MoIcon Icon="@MoIcons.Search" Size="14px" />
         <input value="@_search" @oninput="Search" @onfocus="() => _open = true" @onkeydown="KeyDown" type="search"
@@ -20,10 +20,15 @@
         @for (var index = 0; index < _hits.Length; index++)
         {
             var block = _hits[index];
+            var kind = Kind(block.Kind);
             <button type="button" id="@OptionId(index)" class="bb-finder-row @(_active == index ? "is-active" : null)" role="option"
                     aria-selected="@(_active == index ? "true" : "false")" tabindex="-1" @onmousedown:preventDefault @onclick="() => ChooseAsync(block)">
-                <span><strong>@block.Title</strong><code class="bb-clr-key">@block.Key</code></span>
-                <small>@T("finderMeta", L.GetBuildingBlockKindText(block.Kind), block.Dependencies.Count, block.DependedByCount)</small>
+                <span class="mo-vl-tile mo-vl-role--@LayerRole(kind.Layer)"><MoIcon Icon="@kind.Icon" Size="13px" /></span>
+                <span class="bb-finder-copy">
+                    <strong>@block.Title</strong>
+                    <small>@T("finderMeta", L.GetBuildingBlockKindText(block.Kind), block.Dependencies.Count, block.DependedByCount)@if (StructureLabel(block) is { Length: > 0 } scope) { <text> · @scope</text> }</small>
+                </span>
+                <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" />
             </button>
         }
     </div>
@@ -32,6 +37,7 @@
 @code {
     [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
     [Parameter, EditorRequired] public EventCallback<string> Trace { get; set; }
+    [Parameter] public bool Compact { get; set; }
     private readonly string _listId = "bb-finder-" + Guid.NewGuid().ToString("N");
     private BuildingBlockSummary[] _hits = [];
     private string _search = "";
@@ -53,7 +59,8 @@
 
     private async Task KeyDown(KeyboardEventArgs args)
     {
-        if (args.Key is "Escape" or "Tab") { _open = false; return; }
+        if (args.Key == "Escape") { Clear(); return; }
+        if (args.Key == "Tab") { _open = false; return; }
         if (_hits.Length == 0) return;
         if (args.Key == "ArrowDown") { _open = true; _active = Math.Min(_hits.Length - 1, _active + 1); }
         if (args.Key == "ArrowUp") { _open = true; _active = Math.Max(0, _active - 1); }

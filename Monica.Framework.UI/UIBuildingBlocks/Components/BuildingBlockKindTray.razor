@@ -6,10 +6,10 @@
         }
         else
         {
-            <span class="bb-kind-tray-label"><MoIcon Icon="@MoIcons.Shapes" Size="13px" />@T("kindFilterLabel")</span>
+            <span class="bb-kind-tray-label"><MoIcon Icon="@MoIcons.Shapes" Size="13px" />@KindSummary</span>
         }
         <div class="bb-kind-tray-actions">
-            <span class="mo-vl-mono">@(View.Query.AllKinds ? T("allKinds", View.Kinds.Count) : T("kindSummary", SelectedCount, View.Kinds.Count))</span>
+            @if (LayerCards) { <span class="mo-vl-mono">@KindSummary</span> }
             @if (!LayerCards && ShowLayerQuickPicks)
             {
                 @foreach (var layer in Layers.Where(layer => View.LayerKinds(layer).Any()))
@@ -56,6 +56,7 @@
     [Parameter] public bool LayerCards { get; set; }
     [Parameter] public bool ShowLayerQuickPicks { get; set; } = true;
     private int SelectedCount => View.Kinds.Count(item => View.Query.Includes(item.Kind));
+    private string KindSummary => View.Query.AllKinds ? T("allKinds", View.Kinds.Count) : T("kindSummary", SelectedCount, View.Kinds.Count);
 
     private string T(string key, params object[] args) => L.Workbench("controls:" + key, args);
     private static string Bool(bool value) => value ? "true" : "false";

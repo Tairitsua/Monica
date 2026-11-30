@@ -100,6 +100,13 @@ internal static class BuildingBlockPresentation
     internal static string RoleLink(string role, bool inactive)
         => "/health-checks/roles?role=" + Uri.EscapeDataString(role) + (inactive ? "&inactive=1" : "");
 
+    internal static string? RoutingLink(BuildingBlockRuntimePosture? runtime) => runtime switch
+    {
+        { IsLocallyAvailable: false } or { Status: BuildingBlockRuntimeStatus.Inactive } => BuildingBlocksView.DependenciesUrl,
+        { EffectiveRoleId: not null } or { RequiredRole: not null } => BuildingBlocksView.RoleDependenciesUrl,
+        _ => null
+    };
+
     internal static int Degree(BuildingBlockSummary block) => block.Dependencies.Count + block.DependedByCount;
 
     internal static string DomainBucket(BuildingBlockSummary block) => block.Structure?.DomainId

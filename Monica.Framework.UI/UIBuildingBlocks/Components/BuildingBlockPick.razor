@@ -1,13 +1,13 @@
-<div class="bb-pick-box @(Compact ? "is-sm" : null)">
-    <span class="bb-pick-measure" aria-hidden="true">@LabelFor(Value)</span>
-    <MudSelect T="string" Value="@Value" ValueChanged="@OnChange" ToStringFunc="@LabelFor" Variant="Variant.Outlined"
-               Margin="Margin.Dense" Dense="true" Class="@($"bb-pick {(Compact ? "is-sm" : "")}")" aria-label="@Label">
-        @foreach (var item in Options)
-        {
-            <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem>
-        }
-    </MudSelect>
-</div>
+<MudSelect T="string" Value="@Value" ValueChanged="@OnChange" ToStringFunc="@LabelFor" Variant="Variant.Outlined"
+           Margin="Margin.Dense" Dense="true" FitContent="true" RelativeWidth="DropdownWidth.Adaptive"
+           OuterClass="@($"bb-pick-box {(Compact ? "is-sm" : "")}")" aria-label="@Label">
+    @foreach (var item in Options)
+    {
+        <MudSelectItem T="string" Value="@item.Value">
+            <span class="bb-pick-option" title="@item.Label">@item.Label</span>
+        </MudSelectItem>
+    }
+</MudSelect>
 
 @code {
     [Parameter] public string Value { get; set; } = "";

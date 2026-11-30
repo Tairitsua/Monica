@@ -21,10 +21,10 @@
     {
         <span class="bb-runtime-pill role-@RuntimeRole(runtime.Status)"><i class="bb-rt-dot" aria-hidden="true"></i>@label</span>
     }
-    @if (ShowRouting && runtime.RequiredRole is { } requiredRole)
+    @if (ShowRouting && RoutingBadge(runtime) is { } route)
     {
-        <span title="@requiredRole" class="bb-route-badge role-@(runtime.Status == BuildingBlockRuntimeStatus.Inactive ? "primary" : RuntimeRole(runtime.Status))">
-            <MoIcon Icon="@MoIcons.Route" Size="11px" />@L["Workbench:structure:runOnRole"]
+        <span title="@route.FullLabel" class="bb-route-badge role-@route.Role @(route.Artifact ? "is-dashed" : null)">
+            <i class="bb-rt-dot" aria-hidden="true"></i><span>@route.Label</span>
         </span>
     }
 }
@@ -34,4 +34,27 @@
     [Parameter] public bool ShowStructure { get; set; } = true;
     [Parameter] public bool ShowHealth { get; set; } = true;
     [Parameter] public bool ShowRouting { get; set; } = true;
+
+    private (string Role, string Label, string FullLabel, bool Artifact)? RoutingBadge(BuildingBlockRuntimePosture runtime)
+    {
+        var app = runtime.AssignedAppId ?? L["Workbench:none"].Value;
+        if (runtime.RequiredRole is { } requiredRole && Block.Structure?.Tier != BuildingBlockStructuralTier.Platform)
+        {
+            if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
+                return ("primary", RouteText("remoteRunOnRoleShort", app), RouteText("remoteRunOnRoleFull", requiredRole, app), false);
+
+            var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
+            var hasRisk = runtime.Status is BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Faulted;
+            return (hasRisk ? RuntimeRole(runtime.Status) : "info",
+                hasRisk ? RouteText("localRunOnRoleShort", status) : L["Workbench:structure:runOnRole"].Value,
+                RouteText("localRunOnRoleFull", requiredRole, status), false);
+        }
+
+        if (!runtime.IsLocallyAvailable)
+            return ("third", RouteText("remoteArtifactShort", app), RouteText("remoteArtifactFull", app), true);
+
+        return null;
+    }
+
+    private string RouteText(string key, params object[] args) => L.Workbench("structure:routing:" + key, args);
 }

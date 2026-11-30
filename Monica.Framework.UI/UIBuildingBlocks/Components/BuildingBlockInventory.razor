@@ -110,7 +110,7 @@
                                         }
                                     </div>
                                 }
-                                @if (!Backlog && block.Description is { Length: > 0 } description)
+                                @if (block.Description is { Length: > 0 } description)
                                 { <span class="bb-cell-desc">@description</span> }
                             </div></td>
                             <td data-label="@Column("colKind")"><BuildingBlockKindBadge Value="@block.Kind" Compact="true" /></td>
@@ -122,42 +122,52 @@
                             }
                             @if (View.Query.Shows("owner"))
                             {
-                                <td data-label="@Column("colOwner")">
-                                    <button type="button" class="mo-vl-capsule mo-vl-role--@(block.Owner is null ? "warning" : "success")"
+                                var ownerLabel = block.Owner is { } owner ? "@" + owner : T("structure:unassignedCard");
+                                <td class="bb-owner-cell" data-label="@Column("colOwner")">
+                                    <button type="button" class="mo-vl-capsule mo-vl-role--@(block.Owner is null ? "warning" : "success")" title="@ownerLabel"
                                             @onclick='() => View.ToggleFacet("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
-                                        @(block.Owner is { } owner ? "@" + owner : T("structure:unassignedCard"))
+                                        <span>@ownerLabel</span>
                                     </button>
                                 </td>
                             }
                             <td data-label="@Column(Backlog ? "colMissing" : "colContext")">
                                 <div class="bb-gap-tags">
+                                    @if (!Backlog) { <BuildingBlockContextPips Block="@block" /> }
+                                    @if (block.Alerts.Count > 0)
+                                    {
+                                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@AlertRole(block.Alerts.Max(alert => alert.Level))">
+                                            <i class="mo-vl-status-dot" aria-hidden="true"></i>@T("ov:alertsBadge", block.Alerts.Count)
+                                        </span>
+                                    }
                                     @if (Backlog)
                                     {
                                         @foreach (var missing in Coverage.Where(kind => !Covered(block, kind)))
                                         { <span class="bb-missing-tag">@T("ov:missingPrefix", T("coverage:" + missing))</span> }
                                     }
-                                    else { <BuildingBlockContextPips Block="@block" /> }
-                                    @if (block.Alerts.Count > 0)
-                                    {
-                                        <span class="mo-vl-capsule mo-vl-role--@AlertRole(block.Alerts.Max(alert => alert.Level))">@T("ov:alertsBadge", block.Alerts.Count)</span>
-                                    }
                                 </div>
                             </td>
                             @if (Backlog)
                             {
-                                <td class="is-num mo-vl-mono" data-label="@Column("colCoupling")"><span class="bb-num-out">@block.Dependencies.Count</span> / <span class="bb-num-in">@block.DependedByCount</span></td>
+                                <td class="is-num mo-vl-mono" data-label="@Column("colCoupling")">
+                                    <div class="bb-coupling">
+                                        <span class="@(block.Dependencies.Count > 0 ? "bb-num-out" : null)">@block.Dependencies.Count</span> /
+                                        <span class="@(block.DependedByCount > 0 ? "bb-num-in" : null)">@block.DependedByCount</span>
+                                    </div>
+                                </td>
                             }
                             else
                             {
-                                <td class="is-num mo-vl-mono bb-num-out" data-label="@Column("colDeps")">@block.Dependencies.Count</td>
-                                <td class="is-num mo-vl-mono bb-num-in" data-label="@Column("colUsedBy")">@block.DependedByCount</td>
+                                <td class="is-num mo-vl-mono" data-label="@Column("colDeps")">
+                                    <span class="@(block.Dependencies.Count > 0 ? "bb-num-out" : null)">@block.Dependencies.Count</span>
+                                </td>
+                                <td class="is-num mo-vl-mono" data-label="@Column("colUsedBy")">
+                                    <span class="@(block.DependedByCount > 0 ? "bb-num-in" : null)">@block.DependedByCount</span>
+                                </td>
                             }
                             <td class="is-num" data-label="@Column("colActions")"><div class="bb-row-actions">
-                                <button type="button" class="icon-btn" aria-label="@T("ov:inspect")" title="@T("ov:inspect")" @onclick="() => View.Inspect(block.Key)">
-                                    <MoIcon Icon="@MoIcons.ExpandSidebar" Size="15px" />
-                                </button>
+                                <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)">@T("ov:inspect")</button>
                                 <a class="icon-btn" href="@View.Link(UIBuildingBlocksGraphPage.PAGE_URL, ("focus", block.Key), ("mode", "trace"))"
-                                   aria-label="@T("ov:traceGraph")" title="@T("ov:traceGraph")"><MoIcon Icon="@MoIcons.Network" Size="15px" /></a>
+                                   aria-label="@T("ov:traceGraph")" title="@T("ov:traceGraph")"><MoIcon Icon="@MoIcons.Focus" Size="15px" /></a>
                             </div></td>
                         </tr>
                     }
