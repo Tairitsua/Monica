@@ -1,0 +1,386 @@
+@implements IDisposable
+@inject BuildingBlocksSession Session
+@inject MoTimeFormatter Time
+@inject ILogger<BuildingBlockDossierSheet> Logger
+
+@if (Key.Length > 0)
+{
+    var heading = View.ByKey.GetValueOrDefault(Key);
+    <MoSideSheet Open="true" OpenChanged="OnOpenChanged" FocusCloseOnOpen="true" CloseLabel="@L["Workbench:close"]"
+                 Width="660px" Compact="true" InsetHeader="true" WrapTabs="true"
+                 ActiveTabIndex="@ActiveTab" ActiveTabIndexChanged="ChangeTab">
+        <TitleContent>
+            <div class="bb-sheet-id">
+                <p class="bb-sheet-overline">@T("eyebrow")</p>
+                <h2 @ref="_heading" tabindex="-1">@(heading?.Title ?? T("notFoundTitle"))</h2>
+                <div class="bb-sheet-key-row"><code class="bb-clr-key">@Key</code><MoCopyButton Value="@Key" Label="@L["Workbench:graph:actCopyKey"]" /></div>
+            </div>
+        </TitleContent>
+        <HeaderContent>
+            @if (heading is not null)
+            {
+                <div class="bb-sheet-toolbar">
+                    <div class="bb-sheet-badges">
+                        <BuildingBlockKindBadge Value="@heading.Kind" Compact="true" />
+                        <BuildingBlockPosture Block="@heading" ShowStructure="false" />
+                        <span class="mo-vl-capsule mo-vl-role--@(heading.HasExplicitMetadata ? "success" : "warning")">@T(heading.HasExplicitMetadata ? "metaDeclared" : "metaMissing")</span>
+                        <BuildingBlockContextPips Block="@heading" />
+                    </div>
+                    <div class="bb-sheet-quick">
+                        @if (_trail.TryPeek(out var previous))
+                        {
+                            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => Back(previous)"><MoIcon Icon="@MoIcons.ArrowLeft" Size="14px" />@L["Workbench:back"]</button>
+                        }
+                        @QuickLink("focusInGraph", MoIcons.Route, ("mode", "trace"), ("focus", Key))
+                        @QuickLink("openStructure", MoIcons.Network, ("mode", "structure"), ("pick", Key))
+                        @QuickLink("openConnected", MoIcons.Focus, ("mode", "force"), ("connected", Key), ("pick", Key))
+                    </div>
+                </div>
+            }
+        </HeaderContent>
+        <TabPanels>
+            <MudTabPanel Text="@T("tabOverview")">
+                <div class="bb-sheet-panel" @key="Key">
+                    @if (_detail is { } detail)
+                    {
+                        @Overview(detail)
+                    }
+                    else { @State(heading is null) }
+                </div>
+            </MudTabPanel>
+            @if (heading is not null)
+            {
+                <MudTabPanel Text="@T("tabRelations", heading.Dependencies.Count, heading.DependedByCount)">
+                    <div class="bb-sheet-panel" @key="Key">
+                        @if (_detail is { } detail)
+                        {
+                            @Relations(detail, detail.Summary.Dependencies, "secOutbound", "noOutbound")
+                            @Relations(detail, detail.Dependents, "secInbound", "noInbound")
+                        }
+                        else { @State(false) }
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@(heading.Alerts.Count == 0 ? T("tabTechnical", heading.MethodCount) : T("tabTechnicalWithAlerts", heading.MethodCount, heading.Alerts.Count))">
+                    <div class="bb-sheet-panel" @key="Key">
+                        @if (_detail is { } detail) { @Technical(detail) } else { @State(false) }
+                    </div>
+                </MudTabPanel>
+            }
+        </TabPanels>
+    </MoSideSheet>
+}
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    private readonly Stack<string> _trail = new();
+    private ElementReference _heading;
+    private BuildingBlockDetail? _detail;
+    private CancellationTokenSource? _request;
+    private string _requested = "";
+    private DateTimeOffset _capturedAt;
+    private bool _failed;
+    private bool _disposed;
+    private string Key => View.Query["inspect"];
+    private int ActiveTab => !View.ByKey.ContainsKey(Key) ? 0 : View.Query["tab"] switch { "relations" => 1, "technical" => 2, _ => 0 };
+    private string T(string key, params object[] args) => L.Workbench("sheet:" + key, args);
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (_requested == Key && _capturedAt == View.Snapshot.CapturedAt)
+            return Task.CompletedTask;
+        _capturedAt = View.Snapshot.CapturedAt;
+        return ReadAsync(Key);
+    }
+
+    private async Task ReadAsync(string key)
+    {
+        _requested = key;
+        _request?.Cancel();
+        _detail = null;
+        _failed = false;
+        if (string.IsNullOrEmpty(key))
+            _trail.Clear();
+        if (!View.ByKey.ContainsKey(key))
+            return;
+
+        using var request = new CancellationTokenSource();
+        _request = request;
+        try
+        {
+            var result = await Session.DetailAsync(key, request.Token);
+            if (!_disposed && _request == request && !request.IsCancellationRequested)
+            {
+                var detail = result.Data;
+                _failed = result.IsFailure() || detail is null;
+                if (!_failed)
+                    _detail = detail;
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (_disposed || _request != request || request.IsCancellationRequested)
+                return;
+            Logger.LogWarning(ex, "Failed to load Building Blocks dossier {BuildingBlockKey}.", key);
+            _failed = true;
+        }
+        finally
+        {
+            if (_request == request)
+                _request = null;
+        }
+    }
+
+    private void OnOpenChanged(bool value)
+    {
+        if (!value) View.Inspect(null);
+    }
+
+    private void ChangeTab(int index) => View.Replace(("tab", index switch { 1 => "relations", 2 => "technical", _ => null }));
+
+    private async Task GoTo(string key)
+    {
+        if (key == Key) return;
+        _trail.Push(Key);
+        await ReturnToHeadingAsync();
+        View.Change(("inspect", key));
+    }
+
+    private async Task Back(string key)
+    {
+        _trail.Pop();
+        await ReturnToHeadingAsync();
+        View.Change(("inspect", key));
+    }
+
+    private async Task ReturnToHeadingAsync()
+    {
+        try { await _heading.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private string QuickHref(params (string Key, string? Value)[] changes)
+        => View.Link(UIBuildingBlocksGraphPage.PAGE_URL, [.. changes, ("inspect", null), ("tab", null)]);
+
+    private RenderFragment QuickLink(string label, string icon, params (string Key, string? Value)[] changes) => @<a class="btn btn-ghost btn-sm"
+        href="@QuickHref(changes)"><MoIcon Icon="@icon" Size="14px" />@T(label)</a>;
+
+    private RenderFragment State(bool unknown) => @<MoContentState Compact="true" Loading="@(!unknown && !_failed)">
+        <h3>@(unknown ? T("notFoundTitle") : _failed ? T("detailFailedTitle") : T("detailLoading"))</h3>
+        @if (unknown) { <p>@T("notFoundBody", Key)</p> }
+        @if (_failed) { <button type="button" class="btn btn-outline btn-sm" @onclick="() => ReadAsync(Key)">@L["Workbench:retry"]</button> }
+    </MoContentState>;
+
+    private RenderFragment Overview(BuildingBlockDetail detail) => @<text>
+        @{
+            var block = detail.Summary;
+            var structure = block.Structure;
+            var runtime = block.Runtime;
+        }
+        <p class="bb-sheet-desc @(block.Description is null ? "is-empty" : null)">@(block.Description ?? T("noDescription"))</p>
+        @if (runtime is { Status: BuildingBlockRuntimeStatus.Faulted or BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Inactive })
+        {
+            <MoSemanticCallout Severity="@(Enum.Parse<MoVisualRole>(RuntimeRole(runtime.Status), true))" Title="@L[$"Workbench:structure:runtimeLabels:{runtime.Status}"]">
+                @if (runtime.FaultStage is { } stage) { <strong>@L[$"Workbench:structure:faultStage:{stage}"]</strong> }
+                @if (runtime.FaultSummary is { } summary) { <p>@summary</p> }
+                <div class="bb-inline-chips">
+                    @if (RoleLink(runtime) is { } roleLink) { <a class="bb-inline-link" href="@roleLink">@L["Workbench:structure:inspectRoleHealth"]</a> }
+                    @if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
+                    { <a class="bb-inline-link" href="@BuildingBlocksView.DependenciesUrl">@L["Workbench:structure:openServiceDeps"]</a> }
+                </div>
+            </MoSemanticCallout>
+        }
+        @if (structure is not null)
+        {
+            <section class="bb-sheet-sec">
+                <h3><MoIcon Icon="@MoIcons.Building" Size="15px" />@T("secStructure")</h3>
+                <dl class="bb-dossier-kv">
+                    <div><dt>@T("kTier")</dt><dd><span class="mo-vl-capsule mo-vl-role--@TierRole(structure.Tier)">@L[$"Workbench:structure:tiers:{TierId(structure.Tier)}"]</span></dd></div>
+                    <div><dt>@T("kAssembly")</dt><dd><code>@structure.AssemblyName</code><MoCopyButton Value="@structure.AssemblyName" Label="@L["Workbench:copy"]" /></dd></div>
+                    @if (structure.DomainId is { } domain) { <div><dt>@T("kDomain")</dt><dd>@Facet("domain", domain, domain)</dd></div> }
+                    @if (structure.PublishedDomainId is { } published) { <div><dt>@T("kPublishedDomain")</dt><dd>@Facet("domain", published, published)</dd></div> }
+                    @if (runtime?.EffectiveRoleId is { } role) { <div><dt>@T("kRole")</dt><dd>@Facet("role", role, role)@if (runtime.Criticality is { } criticality) { <span> (@L[$"Workbench:structure:criticality:{criticality}"])</span> }</dd></div> }
+                    @if (runtime is { Status: not BuildingBlockRuntimeStatus.NotApplicable })
+                    {
+                        <div><dt>@T("kRuntimeStatus")</dt><dd><BuildingBlockPosture Block="@block" ShowStructure="false" ShowRouting="false" /></dd></div>
+                        @if (runtime.AssignedAppId is { } app) { <div><dt>@T("kAssignedHost")</dt><dd><code>@app</code></dd></div> }
+                    }
+                    @if (runtime?.RequiredRole is { } required)
+                    { <div><dt>@T("kRunOnRole")</dt><dd><code>@($"[RunOnRole(\"{required}\")]")</code></dd></div> }
+                    @if (runtime is { RequiredRole: not null } or { IsLocallyAvailable: false })
+                    {
+                        var routing = DescribeRouting(runtime);
+                        <div><dt>@T("kInvocationMode")</dt><dd>
+                            <span class="mo-vl-capsule mo-vl-role--@routing.Role"><MoIcon Icon="@MoIcons.Route" Size="13px" />@routing.Label</span>
+                            @if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
+                            { <a class="bb-inline-link" href="@BuildingBlocksView.DependenciesUrl">@L["Workbench:structure:openServiceDeps"]</a> }
+                        </dd></div>
+                    }
+                </dl>
+                @if (runtime is { RequiredRole: not null } or { IsLocallyAvailable: false })
+                {
+                    <p class="bb-sheet-hint">@DescribeRouting(runtime).Note</p>
+                }
+                @if (structure.Tier == BuildingBlockStructuralTier.DomainCore)
+                {
+                    <p class="bb-sheet-hint">@(runtime?.EffectiveRoleId is { } background
+                        ? T("domainCoreRoleNote", background) : T("domainCoreSharedNote"))</p>
+                }
+                else if (structure.Tier == BuildingBlockStructuralTier.Platform && runtime?.IsLocallyAvailable != false)
+                { <p class="bb-sheet-hint">@T("platformNote")</p> }
+                else if (structure.Tier == BuildingBlockStructuralTier.Host)
+                { <p class="bb-sheet-hint">@T("hostNote")</p> }
+            </section>
+        }
+        <section class="bb-sheet-sec">
+            <h3><MoIcon Icon="@MoIcons.Workflow" Size="15px" />@T("secIdentity")</h3>
+            <dl class="bb-dossier-kv">
+                <div><dt>@T("kKind")</dt><dd><BuildingBlockKindBadge Value="@block.Kind" Compact="true" /></dd></div>
+                <div><dt>@T("kLayer")</dt><dd>@L[$"Workbench:layers:{Kind(block.Kind).Layer}"]</dd></div>
+                <div><dt>@T("kOwner")</dt><dd>
+                    <a class="bb-inline-link mo-vl-mono" href="@View.Link(UIBuildingBlocksCatalogPage.PAGE_URL,
+                        ("owner", block.Owner ?? BuildingBlocksView.Unassigned), ("show", "owner,role,tags,health"), ("inspect", null), ("tab", null), ("q", null), ("page", null))">
+                        @(block.Owner ?? L["Workbench:structure:unassignedOwner"].Value)
+                    </a>
+                </dd></div>
+                <div><dt>@T("kTags")</dt><dd class="bb-inline-chips">
+                    @foreach (var tag in block.Tags)
+                    {
+                        <a class="mo-vl-capsule mo-vl-role--info bb-sheet-tag" href="@QuickHref(("mode", "groups"), ("group", "tag"), ("tag", tag), ("q", null), ("connected", null))">#@tag</a>
+                    }
+                    @if (block.Tags.Count == 0) { <span>@L["Workbench:none"]</span> }
+                </dd></div>
+                <div><dt>@T("kExecPoints")</dt><dd>
+                    @if (block.ExecutionPoints.Count == 0) { <span>@L["Workbench:none"]</span> }
+                    @foreach (var point in block.ExecutionPoints) { <code class="mo-vl-capsule mo-vl-role--primary">@point</code> }
+                </dd></div>
+            </dl>
+            @if (block.ExecutionPoints.Count > 0) { <p class="bb-sheet-hint">@T("execPointsNote")</p> }
+        </section>
+        <section class="bb-sheet-sec">
+            <div class="bb-sheet-sec-head"><h3><MoIcon Icon="@MoIcons.ClipboardList" Size="15px" />@T("secRequirements")</h3><span class="mo-vl-capsule mo-vl-role--third">@detail.Requirements.Count</span></div>
+            <p class="bb-sheet-hint">@T("reqHint")</p>
+            @if (detail.Requirements.Count == 0) { <p class="bb-sheet-empty-note">@T("reqEmpty")</p> }
+            @foreach (var requirement in detail.Requirements)
+            {
+                <div class="bb-dossier-line bb-requirement-line">
+                    <div class="bb-requirement-identity">
+                        @if (requirement.Href is { } href)
+                        {
+                            <a class="bb-inline-link" href="@href" target="@(Uri.TryCreate(href, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https" ? "_blank" : null)"
+                               rel="noopener noreferrer">@requirement.Title <MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
+                        }
+                        else { <strong>@requirement.Title</strong> }
+                        @if (requirement.Title != requirement.Id) { <code class="bb-clr-key">@requirement.Id</code> }
+                    </div>
+                    <span class="mo-vl-capsule mo-vl-role--@(requirement.IsResolved ? "success" : "warning")">@T(requirement.IsResolved ? "reqResolved" : "reqUnresolved")</span>
+                </div>
+            }
+        </section>
+        @if (detail.Configuration is { } config)
+        {
+            <section class="bb-sheet-sec">
+                <h3><MoIcon Icon="@MoIcons.Settings" Size="15px" />@T("secConfig")</h3><p class="bb-sheet-hint">@T("configHint")</p>
+                <dl class="bb-dossier-kv">
+                    <div><dt>@T("kDefKey")</dt><dd><code>@config.DefinitionKey</code><MoCopyButton Value="@config.DefinitionKey" Label="@L["Workbench:copy"]" /></dd></div>
+                    <div><dt>@T("kReloadMode")</dt><dd><span class="mo-vl-capsule mo-vl-role--@(config.IsOffline is true ? "warning" : config.IsOffline is false ? "info" : "neutral")">@L.GetConfigurationModeText(config.IsOffline)</span></dd></div>
+                </dl>
+                <h4 class="bb-sheet-subhead">@T("kConfigConsumers")</h4>
+                @if (config.Usages.Count == 0) { <p class="bb-sheet-empty-note">@T("noConfigConsumers")</p> }
+                @foreach (var usage in config.Usages)
+                {
+                    <div class="bb-dossier-line"><button type="button" class="bb-inline-link" @onclick="() => GoTo(usage.BuildingBlock.Key)">@usage.BuildingBlock.Title</button>
+                    <span class="mo-vl-capsule mo-vl-role--info">@L.GetConfigurationUsageText(usage.UsageType)</span></div>
+                }
+            </section>
+        }
+    </text>;
+
+    private RenderFragment Facet(string dimension, string value, string text) => @<a class="bb-inline-link"
+        href="@View.Link(UIBuildingBlocksCatalogPage.PAGE_URL, (dimension, value), ("inspect", null), ("tab", null), ("page", null))">@text</a>;
+
+    private (string Role, string Label, string Note) DescribeRouting(BuildingBlockRuntimePosture runtime)
+    {
+        var app = runtime.AssignedAppId ?? L["Workbench:none"].Value;
+        if (runtime.RequiredRole is { } role)
+        {
+            if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
+                return ("primary", L["Workbench:structure:routing:remoteRunOnRoleShort", app], T("remoteRoleNote", role, app));
+
+            var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
+            return (RuntimeRole(runtime.Status), L["Workbench:structure:routing:localRunOnRoleShort", status],
+                T("localRoleNote", role, status));
+        }
+
+        return ("third", L["Workbench:structure:routing:remoteArtifactShort", app], T("remoteArtifactNote", app));
+    }
+
+    private RenderFragment Relations(BuildingBlockDetail detail, IReadOnlyList<BuildingBlockReference> relationships, string title, string empty) => @<section class="bb-sheet-sec">
+        <div class="bb-sheet-sec-head"><h3><MoIcon Icon="@MoIcons.Network" Size="15px" />@T(title)</h3><span class="mo-vl-capsule mo-vl-role--info">@relationships.Count</span></div>
+        @if (relationships.Count == 0) { <p class="bb-sheet-empty-note">@T(empty)</p> }
+        @foreach (var edge in relationships)
+        {
+            var target = View.ByKey.GetValueOrDefault(edge.Key);
+            <div class="bb-dossier-relation">
+                <button type="button" class="bb-row-title" @onclick="() => GoTo(edge.Key)">@edge.Title</button>
+                <code class="bb-clr-key">@edge.Key</code>
+                <div class="bb-inline-chips"><BuildingBlockKindBadge Value="@edge.Kind" Compact="true" />
+                    @if (target is not null)
+                    {
+                        <BuildingBlockPosture Block="@target" ShowStructure="false" />
+                        @if (target.Structure is { Tier: BuildingBlockStructuralTier.Platform } platform && detail.Summary.Structure?.Tier != BuildingBlockStructuralTier.Platform)
+                        { <span class="mo-vl-capsule mo-vl-role--third">@T("platformDepTag", platform.AssemblyName)</span> }
+                        @if (target.Structure?.DomainId is { } domain && detail.Summary.Structure?.DomainId is { } current && domain != current)
+                        { <span class="mo-vl-capsule mo-vl-role--primary">@T("crossDomainTag", domain)</span> }
+                    }
+                    <BuildingBlockRoutingMarks Invocations="@edge.Invocations" />
+                </div>
+            </div>
+        }
+    </section>;
+
+    private RenderFragment Technical(BuildingBlockDetail detail) => @<text>
+        <section class="bb-sheet-sec"><h3><MoIcon Icon="@MoIcons.Code" Size="15px" />@T("secCtor")</h3>
+            @if (detail.ConstructorParameters.Count == 0) { <p class="bb-sheet-empty-note">@T("noCtor")</p> }
+            @foreach (var parameter in detail.ConstructorParameters) { <code class="bb-dossier-line">@parameter</code> }
+        </section>
+        <section class="bb-sheet-sec"><h3><MoIcon Icon="@MoIcons.Braces" Size="15px" />@T("secMethods", detail.Methods.Count)</h3>
+            @if (detail.Methods.Count == 0) { <p class="bb-sheet-empty-note">@T("noMethods")</p> }
+            @foreach (var method in detail.Methods)
+            {
+                <div class="bb-dossier-relation">
+                    <code>@method.Signature</code>
+                    <div class="bb-inline-chips">
+                        @foreach (var modifier in MethodModifiers(method))
+                        { <span class="mo-vl-capsule mo-vl-role--info">@L.GetMethodModifierText(modifier)</span> }
+                    </div>
+                    @if (method.Description is not null) { <p class="bb-sheet-hint">@method.Description</p> }
+                </div>
+            }
+        </section>
+        <section class="bb-sheet-sec"><h3><MoIcon Icon="@MoIcons.Info" Size="15px" />@T("secAlerts", detail.Summary.Alerts.Count)</h3>
+            @if (detail.Summary.Alerts.Count == 0) { <p class="bb-sheet-empty-note">@T("noAlerts")</p> }
+            @foreach (var alert in detail.Summary.Alerts)
+            {
+                <div class="bb-dossier-relation">
+                    <div class="bb-inline-chips"><span class="mo-vl-capsule mo-vl-role--@AlertRole(alert.Level)">@L.GetAlertLevelText(alert.Level)</span><code>@alert.Source</code><small>@Time.Format(alert.CreatedAt)</small></div>
+                    <p>@alert.Message</p>
+                </div>
+            }
+        </section>
+    </text>;
+
+    private static IEnumerable<BuildingBlocksMethodModifier> MethodModifiers(BuildingBlockMethodSummary method)
+    {
+        if (method.IsStatic) yield return BuildingBlocksMethodModifier.Static;
+        if (method.IsAbstract) yield return BuildingBlocksMethodModifier.Abstract;
+        else if (method.IsVirtual) yield return BuildingBlocksMethodModifier.Virtual;
+        if (method.IsAsync) yield return BuildingBlocksMethodModifier.Async;
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _request?.Cancel();
+    }
+}

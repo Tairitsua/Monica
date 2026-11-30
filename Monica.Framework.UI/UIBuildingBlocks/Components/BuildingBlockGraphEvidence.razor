@@ -1,0 +1,202 @@
+<aside class="mo-vl-surface bb-graph-rail" aria-label="@T(Graph.Mode == "chord" ? "chordRailTitle" : "selectedTitle")">
+    <header class="bb-rail-head">
+        <h2>@T(Graph.Mode == "chord" ? "chordRailTitle" : "selectedTitle")</h2>
+        @if (Graph.Mode == "chord" && Graph.PickedGroup.Length > 0)
+        { <button type="button" class="btn btn-ghost btn-sm" @onclick='() => View.Change(("chord", null))'>@T("chordClearKind")</button> }
+    </header>
+    @if (Graph.Mode == "chord")
+    {
+        @ChordEvidence()
+    }
+    else if (Graph.Picked is { } block)
+    {
+        <div class="bb-rail-body">
+            <h3>@block.Title</h3><BuildingBlockKindBadge Value="@block.Kind" />
+            <code class="bb-clr-key">@block.Key</code>
+            @if (!Graph.Nodes.Any(node => node.Key == block.Key)) { <p class="bb-sheet-hint">@T("outsideScope")</p> }
+            @if (View.Query.Shows("owner") || View.Query.Shows("role") || View.Query.Shows("health") || View.Query.Shows("tags"))
+            {
+                <div class="bb-rail-meta-box">
+                    <div class="bb-inline-chips">
+                        <BuildingBlockPosture Block="@block" ShowStructure="@View.Query.Shows("role")" ShowHealth="@View.Query.Shows("health")" />
+                    </div>
+                    @if (View.Query.Shows("owner"))
+                    {
+                        <button class="bb-inline-link" type="button" @onclick='() => View.SetFilter("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
+                            @(block.Owner ?? L["Workbench:structure:unassignedOwner"])
+                        </button>
+                    }
+                    @if (View.Query.Shows("tags"))
+                    {
+                        <div class="bb-inline-chips">
+                            @foreach (var tag in block.Tags)
+                            { <button type="button" class="bb-mini-tag" @onclick='() => View.SetFilter("tag", tag)'>#@tag</button> }
+                        </div>
+                    }
+                </div>
+            }
+            @if (block.Description is { } description) { <p class="bb-rail-description">@description</p> }
+            <BuildingBlockContextPips Block="@block" />
+            <dl class="bb-rail-facts">
+                <div><dt>@L["Workbench:cat:colDeps"]</dt><dd>@block.Dependencies.Count</dd></div>
+                <div><dt>@L["Workbench:cat:colUsedBy"]</dt><dd>@block.DependedByCount</dd></div>
+                <div><dt>@T("methodsLabel")</dt><dd>@block.MethodCount</dd></div>
+            </dl>
+            <div class="bb-rail-actions">
+                @if (Graph.Mode == "trace" && Graph.Focus?.Key == block.Key)
+                { <span class="mo-vl-capsule mo-vl-role--primary"><MoIcon Icon="@MoIcons.Route" Size="13px" />@T("actTracing")</span> }
+                else { <button type="button" class="btn btn-primary btn-sm" @onclick="() => Trace.InvokeAsync(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="14px" />@T("actTrace")</button> }
+                <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)"><MoIcon Icon="@MoIcons.ExpandSidebar" Size="14px" />@T("actInspect")</button>
+                <button type="button" class="btn btn-outline btn-sm" disabled="@(!Graph.Nodes.Any(node => node.Key == block.Key))" @onclick="() => Center.InvokeAsync(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" />@T("actFocus")</button>
+                <button type="button" class="btn btn-outline btn-sm" @onclick='() => View.Change(("connected", block.Key), ("mode", "force"))'>@T("actConnected")</button>
+                <button type="button" class="btn btn-ghost btn-sm" @onclick="() => View.SelectKinds(block.Kind.ToString())">@T("actFilterKind")</button>
+                <MoCopyButton Value="@block.Key" Label="@T("actCopyKey")" />
+            </div>
+            @References("dependsOn", "noDeps", block.Dependencies.Select(edge => View.ByKey.GetValueOrDefault(edge.Key)).OfType<BuildingBlockSummary>())
+            @References("usedBy", "noUsedBy", View.Incoming[block.Key])
+        </div>
+    }
+    else
+    {
+        <div class="bb-rail-body"><MoContentState Compact="true" Class="bb-rail-empty">
+            <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Focus" Size="17px" /></span>
+            <h3>@T("selectPromptTitle")</h3><p>@T("selectPromptBody")</p>
+        </MoContentState></div>
+    }
+</aside>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [CascadingParameter] private BuildingBlocksTopology Graph { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback<string> Trace { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> Select { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> Center { get; set; }
+
+    [Parameter] public (string? Source, string? Target, int Count) HoveredFlow { get; set; }
+
+    private string T(string key, params object[] args) => L.Workbench("graph:" + key, args);
+    private string GroupOf(BuildingBlockSummary block) => BuildingBlocksTopology.GroupKey(block, Graph.Group);
+
+    private RenderFragment References(string title, string empty, IEnumerable<BuildingBlockSummary> blocks) => @<section class="bb-rail-rels">
+        <h4>@T(title)</h4>
+        @if (!blocks.Any()) { <p class="bb-sheet-hint">@T(empty)</p> }
+        @foreach (var linked in blocks.Take(12))
+        {
+            <button type="button" class="bb-rel-btn" @onclick="() => Select.InvokeAsync(linked.Key)">
+                <span>@linked.Title</span><code class="bb-clr-key">@linked.Key</code>
+            </button>
+        }
+    </section>;
+
+    private RenderFragment ChordEvidence() => @<div class="bb-rail-body">
+        @{
+            var flows = Graph.Edges.GroupBy(edge => (Source: GroupOf(View.ByKey[edge.Source]), Target: GroupOf(View.ByKey[edge.Target])))
+                .Select(flow => (flow.Key.Source, flow.Key.Target, Count: flow.Count()))
+                .OrderByDescending(flow => flow.Count).ToArray();
+            var group = Graph.PickedGroup;
+            var members = Graph.Nodes.Where(block => GroupOf(block) == group).ToArray();
+        }
+        @if (flows.Length == 0)
+        {
+            <p class="bb-rail-description">@T("chordNoEdges")</p>
+        }
+        else if (members.Length == 0)
+        {
+            <p class="bb-rail-description">@T("chordAllHint")</p>
+            @if (HoveredFlow.Source is { } hovered)
+            {
+                <p class="bb-chord-readout mo-vl-mono" aria-live="polite">
+                    @if (HoveredFlow.Target is { } target)
+                    { <text>@GroupLabel(hovered) → @GroupLabel(target) (@HoveredFlow.Count)</text> }
+                    else { @GroupLabel(hovered) }
+                </p>
+            }
+            @FlowSection("chordAllTitle", "noDeps", flows.Take(8).Select(flow =>
+                (flow.Source, GroupLabel(flow.Source) + " → " + GroupLabel(flow.Target), flow.Count)), "primary")
+        }
+        else
+        {
+            var outgoing = flows.Where(flow => flow.Source == group).ToArray();
+            var incoming = flows.Where(flow => flow.Target == group).ToArray();
+            var hubs = members.OrderByDescending(Degree).ThenByDescending(block => block.DependedByCount).Take(6).ToArray();
+            <div class="bb-inline-chips">
+                @if (Graph.Group == "kind") { <BuildingBlockKindBadge Value="@members[0].Kind" Compact="true" /> }
+                else { <span class="mo-vl-capsule mo-vl-role--@GroupRole(members[0])">@GroupLabel(group)</span> }
+                @if (Graph.Group == "role" && group.StartsWith("role:", StringComparison.Ordinal)
+                    && members[0].Runtime is { Status: not BuildingBlockRuntimeStatus.NotApplicable } runtime)
+                { <span class="mo-vl-capsule mo-vl-role--@RuntimeRole(runtime.Status)">@L[$"Workbench:structure:runtimeShort:{runtime.Status}"]</span> }
+            </div>
+            <dl class="bb-rail-facts">
+                <div><dt>@L["Workbench:cat:colDeps"]</dt><dd>@outgoing.Sum(flow => flow.Count)</dd></div>
+                <div><dt>@L["Workbench:cat:colUsedBy"]</dt><dd>@incoming.Sum(flow => flow.Count)</dd></div>
+                <div><dt>@T("chordBlocksStat")</dt><dd>@members.Length</dd></div>
+            </dl>
+            <div class="bb-rail-actions">
+                <button type="button" class="btn btn-primary btn-sm" @onclick="FilterGroup"><MoIcon Icon="@MoIcons.Filter" Size="13px" />@T("chordFilterKind")</button>
+            </div>
+            @FlowSection("chordOutFlows", "noDeps", outgoing.Select(flow => (flow.Target, GroupLabel(flow.Target), flow.Count)), "info")
+            @FlowSection("chordInFlows", "noUsedBy", incoming.Select(flow => (flow.Source, GroupLabel(flow.Source), flow.Count)), "success")
+            <section class="bb-rail-rels bb-chord-flows">
+                <h4>@T("chordTopBlocks") <span class="mo-vl-capsule mo-vl-role--neutral">@hubs.Length</span></h4>
+                @foreach (var block in hubs)
+                {
+                    <button type="button" class="bb-rel-btn" title="@block.Title" @onclick="() => Trace.InvokeAsync(block.Key)">
+                        <span>@block.Title</span><small class="mo-vl-mono">@(block.DependedByCount)↙ · @(block.Dependencies.Count)↗</small>
+                    </button>
+                }
+            </section>
+        }
+    </div>;
+
+    private RenderFragment FlowSection(string title, string empty, IEnumerable<(string Key, string Label, int Count)> rows, string role) => @<section class="bb-rail-rels bb-chord-flows">
+        @{ var flows = rows.ToArray(); }
+        <h4><i class="mo-vl-swatch mo-vl-role--@role" aria-hidden="true"></i>@T(title)
+            <span class="mo-vl-capsule mo-vl-role--neutral">@flows.Length</span></h4>
+        @if (flows.Length == 0) { <p class="bb-sheet-hint">@T(empty)</p> }
+        @foreach (var (key, label, count) in flows)
+        {
+            <button type="button" class="bb-rel-btn" title="@label" @onclick='() => View.Change(("chord", key))'>
+                <span>@label</span><small class="mo-vl-mono">@count</small>
+            </button>
+        }
+    </section>;
+
+    private string GroupLabel(string key) => Graph.Group switch
+    {
+        "kind" when Enum.TryParse<BuildingBlockKind>(key, out var kind) => L.GetBuildingBlockKindText(kind),
+        "tag" when key == BuildingBlocksView.Untagged => L["Workbench:structure:untagged"],
+        "tag" => "#" + key,
+        "owner" when key == BuildingBlocksView.Unassigned => L["Workbench:structure:unassignedOwner"],
+        "domain" when key == "__host__" => Graph.Nodes.First(block => GroupOf(block) == key).Structure!.AssemblyName,
+        "role" or "structure" => key[(key.IndexOf(':') + 1)..],
+        _ => key
+    };
+
+    private string GroupRole(BuildingBlockSummary member) => Graph.Group switch
+    {
+        "tag" => member.Tags.Count == 0 ? "neutral" : "info",
+        "owner" => member.Owner is null ? "warning" : "success",
+        "role" when member.Runtime?.EffectiveRoleId is not null => RuntimeRole(member.Runtime.Status),
+        _ => TierRole(member.Structure?.Tier)
+    };
+
+    private void FilterGroup()
+    {
+        var key = Graph.PickedGroup;
+        if (Graph.Group == "kind")
+            View.Change(("mode", "layered"), ("group", null), ("connected", null), ("kinds", key), ("chord", null));
+        else
+        {
+            var value = Graph.Group == "role" ? key[(key.IndexOf(':') + 1)..] : key;
+            var dimension = Graph.Group;
+            if (Graph.Group == "role" && !key.StartsWith("role:", StringComparison.Ordinal))
+            {
+                var sample = Graph.Nodes.First(block => GroupOf(block) == key);
+                dimension = "domain";
+                value = DomainBucket(sample);
+            }
+
+            View.Change(("mode", "layered"), ("group", null), ("connected", null), (dimension, value), ("chord", null));
+        }
+    }
+}

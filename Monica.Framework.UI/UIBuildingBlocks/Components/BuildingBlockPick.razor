@@ -1,0 +1,21 @@
+<div class="bb-pick-box @(Compact ? "is-sm" : null)">
+    <span class="bb-pick-measure" aria-hidden="true">@LabelFor(Value)</span>
+    <MudSelect T="string" Value="@Value" ValueChanged="@OnChange" ToStringFunc="@LabelFor" Variant="Variant.Outlined"
+               Margin="Margin.Dense" Dense="true" Class="@($"bb-pick {(Compact ? "is-sm" : "")}")" aria-label="@Label">
+        @foreach (var item in Options)
+        {
+            <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem>
+        }
+    </MudSelect>
+</div>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<(string Value, string Label)> Options { get; set; } = [];
+    [Parameter, EditorRequired] public EventCallback<string> OnChange { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private string LabelFor(string? value) => Options.FirstOrDefault(item => item.Value == (value ?? "")).Label
+        ?? value ?? Label;
+}

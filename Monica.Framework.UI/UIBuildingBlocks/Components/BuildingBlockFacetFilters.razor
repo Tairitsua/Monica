@@ -1,0 +1,66 @@
+<div class="bb-facet-bar is-compact">
+    @foreach (var facet in BuildingBlockQueryState.Facets.Where(facet => IncludeTier || facet != "tier"))
+    {
+        var choices = Choices(facet);
+        <BuildingBlockPick Value="@View.Query[facet]" Label="@choices[0].Label" Options="@choices" Compact="true"
+                           OnChange="value => View.SetFilter(facet, value)" />
+    }
+</div>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [Parameter] public bool IncludeTier { get; set; } = true;
+
+    private IReadOnlyList<(string Value, string Label)> Choices(string key)
+    {
+        var result = new List<(string Value, string Label)> { ("", InitialLabel(key)) };
+        switch (key)
+        {
+            case "tier":
+                result.AddRange(Enum.GetValues<BuildingBlockStructuralTier>().Select(tier =>
+                    (TierId(tier), Count(L[$"Workbench:structure:tiers:{TierId(tier)}"], View.Blocks.Count(block => block.Structure?.Tier == tier)))));
+                break;
+            case "domain":
+                result.AddRange(Buckets(View.Blocks.Select(DomainBucket), item =>
+                    item == "__host__" ? L["Workbench:structure:hostLayer"] : item));
+                break;
+            case "role":
+                result.AddRange(View.Snapshot.Roles.Select(role => (role.RoleId,
+                    Count($"{role.RoleId} · {L[$"Workbench:structure:runtimeShort:{role.Status}"]}", View.Blocks.Count(block => block.Runtime?.EffectiveRoleId == role.RoleId)))));
+                break;
+            case "tag":
+                result.AddRange(Buckets(View.Blocks.SelectMany(block => block.Tags.Count == 0 ? [BuildingBlocksView.Untagged] : block.Tags),
+                    key => key == BuildingBlocksView.Untagged ? L["Workbench:structure:untagged"] : "#" + key));
+                break;
+            case "owner":
+                result.AddRange(Buckets(View.Blocks.Select(block => block.Owner ?? BuildingBlocksView.Unassigned), key =>
+                    key == BuildingBlocksView.Unassigned ? L["Workbench:structure:unassignedOwner"] : key));
+                break;
+            case "runtime":
+                foreach (var status in new[] { "working", "runOnRole", "remoteHttp", "issue", "Faulted", "Degraded", "Healthy", "inactive", "shared" })
+                {
+                    result.Add((status, Count(L[$"Workbench:structure:runtimeFilterLabels:{status}"],
+                        View.Blocks.Count(block => BuildingBlocksView.MatchesRuntime(block, status)))));
+                }
+                break;
+        }
+        return result;
+    }
+
+    private string InitialLabel(string key) => key switch
+    {
+        "tier" => L["Workbench:controls:facetTierAll"],
+        "domain" => L["Workbench:controls:facetDomainAll"],
+        "role" => L["Workbench:controls:facetRoleAll"],
+        "tag" => L["Workbench:controls:facetTagAll"],
+        "owner" => L["Workbench:controls:facetOwnerAll"],
+        _ => L["Workbench:structure:runtimeFilterLabels:all"]
+    };
+
+    private static string Count(string label, int count) => $"{label} ({count})";
+
+    private static IEnumerable<(string, string)> Buckets(IEnumerable<string> source, Func<string, string> label)
+        => source.GroupBy(value => value, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(group => group.Count()).ThenBy(group => group.Key)
+            .Select(group => (group.Key, Count(label(group.Key), group.Count())));
+}

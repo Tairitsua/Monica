@@ -1,0 +1,126 @@
+@{
+    var edges = View.Query["ledger"] == "edges";
+    var count = edges ? Graph.Edges.Count : Graph.Nodes.Count;
+    var page = Math.Clamp(View.Query.Int("gpage", 1), 1, Math.Max(1, (count + PAGE_SIZE - 1) / PAGE_SIZE));
+}
+@if (Graph.Mode == "trace" && Graph.Focus is { } subject)
+{
+    <section class="mo-vl-surface bb-ledger-surface">
+        <header class="mo-vl-surface-heading"><span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Route" Size="16px" /></span>
+            <div><h2>@T("traceLedgerTitle", subject.Title)</h2><p>@T("traceLedgerSub")</p></div>
+        </header>
+        <div class="bb-trace-split">
+            @HopList("traceUpHeading", "traceEmptyUp", Graph.Hops.Where(hop => hop.SignedHop < 0), "success")
+            @HopList("traceDownHeading", "traceEmptyDown", Graph.Hops.Where(hop => hop.SignedHop > 0), "info")
+        </div>
+        @if (Graph.Clipped > 0)
+        {
+            <div class="bb-trace-notes">
+                <p>@T("moreBeyondDepth", Graph.Clipped) <button type="button" class="bb-inline-link" @onclick='() => View.Change(("depth", "all"))'>@T("expandHops")</button></p>
+            </div>
+        }
+    </section>
+}
+<section class="mo-vl-surface bb-ledger-surface">
+    <header class="mo-vl-surface-heading"><span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.List" Size="16px" /></span>
+        <div><h2>@T("ledgerTitle")</h2><p>@T("ledgerSub")</p></div>
+    </header>
+    <div class="bb-toolbar" role="group" aria-label="@T("ledgerTitle")">
+        <button type="button" class="bb-mini-seg @(!edges ? "is-active" : null)" aria-pressed="@(!edges ? "true" : "false")" @onclick="() => Switch(false)">@T("tabBlocks", Graph.Nodes.Count)</button>
+        <button type="button" class="bb-mini-seg @(edges ? "is-active" : null)" aria-pressed="@(edges ? "true" : "false")" @onclick="() => Switch(true)">@T("tabEdges", Graph.Edges.Count)</button>
+    </div>
+    @if (count == 0)
+    { <MoContentState Compact="true"><p>@T("noDeps")</p></MoContentState> }
+    else if (edges)
+    {
+        <div class="bb-table-wrap"><table class="bb-table bb-record-table">
+            <thead><tr><th scope="col">@T("colConsumer")</th><th scope="col">@T("colDir")</th><th scope="col">@T("colRequired")</th></tr></thead>
+            <tbody>
+                @foreach (var edge in Graph.Edges.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
+                {
+                    <tr>
+                        <td data-label="@T("colConsumer")">@BlockLink(View.ByKey[edge.Source])</td>
+                        <td data-label="@T("colDir")"><MoIcon Icon="@MoIcons.ArrowRight" Size="15px" />
+                            @if (View.Query.Shows("health")) { <BuildingBlockRoutingMarks Invocations="@edge.Invocations" /> }
+                        </td>
+                        <td data-label="@T("colRequired")">@BlockLink(View.ByKey[edge.Target])</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+    else
+    {
+        <div class="bb-table-wrap"><table class="bb-table bb-record-table">
+            <thead><tr><th scope="col">@C("colBlock")</th><th scope="col">@C("colKind")</th>
+                @if (View.Query.Shows("role") || View.Query.Shows("health")) { <th scope="col">@C("colStructure")</th> }
+                @if (View.Query.Shows("owner")) { <th scope="col">@C("colOwner")</th> }
+                <th scope="col" class="is-num">@C("colDeps")</th><th scope="col" class="is-num">@C("colUsedBy")</th><th scope="col">@C("colActions")</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var block in Graph.Nodes.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
+                {
+                    <tr @key="block.Key" class="@(Graph.Picked?.Key == block.Key ? "is-selected" : null)">
+                        <td data-label="@C("colBlock")">
+                            @BlockLink(block)
+                            @if (View.Query.Shows("tags"))
+                            { <div class="bb-inline-chips">@foreach (var tag in block.Tags) { <button type="button" class="bb-mini-tag" @onclick='() => View.ToggleFacet("tag", tag)'>#@tag</button> }</div> }
+                        </td>
+                        <td data-label="@C("colKind")"><BuildingBlockKindBadge Value="@block.Kind" Compact="true" /></td>
+                        @if (View.Query.Shows("role") || View.Query.Shows("health"))
+                        { <td data-label="@C("colStructure")"><div class="bb-struct-cell"><BuildingBlockPosture Block="@block" ShowStructure="@View.Query.Shows("role")" ShowHealth="@View.Query.Shows("health")" /></div></td> }
+                        @if (View.Query.Shows("owner"))
+                        { <td data-label="@C("colOwner")">@(block.Owner ?? L["Workbench:structure:unassignedCard"])</td> }
+                        <td data-label="@C("colDeps")" class="is-num bb-num-out">@block.Dependencies.Count</td>
+                        <td data-label="@C("colUsedBy")" class="is-num bb-num-in">@block.DependedByCount</td>
+                        <td data-label="@C("colActions")"><div class="bb-row-actions">
+                            <button type="button" class="icon-btn" @onclick="() => Trace.InvokeAsync(block.Key)" title="@T("actTrace")" aria-label="@T("actTrace")"><MoIcon Icon="@MoIcons.Route" Size="15px" /></button>
+                            <button type="button" class="icon-btn" @onclick="() => View.Inspect(block.Key)" title="@T("actInspect")" aria-label="@T("actInspect")"><MoIcon Icon="@MoIcons.ExpandSidebar" Size="15px" /></button>
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+    <MoCompactPager Page="@(page)" PageSize="@PAGE_SIZE" Total="@count"
+                    PageChanged='value => View.Change(("gpage", value.ToString(System.Globalization.CultureInfo.InvariantCulture)))' />
+</section>
+
+@code {
+    private const int PAGE_SIZE = 10;
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [CascadingParameter] private BuildingBlocksTopology Graph { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback<string> Trace { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> Select { get; set; }
+
+    private string T(string key, params object[] args) => L.Workbench("graph:" + key, args);
+    private string C(string key) => L[$"Workbench:cat:{key}"];
+    private void Switch(bool edges) => View.Change(("ledger", edges ? "edges" : null), ("gpage", null));
+
+    private RenderFragment BlockLink(BuildingBlockSummary block) => @<div class="bb-cell-id">
+        <button type="button" class="bb-row-title" @onclick="() => Select.InvokeAsync(block.Key)">@block.Title</button><code class="bb-clr-key">@block.Key</code>
+    </div>;
+
+    private RenderFragment HopList(string title, string empty, IEnumerable<BuildingBlocksTopology.GraphHop> hops, string role) => @<section class="bb-trace-col">
+        <h3>@T(title)</h3>
+        @if (!hops.Any()) { <p class="bb-sheet-hint">@T(empty)</p> }
+        @foreach (var hop in hops.OrderBy(hop => Math.Abs(hop.SignedHop)).ThenBy(hop => hop.Block.Title))
+        {
+            <div class="bb-hop-row">
+                <span class="mo-vl-capsule mo-vl-role--@role">@T("hopBadge", Math.Abs(hop.SignedHop))</span>
+                <div class="bb-cell-id">
+                    <button type="button" class="bb-row-title" @onclick="() => Trace.InvokeAsync(hop.Block.Key)">@hop.Block.Title</button>
+                    @if (hop.Via is { } via && View.ByKey.TryGetValue(via, out var preceding))
+                    { <small>@T("viaText", preceding.Title)</small> }
+                    <div class="bb-inline-chips"><BuildingBlockKindBadge Value="@hop.Block.Kind" Compact="true" />
+                        @if (Kind(hop.Block.Kind).Entry) { <span class="mo-vl-capsule mo-vl-role--primary">@T("entryTag")</span> }
+                        @if (View.Query.Shows("health")) { <BuildingBlockPosture Block="@hop.Block" ShowStructure="false" /> }
+                    </div>
+                </div>
+                <button type="button" class="icon-btn" @onclick="() => View.Inspect(hop.Block.Key)" title="@T("actInspect")" aria-label="@T("actInspect")">
+                    <MoIcon Icon="@MoIcons.ExpandSidebar" Size="15px" />
+                </button>
+            </div>
+        }
+    </section>;
+}

@@ -249,6 +249,13 @@ public static class ModuleBuildingBlocksRegistrationExtensions
 public class ModuleBuildingBlocksOption : MinimalApiModuleOptions<ModuleBuildingBlocks>
 {
     /// <summary>
+    /// Optionally selects a block's primary grouping tag from its declared tags.
+    /// The first declared tag is used by default or if the selector returns null.
+    /// The selector runs during read-only projection and must be safe to call concurrently.
+    /// </summary>
+    public Func<BuildingBlock, string?>? PrimaryTagSelector { get; set; }
+
+    /// <summary>
     /// Gets or sets the naming rules used to validate discovered architectural building blocks.
     /// </summary>
     public BuildingBlockNamingOptions Naming { get; set; } = new();

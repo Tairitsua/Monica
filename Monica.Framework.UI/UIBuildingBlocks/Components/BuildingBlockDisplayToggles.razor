@@ -1,0 +1,24 @@
+<div class="bb-display-toggles @(Compact ? "is-compact" : null)" role="group" aria-label="@L["Workbench:controls:displayLabel"]">
+    <span class="bb-display-label"><MoIcon Icon="@MoIcons.Eye" Size="13px" />@L["Workbench:controls:displayLabel"]</span>
+    @foreach (var (key, role, label) in Fields.Where(field => IncludeTags || field.Key != "tags"))
+    {
+        var on = View.Query.Shows(key);
+        <button type="button" class="bb-vis-pill role-@role @(on ? "is-on" : null)" aria-pressed="@(on ? "true" : "false")"
+                @onclick='() => View.Change(("show", View.Query.ToggleField(key)))'>
+            <MoIcon Icon="@(on ? MoIcons.Eye : MoIcons.EyeOff)" Size="12px" />@L[label]
+        </button>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool IncludeTags { get; set; } = true;
+    private static readonly (string Key, string Role, string Label)[] Fields =
+    [
+        ("owner", "success", "Workbench:controls:showOwner"),
+        ("role", "primary", "Workbench:controls:showRole"),
+        ("tags", "info", "Workbench:controls:showTags"),
+        ("health", "warning", "Workbench:controls:showHealth")
+    ];
+}

@@ -1,0 +1,73 @@
+<div class="bb-kind-tray @(LayerCards ? "bb-kind-tray-layered" : null)" role="group" aria-label="@T("kindFilterLabel")">
+    <div class="bb-kind-tray-head">
+        @if (LayerCards)
+        {
+            <div class="bb-layer-strip-heading"><h3>@L["Workbench:cat:stripHeading"]</h3><p>@L["Workbench:cat:stripSub"]</p></div>
+        }
+        else
+        {
+            <span class="bb-kind-tray-label"><MoIcon Icon="@MoIcons.Shapes" Size="13px" />@T("kindFilterLabel")</span>
+        }
+        <div class="bb-kind-tray-actions">
+            <span class="mo-vl-mono">@(View.Query.AllKinds ? T("allKinds", View.Kinds.Count) : T("kindSummary", SelectedCount, View.Kinds.Count))</span>
+            @if (!LayerCards && ShowLayerQuickPicks)
+            {
+                @foreach (var layer in Layers.Where(layer => View.LayerKinds(layer).Any()))
+                {
+                    <button type="button" class="bb-layer-quick role-@LayerRole(layer)" @onclick="() => View.ChooseLayer(layer)">
+                        <i class="sw" aria-hidden="true"></i>@L[$"Workbench:layers:{layer}"]
+                    </button>
+                }
+            }
+            <button type="button" class="btn btn-ghost btn-sm" disabled="@View.Query.AllKinds" @onclick="() => View.SelectKinds(null)">
+                <MoIcon Icon="@MoIcons.SquareCheck" Size="13px" />@T("selectAll")
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" disabled="@View.Query.NoKinds" @onclick='() => View.SelectKinds("none")'>
+                <MoIcon Icon="@MoIcons.SquareMinus" Size="13px" />@T("clearAll")
+            </button>
+        </div>
+    </div>
+
+    @if (LayerCards)
+    {
+        <div class="bb-layer-grid">
+            @foreach (var layer in Layers)
+            {
+                var kinds = View.LayerKinds(layer).OrderByDescending(item => item.Count).ToArray();
+                var active = kinds.Length > 0 && kinds.Length == SelectedCount && kinds.All(item => View.Query.Includes(item.Kind));
+                <div class="bb-layer-card role-@LayerRole(layer) @(active ? "is-active" : null)">
+                    <button type="button" class="bb-layer-card-head" aria-pressed="@Bool(active)" disabled="@(kinds.Length == 0)" @onclick="() => View.ChooseLayer(layer)">
+                        <span><i class="sw" aria-hidden="true"></i>@L[$"Workbench:layers:{layer}"]</span>
+                        <span class="mo-vl-mono">@kinds.Sum(item => item.Count)</span>
+                    </button>
+                    <div class="bb-kind-badges">@KindButtons(kinds)</div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="bb-kind-badges">@KindButtons(View.Kinds)</div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [Parameter] public bool LayerCards { get; set; }
+    [Parameter] public bool ShowLayerQuickPicks { get; set; } = true;
+    private int SelectedCount => View.Kinds.Count(item => View.Query.Includes(item.Kind));
+
+    private string T(string key, params object[] args) => L.Workbench("controls:" + key, args);
+    private static string Bool(bool value) => value ? "true" : "false";
+
+    private RenderFragment KindButtons(IEnumerable<BuildingBlockKindStatistics> kinds) => @<text>
+        @foreach (var item in kinds)
+        {
+            var style = Kind(item.Kind);
+            <button type="button" @key="item.Kind" class="bb-kind-fchip fchip role-@LayerRole(style.Layer)"
+                    aria-pressed="@Bool(View.Query.Includes(item.Kind))" @onclick="() => View.ToggleKind(item.Kind)">
+                <MoIcon Icon="@style.Icon" Size="12px" /><span>@L.GetBuildingBlockKindText(item.Kind)</span><span class="n">@item.Count</span>
+            </button>
+        }
+    </text>;
+}

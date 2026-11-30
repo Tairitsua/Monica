@@ -1,46 +1,202 @@
-@using Monica.Framework.UI.Pages
-@inject IStringLocalizer<BuildingBlocksResource> L
+@implements IDisposable
+@inject BuildingBlocksSession Session
+@inject NavigationManager Navigation
+@inject MoTimeFormatter Time
 
-<div class="building-blocks-workspace">
-    <div class="building-blocks-workspace__navigation">
-        <div class="building-blocks-workspace__context">
-            <MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" />
-            <span>@L["Workspace:Context"]</span>
-            <span class="building-blocks-workspace__separator" aria-hidden="true">/</span>
-            <span>@L["Pages:BuildingBlocks:Title"]</span>
-        </div>
-        <nav class="building-blocks-workspace__nav" aria-label="@L["Workspace:NavigationLabel"]">
-            @foreach (var entry in Entries)
+<PageTitle>@L[Current.Title]</PageTitle>
+<div class="mo-workbench-container bb-frame">
+    <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width bb-page" data-view="@ActiveRoute">
+        <MoPageMasthead Title="@L[Current.Title]" Crumb="@T("eyebrow")" Icon="@(ActiveRoute == UIBuildingBlocksGraphPage.PAGE_URL ? MoIcons.Network : MoIcons.Workflow)" Class="bb-masthead">
+            <Meta>
+                <span class="mo-vl-status mo-vl-status--pill mo-vl-role--@Status.Role" role="status">
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@Status.Label
+                </span>
+                @if (Session.Snapshot?.Service is { } service)
+                {
+                    <MoCopyButton Value="@service.AppId" Label="@T("copyHost")">
+                        <MoIcon Icon="@MoIcons.Server" Size="13px" />
+                        <code>@(service.AppVersion is { Length: > 0 } version ? $"{service.AppId} · v{version}" : service.AppId)</code>
+                    </MoCopyButton>
+                    @if (service.DeploymentScope is { Length: > 0 } scope)
+                    {
+                        <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@scope</span>
+                    }
+                }
+            </Meta>
+            <Actions>
+                <div class="mh-stamp">
+                    <span>@T("captured")</span>
+                    @if (Session.Snapshot is { } snapshot)
+                    {
+                        <time datetime="@snapshot.CapturedAt.ToString("O")" title="@Time.Format(snapshot.CapturedAt)"><b>@Time.FormatTime(snapshot.CapturedAt)</b></time>
+                    }
+                    else
+                    {
+                        <b>@T("notCaptured")</b>
+                    }
+                </div>
+                <button type="button" class="btn btn-primary" disabled="@Session.Busy" @onclick="RefreshAsync">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@T("refresh")
+                </button>
+            </Actions>
+        </MoPageMasthead>
+
+        <MoWorkbenchNavigation Compact Label="@T("navLabel")" Class="bb-wbn">
+            @foreach (var entry in Routes)
             {
-                <NavLink href="@entry.Route" Match="NavLinkMatch.All" ActiveClass="is-active"
-                         class="building-blocks-workspace__link"
-                         aria-current="@(string.Equals(ActiveRoute, entry.Route, StringComparison.OrdinalIgnoreCase) ? "page" : null)">
-                    <MoIcon Icon="@entry.Icon" Size="1.25rem" />
-                    <span>@L[entry.LabelKey]</span>
-                </NavLink>
+                var mark = RailMark(entry.Path);
+                <a class="bb-wbn-link" href="@(_view?.Link(entry.Path) ?? entry.Path)" aria-current="@(entry.Path == ActiveRoute ? "page" : null)">
+                    <MoIcon Icon="@entry.Icon" Size="15px" /><span>@T(entry.Nav)</span>
+                    @if (mark is { } count)
+                    {
+                        <span class="bb-wbn-count role-@count.Role">@count.Label</span>
+                    }
+                </a>
             }
-        </nav>
-    </div>
-    <div class="building-blocks-workspace__content">
-        @ChildContent
+            @if (_view?.Snapshot.Roles.Count > 0)
+            {
+                <a class="bb-wbn-link bb-wbn-cross" href="/health-checks/roles">
+                    <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /><span>@T("structure:openRoleHealth")</span>
+                    @if (_view.Faulted + _view.Degraded > 0)
+                    {
+                        <span class="bb-wbn-count role-@(_view.Faulted > 0 ? "error" : "warning")">@(_view.Faulted + _view.Degraded)</span>
+                    }
+                    <MoIcon Icon="@MoIcons.ExternalLink" Size="12px" />
+                </a>
+            }
+        </MoWorkbenchNavigation>
+
+        @if (Session.Failed && _view is not null)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@T("staleTitle")">@T("staleBody", Time.Format(_view.Snapshot.CapturedAt))</MoSemanticCallout>
+        }
+        @if (_view is null || _view.Snapshot.TotalBuildingBlocks == 0)
+        {
+            var loading = _view is null && !Session.Failed;
+            var state = _view is not null ? "empty" : loading ? "loading" : "loadFailed";
+            var role = _view is not null ? "neutral" : loading ? "info" : "error";
+            <section class="mo-vl-surface bb-state-panel" role="@(Session.Failed ? "alert" : null)">
+                <MoContentState Loading="@loading">
+                    <span class="mo-vl-tile mo-vl-role--@role">
+                        <MoIcon Icon="@(_view is not null ? MoIcons.Package : loading ? MoIcons.Refresh : MoIcons.Error)" Size="18px" />
+                    </span>
+                    <h2>@T(state + "Title")</h2>
+                    <p>@T(state + "Body")</p>
+                    @if (!loading)
+                    {
+                        <button type="button" class="btn @(Session.Failed ? "btn-primary" : "btn-outline")" @onclick="RefreshAsync">
+                            <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@T("retry")
+                        </button>
+                    }
+                </MoContentState>
+            </section>
+        }
+        else
+        {
+            <CascadingValue Value="@_view">
+                @switch (ActiveRoute)
+                {
+                    case UIBuildingBlocksPage.PAGE_URL:
+                        <BuildingBlocksOverview />
+                        break;
+                    case UIBuildingBlocksCatalogPage.PAGE_URL:
+                        <BuildingBlocksCatalog />
+                        break;
+                    case UIBuildingBlocksGraphPage.PAGE_URL:
+                        <BuildingBlocksGraphWorkbench />
+                        break;
+                }
+                <BuildingBlockDossierSheet />
+            </CascadingValue>
+        }
+        <p class="bb-scope-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" /><span>@T("scopeNote")</span></p>
     </div>
 </div>
 
 @code {
-    /// <summary>Gets or sets the exact route rendered by this workspace instance.</summary>
-    [Parameter, EditorRequired]
-    public string ActiveRoute { get; set; } = string.Empty;
+    /// <summary>Gets or sets the exact Building Blocks route rendered by this instance.</summary>
+    [Parameter, EditorRequired] public string ActiveRoute { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the active page content; other route content is not mounted.</summary>
-    [Parameter, EditorRequired]
-    public RenderFragment? ChildContent { get; set; }
-
-    private static readonly WorkspaceEntry[] Entries =
+    private static readonly (string Path, string Title, string Nav, string Icon)[] Routes =
     [
-        new(UIBuildingBlocksPage.PAGE_URL, "Page:Tabs:StatusOverview", MoIcons.Dashboard),
-        new(UIBuildingBlocksCatalogPage.PAGE_URL, "Page:Tabs:BuildingBlock", MoIcons.Workflow),
-        new(UIBuildingBlocksGraphPage.PAGE_URL, "Page:Tabs:ArchitectureVisualization", MoIcons.Network)
+        (UIBuildingBlocksPage.PAGE_URL, "Pages:BuildingBlocks:Overview:Title", "navOverview", MoIcons.Dashboard),
+        (UIBuildingBlocksCatalogPage.PAGE_URL, "Pages:BuildingBlocks:Catalog:Title", "navCatalog", MoIcons.Workflow),
+        (UIBuildingBlocksGraphPage.PAGE_URL, "Pages:BuildingBlocks:Graph:Title", "navGraph", MoIcons.Network)
     ];
 
-    private sealed record WorkspaceEntry(string Route, string LabelKey, string Icon);
+    private BuildingBlocksView? _view;
+    private bool _disposed;
+    private (string Path, string Title, string Nav, string Icon) Current => Routes.First(entry => entry.Path == ActiveRoute);
+
+    private string T(string key, params object[] args) => L.Workbench(key, args);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += LocationChanged;
+        ReadView();
+        await Session.LoadAsync();
+        if (!_disposed)
+            ReadView();
+    }
+
+    private async Task RefreshAsync()
+    {
+        await Session.LoadAsync(refresh: true);
+        if (!_disposed)
+            ReadView();
+    }
+
+    private void ReadView()
+    {
+        if (Session.Snapshot is { } snapshot)
+            _view = new(Navigation, ActiveRoute, snapshot);
+    }
+
+    private void LocationChanged(object? sender, LocationChangedEventArgs args)
+    {
+        if (args.Location.Split('?', '#')[0].TrimEnd('/') != Navigation.ToAbsoluteUri(ActiveRoute).AbsoluteUri)
+            return;
+
+        _ = InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            ReadView();
+            StateHasChanged();
+        });
+    }
+
+    private (string Role, string Label) Status => (Session.Failed, _view) switch
+    {
+        (true, null) => ("error", T("status:failed")),
+        (true, _) => ("warning", T("status:stale")),
+        (_, null) => ("info", T("status:loading")),
+        (_, { Snapshot.TotalBuildingBlocks: 0 }) => ("neutral", T("status:empty")),
+        (_, { Snapshot.Alerts.ErrorCount: > 0 } or { Faulted: > 0 }) => ("error", T("status:attention", Attention)),
+        (_, { Degraded: > 0 }) when Attention == 0 => ("warning", T("structure:runtimeLabels:Degraded")),
+        _ when Attention > 0 => ("warning", T("status:attention", Attention)),
+        _ => ("success", T("status:calm"))
+    };
+
+    private int Attention => _view?.Snapshot.CoverageGaps.Count ?? 0;
+
+    private (string Role, string Label)? RailMark(string route)
+    {
+        if (_view is not { } view)
+            return null;
+        var snapshot = view.Snapshot;
+        return route switch
+        {
+            UIBuildingBlocksPage.PAGE_URL when Attention > 0 => (snapshot.Alerts.ErrorCount > 0 ? "error" : "warning",
+                $"{Attention}/{snapshot.TotalBuildingBlocks}"),
+            UIBuildingBlocksPage.PAGE_URL => ("success", snapshot.TotalBuildingBlocks.ToString()),
+            UIBuildingBlocksCatalogPage.PAGE_URL => ("neutral", snapshot.TotalBuildingBlocks.ToString()),
+            _ => ("info", snapshot.Dependencies.EdgeCount.ToString())
+        };
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Navigation.LocationChanged -= LocationChanged;
+    }
 }

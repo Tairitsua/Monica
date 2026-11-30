@@ -1,0 +1,49 @@
+<section class="mo-vl-surface bb-sig">
+    <div class="bb-decision">
+        <div class="bb-decision-main">
+            <p class="display-label">@T("cat:displayLabel")</p>
+            <div class="display"><span>@View.Blocks.Count</span><small>@T("cat:displayUnit", View.Kinds.Count)</small></div>
+        </div>
+        <div class="bb-decision-finding">
+            <p class="lede">
+                @{
+                    var leading = Layers.MaxBy(layer => View.LayerKinds(layer).Sum(item => item.Count))!;
+                }
+                <MoRichFinding Template="@T("cat:findingLayer")" Values="@LayerFinding(leading)" />
+                @if (View.HasRuntime)
+                {
+                    <MoRichFinding Template="@T("cat:findingRuntime")" Values="@RuntimeFinding()" />
+                }
+                @if (View.Hub is { } hub)
+                {
+                    <MoRichFinding Template="@T("cat:findingHub")" Values="@HubFinding(hub)" />
+                }
+            </p>
+        </div>
+    </div>
+    <div class="bb-layer-strip"><BuildingBlockKindTray LayerCards="true" /></div>
+</section>
+<BuildingBlockInventory />
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    private string T(string key, params object[] args) => L.Workbench(key, args);
+
+    private RenderFragment[] LayerFinding(string layer) =>
+    [
+        @<button type="button" class="bb-inline-link" @onclick="() => View.ChooseLayer(layer)">@T("layers:" + layer)</button>,
+        @<MoValueMark Role="@(Enum.Parse<MoVisualRole>(LayerRole(layer), true))">@View.LayerKinds(layer).Sum(kind => kind.Count)</MoValueMark>
+    ];
+
+    private RenderFragment[] RuntimeFinding() =>
+    [
+        @<MoValueMark Role="MoVisualRole.Success">@View.Working</MoValueMark>,
+        @<MoValueMark Role="MoVisualRole.Neutral">@View.Remote</MoValueMark>
+    ];
+
+    private RenderFragment[] HubFinding(BuildingBlockSummary hub) =>
+    [
+        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(hub.Key)">@hub.Title</button>,
+        @<text>@hub.Dependencies.Count</text>, @<text>@hub.DependedByCount</text>
+    ];
+}

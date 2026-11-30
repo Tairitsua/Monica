@@ -1,0 +1,13 @@
+<span class="bb-pips" aria-label="@L["Workbench:coveredContext", Coverage.Count(kind => Covered(Block, kind))]">
+    @foreach (var kind in Coverage)
+    {
+        <span class="bb-pip role-@CoverageRole(kind) @(Covered(Block, kind) ? "is-covered" : "is-missing")"
+              title="@L[$"Workbench:coverage:{kind}"]">
+            @L[$"Workbench:coverageShort:{kind}"]
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public BuildingBlockSummary Block { get; set; } = null!;
+}

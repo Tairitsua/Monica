@@ -1,0 +1,76 @@
+<div class="bb-finder" @onfocusout="() => _open = false">
+    <label class="bb-search-box">
+        <MoIcon Icon="@MoIcons.Search" Size="14px" />
+        <input value="@_search" @oninput="Search" @onfocus="() => _open = true" @onkeydown="KeyDown" type="search"
+               role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-label="@T("finderLabel")"
+               placeholder="@T("finderPlaceholder")" aria-expanded="@(Showing ? "true" : "false")"
+               aria-controls="@_listId" aria-activedescendant="@(Showing && _hits.Length > 0 ? OptionId(_active) : null)" />
+        @if (_search.Length > 0)
+        {
+            <button type="button" class="mo-vl-search-clear" aria-label="@L["Workbench:clear"]" @onmousedown:preventDefault @onclick="Clear">
+                <MoIcon Icon="@MoIcons.Close" Size="13px" />
+            </button>
+        }
+    </label>
+    <div id="@_listId" class="bb-finder-pop" role="listbox" aria-label="@T("finderLabel")" hidden="@(!Showing)">
+        @if (_hits.Length == 0)
+        {
+            <div class="bb-finder-empty" role="status">@T("finderEmpty")</div>
+        }
+        @for (var index = 0; index < _hits.Length; index++)
+        {
+            var block = _hits[index];
+            <button type="button" id="@OptionId(index)" class="bb-finder-row @(_active == index ? "is-active" : null)" role="option"
+                    aria-selected="@(_active == index ? "true" : "false")" tabindex="-1" @onmousedown:preventDefault @onclick="() => ChooseAsync(block)">
+                <span><strong>@block.Title</strong><code class="bb-clr-key">@block.Key</code></span>
+                <small>@T("finderMeta", L.GetBuildingBlockKindText(block.Kind), block.Dependencies.Count, block.DependedByCount)</small>
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [Parameter, EditorRequired] public EventCallback<string> Trace { get; set; }
+    private readonly string _listId = "bb-finder-" + Guid.NewGuid().ToString("N");
+    private BuildingBlockSummary[] _hits = [];
+    private string _search = "";
+    private int _active;
+    private bool _open;
+    private bool Showing => _open && !string.IsNullOrWhiteSpace(_search);
+    private string T(string key, params object[] args) => L.Workbench("graph:" + key, args);
+    private string OptionId(int index) => $"{_listId}-{index}";
+
+    private void Search(ChangeEventArgs args)
+    {
+        _search = args.Value?.ToString() ?? "";
+        _active = 0;
+        _open = true;
+        _hits = string.IsNullOrWhiteSpace(_search) ? [] : View.Blocks.Where(block => BuildingBlocksView.ContainsText(block, _search))
+            .OrderByDescending(block => block.Title.StartsWith(_search, StringComparison.CurrentCultureIgnoreCase))
+            .ThenByDescending(Degree).Take(9).ToArray();
+    }
+
+    private async Task KeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key is "Escape" or "Tab") { _open = false; return; }
+        if (_hits.Length == 0) return;
+        if (args.Key == "ArrowDown") { _open = true; _active = Math.Min(_hits.Length - 1, _active + 1); }
+        if (args.Key == "ArrowUp") { _open = true; _active = Math.Max(0, _active - 1); }
+        if (args.Key == "Enter" && Showing) await ChooseAsync(_hits[_active]);
+    }
+
+    private async Task ChooseAsync(BuildingBlockSummary block)
+    {
+        Clear();
+        await Trace.InvokeAsync(block.Key);
+    }
+
+    private void Clear()
+    {
+        _search = "";
+        _open = false;
+        _hits = [];
+        _active = 0;
+    }
+}

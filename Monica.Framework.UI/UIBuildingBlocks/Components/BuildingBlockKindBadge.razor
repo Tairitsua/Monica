@@ -1,0 +1,12 @@
+@{
+    var style = Kind(Value);
+}
+<span class="bb-kind-badge role-@LayerRole(style.Layer) @(Compact ? "is-compact" : null)">
+    <MoIcon Icon="@style.Icon" Size="@(Compact ? "12px" : "14px")" />
+    <span>@L.GetBuildingBlockKindText(Value)</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public BuildingBlockKind Value { get; set; }
+    [Parameter] public bool Compact { get; set; }
+}

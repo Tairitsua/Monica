@@ -1,0 +1,491 @@
+<CascadingValue Value="@Graph">
+    <div class="bb-graph-workbench">
+        @if (View.Query["focus"] is { Length: > 0 } requested && Graph.Focus is null)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@T("unknownFocusTitle")">@T("unknownFocus", requested)</MoSemanticCallout>
+        }
+        @if (View.Query["connected"] is { Length: > 0 } connected && View.ByKey.ContainsKey(connected))
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Info" Title="@T("connectedScopeTitle")">
+                @T("connectedScopeHint") <button type="button" class="bb-inline-link" @onclick="ClearConnected">@T("clearConnected")</button>
+            </MoSemanticCallout>
+        }
+        <section class="mo-vl-surface bb-sig bb-graph-sig">
+            <div class="bb-decision">
+                <div class="bb-decision-main">
+                    <p class="display-label">@(Graph.Mode == "trace" ? T("traceDepthLabel", Graph.Depth == "all" ? T("depthAll") : Graph.Depth, T("dirs:" + Graph.Direction)) : T("displayLabel"))</p>
+                    <div class="display"><span>@(Graph.Mode == "trace" ? Graph.Hops.Count(hop => hop.SignedHop != 0) : Graph.Nodes.Count)</span>
+                        <small>@(Graph.Mode == "trace" ? T("edgesUnit", Graph.Edges.Count) : T("displayUnit", View.Blocks.Count))</small></div>
+                    <div class="bb-reason-chips">
+                        @if (Graph.Mode == "trace")
+                        {
+                            <span class="mo-vl-capsule mo-vl-role--success">@T("upChip", Graph.Hops.Count(hop => hop.SignedHop < 0))</span>
+                            <span class="mo-vl-capsule mo-vl-role--info">@T("downChip", Graph.Hops.Count(hop => hop.SignedHop > 0))</span>
+                            <span class="mo-vl-capsule mo-vl-role--primary">@T("entryChip", Graph.Hops.Count(hop => hop.SignedHop < 0 && Kind(hop.Block.Kind).Entry))</span>
+                            <button type="button" class="btn btn-ghost btn-sm" @onclick="BackToAtlas"><MoIcon Icon="@MoIcons.ArrowLeft" Size="14px" />@T("backToAtlas")</button>
+                        }
+                        else
+                        {
+                            <span class="mo-vl-capsule mo-vl-role--info">@T("edgesUnit", Graph.Edges.Count)</span>
+                            <span class="mo-vl-capsule mo-vl-role--neutral">@T("isolatedUnit", Graph.Isolated)</span>
+                            @if (View.Snapshot.Roles.Count > 0)
+                            {
+                                <a class="mo-vl-capsule mo-vl-role--error" href="/health-checks/roles">@L["Workbench:structure:runtimeShort:Faulted"] @View.Faulted</a>
+                                <a class="mo-vl-capsule mo-vl-role--warning" href="/health-checks/roles">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
+                            }
+                        }
+                    </div>
+                </div>
+                <div class="bb-decision-finding"><p class="lede">
+                    @if (Graph.Mode == "trace" && Graph.Focus is { } subject)
+                    {
+                        <MoRichFinding Template="@T("traceFinding")" Values="@TraceFinding(subject)" />
+                        @if (Graph.Hops.FirstOrDefault(hop => hop.SignedHop < 0 && Kind(hop.Block.Kind).Entry)?.Block is { } entry)
+                        {
+                            <MoRichFinding Template="@T("traceKeyEntry")" Values="@TraceEntryFinding(entry)" />
+                        }
+                        @if (Graph.Clipped > 0)
+                        { <button type="button" class="bb-inline-link" @onclick='() => View.Change(("depth", "all"))'>@T("expandHops")</button> }
+                    }
+                    else
+                    {
+                        <MoRichFinding Template="@T("scopeFinding")" Values="@ScopeFinding()" />
+                        @if (Graph.Nodes.Where(block => Degree(block) > 0).OrderByDescending(Degree).ThenByDescending(block => block.DependedByCount).FirstOrDefault() is { } hub)
+                        {
+                            <MoRichFinding Template="@T("scopeHub")" Values="@ScopeHub(hub)" />
+                        }
+                        @if (View.Faulted + View.Degraded > 0)
+                        {
+                            <MoRichFinding Template="@T("scopePosture")" Values="@ScopePosture()" />
+                        }
+                    }
+                </p></div>
+            </div>
+        </section>
+
+        <div class="bb-graph-layout @(Expanded ? "is-expanded" : null)">
+            <section class="mo-vl-surface bb-canvas-card">
+                @if (!Full)
+                {
+                    <div class="bb-graph-bar">
+                        <BuildingBlockTraceFinder Trace="Trace" />
+                        @ModeButtons(false)
+                        <div class="bb-graph-bar-actions">
+                            <button type="button" class="btn btn-primary btn-sm" @onclick="ToggleFullscreen"><MoIcon Icon="@MoIcons.Maximize" Size="14px" />@T("fullscreenEnter")</button>
+                            <button type="button" class="btn btn-outline btn-sm" aria-expanded="@Bool(View.Query.IsOn("filters"))" @onclick='() => View.Toggle("filters")'>
+                                <MoIcon Icon="@MoIcons.Filter" Size="14px" />@(ActiveFilterCount == 0 ? T("filterBtn") : T("filtersActive", ActiveFilterCount))
+                            </button>
+                            <button type="button" class="btn btn-ghost btn-sm" aria-pressed="@Bool(Expanded)" @onclick='() => View.Toggle("expand")'>
+                                <MoIcon Icon="@MoIcons.ExpandSidebar" Size="14px" />@T(Expanded ? "collapseCanvas" : "expandCanvas")
+                            </button>
+                        </div>
+                    </div>
+                    <div class="bb-graph-subbar">
+                        <div class="bb-subbar-left">
+                            @ViewControls(false)
+                            @if (Graph.Mode != "chord") { <BuildingBlockDisplayToggles Compact="true" IncludeTags='@(Graph.Mode != "force")' /> }
+                        </div>
+                        <div class="bb-subbar-right">
+                            @ScopeToggles()
+                            @if (Graph.Mode == "force")
+                            {
+                                <button type="button" class="btn btn-outline btn-sm" aria-expanded="@Bool(View.Query.IsOn("tune"))" @onclick='() => View.Toggle("tune")'>
+                                    <MoIcon Icon="@MoIcons.Sliders" Size="13px" />@T("layoutBtn")
+                                </button>
+                            }
+                            @Camera()
+                        </div>
+                    </div>
+                    @if (View.Query.IsOn("filters"))
+                    { <div class="bb-filter-drawer">@FilterFields()<BuildingBlockKindTray /></div> }
+                    @if (Graph.Mode == "force" && View.Query.IsOn("tune"))
+                    { <div class="bb-force-panel">@ForceSliders()</div> }
+                }
+
+                <div class="bb-stage-shell @(Full ? "is-fullscreen" : null)">
+                    <BuildingBlockGraphCanvas @ref="_canvas" Distance="@_distance" Strength="@_strength"
+                                              DockOffset="@(Full && !DockCollapsed ? 354 : 0)" OnCommand="GraphCommand" OnHover="hover => _hoveredFlow = hover" />
+                    @if (Full)
+                    {
+                        <aside class="bb-fs-dock @(DockCollapsed ? "is-collapsed" : null)" aria-label="@T("dockTitle")">
+                            <header class="bb-fs-dock-head">
+                                <button type="button" class="bb-fs-dock-toggle" aria-expanded="@Bool(!DockCollapsed)" @onclick='() => View.Toggle("dock")'>
+                                    <MoIcon Icon="@MoIcons.Settings" Size="14px" />@T("dockTitle")<MoIcon Icon="@(DockCollapsed ? MoIcons.ChevronDown : MoIcons.ChevronUp)" Size="12px" />
+                                </button>
+                                <button type="button" class="icon-btn" title="@T("fit")" aria-label="@T("fit")" @onclick='() => CameraAction("fit")'><MoIcon Icon="@MoIcons.Focus" Size="15px" /></button>
+                                <button type="button" class="btn btn-outline btn-sm" @onclick="ToggleFullscreen"><MoIcon Icon="@MoIcons.Minimize" Size="14px" />@T("fullscreenExit")</button>
+                            </header>
+                            @if (!DockCollapsed)
+                            {
+                                <div class="bb-fs-dock-body">
+                                    <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockSearchSection")</h3><BuildingBlockTraceFinder Trace="Trace" /></section>
+                                    <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockViewSection")</h3>@ModeButtons(true)@ViewControls(true)</section>
+                                    @if (Graph.Mode != "chord")
+                                    { <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockDisplaySection")</h3><BuildingBlockDisplayToggles Compact="true" IncludeTags='@(Graph.Mode != "force")' /></section> }
+                                    <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockFilterSection")</h3><BuildingBlockFacetFilters IncludeTier="false" />
+                                        <div class="bb-inline-chips">@ScopeToggles()</div>
+                                    </section>
+                                    <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("dockKindSection")</h3><BuildingBlockKindTray ShowLayerQuickPicks="false" /></section>
+                                    @if (Graph.Mode == "force")
+                                    { <section class="bb-fs-section"><h3 class="bb-fs-sec-title">@T("layoutBtn")</h3>@ForceSliders()</section> }
+                                    <div class="bb-fs-dock-foot">
+                                        <button type="button" class="btn btn-outline btn-sm" disabled="@(!Graph.HasCanvasContent)" @onclick='() => CameraAction("export")'><MoIcon Icon="@MoIcons.Download" Size="14px" />@T("exportSvg")</button>
+                                        @if (Graph.Picked is not null)
+                                        {
+                                            <button type="button" class="btn btn-outline btn-sm" aria-pressed="@Bool(View.Query.IsOn("mini"))" @onclick='() => View.Toggle("mini")'>
+                                                <MoIcon Icon="@MoIcons.Eye" Size="14px" />@T("toggleMiniInspector")
+                                            </button>
+                                        }
+                                        @if (HasFilters)
+                                        { <button type="button" class="btn btn-ghost btn-sm" @onclick="View.Reset">@L["Workbench:reset"]</button> }
+                                    </div>
+                                </div>
+                            }
+                        </aside>
+                        @if (View.Query.IsOn("mini") && Graph.Picked is { } inspected)
+                        { @MiniInspector(inspected) }
+                        <div class="bb-fs-hud"><span class="mo-vl-mono"><strong>@Graph.Nodes.Count</strong> / @View.Blocks.Count · @T("edgesUnit", Graph.Edges.Count)</span><span class="bb-fs-hud-sep" aria-hidden="true"></span>@Camera()</div>
+                    }
+                </div>
+                @if (!Full)
+                {
+                    @if (Graph.Mode == "trace" && Graph.Focus is { } traceSubject)
+                    {
+                        var broken = Graph.Hops.Select(hop => hop.Block).Where(block => block.Alerts
+                            .Any(alert => alert.Source?.EndsWith("TypeAssociation", StringComparison.Ordinal) == true)).ToArray();
+                        @if (traceSubject.Kind == BuildingBlockKind.ApplicationRequestHandler || broken.Length > 0)
+                        {
+                            <div class="bb-trace-notes">
+                                @if (traceSubject.Kind == BuildingBlockKind.ApplicationRequestHandler)
+                                { <p><MoIcon Icon="@MoIcons.Info" Size="13px" />@T("mediatorNote")</p> }
+                                @if (broken.Length > 0)
+                                { <p class="is-warn"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@T(broken.Length == 1 ? "brokenAssocSingle" : "brokenAssocNote", string.Join(", ", broken.Select(block => block.Title)))</p> }
+                            </div>
+                        }
+                    }
+                    <div class="bb-canvas-foot">
+                        <div class="mo-vl-legend">
+                            @if (Graph.Mode == "trace")
+                            {
+                                <span><i class="mo-vl-swatch mo-vl-role--success"></i>@T("legendIn")</span>
+                                <span><i class="mo-vl-swatch mo-vl-role--primary"></i>@T(View.Query.Shows("health") ? "legendRemoteRor" : "focusBadge")</span>
+                                <span><i class="mo-vl-swatch mo-vl-role--info"></i>@T("legendOut")</span>
+                                @if (View.Query.Shows("health"))
+                                {
+                                    <span><i class="mo-vl-swatch mo-vl-role--third"></i>@T("legendRemoteArt")</span>
+                                    <span><i class="mo-vl-swatch mo-vl-role--neutral"></i>@T("legendCross")</span>
+                                }
+                            }
+                            else
+                            {
+                                <span><i class="mo-vl-swatch mo-vl-role--primary"></i>@(View.Query.Shows("health") ? T("legendRemoteRor") : L["Workbench:layers:app"].Value)</span>
+                                <span><i class="mo-vl-swatch mo-vl-role--info"></i>@L["Workbench:layers:messaging"]</span>
+                                <span><i class="mo-vl-swatch mo-vl-role--third"></i>@(View.Query.Shows("health") ? T("legendRemoteArt") : L["Workbench:layers:domain"].Value)</span>
+                                @if (View.Query.Shows("health"))
+                                {
+                                    <span><i class="mo-vl-swatch mo-vl-role--error"></i>@L["Workbench:structure:runtimeShort:Faulted"]</span>
+                                    <span><i class="mo-vl-swatch mo-vl-role--warning"></i>@L["Workbench:structure:runtimeShort:Degraded"]</span>
+                                    <span><i class="mo-vl-swatch mo-vl-role--neutral"></i>@T("legendRemoteNode")</span>
+                                }
+                            }
+                        </div>
+                        <p>@T("canvasHint" + char.ToUpperInvariant(Graph.Mode[0]) + Graph.Mode[1..])</p>
+                    </div>
+                }
+            </section>
+            @if (!Expanded)
+            { <BuildingBlockGraphEvidence Trace="Trace" Select="Select" Center="Center" HoveredFlow="@_hoveredFlow" /> }
+        </div>
+        @if (Graph.Nodes.Count > 0)
+        { <BuildingBlockGraphLedger Trace="Trace" Select="Select" /> }
+
+        @if (_menu is { } menu && View.ByKey.GetValueOrDefault(menu.Key) is { } block)
+        {
+            <div class="bb-context-menu" style="@menu.Style" role="group" aria-label="@block.Title">
+                <div class="bb-context-head"><strong>@block.Title</strong><code class="bb-clr-key">@block.Key</code></div>
+                <button @ref="_menuFirst" class="bb-context-item" type="button" @onclick="() => Trace(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="14px" />@T("ctxTrace")</button>
+                <button class="bb-context-item" type="button" @onclick="() => InspectMenu(block.Key)"><MoIcon Icon="@MoIcons.ExpandSidebar" Size="14px" />@T("ctxDetails")</button>
+                <button class="bb-context-item" type="button" @onclick="() => Center(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" />@T("ctxFocus")</button>
+                <button class="bb-context-item" type="button" @onclick="() => ConnectMenu(block.Key)"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("ctxConnected")</button>
+                <button class="bb-context-item" type="button" @onclick="() => KindMenu(block.Kind)"><MoIcon Icon="@MoIcons.Filter" Size="14px" />@T("ctxFilterKind")</button>
+                @if (block.Structure?.DomainId is { } domain)
+                { <button class="bb-context-item" type="button" @onclick="() => DomainMenu(domain)"><MoIcon Icon="@MoIcons.Building" Size="14px" />@T("ctxFilterDomain")</button> }
+                <MoCopyButton Value="@block.Key" Label="@T("ctxCopy")">@T("ctxCopy")</MoCopyButton>
+            </div>
+        }
+    </div>
+</CascadingValue>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    private BuildingBlocksTopology Graph { get; set; } = null!;
+    private ElementReference _menuFirst;
+    private BuildingBlockGraphCanvas? _canvas;
+    private MenuPosition? _menu;
+    private (string? Source, string? Target, int Count) _hoveredFlow;
+    private bool _focusMenu;
+    private int _distance = 145;
+    private int _strength = -380;
+    private bool Full => View.Query.IsOn("fs");
+    private bool Expanded => View.Query.IsOn("expand");
+    private bool DockCollapsed => View.Query.IsOn("dock");
+    private bool HasFilters => ActiveFilterCount > 0;
+    private int ActiveFilterCount => View.Query.ActiveGraphFilterCount;
+    private static string Bool(bool value) => value ? "true" : "false";
+    private string T(string key, params object[] args) => L.Workbench("graph:" + key, args);
+
+    protected override void OnParametersSet()
+    {
+        Graph = new(View);
+        _hoveredFlow = default;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusMenu) return;
+        _focusMenu = false;
+        try { await _menuFirst.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void Trace(string key)
+    {
+        _menu = null;
+        View.Change(("mode", "trace"), ("focus", key), ("connected", null), ("pick", key), ("chord", null));
+    }
+
+    private void Select(string key) => View.Replace(("pick", key));
+
+    private async Task Center(string key)
+    {
+        _menu = null;
+        await CameraAction("focus", key);
+    }
+
+    private void SetMode(string mode)
+    {
+        if (mode == "trace")
+        {
+            if ((Graph.Picked ?? Graph.Focus ?? View.Hub ?? View.Blocks.FirstOrDefault()) is { } subject)
+                Trace(subject.Key);
+            return;
+        }
+
+        var group = BuildingBlocksTopology.GroupsForMode(mode).Contains(Graph.Group) ? Graph.Group : null;
+        View.Change(("mode", mode), ("group", group), ("chord", null));
+    }
+    private void ClearConnected() => View.Change(("connected", null));
+    private void BackToAtlas() => View.Change(("mode", "force"), ("focus", null), ("pick", null), ("connected", null));
+    private void ToggleFullscreen() => View.Change(("fs", Full ? null : "1"));
+    private Task CameraAction(string action, string? key = null) => _canvas?.ActAsync(action, key) ?? Task.CompletedTask;
+    private async Task CloseMini()
+    {
+        View.Change(("mini", null));
+        await CameraAction("canvas");
+    }
+
+    private void InspectMenu(string key) { _menu = null; View.Inspect(key); }
+    private void ConnectMenu(string key) { _menu = null; View.Change(("connected", key), ("mode", "force"), ("pick", key)); }
+    private void KindMenu(BuildingBlockKind kind) { _menu = null; View.SelectKinds(kind.ToString()); }
+    private void DomainMenu(string domain) { _menu = null; View.SetFilter("domain", domain); }
+
+    private async Task GraphCommand((string Command, string? Key, double X, double Y) action)
+    {
+        switch (action)
+        {
+            case ("pick", { } key, _, _): Select(key); break;
+            case ("trace", { } key, _, _): Trace(key); break;
+            case ("chord", { } key, _, _): View.Replace(("chord", key)); break;
+            case ("menu", { } key, _, _):
+                _menu = new(key, action.X, action.Y);
+                _focusMenu = true;
+                break;
+            case ("dismissMenu", _, _, _):
+                _menu = null;
+                break;
+            case ("escape", _, _, _) when _menu is not null:
+                _menu = null;
+                await CameraAction("canvas");
+                break;
+            case ("escape", _, _, _) when Full && View.Query.IsOn("mini"):
+                await CloseMini();
+                break;
+            case ("escape", _, _, _) when Full:
+            case ("fullscreen", _, _, _):
+                ToggleFullscreen();
+                break;
+            case ("escape", _, _, _) when Graph.Mode == "chord":
+                View.Replace(("chord", null));
+                break;
+            case ("escape", _, _, _) when Graph.Mode != "trace":
+                View.Replace(("pick", null));
+                break;
+        }
+    }
+
+    private RenderFragment ModeButtons(bool floating) => @<div class="@(floating ? "bb-fs-mode-grid" : "bb-mode-switch")" role="group" aria-label="@T("modeLabel")">
+        @foreach (var mode in BuildingBlocksTopology.Modes)
+        {
+            <button type="button" class="@(floating ? "bb-fs-mode-btn" : "bb-mode-btn") @(Graph.Mode == mode ? "is-active" : null)"
+                    aria-pressed="@Bool(Graph.Mode == mode)" @onclick="() => SetMode(mode)">
+                <MoIcon Icon="@ModeIcon(mode)" Size="14px" />@T("modes:" + mode)
+            </button>
+        }
+    </div>;
+
+    private RenderFragment MiniInspector(BuildingBlockSummary block) => @<aside class="bb-fs-inspector" aria-label="@T("selectedTitle")">
+        <header class="bb-fs-insp-head">
+            <div><strong>@block.Title</strong><code class="bb-clr-key">@block.Key</code></div>
+            <button type="button" class="icon-btn" aria-label="@L["Workbench:close"]" @onclick="CloseMini"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
+        </header>
+        <div class="bb-inline-chips">
+            <BuildingBlockKindBadge Value="@block.Kind" Compact="true" />
+            <BuildingBlockPosture Block="@block" />
+        </div>
+        @if (block.Description is { } description) { <p class="bb-fs-insp-desc">@description</p> }
+        <div class="bb-fs-insp-meta">
+            <span>@L["Workbench:sheet:kOwner"] <strong class="mo-vl-mono">@(block.Owner ?? L["Workbench:none"].Value)</strong></span>
+            <span class="mo-vl-mono">@(block.Dependencies.Count)↗ / @(block.DependedByCount)↙</span>
+        </div>
+        @if (block.Tags.Count > 0)
+        {
+            <div class="bb-inline-chips">
+                @foreach (var tag in block.Tags)
+                { <button type="button" class="bb-mini-tag" @onclick='() => View.SetFilter("tag", tag)'>#@tag</button> }
+            </div>
+        }
+        <div class="bb-fs-insp-actions">
+            <button type="button" class="btn btn-primary btn-sm" @onclick="() => Trace(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="13px" />@T("actTrace")</button>
+            <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)"><MoIcon Icon="@MoIcons.ExternalLink" Size="13px" />@T("actInspect")</button>
+            <button type="button" class="icon-btn" title="@T("actFocus")" aria-label="@T("actFocus")"
+                    disabled="@(!Graph.Nodes.Any(node => node.Key == block.Key))" @onclick="() => Center(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" /></button>
+        </div>
+    </aside>;
+
+    private RenderFragment ViewControls(bool floating) => @<text>
+        @if (Graph.Mode == "trace")
+        {
+            @Segment("depthLabel", "depth", BuildingBlocksTopology.Depths, Graph.Depth, value => value == "all" ? T("depthAll") : value)
+            @Segment("dirLabel", "dir", BuildingBlocksTopology.Directions, Graph.Direction, value => T("dirs:" + value))
+        }
+        @if (Graph.Mode == "structure")
+        {
+            @if (floating)
+            {
+                <div class="bb-subbar-group"><span>@T("structureLayoutLabel")</span>
+                    <BuildingBlockPick Compact="true" Label="@T("structureLayoutLabel")" Value="@Graph.Structure" Options="@StructureChoices" OnChange='value => View.Change(("slayout", value))' />
+                </div>
+            }
+            else
+            { @Segment("structureLayoutLabel", "slayout", StructureOptions, Graph.Structure, value => T("structureLayouts:" + value)) }
+        }
+        @if (Graph.GroupOptions.Length > 0)
+        {
+            @if (floating)
+            {
+                <div class="bb-subbar-group">
+                    <span>@T("groupByLabel")</span>
+                    <BuildingBlockPick Compact="true" Label="@T("groupByLabel")" Value="@Graph.Group" Options="@GroupChoices" OnChange="SetGroup" />
+                </div>
+            }
+            else
+            { @Segment("groupByLabel", "group", Graph.GroupOptions, Graph.Group, value => T("groupOptions:" + value)) }
+        }
+    </text>;
+
+    private RenderFragment Segment(string label, string name, IReadOnlyList<string> values, string selected, Func<string, string> text) => @<div class="bb-inline-seg" role="group" aria-label="@T(label)">
+        <span class="bb-seg-caption">@T(label)</span>
+        @foreach (var value in values)
+        {
+            <button type="button" class="bb-mini-seg @(value == selected ? "is-active" : null)" aria-pressed="@Bool(value == selected)"
+                    @onclick='() => { if (name == "group") SetGroup(value); else View.Change((name, value)); }'>@text(value)</button>
+        }
+    </div>;
+
+    private void SetGroup(string group) => View.Change(("group", group), ("chord", null));
+
+    private RenderFragment ScopeToggles() => @<text>
+        @if (Graph.Mode is "layered" or "structure" or "groups")
+        { <button type="button" class="fchip role-info" aria-pressed="@Bool(View.Query.IsOn("cross"))" @onclick='() => View.Toggle("cross")'>@T("crossOnlyLabel")</button> }
+        @if (Graph.Mode != "trace")
+        { <button type="button" class="fchip role-neutral" aria-pressed="@Bool(View.Query.IsOn("hideIso"))" @onclick='() => View.Toggle("hideIso")'>@T("hideIsolated")</button> }
+    </text>;
+
+    private RenderFragment Camera() => @<div class="bb-camera" role="group" aria-label="@T("canvasLabel")">
+        <button type="button" class="icon-btn" aria-label="@T("zoomOut")" title="@T("zoomOut")" @onclick='() => CameraAction("out")'><MoIcon Icon="@MoIcons.ZoomOut" Size="14px" /></button>
+        <span class="mo-vl-mono" data-bb-zoom>100%</span>
+        <button type="button" class="icon-btn" aria-label="@T("zoomIn")" title="@T("zoomIn")" @onclick='() => CameraAction("in")'><MoIcon Icon="@MoIcons.ZoomIn" Size="14px" /></button>
+        <button type="button" class="icon-btn" aria-label="@T("fit")" title="@T("fit")" @onclick='() => CameraAction("fit")'><MoIcon Icon="@MoIcons.Focus" Size="14px" /></button>
+    </div>;
+
+    private RenderFragment FilterFields() => @<div class="bb-filter-drawer-row">
+        <label class="bb-search-box bb-graph-q mo-vl-search-clearable">
+            <MoIcon Icon="@MoIcons.Search" Size="14px" />
+            <input type="search" value="@View.Query["q"]" @oninput="e => View.Search(e.Value?.ToString())"
+                   aria-label="@L["Workbench:cat:searchPlaceholder"]" placeholder="@L["Workbench:cat:searchPlaceholder"]" />
+            @if (View.Query["q"].Length > 0)
+            {
+                <button type="button" class="mo-vl-search-clear" aria-label="@L["Workbench:clear"]" @onclick="() => View.Search(null)">
+                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
+                </button>
+            }
+        </label>
+        <BuildingBlockFacetFilters IncludeTier="false" />
+        @if (HasFilters)
+        { <button type="button" class="btn btn-ghost btn-sm" @onclick="View.Reset">@L["Workbench:reset"]</button> }
+    </div>;
+
+    private RenderFragment ForceSliders() => @<text>
+        <label class="bb-slider-row"><span class="mo-vl-mono">@T("distanceLabel", _distance)</span><input type="range" min="90" max="240" step="5" @bind="_distance" @bind:event="oninput" /></label>
+        <label class="bb-slider-row"><span class="mo-vl-mono">@T("strengthLabel", _strength)</span><input type="range" min="-640" max="-140" step="20" @bind="_strength" @bind:event="oninput" /></label>
+    </text>;
+
+    private (string, string)[] GroupChoices => Graph.GroupOptions.Select(value => (value, T("groupOptions:" + value))).ToArray();
+    private static readonly string[] StructureOptions = ["nested", "flatRole"];
+    private (string, string)[] StructureChoices => StructureOptions.Select(value => (value, T("structureLayouts:" + value))).ToArray();
+
+    private RenderFragment[] TraceFinding(BuildingBlockSummary subject) =>
+    [
+        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(subject.Key)">@subject.Title</button>,
+        @<MoValueMark Role="MoVisualRole.Success">@T("upChip", Graph.Hops.Count(hop => hop.SignedHop < 0))</MoValueMark>,
+        @<MoValueMark Role="MoVisualRole.Info">@T("downChip", Graph.Hops.Count(hop => hop.SignedHop > 0))</MoValueMark>,
+        @<span>@L.GetBuildingBlockKindText(subject.Kind) · <code>@subject.Structure?.AssemblyName</code></span>,
+        @<text>@Graph.Hops.Count(hop => hop.SignedHop == -1)</text>,
+        @<text>@Graph.Hops.Count(hop => hop.SignedHop == 1)</text>
+    ];
+
+    private RenderFragment[] TraceEntryFinding(BuildingBlockSummary entry) =>
+    [
+        @<button type="button" class="bb-inline-link" @onclick="() => Trace(entry.Key)">@entry.Title</button>
+    ];
+
+    private RenderFragment[] ScopeFinding() =>
+    [
+        @<text><strong>@T("modes:" + Graph.Mode)</strong>@(Graph.GroupOptions.Length > 0 && Graph.Group != "none" ? " · " + T("groupOptions:" + Graph.Group) : "")</text>,
+        @<MoValueMark Role="MoVisualRole.Primary">@Graph.Nodes.Count</MoValueMark>,
+        @<MoValueMark Role="MoVisualRole.Info">@Graph.Edges.Count</MoValueMark>
+    ];
+
+    private RenderFragment[] ScopeHub(BuildingBlockSummary hub) =>
+    [
+        @<button type="button" class="bb-inline-link" @onclick="() => Trace(hub.Key)">@hub.Title</button>,
+        @<text>@hub.DependedByCount</text>,
+        @<text>@hub.Dependencies.Count</text>
+    ];
+
+    private RenderFragment[] ScopePosture() =>
+    [
+        @<MoValueMark Role="@(View.Faulted > 0 ? MoVisualRole.Error : MoVisualRole.Warning)">@T("scopeRoleCounts", View.Faulted, View.Degraded)</MoValueMark>
+    ];
+
+    private static string ModeIcon(string mode) => mode switch
+    {
+        "trace" => MoIcons.Route, "layered" => MoIcons.Layers, "structure" => MoIcons.Shapes,
+        "groups" => MoIcons.Hash, "chord" => MoIcons.CircleDot, _ => MoIcons.Network
+    };
+
+    private sealed record MenuPosition(string Key, double X, double Y)
+    {
+        public string Style => FormattableString.Invariant($"left:clamp(8px,{X}px,calc(100vw - min(320px, 92vw)));top:clamp(8px,{Y}px,calc(100vh - 310px))");
+    }
+}

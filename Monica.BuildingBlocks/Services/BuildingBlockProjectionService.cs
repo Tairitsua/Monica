@@ -1,4 +1,9 @@
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Monica.ApplicationModel.Abstractions;
+using Monica.BuildingBlocks.Services.Support;
+using Monica.Core.ApplicationRoles;
+using Monica.Modules;
 using Monica.Core;
 using Monica.BuildingBlocks.Abstractions;
 using Monica.BuildingBlocks.Models;
@@ -10,14 +15,15 @@ internal sealed class BuildingBlockProjectionService(
     IBuildingBlockCatalog catalog,
     IMonicaApplicationOptions applicationOptions,
     IBuildingBlockRequirementLinkResolver requirementLinkResolver,
-    ILogger<BuildingBlockProjectionService> logger)
+    ILogger<BuildingBlockProjectionService> logger,
+    IApplicationModel? applicationModel = null,
+    IRoleHealthStateProvider? roleHealth = null,
+    IOptions<ModuleBuildingBlocksOption>? options = null)
 {
     internal List<BuildingBlockSummary> GetAll()
     {
         var units = catalog.GetAll();
-        var dependedByCounts = BuildDependedByCounts(units);
-        return units
-            .Select(unit => CreateSummary(unit, dependedByCounts))
+        return Capture(units).Summaries.Values
             .OrderBy(unit => unit.Kind)
             .ThenBy(unit => unit.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -26,16 +32,16 @@ internal sealed class BuildingBlockProjectionService(
     internal BuildingBlockDashboardSnapshot GetDashboard()
     {
         var units = catalog.GetAll();
-        var dependedByCounts = BuildDependedByCounts(units);
-        var summaries = units.ToDictionary(
-            unit => unit.Key,
-            unit => CreateSummary(unit, dependedByCounts),
-            StringComparer.Ordinal);
+        var capture = Capture(units);
+        var summaries = capture.Summaries;
         var totalUnits = units.Count;
 
         return new BuildingBlockDashboardSnapshot
         {
-            Service = CreateServiceIdentity(),
+            Service = CreateServiceIdentity(capture.Health),
+            CapturedAt = DateTimeOffset.UtcNow,
+            Blocks = summaries.Values.ToArray(),
+            Roles = capture.Health?.Roles ?? [],
             TotalBuildingBlocks = totalUnits,
             DistinctKinds = units.Select(unit => unit.Kind).Distinct().Count(),
             Coverage =
@@ -70,9 +76,9 @@ internal sealed class BuildingBlockProjectionService(
                 .ToList(),
             Dependencies = new BuildingBlockDependencyStatistics
             {
-                EdgeCount = units.Sum(unit => unit.Dependencies.Count),
-                IsolatedBuildingBlockCount = units.Count(unit =>
-                    unit.Dependencies.Count == 0 && !dependedByCounts.ContainsKey(unit.Key))
+                EdgeCount = summaries.Values.Sum(unit => unit.Dependencies.Count),
+                IsolatedBuildingBlockCount = summaries.Values.Count(unit =>
+                    unit.Dependencies.Count == 0 && unit.DependedByCount == 0)
             },
             Alerts = CreateAlertStatistics(units),
             CoverageGaps = units
@@ -96,14 +102,21 @@ internal sealed class BuildingBlockProjectionService(
         }
 
         var units = catalog.GetAll();
-        var dependedByCounts = BuildDependedByCounts(units);
+        var summaries = Capture(units).Summaries;
 
         return new BuildingBlockDetail
         {
-            Summary = CreateSummary(unit, dependedByCounts),
-            Dependents = units
-                .Where(candidate => candidate.Dependencies.Contains(unit))
-                .Select(CreateReference)
+            Summary = summaries[unit.Key],
+            Dependents = summaries.Values
+                .Select(candidate => (Block: candidate, Edge: candidate.Dependencies.FirstOrDefault(edge => edge.Key == key)))
+                .Where(candidate => candidate.Edge is not null)
+                .Select(candidate => new BuildingBlockReference
+                {
+                    Key = candidate.Block.Key,
+                    Title = candidate.Block.Title,
+                    Kind = candidate.Block.Kind,
+                    Invocations = candidate.Edge!.Invocations
+                })
                 .OrderBy(reference => reference.Title, StringComparer.OrdinalIgnoreCase)
                 .ToList(),
             Requirements = await ResolveRequirementsAsync(unit.RequirementIds, cancellationToken),
@@ -131,28 +144,29 @@ internal sealed class BuildingBlockProjectionService(
     internal List<BuildingBlockDomainEventInfo> GetDomainEvents()
     {
         var units = catalog.GetAll();
-        var dependedByCounts = BuildDependedByCounts(units);
+        var summaries = Capture(units).Summaries;
 
         return catalog.GetAll<DomainEventBuildingBlock>()
             .Select(unit => new BuildingBlockDomainEventInfo
             {
                 EventKey = unit.Key,
-                Info = CreateSummary(unit, dependedByCounts),
+                Info = summaries[unit.Key],
                 Structure = unit.GetStructure()
             })
             .ToList();
     }
 
-    private BuildingBlockServiceIdentity CreateServiceIdentity()
+    private BuildingBlockServiceIdentity CreateServiceIdentity(RoleHealthSnapshot? health)
     {
         var projectName = Normalize(applicationOptions.ProjectName) ?? "Unknown";
         return new BuildingBlockServiceIdentity
         {
             ProjectName = projectName,
-            AppId = Normalize(applicationOptions.AppId) ?? projectName,
-            AppName = Normalize(applicationOptions.AppName) ?? projectName,
+            AppId = applicationModel?.AppId ?? Normalize(applicationOptions.AppId) ?? projectName,
+            AppName = applicationModel?.Deployment.AppName ?? Normalize(applicationOptions.AppName) ?? projectName,
             AppVersion = Normalize(applicationOptions.AppVersion),
-            DomainName = Normalize(applicationOptions.DomainName)
+            DomainName = Normalize(applicationOptions.DomainName),
+            DeploymentScope = health?.DeploymentScope
         };
     }
 
@@ -202,10 +216,10 @@ internal sealed class BuildingBlockProjectionService(
         return references;
     }
 
-    private static BuildingBlockSummary CreateSummary(
-        BuildingBlock unit,
-        IReadOnlyDictionary<string, int> dependedByCounts)
+    private BuildingBlockSummary CreateSummary(BuildingBlock unit, BuildingBlockStructuralOwnership structure,
+        BuildingBlockRuntimePosture posture, IReadOnlyList<BuildingBlockReference> dependencies, int dependedByCount)
     {
+        var selectedTag = options?.Value.PrimaryTagSelector?.Invoke(unit);
         return new BuildingBlockSummary
         {
             Key = unit.Key,
@@ -213,27 +227,29 @@ internal sealed class BuildingBlockProjectionService(
             Description = Normalize(unit.Description),
             Owner = Normalize(unit.Owner),
             Tags = unit.Tags.ToList(),
+            PrimaryTag = unit.Tags.FirstOrDefault(tag =>
+                string.Equals(tag, selectedTag, StringComparison.OrdinalIgnoreCase)) ?? unit.Tags.FirstOrDefault(),
+            Structure = structure,
+            Runtime = posture,
             Kind = unit.Kind,
             ExecutionPoints = unit.ExecutionPoints.ToList(),
             HasExplicitMetadata = unit.HasExplicitMetadata,
             RequirementCount = unit.RequirementIds.Count,
             MethodCount = unit.Methods.Count,
-            Dependencies = unit.Dependencies
-                .Select(CreateReference)
-                .OrderBy(reference => reference.Title, StringComparer.OrdinalIgnoreCase)
-                .ToList(),
-            DependedByCount = dependedByCounts.GetValueOrDefault(unit.Key),
+            Dependencies = dependencies,
+            DependedByCount = dependedByCount,
             Alerts = unit.Alerts.Select(CloneAlert).ToList()
         };
     }
 
-    private static BuildingBlockReference CreateReference(BuildingBlock unit)
+    private static BuildingBlockReference CreateReference(BuildingBlock unit, IReadOnlyList<BuildingBlockInvocation>? invocations = null)
     {
         return new BuildingBlockReference
         {
             Key = unit.Key,
             Title = unit.Title,
-            Kind = unit.Kind
+            Kind = unit.Kind,
+            Invocations = invocations ?? []
         };
     }
 
@@ -248,12 +264,45 @@ internal sealed class BuildingBlockProjectionService(
         };
     }
 
-    private static Dictionary<string, int> BuildDependedByCounts(IReadOnlyList<BuildingBlock> units)
+    private (Dictionary<string, BuildingBlockSummary> Summaries, RoleHealthSnapshot? Health) Capture(
+        IReadOnlyList<BuildingBlock> units)
     {
-        return units
-            .SelectMany(unit => unit.Dependencies)
-            .GroupBy(dependency => dependency.Key, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var health = applicationModel is null ? null : roleHealth?.GetSnapshot(includeCandidateValidation: false);
+        var runtime = new BuildingBlockRuntimeProjection(applicationModel, health);
+        var records = units.ToDictionary(unit => unit.Key, StringComparer.Ordinal);
+        var structures = units.ToDictionary(unit => unit.Key, unit => runtime.Structure(unit.ClrType, unit.Kind), StringComparer.Ordinal);
+        var edges = units.ToDictionary(unit => unit.Key, unit => unit.Dependencies.ToDictionary(
+            target => target.Key, _ => new List<BuildingBlockInvocation>(), StringComparer.Ordinal), StringComparer.Ordinal);
+        if (applicationModel is not null)
+        {
+            foreach (var dependency in applicationModel.Dependencies)
+            {
+                if (!structures.TryGetValue(dependency.SourceTypeName, out var source)
+                    || source.AssemblyName != dependency.SourceAssemblyName)
+                    continue;
+
+                var operation = applicationModel.Operations[dependency.RequestType];
+                var localHandler = applicationModel.LocalHandlers.GetValueOrDefault(operation.RequestType)?.FullName;
+                var target = localHandler is not null && records.ContainsKey(localHandler)
+                    ? localHandler : operation.RequestType.FullName!;
+                if (!records.ContainsKey(target) || target == dependency.SourceTypeName)
+                    continue;
+
+                var outgoing = edges[dependency.SourceTypeName];
+                if (!outgoing.TryGetValue(target, out var invocations))
+                    outgoing.Add(target, invocations = []);
+                invocations.Add(runtime.Invocation(source, operation));
+            }
+        }
+
+        var incoming = edges.Values.SelectMany(edge => edge.Keys).CountBy(key => key, StringComparer.Ordinal)
+            .ToDictionary(StringComparer.Ordinal);
+        var summaries = units.ToDictionary(unit => unit.Key, unit => CreateSummary(unit, structures[unit.Key],
+            runtime.Posture(unit.ClrType, structures[unit.Key]),
+            edges[unit.Key].Select(edge => CreateReference(records[edge.Key], edge.Value))
+                .OrderBy(reference => reference.Title, StringComparer.OrdinalIgnoreCase).ToArray(),
+            incoming.GetValueOrDefault(unit.Key)), StringComparer.Ordinal);
+        return (summaries, health);
     }
 
     private static BuildingBlockCoverageMetric CreateCoverageMetric(

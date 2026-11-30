@@ -11,7 +11,7 @@ public sealed class GraphVisualizationLifetimeTests
 {
     public static TheoryData<Type> GraphTypes => new()
     {
-        typeof(BuildingBlockVisualization),
+        typeof(BuildingBlockGraphCanvas),
         typeof(DiscoveryDependencyGraph)
     };
 
@@ -21,7 +21,7 @@ public sealed class GraphVisualizationLifetimeTests
     {
         var graph = CreateGraph(graphType);
         var controller = new ControlledGraphController(blockCommand: true);
-        SetField(graph, "_graphController", controller);
+        SetField(graph, ControllerField(graphType), controller);
 
         var activeCommand = InvokeGraphAsync(graph, "blocked-command");
         await controller.CommandStarted.WaitAsync(TestContext.Current.CancellationToken);
@@ -41,7 +41,7 @@ public sealed class GraphVisualizationLifetimeTests
 
         Func<Task> completeAll = () => Task.WhenAll(waitingCommands.Prepend(activeCommand).Append(disposal));
         await completeAll.Should().NotThrowAsync();
-        controller.InvocationIdentifiers.Should().Equal("blocked-command", "dispose");
+        controller.InvocationIdentifiers.Should().Equal("blocked-command", graphType == typeof(BuildingBlockGraphCanvas) ? "stopNotifications" : "dispose");
         controller.DisposeCalls.Should().Be(1);
 
         var interopGate = GetField<SemaphoreSlim>(graph, "_interopGate");
@@ -61,8 +61,8 @@ public sealed class GraphVisualizationLifetimeTests
         var graph = CreateGraph(graphType);
         var controller = new ControlledGraphController(blockDispose: true);
         var callbackReference = CreateCallbackReference(graphType, graph);
-        SetField(graph, "_graphController", controller);
-        SetField(graph, "_dotNetReference", callbackReference);
+        SetField(graph, ControllerField(graphType), controller);
+        SetField(graph, graphType == typeof(BuildingBlockGraphCanvas) ? "_receiver" : "_dotNetReference", callbackReference);
 
         var disposal = graph.DisposeAsync().AsTask();
         await controller.DisposeStarted.WaitAsync(TestContext.Current.CancellationToken);
@@ -76,6 +76,9 @@ public sealed class GraphVisualizationLifetimeTests
             .Where(exception => exception.InnerException is ObjectDisposedException);
         controller.DisposeCalls.Should().Be(1);
     }
+
+    private static string ControllerField(Type graphType)
+        => graphType == typeof(BuildingBlockGraphCanvas) ? "_module" : "_graphController";
 
     private static IAsyncDisposable CreateGraph(Type graphType) =>
         (IAsyncDisposable)(Activator.CreateInstance(graphType)
@@ -175,7 +178,7 @@ public sealed class GraphVisualizationLifetimeTests
                     await _commandRelease.Task;
                 }
             }
-            else if (identifier == "dispose")
+            else if (identifier is "dispose" or "stopNotifications")
             {
                 _disposeStarted.TrySetResult();
                 if (blockDispose)

@@ -1,0 +1,251 @@
+@using System.Globalization
+
+<section class="mo-vl-surface bb-sig" aria-labelledby="bb-overview-value">
+    <div class="bb-decision">
+        <div class="bb-decision-main">
+            <p id="bb-overview-value" class="display-label">@T("ov:displayLabel")</p>
+            <div class="display"><span>@View.Snapshot.CoverageGaps.Count</span><small>@T("ov:displayUnit", View.Blocks.Count)</small></div>
+            <div class="bb-reason-chips">
+                <button type="button" class="mo-vl-capsule mo-vl-role--error" aria-pressed="@Pressed("alerts", "1")" @onclick='() => View.Toggle("alerts")'>@T("ov:pillError", View.Snapshot.Alerts.ErrorCount)</button>
+                <button type="button" class="mo-vl-capsule mo-vl-role--warning" aria-pressed="@Pressed("alerts", "1")" @onclick='() => View.Toggle("alerts")'>@T("ov:pillWarning", View.Snapshot.Alerts.WarningCount)</button>
+                <span class="mo-vl-capsule mo-vl-role--warning">@T("ov:pillGap", View.Blocks.Count(block => BuildingBlocksView.Missing(block) > 0))</span>
+                <span class="mo-vl-capsule mo-vl-role--success">@T("ov:pillComplete", View.Complete)</span>
+                <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@T("ov:pillIsolated", View.Snapshot.Dependencies.IsolatedBuildingBlockCount)</span>
+            </div>
+        </div>
+        <div class="bb-decision-finding">
+            <p class="lede">
+                @if (View.Snapshot.CoverageGaps.Count == 0 && View.Faulted + View.Degraded == 0)
+                {
+                    @T(View.HasRuntime ? "ov:findingCalm" : "ov:findingCalmStatic", View.Blocks.Count)
+                }
+                else if (View.Snapshot.Coverage.MinBy(metric => metric.Percentage) is { } weakest)
+                {
+                    var top = View.Snapshot.CoverageGaps.Select(gap => gap.BuildingBlock).FirstOrDefault(block => block.Alerts.Count > 0);
+                    var concentration = View.Snapshot.CoverageGaps
+                        .GroupBy(gap => gap.BuildingBlock.Kind).OrderByDescending(group => group.Count()).FirstOrDefault();
+                    <MoRichFinding Template="@T("ov:findingWeak")" Values="@WeakFinding(weakest)" />
+                    @if (top is not null)
+                    {
+                        <MoRichFinding Template="@T("ov:findingAlert")" Values="@AlertFinding(top)" />
+                    }
+                    @if (concentration is not null)
+                    {
+                        <MoRichFinding Template="@T("ov:findingKind")" Values="@KindFinding(concentration.Key)" />
+                    }
+                    @if (View.Faulted + View.Degraded + View.Inactive > 0)
+                    {
+                        <a class="bb-inline-link" href="/health-checks/roles">@T("ov:factRoleIssuesSub", View.Faulted, View.Degraded, View.Inactive)</a>
+                    }
+                }
+            </p>
+        </div>
+    </div>
+
+    <div class="bb-cov-strip" role="group" aria-labelledby="bb-coverage-heading">
+        <div class="bb-cov-strip-head"><h3 id="bb-coverage-heading">@T("ov:coverageHeading")</h3><span class="bb-cov-scope">@T("ov:coverageScope")</span></div>
+        <div class="bb-cov-grid">
+            @foreach (var metric in View.Snapshot.Coverage)
+            {
+                var id = metric.Kind.ToString();
+                var role = CoverageRole(metric.Kind);
+                <button type="button" class="bb-cov-cell role-@role @(View.Query["dim"] == id ? "is-pressed" : null)" aria-pressed="@Pressed("dim", id)"
+                        @onclick='() => View.ToggleFacet("dim", id)'>
+                    <span class="bb-cov-top"><span class="bb-cov-name"><i class="sw" aria-hidden="true"></i>@T("coverage:" + id)</span>
+                        <strong class="mo-vl-mono bb-cov-pct">@Percent(metric.Percentage)</strong></span>
+                    <span class="bb-cov-bar" aria-hidden="true"><span class="bb-cov-fill" style="width:@CssPercent(metric.Percentage ?? 0)"></span>
+                        <span class="bb-cov-uncovered hatch" style="width:@CssPercent(100 - (metric.Percentage ?? 0))"></span></span>
+                    <span class="bb-cov-meta"><span class="mo-vl-mono">@T("ov:coverageRatio", metric.Covered, metric.Total)</span>
+                        <span class="bb-cov-sub">@T("coverageDesc:" + id)</span></span>
+                </button>
+            }
+        </div>
+    </div>
+
+    <div class="bb-struct-strip" role="region" aria-labelledby="bb-structure-heading">
+        <div class="bb-struct-strip-head">
+            <div><h3 id="bb-structure-heading">@T("structure:heading")</h3><p>@T("structure:sub")</p></div>
+            <div class="bb-struct-strip-actions">
+                <a class="btn btn-outline btn-sm" href="@View.Link(UIBuildingBlocksGraphPage.PAGE_URL, ("mode", "structure"))"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("graph:modes:structure")</a>
+                @if (View.Snapshot.Roles.Count > 0)
+                {
+                    <a class="btn btn-ghost btn-sm" href="/health-checks/roles"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("structure:openRoleHealth")<MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
+                }
+            </div>
+        </div>
+        <div class="bb-struct-strip-grid">
+            <div class="bb-tier-pills">
+                @foreach (var tier in Enum.GetValues<BuildingBlockStructuralTier>())
+                {
+                    var count = View.Blocks.Count(block => block.Structure?.Tier == tier);
+                    <a class="bb-tier-card role-@TierRole(tier)" href="@View.Link(UIBuildingBlocksCatalogPage.PAGE_URL, ("tier", TierId(tier)))">
+                        <span>@T("structure:tiers:" + TierId(tier))</span><strong class="mo-vl-mono">@count <small>(@Percent(Ratio(count, View.Blocks.Count)))</small></strong>
+                    </a>
+                }
+            </div>
+            @if (View.Snapshot.Roles.Count > 0)
+            {
+                <div class="bb-role-health-strip">
+                    @foreach (var role in View.Snapshot.Roles.OrderBy(role => HealthOrder(role.Status)).ThenBy(role => role.RoleId))
+                    {
+                        <a class="bb-role-mini role-@RuntimeRole(role.Status) @(role.Status == RoleHealthStatus.Inactive ? "is-remote" : null)"
+                           href="@RoleLink(role.RoleId, role.Status == RoleHealthStatus.Inactive)">
+                            <i class="bb-rt-dot" aria-hidden="true"></i><code>@role.RoleId</code>
+                            <small>@T("structure:runtimeShort:" + role.Status) · @View.Blocks.Count(block => block.Runtime?.EffectiveRoleId == role.RoleId)</small>
+                        </a>
+                    }
+                </div>
+            }
+            @if (View.Invocations.Any())
+            {
+                <div class="bb-invocation-strip">
+                    <span class="bb-invocation-heading"><MoIcon Icon="@MoIcons.Route" Size="14px" />@T("structure:invocationHeading")</span>
+                    @foreach (var (route, theme, label) in InvocationMarks)
+                    {
+                        var sources = View.Blocks.SelectMany(block => block.Dependencies.SelectMany(edge => edge.Invocations
+                            .Where(invocation => invocation.Route == route).Select(_ => block.Key))).ToArray();
+                        if (sources.Length > 0)
+                        {
+                            <a class="bb-route-link" href="@View.Link(UIBuildingBlocksGraphPage.PAGE_URL, ("focus", sources[0]), ("mode", "trace"))">
+                                <span class="bb-route-badge mo-vl-capsule mo-vl-role--@theme @(route == BuildingBlockInvocationRoute.LocalFirst ? "is-dashed" : null)"><i class="bb-rt-dot" aria-hidden="true"></i>@T(label, sources.Length)</span>
+                            </a>
+                        }
+                    }
+                    <a class="btn btn-ghost btn-sm" href="@BuildingBlocksView.DependenciesUrl">@T("structure:openServiceDeps")<MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="bb-strat" role="region" aria-labelledby="bb-strat-heading">
+        <div class="bb-strat-head">
+            <div><h3 id="bb-strat-heading">@T("ov:stratHeading")</h3><p>@T("ov:stratSub")</p></div>
+            <div class="bb-strat-controls">
+                <div class="bb-inline-seg" role="group" aria-label="@T("ov:stratHeading")">
+                    @foreach (var dim in Dimensions)
+                    {
+                        <button type="button" class="bb-mini-seg @(Dimension == dim ? "is-active" : null)" aria-pressed="@(Dimension == dim ? "true" : "false")"
+                                @onclick='() => View.Change(("strat", dim == "kind" ? null : dim))'>@T("ov:stratDims:" + dim)</button>
+                    }
+                </div>
+                <div class="mo-vl-legend">
+                    <span><i class="mo-vl-swatch mo-vl-role--success"></i>@T("ov:stratLegendComplete")</span>
+                    <span><i class="mo-vl-swatch mo-vl-role--warning"></i>@T("ov:stratLegendGap")</span>
+                    <span><i class="mo-vl-swatch mo-vl-role--error"></i>@T("ov:stratLegendAlert")</span>
+                </div>
+            </div>
+        </div>
+        <div class="bb-strat-list">
+            @{
+                var rows = Distribution();
+                var max = rows.Count == 0 ? 1 : rows[0].Count;
+                var filter = Dimension == "kind" ? "kinds" : Dimension;
+            }
+            @foreach (var row in rows)
+            {
+                var selected = Dimension == "kind" ? !View.Query.AllKinds && View.Query.Kinds.Count == 1 && View.Query.Kinds.Single().ToString() == row.Key : View.Query[filter] == row.Key;
+                <div class="bb-strat-row @(selected ? "is-selected" : null)">
+                    <button type="button" class="bb-strat-btn" aria-pressed="@(selected ? "true" : "false")" @onclick="() => View.ToggleFacet(filter, row.Key)">
+                        <span class="bb-strat-label"><i class="bb-layer-dot role-@row.Role" aria-hidden="true"></i><MoIcon Icon="@row.Icon" Size="14px" /><span class="bb-strat-name">@row.Label</span></span>
+                        <span class="bb-strat-track" aria-hidden="true"><span class="bb-strat-bar" style="width:@CssPercent(Math.Max(4, Ratio(row.Count, max)))">
+                            <i class="bb-seg role-success" style="width:@CssPercent(Ratio(row.Full, row.Count))"></i>
+                            <i class="bb-seg role-warning is-soft" style="width:@CssPercent(Ratio(row.Count - row.Full - row.Alerted, row.Count))"></i>
+                            <i class="bb-seg role-error" style="width:@CssPercent(Ratio(row.Alerted, row.Count))"></i>
+                        </span></span>
+                        <span class="bb-strat-nums mo-vl-mono"><b>@row.Count</b><small>@Percent(Ratio(row.Count, View.Blocks.Count))</small></span>
+                    </button>
+                    <a class="icon-btn bb-strat-jump" href="@View.Link(UIBuildingBlocksCatalogPage.PAGE_URL, (filter, row.Key))"
+                       aria-label="@T("ov:stratOpenCatalogLabel", row.Label)" title="@T("ov:stratOpenCatalog")"><MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
+                </div>
+            }
+        </div>
+    </div>
+    <dl class="bb-sig-facts bb-facts">
+        @Fact("ov:factEdges", View.Snapshot.Dependencies.EdgeCount, View.Hub is { } hub ? T("ov:factEdgesSub", hub.Title) : T("graph:noDeps"), "info")
+        @Fact("ov:factIsolated", View.Snapshot.Dependencies.IsolatedBuildingBlockCount, T("ov:factIsolatedSub"), "neutral")
+        @Fact("ov:factWorking", View.HasRuntime ? View.Working : null, View.HasRuntime ? T("ov:factWorkingSub", View.Working, View.Blocks.Count) : T("structure:runtimeUnavailable"), "success")
+        @Fact("ov:factRoleIssues", View.Snapshot.Roles.Count > 0 ? View.Faulted + View.Degraded : null,
+              View.Snapshot.Roles.Count > 0 ? T("ov:factRoleIssuesSub", View.Faulted, View.Degraded, View.Inactive) : T("structure:runtimeUnavailable"),
+              View.Faulted > 0 ? "error" : View.Degraded > 0 ? "warning" : "success")
+    </dl>
+</section>
+<BuildingBlockInventory Backlog="true" />
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    private static readonly string[] Dimensions = ["kind", "domain", "owner", "tag"];
+    private string Dimension => Dimensions.Contains(View.Query["strat"]) ? View.Query["strat"] : "kind";
+    private string T(string key, params object[] args) => L.Workbench(key, args);
+    private string Pressed(string key, string value) => View.Query[key] == value ? "true" : "false";
+
+    private static decimal Ratio(int number, int total) => total == 0 ? 0 : number * 100m / total;
+    private static string CssPercent(decimal percentage) => percentage.ToString("0.##", CultureInfo.InvariantCulture) + "%";
+    private static string Percent(decimal? percentage) => percentage is { } value ? value.ToString("0.#", CultureInfo.CurrentCulture) + "%" : "—";
+
+    private static int HealthOrder(RoleHealthStatus status) => status switch
+    {
+        RoleHealthStatus.Faulted => 0,
+        RoleHealthStatus.Degraded => 1,
+        RoleHealthStatus.Initializing => 2,
+        RoleHealthStatus.Healthy => 3,
+        _ => 4
+    };
+
+    private static readonly (BuildingBlockInvocationRoute Route, string Theme, string Label)[] InvocationMarks =
+    [
+        (BuildingBlockInvocationRoute.RemoteRunOnRole, "primary", "structure:invocationBadgeRemoteRor"),
+        (BuildingBlockInvocationRoute.LocalRunOnRole, "warning", "structure:invocationBadgeLocalRor"),
+        (BuildingBlockInvocationRoute.RemoteArtifact, "third", "structure:invocationBadgeRemoteArt"),
+        (BuildingBlockInvocationRoute.LocalFirst, "neutral", "structure:invocationBadgeLocalOrd")
+    ];
+
+    private List<DistributionRow> Distribution()
+    {
+        var dimension = Dimension;
+        return View.Blocks.GroupBy(block => dimension switch
+        {
+            "domain" => DomainBucket(block),
+            "owner" => block.Owner ?? BuildingBlocksView.Unassigned,
+            "tag" => block.PrimaryTag ?? block.Tags.FirstOrDefault() ?? BuildingBlocksView.Untagged,
+            _ => block.Kind.ToString()
+        }, StringComparer.OrdinalIgnoreCase).Select(group =>
+        {
+            var example = group.First();
+            var kind = Kind(example.Kind);
+            var (label, role, icon) = dimension switch
+            {
+                "domain" => (group.Key == "__host__" ? T("structure:hostLayer") : group.Key, TierRole(example.Structure?.Tier), MoIcons.Building),
+                "owner" => (example.Owner ?? T("structure:unassignedOwner"), example.Owner is null ? "warning" : "success", MoIcons.Users),
+                "tag" => (group.Key == BuildingBlocksView.Untagged ? T("structure:untagged") : "#" + group.Key, "info", MoIcons.Hash),
+                _ => (L.GetBuildingBlockKindText(example.Kind), LayerRole(kind.Layer), kind.Icon)
+            };
+            return new DistributionRow(group.Key, label, role, icon, group.Count(),
+                group.Count(block => block.Alerts.Count > 0),
+                group.Count(block => block.Alerts.Count == 0 && BuildingBlocksView.Missing(block) == 0));
+        }).OrderByDescending(row => row.Count).ThenBy(row => row.Label, StringComparer.CurrentCulture).ToList();
+    }
+
+    private RenderFragment[] WeakFinding(BuildingBlockCoverageMetric metric) =>
+    [
+        @<text>@View.Blocks.Count</text>,
+        @<strong>@T("coverage:" + metric.Kind)</strong>,
+        @<MoValueMark Role="@(Enum.Parse<MoVisualRole>(CoverageRole(metric.Kind), true))">@Percent(metric.Percentage)</MoValueMark>,
+        @<text>@metric.Covered/@metric.Total</text>
+    ];
+
+    private RenderFragment[] AlertFinding(BuildingBlockSummary top) =>
+    [
+        @<MoValueMark Role="@(View.Snapshot.Alerts.ErrorCount > 0 ? MoVisualRole.Error : MoVisualRole.Warning)">@T("ov:structuralAlertCount", View.Snapshot.Alerts.TotalCount)</MoValueMark>,
+        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(top.Key)">@top.Title</button>
+    ];
+
+    private RenderFragment[] KindFinding(BuildingBlockKind kind) =>
+    [
+        @<button type="button" class="bb-inline-link" @onclick="() => View.SelectKinds(kind.ToString())">@L.GetBuildingBlockKindText(kind)</button>
+    ];
+
+    private RenderFragment Fact(string title, int? value, string detail, string role) => @<div class="bb-fact role-@role">
+        <dt>@T(title)</dt><dd class="mo-vl-mono">@(value?.ToString() ?? "—")</dd><small>@detail</small>
+    </div>;
+
+    private sealed record DistributionRow(string Key, string Label, string Role, string Icon, int Count, int Alerted, int Full);
+}

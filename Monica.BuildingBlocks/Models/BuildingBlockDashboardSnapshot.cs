@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Monica.ApplicationModel.Annotations;
+using Monica.Core.ApplicationRoles;
 
 namespace Monica.BuildingBlocks.Models;
 
@@ -32,6 +33,9 @@ public sealed class BuildingBlockServiceIdentity
     /// Gets the application domain or subdomain name when configured.
     /// </summary>
     public string? DomainName { get; init; }
+
+    /// <summary>Gets the current application's deployment scope when the host publishes role health.</summary>
+    public string? DeploymentScope { get; init; }
 }
 
 /// <summary>
@@ -169,7 +173,7 @@ public sealed class BuildingBlockCoverageGap
 }
 
 /// <summary>
-/// Provides one startup-stable status snapshot for the current Monica host's building-block catalog.
+/// Provides catalog and current-instance runtime observations for the serving host.
 /// </summary>
 public sealed class BuildingBlockDashboardSnapshot
 {
@@ -177,6 +181,15 @@ public sealed class BuildingBlockDashboardSnapshot
     /// Gets the represented service identity.
     /// </summary>
     public required BuildingBlockServiceIdentity Service { get; init; }
+
+    /// <summary>Gets when the serving instance captured this projection.</summary>
+    public DateTimeOffset CapturedAt { get; init; }
+
+    /// <summary>Gets the complete catalog used by the coverage, inventory and relationship views.</summary>
+    public IReadOnlyList<BuildingBlockSummary> Blocks { get; init; } = [];
+
+    /// <summary>Gets one instance-local observation of the declared roles, including remote placements.</summary>
+    public IReadOnlyList<RoleHealthEntrySnapshot> Roles { get; init; } = [];
 
     /// <summary>
     /// Gets the total number of discovered building blocks.

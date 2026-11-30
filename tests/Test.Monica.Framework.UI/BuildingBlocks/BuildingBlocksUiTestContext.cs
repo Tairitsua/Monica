@@ -24,6 +24,8 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<BuildingBlocksResource>, EchoStringLocalizer<BuildingBlocksResource>>();
         Services.AddSingleton(dataSource);
+        Services.AddScoped<BuildingBlocksSession>();
+        Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
         _ = Render<MudPopoverProvider>();
         DialogProvider = Render<MudDialogProvider>();
     }

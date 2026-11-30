@@ -1,0 +1,198 @@
+@{
+    var records = View.Filtered(Backlog);
+    var size = Sizes.Contains(View.Query.Int("size", 0)) ? View.Query.Int("size", 0) : Sizes[0];
+    var page = Math.Clamp(View.Query.Int("page", 1), 1, Math.Max(1, (records.Count + size - 1) / size));
+    var isEmptyBacklog = Backlog && View.Snapshot.CoverageGaps.Count == 0;
+    var searchLabel = Backlog ? T("ov:filterSearch") : T("cat:searchPlaceholder");
+    var gap = Backlog ? "dim" : "gap";
+}
+<section class="mo-vl-surface @(Backlog ? "bb-backlog" : "bb-catalog-inv")" aria-labelledby="bb-inventory-title">
+    <header class="mo-vl-surface-heading bb-inventory-head">
+        <span class="mo-vl-tile mo-vl-role--@(Backlog ? "warning" : "primary")"><MoIcon Icon="@(Backlog ? MoIcons.ClipboardList : MoIcons.Workflow)" Size="16px" /></span>
+        <div><h2 id="bb-inventory-title">@(Backlog ? T("ov:backlogTitle") : L["Pages:BuildingBlocks:Catalog:Title"])</h2>
+            <p>@(Backlog ? T("ov:backlogDesc") : T("cat:visibleCount", records.Count, View.Blocks.Count))</p></div>
+        <span class="mo-vl-capsule mo-vl-role--neutral mo-vl-mono">@records.Count</span>
+        <a class="btn btn-outline btn-sm bb-head-action" href="@View.Link(Backlog ? UIBuildingBlocksCatalogPage.PAGE_URL : UIBuildingBlocksGraphPage.PAGE_URL)">
+            <MoIcon Icon="@(Backlog ? MoIcons.Workflow : MoIcons.Network)" Size="14px" />@T(Backlog ? "navCatalog" : "navGraph")
+        </a>
+    </header>
+    <div class="bb-toolbar">
+        <label class="bb-search-box mo-vl-search-clearable">
+            <MoIcon Icon="@MoIcons.Search" Size="14px" />
+            <input type="search" value="@View.Query["q"]" @oninput="e => View.Search(e.Value?.ToString())" aria-label="@searchLabel" placeholder="@searchLabel" />
+            @if (View.Query["q"].Length > 0)
+            {
+                <button type="button" class="mo-vl-search-clear" aria-label="@T("clear")" @onclick="() => View.Search(null)">
+                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
+                </button>
+            }
+        </label>
+        @if (Backlog)
+        {
+            <button type="button" class="btn btn-outline btn-sm" aria-expanded="@(_kindsOpen ? "true" : "false")" @onclick="() => _kindsOpen = !_kindsOpen">
+                <MoIcon Icon="@MoIcons.Shapes" Size="14px" />@(View.Query.AllKinds ? T("controls:allKinds", View.Kinds.Count) : T("controls:kindSummary", View.Kinds.Count(item => View.Query.Includes(item.Kind)), View.Kinds.Count))
+            </button>
+        }
+        <BuildingBlockPick Label="@GapOptions[0].Label" Value="@View.Query[gap]" Options="@GapOptions" OnChange="value => View.SetFilter(gap, value)" />
+        @if (!Backlog)
+        {
+            <BuildingBlockPick Label="@T("cat:sortLabel")" Value="@View.Query["sort"]" Options="@SortOptions" OnChange='value => View.SetFilter("sort", value)' />
+            <button type="button" class="fchip role-info" aria-pressed="@Pressed("deps")" @onclick='() => View.Toggle("deps")'>
+                @T("cat:onlyDeps") <span class="n">@View.Blocks.Count(block => Degree(block) != 0)</span>
+            </button>
+        }
+        <button type="button" class="fchip role-warning" aria-pressed="@Pressed("alerts")" @onclick='() => View.Toggle("alerts")'>
+            @T("cat:onlyAlerts") <span class="n">@View.Blocks.Count(block => block.Alerts.Count != 0)</span>
+        </button>
+        @if (View.Query.HasFilters)
+        {
+            <button type="button" class="btn btn-ghost btn-sm" @onclick="View.Reset">@T("reset")</button>
+        }
+    </div>
+    @if (_kindsOpen && Backlog)
+    {
+        <div class="bb-inline-kind-box"><BuildingBlockKindTray /></div>
+    }
+    <div class="bb-toolbar bb-toolbar-secondary">
+        <BuildingBlockFacetFilters />
+        <BuildingBlockDisplayToggles Compact="true" />
+    </div>
+
+    @if (records.Count == 0)
+    {
+        var title = View.Query.NoKinds ? "controls:noKindsTitle" : isEmptyBacklog ? "ov:noBacklogTitle" : Backlog ? "ov:noMatchTitle" : "cat:noMatchTitle";
+        var body = View.Query.NoKinds ? "controls:noKindsBody" : isEmptyBacklog ? "ov:noBacklogBody" : Backlog ? "ov:noMatchBody" : "cat:noMatchBody";
+        <MoContentState Compact="true" Class="bb-compact-empty" role="status">
+            <span class="mo-vl-tile mo-vl-role--@(isEmptyBacklog ? "success" : "neutral")">
+                <MoIcon Icon="@(View.Query.NoKinds ? MoIcons.Shapes : isEmptyBacklog ? MoIcons.Check : MoIcons.Search)" Size="18px" />
+            </span>
+            <h3>@T(title)</h3><p>@T(body)</p>
+            @if (!isEmptyBacklog || View.Query.HasFilters)
+            {
+                <button type="button" class="btn btn-outline btn-sm" @onclick="ClearAsync">@T(View.Query.NoKinds ? "controls:selectAll" : "reset")</button>
+            }
+        </MoContentState>
+    }
+    else
+    {
+        <div class="bb-table-wrap">
+            <table class="bb-table bb-record-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@Column("colBlock")</th><th scope="col">@Column("colKind")</th>
+                        @if (View.Query.Shows("role") || View.Query.Shows("health")) { <th scope="col">@Column("colStructure")</th> }
+                        @if (View.Query.Shows("owner")) { <th scope="col">@Column("colOwner")</th> }
+                        <th scope="col">@Column(Backlog ? "colMissing" : "colContext")</th>
+                        @if (Backlog)
+                        {
+                            <th scope="col" class="is-num">@Column("colCoupling")</th>
+                        }
+                        else
+                        {
+                            <th scope="col" class="is-num">@Column("colDeps")</th><th scope="col" class="is-num">@Column("colUsedBy")</th>
+                        }
+                        <th scope="col" class="is-num">@Column("colActions")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var block in records.Skip((page - 1) * size).Take(size))
+                    {
+                        <tr @key="block.Key" data-building-block-key="@block.Key" class="@(View.Query["inspect"] == block.Key ? "is-selected" : null)">
+                            <td data-label="@Column("colBlock")"><div class="bb-cell-id">
+                                <button type="button" class="bb-row-title" @onclick="() => View.Inspect(block.Key)">@block.Title</button>
+                                <code class="bb-clr-key">@block.Key</code>
+                                @if (View.Query.Shows("tags") && block.Tags.Count > 0)
+                                {
+                                    <div class="bb-inline-chips">
+                                        @foreach (var tag in block.Tags)
+                                        {
+                                            <button type="button" class="bb-mini-tag" @onclick='() => View.ToggleFacet("tag", tag)'>#@tag</button>
+                                        }
+                                    </div>
+                                }
+                                @if (!Backlog && block.Description is { Length: > 0 } description)
+                                { <span class="bb-cell-desc">@description</span> }
+                            </div></td>
+                            <td data-label="@Column("colKind")"><BuildingBlockKindBadge Value="@block.Kind" Compact="true" /></td>
+                            @if (View.Query.Shows("role") || View.Query.Shows("health"))
+                            {
+                                <td data-label="@Column("colStructure")"><div class="bb-struct-cell">
+                                    <BuildingBlockPosture Block="@block" ShowStructure="@View.Query.Shows("role")" ShowHealth="@View.Query.Shows("health")" />
+                                </div></td>
+                            }
+                            @if (View.Query.Shows("owner"))
+                            {
+                                <td data-label="@Column("colOwner")">
+                                    <button type="button" class="mo-vl-capsule mo-vl-role--@(block.Owner is null ? "warning" : "success")"
+                                            @onclick='() => View.ToggleFacet("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
+                                        @(block.Owner is { } owner ? "@" + owner : T("structure:unassignedCard"))
+                                    </button>
+                                </td>
+                            }
+                            <td data-label="@Column(Backlog ? "colMissing" : "colContext")">
+                                <div class="bb-gap-tags">
+                                    @if (Backlog)
+                                    {
+                                        @foreach (var missing in Coverage.Where(kind => !Covered(block, kind)))
+                                        { <span class="bb-missing-tag">@T("ov:missingPrefix", T("coverage:" + missing))</span> }
+                                    }
+                                    else { <BuildingBlockContextPips Block="@block" /> }
+                                    @if (block.Alerts.Count > 0)
+                                    {
+                                        <span class="mo-vl-capsule mo-vl-role--@AlertRole(block.Alerts.Max(alert => alert.Level))">@T("ov:alertsBadge", block.Alerts.Count)</span>
+                                    }
+                                </div>
+                            </td>
+                            @if (Backlog)
+                            {
+                                <td class="is-num mo-vl-mono" data-label="@Column("colCoupling")"><span class="bb-num-out">@block.Dependencies.Count</span> / <span class="bb-num-in">@block.DependedByCount</span></td>
+                            }
+                            else
+                            {
+                                <td class="is-num mo-vl-mono bb-num-out" data-label="@Column("colDeps")">@block.Dependencies.Count</td>
+                                <td class="is-num mo-vl-mono bb-num-in" data-label="@Column("colUsedBy")">@block.DependedByCount</td>
+                            }
+                            <td class="is-num" data-label="@Column("colActions")"><div class="bb-row-actions">
+                                <button type="button" class="icon-btn" aria-label="@T("ov:inspect")" title="@T("ov:inspect")" @onclick="() => View.Inspect(block.Key)">
+                                    <MoIcon Icon="@MoIcons.ExpandSidebar" Size="15px" />
+                                </button>
+                                <a class="icon-btn" href="@View.Link(UIBuildingBlocksGraphPage.PAGE_URL, ("focus", block.Key), ("mode", "trace"))"
+                                   aria-label="@T("ov:traceGraph")" title="@T("ov:traceGraph")"><MoIcon Icon="@MoIcons.Network" Size="15px" /></a>
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <MoCompactPager Page="@(page)" PageSize="@size" Total="@records.Count" ShowSinglePage="true"
+                        PageChanged='value => View.Change(("page", value.ToString(System.Globalization.CultureInfo.InvariantCulture)))'>
+            <PageSizeContent>
+                <BuildingBlockPick Compact="true" Label="@T("ov:rowsPerPage")" Value="@size.ToString()" Options="@PageSizes"
+                                   OnChange='value => View.Change(("size", value), ("page", null))' />
+            </PageSizeContent>
+        </MoCompactPager>
+    }
+</section>
+
+@code {
+    [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
+    [Parameter] public bool Backlog { get; set; }
+    private bool _kindsOpen;
+    private int[] Sizes => Backlog ? [10, 25, 50] : [15, 25, 50];
+    private (string Value, string Label)[] PageSizes => Sizes.Select(size => (size.ToString(), size.ToString())).ToArray();
+    private (string, string)[] SortOptions => [.. new[] { "priority", "title", "keyAsc", "keyDesc", "depsDesc", "dependedDesc" }
+        .Select(key => (key == "priority" ? "" : key, T("cat:sorts:" + key)))];
+    private IReadOnlyList<(string Value, string Label)> GapOptions => Backlog
+        ? [("", T("ov:filterDimAll")), .. Coverage.Select(kind => (kind.ToString(), T("ov:missingPrefix", T("coverage:" + kind))))]
+        : [("", T("cat:gapAll")), ("complete", T("cat:gapComplete")), ("incomplete", T("cat:gapIncomplete")),
+            .. Coverage.Select(kind => (kind.ToString(), T("ov:missingPrefix", T("coverage:" + kind))))];
+    private string Column(string key) => T((Backlog ? "ov:" : "cat:") + key);
+    private string Pressed(string key) => View.Query.IsOn(key) ? "true" : "false";
+    private string T(string key, params object[] args) => L.Workbench(key, args);
+
+    private void ClearAsync()
+    {
+        if (View.Query.NoKinds) View.SelectKinds(null);
+        else View.Reset();
+    }
+}

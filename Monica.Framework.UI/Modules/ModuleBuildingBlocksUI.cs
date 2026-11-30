@@ -87,6 +87,7 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
     public override void ConfigureServices(ModuleContext<ModuleBuildingBlocksUIOption> context)
     {
         context.Services.AddScoped<IBuildingBlocksUiDataSource, BuildingBlocksUiDataSource>();
+        context.Services.AddScoped<BuildingBlocksSession>();
     }
 }
 

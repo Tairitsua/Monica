@@ -1,0 +1,19 @@
+@foreach (var observation in Invocations)
+{
+    var (role, label) = observation.Route switch
+    {
+        BuildingBlockInvocationRoute.RemoteRunOnRole => ("primary", T("remoteRunOnRoleShort", observation.TargetAppId)),
+        BuildingBlockInvocationRoute.RemoteArtifact => ("third", T("remoteArtifactShort", observation.TargetAppId)),
+        BuildingBlockInvocationRoute.LocalRunOnRole => (RuntimeRole(observation.RiskStatus), T("localRunOnRoleShort", Runtime(observation.RiskStatus))),
+        BuildingBlockInvocationRoute.LocalFirst => ("neutral", T("localOrdinary")),
+        _ => ("neutral", T("local"))
+    };
+    <span class="bb-route-badge role-@role @(observation.Route == BuildingBlockInvocationRoute.LocalFirst ? "is-dashed" : null)"
+          title="@observation.RequestKey"><MoIcon Icon="@MoIcons.Route" Size="11px" />@label</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BuildingBlockInvocation> Invocations { get; set; } = [];
+    private string Runtime(BuildingBlockRuntimeStatus? status) => L[$"Workbench:structure:runtimeShort:{status ?? BuildingBlockRuntimeStatus.NotApplicable}"];
+    private string T(string key, params object[] args) => L.Workbench("structure:routing:" + key, args);
+}

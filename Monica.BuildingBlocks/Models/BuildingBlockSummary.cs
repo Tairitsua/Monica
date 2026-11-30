@@ -22,6 +22,9 @@ public sealed class BuildingBlockReference
     /// </summary>
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public BuildingBlockKind Kind { get; init; }
+
+    /// <summary>Gets observed default routing for published calls on this edge. Structural-only edges have no verdict.</summary>
+    public IReadOnlyList<BuildingBlockInvocation> Invocations { get; init; } = [];
 }
 
 /// <summary>
@@ -53,6 +56,15 @@ public sealed class BuildingBlockSummary
     /// Gets normalized searchable metadata tags.
     /// </summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
+
+    /// <summary>Gets the tag used for single-membership grouping, defaulting to the first declared tag.</summary>
+    public string? PrimaryTag { get; init; }
+
+    /// <summary>Gets assembly ownership when supplied by the live catalog projection.</summary>
+    public BuildingBlockStructuralOwnership? Structure { get; init; }
+
+    /// <summary>Gets runtime placement and role health from the same catalog observation.</summary>
+    public BuildingBlockRuntimePosture? Runtime { get; init; }
 
     /// <summary>
     /// Gets the architectural building-block kind.

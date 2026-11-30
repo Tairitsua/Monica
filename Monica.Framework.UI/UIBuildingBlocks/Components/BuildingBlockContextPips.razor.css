@@ -1,0 +1,49 @@
+.role-primary { --vl-role: var(--mud-palette-primary); }
+.role-info { --vl-role: var(--mud-palette-info); }
+.role-third { --vl-role: var(--mo-color-role-third); }
+.role-neutral { --vl-role: var(--mud-palette-text-secondary); }
+.role-success { --vl-role: var(--mud-palette-success); }
+.role-warning { --vl-role: var(--mud-palette-warning); }
+.role-error { --vl-role: var(--mud-palette-error); }
+
+.bb-pips { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+
+.bb-pip {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border-radius: var(--mo-radius-badge, 999px);
+    font: 600 11px/1 var(--mo-font-family-mono);
+}
+
+.bb-pip.is-covered {
+    background: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--vl-role) 66%, var(--mud-palette-text-primary));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vl-role) 28%, transparent);
+}
+
+.bb-pip.is-missing {
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+}
+
+@keyframes bb-edge-flow {
+    from { stroke-dashoffset: 26; }
+
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes bb-edge-flow-gentle {
+    from { stroke-dashoffset: 22; }
+
+    to { stroke-dashoffset: 0; }
+}
+
+@keyframes bb-edge-pulse {
+    from { stroke-dashoffset: 30; }
+
+    to { stroke-dashoffset: 0; }
+}

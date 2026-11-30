@@ -21,35 +21,14 @@
       "Description": "Browse assembly and enum identities, value descriptions, and search matches."
     }
   },
-  "Page": {
-    "Header": {
-      "Title": "Building Blocks",
-      "Eyebrow": "Monica / Architecture Registry",
-      "Description": "Review the host's architecture, context coverage, and building blocks that need attention."
-    },
-    "Tabs": {
-      "StatusOverview": "Overview",
-      "BuildingBlock": "Building block catalog",
-      "ArchitectureVisualization": "Relationships"
-    }
-  },
-  "Workspace": {
-    "Context": "Architecture",
-    "NavigationLabel": "Building Blocks views"
-  },
   "Shared": {
     "Actions": {
       "Refresh": "Refresh",
-      "Close": "Close",
-      "SelectAll": "Select all",
-      "Clear": "Clear",
       "PreviousMatch": "Previous match",
       "NextMatch": "Next match"
     },
     "Labels": {
-      "Unknown": "Unknown",
-      "NotDeclared": "Not declared",
-      "None": "None"
+      "Unknown": "Unknown"
     },
     "Messages": {
       "LoadFailed": "Load failed: {0}",
@@ -184,227 +163,8 @@
       "NavigationFailed": "Enum navigation is unavailable: {0}"
     }
   },
-  "BuildingBlockFilterPanel": {
-    "Fields": {
-      "SearchLabel": "Search building blocks",
-      "SearchHelper": "Search by name, full name, owner, tag, or description"
-    },
-    "Sections": {
-      "TypeFilter": "Building block kind filters"
-    },
-    "Formats": {
-      "TypeCount": "{0} · {1}"
-    },
-    "Switches": {
-      "OnlyDependencies": "Show only building blocks with dependencies",
-      "OnlyAlerts": "Show only building blocks with alerts"
-    },
-    "Actions": {
-      "ClearSearch": "Clear search"
-    }
-  },
-  "BuildingBlockLayoutPanel": {
-    "Sections": {
-      "LayoutType": "Layout type"
-    },
-    "Layouts": {
-      "Force": "Force",
-      "Hierarchy": "Hierarchy",
-      "Circular": "Circular",
-      "MultiCircular": "Multi-circular"
-    },
-    "Fields": {
-      "ForceDistance": "Node distance: {0}",
-      "ForceStrength": "Repulsion strength: {0}"
-    },
-    "Workspace": {
-      "DistanceLabel": "Force link distance",
-      "StrengthLabel": "Force charge strength"
-    }
-  },
-  "BuildingBlockMonitor": {
-    "Header": {
-      "Title": "Building block catalog",
-      "Description": "Find a discovered capability, read its full identity, and inspect its relationships.",
-      "Eyebrow": "Architecture registry"
-    },
-    "Columns": {
-      "Name": "Building block name",
-      "FullName": "Full name",
-      "Type": "Building block kind",
-      "Dependencies": "Dependencies",
-      "DependedBy": "Depended by",
-      "Actions": "Actions"
-    },
-    "States": {
-      "Empty": "No building block data is available. Click refresh to load the data.",
-      "NoMatches": "No building blocks match the current filters.",
-      "Retained": "The previously loaded catalog remains visible. Refresh did not replace it."
-    },
-    "Summary": {
-      "VisibleCount": "Showing {0} of {1} building blocks",
-      "SortHint": "Name and full name support multiple sorting.",
-      "SortBy": "Sort by"
-    },
-    "Sorting": {
-      "KeyAscending": "Full key: ascending",
-      "KeyDescending": "Full key: descending",
-      "KeyNone": "Sort by full key"
-    },
-    "Actions": {
-      "Reset": "Reset filters",
-      "Inspect": "Inspect {0}"
-    }
-  },
-  "BuildingBlockDetailDialog": {
-    "Title": "Architectural dossier",
-    "Fields": {
-      "Owner": "Owner",
-      "Dependencies": "Dependencies",
-      "DependedBy": "Depended by",
-      "Methods": "Methods",
-      "Alerts": "Alerts",
-      "ConstructorParameters": "Constructor parameters",
-      "DefinitionKey": "Definition key",
-      "ConfigurationMode": "Access mode"
-    },
-    "Sections": {
-      "Requirements": "Requirement traceability",
-      "RequirementsHint": "Links are resolved by the current application only when this detail is opened.",
-      "Tags": "Tags",
-      "Relationships": "Architecture relationships",
-      "Configuration": "Configuration behavior",
-      "TechnicalShape": "Technical shape",
-      "PublicMethods": "Public methods ({0})",
-      "Identity": "Building block",
-      "RelationshipsHint": "Follow full catalog identities to inspect outgoing dependencies and incoming dependents.",
-      "ConfigurationHint": "Definition metadata and discovered options access patterns. Configuration values are not loaded here.",
-      "TechnicalHint": "Discovered constructor and public method metadata. Opening this dossier does not execute the building block."
-    },
-    "Badges": {
-      "MetadataDeclared": "Metadata declared",
-      "MetadataMissing": "Metadata missing",
-      "Resolved": "Resolved",
-      "Unresolved": "Unresolved"
-    },
-    "States": {
-      "Loading": "Loading building-block details...",
-      "LoadFailed": "Unable to load building-block details: {0}",
-      "NoRequirements": "No requirement references have been declared for this building block.",
-      "NoDescription": "No description has been declared for this building block."
-    },
-    "Actions": {
-      "FocusInGraph": "Focus in graph"
-    }
-  },
-  "BuildingBlockDashboard": {
-    "Actions": {
-      "Retry": "Retry",
-      "Inspect": "Inspect {0}"
-    },
-    "Service": {
-      "Eyebrow": "Active service catalog",
-      "ProjectName": "Project: {0}",
-      "AppId": "Application ID: {0}",
-      "Domain": "Domain: {0}",
-      "Scope": "The current host's discovered catalog. Reloading this view does not rescan assemblies or execute building blocks."
-    },
-    "Metrics": {
-      "TotalBuildingBlocks": "Building blocks",
-      "Kinds": "Building block kinds"
-    },
-    "Sections": {
-      "Distribution": "Building block distribution",
-      "DistributionHint": "Discovered architecture categories in the current host.",
-      "Coverage": "Context coverage",
-      "CoverageHint": "Independent evidence dimensions across every discovered building block.",
-      "ArchitectureHealth": "Topology & diagnostics",
-      "ArchitectureHealthHint": "Topology and explicit discovery diagnostics for this host.",
-      "CoverageGaps": "Building blocks needing context",
-      "CoverageGapsHint": "Inspect missing context and declared diagnostics. These are catalog observations, not runtime health checks.",
-      "CoverageEyebrow": "Context completeness",
-      "WholeCatalog": "Whole catalog",
-      "AttentionEyebrow": "Context backlog"
-    },
-    "Coverage": {
-      "Metadata": "Metadata",
-      "Description": "Description",
-      "Ownership": "Ownership",
-      "Requirements": "Requirements",
-      "Ratio": "{0} of {1} building blocks"
-    },
-    "Health": {
-      "DependencyEdges": "Dependency edges",
-      "IsolatedBuildingBlocks": "Isolated building blocks",
-      "Errors": "Errors",
-      "Warnings": "Warnings",
-      "Information": "Information"
-    },
-    "Gaps": {
-      "Missing": "Missing {0}",
-      "Alerts": "{0} alerts",
-      "VisibleCount": "{0} of {1} backlog building blocks",
-      "PageRange": "{0}–{1} of {2}",
-      "PageSize": "Rows per page",
-      "FirstPage": "First page",
-      "PreviousPage": "Previous page",
-      "NextPage": "Next page",
-      "LastPage": "Last page",
-      "PageNumber": "{0} / {1}"
-    },
-    "States": {
-      "Loading": "Loading architecture status...",
-      "LoadFailedTitle": "Architecture status is unavailable",
-      "LoadFailed": "Unable to load the building-block dashboard: {0}",
-      "EmptyTitle": "No building blocks discovered",
-      "EmptyDescription": "The current host has no supported building-block types. Coverage has no data and is not treated as complete.",
-      "NoCoverageGaps": "Every discovered building block has complete context metadata and no catalog alerts.",
-      "Retained": "The previously loaded snapshot remains visible. Refresh did not replace it.",
-      "NoGapMatches": "No building blocks in the context backlog match these filters."
-    },
-    "Filters": {
-      "Search": "Search backlog",
-      "Placeholder": "Name, full name, owner, tag, or description",
-      "Type": "Building block kind",
-      "AllTypes": "All types",
-      "Missing": "Missing context",
-      "AllGaps": "Any context dimension",
-      "OnlyAlerts": "Only building blocks with alerts",
-      "Reset": "Reset filters"
-    }
-  },
   "BuildingBlockVisualization": {
-    "Header": {
-      "Title": "Project Architecture Visualization",
-      "Description": "Explore building block topology interactively, then refine the graph by type, relationship, or alert state."
-    },
-    "Actions": {
-      "RefreshTooltip": "Refresh data",
-      "ResetViewTooltip": "Reset view",
-      "LayoutSettingsTooltip": "Layout settings",
-      "FilterSettingsTooltip": "Filter settings"
-    },
-    "States": {},
-    "Legend": {
-      "SimpleBuildingBlock": "Circle: simple building block",
-      "ComplexBuildingBlock": "Rectangle: complex building block"
-    },
-    "Messages": {
-      "CopiedToClipboard": "Copied to clipboard.",
-      "ShowingRelatedNodes": "Showing all nodes connected to {0}."
-    },
-    "ContextMenu": {
-      "Details": "View details",
-      "FocusNode": "Focus this node",
-      "FilterByType": "Filter by type",
-      "ClearRelatedFilter": "Clear related-node filter",
-      "ShowOtherRelatedNodes": "Show other related nodes",
-      "ShowRelatedNodes": "Show related nodes",
-      "ClearAllFilters": "Clear all filters",
-      "CopyFullName": "Copy full name"
-    },
     "Graph": {
-      "NoMetadata": "No metadata",
       "Tooltip": {
         "Type": "Type: {0}",
         "Dependencies": "Dependencies: {0}",
@@ -422,49 +182,510 @@
         "DependencyCount": "Dependency count",
         "MethodCount": "Method count"
       }
-    },
-    "Workspace": {
-      "Eyebrow": "Dependency atlas",
-      "ConnectedScope": "Connected component",
-      "ConnectedScopeHint": "This scope follows dependencies in both directions and temporarily overrides the ordinary filters.",
-      "CanvasLabel": "Building block dependency graph",
-      "VisibleBuildingBlocks": "visible / {0} catalog building blocks",
-      "DirectedEdges": "directed dependencies",
-      "Fit": "Fit all visible building blocks",
-      "ZoomOut": "Zoom out",
-      "ZoomIn": "Zoom in",
-      "Loading": "Loading the host catalog…",
-      "LoadError": "The catalog could not be loaded",
-      "EmptyCatalog": "No building blocks discovered",
-      "EmptyCatalogHint": "This host has not registered any building blocks in its catalog.",
-      "NoMatches": "No building blocks in this scope",
-      "NoMatchesHint": "Adjust the filters or clear the current scope to explore the catalog.",
-      "CanvasHint": "Pan and zoom to explore. Select a node to inspect; right-click for scope actions. The ledgers below provide the same identities and directed relationships.",
-      "SelectedLabel": "Selected building block",
-      "OutsideScope": "This building block is outside the current visible scope. Its catalog evidence remains available.",
-      "Dependencies": "Depends on",
-      "Dependents": "Used by",
-      "Methods": "Methods",
-      "NoDependencies": "No outgoing dependencies recorded.",
-      "NoDependents": "No incoming dependents recorded.",
-      "SelectBuildingBlock": "Trace a building block",
-      "SelectBuildingBlockHint": "Select a graph node or a ledger row to read its identity, dependency direction, and available actions.",
-      "NativeEvidence": "Building blocks and relationships",
-      "NativeEyebrow": "Accessible evidence",
-      "NativeHint": "The same visible scope, with full CLR identities and native keyboard actions. Dependencies run from the consuming building block to the required building block.",
-      "HideEvidence": "Hide ledger",
-      "ShowEvidence": "Open ledger",
-      "BuildingBlocksTab": "Building blocks · {0}",
-      "RelationshipsTab": "Relationships · {0}",
-      "BuildingBlockColumn": "Building block",
-      "ActionsColumn": "Actions",
-      "SourceColumn": "Consuming building block",
-      "TargetColumn": "Required building block",
-      "DependencyDirection": "depends on",
-      "NoEvidence": "No records in this visible scope.",
-      "PageRange": "{0}–{1} of {2} records",
-      "PreviousPage": "Previous evidence page",
-      "NextPage": "Next evidence page"
     }
+  },
+  "Workbench": {
+    "back": "Back",
+    "canvas": {
+      "chordCenterSub": "directed edges",
+      "crossMatches": "+{0} cross-cluster matches",
+      "entryTag": "Entry",
+      "extraTags": "+{0} tags",
+      "focusBadge": "Trace subject",
+      "hopCenter": "Focal subject · 0",
+      "hopDown": "+{0} hops · Downstream",
+      "hopUp": "−{0} hops · Upstream",
+      "isolatedDockLabel": "Isolated blocks (0 out · 0 in)",
+      "unassignedCard": "Unassigned"
+    },
+    "captured": "Captured",
+    "cat": {
+      "colActions": "Actions",
+      "colBlock": "Building block & full CLR key",
+      "colContext": "Context (M·D·O·R)",
+      "colDeps": "Out",
+      "colKind": "Kind",
+      "colOwner": "Owner",
+      "colStructure": "Structure / Role state",
+      "colUsedBy": "In",
+      "displayLabel": "Discovered building blocks on this host",
+      "displayUnit": "across {0} kinds",
+      "findingHub": "Highest-degree hub is {0} ({1} out / {2} in).",
+      "findingLayer": "{0} leads with {1} blocks. ",
+      "findingRuntime": "{0} work in this host and {1} are placed remotely. ",
+      "gapAll": "All context states",
+      "gapComplete": "Complete context (4/4)",
+      "gapIncomplete": "Missing context",
+      "noMatchBody": "Reset filters, re-select kinds, or try another search term.",
+      "noMatchTitle": "No building blocks match these filters",
+      "onlyAlerts": "With alerts",
+      "onlyDeps": "With dependencies",
+      "searchPlaceholder": "Search title, CLR key, subdomain, role, owner, or tag…",
+      "sortLabel": "Sort",
+      "sorts": {
+        "dependedDesc": "Depended by desc",
+        "depsDesc": "Dependencies desc",
+        "keyAsc": "Full CLR key asc",
+        "keyDesc": "Full CLR key desc",
+        "priority": "Alerts & gaps first",
+        "title": "Title A–Z"
+      },
+      "stripHeading": "Multi-select by architectural layer and kind",
+      "stripSub": "Toggle any combination of kind badges, or use Select all, Clear all, or layer quick picks.",
+      "visibleCount": "Showing {0} of {1} building blocks"
+    },
+    "clear": "Clear",
+    "close": "Close",
+    "controls": {
+      "allKinds": "All kinds ({0})",
+      "clearAll": "Clear all",
+      "displayLabel": "Visible fields",
+      "facetDomainAll": "All subdomains & platform",
+      "facetOwnerAll": "All owners",
+      "facetRoleAll": "All runtime roles",
+      "facetTagAll": "All tags",
+      "facetTierAll": "All structure tiers",
+      "kindFilterLabel": "Building block kinds",
+      "kindSummary": "{0} / {1} kinds",
+      "noKindsBody": "All kinds were deselected. Click Select all or pick one or more kind badges above.",
+      "noKindsTitle": "No building block kinds selected",
+      "selectAll": "Select all",
+      "showHealth": "Role posture",
+      "showOwner": "Owner",
+      "showRole": "Role / Structure",
+      "showTags": "Tags"
+    },
+    "copy": "Copy",
+    "coverage": {
+      "Description": "Description",
+      "Metadata": "Metadata",
+      "Ownership": "Ownership",
+      "Requirements": "Requirements"
+    },
+    "coverageDesc": {
+      "Description": "Metadata, config, or XML summary",
+      "Metadata": "Explicit [BuildingBlockMetadata]",
+      "Ownership": "Explicit metadata Owner",
+      "Requirements": "At least 1 requirement ID"
+    },
+    "coverageShort": {
+      "Description": "D",
+      "Metadata": "M",
+      "Ownership": "O",
+      "Requirements": "R"
+    },
+    "coveredContext": "{0} of 4 context dimensions covered",
+    "emptyBody": "This host has no supported Monica building-block types. Coverage has no data (--) and is not treated as complete.",
+    "emptyTitle": "No building blocks discovered",
+    "eyebrow": "Monica / Building Blocks Catalog",
+    "graph": {
+      "actConnected": "Isolate connected",
+      "actCopyKey": "Copy CLR key",
+      "actFilterKind": "Same kind only",
+      "actFocus": "Center node",
+      "actInspect": "Open full dossier",
+      "actTrace": "Trace flow",
+      "actTracing": "Active trace subject",
+      "backToAtlas": "Back to full atlas",
+      "brokenAssocNote": "{0} carry type-association diagnostics. Unresolved links draw no edge.",
+      "brokenAssocSingle": "{0} carries type-association diagnostics. Unresolved links draw no edge.",
+      "canvasFailed": "The dependency canvas could not render",
+      "canvasHintChord": "Arc length reflects coupling volume across the selected grouping dimension; arrow ribbons point toward required groups.",
+      "canvasHintForce": "Drag canvas to pan or drag nodes. Pick a Group By dimension for soft cluster envelopes, double-click to trace, wheel to zoom, press F for fullscreen.",
+      "canvasHintGroups": "Clustered by primary Business Tag (or Owner / Subdomain / Role). Hovering any cluster cross-highlights sibling blocks sharing that tag.",
+      "canvasHintLayered": "5 architectural strata left to right. Choose a Group By dimension (Project Structure, Subdomain, Role, Tag, Owner) for 2D architectural swimlanes.",
+      "canvasHintStructure": "Nested Business Subdomains (Role + Domain Core) above shared Platform & Host foundation bands, showing live Role Health and cross-domain coupling.",
+      "canvasHintTrace": "Flows run left to right (consumer → dependency). Hover any card for full causal chain, double-click to re-center, wheel to zoom, press F for fullscreen.",
+      "canvasLabel": "Building block dependency graph",
+      "chordAllHint": "Hover or click any arc on the left to isolate its outgoing and incoming flows, or switch Group By above.",
+      "chordAllTitle": "Heaviest cross-group flows",
+      "chordBlocksStat": "Blocks",
+      "chordCenterSub": "directed edges",
+      "chordClearKind": "Show all groups",
+      "chordFilterKind": "Filter atlas to this group",
+      "chordInFlows": "Most depended on by",
+      "chordNoEdges": "No directed dependency edges exist for this grouping in the current filter scope.",
+      "chordOutFlows": "Depends most on",
+      "chordRailTitle": "Selected group flows",
+      "chordTopBlocks": "Top hubs in group",
+      "clearConnected": "Exit connected scope",
+      "colConsumer": "Consuming building block",
+      "colDir": "depends on",
+      "collapseCanvas": "Show rail",
+      "colRequired": "Required building block",
+      "connectedScopeHint": "Follows dependencies in both directions and temporarily overrides standard filters.",
+      "connectedScopeTitle": "Connected component scope",
+      "crossOnlyLabel": "Highlight cross-boundary",
+      "ctxConnected": "Isolate connected component",
+      "ctxCopy": "Copy full CLR key",
+      "ctxDetails": "Open dossier",
+      "ctxFilterDomain": "Filter same subdomain",
+      "ctxFilterKind": "Filter same kind",
+      "ctxFocus": "Center in canvas",
+      "ctxTrace": "Trace flow from here",
+      "dependsOn": "Downstream (depends on)",
+      "depthAll": "All",
+      "depthLabel": "Hops",
+      "dirLabel": "Direction",
+      "dirs": {
+        "both": "Both",
+        "down": "Downstream",
+        "up": "Upstream"
+      },
+      "displayLabel": "Visible building blocks in graph scope",
+      "displayUnit": "/ {0} catalog blocks",
+      "distanceLabel": "Link distance {0}",
+      "dockDisplaySection": "Card fields",
+      "dockFilterSection": "Dimension filters",
+      "dockKindSection": "Kind multi-select",
+      "dockSearchSection": "Search & trace",
+      "dockTitle": "Canvas controls",
+      "dockViewSection": "View & grouping",
+      "downChip": "{0} downstream",
+      "edgesUnit": "{0} directed edges",
+      "entryChip": "{0} entries impacted",
+      "entryTag": "Entry",
+      "expandCanvas": "Expand canvas",
+      "expandHops": "Expand all hops",
+      "exportSvg": "Export SVG",
+      "filterBtn": "Filters",
+      "filtersActive": "Filters ({0})",
+      "finderEmpty": "No matching building blocks",
+      "finderLabel": "Search and trace any building block's dependency flow",
+      "finderMeta": "{0} · {1} out / {2} in",
+      "finderPlaceholder": "Search a building block to trace (title / CLR / domain / role / tag / owner)…",
+      "fit": "Fit canvas",
+      "focusBadge": "Trace subject",
+      "fullscreenEnter": "Fullscreen",
+      "fullscreenExit": "Exit fullscreen",
+      "groupByLabel": "Group by",
+      "groupOptions": {
+        "domain": "Subdomain",
+        "kind": "Kind",
+        "none": "Flat (none)",
+        "owner": "Owner",
+        "role": "Runtime role",
+        "structure": "Project structure",
+        "tag": "Business tag"
+      },
+      "hideIsolated": "Hide isolated",
+      "hopBadge": "{0} hops",
+      "isolatedDockLabel": "Isolated blocks (0 out · 0 in)",
+      "isolatedUnit": "{0} isolated",
+      "layoutBtn": "Force tuning",
+      "ledgerSub": "Matches the exact visible graph scope with full CLR identities, project structure, role health, and direction.",
+      "ledgerTitle": "Accessible building blocks & directed edges",
+      "legendIn": "Upstream (used by)",
+      "legendOut": "Downstream (depends on)",
+      "legendRemoteArt": "Solid third: remote artifact HTTP",
+      "legendRemoteRor": "Solid primary: [RunOnRole] remote HTTP",
+      "mediatorNote": "Note: HTTP APIs typically invoke Application Request Handlers via Mediator, so constructor analysis shows only direct references.",
+      "methodsLabel": "Methods",
+      "modeLabel": "View mode",
+      "modes": {
+        "chord": "Chord",
+        "force": "Atlas",
+        "groups": "Tag / Groups",
+        "layered": "Layers",
+        "structure": "Structure",
+        "trace": "Trace"
+      },
+      "moreBeyondDepth": "{0} more transitive blocks lie beyond this hop depth.",
+      "noDeps": "No outgoing dependencies recorded.",
+      "noMatchesBody": "Adjust filters, select more kinds, or exit the connected-component scope.",
+      "noMatchesTitle": "No building blocks in this graph scope",
+      "noUsedBy": "No incoming dependents recorded.",
+      "outsideScope": "This building block is outside the current visible scope; its catalog evidence remains inspectable.",
+      "resetView": "Reset view",
+      "scopeFinding": "{0} shows {1} blocks and {2} directed edges. ",
+      "scopeHub": "Highest-degree hub is {0} ({1} in / {2} out). ",
+      "scopePosture": "Host role posture · {0}.",
+      "scopeRoleCounts": "{0} faulted / {1} degraded",
+      "selectedTitle": "Selected building block",
+      "selectPromptBody": "Pick a node on the canvas, search above, or select a ledger row to inspect structure, role health, neighbors, and trace actions.",
+      "selectPromptTitle": "Select a building block",
+      "strengthLabel": "Repulsion {0}",
+      "structureLayoutLabel": "Granularity",
+      "structureLayouts": {
+        "flatRole": "By runtime role",
+        "nested": "Subdomain + Role"
+      },
+      "tabBlocks": "Building blocks ({0})",
+      "tabEdges": "Directed edges ({0})",
+      "toggleMiniInspector": "Inspector",
+      "traceDepthLabel": "Dependency reach · {0} · {1}",
+      "traceDownHeading": "Downstream prerequisites (subject depends on)",
+      "traceEmptyDown": "This subject has no recorded dependencies within the selected hop limit.",
+      "traceEmptyUp": "No other building blocks depend on this subject within the selected hop limit.",
+      "traceFinding": "Centered on {0} ({3}) with {1} ({4} direct) and {2} ({5} direct). ",
+      "traceKeyEntry": "Key entry is {0}. ",
+      "traceLedgerSub": "Grouped by shortest hop distance with propagation paths, role runtime state, and entry-point markers.",
+      "traceLedgerTitle": "Upstream & downstream reach of {0}",
+      "traceUpHeading": "Upstream impact (depends on subject)",
+      "unknownFocus": "Building block \"{0}\" was not found in this host's catalog; showing the full atlas.",
+      "unknownFocusTitle": "Trace subject missing from the catalog",
+      "upChip": "{0} upstream",
+      "usedBy": "Upstream (used by)",
+      "viaText": "via {0}",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "legendRemoteNode": "Dashed outline: inactive role",
+      "legendCross": "Dashed edge: cross-boundary or local-first"
+    },
+    "layers": {
+      "app": "Application & Entry",
+      "domain": "Domain, Data & Config",
+      "messaging": "Messaging & Events"
+    },
+    "loadFailedBody": "BuildingBlocksFacade returned an error. Confirm the host is reachable and retry.",
+    "loadFailedTitle": "Unable to load the host building-block catalog",
+    "loadingBody": "Reading startup-analyzed building block summaries, structural ownership, role health, and topology…",
+    "loadingTitle": "Loading host building-block catalog",
+    "navCatalog": "Catalog",
+    "navGraph": "Relationships",
+    "navLabel": "Building Blocks views",
+    "navOverview": "Overview",
+    "none": "None",
+    "notCaptured": "Not captured",
+    "ov": {
+      "alertsBadge": "{0} alerts",
+      "backlogDesc": "Ordered by error alerts, warning alerts, and missing dimensions. Catalog findings are static; role health reflects live runtime posture.",
+      "backlogTitle": "Context backlog & diagnostics",
+      "coverageHeading": "Independent context coverage",
+      "coverageRatio": "{0} / {1} blocks",
+      "coverageScope": "Denominator: whole discovered catalog (select a dimension to filter the backlog below)",
+      "displayLabel": "Building blocks needing context or diagnostics",
+      "displayUnit": "/ {0} discovered building blocks",
+      "factEdges": "Directed edges",
+      "factEdgesSub": "Top hub: {0}",
+      "factIsolated": "Isolated blocks",
+      "factIsolatedSub": "0 out & 0 in (not a runtime fault)",
+      "factRoleIssues": "Role posture",
+      "factRoleIssuesSub": "{0} faulted · {1} degraded · {2} remote",
+      "factWorking": "Working here",
+      "factWorkingSub": "{0}/{1} active or shared in this host",
+      "filterDimAll": "Any missing dimension",
+      "filterSearch": "Search title, CLR key, subdomain, role, owner, or tag…",
+      "findingAlert": "Review {0}, starting with {1}. ",
+      "findingCalm": "All {0} discovered building blocks have complete context coverage, zero structural alerts, and healthy active roles.",
+      "findingCalmStatic": "All {0} discovered building blocks cover all four context dimensions and have no catalog alerts.",
+      "findingKind": "Context gaps are concentrated in {0}. ",
+      "findingWeak": "Across {0} discovered blocks, weakest context coverage is {1} at {2} ({3}). ",
+      "inspect": "Inspect",
+      "missingPrefix": "No {0}",
+      "noBacklogBody": "Every discovered building block has metadata, description, owner, requirements, and zero catalog alerts.",
+      "noBacklogTitle": "No context backlog",
+      "noMatchBody": "Broaden the search text, kind selection, or dimension filters.",
+      "noMatchTitle": "No backlog items match these filters",
+      "pillComplete": "{0} complete",
+      "pillError": "{0} errors",
+      "pillGap": "{0} missing context",
+      "pillIsolated": "{0} isolated",
+      "pillWarning": "{0} warnings",
+      "rowsPerPage": "Rows per page",
+      "stratDims": {
+        "domain": "By subdomain & platform",
+        "kind": "By kind",
+        "owner": "By owner",
+        "tag": "By tag"
+      },
+      "stratHeading": "Multi-dimensional coverage stratigraphy",
+      "stratLegendAlert": "Has alerts",
+      "stratLegendComplete": "4/4 complete",
+      "stratLegendGap": "Missing context",
+      "stratOpenCatalog": "Open in catalog",
+      "stratOpenCatalogLabel": "Open {0} in the catalog",
+      "stratSub": "Ranked by count; each bar splits complete context, missing context, and alerted blocks. Switch dimension to review gaps by kind, subdomain, owner workload, or tag.",
+      "structuralAlertCount": "{0} structural alerts",
+      "traceGraph": "Trace flow",
+      "colBlock": "Building block & full CLR key",
+      "colKind": "Kind",
+      "colStructure": "Structure / Role state",
+      "colOwner": "Owner",
+      "colActions": "Actions",
+      "colMissing": "Missing context & alerts",
+      "colCoupling": "Out / In"
+    },
+    "refresh": "Refresh",
+    "reset": "Reset filters",
+    "retry": "Retry",
+    "scopeNote": "Startup-stable catalog discovered on this host, joined live with IRoleHealthStateProvider for instance activation & fault posture. Refresh reloads projections without rescanning assemblies.",
+    "sheet": {
+      "configHint": "Definition metadata and discovered options accessor patterns; live configuration values are never loaded here.",
+      "domainCoreRoleNote": "This domain-core block runs its background work under role {0}.",
+      "domainCoreSharedNote": "This domain-core block is available to colocated roles as shared code.",
+      "hostNote": "This block belongs to the current host's composition assembly.",
+      "crossDomainTag": "Cross-domain → {0}",
+      "detailFailedTitle": "The dossier could not be loaded",
+      "detailLoading": "Loading building block dossier",
+      "execPointsNote": "Represents execution boundaries supported by Monica adapters for this kind, not a runtime invocation guarantee.",
+      "eyebrow": "Architectural Dossier",
+      "focusInGraph": "Trace flow",
+      "kAssembly": "Assembly",
+      "kAssignedHost": "Active host placement",
+      "kConfigConsumers": "Discovered consumers",
+      "kDefKey": "Definition key",
+      "kDomain": "Subdomain",
+      "kExecPoints": "Adapter execution points",
+      "kKind": "Building block kind",
+      "kInvocationMode": "Invocation mode",
+      "kLayer": "Architectural layer",
+      "localRoleNote": "This host handles the required role {0} in process. Its current posture is {1}.",
+      "platformNote": "This platform block is shared by the roles loaded in the host.",
+      "remoteArtifactNote": "The local artifact omits this handler. Published calls route to {0}.",
+      "remoteRoleNote": "Published calls follow required role {0} over HTTP to {1}.",
+      "kOwner": "Owner",
+      "kPublishedDomain": "Published for subdomain",
+      "kReloadMode": "Inferred reload behavior",
+      "kRole": "Owning runtime role",
+      "kRunOnRole": "[RunOnRole] constraint",
+      "kRuntimeStatus": "Instance runtime state",
+      "kTags": "Tags",
+      "kTier": "Structural tier",
+      "metaDeclared": "Metadata declared",
+      "metaMissing": "Metadata missing",
+      "noAlerts": "No naming, metadata, or type-association alerts.",
+      "noConfigConsumers": "No constructor options consumers discovered in this host.",
+      "noCtor": "No parameterized public constructor recorded.",
+      "noDescription": "No description has been declared (metadata, configuration, and XML summaries are empty).",
+      "noInbound": "No other discovered building blocks depend on this one.",
+      "noMethods": "No public business methods recorded.",
+      "noOutbound": "No outgoing building-block dependencies declared.",
+      "notFoundBody": "No building block with full CLR key \"{0}\" exists in this host catalog.",
+      "notFoundTitle": "Building block not found",
+      "openConnected": "Isolate connected",
+      "openStructure": "View in structure",
+      "platformDepTag": "Shared → {0}",
+      "reqEmpty": "No [BuildingBlockRequirement] references declared on this building block.",
+      "reqHint": "Links resolve on demand via the host's IBuildingBlockRequirementLinkResolver when this dossier opens.",
+      "reqResolved": "Resolved",
+      "reqUnresolved": "Unresolved",
+      "secAlerts": "Structural diagnostics ({0})",
+      "secConfig": "Configuration behavior & consumers",
+      "secCtor": "Primary constructor parameters",
+      "secIdentity": "Identity, owner & tags",
+      "secInbound": "Used by (incoming)",
+      "secMethods": "Public methods ({0})",
+      "secOutbound": "Depends on (outgoing)",
+      "secRequirements": "Requirement traceability",
+      "secStructure": "Project structure & host runtime posture",
+      "tabOverview": "Overview & ownership",
+      "tabRelations": "Relationships ({0}/{1})",
+      "tabTechnical": "Technical & alerts ({0})",
+      "tabTechnicalWithAlerts": "Technical & alerts ({0} · !{1})"
+    },
+    "staleBody": "Last captured at {0}. Verify host reachability and retry; refresh never rescans assemblies.",
+    "staleTitle": "Refresh failed — retaining the last accepted catalog snapshot",
+    "status": {
+      "attention": "{0} need attention",
+      "calm": "Context complete",
+      "empty": "Empty catalog",
+      "failed": "Load failed",
+      "loading": "Loading",
+      "stale": "Stale snapshot"
+    },
+    "strata": {
+      "s0": "01 · Entry & Triggers",
+      "s1": "02 · Application",
+      "s2": "03 · Domain & Contracts",
+      "s3": "04 · Repositories",
+      "s4": "05 · Entities & Config"
+    },
+    "structure": {
+      "criticality": {
+        "Optional": "Optional",
+        "Required": "Required"
+      },
+      "domainCoreZone": "Domain core (shared services / repos / entities)",
+      "faultStage": {
+        "HostedServiceStartup": "Hosted service startup",
+        "PipelineSetup": "Pipeline setup",
+        "Runtime": "Runtime",
+        "RuntimeResource": "Runtime resource",
+        "SeederExecution": "Startup seeding",
+        "StartupConfiguration": "Startup configuration"
+      },
+      "foundationBand": "Shared foundation (Platform shared + Host composition)",
+      "heading": "Project structure & live role runtime posture",
+      "hostLayer": "Host composition",
+      "inspectRoleHealth": "Inspect in Role health",
+      "invocationBadgeLocalOrd": "Cross-role local-first ({0})",
+      "invocationBadgeLocalRor": "[RunOnRole] local risk ({0})",
+      "invocationBadgeRemoteArt": "Remote artifact HTTP ({0})",
+      "invocationBadgeRemoteRor": "[RunOnRole] remote HTTP ({0})",
+      "invocationHeading": "Cross-host [RunOnRole] & remote call chains",
+      "openRoleHealth": "Open Role health",
+      "openServiceDeps": "View routing in Service Discovery",
+      "ownerZoneSub": "Owner responsibility zone",
+      "platformShared": "Cross-domain protocol & shared infrastructure",
+      "remoteStatus": "{0} · {1}",
+      "roleZone": "Runtime role",
+      "routing": {
+        "localOrdinary": "In-process · Local-first",
+        "localOrdinaryShort": "Local-first",
+        "localRunOnRoleFull": "[RunOnRole(\"{0}\")] · {1}",
+        "localRunOnRoleShort": "RunOnRole · {0}",
+        "remoteArtifactFull": "Remote artifact → {0} · HTTP",
+        "remoteArtifactShort": "Remote → {0}",
+        "remoteInactiveCard": "Remote · {0}",
+        "remoteRunOnRoleFull": "[RunOnRole(\"{0}\")] → {1} · HTTP",
+        "remoteRunOnRoleShort": "RunOnRole → {0}"
+      },
+      "runOnRole": "RunOnRole",
+      "runtimeFilterLabels": {
+        "all": "All runtime states",
+        "Degraded": "Degraded role",
+        "Faulted": "Faulted role (503)",
+        "Healthy": "Healthy role",
+        "inactive": "Inactive (remote host)",
+        "issue": "Faulted / Degraded role",
+        "remoteHttp": "Cross-host remote HTTP",
+        "runOnRole": "Has [RunOnRole] constraint",
+        "shared": "Shared Platform / Host",
+        "working": "Working in this host"
+      },
+      "runtimeLabels": {
+        "Degraded": "Degraded",
+        "Faulted": "Faulted (503)",
+        "Healthy": "Active · Healthy",
+        "HostActive": "Host active",
+        "Inactive": "Inactive (remote)",
+        "Initializing": "Initializing",
+        "NotApplicable": "Role status unobserved",
+        "Shared": "Shared library"
+      },
+      "runtimeShort": {
+        "Degraded": "Degraded",
+        "Faulted": "Faulted",
+        "Healthy": "Healthy",
+        "HostActive": "Host",
+        "Inactive": "Inactive",
+        "Initializing": "Initializing",
+        "NotApplicable": "Unobserved",
+        "Shared": "Shared"
+      },
+      "runtimeUnavailable": "Role health evidence is unavailable on this host",
+      "sub": "Separates Role assemblies, Domain Cores, Platform shared libraries, and Host composition via Monica ApplicationModel, linked live to Role Health.",
+      "subdomainsBand": "Business subdomains (Role implementations + Domain cores)",
+      "tagClusterSub": "Primary tag cluster (Tags[0])",
+      "tiers": {
+        "domainCore": "Domain core (Domains.*)",
+        "host": "Host composition (Host)",
+        "platform": "Platform shared layer",
+        "role": "Role layer (Roles.*)"
+      },
+      "tierShort": {
+        "domainCore": "Domain Core",
+        "host": "Host",
+        "platform": "Platform",
+        "role": "Role"
+      },
+      "unassignedCard": "Unassigned",
+      "unassignedOwner": "Unassigned",
+      "unassignedOwnerSub": "Awaiting ownership assignment",
+      "untagged": "Untagged",
+      "untaggedSub": "Blocks with no classification tags"
+    },
+    "copyHost": "Copy host identifier"
   }
 }

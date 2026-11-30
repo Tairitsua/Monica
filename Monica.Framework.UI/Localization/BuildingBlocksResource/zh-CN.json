@@ -21,35 +21,14 @@
       "Description": "浏览程序集与枚举标识、值的说明，以及搜索匹配项。"
     }
   },
-  "Page": {
-    "Header": {
-      "Title": "构件",
-      "Eyebrow": "Monica / 架构目录",
-      "Description": "查看当前宿主的架构、上下文覆盖情况，以及需要关注的构件。"
-    },
-    "Tabs": {
-      "StatusOverview": "概览",
-      "BuildingBlock": "构件目录",
-      "ArchitectureVisualization": "依赖关系"
-    }
-  },
-  "Workspace": {
-    "Context": "架构",
-    "NavigationLabel": "构件视图"
-  },
   "Shared": {
     "Actions": {
       "Refresh": "刷新",
-      "Close": "关闭",
-      "SelectAll": "全选",
-      "Clear": "清除",
       "PreviousMatch": "上一个匹配",
       "NextMatch": "下一个匹配"
     },
     "Labels": {
-      "Unknown": "未知",
-      "NotDeclared": "未声明",
-      "None": "无"
+      "Unknown": "未知"
     },
     "Messages": {
       "LoadFailed": "加载失败: {0}",
@@ -184,227 +163,8 @@
       "NavigationFailed": "枚举导航不可用：{0}"
     }
   },
-  "BuildingBlockFilterPanel": {
-    "Fields": {
-      "SearchLabel": "搜索构件",
-      "SearchHelper": "支持按名称、完整名称、负责人、标签或描述搜索"
-    },
-    "Sections": {
-      "TypeFilter": "构件类型筛选"
-    },
-    "Formats": {
-      "TypeCount": "{0} · {1}"
-    },
-    "Switches": {
-      "OnlyDependencies": "仅显示有依赖关系的构件",
-      "OnlyAlerts": "仅显示有告警的构件"
-    },
-    "Actions": {
-      "ClearSearch": "清空搜索"
-    }
-  },
-  "BuildingBlockLayoutPanel": {
-    "Sections": {
-      "LayoutType": "布局类型"
-    },
-    "Layouts": {
-      "Force": "力导向",
-      "Hierarchy": "层次",
-      "Circular": "环形",
-      "MultiCircular": "多层环形"
-    },
-    "Fields": {
-      "ForceDistance": "节点间距: {0}",
-      "ForceStrength": "斥力强度: {0}"
-    },
-    "Workspace": {
-      "DistanceLabel": "力导向连接距离",
-      "StrengthLabel": "力导向排斥强度"
-    }
-  },
-  "BuildingBlockMonitor": {
-    "Header": {
-      "Title": "构件目录",
-      "Description": "查找已发现的能力，查看完整标识并检查架构关系。",
-      "Eyebrow": "架构注册目录"
-    },
-    "Columns": {
-      "Name": "构件名称",
-      "FullName": "完整名称",
-      "Type": "构件类型",
-      "Dependencies": "依赖数量",
-      "DependedBy": "被依赖数量",
-      "Actions": "操作"
-    },
-    "States": {
-      "Empty": "暂无构件数据，请点击刷新按钮加载数据。",
-      "NoMatches": "没有符合当前筛选条件的构件。",
-      "Retained": "仍显示上次加载的目录，本次刷新未替换已有数据。"
-    },
-    "Summary": {
-      "VisibleCount": "显示 {0} / {1} 个构件",
-      "SortHint": "名称与完整名称支持多列排序。",
-      "SortBy": "排序方式"
-    },
-    "Sorting": {
-      "KeyAscending": "完整标识：升序",
-      "KeyDescending": "完整标识：降序",
-      "KeyNone": "按完整标识排序"
-    },
-    "Actions": {
-      "Reset": "重置筛选",
-      "Inspect": "查看 {0}"
-    }
-  },
-  "BuildingBlockDetailDialog": {
-    "Title": "架构档案",
-    "Fields": {
-      "Owner": "负责人",
-      "Dependencies": "依赖构件",
-      "DependedBy": "被依赖构件",
-      "Methods": "方法信息",
-      "Alerts": "告警信息",
-      "ConstructorParameters": "构造参数",
-      "DefinitionKey": "定义键",
-      "ConfigurationMode": "访问模式"
-    },
-    "Sections": {
-      "Requirements": "需求追溯",
-      "RequirementsHint": "仅在打开详情时，由当前应用解析需求跳转地址。",
-      "Tags": "标签",
-      "Relationships": "架构关系",
-      "Configuration": "配置行为",
-      "TechnicalShape": "技术结构",
-      "PublicMethods": "公共方法（{0}）",
-      "Identity": "构件",
-      "RelationshipsHint": "通过完整目录标识查看出向依赖与入向引用。",
-      "ConfigurationHint": "配置定义元数据与已发现的选项访问方式，此处不加载配置值。",
-      "TechnicalHint": "已发现的构造函数与公开方法元数据。查看档案不会执行构件。"
-    },
-    "Badges": {
-      "MetadataDeclared": "已声明元数据",
-      "MetadataMissing": "缺少元数据",
-      "Resolved": "可访问",
-      "Unresolved": "未解析"
-    },
-    "States": {
-      "Loading": "正在加载构件详情...",
-      "LoadFailed": "无法加载构件详情：{0}",
-      "NoRequirements": "当前构件尚未声明需求引用。",
-      "NoDescription": "此构件尚未声明描述。"
-    },
-    "Actions": {
-      "FocusInGraph": "在关系图中聚焦"
-    }
-  },
-  "BuildingBlockDashboard": {
-    "Actions": {
-      "Retry": "重试",
-      "Inspect": "查看 {0}"
-    },
-    "Service": {
-      "Eyebrow": "当前服务目录",
-      "ProjectName": "项目：{0}",
-      "AppId": "应用标识：{0}",
-      "Domain": "领域：{0}",
-      "Scope": "当前主机已发现的构件目录。刷新此视图不会重新扫描程序集或执行构件。"
-    },
-    "Metrics": {
-      "TotalBuildingBlocks": "构件",
-      "Kinds": "构件类型"
-    },
-    "Sections": {
-      "Distribution": "构件分布",
-      "DistributionHint": "当前服务中已发现的架构类型。",
-      "Coverage": "上下文覆盖",
-      "CoverageHint": "针对全部构件独立计算的上下文证据维度。",
-      "ArchitectureHealth": "拓扑与诊断",
-      "ArchitectureHealthHint": "当前服务的依赖拓扑与显式发现诊断。",
-      "CoverageGaps": "需要完善上下文的构件",
-      "CoverageGapsHint": "查看缺失上下文与已声明的诊断。这些是目录分析结果，不代表运行时健康状态。",
-      "CoverageEyebrow": "上下文完备度",
-      "WholeCatalog": "完整目录",
-      "AttentionEyebrow": "上下文待完善项"
-    },
-    "Coverage": {
-      "Metadata": "元数据",
-      "Description": "说明",
-      "Ownership": "负责人",
-      "Requirements": "需求追溯",
-      "Ratio": "{0} / {1} 个构件"
-    },
-    "Health": {
-      "DependencyEdges": "依赖关系",
-      "IsolatedBuildingBlocks": "孤立构件",
-      "Errors": "错误",
-      "Warnings": "警告",
-      "Information": "信息"
-    },
-    "Gaps": {
-      "Missing": "缺少{0}",
-      "Alerts": "{0} 个告警",
-      "VisibleCount": "显示 {0} / {1} 个待完善构件",
-      "PageRange": "第 {0}–{1} 项，共 {2} 项",
-      "PageSize": "每页行数",
-      "FirstPage": "第一页",
-      "PreviousPage": "上一页",
-      "NextPage": "下一页",
-      "LastPage": "最后一页",
-      "PageNumber": "{0} / {1}"
-    },
-    "States": {
-      "Loading": "正在加载架构状态...",
-      "LoadFailedTitle": "架构状态暂不可用",
-      "LoadFailed": "无法加载构件状态面板：{0}",
-      "EmptyTitle": "未发现构件",
-      "EmptyDescription": "当前服务中没有受支持的构件类型。此时覆盖率为无数据，不视为已完成。",
-      "NoCoverageGaps": "所有构件的上下文元数据均已完整，且没有目录告警。",
-      "Retained": "仍显示上次加载的快照，本次刷新未替换已有数据。",
-      "NoGapMatches": "没有待完善构件符合当前筛选条件。"
-    },
-    "Filters": {
-      "Search": "搜索待完善项",
-      "Placeholder": "名称、完整名称、负责人、标签或描述",
-      "Type": "构件类型",
-      "AllTypes": "全部类型",
-      "Missing": "缺失上下文",
-      "AllGaps": "任意上下文维度",
-      "OnlyAlerts": "仅有告警的构件",
-      "Reset": "重置筛选"
-    }
-  },
   "BuildingBlockVisualization": {
-    "Header": {
-      "Title": "项目架构可视化",
-      "Description": "交互式探索构件拓扑，并按类型、关系或告警状态收敛视图。"
-    },
-    "Actions": {
-      "RefreshTooltip": "刷新数据",
-      "ResetViewTooltip": "重置视图",
-      "LayoutSettingsTooltip": "布局设置",
-      "FilterSettingsTooltip": "筛选设置"
-    },
-    "States": {},
-    "Legend": {
-      "SimpleBuildingBlock": "圆形：简单构件",
-      "ComplexBuildingBlock": "矩形：复杂构件"
-    },
-    "Messages": {
-      "CopiedToClipboard": "已复制到剪贴板。",
-      "ShowingRelatedNodes": "正在显示与 {0} 连通的所有节点。"
-    },
-    "ContextMenu": {
-      "Details": "查看详情",
-      "FocusNode": "聚焦此节点",
-      "FilterByType": "筛选同类型",
-      "ClearRelatedFilter": "取消连通节点筛选",
-      "ShowOtherRelatedNodes": "显示其他连通节点",
-      "ShowRelatedNodes": "显示连通节点",
-      "ClearAllFilters": "清除所有筛选",
-      "CopyFullName": "复制完整名称"
-    },
     "Graph": {
-      "NoMetadata": "暂无元数据",
       "Tooltip": {
         "Type": "类型: {0}",
         "Dependencies": "依赖数: {0}",
@@ -422,49 +182,510 @@
         "DependencyCount": "依赖数量",
         "MethodCount": "方法数量"
       }
-    },
-    "Workspace": {
-      "Eyebrow": "依赖图谱",
-      "ConnectedScope": "连通分量",
-      "ConnectedScopeHint": "此范围沿两个方向追踪依赖关系，并暂时覆盖普通筛选条件。",
-      "CanvasLabel": "构件依赖图",
-      "VisibleBuildingBlocks": "个可见构件 / 目录共 {0} 个",
-      "DirectedEdges": "条定向依赖",
-      "Fit": "适配全部可见构件",
-      "ZoomOut": "缩小",
-      "ZoomIn": "放大",
-      "Loading": "正在读取主机目录…",
-      "LoadError": "无法读取目录",
-      "EmptyCatalog": "未发现构件",
-      "EmptyCatalogHint": "当前主机目录中没有已注册的构件。",
-      "NoMatches": "当前范围内没有构件",
-      "NoMatchesHint": "调整筛选条件或清除当前范围以查看目录。",
-      "CanvasHint": "拖动或缩放以探索，选择节点查看详情，右键打开范围操作。下方清单提供相同的构件标识与定向关系。",
-      "SelectedLabel": "所选构件",
-      "OutsideScope": "此构件不在当前可见范围内，仍可查看其目录信息。",
-      "Dependencies": "依赖",
-      "Dependents": "被依赖",
-      "Methods": "方法",
-      "NoDependencies": "未记录出向依赖。",
-      "NoDependents": "未记录入向依赖。",
-      "SelectBuildingBlock": "追踪一个构件",
-      "SelectBuildingBlockHint": "选择图中节点或清单行，查看其标识、依赖方向与可用操作。",
-      "NativeEvidence": "构件与关系",
-      "NativeEyebrow": "可访问的信息",
-      "NativeHint": "与图相同的可见范围，保留完整 CLR 标识并支持键盘操作。依赖方向由使用方指向被依赖方。",
-      "HideEvidence": "收起清单",
-      "ShowEvidence": "展开清单",
-      "BuildingBlocksTab": "构件 · {0}",
-      "RelationshipsTab": "关系 · {0}",
-      "BuildingBlockColumn": "构件",
-      "ActionsColumn": "操作",
-      "SourceColumn": "使用方构件",
-      "TargetColumn": "被依赖构件",
-      "DependencyDirection": "依赖于",
-      "NoEvidence": "当前可见范围内没有记录。",
-      "PageRange": "第 {0}–{1} 项，共 {2} 项",
-      "PreviousPage": "上一页",
-      "NextPage": "下一页"
     }
+  },
+  "Workbench": {
+    "back": "返回上一项",
+    "canvas": {
+      "chordCenterSub": "条有向依赖",
+      "crossMatches": "+{0} 个跨区匹配",
+      "entryTag": "入口",
+      "extraTags": "+{0} 个 Tag",
+      "focusBadge": "追踪焦点",
+      "hopCenter": "焦点构件 · 0 跳",
+      "hopDown": "+{0} 跳 · 下游依赖",
+      "hopUp": "−{0} 跳 · 上游影响",
+      "isolatedDockLabel": "孤立构件（0 出度 · 0 入度）",
+      "unassignedCard": "未分配"
+    },
+    "captured": "采集时间",
+    "cat": {
+      "colActions": "操作",
+      "colBlock": "构件名称与完整标识",
+      "colContext": "上下文 (元·说·责·需)",
+      "colDeps": "依赖",
+      "colKind": "类型",
+      "colOwner": "负责人",
+      "colStructure": "项目结构 / 角色态",
+      "colUsedBy": "被依赖",
+      "displayLabel": "当前宿主已发现的构件总量",
+      "displayUnit": "跨 {0} 种类型",
+      "findingHub": "核心耦合枢纽为 {0}（出度 {1} / 入度 {2}）。",
+      "findingLayer": "{0} 占比最高，共 {1} 个构件。",
+      "findingRuntime": "{0} 个构件在本实例工作，{1} 个归属对端宿主。",
+      "gapAll": "全部上下文状态",
+      "gapComplete": "上下文完整 (4/4)",
+      "gapIncomplete": "存在上下文缺失",
+      "noMatchBody": "请清除部分筛选条件、调整类型选择或更换关键词。",
+      "noMatchTitle": "目录中没有匹配的构件",
+      "onlyAlerts": "仅含告警",
+      "onlyDeps": "仅有关联依赖",
+      "searchPlaceholder": "搜索名称、CLR 完整标识、子域、角色、负责人或标签…",
+      "sortLabel": "排序",
+      "sorts": {
+        "dependedDesc": "被依赖数 降序",
+        "depsDesc": "出向依赖数 降序",
+        "keyAsc": "完整 CLR 标识 升序",
+        "keyDesc": "完整 CLR 标识 降序",
+        "priority": "告警与缺失优先",
+        "title": "显示名称 A–Z"
+      },
+      "stripHeading": "按架构层级与类型多选筛选",
+      "stripSub": "支持点击多个类型徽标组合筛选，或一键全选 / 取消全选 / 按层级快选。",
+      "visibleCount": "显示 {0} / {1} 个构件"
+    },
+    "clear": "清除",
+    "close": "关闭",
+    "controls": {
+      "allKinds": "全部类型（{0}）",
+      "clearAll": "取消全选",
+      "displayLabel": "节点 / 列表显隐",
+      "facetDomainAll": "全部子域 / 平台",
+      "facetOwnerAll": "全部负责人",
+      "facetRoleAll": "全部运行角色",
+      "facetTagAll": "全部业务 Tag",
+      "facetTierAll": "全部结构层",
+      "kindFilterLabel": "构件类型多选",
+      "kindSummary": "已选 {0} / {1} 种类型",
+      "noKindsBody": "你已取消全选构件类型。点击上方“全选”或任一类型徽标即可恢复显示。",
+      "noKindsTitle": "未选择任何构件类型",
+      "selectAll": "全选",
+      "showHealth": "角色态",
+      "showOwner": "负责人",
+      "showRole": "角色 / 结构",
+      "showTags": "业务 Tag"
+    },
+    "copy": "复制",
+    "coverage": {
+      "Description": "说明",
+      "Metadata": "元数据",
+      "Ownership": "负责人",
+      "Requirements": "需求追溯"
+    },
+    "coverageDesc": {
+      "Description": "元数据、配置或 XML 说明",
+      "Metadata": "显式 [BuildingBlockMetadata]",
+      "Ownership": "显式声明负责人 Owner",
+      "Requirements": "至少声明 1 项需求标识"
+    },
+    "coverageShort": {
+      "Description": "说",
+      "Metadata": "元",
+      "Ownership": "责",
+      "Requirements": "需"
+    },
+    "coveredContext": "覆盖 4 个上下文维度中的 {0} 个",
+    "emptyBody": "该宿主中未注册受支持的 Monica 构件类型。上下文覆盖率记为无数据（--），不视为已完成。",
+    "emptyTitle": "当前宿主未发现构件",
+    "eyebrow": "Monica / 架构构件目录",
+    "graph": {
+      "actConnected": "隔离连通分量",
+      "actCopyKey": "复制 CLR 标识",
+      "actFilterKind": "仅看同类型",
+      "actFocus": "画布居中",
+      "actInspect": "打开完整档案",
+      "actTrace": "追踪依赖流向",
+      "actTracing": "当前追踪焦点",
+      "backToAtlas": "返回全景图谱",
+      "brokenAssocNote": "图中 {0} 存在类型关联告警，缺失的关联不会形成依赖边。",
+      "brokenAssocSingle": "图中 {0} 存在类型关联告警，缺失的关联不会形成依赖边。",
+      "canvasFailed": "无法渲染依赖关系图谱",
+      "canvasHintChord": "弧段长度反映所选维度的依赖活跃度，箭头绸带指向被依赖方；切换分组维度可查看跨类型、跨子域、跨角色、跨 Tag 或跨负责人流向。",
+      "canvasHintForce": "拖动平移或拖放节点位置；开启分组维度可呈现集群包络，双击追踪流向，滚轮缩放，按 F 进入网页全屏。",
+      "canvasHintGroups": "按业务 Tag（或负责人 / 子域 / 角色）分区聚合；多 Tag 构件归入主业务集群，悬停任一集群同时高亮跨区共享该 Tag 的构件。",
+      "canvasHintLayered": "横轴为 5 层架构（入口 → 实体与配置）；切换“分组维度”可升级为二维泳道矩阵（按项目结构 / 子域 / 角色 / Tag / 负责人分组）。",
+      "canvasHintStructure": "按业务子域（角色实现 + 子域核心）与底部 Platform 共享层 / 宿主层分区排布，直观展现角色健康态与跨子域依赖。",
+      "canvasHintTrace": "流向自左向右（使用方 → 被依赖方）；悬停任意卡片高亮整条因果链，双击切换焦点，滚轮或按键缩放，按 F 进入网页全屏。",
+      "canvasLabel": "构件依赖关系交互图谱",
+      "chordAllHint": "悬停或点击左侧任意弧段查看精确出向与入向分布；切换分组维度可透视不同边界的耦合。",
+      "chordAllTitle": "跨组依赖主干",
+      "chordBlocksStat": "构件数",
+      "chordCenterSub": "条有向依赖",
+      "chordClearKind": "查看全部分组",
+      "chordFilterKind": "按此分组筛选全景",
+      "chordInFlows": "主要被依赖来源",
+      "chordNoEdges": "当前筛选范围内没有满足该分组维度的有向依赖边。",
+      "chordOutFlows": "主要依赖指向",
+      "chordRailTitle": "所选维度流向",
+      "chordTopBlocks": "该分组核心枢纽",
+      "clearConnected": "退出连通范围",
+      "colConsumer": "使用方构件",
+      "colDir": "依赖于",
+      "collapseCanvas": "恢复侧栏",
+      "colRequired": "被依赖构件",
+      "connectedScopeHint": "沿出向与入向双向追踪全部连通构件，临时覆盖常规筛选条件。",
+      "connectedScopeTitle": "连通分量隔离范围",
+      "crossOnlyLabel": "高亮跨区依赖",
+      "ctxConnected": "隔离连通分量",
+      "ctxCopy": "复制完整 CLR 标识",
+      "ctxDetails": "查看架构档案",
+      "ctxFilterDomain": "仅显示同子域",
+      "ctxFilterKind": "仅显示同类型",
+      "ctxFocus": "画布居中定位",
+      "ctxTrace": "以它为中心追踪流向",
+      "dependsOn": "下游依赖（它依赖）",
+      "depthAll": "全部",
+      "depthLabel": "跳数",
+      "dirLabel": "方向",
+      "dirs": {
+        "both": "双向",
+        "down": "仅下游",
+        "up": "仅上游"
+      },
+      "displayLabel": "当前图谱范围可见构件",
+      "displayUnit": "/ {0} 个目录构件",
+      "distanceLabel": "连线间距 {0}",
+      "dockDisplaySection": "卡片要素显隐",
+      "dockFilterSection": "多维筛选",
+      "dockKindSection": "构件类型多选",
+      "dockSearchSection": "搜索与追踪",
+      "dockTitle": "画布控制台",
+      "dockViewSection": "视图与分组",
+      "downChip": "下游依赖 {0}",
+      "edgesUnit": "{0} 条有向依赖",
+      "entryChip": "入口受影响 {0}",
+      "entryTag": "入口",
+      "expandCanvas": "展开画布",
+      "expandHops": "展开全部跳数",
+      "exportSvg": "导出 SVG",
+      "filterBtn": "筛选",
+      "filtersActive": "筛选（{0}）",
+      "finderEmpty": "未找到匹配的构件",
+      "finderLabel": "搜索并追踪任意构件的依赖流向",
+      "finderMeta": "{0} · 依赖 {1} / 被依赖 {2}",
+      "finderPlaceholder": "搜索构件追踪流向（名称 / CLR / 子域 / 角色 / Tag / 负责人）…",
+      "fit": "适配画面",
+      "focusBadge": "追踪焦点",
+      "fullscreenEnter": "网页全屏",
+      "fullscreenExit": "退出全屏",
+      "groupByLabel": "分组维度",
+      "groupOptions": {
+        "domain": "子域",
+        "kind": "构件类型",
+        "none": "不分组",
+        "owner": "负责人",
+        "role": "运行角色",
+        "structure": "项目结构",
+        "tag": "业务 Tag"
+      },
+      "hideIsolated": "隐藏孤立节点",
+      "hopBadge": "{0} 跳",
+      "isolatedDockLabel": "孤立构件（0 出度 · 0 入度）",
+      "isolatedUnit": "{0} 个孤立构件",
+      "layoutBtn": "力场参数",
+      "ledgerSub": "与图谱保持完全一致的可见范围，完整展示 CLR 标识、项目结构、角色运行态与依赖方向，支持全键盘操作。",
+      "ledgerTitle": "可访问的构件与有向关系清单",
+      "legendIn": "上游影响（被使用）",
+      "legendOut": "下游依赖（使用）",
+      "legendRemoteArt": "实线辅助色：远端制品 HTTP",
+      "legendRemoteRor": "实线主色：[RunOnRole] 跨宿主 HTTP",
+      "mediatorNote": "注意：应用请求处理程序通常由 HTTP API 通过 Mediator 间接触发，静态构造函数分析仅呈现直接引用边。",
+      "methodsLabel": "公开方法",
+      "modeLabel": "视图模式",
+      "modes": {
+        "chord": "流向弦图",
+        "force": "力导全景",
+        "groups": "Tag 分组",
+        "layered": "架构分层",
+        "structure": "项目结构",
+        "trace": "追踪流"
+      },
+      "moreBeyondDepth": "超出当前跳数外还有 {0} 个间接关联构件。",
+      "noDeps": "未记录出向依赖。",
+      "noMatchesBody": "请放宽多维筛选条件、勾选更多构件类型或退出连通分量范围。",
+      "noMatchesTitle": "当前图谱范围无匹配构件",
+      "noUsedBy": "未记录入向依赖。",
+      "outsideScope": "该构件不在当前可见图谱范围内，但其完整目录证据仍可查阅。",
+      "resetView": "重置视角",
+      "scopeFinding": "当前视图「{0}」呈现 {1} 个构件与 {2} 条有向依赖。",
+      "scopeHub": "核心枢纽为 {0}（{1} 入 / {2} 出）。",
+      "scopePosture": "本实例有 {0}。",
+      "scopeRoleCounts": "{0} 熔断 / {1} 降级角色",
+      "selectedTitle": "所选构件上下文",
+      "selectPromptBody": "点击图谱节点、搜索构件或下方清单任意行，立即查看其项目结构、角色运行态、双向依赖与流向追踪操作。",
+      "selectPromptTitle": "选择一个构件节点",
+      "strengthLabel": "斥力强度 {0}",
+      "structureLayoutLabel": "结构粒度",
+      "structureLayouts": {
+        "flatRole": "按运行角色平铺",
+        "nested": "子域 + 角色层级"
+      },
+      "tabBlocks": "构件 ({0})",
+      "tabEdges": "有向关系 ({0})",
+      "toggleMiniInspector": "详情浮窗",
+      "traceDepthLabel": "依赖可达范围 · {0} · {1}",
+      "traceDownHeading": "下游前置（它依赖的构件）",
+      "traceEmptyDown": "此构件在当前跳数范围内不依赖其他构件。",
+      "traceEmptyUp": "在当前跳数范围内没有其他构件依赖此构件。",
+      "traceFinding": "围绕 {0}（{3}），{1}（直连 {4} 个），{2}（直连 {5} 个）。",
+      "traceKeyEntry": "优先关注入口 {0}。",
+      "traceLedgerSub": "按最短跳数分列上游影响面与下游前置依赖，标注传播经由路径、角色运行态与入口类型。",
+      "traceLedgerTitle": "「{0}」上下游跳数账本",
+      "traceUpHeading": "上游影响（依赖它的构件）",
+      "unknownFocus": "未在当前宿主目录中找到标识为「{0}」的构件，已切回全景拓扑。",
+      "unknownFocusTitle": "目录中缺少追踪对象",
+      "upChip": "上游影响 {0}",
+      "usedBy": "上游影响（依赖它）",
+      "viaText": "经由 {0}",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "legendRemoteNode": "虚线轮廓：角色未在本实例启用",
+      "legendCross": "虚线依赖：跨边界或本机直调"
+    },
+    "layers": {
+      "app": "应用与入口层",
+      "domain": "领域、数据与配置层",
+      "messaging": "消息与事件层"
+    },
+    "loadFailedBody": "调用 BuildingBlocksFacade 时返回错误。请确认宿主服务可达后重试。",
+    "loadFailedTitle": "无法加载当前宿主构件目录",
+    "loadingBody": "加载启动期分析完成的构件摘要、项目结构归属、角色运行态与依赖拓扑…",
+    "loadingTitle": "正在读取当前宿主构件目录",
+    "navCatalog": "构件目录",
+    "navGraph": "依赖关系",
+    "navLabel": "构件工作区视图",
+    "navOverview": "构件概览",
+    "none": "无",
+    "notCaptured": "未采集",
+    "ov": {
+      "alertsBadge": "{0} 条告警",
+      "backlogDesc": "按错误告警、警告告警、缺失维度数排序；目录告警属于发现期静态证据，角色状态则实时联动角色健康页。",
+      "backlogTitle": "待完善上下文与结构告警清单",
+      "coverageHeading": "独立上下文覆盖维度",
+      "coverageRatio": "{0} / {1} 个构件",
+      "coverageScope": "分母：全量已发现构件（点击任意维度筛选下方待完善清单）",
+      "displayLabel": "需要完善上下文或存在结构告警的构件",
+      "displayUnit": "/ {0} 个已发现构件",
+      "factEdges": "有向依赖边",
+      "factEdgesSub": "最高枢纽：{0}",
+      "factIsolated": "孤立构件",
+      "factIsolatedSub": "0 出度且 0 入度（非运行故障）",
+      "factRoleIssues": "异常 / 未启用角色",
+      "factRoleIssuesSub": "熔断 {0} · 降级 {1} · 对端未启用 {2}",
+      "factWorking": "本实例工作中",
+      "factWorkingSub": "共 {0}/{1} 个构件在当前宿主生效",
+      "filterDimAll": "任意缺失维度",
+      "filterSearch": "搜索名称、完整 CLR 标识、子域、角色、负责人或标签…",
+      "findingAlert": "发现 {0}，优先排查 {1}。",
+      "findingCalm": "当前宿主共发现 {0} 个构件，全部 4 项上下文维度覆盖完整、无结构告警，且本实例已激活角色运行正常。",
+      "findingCalmStatic": "全部 {0} 个已发现构件均覆盖四项上下文维度，且无目录告警。",
+      "findingKind": "上下文缺口最集中于 {0}。",
+      "findingWeak": "全量 {0} 个构件中，最薄弱维度为 {1}，覆盖率 {2}（{3}）。",
+      "inspect": "查看档案",
+      "missingPrefix": "缺{0}",
+      "noBacklogBody": "所有已发现构件均已具备元数据、说明、负责人与需求追溯，且无目录告警。",
+      "noBacklogTitle": "无待完善构件",
+      "noMatchBody": "尝试放宽搜索关键词、类型选择或维度筛选。",
+      "noMatchTitle": "没有符合当前筛选条件的待关注构件",
+      "pillComplete": "上下文完整 {0}",
+      "pillError": "错误告警 {0}",
+      "pillGap": "上下文缺失 {0}",
+      "pillIsolated": "孤立构件 {0}",
+      "pillWarning": "警告告警 {0}",
+      "rowsPerPage": "每页行数",
+      "stratDims": {
+        "domain": "按子域与平台层",
+        "kind": "按构件类型",
+        "owner": "按负责人",
+        "tag": "按业务 Tag"
+      },
+      "stratHeading": "多维分布与覆盖图谱",
+      "stratLegendAlert": "含结构告警",
+      "stratLegendComplete": "4/4 完整",
+      "stratLegendGap": "缺少上下文",
+      "stratOpenCatalog": "在目录中查看",
+      "stratOpenCatalogLabel": "在目录中查看 {0}",
+      "stratSub": "按数量排序；每条带呈现完整上下文、待完善与结构告警构成。切换维度可从类型、子域结构、负责人或业务 Tag 审视缺口与工作量。",
+      "structuralAlertCount": "{0} 条结构告警",
+      "traceGraph": "追踪依赖流向",
+      "colBlock": "构件名称与完整标识",
+      "colKind": "类型",
+      "colStructure": "项目结构 / 角色态",
+      "colOwner": "负责人",
+      "colActions": "操作",
+      "colMissing": "缺失上下文与告警",
+      "colCoupling": "依赖 / 被依赖"
+    },
+    "refresh": "刷新",
+    "reset": "重置筛选",
+    "retry": "重试",
+    "scopeNote": "当前宿主启动期确定的静态构件目录，并与当前实例的实时角色健康注册表（IRoleHealthStateProvider）联动；刷新仅重新读取投影，不会重新扫描程序集或执行构件。",
+    "sheet": {
+      "configHint": "展示配置定义元数据与发现的选项访问模式，此处不会读取或暴露实际配置值。",
+      "domainCoreRoleNote": "该子域核心构件的后台任务由角色 {0} 执行。",
+      "domainCoreSharedNote": "该子域核心构件作为共享代码供同宿主角色使用。",
+      "hostNote": "该构件属于当前宿主的组合程序集。",
+      "crossDomainTag": "跨子域 → {0}",
+      "detailFailedTitle": "无法读取构件档案",
+      "detailLoading": "正在读取构件档案",
+      "execPointsNote": "仅表示 Monica 适配器为该类型支持的执行边界，不保证每个实例都会触发。",
+      "eyebrow": "架构档案 · Architectural Dossier",
+      "focusInGraph": "追踪依赖流向",
+      "kAssembly": "所属程序集",
+      "kAssignedHost": "激活归属宿主",
+      "kConfigConsumers": "已发现消费者",
+      "kDefKey": "配置定义键",
+      "kDomain": "所属子域",
+      "kExecPoints": "适配器执行入口",
+      "kKind": "构件类型",
+      "kInvocationMode": "调用方式",
+      "kLayer": "所属架构层",
+      "localRoleNote": "本宿主在进程内执行所需角色 {0}，当前角色状态为 {1}。",
+      "platformNote": "该平台构件由当前宿主加载的角色共享。",
+      "remoteArtifactNote": "本机构建产物未包含此处理程序，已发布调用路由至 {0}。",
+      "remoteRoleNote": "已发布调用通过 HTTP 路由到 {1} 上的所需角色 {0}。",
+      "kOwner": "负责人",
+      "kPublishedDomain": "发布面向子域",
+      "kReloadMode": "推断重载行为",
+      "kRole": "所属运行角色",
+      "kRunOnRole": "[RunOnRole] 执行约束",
+      "kRuntimeStatus": "当前实例工作态",
+      "kTags": "业务与技术标签",
+      "kTier": "项目结构层",
+      "metaDeclared": "已声明元数据",
+      "metaMissing": "缺少元数据",
+      "noAlerts": "无命名规范、元数据或类型关联告警。",
+      "noConfigConsumers": "未在当前宿主构造函数中发现该配置类的选项注入消费者。",
+      "noCtor": "无公开带参构造函数。",
+      "noDescription": "此构件尚未声明描述（元数据、配置注解及 XML 文档均为空）。",
+      "noInbound": "当前宿主目录中没有其他构件依赖此构件。",
+      "noMethods": "未记录公开业务方法。",
+      "noOutbound": "当前构件未声明对其他构件的依赖。",
+      "notFoundBody": "当前宿主目录中不存在完整标识为「{0}」的构件。请检查链接或返回目录。",
+      "notFoundTitle": "未找到该构件标识",
+      "openConnected": "隔离连通分量",
+      "openStructure": "项目结构中查看",
+      "platformDepTag": "共享底座 → {0}",
+      "reqEmpty": "当前构件尚未声明 [BuildingBlockRequirement] 引用。",
+      "reqHint": "链接仅在打开档案时由应用注册的 IBuildingBlockRequirementLinkResolver 实时解析。",
+      "reqResolved": "可访问",
+      "reqUnresolved": "未解析",
+      "secAlerts": "结构诊断告警 ({0})",
+      "secConfig": "配置行为与消费者",
+      "secCtor": "主构造函数参数",
+      "secIdentity": "身份、负责人与标签",
+      "secInbound": "入向依赖（Used by）",
+      "secMethods": "公开方法 ({0})",
+      "secOutbound": "出向依赖（Depends on）",
+      "secRequirements": "需求追溯",
+      "secStructure": "项目结构与本实例运行状态",
+      "tabOverview": "概览与归属",
+      "tabRelations": "架构关系 ({0}/{1})",
+      "tabTechnical": "技术结构与告警（{0}）",
+      "tabTechnicalWithAlerts": "技术结构与告警（{0} · !{1}）"
+    },
+    "staleBody": "上次成功采集于 {0}。请检查宿主连接后重试刷新；刷新不会重新扫描程序集。",
+    "staleTitle": "本次刷新失败，继续显示上次已采集的目录快照",
+    "status": {
+      "attention": "{0} 项待关注",
+      "calm": "上下文完整",
+      "empty": "空目录",
+      "failed": "加载失败",
+      "loading": "读取中",
+      "stale": "快照已陈旧"
+    },
+    "strata": {
+      "s0": "01 · 入口与触发",
+      "s1": "02 · 应用与编排",
+      "s2": "03 · 领域与契约",
+      "s3": "04 · 持久化仓储",
+      "s4": "05 · 实体与配置"
+    },
+    "structure": {
+      "criticality": {
+        "Optional": "可选",
+        "Required": "必需"
+      },
+      "domainCoreZone": "子域核心（共享被动服务 / 仓储 / 实体）",
+      "faultStage": {
+        "HostedServiceStartup": "托管服务启动",
+        "PipelineSetup": "管道配置",
+        "Runtime": "运行时",
+        "RuntimeResource": "运行时资源",
+        "SeederExecution": "启动播种",
+        "StartupConfiguration": "启动配置"
+      },
+      "foundationBand": "共享底座（Platform 共享层 + 宿主装配）",
+      "heading": "项目结构与本实例角色运行态",
+      "hostLayer": "宿主装配层",
+      "inspectRoleHealth": "在角色健康页诊断",
+      "invocationBadgeLocalOrd": "跨角色本机直调 ({0})",
+      "invocationBadgeLocalRor": "[RunOnRole] 本机风险 ({0})",
+      "invocationBadgeRemoteArt": "远端制品 HTTP ({0})",
+      "invocationBadgeRemoteRor": "[RunOnRole] 远端 HTTP ({0})",
+      "invocationHeading": "跨宿主 [RunOnRole] 与远端调用链",
+      "openRoleHealth": "前往角色健康页",
+      "openServiceDeps": "在服务发现查看路由",
+      "ownerZoneSub": "负责人归属区域",
+      "platformShared": "跨子域共享协议与基础设施",
+      "remoteStatus": "{0} · {1}",
+      "roleZone": "运行角色实现",
+      "routing": {
+        "localOrdinary": "本机直调 · Local-first",
+        "localOrdinaryShort": "本机直调",
+        "localRunOnRoleFull": "[RunOnRole(\"{0}\")] · {1}",
+        "localRunOnRoleShort": "RunOnRole · {0}",
+        "remoteArtifactFull": "远端制品 → {0} · HTTP",
+        "remoteArtifactShort": "远端 → {0}",
+        "remoteInactiveCard": "远端 · {0}",
+        "remoteRunOnRoleFull": "[RunOnRole(\"{0}\")] → {1} · HTTP",
+        "remoteRunOnRoleShort": "RunOnRole → {0}"
+      },
+      "runOnRole": "RunOnRole",
+      "runtimeFilterLabels": {
+        "all": "全部运行态",
+        "Degraded": "降级角色",
+        "Faulted": "已熔断角色 (503)",
+        "Healthy": "健康角色",
+        "inactive": "未启用 (对端宿主)",
+        "issue": "角色异常 / 降级",
+        "remoteHttp": "含跨宿主远端 HTTP",
+        "runOnRole": "含 [RunOnRole] 约束",
+        "shared": "共享平台 / 宿主层",
+        "working": "仅本实例工作中"
+      },
+      "runtimeLabels": {
+        "Degraded": "运行降级",
+        "Faulted": "已熔断 (503)",
+        "Healthy": "运行正常",
+        "HostActive": "宿主常驻",
+        "Inactive": "未启用 (对端运行)",
+        "Initializing": "正在初始化",
+        "NotApplicable": "未观测到角色状态",
+        "Shared": "共享常驻"
+      },
+      "runtimeShort": {
+        "Degraded": "降级",
+        "Faulted": "熔断",
+        "Healthy": "正常",
+        "HostActive": "宿主",
+        "Inactive": "未启用",
+        "Initializing": "初始化中",
+        "NotApplicable": "未观测",
+        "Shared": "共享"
+      },
+      "runtimeUnavailable": "当前宿主无角色健康证据",
+      "sub": "按 Monica 统一应用模型区分角色层、子域核心层、Platform 共享层与宿主装配层，并联通角色健康页面判断构件是否在当前实例中工作。",
+      "subdomainsBand": "业务子域（角色实现 + 子域核心）",
+      "tagClusterSub": "主 Tag 聚类（Tags[0]）",
+      "tiers": {
+        "domainCore": "子域核心层 (Domains.*)",
+        "host": "宿主装配层 (Host)",
+        "platform": "Platform 共享层",
+        "role": "角色层 (Roles.*)"
+      },
+      "tierShort": {
+        "domainCore": "子域核心",
+        "host": "宿主层",
+        "platform": "Platform",
+        "role": "角色层"
+      },
+      "unassignedCard": "未分配",
+      "unassignedOwner": "未分配负责人",
+      "unassignedOwnerSub": "待认领与分配工作量",
+      "untagged": "无 Tag",
+      "untaggedSub": "未声明分类标签的构件"
+    },
+    "copyHost": "复制宿主标识"
   }
 }
