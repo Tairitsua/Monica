@@ -1630,32 +1630,6 @@
 
 .bb-frame ::deep .bb-rail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-.bb-frame ::deep .bb-rail-rels { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--mud-palette-divider); }
-
-.bb-frame ::deep .bb-rail-rels h4 { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--mud-palette-text-primary); }
-
-.bb-frame ::deep .bb-rail-rels ul { display: flex; flex-direction: column; gap: 4px; list-style: none; margin: 0; padding: 0; }
-
-.bb-frame ::deep .bb-rel-btn {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    padding: 6px 8px;
-    border-radius: var(--mo-radius-control, 7px);
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-primary);
-    font-size: 12px;
-    text-align: left;
-}
-
-.bb-frame ::deep .bb-rel-btn:hover { background: var(--mud-palette-action-default-hover); }
-
-.bb-frame ::deep .bb-rel-btn > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.bb-frame ::deep .bb-rel-btn small { color: var(--mud-palette-text-secondary); font-size: 11px; white-space: nowrap; }
-
 .bb-frame ::deep .bb-context-menu {
     position: fixed;
     z-index: calc(var(--mud-zindex-popover, 1200) - 1);
@@ -1698,21 +1672,6 @@
 .bb-frame ::deep .bb-context-menu a:hover { background: var(--mud-palette-action-default-hover); }
 
 .bb-frame ::deep .bb-inline-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-.bb-frame ::deep .bb-rel-btn {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto 16px;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 10px 12px;
-    border-radius: var(--mo-radius-tile, 8px);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
-    text-align: left;
-}
-
-.bb-frame ::deep .bb-rel-btn:hover { background: var(--mud-palette-action-default-hover); }
 
 @container page (max-width: 980px) {
     .bb-frame ::deep .bb-cov-grid,
@@ -1983,10 +1942,6 @@
 
 .bb-frame ::deep .bb-rail-meta-box { overflow-wrap: anywhere; }
 .bb-frame ::deep .bb-rail-body h3 { font-size: 14.5px; font-weight: 650; overflow-wrap: anywhere; }
-.bb-frame ::deep .bb-rail-rels .bb-rel-btn { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 3px; }
-.bb-frame ::deep .bb-chord-flows .bb-rel-btn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.bb-frame ::deep .bb-chord-flows .bb-rel-btn > span { max-width: 100%; }
-.bb-frame ::deep .bb-rel-btn .bb-clr-key { width: 100%; }
 .bb-frame ::deep .bb-rail-empty { justify-content: start; text-align: start; padding: 0; }
 .bb-frame ::deep .bb-context-menu { width: min(300px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); overflow: auto; }
 .bb-frame ::deep .bb-context-head { display: grid; white-space: normal; gap: 3px; }

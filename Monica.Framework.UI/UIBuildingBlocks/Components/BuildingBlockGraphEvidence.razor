@@ -1,6 +1,6 @@
 <aside class="mo-vl-surface bb-graph-rail" aria-label="@T(Graph.Mode == "chord" ? "chordRailTitle" : "selectedTitle")">
     <header class="bb-rail-head">
-        <h2>@T(Graph.Mode == "chord" ? "chordRailTitle" : "selectedTitle")</h2>
+        <h2 @ref="_heading" tabindex="-1">@T(Graph.Mode == "chord" ? "chordRailTitle" : "selectedTitle")</h2>
         @if (Graph.Mode == "chord" && Graph.PickedGroup.Length > 0)
         { <button type="button" class="btn btn-ghost btn-sm" @onclick='() => View.Change(("chord", null))'>@T("chordClearKind")</button> }
     </header>
@@ -10,6 +10,8 @@
     }
     else if (Graph.Picked is { } block)
     {
+        var downstream = block.Dependencies.Select(edge => View.ByKey.GetValueOrDefault(edge.Key)).OfType<BuildingBlockSummary>().ToArray();
+        var upstream = View.Incoming[block.Key].ToArray();
         <div class="bb-rail-body">
             @if (!Graph.Nodes.Any(node => node.Key == block.Key))
             {
@@ -65,8 +67,8 @@
                 }
             </div>
             <dl class="bb-rail-facts">
-                <div><dt>@L["Workbench:cat:colDeps"]</dt><dd>@block.Dependencies.Count</dd></div>
-                <div><dt>@L["Workbench:cat:colUsedBy"]</dt><dd>@block.DependedByCount</dd></div>
+                <div><dt>@L["Workbench:cat:colDeps"]</dt><dd>@downstream.Length</dd></div>
+                <div><dt>@L["Workbench:cat:colUsedBy"]</dt><dd>@upstream.Length</dd></div>
                 <div><dt>@T("methodsLabel")</dt><dd>@block.MethodCount</dd></div>
             </dl>
             <div class="bb-rail-actions">
@@ -79,8 +81,8 @@
                 <button type="button" class="btn btn-ghost btn-sm" @onclick="() => View.SelectKinds(block.Kind.ToString())">@T("actFilterKind")</button>
                 <MoCopyButton Value="@block.Key" Label="@T("actCopyKey")" />
             </div>
-            @References("dependsOn", "noDeps", block.Dependencies.Select(edge => View.ByKey.GetValueOrDefault(edge.Key)).OfType<BuildingBlockSummary>())
-            @References("usedBy", "noUsedBy", View.Incoming[block.Key])
+            @References("dependsOn", "noDeps", downstream, "info")
+            @References("usedBy", "noUsedBy", upstream, "success")
         </div>
     }
     else
@@ -101,19 +103,46 @@
 
     [Parameter] public (string? Source, string? Target, int Count) HoveredFlow { get; set; }
 
+    private ElementReference _heading;
     private string T(string key, params object[] args) => L.Workbench("graph:" + key, args);
     private string GroupOf(BuildingBlockSummary block) => BuildingBlocksTopology.GroupKey(block, Graph.Group);
 
-    private RenderFragment References(string title, string empty, IEnumerable<BuildingBlockSummary> blocks) => @<section class="bb-rail-rels">
-        <h4>@T(title)</h4>
-        @if (!blocks.Any()) { <p class="bb-sheet-hint">@T(empty)</p> }
-        @foreach (var linked in blocks.Take(12))
+    private RenderFragment RelationHeading(string title, int count, string? role = null) => @<h4>
+        @if (role is not null)
+        { <i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-role--@role" aria-hidden="true"></i> }
+        <span>@T(title)</span>
+        <span class="bb-rail-count">@count</span>
+    </h4>;
+
+    private RenderFragment References(string title, string empty, IReadOnlyList<BuildingBlockSummary> blocks, string role) => @<section class="bb-rail-rels">
+        @RelationHeading(title, blocks.Count, role)
+        @if (blocks.Count == 0)
         {
-            <button type="button" class="bb-rel-btn" @onclick="() => Select.InvokeAsync(linked.Key)">
-                <span>@linked.Title</span><code class="bb-clr-key">@linked.Key</code>
-            </button>
+            <p class="bb-rail-empty-note">@T(empty)</p>
+        }
+        else
+        {
+            <ul role="list">
+                @foreach (var linked in blocks)
+                {
+                    <li @key="linked.Key">
+                        <button type="button" class="bb-rail-rel-btn" title="@linked.Key" @onclick="() => SelectRelated(linked.Key)">
+                            <span>@linked.Title</span>
+                            <small>@L.GetBuildingBlockKindText(linked.Kind)</small>
+                        </button>
+                    </li>
+                }
+            </ul>
         }
     </section>;
+
+    private async Task SelectRelated(string key)
+    {
+        await Select.InvokeAsync(key);
+        await Center.InvokeAsync(key);
+        try { await _heading.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
 
     private RenderFragment ChordEvidence() => @<div class="bb-rail-body">
         @{
@@ -139,7 +168,7 @@
                 </p>
             }
             @FlowSection("chordAllTitle", "noDeps", flows.Take(8).Select(flow =>
-                (flow.Source, GroupLabel(flow.Source) + " → " + GroupLabel(flow.Target), flow.Count)), "primary")
+                (flow.Source, GroupLabel(flow.Source) + " → " + GroupLabel(flow.Target), flow.Count)))
         }
         else
         {
@@ -163,28 +192,41 @@
             </div>
             @FlowSection("chordOutFlows", "noDeps", outgoing.Select(flow => (flow.Target, GroupLabel(flow.Target), flow.Count)), "info")
             @FlowSection("chordInFlows", "noUsedBy", incoming.Select(flow => (flow.Source, GroupLabel(flow.Source), flow.Count)), "success")
-            <section class="bb-rail-rels bb-chord-flows">
-                <h4>@T("chordTopBlocks") <span class="mo-vl-capsule mo-vl-role--neutral">@hubs.Length</span></h4>
-                @foreach (var block in hubs)
-                {
-                    <button type="button" class="bb-rel-btn" title="@block.Title" @onclick="() => Trace.InvokeAsync(block.Key)">
-                        <span>@block.Title</span><small class="mo-vl-mono">@(block.DependedByCount)↙ · @(block.Dependencies.Count)↗</small>
-                    </button>
-                }
+            <section class="bb-rail-rels">
+                @RelationHeading("chordTopBlocks", hubs.Length)
+                <ul role="list">
+                    @foreach (var block in hubs)
+                    {
+                        <li @key="block.Key">
+                            <button type="button" class="bb-rail-rel-btn" title="@block.Title" @onclick="() => Trace.InvokeAsync(block.Key)">
+                                <span>@block.Title</span><span class="bb-rail-rel-total">@(block.DependedByCount)↙ · @(block.Dependencies.Count)↗</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
             </section>
         }
     </div>;
 
-    private RenderFragment FlowSection(string title, string empty, IEnumerable<(string Key, string Label, int Count)> rows, string role) => @<section class="bb-rail-rels bb-chord-flows">
+    private RenderFragment FlowSection(string title, string empty, IEnumerable<(string Key, string Label, int Count)> rows, string? role = null) => @<section class="bb-rail-rels">
         @{ var flows = rows.ToArray(); }
-        <h4><i class="mo-vl-swatch mo-vl-role--@role" aria-hidden="true"></i>@T(title)
-            <span class="mo-vl-capsule mo-vl-role--neutral">@flows.Length</span></h4>
-        @if (flows.Length == 0) { <p class="bb-sheet-hint">@T(empty)</p> }
-        @foreach (var (key, label, count) in flows)
+        @RelationHeading(title, flows.Length, role)
+        @if (flows.Length == 0)
         {
-            <button type="button" class="bb-rel-btn" title="@label" @onclick='() => View.Change(("chord", key))'>
-                <span>@label</span><small class="mo-vl-mono">@count</small>
-            </button>
+            <p class="bb-rail-empty-note">@T(empty)</p>
+        }
+        else
+        {
+            <ul role="list">
+                @foreach (var (key, label, count) in flows)
+                {
+                    <li>
+                        <button type="button" class="bb-rail-rel-btn" title="@label" @onclick='() => View.Change(("chord", key))'>
+                            <span>@label</span><span class="bb-rail-rel-total">@count</span>
+                        </button>
+                    </li>
+                }
+            </ul>
         }
     </section>;
 
