@@ -119,8 +119,10 @@ internal sealed class AIChatService(
             try { runOptions = CreateRunOptions(session.RunContext!.Settings, session.RunContext.Model, channel!); }
             catch (Exception ex) { failure = ex; }
             if (failure is not null) ThrowDiagnosticFailure(session.RunContext, failure);
+            var runtimeContext = session.RuntimeContext;
+            session.RunContext!.RuntimeContext = runtimeContext;
             await using var enumerator = streamingCoordinator.RunAsync(session.Agent, session.AgentSession, sdkInput!,
-                session.RuntimeContext, runOptions!, channel!, lifetime.Token).GetAsyncEnumerator(lifetime.Token);
+                runtimeContext, runOptions!, channel!, lifetime.Token).GetAsyncEnumerator(lifetime.Token);
             while (true)
             {
                 bool hasNext;

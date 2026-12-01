@@ -6,6 +6,7 @@
 @using Monica.AI.UI.Shared.Support
 @using Monica.AI.UI.UIProvider.State
 @using Monica.UI.Shared.Services
+@using Monica.UI.Shared.Components.Visual
 @implements IAsyncDisposable
 @inject AIConfigurationFacade Configuration
 @inject AIWorkspaceProbeJournal Journal
@@ -15,19 +16,19 @@
 
 @if (Item is { } match)
 {
-    <AIWorkspaceRecordSheet Title="@match.Model.ModelName" Kind="@L["Workspace:ModelEvidence"]" Dismissed="Dismissed">
+    <AIWorkspaceRecordSheet Title="@(match.Model.DisplayName ?? match.Model.ModelName)" Kind="@L["Workspace:ModelEvidence"]" Icon="@MoIcons.Bot" Role="MoVisualRole.Info" Dismissed="Dismissed">
         <Subtitle><span class="mo-vl-capsule mo-vl-role--info">@(match.Provider.Configuration.DisplayName ?? match.Provider.Configuration.ProviderId)</span></Subtitle>
-        <Actions>
-            @if (match.Model.Kind == AIModelKind.Chat)
-            {
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
-                           Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
-                           OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
-            }
-            <MudButton Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
-                       Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
-        </Actions>
         <ChildContent>
+            <div class="chat-probe-evidence">
+                @if (match.Model.Kind == AIModelKind.Chat)
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
+                               Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
+                               OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
+                }
+                <MudButton Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
+                           Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
+            </div>
             @if (!string.IsNullOrWhiteSpace(match.Model.Description)) { <p>@match.Model.Description</p> }
             <dl class="chat-model-evidence">
                 <div><dt>@L["Settings:Provider"]</dt><dd>@match.Provider.Configuration.ProviderType</dd></div>

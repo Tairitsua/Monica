@@ -1,26 +1,90 @@
-.message-wrapper { display: flex; width: 100%; min-width: 0; }
-.message-content { min-width: 0; width: 100%; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
-.message-content ::deep .mud-markdown-body > :first-child { margin-top: 0; }
-.user-message { justify-content: flex-end; }
-.user-message .message-content { width: fit-content; max-width: 85%; background: color-mix(in srgb, var(--mud-palette-primary) 7%, var(--mud-palette-surface)); border-radius: 12px; padding: 14px 16px 6px; }
-.user-text, .plain-text { white-space: pre-wrap; line-height: 1.65; }
-.message-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; color: var(--mud-palette-text-secondary); }
-.message-footer time { font-size: .75rem; font-variant-numeric: tabular-nums; }
-.message-actions { display: flex; align-items: center; margin-left: auto; }
-.message-actions ::deep .mud-icon-button { min-width: 32px; min-height: 32px; padding: 6px; }
-.message-actions ::deep :is(.mud-icon-root, .mo-icon) { width: 17px; height: 17px; }
-.edit-area { width: 100%; }
-.edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-.waiting-label { display: inline-flex; align-items: center; gap: 10px; color: var(--mud-palette-text-secondary); font-size: .875rem; }
-@media (max-width: 600px) { .user-message .message-content { max-width: 94%; padding: 10px 12px 4px; } }
-
-.assistant-message { gap: 12px; }
+.message-wrapper { width: 100%; min-width: 0; }
+.message-content { min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.65; }
+.user-message { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.user-message .message-content {
+    width: fit-content;
+    max-width: min(760px, 92%);
+    padding: 12px 15px;
+    border-radius: 12px 12px 4px 12px;
+    background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 20%, transparent);
+}
+.user-text, .plain-text { white-space: pre-wrap; }
+.assistant-message { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; }
+.assistant-message .message-content { display: flex; flex-direction: column; gap: 10px; }
 .assistant-avatar { margin-top: 2px; }
-.message-content { font-size: 14px; }
-.user-message .message-content { border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 26%, var(--mud-palette-divider)); }
-@media (max-width: 600px) { .assistant-message { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; } }
+.message-prose { min-width: 0; }
+.message-prose ::deep .mud-markdown-body {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    color: var(--mud-palette-text-primary);
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.7;
+}
+/* MudBlazor Markdown sets paragraph and list margins with !important. The chat thread owns its spacing. */
+.message-prose ::deep .mud-markdown-body > :is(p, ol, ul, h1, h2, h3, h4, h5, h6, blockquote, pre),
+.message-prose ::deep .mud-markdown-body :is(li, td, th) > p { margin-block: 0 !important; }
+.message-prose ::deep .mo-markdown-style-default .mud-markdown-body > h1 { border: 0; padding: 0; }
+.message-prose ::deep [data-chat-citation] {
+    border-radius: 4px;
+    padding: 0 6px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary);
+    font: 400 12px var(--mo-font-family-mono, monospace);
+}
+.message-prose ::deep .mud-link[role=link]:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.message-prose ::deep .mud-markdown-body :is(p, li) { font-size: inherit; line-height: inherit; }
+.message-prose ::deep .mud-markdown-body :is(h1, h2, h3, h4, h5, h6) { font-size: 1.08em; line-height: 1.5; font-weight: 600; }
+.message-prose ::deep .mud-markdown-body :is(ul, ol) { padding-inline-start: 22px; }
+.message-prose ::deep .mud-markdown-body li + li { margin-block-start: 5px; }
+.message-prose ::deep .mud-markdown-body :not(pre) > code:not(.hljs) {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary) !important;
+    margin: 0;
+    font-size: 12px;
+}
+.message-prose ::deep .mud-markdown-body > .mud-simple-table { border-radius: var(--mo-radius-tile, 8px); box-shadow: 0 0 0 1px var(--mud-palette-lines-default); overflow: hidden; }
+.message-prose ::deep .mud-markdown-body table { width: 100%; margin: 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.7; }
+.message-prose ::deep .mud-markdown-body .mud-simple-table table :is(th, td) { padding: 8px 12px; border: 0; border-bottom: 1px solid var(--mud-palette-divider); vertical-align: top; }
+.message-prose ::deep .mud-markdown-body .mud-simple-table table th { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 600; text-align: start; }
+.message-prose ::deep .mud-markdown-body .mud-simple-table table tbody tr { background: var(--mud-palette-surface); }
+.message-prose ::deep .mud-markdown-body .mud-simple-table table tbody tr:last-child td { border-bottom: 0; }
+.message-prose ::deep .mud-markdown-body .mud-simple-table table p { margin: 0; }
+.message-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
+}
+.user-message .message-footer { justify-content: flex-end; }
+.message-footer time { font-family: var(--mo-font-family-mono, monospace); }
+.message-actions { display: inline-flex; align-items: center; gap: 2px; margin-inline-start: auto; }
+.message-actions ::deep .mud-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mud-palette-text-secondary); }
+.message-actions ::deep svg { width: 14px; height: 14px; }
+.edit-area { width: min(100%, 760px); }
+.edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.waiting-label { display: inline-flex; align-items: center; gap: 10px; color: var(--mud-palette-text-secondary); font-size: 13px; }
 
-.message-content ::deep a[href^="#mo-ai-capability-"] { display:inline; padding:1px 4px; border-radius:5px; font:500 .86em var(--mo-font-family-mono,monospace); text-decoration:none; border:1px solid color-mix(in srgb,var(--reference-role) 27%,transparent); color:color-mix(in srgb,var(--reference-role) 74%,var(--mud-palette-text-primary)); background:color-mix(in srgb,var(--reference-role) 9%,var(--mud-palette-surface)); }
-.message-content ::deep a[href^="#mo-ai-capability-skill-"] { --reference-role:var(--mud-palette-primary); }
-.message-content ::deep a[href^="#mo-ai-capability-mcp-"] { --reference-role:var(--mud-palette-info); }
-.message-content ::deep a[href^="#mo-ai-capability-"]:hover { text-decoration:underline; }
+.message-prose ::deep a[href^="#mo-ai-capability-"] {
+    display: inline;
+    padding: 1px 7px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--reference-role) 13%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--reference-role) 28%, transparent);
+    color: color-mix(in srgb, var(--reference-role) 76%, var(--mud-palette-text-primary));
+    font: 600 12px var(--mo-font-family-mono, monospace);
+    text-decoration: none;
+}
+.message-prose ::deep a[href^="#mo-ai-capability-skill-"] { --reference-role: var(--mud-palette-primary); }
+.message-prose ::deep a[href^="#mo-ai-capability-mcp-"] { --reference-role: var(--mud-palette-info); }
+.message-prose ::deep a[href^="#mo-ai-capability-"]:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+    .assistant-message { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .assistant-avatar { display: none; }
+}

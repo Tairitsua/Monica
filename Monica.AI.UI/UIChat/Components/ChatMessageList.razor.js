@@ -12,17 +12,17 @@ const scrollThreshold = 80; // pixels from bottom to consider "at bottom"
 export function initAutoScroll(element) {
     if (!element) return null;
 
-    let shouldStickToBottom = true;
+    let shouldStickToBottom = isNearBottom();
     let mutationDebounceTimeout = null;
     let resizeFrame = null;
     let scrollFrame = null;
     let disposed = false;
     let shutdownPromise = null;
 
-    const isNearBottom = () => {
+    function isNearBottom() {
         const { scrollTop, scrollHeight, clientHeight } = element;
         return scrollHeight - scrollTop - clientHeight <= scrollThreshold;
-    };
+    }
 
     const scrollToBottom = (behavior = 'auto') => {
         if (disposed) {
@@ -41,13 +41,13 @@ export function initAutoScroll(element) {
     };
 
     const scheduleStickyScroll = () => {
-        if (disposed || !shouldStickToBottom) {
+        if (disposed || !shouldStickToBottom || element.dataset.followChat !== 'true') {
             return;
         }
 
         clearTimeout(mutationDebounceTimeout);
         mutationDebounceTimeout = setTimeout(() => {
-            if (!shouldStickToBottom) {
+            if (!shouldStickToBottom || element.dataset.followChat !== 'true') {
                 return;
             }
 
@@ -58,7 +58,28 @@ export function initAutoScroll(element) {
         }, 16);
     };
 
-    const observer = new MutationObserver(scheduleStickyScroll);
+    // The Markdown command renderer supplies clickable spans without a native Tab stop.
+    const commandLink = '.message-prose .mud-link:not([href])';
+    const markCommandLinks = () => {
+        for (const link of element.querySelectorAll(commandLink)) {
+            if (link.hasAttribute('tabindex')) continue;
+            link.tabIndex = 0;
+            link.setAttribute('role', 'link');
+            if (link.textContent.trim().toLowerCase().endsWith('.md')) link.setAttribute('data-chat-citation', '');
+        }
+    };
+    const activateCommandLink = event => {
+        if (event.key !== 'Enter' || !event.target.matches(commandLink)) return;
+        event.preventDefault();
+        event.target.click();
+    };
+
+    markCommandLinks();
+    element.addEventListener('keydown', activateCommandLink);
+    const observer = new MutationObserver(() => {
+        markCommandLinks();
+        scheduleStickyScroll();
+    });
     const resizeObserver = new ResizeObserver(() => {
         if (resizeFrame !== null) {
             cancelAnimationFrame(resizeFrame);
@@ -97,6 +118,7 @@ export function initAutoScroll(element) {
         disposed = true;
         removalObserver.disconnect();
         element.removeEventListener('scroll', handleScroll);
+        element.removeEventListener('keydown', activateCommandLink);
         observer.disconnect();
         resizeObserver.disconnect();
         if (resizeFrame !== null) {
@@ -112,8 +134,6 @@ export function initAutoScroll(element) {
         shutdownPromise = Promise.resolve();
         return shutdownPromise;
     };
-
-    scrollToBottom();
 
     return {
         scrollToBottom: () => scrollToBottom('smooth'),

@@ -16,13 +16,13 @@
                      Disabled="@(PageState.IsHistoryBusy || PageState.HasHistoryConflict || PageState.HasHistoryLoadFailure)" ArchivedCount="@PageState.ArchivedSessions.Count"
                      OnSelectSession="@SelectSessionAsync" OnPinSession="@PageState.TogglePinAsync"
                      OnArchiveSession="@PageState.ArchiveSessionAsync" OnOpenArchive="@(() => _archiveOpen = true)"
-                     ShowClose="@_compactHistory" OnClose="CloseSessionDrawer" />
+                     ShowClose="@_compactHistory" OnClose="CloseSessionDrawer" PendingApprovalSessionId="@(PageState.PendingExternalApproval is not null ? PageState.CurrentSessionId : null)" />
     </div>;
 }
 <div class="ai-chat-page">
 <AIWorkspaceRecordFocus Record="@(InspectInUrl ?? (!IsTrajectory ? StepInUrl : null))" />
 <AIWorkspaceNavigation Current="@PAGE_URL" ShowReadiness="true" SessionCount="@PageState.Sessions.Count" RefreshVersion="@_readinessVersion" />
-<div class="ai-chat-shell" @ref="_shellElement" @onkeydown="HandleHistoryKeyDown" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
+<div class="ai-chat-shell" @ref="_shellElement" data-view="@(IsTrajectory ? "trajectory" : "chat")" @onkeydown="HandleHistoryKeyDown" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
     <MudDrawerContainer Class="ai-chat-layout">
         @if (PageState.ShowSessionList)
         {
@@ -49,13 +49,19 @@
                     }
                     <span class="conversation-title" tabindex="-1" data-aiw-focus-home title="@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])">@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])</span>
                 </div>
-                <div class="conversation-views" role="group" aria-label="@L["Workbench:Views"]">
+                <div class="conversation-options">
+                  <div class="conversation-views" role="group" aria-label="@L["Workbench:Views"]">
                     <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default" aria-pressed="@(!IsTrajectory ? "true" : "false")" StartIcon="@MoIcons.Messages" OnClick="@(() => UpdateView(false))">@L["Workbench:Chat"]</MudButton>
                     <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default" aria-pressed="@(IsTrajectory ? "true" : "false")" StartIcon="@MoIcons.History" OnClick="@(() => UpdateView(true))">@L["Workbench:Trajectory"]</MudButton>
-                </div>
-                <div class="conversation-options">
+                  </div>
+                  <div class="settings-trigger">
                     <MudIconButton Icon="@MoIcons.Settings" Size="Size.Small" OnClick="OpenSettingsAsync"
                                    Disabled="@PageState.IsInputBlocked" aria-label="@L["Workbench:ConversationSettings"]" title="@L["Workbench:ConversationSettings"]" />
+                    @if (!string.IsNullOrWhiteSpace(PageState.CurrentSession?.Settings.SystemPrompt))
+                    {
+                        <span class="settings-dot" aria-hidden="true"></span>
+                    }
+                  </div>
                 </div>
             </header>
             @if (PageState.IsHistoryLoading)
@@ -65,7 +71,7 @@
             else
             {
                 <CascadingValue Value="_layout">
-                    <ChatContainer @ref="_chatBody" State="@PageState" ShowTrajectory="@IsTrajectory" CanManageProviders="@_canManageProviders" OnInspect="InspectStep" OnInspectReference="InspectReference" OnInspectModel="InspectModel" TrajectorySelection="@StepInUrl" TrajectorySelectionChanged="SelectTrajectoryRecord" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" TrajectoryQuery="@TrajectoryQuery" />
+                    <ChatContainer @ref="_chatBody" State="@PageState" ShowTrajectory="@IsTrajectory" CanManageProviders="@_canManageProviders" OnInspect="InspectStep" OnInspectSystem="InspectSystem" OnInspectReference="InspectReference" OnInspectModel="InspectModel" TrajectorySelection="@StepInUrl" TrajectorySelectionChanged="SelectTrajectoryRecord" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" TrajectoryQuery="@TrajectoryQuery" />
                 </CascadingValue>
             }
           </div>
@@ -100,13 +106,18 @@
     }
     else if (!IsTrajectory && !string.IsNullOrWhiteSpace(StepInUrl) && !PageState.IsHistoryLoading)
     {
-        <AIWorkspaceRecordSheet Title="@(StepEvidence is { } step ? ChatExecutionPresentation.Title(step, L) : L["Workspace:RecordMissing"].Value)"
+        var systemEvidence = SystemEvidence;
+        <AIWorkspaceRecordSheet Title="@(systemEvidence is not null ? L["Workspace:SystemUpdate"].Value : StepEvidence is { } step ? ChatExecutionPresentation.Title(step, L) : L["Workspace:RecordMissing"].Value)"
                                 Kind="@L["Workspace:InspectRecord"]" Dismissed="DismissEvidence">
             <Actions>
                 <MudButton Size="Size.Small" StartIcon="@MoIcons.Workflow" OnClick="LocateInTrajectory">@L["Workspace:LocateTrajectory"]</MudButton>
             </Actions>
             <ChildContent>
-                @if (StepEvidence is { } activeStep)
+                @if (systemEvidence is not null)
+                {
+                    <TrajectorySystemPanel Evidence="@systemEvidence" />
+                }
+                else if (StepEvidence is { } activeStep)
                 {
                     <ChatExecutionInspector Step="@activeStep" SessionId="@PageState.CurrentSessionId" />
                 }

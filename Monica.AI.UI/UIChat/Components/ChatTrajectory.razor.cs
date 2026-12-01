@@ -27,10 +27,10 @@ public partial class ChatTrajectory
     [Parameter] public string? SearchInUrl { get; set; }
     private bool IsDuration => TimelineMode == "duration";
     private bool HideCalls => CallMode == "folded";
-    private bool Docked => Layout is { IsObserved: true, MainWidth: >= 700 };
+    private bool Docked => Layout is { IsObserved: true, MainWidth: >= 740 };
     private bool _priorDuration;
     private string? _previousTurnMode;
-    private const int LedgerRowHeight = 34;
+    private const int LedgerRowHeight = 31;
     [CascadingParameter] private ChatWorkbenchLayout? Layout { get; set; }
     private string? _restoreFocusId;
 
@@ -44,10 +44,14 @@ public partial class ChatTrajectory
     private double? _dragStart;
     private ElementReference _root, _ledgerRoot, _timelineRoot;
     private ChatTrajectoryInteropSession? _interop;
-    private bool _disposed, _suppressClick;
+    private bool _disposed, _suppressClick, _defaultDockDismissed;
+    private string? _stripReadout;
+    private int Failures => _projection.Records.Count(record => record.IsFailure);
     private int? _revealRow;
     private DateTimeOffset _now;
-    private TrajectoryRecord? Selected => _projection.Records.FirstOrDefault(record => record.Id == _selectedId);
+    private TrajectoryRecord? Selected => _selectedId is { } id
+        ? _projection.Records.FirstOrDefault(record => record.Id == id)
+        : Docked && !_defaultDockDismissed ? _projection.Records.FirstOrDefault() : null;
 
     protected override void OnParametersSet()
     {
@@ -57,11 +61,13 @@ public partial class ChatTrajectory
         {
             _lastSessionId = Session.SessionId;
             _lastSelectedId = _selectedId = null;
+            _defaultDockDismissed = false;
+            _stripReadout = null;
             _folded.Clear();
             _viewport.Reset();
             _previousTurnMode = null;
         }
-        if (_priorDuration != IsDuration) { _viewport.Reset(); _priorDuration = IsDuration; }
+        if (_priorDuration != IsDuration) { _viewport.Reset(); _priorDuration = IsDuration; _stripReadout = null; }
         _viewport.UpdateExtent(IsDuration ? _projection.ExtentSeconds : _projection.Records.Count);
         _query = SearchInUrl ?? "";
         if (_previousTurnMode != TurnMode)
@@ -108,17 +114,33 @@ public partial class ChatTrajectory
     private void ToggleCalls() => SetQuery("calls", HideCalls ? null : "folded");
     private void SetQuery(string name, string? value, bool replace = false) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(name, value), replace: replace);
-    private string AxisLabel(int index) => IsDuration ? $"{_viewport.Start + _viewport.Width * index / 4:0.#} s"
-        : $"#{Math.Max(1, Math.Ceiling(_viewport.Start + _viewport.Width * index / 4))}";
+    private string AxisLabel(int index) => $"+{_viewport.Start + _viewport.Width * index / 4:0.0}s";
+    private void ReadMark(TrajectoryTimelineMark mark) => _stripReadout = TimelineLabel(mark);
+    private void ClearMark() => _stripReadout = null;
     private Task DismissOnEscape(KeyboardEventArgs args) => args.Key == "Escape" ? ClearSelectionAsync() : Task.CompletedTask;
     private void ToggleTurn(string id) { if (!_folded.Add(id)) _folded.Remove(id); RebuildRows(); }
     private void ToggleAll() => SetQuery("turns", TurnMode == "folded" ? null : "folded");
-    private void RebuildRows() => _rows = _projection.Rows(_query, _folded, HideCalls);
+    private void RebuildRows()
+    {
+        var rows = _projection.Rows(_query, _folded, HideCalls);
+        _rows = new(rows.Count);
+        for (var index = 0; index < rows.Count; index++)
+        {
+            var row = rows[index];
+            // Fit the turn control beside its first visible record while keeping fixed virtual row heights.
+            if (row.Group is { } group && index + 1 < rows.Count && rows[index + 1].Record?.GroupId == group.Id)
+            {
+                row = row with { Record = rows[++index].Record };
+            }
+            _rows.Add(row);
+        }
+    }
     private void RebuildTimeline() => _marks = TrajectoryTimelineProjection.Create(_projection, _viewport, _now, !IsDuration);
     private void ChangeViewport(Action change) { change(); RebuildTimeline(); }
     private Task ClearSelectionAsync()
     {
-        _restoreFocusId = _selectedId;
+        _restoreFocusId = Selected?.Id;
+        _defaultDockDismissed = true;
         _selectedId = null;
         RebuildTimeline();
         if (_restoreFocusId is { } id)

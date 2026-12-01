@@ -66,6 +66,7 @@ public sealed record ChatExecutionStep
 public sealed record ChatModelRequest
 {
     private IReadOnlyList<ChatContextMessage> _messages = [];
+    private IReadOnlyList<string> _knowledgeBaseIds = [];
     private IReadOnlyList<ChatToolSchema> _tools = [];
     private IReadOnlyList<ChatContentPart> _output = [];
     /// <summary>Provider identifier.</summary>
@@ -82,6 +83,11 @@ public sealed record ChatModelRequest
     public string? Instructions { get; init; }
     /// <summary>Actual request messages in order, with credential-shaped data redacted.</summary>
     public IReadOnlyList<ChatContextMessage> Messages { get => _messages; init => _messages = ChatSnapshotOwnership.Own(value); }
+    /// <summary>
+    /// Redacted identifiers selected as the runtime knowledge scope for this request.
+    /// An empty list represents an unscoped request or a record that predates scope capture.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeBaseIds { get => _knowledgeBaseIds; init => _knowledgeBaseIds = ChatSnapshotOwnership.Own(value); }
     /// <summary>Actual exposed function schemas.</summary>
     public IReadOnlyList<ChatToolSchema> Tools { get => _tools; init => _tools = ChatSnapshotOwnership.Own(value); }
     /// <summary>Provider response identifier, if exposed.</summary>

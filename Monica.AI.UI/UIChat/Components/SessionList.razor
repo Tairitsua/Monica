@@ -4,23 +4,19 @@
 
 <div class="session-list">
     <div class="session-header">
-        @if (ShowClose)
-        {
         <div class="session-heading">
-            <span>@L["Session:Conversations"]</span>
-            @if (ShowClose)
-            {
-                <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" OnClick="OnClose" aria-label="@L["Session:CloseHistory"]" />
-            }
-        </div>
-        }
         <MudButton @ref="_newChatButton" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
                    Class="new-chat-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnNewSession">
             @L["Session:NewChat"]
         </MudButton>
+            @if (ShowClose)
+            {
+                <MudIconButton Class="session-close" Icon="@MoIcons.Close" Size="Size.Small" OnClick="OnClose" aria-label="@L["Session:CloseHistory"]" />
+            }
+        </div>
         <MudTextField T="string" Value="@Filter" ValueChanged="FilterChanged" Immediate="true" DebounceInterval="160" Clearable="true"
                       ClearIcon="@MoIcons.Close" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined"
-                      Margin="Margin.Dense" Placeholder="@L["Workspace:FilterConversations"]" aria-label="@L["Workspace:FilterConversations"]" />
+                      Class="session-search" Margin="Margin.Dense" Placeholder="@L["Workspace:FilterConversations"]" aria-label="@L["Workspace:FilterConversations"]" />
     </div>
     <div class="session-list-content @(IsLoading || Sessions.Count == 0 ? "is-empty" : null)" aria-busy="@IsLoading.ToString().ToLowerInvariant()">
         @if (IsLoading)
@@ -46,12 +42,11 @@
                 <section class="session-group" aria-label="@(group.Key ? L["Session:Pinned"] : L["Session:RecentSessions"])">
                     <div class="session-group-heading">
                         <span>@(group.Key ? L["Session:Pinned"] : L["Session:RecentSessions"])</span>
-                        <span class="session-count">@group.Count()</span>
                     </div>
                     @foreach (var session in group)
                     {
                         <SessionListItem @key="session.SessionId" Session="@session" Selected="@(session.SessionId == CurrentSessionId)"
-                                         Disabled="@Disabled" OnSelect="@(() => OnSelectSession.InvokeAsync(session.SessionId))"
+                                         AwaitingApproval="@(session.SessionId == PendingApprovalSessionId)" Disabled="@Disabled" OnSelect="@(() => OnSelectSession.InvokeAsync(session.SessionId))"
                                          FocusRequest="@(session.SessionId == _focusSessionId ? _focusRequest : 0)" FocusPin="@_focusPin"
                                          OnPin="@(() => PinAsync(session.SessionId))"
                                          OnArchive="@(() => ArchiveAsync(session.SessionId))" />
@@ -64,7 +59,7 @@
         <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@MoIcons.Archive"
                    Class="archive-manager-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnOpenArchive">
             <span>@L["Session:Archive:Title"]</span>
-            @if (ArchivedCount > 0) { <span class="archive-count">@ArchivedCount</span> }
+            <span class="archive-count">@ArchivedCount</span>
         </MudButton>
     </div>
 </div>
@@ -80,6 +75,7 @@
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public int ArchivedCount { get; set; }
+    [Parameter] public string? PendingApprovalSessionId { get; set; }
     [Parameter] public EventCallback OnNewSession { get; set; }
     [Parameter] public EventCallback<string> OnSelectSession { get; set; }
     [Parameter] public EventCallback<string> OnPinSession { get; set; }

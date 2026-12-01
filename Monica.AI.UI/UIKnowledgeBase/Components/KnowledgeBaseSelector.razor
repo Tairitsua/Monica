@@ -5,15 +5,12 @@
 
 @if (KnowledgeBases is { Count: > 0 })
 {
-    <MudTooltip Text="@GetTooltipText()">
-        <MudBadge Content="@SelectedIds.Count" Color="Color.Info"
-                  Visible="@(SelectedIds.Count > 0)" Overlap="true">
-            <MudIconButton Icon="@MoIcons.Book"
-                           Class="@($"kb-selector-button {(SelectedIds.Count > 0 ? "active" : "")}")"
-                           Disabled="@Disabled"
-                           OnClick="@TogglePopover" />
-        </MudBadge>
-    </MudTooltip>
+    <button type="button" @ref="_trigger" class="kb-selector-button @(SelectedIds.Count > 0 ? "active" : null)" disabled="@Disabled"
+            @onclick="TogglePopover" aria-label="@GetTooltipText()" aria-expanded="@_popoverOpen.ToString().ToLowerInvariant()" title="@GetTooltipText()">
+        <MoIcon Icon="@MoIcons.Book" Size="14px" />
+        <span>@L["Workspace:ComposerKnowledge"]</span>
+        @if (SelectedIds.Count > 0) { <span class="kb-selected-count">@SelectedIds.Count</span> }
+    </button>
 
     <MudPopover Open="@(_popoverOpen && !Disabled)"
                 AnchorOrigin="Origin.TopLeft"
@@ -21,107 +18,110 @@
                 Class="mo-ai-kb-popover"
                 Paper="false">
         <MudPaper Elevation="6" Class="kb-popover-content">
-            <div class="kb-popover-header">
-                <div class="kb-popover-heading">
-                    <span class="kb-popover-icon">
-                        <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
-                    </span>
-                    <div class="kb-popover-copy">
-                        <MudText Typo="Typo.subtitle2" Class="kb-popover-title">
-                            @L["RAG:KnowledgeBase:Title"]
-                        </MudText>
-                        <MudText Typo="Typo.caption" Class="kb-popover-subtitle">
-                            @GetSelectedSummaryText()
-                        </MudText>
+            <div @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
+                <div class="kb-popover-header">
+                    <div class="kb-popover-heading">
+                        <span class="kb-popover-icon">
+                            <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
+                        </span>
+                        <div class="kb-popover-copy">
+                            <MudText Typo="Typo.subtitle2" Class="kb-popover-title">
+                                @L["RAG:KnowledgeBase:Title"]
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="kb-popover-subtitle">
+                                @GetSelectedSummaryText()
+                            </MudText>
+                        </div>
+                    </div>
+                    <div class="kb-popover-actions">
+                        @if (SelectedIds.Count > 0)
+                        {
+                            <MudButton Variant="Variant.Text"
+                                       Size="Size.Small"
+                                       Disabled="@Disabled"
+                                       OnClick="@ClearSelectionAsync"
+                                       Class="kb-clear-button">
+                                @L["Chat:KnowledgeBaseSelector:Clear"]
+                            </MudButton>
+                        }
+                        <MudIconButton Icon="@MoIcons.Close"
+                                       Size="Size.Small"
+                                       OnClick="@CloseAndFocusAsync"
+                                       Class="kb-close-button"
+                                       aria-label="@L["Common:Actions:Close"]" title="@L["Common:Actions:Close"]" />
                     </div>
                 </div>
-                <div class="kb-popover-actions">
-                    @if (SelectedIds.Count > 0)
+
+                <MudTextField T="string"
+                              @bind-Value="_searchText"
+                              Placeholder="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]"
+                              aria-label="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]" AutoFocus="true"
+                              Adornment="Adornment.Start"
+                              AdornmentIcon="@MoIcons.Search"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Immediate="true"
+                              Disabled="@Disabled"
+                              Class="kb-search" />
+
+                <div class="kb-list">
+                    @if (FilteredKnowledgeBases.Count == 0)
                     {
-                        <MudButton Variant="Variant.Text"
-                                   Size="Size.Small"
-                                   Disabled="@Disabled"
-                                   OnClick="@ClearSelectionAsync"
-                                   Class="kb-clear-button">
-                            @L["Chat:KnowledgeBaseSelector:Clear"]
-                        </MudButton>
+                        <MoContentState Compact="true">
+                            <MoIcon Icon="@MoIcons.SearchOff"
+                                     Size="1.5rem"
+                                     Class="kb-empty-icon" />
+                            <MudText Typo="Typo.body2" Class="kb-empty-text">
+                                @L["Chat:KnowledgeBaseSelector:NoMatching"]
+                            </MudText>
+                        </MoContentState>
                     }
-                    <MudIconButton Icon="@MoIcons.Close"
-                                   Size="Size.Small"
-                                   OnClick="@ClosePopover"
-                                   Class="kb-close-button"
-                                   title="@L["Common:Actions:Close"]" />
-                </div>
-            </div>
-
-            <MudTextField T="string"
-                          @bind-Value="_searchText"
-                          Placeholder="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]"
-                          Adornment="Adornment.Start"
-                          AdornmentIcon="@MoIcons.Search"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Immediate="true"
-                          Disabled="@Disabled"
-                          Class="kb-search" />
-
-            <div class="kb-list">
-                @if (FilteredKnowledgeBases.Count == 0)
-                {
-                    <MoContentState Compact="true">
-                        <MoIcon Icon="@MoIcons.SearchOff"
-                                 Size="1.5rem"
-                                 Class="kb-empty-icon" />
-                        <MudText Typo="Typo.body2" Class="kb-empty-text">
-                            @L["Chat:KnowledgeBaseSelector:NoMatching"]
-                        </MudText>
-                    </MoContentState>
-                }
-                else
-                {
-                    @foreach (var kb in FilteredKnowledgeBases)
+                    else
                     {
-                        var isSelected = SelectedIds.Contains(kb.Id);
-                        <button type="button"
-                                class="kb-item @(isSelected ? "selected" : "")"
-                                disabled="@Disabled"
-                                @onclick="() => ToggleKbAsync(kb.Id)">
-                            <span class="kb-item-leading">
-                                <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
-                            </span>
-                            <span class="kb-item-info">
-                                <span class="kb-item-title-row">
-                                    <MudText Typo="Typo.body2" Class="kb-item-title">@kb.Name</MudText>
-                                    @if (IsRagEnabled(kb))
+                        @foreach (var kb in FilteredKnowledgeBases)
+                        {
+                            var isSelected = SelectedIds.Contains(kb.Id);
+                            <button type="button"
+                                    class="kb-item @(isSelected ? "selected" : "")"
+                                    disabled="@Disabled" aria-pressed="@isSelected.ToString().ToLowerInvariant()"
+                                    @onclick="() => ToggleKbAsync(kb.Id)">
+                                <span class="kb-item-leading">
+                                    <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
+                                </span>
+                                <span class="kb-item-info">
+                                    <span class="kb-item-title-row">
+                                        <MudText Typo="Typo.body2" Class="kb-item-title">@kb.Name</MudText>
+                                        @if (IsRagEnabled(kb))
+                                        {
+                                            <MudChip T="string"
+                                                     Size="Size.Small"
+                                                     Color="Color.Info"
+                                                     Variant="Variant.Outlined"
+                                                     Class="kb-rag-chip">
+                                                RAG
+                                            </MudChip>
+                                        }
+                                    </span>
+                                    <MudText Typo="Typo.caption" Class="kb-item-meta">
+                                        @GetStatsText(kb)
+                                    </MudText>
+                                    @if (!string.IsNullOrWhiteSpace(kb.Description))
                                     {
-                                        <MudChip T="string"
-                                                 Size="Size.Small"
-                                                 Color="Color.Info"
-                                                 Variant="Variant.Outlined"
-                                                 Class="kb-rag-chip">
-                                            RAG
-                                        </MudChip>
+                                        <MudText Typo="Typo.caption" Class="kb-item-description">
+                                            @kb.Description
+                                        </MudText>
                                     }
                                 </span>
-                                <MudText Typo="Typo.caption" Class="kb-item-meta">
-                                    @GetStatsText(kb)
-                                </MudText>
-                                @if (!string.IsNullOrWhiteSpace(kb.Description))
-                                {
-                                    <MudText Typo="Typo.caption" Class="kb-item-description">
-                                        @kb.Description
-                                    </MudText>
-                                }
-                            </span>
-                            <span class="kb-item-trailing">
-                                <MoIcon Icon="@(isSelected
-                                                  ? MoIcons.Success
-                                                  : MoIcons.Circle)"
-                                         Size="1.25rem" />
-                            </span>
-                        </button>
+                                <span class="kb-item-trailing">
+                                    <MoIcon Icon="@(isSelected
+                                                      ? MoIcons.Success
+                                                      : MoIcons.Circle)"
+                                             Size="1.25rem" />
+                                </span>
+                            </button>
+                        }
                     }
-                }
+                </div>
             </div>
         </MudPaper>
     </MudPopover>
@@ -140,6 +140,7 @@
     /// <summary>Prevents selection changes and closes the selector while true. Defaults to false.</summary>
     [Parameter] public bool Disabled { get; set; }
 
+    private ElementReference _trigger;
     private bool _popoverOpen;
     private string? _searchText;
 
@@ -165,6 +166,16 @@
     {
         _popoverOpen = false;
         _searchText = null;
+    }
+
+    private Task HandleDismissalKeyAsync(KeyboardEventArgs args)
+        => args.Key == "Escape" && _popoverOpen ? CloseAndFocusAsync() : Task.CompletedTask;
+
+    private async Task CloseAndFocusAsync()
+    {
+        ClosePopover();
+        try { await _trigger.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
     }
 
     private async Task ToggleKbAsync(string kbId)

@@ -9,18 +9,11 @@
     @foreach (var attachment in Attachments)
     {
         var originSession = SessionId;
-        @if (attachment.Kind == ChatAttachmentKind.Image && SessionId is not null)
-        {
-            <ChatAttachmentImage @key="(SessionId, attachment.Id)" Attachment="@attachment" SessionId="@SessionId" Removable="@Removable" Disabled="@Disabled" OnPreview="@(() => PreviewAsync(originSession, attachment))" OnRemove="@(() => OnRemove.InvokeAsync(attachment))" />
-        }
-        else
-        {
         <MudChip CloseIcon="@MoIcons.Close" T="string" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Disabled"
                  Icon="@(attachment.Kind == ChatAttachmentKind.Image ? MoIcons.Image : MoIcons.FileText)"
                  OnClick="@(() => PreviewAsync(originSession, attachment))" OnClose="@(Removable ? EventCallback.Factory.Create<MudChip<string>>(this, () => OnRemove.InvokeAsync(attachment)) : default)">
             @attachment.FileName <span class="attachment-size">@($"{attachment.Size / 1024d:0.#} KB")</span>
         </MudChip>
-        }
     }
 </div>
 @code {

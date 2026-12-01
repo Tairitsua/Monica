@@ -1,108 +1,144 @@
 @using Monica.AI.UI.UIChat.Support
 @using Monica.AI.UI.Shared.Components
+@using Monica.UI.Shared.Services
 @implements IAsyncDisposable
+@inject MoTimeFormatter UiTime
 
-<div class="trajectory-workspace @(Docked && Selected is not null ? "has-selection" : null)" data-row-height="@LedgerRowHeight" style="--trajectory-row-height: @(LedgerRowHeight)px" @ref="_root">
+@{ var selectedId = Selected?.Id; }
+<div class="trajectory-workspace" data-row-height="@LedgerRowHeight" style="--trajectory-row-height: @(LedgerRowHeight)px" @ref="_root">
     <div class="trajectory-toolbar">
-        <div class="trajectory-mode" role="group" aria-label="@L["Workbench:Timeline"]">
-            <MudButton Size="Size.Small" Variant="@(!IsDuration ? Variant.Filled : Variant.Text)" OnClick="@(() => ChangeMode(false))" aria-pressed="@(!IsDuration ? "true" : "false")">@L["Workspace:ModelRunSequence"]</MudButton>
-            <MudButton Size="Size.Small" Variant="@(IsDuration ? Variant.Filled : Variant.Text)" OnClick="@(() => ChangeMode(true))" aria-pressed="@(IsDuration ? "true" : "false")">@L["Workspace:ModelRunDuration"]</MudButton>
+        <div class="trajectory-toolbar-left" role="group" aria-label="@L["Workbench:Timeline"]">
+            <button type="button" class="trajectory-toggle" aria-pressed="@IsDuration.ToString().ToLowerInvariant()" title="@L["Workbench:TimelineHelp"]"
+                    @onclick="@(() => ChangeMode(!IsDuration))">
+                <MoIcon Icon="@MoIcons.Clock" Size="13px" />@L["Workspace:ModelRunDuration"]
+            </button>
+            <button type="button" class="trajectory-toggle" aria-pressed="@(TurnMode == "folded" ? "true" : "false")" @onclick="ToggleAll">
+                <MoIcon Icon="@(TurnMode == "folded" ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="13px" />@L["Workspace:ToggleTurns"]
+            </button>
+            <button type="button" class="trajectory-toggle" aria-pressed="@HideCalls.ToString().ToLowerInvariant()" @onclick="ToggleCalls">
+                <MoIcon Icon="@MoIcons.Wrench" Size="13px" />@L["Workspace:ToggleCalls"]
+            </button>
+            <div class="trajectory-summary" aria-label="@L["Workbench:TrajectorySummary"]" title="@L["Workbench:RecordedDurationHelp"]">
+                <span>@ChatExecutionPresentation.Duration(_projection.RecordedDuration)</span>
+                <span>@_projection.TurnCount @L["Workbench:TrajectoryTurns"]</span>
+                <span title="@L["Workbench:ModelCallsHelp"]">@_projection.ModelCalls @L["Workbench:TrajectoryCalls"]</span>
+                <span>@_projection.ToolCalls @L["Workbench:Tools"]</span>
+                @if (Failures > 0) { <span class="trace-failure-count">@Failures @L["Workspace:TrajectoryFailures"]</span> }
+            </div>
         </div>
-        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ToggleAll" aria-pressed="@(TurnMode != "folded" ? "true" : "false")">@L["Workspace:ToggleTurns"]</MudButton>
-        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ToggleCalls" aria-pressed="@(!HideCalls ? "true" : "false")">@L["Workspace:ToggleCalls"]</MudButton>
-        <MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@_query" ValueChanged="Search" Placeholder="@L["Workbench:SearchTrajectory"]" aria-label="@L["Workbench:SearchTrajectory"]" Immediate="true" DebounceInterval="180" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true" />
-        <MudButton Size="Size.Small" StartIcon="@MoIcons.ArrowDownToLine" OnClick="FollowTailAsync">@L["Workbench:FollowTail"]</MudButton>
-    </div>
-    <div class="trajectory-summary" aria-label="@L["Workbench:TrajectorySummary"]">
-        <span title="@L["Workbench:RecordedDurationHelp"]"><MoIcon Icon="@MoIcons.Clock" Size="1.25rem" /><span>@L["Workbench:TrajectoryDuration"]</span><strong>@ChatExecutionPresentation.Duration(_projection.RecordedDuration)</strong></span>
-        <span><MoIcon Icon="@MoIcons.Messages" Size="1.25rem" /><span>@L["Workbench:TrajectoryTurns"]</span><strong>@_projection.TurnCount</strong></span>
-        <span title="@L["Workbench:ModelCallsHelp"]"><MoIcon Icon="@MoIcons.Sparkle" Size="1.25rem" /><span>@L["Workbench:TrajectoryCalls"]</span><strong>@_projection.ModelCalls</strong></span>
-        <span><MoIcon Icon="@MoIcons.Wrench" Size="1.25rem" /><span>@L["Workbench:Tools"]</span><strong>@_projection.ToolCalls</strong></span>
-    </div>
-    <div class="trajectory-body @(Docked && Selected is not null ? "has-selection" : null)">
-        <div class="trajectory-evidence">
-            <details @key="Session.SessionId" class="timeline-disclosure" open>
-            <summary>@L["Workbench:TimelineElapsed"]</summary>
-            <div class="timeline-toolbar">
-                <span class="timeline-heading">@L["Workbench:TimelineElapsed"]</span>
-                <MudTooltip Text="@L["Workbench:TimelineHelp"]"><MudIconButton Icon="@MoIcons.Help" Size="Size.Small" aria-label="@L["Workbench:TimelineHelp"]" /></MudTooltip>
+        <div class="trajectory-toolbar-right">
+            @if (IsDuration)
+            {
                 <div class="timeline-actions">
-                    <MudIconButton Icon="@MoIcons.ChevronLeft" Size="Size.Small" OnClick="@(() => ChangeViewport(() => _viewport.Pan(-.4)))" aria-label="@L["Workbench:PanEarlier"]" />
-                    <MudIconButton Icon="@MoIcons.ChevronRight" Size="Size.Small" OnClick="@(() => ChangeViewport(() => _viewport.Pan(.4)))" aria-label="@L["Workbench:PanLater"]" />
+                    <MudIconButton Icon="@MoIcons.ChevronLeft" Size="Size.Small" Disabled="@(_viewport.Start <= .01)" OnClick="@(() => ChangeViewport(() => _viewport.Pan(-.4)))" aria-label="@L["Workbench:PanEarlier"]" />
+                    <MudIconButton Icon="@MoIcons.ChevronRight" Size="Size.Small" Disabled="@(_viewport.End >= _projection.ExtentSeconds - .01)" OnClick="@(() => ChangeViewport(() => _viewport.Pan(.4)))" aria-label="@L["Workbench:PanLater"]" />
                     <MudIconButton Icon="@MoIcons.Minus" Size="Size.Small" OnClick="@(() => ChangeViewport(() => _viewport.Zoom(2)))" aria-label="@L["Workbench:ZoomOut"]" />
                     <MudIconButton Icon="@MoIcons.Add" Size="Size.Small" OnClick="@(() => ChangeViewport(() => _viewport.Zoom(.5)))" aria-label="@L["Workbench:ZoomIn"]" />
-                    <MudButton Size="Size.Small" OnClick="@(() => ChangeViewport(_viewport.Reset))">@L["Workbench:ResetZoom"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => ChangeViewport(_viewport.Reset))">@L["Workbench:ResetZoom"]</MudButton>
                 </div>
-            </div>
-            <div class="trajectory-timeline">
-                <div class="timeline-lanes"><span></span><span>@L["Workbench:Input"]</span><span>@L["Workbench:TimelineModel"]</span><span>@L["Workbench:Tools"]</span></div>
-                <div class="timeline-plot" @ref="_timelineRoot">
-                    <div class="timeline-ticks" aria-hidden="true">@for (var index = 0; index <= 4; index++) { <span>@AxisLabel(index)</span> }</div>
-                    <svg viewBox="0 0 1000 84" preserveAspectRatio="none" height="84" width="100%" role="group" aria-label="@L["Workbench:Timeline"]"
+            }
+            <MudTextField Class="trajectory-search" ClearIcon="@MoIcons.Close" T="string" Value="@_query" ValueChanged="Search"
+                          Placeholder="@L["Workspace:TrajectorySearchHint"]" aria-label="@L["Workbench:SearchTrajectory"]" Immediate="true"
+                          DebounceInterval="180" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true" />
+            @if (Session.Turns.LastOrDefault()?.Status == ChatExecutionStatus.Running)
+            {
+                <MudIconButton Icon="@MoIcons.ArrowDownToLine" Size="Size.Small" OnClick="FollowTailAsync" aria-label="@L["Workbench:FollowTail"]" title="@L["Workbench:FollowTail"]" />
+            }
+        </div>
+    </div>
+    <section class="trajectory-strip" aria-label="@L[IsDuration ? "Workbench:TimelineElapsed" : "Workspace:ModelRunSequence"]">
+        <div class="trajectory-timeline">
+            <div class="timeline-lanes"><span>@L["Workbench:Input"]</span><span>@L["Workbench:TimelineModel"]</span><span>@L["Workbench:Tools"]</span></div>
+            <div class="timeline-plot" @ref="_timelineRoot">
+                    <svg viewBox="0 0 1000 60" preserveAspectRatio="none" height="60" width="100%" role="group" aria-label="@L["Workbench:Timeline"]"
                          @onpointerdown="BeginInterval" @onpointerup="EndIntervalAsync" @onpointercancel="@(() => _dragStart = null)" @onwheel="ZoomWheel" @onwheel:preventDefault="true">
-                        @for (var lane = 0; lane < 3; lane++) { <line x1="0" x2="1000" y1="@(lane * 28 + 14)" y2="@(lane * 28 + 14)" class="timeline-axis" /> }
+                        @for (var lane = 0; lane < 3 && IsDuration; lane++) { <line x1="0" x2="1000" y1="@(lane * 20 + 10)" y2="@(lane * 20 + 10)" class="timeline-axis" /> }
                         @foreach (var mark in _marks)
                         {
-                            var y = mark.Lane * 28 + 6;
-                            <g data-status="@mark.First.Step?.Status" tabindex="0" role="button" aria-label="@TimelineLabel(mark)" class="timeline-mark role-@mark.First.RoleClass @(mark.Records.Any(record => record.Id == _selectedId) ? "selected" : null) @(mark.Records.Count > 1 ? "cluster" : null)"
+                            var y = mark.Lane * 20 + 4;
+                            <g data-status="@mark.First.Step?.Status" tabindex="0" role="button" aria-label="@TimelineLabel(mark)" class="timeline-mark role-@mark.First.RoleClass @(mark.Records.Any(record => record.Id == selectedId) ? "selected" : null) @(mark.Records.Count > 1 ? "cluster" : null)"
+                               @onpointerenter="@(() => ReadMark(mark))" @onpointerleave="ClearMark" @onfocus="@(() => ReadMark(mark))" @onblur="ClearMark"
                                @onclick="@(() => SelectMarkAsync(mark))" @onkeydown="@(args => SelectMarkWithKeyboardAsync(args, mark))">
                                 @if (IsDuration && mark.IsEvent)
                                 {
-                                    <line x1="@X(mark.Start)" x2="@X(mark.Start)" y1="@y" y2="@(y + 16)" class="timeline-event" />
-                                    <line x1="@X(mark.Start)" x2="@X(mark.Start)" y1="@y" y2="@(y + 16)" class="timeline-hit" />
+                                    <line x1="@X(mark.Start)" x2="@X(mark.Start)" y1="@y" y2="@(y + 12)" class="timeline-event" />
+                                    <line x1="@X(mark.Start)" x2="@X(mark.Start)" y1="@y" y2="@(y + 12)" class="timeline-hit" />
                                 }
                                 else if (IsDuration && mark.Records.Count == 1 && mark.First.Step?.Request?.TimeToFirstToken is { } wait)
                                 {
-                                    <rect x="@X(mark.Start)" y="@y" width="@SpanWidth(mark.Start, Math.Min(mark.End, mark.Start + wait.TotalSeconds))" height="16" rx="3" class="timeline-wait" />
-                                    @if (mark.End > mark.Start + wait.TotalSeconds) { <rect x="@X(mark.Start + wait.TotalSeconds)" y="@y" width="@SpanWidth(mark.Start + wait.TotalSeconds, mark.End)" height="16" rx="3" class="timeline-bar" /> }
+                                    <rect x="@X(mark.Start)" y="@y" width="@SpanWidth(mark.Start, Math.Min(mark.End, mark.Start + wait.TotalSeconds))" height="12" rx="3" class="timeline-wait" />
+                                    @if (mark.End > mark.Start + wait.TotalSeconds) { <rect x="@X(mark.Start + wait.TotalSeconds)" y="@y" width="@SpanWidth(mark.Start + wait.TotalSeconds, mark.End)" height="12" rx="3" class="timeline-bar" /> }
                                 }
-                                else { <rect x="@X(mark.Start)" y="@y" width="@SpanWidth(mark.Start, mark.End)" height="16" rx="3" class="timeline-bar" /> }
+                                else { <rect x="@X(mark.Start)" y="@y" width="@SpanWidth(mark.Start, mark.End)" height="12" rx="3" class="timeline-bar" /> }
                                 <title>@TimelineLabel(mark)</title>
                             </g>
                         }
                     </svg>
-                </div>
-            </div>
-            </details>
-            <div class="trajectory-ledger" tabindex="-1" @ref="_ledgerRoot" aria-label="@L["Workbench:Trajectory"]">
-                @if (_rows.Count == 0)
+                @if (IsDuration)
                 {
-                    <div class="trajectory-empty">@L[string.IsNullOrWhiteSpace(_query) ? "Workbench:EmptyTrajectory" : "Workbench:NoTrajectoryMatches"]</div>
+                    <div class="timeline-ticks" aria-hidden="true">@for (var index = 0; index <= 4; index++) { <span>@AxisLabel(index)</span> }</div>
                 }
-                <Virtualize Items="@_rows" Context="row" ItemSize="@LedgerRowHeight" OverscanCount="8">
-                    @if (row.Group is { } group)
+            </div>
+        </div>
+        <p class="timeline-caption" aria-live="polite"><i aria-hidden="true"></i><span>@(_stripReadout ?? L[IsDuration ? "Workspace:DurationCaption" : "Workspace:SequenceCaption"].Value)</span></p>
+    </section>
+    <div class="trajectory-body @(Docked && Selected is not null ? "has-selection" : null)">
+        <div class="trajectory-ledger" tabindex="-1" @ref="_ledgerRoot" aria-label="@L["Workbench:Trajectory"]">
+            @if (_rows.Count == 0)
+            {
+                <div class="trajectory-empty">@L[string.IsNullOrWhiteSpace(_query) ? "Workbench:EmptyTrajectory" : "Workbench:NoTrajectoryMatches"]</div>
+            }
+            <Virtualize Items="@_rows" Context="row" ItemSize="@LedgerRowHeight" OverscanCount="8">
+                <div class="ledger-entry @(row.Group is not null ? "starts-turn" : null)">
+                    <div class="ledger-gutter">
+                        @if (row.Group is { } group)
+                        {
+                            var expanded = !_folded.Contains(group.Id) || !string.IsNullOrWhiteSpace(_query);
+                            <button type="button" class="ledger-group" @onclick="@(() => ToggleTurn(group.Id))"
+                                    aria-expanded="@expanded.ToString().ToLowerInvariant()" title="@L["Workbench:TrajectoryTurnCounts", group.ModelCalls, group.ToolCalls]">
+                                <MoIcon Icon="@(expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="11px" />
+                                @(group.TurnNumber is { } number ? L["Workbench:TrajectoryTurn", number] : L["Workbench:Compaction"])
+                            </button>
+                        }
+                    </div>
+                    @if (row.Record is { } record)
                     {
-                        <button type="button" class="ledger-group" @onclick="@(() => ToggleTurn(group.Id))" aria-expanded="@(!_folded.Contains(group.Id) || !string.IsNullOrWhiteSpace(_query) ? "true" : "false")">
-                            <MoIcon Icon="@(_folded.Contains(group.Id) && string.IsNullOrWhiteSpace(_query) ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="1.25rem" />
-                            <strong>@(group.TurnNumber is { } number ? L["Workbench:TrajectoryTurn", number] : L["Workbench:Compaction"])</strong>
-                            <span>@L["Workbench:TrajectoryTurnCounts", group.ModelCalls, group.ToolCalls]</span>
-                        </button>
-                    }
-                    else if (row.Record is { } record)
-                    {
+                        var isUpdate = record.SystemEvidence?.Previous is not null;
                         <button type="button" @key="record.Id" data-record-id="@record.Id" data-role="@record.RoleClass" data-status="@record.Step?.Status"
-                                class="ledger-row role-@record.RoleClass @(record.Id == _selectedId ? "selected" : null) @(record.IsFailure ? "failed" : null)" @onclick="@(() => SelectRecordAsync(record))">
-                            <span class="record-role" title="@L[record.RoleKey]">@L[record.RoleKey]</span>
+                                class="ledger-row role-@record.RoleClass @(record.Id == selectedId ? "selected" : null) @(record.IsFailure ? "failed" : null) @(isUpdate ? "system-update" : null)"
+                                @onclick="@(() => SelectRecordAsync(record))">
+                            <span class="record-role">@L[record.RoleKey]</span>
                             <span class="record-content">
                                 @if (record.ToolName is { } toolName)
                                 {
                                     <strong class="record-tool-name">@toolName</strong><span class="record-arguments">@ChatTrajectoryProjection.Condense(record.Arguments, 160)</span>
                                     @if (!string.IsNullOrWhiteSpace(record.Result)) { <span class="record-arrow" aria-hidden="true">→</span><span class="record-result">@ChatTrajectoryProjection.Condense(record.Result, 160)</span> }
                                 }
+                                else if (record.Role != TrajectoryRole.Context && record.HeadingKey is { } heading)
+                                {
+                                    <strong class="record-heading">@L[heading]</strong>
+                                }
                                 else
                                 {
-                                    @if (record.HeadingKey is { } heading) { <strong class="record-heading">@L[heading]</strong> }
                                     <span class="record-preview">@(string.IsNullOrWhiteSpace(record.Preview) ? L["Workbench:NoRecordedContent"] : record.Preview)</span>
                                 }
                             </span>
                             <span class="record-meta">
-                                @if (record.Step is { } step) { <span class="record-status">@ChatExecutionPresentation.Status(step.Status, L)</span> }
+                                @if (record.IsFailure) { <span class="mo-vl-badge mo-vl-role--error">@L["Workspace:TrajectoryFailures"]</span> }
+                                @if (isUpdate) { <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:CachePrefixTag"]</span> }
+                                @if (record.Step?.Request?.ModelName is { } model) { <span>@model</span> }
                                 @if (record.Step?.Duration is { } duration) { <time>@ChatExecutionPresentation.Duration(duration)</time> }
+                                else if (record.SystemEvidence is { Previous: null } frame) { <span>@L["Workspace:SystemTools", frame.Current.Tools.Count]</span> }
+                                else if (record.StartedAt is { } started) { <time datetime="@started.ToString("O")">@UiTime.FormatTime(started)</time> }
                             </span>
                         </button>
                     }
-                </Virtualize>
-            </div>
+                    else if (row.Group is { } foldedGroup)
+                    {
+                        <span class="folded-summary">@L["Workbench:TrajectoryTurnCounts", foldedGroup.ModelCalls, foldedGroup.ToolCalls]</span>
+                    }
+                </div>
+            </Virtualize>
         </div>
         @if (Docked && Selected is { } selected)
         {

@@ -3,6 +3,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.Extensions.AI;
 using Monica.AI.Chat.Models;
+using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.Models;
 using Monica.AI.Services.Support;
 
@@ -63,12 +64,27 @@ public sealed class RecordingChatClientTests
         request.OutputTokensPerSecond.Should().BeNull();
     }
 
-    private static async Task<ChatModelRequest> RecordAsync(AIContent[][] updates, bool streaming = true)
+    [Fact]
+    public async Task RecordedRequest_WhenKnowledgeScopeIsSelected_ShouldPersistTheSelectedIdentifiers()
+    {
+        var context = AIChatRuntimeContext.Empty.Set(KnowledgeBaseChatRuntimeContextKeys.KnowledgeSelection,
+            new KnowledgeBaseSelection(["runbooks", "protocols"]));
+        var request = await RecordAsync([], streaming: false, runtimeContext: context, nextRuntimeContext: AIChatRuntimeContext.Empty);
+        var restored = JsonSerializer.Deserialize<ChatModelRequest>(JsonSerializer.Serialize(request))!;
+
+        restored.KnowledgeBaseIds.Should().Equal("runbooks", "protocols");
+        (await RecordAsync([], streaming: false)).KnowledgeBaseIds.Should().BeEmpty();
+    }
+
+    private static async Task<ChatModelRequest> RecordAsync(AIContent[][] updates, bool streaming = true,
+        AIChatRuntimeContext? runtimeContext = null, AIChatRuntimeContext? nextRuntimeContext = null)
     {
         var settings = new ChatSessionSettings("provider", "model") { AutomaticCompaction = false };
-        await using var session = new ChatSession(settings, "Timing", AIChatRuntimeContext.Empty);
+        await using var session = new ChatSession(settings, "Timing", runtimeContext ?? AIChatRuntimeContext.Empty);
         using var inner = new ScriptedClient(updates);
-        using var recorder = new RecordingChatClient(inner, new ChatRunContext(session, null, settings, 1));
+        var run = new ChatRunContext(session, null, settings, 1);
+        if (nextRuntimeContext is not null) session.SetRuntimeContext(nextRuntimeContext);
+        using var recorder = new RecordingChatClient(inner, run);
         ChatMessage[] input = [new(ChatRole.User, "question")];
         if (streaming)
         {

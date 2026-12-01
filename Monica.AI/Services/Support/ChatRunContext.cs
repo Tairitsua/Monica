@@ -11,6 +11,7 @@ internal sealed class ChatRunContext(ChatSession session, ChatTurn? turn, ChatSe
     internal ChatSession Session { get; } = session;
     internal ChatTurn? Turn { get; } = turn;
     internal ChatSessionSettings Settings { get; } = settings;
+    internal AIChatRuntimeContext RuntimeContext { get; set; } = session.RuntimeContext;
     internal long ConfigurationRevision { get; } = configurationRevision;
     internal AgentResponseUpdateChannel? Channel { get; set; }
     internal bool IsCompaction { get; init; }

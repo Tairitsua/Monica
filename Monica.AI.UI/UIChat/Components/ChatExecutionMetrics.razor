@@ -8,16 +8,13 @@
     {
         <button type="button" data-aiw-opener class="mo-vl-badge mo-vl-role--neutral model-evidence" title="@L["Workspace:ModelEvidence"]" @onclick="@(() => OnInspectModel.InvokeAsync((recent.ProviderId, model)))">@model</button>
     }
-    <span title="@L["Workbench:Elapsed"]"><MoIcon Icon="@MoIcons.Clock" Size="1.25rem" />@ChatExecutionPresentation.Duration(Elapsed)</span>
-    <span title="@L["Workbench:FirstToken"]">@L["Workbench:FirstTokenShort"] @ChatExecutionPresentation.Duration(FirstToken)</span>
-    <span title="@L["Workbench:InputTokens"]">↓ @ChatExecutionPresentation.Tokens(Input)</span>
-    <span title="@L["Workbench:OutputTokens"]">↑ @ChatExecutionPresentation.Tokens(Output)</span>
-    @if (Reasoning is { } reasoning)
-    {
-        <span title="@L["Workbench:ReasoningTokens"]"><MoIcon Icon="@MoIcons.Brain" Size="1.25rem" />@ChatExecutionPresentation.Tokens(reasoning)</span>
-    }
-    <span title="@L["Workbench:SpeedHelp"]">@(Speed is { } speed ? $"{speed:0.0}" : "—") @L["Workbench:TokensPerSecond"]</span>
-    <span title="@L["Workbench:CacheHelp"]">@L["Workbench:Cache"] @(CacheRatio is { } ratio ? $"{ratio:P0}" : "—")</span>
+    @if (Elapsed is { } elapsed) { <span title="@L["Workbench:Elapsed"]">@ChatExecutionPresentation.Duration(elapsed)</span> }
+    @if (FirstToken is { } firstToken) { <span title="@L["Workbench:FirstToken"]">@L["Workbench:FirstTokenShort"] @ChatExecutionPresentation.Duration(firstToken)</span> }
+    @if (Input is { } input) { <span title="@L["Workbench:InputTokens"]: @ChatExecutionPresentation.Tokens(input)">@L["Workspace:MetricInput"] @CompactTokens(input)</span> }
+    @if (Output is { } output) { <span title="@L["Workbench:OutputTokens"]: @ChatExecutionPresentation.Tokens(output)">@L["Workspace:MetricOutput"] @CompactTokens(output)</span> }
+    @if (Reasoning is { } reasoning) { <span title="@L["Workbench:ReasoningTokens"]: @ChatExecutionPresentation.Tokens(reasoning)">@L["Workspace:MetricReasoning"] @CompactTokens(reasoning)</span> }
+    @if (Speed is { } speed) { <span title="@L["Workbench:SpeedHelp"]">@($"{speed:0.0}") @L["Workbench:TokensPerSecond"]</span> }
+    @if (CacheRatio is { } ratio) { <span title="@L["Workbench:CacheHelp"]">@L["Workbench:Cache"] @($"{ratio:P0}")</span> }
 </div>
 
 @code {
@@ -37,6 +34,15 @@
     private int? Output => Usage.OutputTokens;
     private int? Reasoning => Usage.ReasoningTokens;
     private double? CacheRatio => Usage.CachedInputRatio;
+    private static string CompactTokens(int value) => value switch
+    {
+        >= 1048576 when value % 1048576 == 0 => $"{value / 1048576}M",
+        >= 1000000 when value % 100000 == 0 => $"{value / 1000000d:0.#}M",
+        >= 1024 when value % 1024 == 0 => $"{value / 1024}K",
+        >= 100000 => $"{value / 1000d:0}K",
+        >= 1000 => $"{value / 1000d:0.0}K",
+        _ => $"{value:N0}"
+    };
     private double? Speed => Output is { } output && Requests.Count > 0
         && Requests.All(request => request.GenerationDuration is { TotalSeconds: > 0 })
         ? output / Requests.Sum(request => request.GenerationDuration!.Value.TotalSeconds) : null;

@@ -1,15 +1,51 @@
-.message-list { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 32px var(--mo-chat-reading-gutter, 32px); }
-.transcript { width: 100%; max-width: var(--mo-chat-reading-width, 960px); margin-inline: auto; display: flex; flex-direction: column; gap: 40px; }
-.conversation-turn { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
-.welcome-panel { min-height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: 100%; max-width: var(--mo-chat-reading-width, 960px); margin-inline: auto; gap: 14px; padding-bottom: 32px; }
-.welcome-mark { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; border-radius: 12px; color: var(--mud-palette-primary); background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 20%, var(--mud-palette-lines-default)); }
-.welcome-title { margin: 0; font-family: var(--mud-typography-h2-family); font-size: 2.125rem; font-weight: 500; line-height: 1.25; letter-spacing: -.025em; }
-.welcome-eyebrow { color: var(--mud-palette-primary); font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.welcome-subtitle { color: var(--mud-palette-text-secondary); max-width: 60ch; line-height: 1.65; }
-.welcome-features { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 16px; color: var(--mud-palette-text-secondary); font-size: .8rem; }
-.welcome-features span { display: flex; gap: 8px; align-items: center; }
-@container chat-main (max-width: 1000px) { .welcome-title { font-size: 1.75rem; } }
-@container chat-main (max-width: 600px) { .message-list { padding-block: 24px; } .welcome-title { font-size: 1.625rem; } .welcome-features { flex-direction: column; gap: 12px; margin-top: 8px; } .welcome-panel { padding-bottom: 12px; } }
-.message-list[data-short="true"] .welcome-panel { justify-content: flex-start; padding-bottom: 0; }
-.message-list[data-short="true"] .welcome-title { font-size: 1.625rem; }
-.message-list[data-short="true"] .welcome-features { margin-top: 4px; }
+.message-list {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px var(--mo-chat-reading-gutter, 24px) 20px;
+}
+.transcript { width: 100%; max-width: var(--mo-chat-reading-width, 880px); margin-inline: auto; display: flex; flex-direction: column; gap: 22px; }
+.conversation-turn { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.welcome-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 640px;
+    margin: 28px auto;
+    padding: 24px;
+    border-radius: var(--mo-radius-panel, 12px);
+    background: var(--mud-palette-background);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+}
+.welcome-mark { width: 38px; height: 38px; border-radius: 10px; }
+.welcome-title { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.welcome-subtitle { max-width: 60ch; color: var(--mud-palette-text-secondary); font-size: 13.5px; line-height: 1.65; }
+.welcome-starters { display: flex; flex-direction: column; gap: 8px; width: 100%; margin-top: 6px; }
+.welcome-starter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: var(--mo-radius-tile, 8px);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-primary);
+    font-size: 13px;
+    text-align: start;
+}
+.welcome-starter:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 34%, transparent);
+}
+.welcome-starter ::deep .mo-icon { flex: none; color: var(--mud-palette-text-secondary); }
+.message-list[data-short=true] .welcome-panel { margin-block: 8px; }
+@container chat-page (max-width: 900px) { .message-list { overflow-y: visible; } }
+@media (max-width: 600px) {
+    .message-list { padding: 12px; }
+    .welcome-panel { margin: 12px auto; padding: 16px; }
+}

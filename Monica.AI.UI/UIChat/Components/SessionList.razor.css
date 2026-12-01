@@ -1,19 +1,58 @@
-.session-list { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
-.session-header { flex-shrink: 0; padding: 16px 20px 18px; }
-.session-heading { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin-bottom: 14px; font-size: 1rem; font-weight: 500; }
-.session-header ::deep .new-chat-button { justify-content: flex-start; width: 100%; min-height: 40px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface)); border-color: color-mix(in srgb, var(--mud-palette-primary) 25%, var(--mud-palette-lines-default)); text-transform: none; font-weight: 500; }
-.session-list-content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 16px; }
-.session-list-content.is-empty { display: flex; flex-direction: column; padding: 0; }
+.session-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: 100%;
+    min-height: 0;
+    padding: 14px 12px 12px;
+}
+.session-header { display: grid; flex: none; gap: 10px; min-width: 0; }
+.session-heading { display: flex; align-items: center; gap: 6px; }
+.session-heading ::deep .new-chat-button {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 8px;
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+}
+.session-heading ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
+.session-heading ::deep .mud-button-icon-start .mo-icon,
+.session-footer ::deep .mud-button-icon-start .mo-icon { width: 14px; height: 14px; }
+.session-heading ::deep .session-close { padding: 5px; }
+.session-header ::deep .session-search { min-width: 0; margin: 0; }
+.session-header ::deep .session-search .mud-input { min-height: 32px; margin: 0; padding-inline-start: 10px; border-radius: 7px; }
+.session-header ::deep .session-search .mud-input > input { height: 30px; padding: 0 8px; font-size: 12.5px; }
+.session-header ::deep .session-search :is(.mud-input-adornment, .mud-input-clear-button) { margin: 0; }
+.session-header ::deep .session-search .mo-icon { width: 14px; height: 14px; }
+.session-list-content { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .session-list-content.is-empty ::deep .mo-content-state { flex: 1; }
-.session-group + .session-group { margin-top: 22px; }
-.session-group-heading { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 8px; color: var(--mud-palette-text-secondary); font-size: .6875rem; font-weight: 600; letter-spacing: .035em; }
-.session-count { font-variant-numeric: tabular-nums; color: var(--mud-palette-text-secondary); font-weight: 400; }
-.session-footer { padding: 8px 12px 14px; border-top: 1px solid var(--mud-palette-lines-default); }
-.session-footer ::deep .archive-manager-button { justify-content: flex-start; width: 100%; padding: 8px 10px; text-transform: none; color: var(--mud-palette-text-secondary); font-size: .8125rem; }
-.session-footer ::deep .mud-button-label { width: 100%; justify-content: flex-start; }
-.archive-count { margin-left: auto; font-size: .6875rem; font-variant-numeric: tabular-nums; }
-
-.session-header { padding: 14px 12px 4px; }
-.session-header ::deep .mud-input-control { margin:8px 0 0; }
-.session-header ::deep .mud-input > input { font-size:12px; padding:7px 10px; }
-.session-header ::deep .new-chat-button { min-height:34px; padding-block:5px; }
+.session-group { display: flex; flex-direction: column; gap: 3px; }
+.session-group-heading { padding: 2px 8px; color: var(--mud-palette-text-secondary); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.session-footer { flex: none; padding-top: 8px; border-top: 1px solid var(--mud-palette-divider); }
+.session-footer ::deep .archive-manager-button {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 7px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+}
+.session-footer ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
+.session-footer ::deep .mud-button-label { width: 100%; }
+.archive-count {
+    margin-inline-start: auto;
+    min-width: 19px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+    font: 500 11px / 1.4 var(--mo-font-family-mono, monospace);
+    text-align: center;
+}

@@ -2,12 +2,22 @@
 @using Monica.AI.UI.Localization
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
+@inject IJSRuntime JSRuntime
 
 <div class="model-selector" title="@FullSelection" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-    <MudMenu @ref="_menu" @bind-Open="_open" Dense="true" Disabled="@Disabled" Label="@TriggerLabel" AriaLabel="@($"{L["Model:Label"]}: {FullSelection}")" Size="Size.Small" EndIcon="@MoIcons.ChevronDown" AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight">
+    <MudMenu @ref="_menu" @bind-Open="_open" Dense="true" Disabled="@Disabled" AriaLabel="@($"{L["Model:Label"]}: {FullSelection}")"
+             AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight">
+        <ActivatorContent Context="menu">
+            <span @ref="_activatorContent" class="model-trigger @(ModelName is null ? "no-model" : null)" @onclick="@(args => menu.ToggleAsync(args))">
+                <span class="mud-sr-only">@L["Model:Label"] @FullSelection</span>
+                <MoIcon Icon="@MoIcons.Bot" Size="14px" />
+                <span class="trigger-name" aria-hidden="true">@ModelLabel</span>
+                @if (ShowEffort) { <span class="effort-value mo-vl-badge mo-vl-role--primary" aria-hidden="true">@EffortLabel</span> }
+                <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" />
+            </span>
+        </ActivatorContent>
         <ChildContent>
                         <div class="model-picker" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-                            <div class="current-selection"><strong>@ModelLabel</strong><span>@FullSelection</span></div>
                             <div class="model-search" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
                                 <MudTextField ClearIcon="@MoIcons.Close" T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["Workbench:SearchModels"]" aria-label="@L["Workbench:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
                             </div>
@@ -18,9 +28,14 @@
                                         <div class="provider-heading">@group.Provider.DisplayName</div>
                                         @foreach (var model in group.Models)
                                         {
-                                            <MudMenuItem Disabled="@(!group.Provider.IsValid || Disabled)" Icon="@(IsSelected(group.Provider, model) ? MoIcons.Check : null)" OnClick="@(() => OnModelChanged.InvokeAsync((group.Provider.ProviderId, model.ModelName)))">
-                                                <span class="model-choice" title="@model.ModelName"><span class="choice-label">@(model.DisplayName ?? model.ModelName)</span>
-                                                    <span class="model-capacity">@(model.ContextWindow is { } capacity ? $"{capacity / 1024d:0.#}K" : L["Workbench:DefaultContextCapacity", ChatContextCapacity.DefaultTokens / 1024])</span>
+                                            <MudMenuItem Class="@(IsSelected(group.Provider, model) ? "model-option selected" : "model-option")"
+                                                         Disabled="@(!group.Provider.IsValid || Disabled)" OnClick="@(() => OnModelChanged.InvokeAsync((group.Provider.ProviderId, model.ModelName)))">
+                                                <span class="model-choice">
+                                                    <span class="choice-description"><strong>@(model.DisplayName ?? model.ModelName)</strong><small>@model.ModelName</small></span>
+                                                    <span class="model-capacity">
+                                                        @(model.ContextWindow is { } capacity ? $"{capacity / 1024d:0.#}K" : L["Workbench:DefaultContextCapacity", ChatContextCapacity.DefaultTokens / 1024])
+                                                        @if (IsSelected(group.Provider, model)) { <MoIcon Icon="@MoIcons.Check" Size="13px" /> }
+                                                    </span>
                                                 </span>
                                             </MudMenuItem>
                                         }
@@ -30,8 +45,8 @@
                             </div>
                 @if (ShowEffort)
                 {
-                    <details class="effort-picker">
-                        <summary>@L["Workbench:Effort"] · @EffortLabel</summary>
+                    <div class="effort-picker">
+                        <span>@L["Workbench:Effort"]</span>
                         <div class="effort-choices">
                             <MudButton Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(ReasoningLevel is null ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))">@L["Workbench:ReasoningDefault"]</MudButton>
                             @foreach (var level in CurrentModel!.ReasoningLevels)
@@ -39,7 +54,7 @@
                                 <MudButton Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))">@(level.DisplayName ?? level.Id)</MudButton>
                             }
                         </div>
-                    </details>
+                    </div>
                 }
                         </div>
         </ChildContent>
@@ -57,6 +72,7 @@
     [Parameter] public EventCallback<(string ProviderId, string ModelName)> OnModelChanged { get; set; }
     [Parameter] public EventCallback<string?> ReasoningLevelChanged { get; set; }
     private MudMenu? _menu;
+    private ElementReference _activatorContent;
     private string _search = string.Empty;
     private bool _open, _closing, _disposed;
     private Task? _closeTask, _retirement;
@@ -68,7 +84,14 @@
     }
     private async Task CloseAsync(MudMenu menu)
     {
-        try { await menu.CloseAllMenusAsync(); }
+        try
+        {
+            await menu.CloseMenuAsync();
+            if (_disposed) return;
+            await using var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import",
+                "./_content/Monica.AI.UI/UIChat/Components/ChatContextIndicator.razor.js");
+            if (!_disposed) await module.InvokeVoidAsync("focusNativeActivator", _activatorContent);
+        }
         catch (JSDisconnectedException) { }
         finally { _closing = false; }
     }
@@ -78,8 +101,9 @@
     private string ModelLabel => CurrentModel?.DisplayName ?? ModelName ?? L["Model:Label"];
     private string? EffectiveEffort => ReasoningLevel ?? CurrentModel?.DefaultReasoningLevel;
     private string EffortLabel => EffectiveEffort is null ? L["Workbench:ReasoningDefault"] : CurrentModel?.ReasoningLevels.FirstOrDefault(level => level.Id == EffectiveEffort)?.DisplayName ?? EffectiveEffort;
-    private string TriggerLabel => ModelLabel + (ShowEffort ? $" {EffortLabel}" : string.Empty);
-    private string FullSelection => $"{ProviderId} / {ModelName}" + (ShowEffort ? $" · {EffortLabel}" : string.Empty);
+    private string FullSelection => ModelName is { } model
+        ? $"{ProviderId} / {model}" + (ShowEffort ? $" · {EffortLabel}" : string.Empty)
+        : L["Model:NoModelsAvailable"];
     private IEnumerable<(AIProviderInfo Provider, LLMModelInfo[] Models)> MatchingGroups => Providers
         .Where(provider => AllowProviderSelection || provider.ProviderId == ProviderId)
         .Select(provider => (Provider: provider, Models: (provider.SupportedModels ?? []).OfType<LLMModelInfo>()

@@ -5,9 +5,9 @@
 @inject IStringLocalizer<AIResource> L
 @inject IJSRuntime JSRuntime
 <div class="context-indicator" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-    <MudMenu @ref="_menu" @bind-Open="_open" AriaLabel="@L["Workbench:Context"]" Dense="true">
+    <MudMenu @ref="_menu" @bind-Open="_open" AriaLabel="@L["Workbench:Context"]" Dense="true" AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight">
         <ActivatorContent Context="menu">
-            <span @ref="_activatorContent" class="context-activator" @onclick="@(args => menu.ToggleAsync(args))">
+            <span @ref="_activatorContent" class="context-activator @OccupancyRole" @onclick="@(args => menu.ToggleAsync(args))">
                 <span class="mud-sr-only">@L["Workbench:Context"]</span>
                 <span class="context-visual" aria-hidden="true">
                 <MudProgressLinear Value="@Percent" Color="@OccupancyColor" Class="context-ring" />
@@ -101,6 +101,8 @@
         try { await module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
     }
+    private string OccupancyRole => Percent >= 90 ? "mo-vl-role--error" : Percent >= 75 ? "mo-vl-role--warning" : "mo-vl-role--info";
+
     private bool PreferencesValid => double.IsFinite(_thresholdPercent) && _thresholdPercent is > 0 and < 100 && _retainedTurns > 0 && (_outputBudget is null or > 0)
         && !(_outputBudget is { } output && Usage?.ContextWindow is { } context && output >= context);
     protected override void OnParametersSet()
@@ -117,5 +119,5 @@
         ChatContextCapacitySource.Model => L["Workbench:ContextModelSource"],
         _ => L["Workbench:ContextDefaultSource"]
     };
-    private Color OccupancyColor => Usage?.OccupancyRatio switch { >= .9 => Color.Error, >= .75 => Color.Warning, null => Color.Default, _ => Color.Primary };
+    private Color OccupancyColor => Usage?.OccupancyRatio switch { >= .9 => Color.Error, >= .75 => Color.Warning, null => Color.Default, _ => Color.Info };
 }

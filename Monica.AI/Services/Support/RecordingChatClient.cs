@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.AI;
 using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Services;
+using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.Models;
 
 namespace Monica.AI.Services.Support;
@@ -150,6 +151,9 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
             Instructions = context.Redact(options.Instructions),
             Messages = messages.Select(message => ChatContentMapper.Capture(message, context.Turn?.Id, redact: true))
                 .Select(message => message with { Parts = message.Parts.Select(context.Redact).ToArray() }).ToArray(),
+            KnowledgeBaseIds = context.IsCompaction ? []
+                : context.RuntimeContext.GetOrDefault(KnowledgeBaseChatRuntimeContextKeys.KnowledgeSelection)
+                    ?.KnowledgeBaseIds.Select(context.Redact).OfType<string>().ToArray() ?? [],
             Tools = options.Tools?.OfType<AIFunctionDeclaration>().Select(tool => new ChatToolSchema(
                 tool.Name, context.Redact(tool.Description), ChatInspectionRedactor.Redact(tool.JsonSchema, context.RedactDiagnostic))).ToArray() ?? []
         };

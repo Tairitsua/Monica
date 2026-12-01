@@ -4,18 +4,20 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 
-<div class="message-list" @ref="_messageListRef" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
+<div class="message-list" @ref="_messageListRef" data-follow-chat="@(EnableAutoScroll && IsSending ? "true" : "false")" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
     @if (Session?.Turns.Count is not > 0)
     {
         <div class="welcome-panel">
-            <div class="welcome-mark" aria-hidden="true"><MoIcon Icon="@MoIcons.Message" Size="1.5rem" /></div>
-            <span class="welcome-eyebrow">@L["Workbench:WelcomeEyebrow"]</span>
+            <span class="welcome-mark mo-vl-tile mo-vl-role--primary" aria-hidden="true"><MoIcon Icon="@MoIcons.Sparkle" Size="20px" /></span>
             <h2 class="welcome-title">@L["Workbench:WelcomeTitle"]</h2>
-            <MudText Typo="Typo.body1" Class="welcome-subtitle">@L["Workbench:WelcomeDescription"]</MudText>
-            <div class="welcome-features">
-                <span><MoIcon Icon="@MoIcons.Paperclip" Size="1.25rem" />@L["Workbench:WelcomeAttachments"]</span>
-                <span><MoIcon Icon="@MoIcons.Workflow" Size="1.25rem" />@L["Workbench:WelcomeTools"]</span>
-                <span><MoIcon Icon="@MoIcons.ChartLine" Size="1.25rem" />@L["Workbench:WelcomeTrajectory"]</span>
+            <p class="welcome-subtitle">@L["Workbench:WelcomeDescription"]</p>
+            <div class="welcome-starters">
+                @foreach (var starter in Starters)
+                {
+                    <button type="button" class="welcome-starter" @onclick="@(() => OnStarter.InvokeAsync(starter))">
+                        <span>@starter</span><MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+                    </button>
+                }
             </div>
         </div>
     }
@@ -30,7 +32,7 @@
                     {
                         <ChatMessageItem Message="@assistant" SessionId="@Session.SessionId" EnableMarkdown="@EnableMarkdown"
                                          Steps="@turn.Steps" Status="@turn.Status" Running="@(turn.Status is ChatExecutionStatus.Running or ChatExecutionStatus.AwaitingApproval)"
-                                         Disabled="@IsSending" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
+                                         Disabled="@IsSending" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" SystemChanges="@_systemChanges" OnInspectSystem="OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
                     }
                     @foreach (var error in turn.ErrorMessages)
                     {
@@ -47,8 +49,11 @@
 
     [Parameter] public ChatSession? Session { get; set; }
     [Parameter] public bool IsSending { get; set; }
+    [Parameter] public IReadOnlyList<string> Starters { get; set; } = [];
+    [Parameter] public EventCallback<string> OnStarter { get; set; }
     [Parameter] public bool EnableMarkdown { get; set; } = true;
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
     [Parameter] public EventCallback<string> OnInspectReference { get; set; }
     [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     [Parameter] public bool EnableAutoScroll { get; set; } = true;
@@ -58,10 +63,13 @@
     private ElementReference _messageListRef;
     private ChatMessageListInteropSession? _interopSession;
     private bool _disposed;
+    private IReadOnlyDictionary<string, TrajectorySystemEvidence> _systemChanges = new Dictionary<string, TrajectorySystemEvidence>();
+
+    protected override void OnParametersSet() => _systemChanges = ChatTrajectoryProjection.ReadSystemChanges(Session?.ExecutionSteps ?? []);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!_disposed && firstRender && EnableAutoScroll)
+        if (!_disposed && firstRender)
         {
             _interopSession = new ChatMessageListInteropSession(JSRuntime);
             await _interopSession.InitializeAsync(_messageListRef);

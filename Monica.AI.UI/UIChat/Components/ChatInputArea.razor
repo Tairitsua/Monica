@@ -9,8 +9,13 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="input-area" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
+    <div class="composer-column">
+    @if (ImageIncompatible || DocumentIncompatible)
+    {
+        <MudAlert Icon="@MoIcons.Warning" Dense="true" Severity="Severity.Warning">@L[ImageIncompatible ? "Workbench:ImageUnsupported" : "Workbench:DocumentUnsupported"]</MudAlert>
+    }
+    <ChatAttachments Attachments="@Attachments" SessionId="@SessionId" Removable="true" Disabled="@(IsSending || IsUploading || Disabled)" OnRemove="@OnRemoveAttachment" />
     <MudPaper Elevation="0" Class="input-container mo-self-painted">
-        <ChatAttachments Attachments="@Attachments" SessionId="@SessionId" Removable="true" Disabled="@(IsSending || IsUploading || Disabled)" OnRemove="@OnRemoveAttachment" />
         <div class="input-top" @ref="_inputTopRef">
             <div class="composer-editor"
                  contenteditable="@EditorContentEditable"
@@ -29,6 +34,10 @@
                         Class="mo-ai-capability-popover"
                         Paper="false">
                 <MudPaper Elevation="6" Class="capability-picker">
+                    <div class="capability-picker-heading">
+                        <strong>@L["Workspace:ComposerCapabilities"]</strong>
+                        <kbd>↑↓ · Enter / Tab · Esc</kbd>
+                    </div>
                     @if (FilteredCapabilityCandidates.Count == 0)
                     {
                         <div class="capability-empty">
@@ -43,16 +52,16 @@
                             <button type="button"
                                     class="@GetCandidateClass(candidate.index)"
                                     @onclick="@(() => CompleteCandidate(candidate.candidate))">
-                                <span class="candidate-icon">
+                                <span class="candidate-icon @ReferenceRole(candidate.candidate.Kind)">
                                     <MoIcon Icon="@GetReferenceIcon(candidate.candidate.Kind)" Size="1.25rem" />
                                 </span>
                                 <span class="candidate-copy">
                                     <span class="candidate-title">@candidate.candidate.Name</span>
                                     <span class="candidate-description">@candidate.candidate.Description</span>
                                 </span>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
-                                    @L[candidate.candidate.Kind == AgentCapabilityKind.Skill ? "Administration:Skills" : "Administration:Mcp"]
-                                </MudChip>
+                                <span class="mo-vl-badge @ReferenceRole(candidate.candidate.Kind)">
+                                    @L[candidate.candidate.Kind == AgentCapabilityKind.Skill ? "Workspace:ComposerSkillTag" : "Administration:Mcp"]
+                                </span>
                             </button>
                         }
                     }
@@ -61,13 +70,14 @@
         </div>
         <div class="input-bottom">
             <div class="input-actions-left">
-                <InputFile id="@_uploadId" class="file-input" OnChange="@OnUpload" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
-                <MudIconButton HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" aria-label="@L["Workbench:Attach"]" title="@L["Workbench:Attach"]" />
+                <InputFile id="@_uploadId" class="file-input" aria-label="@L["Workbench:Attach"]" OnChange="@OnUpload" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
+                <MudIconButton HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]" />
                 @if (KnowledgeBases is { Count: > 0 })
                 {
                     <KnowledgeBaseSelector KnowledgeBases="@KnowledgeBases" SelectedIds="@SelectedKnowledgeBaseIds" SelectedIdsChanged="@SelectedKnowledgeBaseIdsChanged" Disabled="@(IsSending || IsUploading || Disabled)" />
                 }
             </div>
+            <div class="input-actions-right">
             <div class="input-context">
                 <ChatContextIndicator Usage="@ContextUsage" AutomaticCompaction="@AutomaticCompaction" AutomaticCompactionChanged="@AutomaticCompactionChanged" Disabled="@(IsSending || IsUploading || Disabled)" OnCompact="@OnCompact" CompactionThreshold="@CompactionThreshold" RetainedTurns="@RetainedTurns" OutputBudget="@OutputBudget" CompactionPreferencesChanged="@CompactionPreferencesChanged" />
             </div>
@@ -81,15 +91,15 @@
                 }
                 else
                 {
-                    <MudButton Class="composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend">@L["Chat:Input:Send"]</MudButton>
+                    <MudButton Class="composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend" aria-label="@L["Chat:Input:Send"]">@L["Workspace:Send"]</MudButton>
                 }
+            </div>
             </div>
         </div>
         @if (IsUploading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
-        @if (ImageIncompatible) { <MudAlert Icon="@MoIcons.Warning" Dense="true" Severity="Severity.Warning">@L["Workbench:ImageUnsupported"]</MudAlert> }
-        @if (DocumentIncompatible) { <MudAlert Icon="@MoIcons.Warning" Dense="true" Severity="Severity.Warning">@L["Workbench:DocumentUnsupported"]</MudAlert> }
     </MudPaper>
-    <div class="composer-options"><span class="composer-hint">@L["Workbench:ComposerHint"]</span></div>
+    <p class="composer-hint">@L["Workbench:ComposerHint"]</p>
+    </div>
 </div>
 
 @code {
@@ -222,7 +232,7 @@
 
     private async Task HandleSend()
     {
-        if (_disposed || (string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null) return;
+        if (_disposed || (string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend) return;
         var request = new ChatSendRequest(InputText.Trim());
         var draftSession = SessionId;
         var draftGeneration = _draftGeneration;
@@ -491,11 +501,24 @@
         return index == _highlightedCandidateIndex ? "candidate-item selected" : "candidate-item";
     }
 
+    private static string ReferenceRole(AgentCapabilityKind kind) => kind == AgentCapabilityKind.Skill ? "mo-vl-role--primary" : "mo-vl-role--info";
+
     private static string GetReferenceIcon(AgentCapabilityKind kind)
     {
         return kind == AgentCapabilityKind.Skill
-            ? MoIcons.Sparkle
+            ? MoIcons.Puzzle
             : MoIcons.Workflow;
+    }
+
+    internal Task UseStarterAsync(string text)
+    {
+        if (_disposed || EditorDisabled) return Task.CompletedTask;
+        InputText = text;
+        _caretIndex = text.Length;
+        _sessionDrafts[SessionId ?? string.Empty] = (InputText, _caretIndex, _draftGeneration);
+        CloseReferencePicker();
+        StateHasChanged();
+        return CanSend && ModelName is not null && !IsUploading && !AttachmentIncompatible ? HandleSend() : FocusAsync();
     }
 
     public async Task FocusAsync()

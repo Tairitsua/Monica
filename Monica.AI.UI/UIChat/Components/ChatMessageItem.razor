@@ -30,7 +30,7 @@
             }
             @if (!IsUser)
             {
-                <ChatExecutionProcess Steps="@Steps" Running="@Running" FinalAnswerStepId="@FinalAnswerStepId" EnableMarkdown="@EnableMarkdown" OnInspect="@OnInspect" />
+                <ChatExecutionProcess Steps="@Steps" Running="@Running" FinalAnswerStepId="@FinalAnswerStepId" EnableMarkdown="@EnableMarkdown" OnInspect="@OnInspect" SystemChanges="@SystemChanges" OnInspectSystem="@OnInspectSystem" />
             }
             @if (IsUser)
             {
@@ -38,31 +38,39 @@
             }
             else if (!string.IsNullOrEmpty(DisplayContent))
             {
-                @if (EnableMarkdown) { <MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(DisplayContent)" EnableMermaid="true" Props="@_assistantMarkdownProps" /> }
+                @if (EnableMarkdown)
+                {
+                    <div class="message-prose">
+                        <MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(DisplayContent)" EnableMermaid="true" Props="@_assistantMarkdownProps" />
+                    </div>
+                }
                 else { <div class="plain-text"><AgentCapabilityReferenceText Text="@DisplayContent" OnInspect="OnInspectReference" /></div> }
             }
             @if (Running && string.IsNullOrEmpty(DisplayContent) && Steps.Count == 0)
             {
                 <span class="waiting-label"><MudProgressCircular Size="Size.Small" Indeterminate="true" />@L["Workbench:Waiting"]</span>
             }
-            <footer class="message-footer">
-                <time datetime="@Message.CreatedAt.ToString("O")">@UiTime.FormatTime(Message.CreatedAt)</time>
-                @if (Status is ChatExecutionStatus.Cancelled or ChatExecutionStatus.Interrupted or ChatExecutionStatus.AwaitingApproval)
-                {
-                    <MudText Typo="Typo.caption" Color="@ChatExecutionPresentation.StatusColor(Status.Value)">@ChatExecutionPresentation.Status(Status.Value, L)</MudText>
-                }
-                @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
-                <div class="message-actions">
-                    <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" OnClick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]" />
-                    @if (IsUser) { <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@Disabled" OnClick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]" /> }
-                    else { <MudIconButton Icon="@MoIcons.Refresh" Size="Size.Small" Disabled="@Disabled" OnClick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]" /> }
-                </div>
-            </footer>
+            @if (!IsUser) { @MessageFooter() }
         </div>
+        @if (IsUser) { @MessageFooter() }
     }
 </article>
 
 @code {
+    private RenderFragment MessageFooter() => @<footer class="message-footer">
+        @if (IsUser) { <time datetime="@Message.CreatedAt.ToString("O")">@UiTime.FormatTime(Message.CreatedAt)</time> }
+        @if (Status is ChatExecutionStatus.Cancelled or ChatExecutionStatus.Interrupted or ChatExecutionStatus.AwaitingApproval)
+        {
+            <MudText Typo="Typo.caption" Color="@ChatExecutionPresentation.StatusColor(Status.Value)">@ChatExecutionPresentation.Status(Status.Value, L)</MudText>
+        }
+        @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
+        <div class="message-actions">
+            <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" OnClick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]" />
+            @if (IsUser) { <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@Disabled" OnClick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]" /> }
+            else { <MudIconButton Icon="@MoIcons.Refresh" Size="Size.Small" Disabled="@Disabled" OnClick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]" /> }
+        </div>
+    </footer>;
+
     [Parameter] public required AIChatMessage Message { get; set; }
     [Parameter] public bool EnableMarkdown { get; set; } = true;
     [Parameter] public IReadOnlyList<ChatExecutionStep> Steps { get; set; } = [];
@@ -71,6 +79,8 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public string? SessionId { get; set; }
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, TrajectorySystemEvidence>? SystemChanges { get; set; }
     [Parameter] public EventCallback<string> OnInspectReference { get; set; }
     [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     private ChatExecutionStep? FinalRequest => Steps.LastOrDefault(step => step.Request is { Output.Count: > 0 });

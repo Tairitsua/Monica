@@ -5,25 +5,46 @@
 @using Monica.UI.Shared.Components.Markdown
 @inject IStringLocalizer<AIResource> L
 
+@if (Steps.Count > 0)
+{
 <div class="execution-process">
-    @if (Steps.Count > 0)
-    {
-        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="Toggle"
-                   aria-expanded="@(_expanded ? "true" : "false")"
-                   StartIcon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)">
-            @(Running ? L["Workbench:Working"] : L["Workbench:ProcessSummary", Steps.Count])
-        </MudButton>
+    <button type="button" class="process-toggle" @onclick="Toggle" aria-expanded="@(_expanded ? "true" : "false")">
+        <MoIcon Icon="@(_expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px" />
+        <span>@(Running ? L["Workbench:Working"] : L["Workbench:ProcessSummary", Steps.Count + ChangeCount])</span>
+        @if (NotableStatus is { } status)
+        {
+            <span class="mo-vl-badge mo-vl-role--warning">@ChatExecutionPresentation.Status(status, L)</span>
+        }
+        else if (ChangeCount > 0)
+        {
+            <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:CachePrefixTag"]</span>
+        }
+    </button>
         @if (_expanded)
         {
-            <div class="process-steps">
+            <ol class="process-steps">
                 @foreach (var step in Steps)
                 {
-                    <div class="process-step" @key="step.Id">
+                    @if (SystemChanges?.ContainsKey(step.Id) == true)
+                    {
+                        <li class="process-step">
+                            <div class="step-heading">
+                                <i class="process-status-dot mo-vl-role--warning"></i>
+                                <strong>@L["Workspace:SystemUpdate"]</strong>
+                                <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:CachePrefixTag"]</span>
+                                <MudButton Class="process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
+                                           OnClick="@(() => OnInspectSystem.InvokeAsync(step.Id))" data-aiw-opener="true">@L["Workspace:Inspect"]</MudButton>
+                            </div>
+                        </li>
+                    }
+                    <li class="process-step" @key="step.Id">
                         <div class="step-heading">
-                            <MoIcon Icon="@ChatExecutionPresentation.Icon(step.Kind)" Size="1.25rem" Style="@ChatExecutionPresentation.StatusIconStyle(step.Status)" />
-                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@ChatExecutionPresentation.Title(step, L)</MudButton>
-                            <span>@ChatExecutionPresentation.Status(step.Status, L)</span>
-                            <time>@ChatExecutionPresentation.Duration(step.Duration)</time>
+                            <i class="process-status-dot @StepRole(step)"></i>
+                            <strong>@ChatExecutionPresentation.Title(step, L)</strong>
+                            <span class="mo-vl-badge @StepRole(step)">@ChatExecutionPresentation.Status(step.Status, L)</span>
+                            @if (step.CompletedAt.HasValue) { <time>@ChatExecutionPresentation.Duration(step.Duration)</time> }
+                            <MudButton Class="process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
+                                       OnClick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@L["Workspace:Inspect"]</MudButton>
                         </div>
                         @if (step.Request is { } request)
                         {
@@ -58,12 +79,12 @@
                         {
                             <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@error</MudAlert>
                         }
-                    </div>
+                    </li>
                 }
-            </div>
+            </ol>
         }
-    }
 </div>
+}
 
 @code {
     [Parameter] public IReadOnlyList<ChatExecutionStep> Steps { get; set; } = [];
@@ -72,6 +93,9 @@
     [Parameter] public bool EnableMarkdown { get; set; } = true;
     [Parameter] public string? FinalAnswerStepId { get; set; }
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, TrajectorySystemEvidence>? SystemChanges { get; set; }
+    private int ChangeCount => SystemChanges is { } changes ? Steps.Count(step => changes.ContainsKey(step.Id)) : 0;
     private bool _expanded;
     private bool _wasRunning;
     private bool _initialized;
@@ -79,10 +103,23 @@
     {
         if (!_initialized || Running != _wasRunning)
         {
-            _expanded = Running || Steps.Any(step => step.Status is ChatExecutionStatus.Failed or ChatExecutionStatus.Interrupted);
+            _expanded = Running;
             _initialized = true;
             _wasRunning = Running;
         }
     }
+    private ChatExecutionStatus? NotableStatus =>
+        Steps.Any(step => step.Status == ChatExecutionStatus.AwaitingApproval) ? ChatExecutionStatus.AwaitingApproval
+        : Steps.Any(step => step.Status == ChatExecutionStatus.Failed) ? ChatExecutionStatus.Failed : null;
+
+    private static string StepRole(ChatExecutionStep step) => step.Status switch
+    {
+        ChatExecutionStatus.Failed => "mo-vl-role--error",
+        ChatExecutionStatus.AwaitingApproval or ChatExecutionStatus.Interrupted => "mo-vl-role--warning",
+        _ when step.Tool is not null => "mo-vl-role--info",
+        _ when step.Compaction is not null => "mo-vl-role--third",
+        _ => "mo-vl-role--primary"
+    };
+
     private void Toggle() => _expanded = !_expanded;
 }

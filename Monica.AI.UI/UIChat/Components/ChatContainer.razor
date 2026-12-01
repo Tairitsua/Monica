@@ -1,3 +1,4 @@
+@using Monica.AI.AgentCapabilities.Models
 @using Monica.AI.UI.UIChat.State
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
@@ -36,23 +37,31 @@
         </div>
     }
     <ChatErrorDisplay ErrorMessage="@State.ErrorMessage" OnDismissed="@State.DismissError" />
-    @if (ShowTrajectory && State.CurrentSession is { } session)
+    @if (ShowTrajectory)
     {
-        <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" SelectedRecord="@TrajectorySelection" SelectedRecordChanged="TrajectorySelectionChanged" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" SearchInUrl="@TrajectoryQuery" />
+        @if (State.CurrentSession is { } session)
+        {
+            <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" SelectedRecord="@TrajectorySelection" SelectedRecordChanged="TrajectorySelectionChanged" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" SearchInUrl="@TrajectoryQuery" />
+        }
+        else
+        {
+            <MoContentState Class="empty-trajectory">@L["Workbench:EmptyTrajectory"]</MoContentState>
+        }
     }
     else
     {
-        <ChatMessageList Session="@State.CurrentSession" EnableMarkdown="@State.EnableMarkdown"
-                         EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending"
-                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
+        <ChatMessageList @key="State.CurrentSessionId" Session="@State.CurrentSession" EnableMarkdown="@State.EnableMarkdown"
+                         EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending" Starters="@ConversationStarters" OnStarter="UseStarterAsync"
+                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
     }
-    @if (State.PendingExternalApproval is { } pending)
+    @if (!ShowTrajectory && State.PendingExternalApproval is { } pending)
     {
         <div class="chat-readiness-block"><MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
             <strong>@L["Chat:Approval:Title"]</strong> <code>@pending.SkillName / @pending.ScriptName</code>
         </MudAlert></div>
     }
-    <ChatInputArea CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
+    <div class="chat-composer-host" hidden="@ShowTrajectory">
+    <ChatInputArea @ref="_composer" CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
                    ModelName="@State.CurrentModelName"
                    Providers="@State.Providers" ProviderId="@State.CurrentProviderId" ShowProviderInfo="@State.ShowProviderSelector"
                    CurrentModel="@State.CurrentModel" ReasoningLevel="@State.CurrentSession?.Settings.ReasoningLevel"
@@ -65,12 +74,14 @@
                    CapabilityCandidates="@State.CapabilityCandidates" KnowledgeBases="@State.KnowledgeBases"
                    SelectedKnowledgeBaseIds="@State.SelectedKnowledgeBaseIds" SelectedKnowledgeBaseIdsChanged="@State.SetSelectedKnowledgeBases"
                    OnInspectReference="OnInspectReference" OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
+    </div>
 </div>
 @code {
     [Parameter, EditorRequired] public required ChatPageState State { get; set; }
     [Parameter] public bool CanManageProviders { get; set; }
     [Parameter] public bool ShowTrajectory { get; set; }
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectSystem { get; set; }
     [Parameter] public EventCallback<string> OnInspectReference { get; set; }
     [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     [Parameter] public string? TrajectorySelection { get; set; }
@@ -82,6 +93,22 @@
     private bool HasReadyModel => State.Providers.Any(provider => provider.IsValid && provider.SupportedModels?.OfType<LLMModelInfo>().Any() == true);
     private bool ReadySelection => State.CurrentModel is not null && State.Providers.Any(provider => provider.IsValid && provider.ProviderId == State.CurrentProviderId);
     private ElementReference _root;
+    private ChatInputArea? _composer;
+
+    private IReadOnlyList<string> ConversationStarters =>
+    [
+        L["Workspace:StarterProviders"],
+        CapabilityStarter(AgentCapabilityKind.Skill, "skills", "Workspace:StarterSkill", "Workspace:StarterSources"),
+        CapabilityStarter(AgentCapabilityKind.Mcp, "mcp", "Workspace:StarterMcp", "Workspace:StarterTrace")
+    ];
+
+    private string CapabilityStarter(AgentCapabilityKind kind, string tokenKind, string key, string fallback)
+    {
+        var capability = State.CapabilityCandidates.FirstOrDefault(candidate => candidate.Kind == kind && candidate.IsEnabled);
+        return capability is null ? L[fallback].Value : L[key, "[$" + tokenKind + ":" + capability.Name + "]"].Value;
+    }
+
+    private Task UseStarterAsync(string text) => _composer?.UseStarterAsync(text) ?? Task.CompletedTask;
 
     internal async Task OpenSettingsAsync()
     {
