@@ -147,6 +147,18 @@
     color: var(--mud-palette-text-secondary);
     font-size: 13px;
 }
+.tm-transcript-state .mo-vl-tile.mo-vl-role--neutral {
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+}
+.tm-empty-examples .mo-vl-capsule {
+    height: 24px;
+    padding-block: 0;
+    font-size: 11.5px;
+    line-height: 1.5;
+    letter-spacing: normal;
+    white-space: nowrap;
+}
 .tm-empty-examples {
     display: flex;
     flex-wrap: wrap;

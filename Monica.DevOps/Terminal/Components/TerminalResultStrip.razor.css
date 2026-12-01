@@ -40,6 +40,11 @@
     min-width: 0;
     white-space: nowrap;
 }
+.tm-result-meta .mo-vl-status--pill {
+    height: 26px;
+    padding-block: 0;
+    white-space: nowrap;
+}
 .tm-result-meta,
 .tm-result-directory { font-size: 12px; }
 .tm-result-directory { max-inline-size: 14ch; }

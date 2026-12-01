@@ -94,6 +94,7 @@
     font-size: 11.5px;
     line-height: 1.3;
 }
+.tm-turn-meta > span { font-size: .92em; }
 .tm-turn-tag {
     flex: none;
     color: var(--mud-palette-text-secondary);
@@ -117,6 +118,7 @@
 }
 .tm-ribbon-live {
     display: inline-flex;
+    align-self: flex-start;
     align-items: center;
     gap: 6px;
     flex: none;
@@ -146,7 +148,8 @@
 }
 .tm-turn-seg:focus-visible, .tm-ribbon-pruned:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 .tm-seg-input { max-width: 6px; }
-.tm-ribbon-live .mo-vl-status-dot { width: 6px; height: 6px; box-shadow: none; }
+.tm-ribbon-live .mo-vl-status-dot { border-radius: 2px; }
+.tm-ribbon-live:not(.mo-vl-status--live) .mo-vl-status-dot { box-shadow: none; }
 .tm-ribbon-legend {
     padding-top: 0;
     flex-wrap: nowrap;

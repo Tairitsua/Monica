@@ -101,7 +101,7 @@
             <MoContentState Class="tm-page-state" Loading="@(_visit.InitializationFailure is null)" Compact="true">
                 @if (_visit.InitializationFailure is { } failure)
                 {
-                    <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
+                    <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="16px" /></span>
                     <h2>@L["States:InitializationFailed"]</h2>
                     <p>@(_visit.OwnerStorageFailure is not null ? L["Messages:OwnerStorageFailed"].Value : failure)</p>
                     <p>@L["Evidence:InitializationNote"]</p>
@@ -120,7 +120,7 @@
     {
         <section class="mo-vl-panel tm-state-card">
             <MoContentState Class="tm-page-state" Compact="true">
-                <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Terminal" Size="18px" /></span>
+                <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
                 <h2>@L["States:NoSession"]</h2>
                 <p>@L["Evidence:NoSessionNote"]</p>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Add"
@@ -147,7 +147,7 @@
                     <div class="tm-filter-chips" role="group" aria-label="@L["Labels:Transcript"]">
                         @foreach (var stream in FilterStreams)
                         {
-                            <MoFilterChip @key="stream" Class="tm-filter-chip" Role="@TerminalTranscriptView.StreamRole(stream)" Pill="true"
+                            <MoFilterChip @key="stream" Class="tm-filter-chip mo-vl-chip--instrument" Role="@TerminalTranscriptView.StreamRole(stream)" Pill="true"
                                           Label="@TerminalTranscriptView.StreamLabel(stream, L, compact: true)" Count="@view.Count(stream)"
                                           ShowDot="@(stream != TerminalTranscriptView.ALL)" Selected="@(view.Stream == stream)"
                                           SelectedChanged="@(_ => UpdateFilter(stream, _search))" />

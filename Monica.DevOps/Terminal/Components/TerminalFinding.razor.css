@@ -1,18 +1,22 @@
 .tm-finding {
-    margin: 0;
+    --tm-finding-lines: 2;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--tm-finding-lines);
+    block-size: calc(1.75em * var(--tm-finding-lines));
     max-width: 68ch;
+    margin: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     font-size: 13px;
     line-height: 1.75;
-    block-size: 3.5em;
-    padding-inline-end: 4px;
-    overflow: auto;
-    overflow-wrap: anywhere;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
 }
-.tm-finding:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.tm-finding:focus-within {
+    /* Native focus can reveal an inline evidence action without resizing the summary. */
+    -webkit-line-clamp: unset;
+}
 @container terminal (max-width: 680px) {
-    .tm-finding { block-size: 5.25em; }
+    .tm-finding { --tm-finding-lines: 3; }
 }
 .tm-lede-link {
     display: inline;
@@ -26,6 +30,16 @@
     overflow-wrap: anywhere;
     text-align: left;
 }
+.tm-finding-command,
+.tm-finding-path {
+    display: inline-block;
+    max-inline-size: min(36ch, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+.tm-finding-path { max-inline-size: min(26ch, 100%); }
 .tm-lede-link:hover {
     background: color-mix(in srgb, var(--mo-vl-role, var(--mud-palette-primary)) 10%, var(--mud-palette-surface));
     text-decoration-color: currentColor;

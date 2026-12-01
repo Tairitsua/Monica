@@ -10,7 +10,7 @@
     var prior = result is null ? string.Empty : L["Finding:Prior", result.ExitCode, result.Command].Value;
     var other = OtherRunning == 0 ? string.Empty : L["Finding:Other", OtherRunning].Value;
 }
-<div class="tm-finding mo-vl-lede" tabindex="0">
+<div class="tm-finding mo-vl-lede">
     @if (ActiveCommand is { } command)
     {
         var elapsed = L["Labels:DurationValue", Math.Floor(TerminalPresentation.ElapsedSeconds(command))].Value;
@@ -75,7 +75,7 @@
     [Parameter] public EventCallback ShowStderr { get; set; }
 
     private RenderFragment Link(string text, string sheet, MoVisualRole role = MoVisualRole.Primary) =>
-        @<button type="button" class="tm-lede-link mo-vl-mono @role.ToCssClass()" @onclick="@(() => OpenSheet.InvokeAsync(sheet))">@text</button>;
+        @<button type="button" class="tm-lede-link tm-finding-command mo-vl-mono @role.ToCssClass()" title="@text" @onclick="@(() => OpenSheet.InvokeAsync(sheet))">@text</button>;
 
     private RenderFragment Stderr(int count) => count == 0 ? Text(L["Finding:NoStderr"]) :
         MoRichFinding.Compose(L["Finding:HasStderr"].Value, StderrLink(count));
@@ -84,6 +84,6 @@
         @<button type="button" class="tm-lede-link mo-vl-role--error" @onclick="ShowStderr">@L["Finding:StderrLink", count]</button>;
 
     private static RenderFragment Mark(string text, MoVisualRole role) => @<MoValueMark Role="role">@text</MoValueMark>;
-    private static RenderFragment Code(string text) => @<code class="mo-vl-mono">@text</code>;
+    private static RenderFragment Code(string text) => @<code class="tm-finding-path mo-vl-mono" title="@text">@text</code>;
     private static RenderFragment Text(string text) => builder => builder.AddContent(0, text);
 }

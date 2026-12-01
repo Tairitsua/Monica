@@ -145,7 +145,7 @@
     private static RenderFragment Fact(string label, string value, string? unit, string note, MoVisualRole role,
         string? title = null, bool hatch = false) =>
         @<div class="tm-fact">
-            <dt><span class="mo-vl-swatch @role.ToCssClass() @(hatch ? "tm-hatch" : null)" aria-hidden="true"></span>@label</dt>
+            <dt><span class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass() @(hatch ? "tm-hatch" : null)" aria-hidden="true"></span>@label</dt>
             <dd>
                 <span title="@(title ?? value)">@value</span>
                 @if (unit is not null) { <small>@unit</small> }

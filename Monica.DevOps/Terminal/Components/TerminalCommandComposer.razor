@@ -18,7 +18,7 @@
                    aria-label="@L["Labels:Command"]" placeholder="@L["Input:Placeholder"]" @oninput="EditAsync" @onkeydown="OnKeyAsync" />
         </div>
         <div class="tm-timeout-pick">
-            <MoIcon Icon="@MoIcons.Timer" Size="14px" />
+            <MoIcon Class="tm-timeout-icon" Icon="@MoIcons.Timer" Size="14px" />
             <MudSelect T="int" Class="tm-timeout" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
                        Value="_timeoutSeconds" ValueChanged="SetTimeout" ToStringFunc="TimeoutLabel"
                        Disabled="Disabled" aria-label="@L["Labels:Timeout"]" AnchorOrigin="Origin.BottomCenter"

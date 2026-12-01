@@ -114,8 +114,10 @@
                     var outcome = TerminalPresentation.Status(result, L);
                     @CommandCard(result.Command, true)
                     <dl class="tm-key-values">
-                        <dt>@L["Evidence:Outcome"]</dt>
-                        <dd><span class="mo-vl-status mo-vl-status--pill @outcome.Role.ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@outcome.Label</span></dd>
+                        <div class="tm-key-row">
+                            <dt>@L["Evidence:Outcome"]</dt>
+                            <dd><span class="mo-vl-status mo-vl-status--pill @outcome.Role.ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@outcome.Label</span></dd>
+                        </div>
                         @Value(L["Labels:ExitCode"], result.ExitCode.ToString())
                         @Value(L["Labels:Duration"], L["Labels:DurationValue", result.Duration.TotalSeconds.ToString("F2")])
                         @Value(L["Labels:ResultDirectory"], result.WorkingDirectory, copy: true)
@@ -218,14 +220,14 @@
         <pre class="tm-sheet-cmd-code mo-vl-mono">@text</pre>
     </div>;
 
-    private RenderFragment Value(string label, string text, bool mono = true, bool copy = false, string? note = null) => @<text>
+    private RenderFragment Value(string label, string text, bool mono = true, bool copy = false, string? note = null) => @<div class="tm-key-row">
         <dt>@label</dt>
         <dd>
             <span class="@(mono ? "mo-vl-mono" : null)">@text</span>
             @if (copy) { <MoCopyButton Value="@text" Label="@L["Evidence:CopyField", label]" /> }
             @if (note is not null) { <span class="tm-key-note">@note</span> }
         </dd>
-    </text>;
+    </div>;
 
     private static RenderFragment Behavior(string title, string body) => @<div class="tm-rule-item"><b>@title</b><p>@body</p></div>;
 }

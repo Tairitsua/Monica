@@ -51,7 +51,7 @@
         </div>
         @if (ActiveCommand is { } active)
         {
-            <span class="tm-ribbon-live @(active.CancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info")">
+            <span class="tm-ribbon-live @(active.CancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info mo-vl-status--live")">
                 <span class="mo-vl-status-dot" aria-hidden="true"></span>
                 @(active.CancellationRequested ? L["Ribbon:Canceling"] : L["Ribbon:Live"])
             </span>
@@ -62,11 +62,11 @@
         <div class="mo-vl-legend tm-ribbon-legend">
             @foreach (var stream in TerminalTranscriptView.Streams)
             {
-                <span><i class="mo-vl-swatch @TerminalTranscriptView.StreamRole(stream).ToCssClass()" aria-hidden="true"></i>@TerminalTranscriptView.StreamLabel(stream, L, compact: true)</span>
+                <span><i class="mo-vl-swatch mo-vl-swatch--instrument @TerminalTranscriptView.StreamRole(stream).ToCssClass()" aria-hidden="true"></i>@TerminalTranscriptView.StreamLabel(stream, L, compact: true)</span>
             }
             @if (Session.RemovedOutputLines > 0)
             {
-                <span><i class="mo-vl-swatch tm-hatch" aria-hidden="true"></i>@L["Ribbon:PrunedLegend"]</span>
+                <span><i class="mo-vl-swatch mo-vl-swatch--instrument tm-hatch" aria-hidden="true"></i>@L["Ribbon:PrunedLegend"]</span>
             }
         </div>
     </div>
