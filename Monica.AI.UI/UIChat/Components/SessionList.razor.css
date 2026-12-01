@@ -20,14 +20,15 @@
     text-transform: none;
 }
 .session-heading ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
-.session-heading ::deep .mud-button-icon-start .mo-icon,
-.session-footer ::deep .mud-button-icon-start .mo-icon { width: 14px; height: 14px; }
+.session-heading ::deep .mud-button-icon-start .mud-icon-root,
+.session-footer ::deep .mud-button-icon-start .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .session-heading ::deep .session-close { padding: 5px; }
+.session-heading ::deep .session-close .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
 .session-header ::deep .session-search { min-width: 0; margin: 0; }
 .session-header ::deep .session-search .mud-input { min-height: 32px; margin: 0; padding-inline-start: 10px; border-radius: 7px; }
 .session-header ::deep .session-search .mud-input > input { height: 30px; padding: 0 8px; font-size: 12.5px; }
 .session-header ::deep .session-search :is(.mud-input-adornment, .mud-input-clear-button) { margin: 0; }
-.session-header ::deep .session-search .mo-icon { width: 14px; height: 14px; }
+.session-header ::deep .session-search .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .session-list-content { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .session-list-content.is-empty ::deep .mo-content-state { flex: 1; }
 .session-group { display: flex; flex-direction: column; gap: 3px; }
@@ -40,7 +41,7 @@
     padding: 0 10px;
     border-radius: 7px;
     color: var(--mud-palette-text-secondary);
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 500;
     text-transform: none;
 }

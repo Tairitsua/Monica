@@ -53,8 +53,8 @@
 .input-actions-right { margin-inline-start: auto; justify-content: flex-end; }
 .input-actions-left ::deep .attachment-button,
 .input-send ::deep .composer-stop { width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
-.input-actions-left ::deep .attachment-button .mo-icon,
-.input-send ::deep .composer-stop .mo-icon { width: 16px; height: 16px; }
+.input-actions-left ::deep .attachment-button .mud-icon-root,
+.input-send ::deep .composer-stop .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
 /* Keep the native file input in the Tab order and show its focus on the visual picker. */
 .input-actions-left { position: relative; }
 .input-actions-left ::deep .file-input {
@@ -87,7 +87,7 @@
     color: var(--mud-palette-primary-text) !important;
 }
 .input-send ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
-.input-send ::deep .mud-button-icon-start .mo-icon { width: 14px; height: 14px; }
+.input-send ::deep .mud-button-icon-start .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .composer-hint { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
 .input-area[data-short=true] { padding-block: 8px; }
 .input-area[data-short=true] .composer-editor { max-height: 88px; }

@@ -1,0 +1,40 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+@if (Tools.Count == 0)
+{
+    <p class="record-muted">@L["Workspace:NoCapturedTools"]</p>
+}
+else
+{
+    <div class="record-tool-list">
+        @foreach (var tool in Tools)
+        {
+            <details class="record-tool @(Delta is null ? null : "has-delta") @Tone.ToCssClass()">
+                <summary>
+                    <span class="tool-expansion" aria-hidden="true"><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /></span>
+                    @if (Delta is not null) { <span class="tool-delta" aria-hidden="true">@Delta</span> }
+                    <MoIcon Icon="@MoIcons.Wrench" Size="13px" />
+                    <code title="@tool.Name">@tool.Name</code>
+                    <span class="tool-summary">@tool.Description</span>
+                </summary>
+                <div class="tool-details">
+                    <TrajectoryToolSchemaDetail Tool="@tool" Previous="@(PreviousTools?.FirstOrDefault(previous => previous.Name == tool.Name))" />
+                </div>
+            </details>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Captured schemas in the original provider order.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ChatToolSchema> Tools { get; set; } = [];
+    /// <summary>Optional visual sign for a change group. The enclosing section supplies its accessible label.</summary>
+    [Parameter] public string? Delta { get; set; }
+    /// <summary>Semantic color of the optional change sign and row.</summary>
+    [Parameter] public MoVisualRole Tone { get; set; } = MoVisualRole.Neutral;
+    /// <summary>Original schemas used to compare changed definitions.</summary>
+    [Parameter] public IReadOnlyList<ChatToolSchema>? PreviousTools { get; set; }
+}

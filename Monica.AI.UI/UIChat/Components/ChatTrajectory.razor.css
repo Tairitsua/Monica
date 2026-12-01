@@ -54,7 +54,8 @@
 .trajectory-toolbar-right ::deep .trajectory-search .mud-input { min-height: 28px; margin: 0; padding-inline-start: 8px; border-radius: 7px; }
 .trajectory-toolbar-right ::deep .trajectory-search input { height: 26px; padding: 0 6px; font-size: 12px; }
 .trajectory-toolbar-right ::deep .trajectory-search .mud-input-adornment { margin: 0; }
-.trajectory-toolbar-right ::deep .trajectory-search .mo-icon { width: 14px; height: 14px; }
+.trajectory-toolbar-right ::deep .trajectory-search .mud-icon-root,
+.timeline-actions ::deep .mud-icon-root { width: 14px; height: 14px; font-size: 14px; }
 .timeline-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .timeline-actions ::deep .mud-icon-button { width: 25px; height: 25px; padding: 4px; }
 .timeline-actions ::deep .mud-button { min-width: 0; min-height: 25px; padding: 0 6px; font-size: 11.5px; text-transform: none; }
@@ -169,9 +170,6 @@
 .record-arrow { flex: none; color: var(--mud-palette-text-secondary); font-size: 11px; }
 .record-meta, .folded-summary { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--mud-palette-text-secondary); font: 400 11px / 1.4 var(--mo-font-family-mono, monospace); white-space: nowrap; }
 .trajectory-empty { display: grid; place-items: center; min-height: 100%; padding: 16px; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
-.trajectory-inspector { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-inline-start: 1px solid var(--mud-palette-divider); }
-.trajectory-inspector-body { flex: 1; min-height: 0; overflow: auto; }
-.inspector-navigation { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--mud-palette-divider); font-size: 13px; }
 .trajectory-splitter { cursor: col-resize; touch-action: none; width: 7px; background: linear-gradient(to right, transparent 3px, var(--mud-palette-divider) 3px 4px, transparent 4px); }
 .trajectory-splitter:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--mud-palette-primary) 20%, var(--mud-palette-surface)); }
 @media (max-width: 600px) {

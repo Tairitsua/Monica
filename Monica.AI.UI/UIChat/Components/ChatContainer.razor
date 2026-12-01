@@ -41,7 +41,7 @@
     {
         @if (State.CurrentSession is { } session)
         {
-            <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" SelectedRecord="@TrajectorySelection" SelectedRecordChanged="TrajectorySelectionChanged" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" SearchInUrl="@TrajectoryQuery" />
+            <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" SelectedRecord="@TrajectorySelection" SelectedRecordChanged="TrajectorySelectionChanged" Tab="@TrajectoryTab" TabChanged="TrajectoryTabChanged" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" SearchInUrl="@TrajectoryQuery" />
         }
         else
         {
@@ -90,6 +90,10 @@
     [Parameter] public string? CallMode { get; set; }
     [Parameter] public string? TrajectoryQuery { get; set; }
     [Parameter] public EventCallback<string?> TrajectorySelectionChanged { get; set; }
+    /// <summary>Selected inspection tab from the containing route.</summary>
+    [Parameter] public string? TrajectoryTab { get; set; }
+    /// <summary>Reports inspection tab changes to the route owner.</summary>
+    [Parameter] public EventCallback<string?> TrajectoryTabChanged { get; set; }
     private bool HasReadyModel => State.Providers.Any(provider => provider.IsValid && provider.SupportedModels?.OfType<LLMModelInfo>().Any() == true);
     private bool ReadySelection => State.CurrentModel is not null && State.Providers.Any(provider => provider.IsValid && provider.ProviderId == State.CurrentProviderId);
     private ElementReference _root;

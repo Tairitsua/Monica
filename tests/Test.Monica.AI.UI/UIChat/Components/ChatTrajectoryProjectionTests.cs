@@ -56,6 +56,35 @@ public sealed class ChatTrajectoryProjectionTests
             .Records[0].Preview.Should().Be("Recorded contributor instructions");
     }
 
+    [Theory]
+    [InlineData(true, "First definition")]
+    [InlineData(false, "Latest definition")]
+    public void ToolSchema_ShouldPreferTheIssuingRequestAndReadHistoricalCaptures(bool hasMatchingCall, string expectedDescription)
+    {
+        var first = Request("first", "turn-1", 1, 0, 1, "Initial", "Thinking");
+        var latest = Request("latest", "turn-1", 2, 1, 2, "Updated", "Thinking");
+        var tool = new ChatExecutionStep
+        {
+            Id = "tool", TurnId = "turn-1", Sequence = 3, Kind = ChatExecutionStepKind.Tool,
+            StartedAt = START.AddSeconds(2), Status = ChatExecutionStatus.Completed,
+            Tool = new ChatToolExecution { CallId = "lookup-call", Name = "lookup" }
+        };
+        first = first with
+        {
+            Request = first.Request! with
+            {
+                Tools = [new ChatToolSchema("lookup", "First definition", null)],
+                Output = hasMatchingCall ? [new ChatContentPart { Kind = ChatContentKind.ToolCall, CallId = "lookup-call", ToolName = "lookup" }] : []
+            }
+        };
+        latest = latest with { Request = latest.Request! with { Tools = [new ChatToolSchema("lookup", "Latest definition", null)] } };
+
+        var projection = ChatTrajectoryProjection.Create([Turn("turn-1", 0)], [first, latest, tool], null, START.AddMinutes(1));
+
+        projection.Records.Single(record => record.Id == "step:tool").ToolSchema!.Description.Should().Be(expectedDescription);
+        projection.Records.Single(record => record.Id == "step:latest").SystemRecordId.Should().Be("system:latest");
+    }
+
     [Fact]
     public void Search_ShouldRevealMatchingRecordsInsideFoldedTurnsAndKeepOriginalTurnNumbers()
     {

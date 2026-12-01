@@ -21,6 +21,10 @@ public partial class ChatTrajectory
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     [Parameter] public string? SelectedRecord { get; set; }
     [Parameter] public EventCallback<string?> SelectedRecordChanged { get; set; }
+    /// <summary>Selected record tab supplied by the route owner.</summary>
+    [Parameter] public string? Tab { get; set; }
+    /// <summary>Reports changes to the selected record tab.</summary>
+    [Parameter] public EventCallback<string?> TabChanged { get; set; }
     [Parameter] public string? TimelineMode { get; set; }
     [Parameter] public string? TurnMode { get; set; }
     [Parameter] public string? CallMode { get; set; }
@@ -76,6 +80,7 @@ public partial class ChatTrajectory
             _folded.Clear();
             if (TurnMode == "folded") foreach (var group in _projection.Groups) _folded.Add(group.Id);
         }
+        string? revealRequestedId = null;
         var requested = SelectedRecord ?? (SelectedStep is { } step ? $"step:{step.Id}" : null);
         if (SelectedRecordChanged.HasDelegate || requested != _lastSelectedId)
         {
@@ -86,9 +91,15 @@ public partial class ChatTrajectory
             {
                 if (selected.GroupId is { } group) _folded.Remove(group);
                 FocusRecord(selected);
+                revealRequestedId = selected.Id;
             }
         }
         RebuildRows();
+        if (revealRequestedId is { } selection)
+        {
+            var row = _rows.FindIndex(item => item.Record?.Id == selection);
+            if (row >= 0) _revealRow = row;
+        }
         RebuildTimeline();
     }
 
@@ -117,7 +128,6 @@ public partial class ChatTrajectory
     private string AxisLabel(int index) => $"+{_viewport.Start + _viewport.Width * index / 4:0.0}s";
     private void ReadMark(TrajectoryTimelineMark mark) => _stripReadout = TimelineLabel(mark);
     private void ClearMark() => _stripReadout = null;
-    private Task DismissOnEscape(KeyboardEventArgs args) => args.Key == "Escape" ? ClearSelectionAsync() : Task.CompletedTask;
     private void ToggleTurn(string id) { if (!_folded.Add(id)) _folded.Remove(id); RebuildRows(); }
     private void ToggleAll() => SetQuery("turns", TurnMode == "folded" ? null : "folded");
     private void RebuildRows()
@@ -150,6 +160,12 @@ public partial class ChatTrajectory
             else _restoreFocusId = null;
         }
         return SelectedRecordChanged.InvokeAsync(null);
+    }
+
+    private Task SelectRecordAsync(string id)
+    {
+        var record = _projection.Records.FirstOrDefault(record => record.Id == id);
+        return record is null ? Task.CompletedTask : SelectRecordAsync(record);
     }
 
     private Task SelectRecordAsync(TrajectoryRecord record)

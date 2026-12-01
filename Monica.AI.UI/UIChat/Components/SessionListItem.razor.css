@@ -31,4 +31,4 @@
 .session-row:is(:hover, :focus-within, .selected) .session-actions { opacity: 1; }
 .session-actions ::deep .mud-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mud-palette-text-secondary); }
 .session-actions ::deep .mud-icon-button[aria-pressed="true"]:not(:disabled) { color: var(--mud-palette-primary); }
-.session-actions ::deep .mo-icon { width: 14px; height: 14px; }
+.session-actions ::deep .mud-icon-button .mud-icon-root { width: 14px; height: 14px; font-size: 14px; }

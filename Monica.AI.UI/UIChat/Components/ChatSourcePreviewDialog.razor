@@ -3,40 +3,34 @@
 @using Monica.Markdown.Abstractions
 @using Monica.Markdown.Models
 @using Monica.UI.Shared.Components.Markdown
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.AI.UI.Shared.Components
+@using Monica.UI.Shared.Components.Visual
 @using Monica.AI.UI.Shared.Support
 @implements IAsyncDisposable
 @inject IServiceProvider ServiceProvider
 @inject IStringLocalizer<AIResource> L
 
-<MoSideSheet Title="@L["Chat:SourcePreview:Title"]" Width="600px" FocusCloseOnOpen="true">
+<AIWorkspaceRecordSheet Title="@(_document is null ? L["Chat:SourcePreview:Title"].Value : GetDocumentTitle())"
+                        Kind="@(_document is null ? null : L["Chat:SourcePreview:Title"].Value)" Icon="@MoIcons.FileText"
+                        Role="MoVisualRole.Info" Width="600px">
     <ChildContent>
         <div class="chat-source-preview-root">
             @if (_isLoading)
             {
                 <div class="chat-source-preview-loading">
-                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                    <MudText Typo="Typo.body2" Color="Color.Secondary">
-                        @L["Chat:SourcePreview:Loading"]
-                    </MudText>
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />
+                    <p class="record-muted" role="status">@L["Chat:SourcePreview:Loading"]</p>
                 </div>
             }
             else if (!string.IsNullOrWhiteSpace(_errorMessage))
             {
-                <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Workspace:RecordMissing"]">
                     @_errorMessage
-                </MudAlert>
+                </MoSemanticCallout>
             }
             else
             {
-                <div class="chat-source-preview-header">
-                    <div class="chat-source-preview-title-block">
-                        <MudText Typo="Typo.h6">@GetDocumentTitle()</MudText>
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">
-                            @L["Chat:SourcePreview:Path", NormalizeSourcePath(SourcePath)]
-                        </MudText>
-                    </div>
-                </div>
+                <p class="record-muted chat-source-path">@L["Chat:SourcePreview:Path", NormalizeSourcePath(SourcePath)]</p>
 
                 <div class="chat-source-preview-content">
                     <MoMarkdown Value="@_content"
@@ -47,7 +41,7 @@
             }
         </div>
     </ChildContent>
-</MoSideSheet>
+</AIWorkspaceRecordSheet>
 
 @code {
     [Parameter, EditorRequired]

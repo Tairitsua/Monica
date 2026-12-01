@@ -58,10 +58,6 @@ public partial class ChatPage : IAsyncDisposable
     private bool IsTrajectory => ViewInUrl == "trajectory";
     private bool IsModelEvidence => InspectInUrl?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
     private int EvidenceTab => TabInUrl switch { "tools" => 1, "resources" when CapabilityEvidence?.Kind == AgentCapabilityKind.Skill => 2, _ => 0 };
-    private TrajectorySystemEvidence? SystemEvidence => StepInUrl is { } id && id.StartsWith("system:", StringComparison.Ordinal)
-        && PageState.CurrentSession is { } current
-        ? ChatTrajectoryProjection.ReadSystemChanges(current.ExecutionSteps).GetValueOrDefault(id["system:".Length..]) : null;
-    private ChatExecutionStep? StepEvidence => PageState.CurrentSession?.ExecutionSteps.FirstOrDefault(step => $"step:{step.Id}" == StepInUrl);
     private AgentCapabilityEntryInfo? CapabilityEvidence => _capabilityState.Management?.Entries.FirstOrDefault(entry =>
         string.Equals(entry.Key, InspectInUrl, StringComparison.OrdinalIgnoreCase));
 
@@ -210,10 +206,11 @@ public partial class ChatPage : IAsyncDisposable
     private void UpdateView(bool trajectory) => Navigate(("view", trajectory ? "trajectory" : null));
     private void InspectStep(ChatExecutionStep step) => Navigate(("step", $"step:{step.Id}"), ("inspect", null), ("tab", null));
     private void InspectSystem(string stepId) => Navigate(("step", $"system:{stepId}"), ("inspect", null), ("tab", null));
-    private void SelectTrajectoryRecord(string? id) => Navigate(("step", id));
+    private void SelectTrajectoryRecord(string? id) => Navigate(("step", id), ("tab", null));
+    private void SetTrajectoryTab(string? tab) => Replace(("tab", tab));
     private void InspectReference(string key) => Navigate(("inspect", key), ("step", null), ("tab", null));
     private void InspectModel((string Provider, string Model) model) => InspectReference($"model:{model.Provider}::{model.Model}");
-    private void LocateInTrajectory() => Navigate(("view", "trajectory"));
+    private void LocateInTrajectory() => Navigate(("view", "trajectory"), ("trajectoryQ", null), ("calls", null));
     private void DismissEvidence() => Replace(("inspect", null), ("step", null), ("tab", null));
     private void SetEvidenceTab(int value) => Replace(("tab", value switch
     {

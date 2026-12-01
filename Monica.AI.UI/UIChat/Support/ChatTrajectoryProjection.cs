@@ -10,7 +10,8 @@ internal enum TrajectoryRole { System, User, Assistant, Tool, Context }
 internal sealed record TrajectoryRecord(
     string Id, string? GroupId, TrajectoryRole Role, string Preview, string SearchText,
     DateTimeOffset? StartedAt, ChatExecutionStep? Step = null, ChatMessageSnapshot? Message = null,
-    string? HeadingKey = null, TrajectorySystemEvidence? SystemEvidence = null)
+    string? HeadingKey = null, TrajectorySystemEvidence? SystemEvidence = null,
+    string? SystemRecordId = null, ChatToolSchema? ToolSchema = null)
 {
     internal string RoleKey => Role switch
     {
@@ -81,6 +82,14 @@ internal sealed class ChatTrajectoryProjection
                 stepsByTurn[turn.Id].ToArray()))
             .Concat(steps.Where(step => step.TurnId is null).Select(step => new GroupSource(step.Id, null, step.StartedAt, null, [step])))
             .OrderBy(group => group.StartedAt).ToArray();
+        var activeSystemRecordId = "system:initial";
+        var systemRecords = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var step in requests)
+        {
+            if (updates.ContainsKey(step.Id)) activeSystemRecordId = $"system:{step.Id}";
+            systemRecords.Add(step.Id, activeSystemRecordId);
+        }
+
         foreach (var source in sources)
         {
             var entries = new List<TrajectoryRecord>();
@@ -106,12 +115,26 @@ internal sealed class ChatTrajectoryProjection
                     }
                 }
             }
+            var turnRequests = new List<ChatModelRequest>();
             foreach (var step in source.Steps.OrderBy(step => step.Sequence))
             {
                 if (updates.TryGetValue(step.Id, out var update))
+                {
                     entries.Add(SystemRecord($"system:{step.Id}", source.Id, update.Current.Prompt ?? "", step.StartedAt,
                         "Workspace:SystemUpdate", update));
-                entries.Add(StepRecord(step, source.Id));
+                }
+
+                var record = StepRecord(step, source.Id);
+                if (step.Request is { IsCompaction: false } request)
+                {
+                    turnRequests.Add(request);
+                    record = record with { SystemRecordId = systemRecords[step.Id] };
+                }
+                else if (step.Tool is { } tool)
+                {
+                    record = record with { ToolSchema = CapturedSchema(tool, turnRequests) };
+                }
+                entries.Add(record);
             }
             if (source.Turn is { Assistant: { Parts.Count: > 0 } assistant }
                 && !source.Steps.Any(step => step.Request is { IsCompaction: false }))
@@ -196,6 +219,15 @@ internal sealed class ChatTrajectoryProjection
         return new TrajectoryRecord($"step:{step.Id}", group, role, Condense(text),
             $"{role} {ChatExecutionPresentation.SearchText(step)} {text}", step.StartedAt, Step: step,
             HeadingKey: step.Request?.IsCompaction == true ? "Workbench:SummaryRequest" : step.Kind == ChatExecutionStepKind.Compaction ? "Workbench:Compaction" : null);
+    }
+
+    private static ChatToolSchema? CapturedSchema(ChatToolExecution tool, List<ChatModelRequest> turnRequests)
+    {
+        // Older turns may only have the tool step and the last provider request preceding it.
+        var request = turnRequests.LastOrDefault(candidate => candidate.Output.Any(part =>
+            part.Kind == ChatContentKind.ToolCall && part.CallId == tool.CallId && part.ToolName == tool.Name))
+            ?? turnRequests.LastOrDefault();
+        return request?.Tools.FirstOrDefault(schema => schema.Name == tool.Name);
     }
 
     private static string PartsText(IEnumerable<ChatContentPart> parts) => string.Join(' ', parts.Select(part =>

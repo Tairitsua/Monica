@@ -1,5 +1,5 @@
-.chat-source-preview-root { display: flex; flex-direction: column; gap: 20px; padding: 24px; min-width: 0; color: var(--mud-palette-text-primary); background: var(--mud-palette-surface); }
-.chat-source-preview-header, .chat-source-preview-title-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.chat-source-preview-content { min-width: 0; padding: 16px; background: var(--mud-palette-background-gray); border-radius: var(--mud-default-borderradius); border: 1px solid var(--mud-palette-lines-default); }
+.chat-source-preview-root { display: grid; gap: 16px; min-width: 0; }
+.chat-source-preview-content { min-width: 0; padding: 16px; background: var(--mud-palette-background-gray); border-radius: 8px; border: 1px solid var(--mud-palette-lines-default); }
 .chat-source-preview-loading { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
-@media(max-width: 600px) { .chat-source-preview-root { padding: 16px; } .chat-source-preview-content { padding: 12px; } }
+.chat-source-path { overflow-wrap: anywhere; }
+@media(max-width: 600px) { .chat-source-preview-content { padding: 12px; } }

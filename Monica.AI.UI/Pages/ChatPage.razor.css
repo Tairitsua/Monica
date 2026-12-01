@@ -49,7 +49,7 @@
 .conversation-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
 .conversation-options { display: flex; align-items: center; flex: none; gap: 8px; }
 .ai-topbar ::deep .mud-icon-button { flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 8px; }
-.ai-topbar ::deep .mud-icon-button .mo-icon { width: 16px; height: 16px; }
+.ai-topbar ::deep .mud-icon-button .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
 .conversation-views {
     display: inline-flex;
     align-items: center;
@@ -70,7 +70,7 @@
     text-transform: none;
 }
 .conversation-views ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
-.conversation-views ::deep .mud-button-icon-start .mo-icon { width: 14px; height: 14px; }
+.conversation-views ::deep .mud-button-icon-start .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .conversation-views ::deep .mud-button[aria-pressed=true] {
     color: var(--mud-palette-text-primary);
     background: var(--mud-palette-surface);

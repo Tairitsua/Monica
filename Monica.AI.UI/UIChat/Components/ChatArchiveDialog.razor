@@ -4,9 +4,9 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Visible="@Open" VisibleChanged="@OpenChanged" Options="@DialogOptions" ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
+<MudDialog Class="aiw-compact-dialog" Visible="@Open" VisibleChanged="@OpenChanged" Options="@DialogOptions" ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
     <TitleContent>
-        <div class="archive-title"><MoIcon Icon="@MoIcons.Package" Size="1.5rem" /><span>@L["Session:Archive:Title"]</span></div>
+        <div class="archive-title"><MoIcon Icon="@MoIcons.Archive" Size="16px" /><span>@L["Session:Archive:Title"]</span></div>
     </TitleContent>
     <DialogContent>
         <div class="archive-manager" aria-busy="@_working.ToString().ToLowerInvariant()">

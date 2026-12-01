@@ -2,22 +2,27 @@
 @using Monica.AI.Chat.Facades
 @using Monica.AI.UI.Localization
 @using Monica.Core.Results
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.AI.UI.Shared.Components
+@using Monica.UI.Shared.Components.Visual
 @implements IAsyncDisposable
 @inject ChatAttachmentFacade AttachmentFacade
 @inject IStringLocalizer<AIResource> L
-<MoSideSheet Title="@Attachment.FileName" Width="520px" FocusCloseOnOpen="true">
+<AIWorkspaceRecordSheet Title="@Attachment.FileName" Kind="@L["Workspace:RecordPart:Attachment"]"
+                        Icon="@(Attachment.Kind == ChatAttachmentKind.Image ? MoIcons.Image : MoIcons.FileText)" Role="MoVisualRole.Info">
+    <Subtitle><span class="mo-vl-badge mo-vl-role--neutral">@Attachment.MediaType</span><span class="record-mono">@($"{Attachment.Size:N0}") @L["Workbench:Bytes"]</span></Subtitle>
     <ChildContent>
         <div class="attachment-preview">
             @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-            else if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert> }
+            else if (_error is not null) { <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Workspace:RecordMissing"]">@_error</MoSemanticCallout> }
             else if (_imageSource is not null) { <img src="@_imageSource" alt="@Attachment.FileName" /> }
-            else if (_text is not null) { <pre>@_text</pre> }
-            <MudText Typo="Typo.caption">@Attachment.MediaType · @($"{Attachment.Size:N0}") @L["Workbench:Bytes"]</MudText>
-            @if (Attachment.Kind == ChatAttachmentKind.Document) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Workbench:DocumentDelivery"]</MudAlert> }
+            else if (_text is not null) { <pre class="record-code">@_text</pre> }
+            @if (Attachment.Kind == ChatAttachmentKind.Document && !_loading && _error is null)
+            {
+                <p class="record-muted">@L["Workbench:DocumentDelivery"]</p>
+            }
         </div>
     </ChildContent>
-</MoSideSheet>
+</AIWorkspaceRecordSheet>
 @code {
     [Parameter, EditorRequired] public required ChatAttachmentReference Attachment { get; set; }
     [Parameter, EditorRequired] public required string SessionId { get; set; }

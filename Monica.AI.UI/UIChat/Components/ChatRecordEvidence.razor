@@ -1,0 +1,197 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
+@using Monica.AI.UI.UIChat.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+@if (Docked)
+{
+    <aside class="aiw-record-dock" aria-label="@_title" @onkeydown="OnDockKeyDown">
+        <header class="record-dock-head">
+            <span class="mo-vl-badge @_tone.ToCssClass()">@RoleLabel</span>
+            <strong title="@_title">@_title</strong>
+            @if (_record?.Step is { Status: not ChatExecutionStatus.Completed } step)
+            {
+                <span class="mo-vl-badge @StatusTone(step.Status).ToCssClass()">@ChatExecutionPresentation.Status(step.Status, L)</span>
+            }
+            <button type="button" class="record-dock-close" aria-label="@L["Common:Actions:Close"]" @onclick="Dismissed">
+                <MoIcon Icon="@MoIcons.Close" Size="16px" />
+            </button>
+        </header>
+        @if (_record is not null)
+        {
+            <MudTabs Class="aiw-record-dock-tabs" ActivePanelIndex="@TabIndex" ActivePanelIndexChanged="SelectTab"
+                     Elevation="0" Rounded="false" MinimumTabWidth="0" HideSlider="true"
+                     PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
+                @TabPanels
+            </MudTabs>
+        }
+        else { <div class="record-dock-missing">@Missing</div> }
+    </aside>
+}
+else
+{
+    <AIWorkspaceRecordSheet Title="@_title" Kind="@L[_record is null ? "Workspace:RecordMissing" : "Workspace:TrajectoryRecord"]" Icon="@_icon"
+                            Role="@_tone" Dismissed="Dismissed" Tab="@TabIndex" TabChanged="SelectTab"
+                            TabPanels="@(_record is not null ? TabPanels : null)">
+        <Subtitle>
+            @if (_record is not null)
+            {
+                <span class="mo-vl-badge @_tone.ToCssClass()">@RoleLabel</span>
+                @if (_record.Step is not null || _record.SystemEvidence is not null && _record.StartedAt.HasValue)
+                {
+                    var capturedStatus = _record.Step?.Status ?? ChatExecutionStatus.Completed;
+                    <span class="mo-vl-status mo-vl-status--pill @StatusTone(capturedStatus).ToCssClass()">
+                        <span class="mo-vl-status-dot" aria-hidden="true"></span>@ChatExecutionPresentation.Status(capturedStatus, L)
+                    </span>
+                }
+            }
+        </Subtitle>
+        <ChildContent>@Missing</ChildContent>
+    </AIWorkspaceRecordSheet>
+}
+
+@code {
+    /// <summary>Conversation whose recorded evidence can be inspected.</summary>
+    [Parameter] public ChatSession? Session { get; set; }
+    /// <summary>Stable projection identity from the conversation ledger.</summary>
+    [Parameter, EditorRequired] public string RecordId { get; set; } = string.Empty;
+    /// <summary>Shows the record beside the ledger; otherwise uses the modal right-side sheet.</summary>
+    [Parameter] public bool Docked { get; set; }
+    /// <summary>Optional role-specific tab key owned by the containing route.</summary>
+    [Parameter] public string? Tab { get; set; }
+    /// <summary>Reports the selected tab, with null representing this record's default.</summary>
+    [Parameter] public EventCallback<string?> TabChanged { get; set; }
+    /// <summary>Opens another record in the same conversation.</summary>
+    [Parameter] public EventCallback<string> OnSelectRecord { get; set; }
+    /// <summary>Shows the selected record in the trajectory when the sheet was opened from Chat.</summary>
+    [Parameter] public EventCallback OnLocate { get; set; }
+    /// <summary>Clears the selected record and returns to the originating surface.</summary>
+    [Parameter] public EventCallback Dismissed { get; set; }
+
+    [CascadingParameter] private ChatTrajectoryProjection? Projection { get; set; }
+
+    private TrajectoryRecord? _record;
+    private string? _systemRecordTitle;
+    private string _title = string.Empty;
+    private string _icon = MoIcons.FileText;
+    private MoVisualRole _tone;
+    private bool _startWithTools;
+    private (string Key, string Label)[] _tabs = [];
+
+    private string RoleLabel => _record is null ? L["Workspace:RecordMissing"] : L[_record.RoleKey];
+    private int TabIndex
+    {
+        get
+        {
+            var index = Array.FindIndex(_tabs, tab => tab.Key == Tab);
+            return index >= 0 ? index : DefaultTab;
+        }
+    }
+    private int DefaultTab => _startWithTools ? 1 : 0;
+
+    private RenderFragment TabPanels => @<text>
+        @foreach (var tab in _tabs)
+        {
+            <MudTabPanel @key="tab.Key" Text="@tab.Label">
+                <div class="record-pane">
+                    @if (!Docked && OnLocate.HasDelegate)
+                    {
+                        <div class="record-locate">
+                            <button type="button" class="record-locate-button" @onclick="OnLocate">
+                                <MoIcon Icon="@MoIcons.ExternalLink" Size="13px" />@L["Workspace:LocateTrajectory"]
+                            </button>
+                        </div>
+                    }
+                    @if (_record?.SystemEvidence is { } system)
+                    {
+                        <TrajectorySystemPanel Evidence="system" Tab="@tab.Key" RecordedAt="@_record.StartedAt" />
+                    }
+                    else if (_record is { } record)
+                    {
+                        <ChatExecutionInspector Step="@record.Step" Message="@record.Message" MessageHeading="@_title"
+                                                RecordedAt="@record.StartedAt" SessionId="@(Session?.SessionId)" Tab="@tab.Key"
+                                                ToolSchema="@record.ToolSchema" SystemTitle="@_systemRecordTitle"
+                                                OnSelectSystem="@(record.SystemRecordId is { } id
+                                                    ? EventCallback.Factory.Create(this, () => OnSelectRecord.InvokeAsync(id)) : default)" />
+                    }
+                </div>
+            </MudTabPanel>
+        }
+    </text>;
+
+    private RenderFragment Missing => @<MoSemanticCallout Severity="MoVisualRole.Warning" Icon="@MoIcons.SearchOff" Title="@L["Workspace:RecordMissing"]">
+        @L["Workspace:UnknownRecord"]
+    </MoSemanticCallout>;
+
+    protected override void OnParametersSet()
+    {
+        var projection = Projection ?? (Session is { } session ? ChatTrajectoryProjection.Create(session, DateTimeOffset.UtcNow) : null);
+        _record = projection?.Records.FirstOrDefault(record => record.Id == RecordId);
+        _title = _record is { } record ? RecordTitle(record) : RecordId;
+        _systemRecordTitle = _record?.SystemRecordId is { } id
+            && projection?.Records.FirstOrDefault(record => record.Id == id) is { } system ? RecordTitle(system) : null;
+        (_icon, _tone) = _record switch
+        {
+            null => (MoIcons.SearchOff, MoVisualRole.Warning),
+            { SystemEvidence.Previous: not null } => (MoIcons.FileDiff, MoVisualRole.Warning),
+            { Role: TrajectoryRole.System } => (MoIcons.FileText, MoVisualRole.Neutral),
+            { Role: TrajectoryRole.User } => (MoIcons.User, MoVisualRole.Info),
+            { Step.Kind: ChatExecutionStepKind.Compaction } => (MoIcons.Minimize, MoVisualRole.Third),
+            { Role: TrajectoryRole.Context } => (MoIcons.Info, MoVisualRole.Success),
+            { Role: TrajectoryRole.Tool, IsFailure: var failed } => (MoIcons.Wrench, failed ? MoVisualRole.Error : MoVisualRole.Warning),
+            _ => (MoIcons.Sparkle, _record.IsFailure ? MoVisualRole.Error : MoVisualRole.Primary)
+        };
+
+        var overview = ("overview", L["Workspace:Overview"].Value);
+        var raw = ("raw", L["Workspace:RecordRaw"].Value);
+        _startWithTools = false;
+        if (_record?.SystemEvidence is { } evidence)
+        {
+            var prompt = ("system-prompt", L["Workspace:SystemPrompt"].Value);
+            var tools = ("tools", L["Workspace:SystemTools", evidence.Current.Tools.Count].Value);
+            _startWithTools = evidence.Previous is null && evidence.Current.Tools.Count > 0;
+            _tabs = evidence.Previous is null ? [prompt, tools] : [("diff", L["Workspace:SystemDiff"].Value), prompt, tools];
+        }
+        else
+        {
+            _tabs = _record?.Step?.Kind switch
+            {
+                ChatExecutionStepKind.ModelRequest => [overview, ("preview", L["Workspace:RecordPreview"].Value), raw],
+                ChatExecutionStepKind.Tool => [overview, ("arguments", L["Workspace:RecordArguments"].Value),
+                    ("result", L["Workspace:RecordResult"].Value), ("schema", L["Workspace:RecordSchema"].Value)],
+                _ => [overview, raw]
+            };
+        }
+    }
+
+    private string RecordTitle(TrajectoryRecord record)
+    {
+        if (record.SystemEvidence is { Previous: { } previous } evidence)
+        {
+            if (previous.Prompt != evidence.Current.Prompt) return L["Workspace:SystemUpdate"];
+            var added = evidence.Current.Tools.Select(tool => tool.Name).Except(previous.Tools.Select(tool => tool.Name), StringComparer.Ordinal).Count();
+            var removed = previous.Tools.Select(tool => tool.Name).Except(evidence.Current.Tools.Select(tool => tool.Name), StringComparer.Ordinal).Count();
+            var delta = added > 0 && removed > 0 ? $"+{added} / −{removed}" : added > 0 ? $"+{added}" : $"−{removed}";
+            return added + removed > 0 ? L["Workspace:SystemToolUpdateCount", delta] : L["Workspace:SystemToolUpdate"];
+        }
+        return record.HeadingKey is { } heading ? L[heading]
+            : record.Step is { } step ? ChatExecutionPresentation.Title(step, L) : L[record.RoleKey];
+    }
+
+    private static MoVisualRole StatusTone(ChatExecutionStatus status) => status switch
+    {
+        ChatExecutionStatus.Completed => MoVisualRole.Success,
+        ChatExecutionStatus.Failed => MoVisualRole.Error,
+        ChatExecutionStatus.Running => MoVisualRole.Primary,
+        ChatExecutionStatus.AwaitingApproval or ChatExecutionStatus.Interrupted or ChatExecutionStatus.Cancelled => MoVisualRole.Warning,
+        _ => MoVisualRole.Neutral
+    };
+
+    private Task SelectTab(int index) => (uint)index >= (uint)_tabs.Length
+        ? Task.CompletedTask
+        : TabChanged.InvokeAsync(index == DefaultTab ? null : _tabs[index].Key);
+
+    private Task OnDockKeyDown(KeyboardEventArgs args) => args.Key == "Escape" ? Dismissed.InvokeAsync() : Task.CompletedTask;
+}

@@ -140,42 +140,21 @@
                 </div>
             </Virtualize>
         </div>
-        @if (Docked && Selected is { } selected)
+        @if (Docked && (Selected is not null || _selectedId is not null))
         {
             <div class="trajectory-splitter" data-dock-resize role="separator" aria-orientation="vertical" tabindex="0" aria-label="@L["Workspace:ResizeInspector"]"></div>
-            <aside class="trajectory-inspector" aria-label="@L["Workspace:InspectRecord"]" @onkeydown="DismissOnEscape" @key="selected.Id">
-                <div class="inspector-navigation">
-                    <strong>@RecordTitle(selected)</strong>
-                    <MudIconButton Size="Size.Small" Icon="@MoIcons.Close" OnClick="ClearSelectionAsync" aria-label="@L["Common:Actions:Close"]" />
-                </div>
-                <div class="trajectory-inspector-body">@RecordContent(selected)</div>
-            </aside>
+            @RecordEvidence(Selected?.Id ?? _selectedId!, docked: true)
         }
     </div>
-    @if (!Docked && Selected is { } overlaid)
+    @if (!Docked && _selectedId is { } overlaid)
     {
-        <AIWorkspaceRecordSheet Title="@RecordTitle(overlaid)" Kind="@L[overlaid.RoleKey]" Dismissed="ClearSelectionAsync">
-            <ChildContent>@RecordContent(overlaid)</ChildContent>
-        </AIWorkspaceRecordSheet>
-    }
-    else if (!string.IsNullOrWhiteSpace(_selectedId) && Selected is null)
-    {
-        <AIWorkspaceRecordSheet Title="@L["Workspace:RecordMissing"]" Dismissed="ClearSelectionAsync">
-            <MoContentState Compact="true">@L["Workspace:UnknownRecord"]</MoContentState>
-        </AIWorkspaceRecordSheet>
+        @RecordEvidence(overlaid, docked: false)
     }
 </div>
 
 @code {
-    private string RecordTitle(TrajectoryRecord record) => record.HeadingKey is { } heading ? L[heading]
-        : record.Step is { } step ? ChatExecutionPresentation.Title(step, L) : L[record.RoleKey];
-
-    private RenderFragment RecordContent(TrajectoryRecord record) => @<div @key="record.Id">
-        @if (record.SystemEvidence is { } evidence) { <TrajectorySystemPanel Evidence="@evidence" /> }
-        else
-        {
-            <ChatExecutionInspector Step="@record.Step" Message="@record.Message" MessageHeading="@RecordTitle(record)"
-                                    RecordedAt="@record.StartedAt" SessionId="@Session.SessionId" ShowRequestTools="false" />
-        }
-    </div>;
+    private RenderFragment RecordEvidence(string id, bool docked) => @<CascadingValue Value="_projection">
+        <ChatRecordEvidence @key="id" Session="Session" RecordId="@id" Docked="@docked" Tab="@Tab" TabChanged="TabChanged"
+                            OnSelectRecord="SelectRecordAsync" Dismissed="ClearSelectionAsync" />
+    </CascadingValue>;
 }

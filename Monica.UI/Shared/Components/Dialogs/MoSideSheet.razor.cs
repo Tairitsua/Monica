@@ -43,6 +43,9 @@ public partial class MoSideSheet : IAsyncDisposable
     /// <summary>Notifies the inline owner of native dismissal. The owner must accept false before reopening.</summary>
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
 
+    /// <summary>Gets or sets additional CSS classes on the portaled dialog surface.</summary>
+    [Parameter] public string? Class { get; set; }
+
     /// <summary>Gets or sets the desired CSS width, capped at the viewport. Defaults to 480px.</summary>
     [Parameter] public string Width { get; set; } = "480px";
 
@@ -72,6 +75,15 @@ public partial class MoSideSheet : IAsyncDisposable
     /// to MudBlazor. This is useful for URL-addressable evidence sheets with no primary command.
     /// </summary>
     [Parameter] public bool FocusCloseOnOpen { get; set; }
+
+    /// <summary>
+    /// Starts at the stationary heading for read-only evidence. Defaults to false and takes precedence over
+    /// <see cref="FocusCloseOnOpen"/> when both are set.
+    /// </summary>
+    [Parameter] public bool FocusHeadingOnOpen { get; set; }
+
+    private string? InitialFocusSelector => FocusHeadingOnOpen ? ".mo-side-sheet-identity"
+        : FocusCloseOnOpen && Dismissible ? ".mo-side-sheet-close:not([disabled])" : null;
 
     /// <summary>Gets or sets a contextual Close label; omission uses the shared localized Close text.</summary>
     [Parameter] public string? CloseLabel { get; set; }

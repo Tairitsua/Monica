@@ -1,16 +1,12 @@
-@using Microsoft.Extensions.Localization
-@using Monica.AI.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
-@inject IStringLocalizer<AIResource> L
-
-<MoSideSheet Open="true" Width="520px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true" DismissRequested="Dismissed"
+<MoSideSheet Open="true" Width="@Width" Class="aiw-record-sheet" Compact="true" InsetHeader="true" WrapTabs="true" FocusHeadingOnOpen="true" DismissRequested="Dismissed"
              ActiveTabIndex="Tab" ActiveTabIndexChanged="TabChanged" TabPanels="TabPanels">
     <TitleContent>
         <div class="aiw-sheet-identity">
             @if (!string.IsNullOrWhiteSpace(Icon))
             {
-                <span class="aiw-sheet-icon mo-vl-tile @Role.ToCssClass()" aria-hidden="true"><MoIcon Icon="@Icon" Size="15px" /></span>
+                <span class="aiw-sheet-icon mo-vl-tile @Role.ToCssClass()" aria-hidden="true"><MoIcon Icon="@Icon" Size="16px" /></span>
             }
             <div class="aiw-sheet-title">
                 @if (Kind is not null) { <span>@Kind</span> }
@@ -19,17 +15,17 @@
             </div>
         </div>
     </TitleContent>
-    <HeaderContent>@Actions</HeaderContent>
     <ChildContent><div class="aiw-sheet-content">@ChildContent</div></ChildContent>
 </MoSideSheet>
 
 @code {
+    /// <summary>Preferred width of the record sheet, capped by the viewport. Defaults to 520px.</summary>
+    [Parameter] public string Width { get; set; } = "520px";
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public string? Kind { get; set; }
     [Parameter] public string? Icon { get; set; }
     [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
     [Parameter] public RenderFragment? Subtitle { get; set; }
-    [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? TabPanels { get; set; }
     [Parameter] public int Tab { get; set; }

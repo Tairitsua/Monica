@@ -1,0 +1,34 @@
+.record-tool-list { display: grid; gap: 3px; }
+.record-tool { min-width: 0; border-radius: 6px; }
+.record-tool[open] {
+    background: var(--mud-palette-background);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+}
+.record-tool.has-delta {
+    background: color-mix(in srgb, var(--mo-vl-role) 7%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 24%, transparent);
+}
+.record-tool summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-radius: inherit;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+    list-style: none;
+    cursor: pointer;
+}
+.record-tool summary::-webkit-details-marker { display: none; }
+.record-tool summary:hover { background: var(--mud-palette-action-default-hover); }
+.record-tool summary:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.record-tool summary > code { flex: none; max-width: 76%; color: var(--mud-palette-text-primary); font-weight: 600; }
+.record-tool summary > .tool-summary { flex: 1; }
+.record-tool summary > :is(code, .tool-summary) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-tool summary ::deep .mo-icon { flex: none; }
+.tool-expansion { display: inline-flex; flex: none; }
+.record-tool[open] .tool-expansion { transform: rotate(90deg); }
+.tool-delta { flex: none; color: color-mix(in srgb, var(--mo-vl-role) 78%, var(--mud-palette-text-primary)); font: 700 11.5px / 1.5 var(--mo-font-family-mono); }
+.tool-details { display: grid; gap: 8px; min-width: 0; padding: 7px 10px 10px 26px; border-top: 1px dashed var(--mud-palette-divider); }

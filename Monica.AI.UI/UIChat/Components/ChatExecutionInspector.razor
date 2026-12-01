@@ -1,127 +1,207 @@
-@using Monica.UI.Shared.Components.Json
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using System.Text.Json
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Support
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 
-<div class="execution-inspector">
-    @if (Message is { } selectedMessage)
+<div class="record-sections">
+    @if (Step?.Error is { } error && Tab != "raw")
     {
-        <header class="inspector-heading"><span>@MessageHeading</span><span class="inspector-role">@RoleLabel(selectedMessage.Role)</span></header>
-        <div class="inspector-body">
-        @if (RecordedAt is { } time)
-        {
-            <dl class="facts"><dt>@L["Workbench:RecordedAt"]</dt><dd>@UiTime.Format(time)</dd></dl>
-        }
-        @foreach (var part in selectedMessage.Parts)
-        {
-            @if (part.Attachment is { } attachment) { <ChatAttachments Attachments="@([attachment])" SessionId="@SessionId" /> }
-            else { <pre class="message-content">@(part.Text ?? part.Data?.ToString())</pre> }
-        }
-        @if (selectedMessage.Parts.Count == 0 || selectedMessage.Parts.All(part => part.Attachment is null && string.IsNullOrWhiteSpace(part.Text) && part.Data is null))
-        {
-            <MudText Typo="Typo.body2">@L["Workbench:NoRecordedContent"]</MudText>
-        }
-        </div>
+        <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Workbench:Status:Failed"]">@error</MoSemanticCallout>
     }
-    else if (Step is not { } step)
+    @if (Step?.Tool is { } tool)
     {
-        <div class="inspector-empty"><MoIcon Icon="@MoIcons.PointerMouse" Size="1.5rem" /><span>@L["Workbench:SelectStep"]</span></div>
+        @if (Tab == "schema")
+        {
+            @if (ToolSchema is { } schema)
+            {
+                <section class="record-section">
+                    <h3><code>@schema.Name</code></h3>
+                    <TrajectoryToolSchemaDetail Tool="@schema" />
+                </section>
+            }
+            else { <p class="record-muted">@L["Workspace:NoRecordedSchema"]</p> }
+        }
+        else if (Tab == "arguments")
+        {
+            @CodeSection(L["Workspace:RecordToolArguments", tool.Name], tool.Arguments, copy: true)
+        }
+        else if (Tab == "result")
+        {
+            @CodeSection(L["Workspace:RecordResult"], tool.Result, copy: true)
+        }
+        else
+        {
+            <section class="record-section">
+                <h3>@L["Workspace:RecordMetrics"]</h3>
+                <dl class="record-facts">
+                    @Fact("Workbench:Tool", tool.Name, copy: true)
+                    @Fact("Workspace:RecordCallId", tool.CallId, copy: true)
+                    @Fact("Workbench:Started", UiTime.Format(Step.StartedAt))
+                    @Fact("Workbench:Elapsed", ChatExecutionPresentation.Duration(Step.Duration))
+                </dl>
+            </section>
+            @CodeSection(L["Workspace:RecordArguments"], tool.Arguments, compact: true)
+            @if (!string.IsNullOrWhiteSpace(tool.Result)) { @CodeSection(L["Workspace:RecordResult"], tool.Result, compact: true) }
+        }
+    }
+    else if (Step?.Request is { } request)
+    {
+        @if (Tab == "preview")
+        {
+            @if (request.Output.Count == 0)
+            {
+                <p class="record-muted">@L["Workbench:NoRecordedContent"]</p>
+            }
+            @foreach (var part in request.Output)
+            {
+                <section class="record-section">
+                    <h3>@L[$"Workspace:RecordPart:{part.Kind}"] @(part.ToolName is { } name ? $" · {name}" : null)</h3>
+                    @Part(part)
+                </section>
+            }
+        }
+        else if (Tab == "raw")
+        {
+            @CodeSection(L["Workbench:RequestOptions"], Serialize(new
+            {
+                request.ProviderId, request.ModelName, request.ConfigurationRevision, request.Settings,
+                request.Instructions, request.KnowledgeBaseIds,
+                Messages = request.Messages.Select(message => new { Role = message.Role.ToString(), message.IsSummary, Parts = message.Parts.Select(RawPart) })
+            }), copy: true)
+            @CodeSection(L["Workbench:Output"], Serialize(request.Output.Select(RawPart)), copy: true)
+        }
+        else
+        {
+            @if (SystemTitle is { } title && OnSelectSystem.HasDelegate)
+            {
+                <button type="button" class="record-inherited" @onclick="OnSelectSystem">
+                    <MoIcon Icon="@MoIcons.FileText" Size="13px" />
+                    <span title="@title">@L["Workspace:InheritedRecord", title]</span>
+                    <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                </button>
+            }
+            <section class="record-section">
+                <h3>@L["Workspace:RecordMetrics"]</h3>
+                <dl class="record-facts">
+                    @Fact("Workbench:Started", UiTime.Format(Step.StartedAt))
+                    @Fact("Workbench:Elapsed", ChatExecutionPresentation.Duration(Step.Duration))
+                    @Fact("Provider:Label", $"{request.ProviderId} / {request.ModelName ?? "—"}")
+                    @Fact("Workbench:ConfigurationRevision", request.ConfigurationRevision.ToString())
+                    @Fact("Workbench:FirstTokenShort", ChatExecutionPresentation.Duration(request.TimeToFirstToken))
+                    @Fact("Workbench:Generation", ChatExecutionPresentation.Duration(request.GenerationDuration))
+                    @Fact("Workspace:RecordSpeed", request.OutputTokensPerSecond is { } speed ? $"{speed:F1} {L["Workbench:TokensPerSecond"]}" : null, hint: "Workbench:SpeedHelp")
+                    @Fact("Workspace:RecordCacheRatio", request.Usage?.CachedInputRatio?.ToString("P0"), hint: "Workbench:CacheHelp")
+                    @Fact("Workbench:CachedTokens", ChatExecutionPresentation.Tokens(request.Usage?.CachedInputTokens))
+                    @Fact("Workbench:InputTokens", ChatExecutionPresentation.Tokens(request.Usage?.InputTokens))
+                    @Fact("Workbench:OutputTokens", ChatExecutionPresentation.Tokens(request.Usage?.OutputTokens))
+                    @if (request.Usage?.ReasoningTokens is { } reasoningTokens)
+                    {
+                        @Fact("Workbench:ReasoningTokens", ChatExecutionPresentation.Tokens(reasoningTokens))
+                    }
+                    @Fact("Workbench:FinishReason", request.FinishReason)
+                    @Fact("Workbench:Reasoning", request.Settings.ReasoningLevel ?? L["Workbench:ReasoningDefault"])
+                </dl>
+            </section>
+        }
+    }
+    else if (Step?.Compaction is { } compacted)
+    {
+        <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Info" Icon="@MoIcons.Minimize" Title="@L["Workbench:Compaction"]">
+            @L["Workbench:CompactionSummary", compacted.BeforeTokens, compacted.AfterTokens] · @compacted.Reason
+        </MoSemanticCallout>
+        @CodeSection(L[Tab == "raw" ? "Workspace:RecordRaw" : "Workspace:Overview"], Tab == "raw" ? Serialize(compacted) : compacted.Summary, copy: Tab == "raw")
+    }
+    else if (Message is { } message)
+    {
+        @if (Tab == "raw")
+        {
+            @CodeSection(L["Workspace:RecordRaw"], Serialize(new { Role = message.Role.ToString(), Parts = message.Parts.Select(RawPart) }), copy: true)
+        }
+        else
+        {
+            @if (RecordedAt is { } time)
+            {
+                <p class="record-muted"><span>@L["Workbench:RecordedAt"]</span> <time class="record-mono" datetime="@time.ToString("O")">@UiTime.Format(time)</time></p>
+            }
+            <section class="record-section">
+                <h3>@MessageHeading</h3>
+                @foreach (var part in message.Parts) { @Part(part) }
+                @if (message.Parts.Count == 0) { <p class="record-muted">@L["Workbench:NoRecordedContent"]</p> }
+            </section>
+        }
+    }
+    else if (Tab == "raw" && Step is { } recorded)
+    {
+        @CodeSection(L["Workspace:RecordRaw"], Serialize(new { recorded.StartedAt, recorded.CompletedAt, recorded.Error }), copy: true)
     }
     else
     {
-        <header class="inspector-heading"><span>@ChatExecutionPresentation.Title(step, L)</span><MudChip T="string" Size="Size.Small" Color="@(step.Status == ChatExecutionStatus.AwaitingApproval ? Color.Warning : ChatExecutionPresentation.StatusColor(step.Status))" Variant="Variant.Text">@ChatExecutionPresentation.Status(step.Status, L)</MudChip></header>
-        <div class="inspector-body">
-            <section class="inspector-section"><h3>@L["Workbench:Details"]</h3>
-                <dl class="facts"><dt>@L["Workbench:Started"]</dt><dd>@UiTime.Format(step.StartedAt)</dd><dt>@L["Workbench:Elapsed"]</dt><dd>@ChatExecutionPresentation.Duration(step.Duration)</dd></dl>
-                @if (step.Request is { } request)
-                {
-                    <dl class="facts">
-                        <dt>@L["Provider:Label"]</dt><dd>@request.ProviderId</dd>
-                        <dt>@L["Model:Label"]</dt><dd>@request.ModelName</dd>
-                        <dt>@L["Workbench:Reasoning"]</dt><dd>@(request.Settings.ReasoningLevel ?? L["Workbench:ReasoningDefault"])</dd>
-                        <dt>@L["Workbench:ConfigurationRevision"]</dt><dd>@request.ConfigurationRevision</dd>
-                        <dt>@L["Workbench:FirstToken"]</dt><dd>@ChatExecutionPresentation.Duration(request.TimeToFirstToken)</dd>
-                        <dt>@L["Workbench:Generation"]</dt><dd>@ChatExecutionPresentation.Duration(request.GenerationDuration)</dd>
-                        <dt>@L["Workbench:InputTokens"]</dt><dd>@ChatExecutionPresentation.Tokens(request.Usage?.InputTokens)</dd>
-                        <dt>@L["Workbench:OutputTokens"]</dt><dd>@ChatExecutionPresentation.Tokens(request.Usage?.OutputTokens)</dd>
-                        <dt>@L["Workbench:ReasoningTokens"]</dt><dd>@ChatExecutionPresentation.Tokens(request.Usage?.ReasoningTokens)</dd>
-                        <dt>@L["Workbench:CachedTokens"]</dt><dd>@ChatExecutionPresentation.Tokens(request.Usage?.CachedInputTokens)</dd>
-                        <dt>@L["Workbench:FinishReason"]</dt><dd>@(request.FinishReason ?? "—")</dd>
-                    </dl>
-                    <MudText Typo="Typo.caption">@L["Workbench:SpeedHelp"]</MudText>
-                }
-                @if (step.Error is { } error) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@error</MudAlert> }
-                @if (step.Compaction is { } compacted)
-                {
-                    <MudText Typo="Typo.body2">@L["Workbench:CompactionSummary", compacted.BeforeTokens, compacted.AfterTokens]</MudText>
-                    <p>@compacted.Reason</p><pre>@compacted.Summary</pre>
-                }
-            </section>
-            <details class="inspector-section"><summary>@L["Workbench:Input"]</summary>
-                @if (step.Request is { } input)
-                {
-                    @if (input.Instructions is { Length: > 0 } instructions) { <h4>@L["Provider:Settings:SystemPrompt"]</h4><pre>@instructions</pre> }
-                    <h4>@L["Workbench:RequestOptions"]</h4><MoJson Value="@Serialize(input.Settings)" />
-                    @foreach (var message in input.Messages)
-                    {
-                        <h4>@RoleLabel(message.Role)</h4>
-                        @foreach (var part in message.Parts)
-                        {
-                            @if (part.Attachment is { } attachment) { <ChatAttachments Attachments="@([attachment])" SessionId="@SessionId" /> }
-                            else { <pre>@(part.Text ?? part.Data?.ToString())</pre> }
-                        }
-                    }
-                }
-                @if (step.Request is null && step.Tool is null) { <p>@L["Workbench:NoRecordedContent"]</p> }
-                @if (step.Tool is { } toolInput) { <MoJson Value="@toolInput.Arguments" AllowPlainText="true" /> }
-            </details>
-            <details class="inspector-section" open="@HasOutput(step)"><summary>@L["Workbench:Output"]</summary>
-                @if (!HasOutput(step)) { <p>@L["Workbench:NoRecordedContent"]</p> }
-                @if (step.Request is { } output)
-                {
-                    @foreach (var part in output.Output)
-                    {
-                        <h4>@part.Kind @(part.ToolName ?? string.Empty)</h4><pre>@(part.Text ?? part.Data?.ToString())</pre>
-                    }
-                }
-                @if (step.Tool is { } toolOutput) { <MoJson Value="@toolOutput.Result" AllowPlainText="true" /> }
-                @if (step.Compaction is { } compactOutput) { <pre>@compactOutput.Summary</pre> }
-            </details>
-            @if (step.Request is { } definitions)
-            {
-                @if (ShowRequestTools)
-                {
-                <details class="inspector-section"><summary>@L["Workbench:Tools"]</summary>
-                    @foreach (var tool in definitions.Tools)
-                    {
-                        <details><summary>@tool.Name</summary><p>@tool.Description</p><MoJson Value="@Serialize(tool.Parameters)" ShowLineNumbers="false" /></details>
-                    }
-                    @if (definitions.Tools.Count == 0) { <MudText Typo="Typo.body2">@L["Workbench:NoTools"]</MudText> }
-                </details>
-                }
-            }
-        </div>
+        <p class="record-muted">@L[Step is null ? "Workbench:SelectStep" : "Workbench:NoRecordedContent"]</p>
     }
 </div>
+
 @code {
-    [Parameter] public bool ShowRequestTools { get; set; } = true;
+    /// <summary>Execution step supplied by the current trajectory record.</summary>
     [Parameter] public ChatExecutionStep? Step { get; set; }
+    /// <summary>Conversation ID used to preview attached files.</summary>
     [Parameter] public string? SessionId { get; set; }
-    /// <summary>Original user/system message selected independently of an execution step.</summary>
+    /// <summary>Original transcript or context record selected independently of an execution step.</summary>
     [Parameter] public ChatMessageSnapshot? Message { get; set; }
     /// <summary>Localized description of the selected message's provenance.</summary>
     [Parameter] public string? MessageHeading { get; set; }
-    /// <summary>Actual message or observation timestamp; null for preferences that have not been sent.</summary>
+    /// <summary>Actual message or observation timestamp; null for unsent preferences.</summary>
     [Parameter] public DateTimeOffset? RecordedAt { get; set; }
-    private static bool HasOutput(ChatExecutionStep step) => step.Request?.Output.Count > 0 || !string.IsNullOrWhiteSpace(step.Tool?.Result) || !string.IsNullOrWhiteSpace(step.Compaction?.Summary);
-    private static readonly JsonSerializerOptions JSON_OPTIONS = new() { WriteIndented = true };
-    private static string Serialize(object? value) => JsonSerializer.Serialize(value, JSON_OPTIONS);
-    private string RoleLabel(AIChatRole role) => role switch
+    /// <summary>Role-specific section selected by the containing inspector.</summary>
+    [Parameter] public string? Tab { get; set; }
+    /// <summary>Schema exposed by the request that emitted this invocation, when captured.</summary>
+    [Parameter] public ChatToolSchema? ToolSchema { get; set; }
+    /// <summary>Title of the system frame used by the inspected request, when captured.</summary>
+    [Parameter] public string? SystemTitle { get; set; }
+    /// <summary>Opens the recorded system frame that supplied the instructions and tool definitions.</summary>
+    [Parameter] public EventCallback OnSelectSystem { get; set; }
+
+    private RenderFragment Fact(string label, string? value, bool copy = false, string? hint = null) => @<div>
+        <dt title="@(hint is null ? null : L[hint].Value)">@L[label]</dt>
+        <dd><code>@(string.IsNullOrWhiteSpace(value) ? "—" : value)</code>
+            @if (copy && !string.IsNullOrWhiteSpace(value))
+            {
+                <MoCopyButton Value="@value" Label="@L["Workspace:CopyRecordValue", L[label].Value]" />
+            }
+        </dd>
+    </div>;
+
+    private RenderFragment CodeSection(string heading, string? value, bool compact = false, bool copy = false) => @<section class="record-section">
+        <div class="record-section-head">
+            <h3>@heading</h3>
+            @if (copy && !string.IsNullOrWhiteSpace(value))
+            {
+                <MoCopyButton Value="@value" Label="@L["Workspace:CopyRecordValue", heading]">@L["Chat:Actions:Copy"]</MoCopyButton>
+            }
+        </div>
+        <pre class="record-code @(compact ? "record-code-compact" : null)">@(string.IsNullOrWhiteSpace(value) ? L["Workbench:NoRecordedContent"].Value : value)</pre>
+    </section>;
+
+    private RenderFragment Part(ChatContentPart part) => @<text>
+        @if (part.Attachment is { } attachment)
+        {
+            <ChatAttachments Attachments="@([attachment])" SessionId="@SessionId" />
+        }
+        else
+        {
+            <pre class="record-code">@(part.Text ?? part.Data?.ToString() ?? part.Error ?? L["Workbench:NoRecordedContent"].Value)</pre>
+        }
+    </text>;
+
+    // Keep replay metadata and encrypted provider reasoning out of all raw inspector views.
+    private static object RawPart(ChatContentPart part) => new
     {
-        AIChatRole.System => L["Workbench:TrajectoryRoleSystem"], AIChatRole.User => L["Workbench:TrajectoryRoleUser"],
-        AIChatRole.Tool => L["Workbench:TrajectoryRoleTool"], _ => L["Workbench:TrajectoryRoleAssistant"]
+        Kind = part.Kind.ToString(), part.Text, part.Data, part.ToolName, part.CallId, part.Error,
+        Attachment = part.Attachment is { } attachment ? new { attachment.FileName, attachment.MediaType, attachment.Size } : null
     };
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static string Serialize(object? value) => JsonSerializer.Serialize(value, JsonOptions);
 }

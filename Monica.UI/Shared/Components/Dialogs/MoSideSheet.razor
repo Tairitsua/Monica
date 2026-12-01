@@ -2,15 +2,15 @@
 @inject IStringLocalizer<SharedResource> L
 
 <MudDialog @ref="_dialog" VisibleChanged="OnVisibilityChangedAsync" Options="CurrentOptions"
-           DefaultFocus="@(FocusCloseOnOpen && Dismissible ? DefaultFocus.Element : DismissRequested.HasDelegate ? DefaultFocus.FirstChild : null)" OnBackdropClick="BackdropHandler"
+           DefaultFocus="@(InitialFocusSelector is not null ? DefaultFocus.Element : DismissRequested.HasDelegate ? DefaultFocus.FirstChild : null)" OnBackdropClick="BackdropHandler"
            Gutters="false" TitleClass="pa-0" ContentClass="mo-side-sheet-content" ActionsClass="mo-side-sheet-footer"
-           Class="@($"mo-side-sheet {(Compact ? "mo-side-sheet--compact" : null)} {(InsetHeader ? "mo-side-sheet--inset-header" : null)} {(WrapTabs ? "mo-side-sheet--wrap-tabs" : null)}")"
+           Class="@($"mo-side-sheet {Class} {(Compact ? "mo-side-sheet--compact" : null)} {(InsetHeader ? "mo-side-sheet--inset-header" : null)} {(WrapTabs ? "mo-side-sheet--wrap-tabs" : null)}")"
            Style="@($"--mo-side-sheet-width: {Width}; --mo-side-sheet-expanded-width: {ExpandedWidth ?? Width};")"
            AriaLabelledBy="@_headingId">
     <TitleContent>
         <div class="mo-side-sheet-heading">
             @if (Expanded) { <span class="mo-side-sheet-expanded" hidden></span> }
-            <div id="@_headingId" class="mo-side-sheet-identity">
+            <div id="@_headingId" class="mo-side-sheet-identity" tabindex="@(FocusHeadingOnOpen ? "-1" : null)">
                 @if (TitleContent is not null) { @TitleContent }
                 else { <h2>@Title</h2> }
             </div>
@@ -23,7 +23,7 @@
         }
     </TitleContent>
     <DialogContent>
-        <MoSideSheetPolicy Options="CurrentOptions" DismissRequested="EscapeHandler" FocusCloseOnOpen="@(FocusCloseOnOpen && Dismissible)" />
+        <MoSideSheetPolicy Options="CurrentOptions" DismissRequested="EscapeHandler" InitialFocusSelector="@InitialFocusSelector" />
         @if (TabPanels is not null)
         {
             <MudTabs Class="mo-side-sheet-tabs" ActivePanelIndex="ActiveTabIndex" ActivePanelIndexChanged="ActiveTabIndexChanged"

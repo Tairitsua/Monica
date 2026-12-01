@@ -17,6 +17,7 @@
 @inject ChatHistoryFacade History
 @implements IAsyncDisposable
 
+<link rel="stylesheet" href="_content/Monica.AI.UI/css/ai-workspace-evidence.css" />
 <div class="ai-workspace-navigation">
     <MoWorkbenchNavigation Compact="true" Label="@L["Administration:Navigation"]">
         @NavLink(ChatPage.PAGE_URL, MoIcons.Bot, L["Pages:AIChat:Title"], (SessionCount ?? _historyCount)?.ToString(), MoVisualRole.Warning)

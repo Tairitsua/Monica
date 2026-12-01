@@ -71,7 +71,7 @@
             else
             {
                 <CascadingValue Value="_layout">
-                    <ChatContainer @ref="_chatBody" State="@PageState" ShowTrajectory="@IsTrajectory" CanManageProviders="@_canManageProviders" OnInspect="InspectStep" OnInspectSystem="InspectSystem" OnInspectReference="InspectReference" OnInspectModel="InspectModel" TrajectorySelection="@StepInUrl" TrajectorySelectionChanged="SelectTrajectoryRecord" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" TrajectoryQuery="@TrajectoryQuery" />
+                    <ChatContainer @ref="_chatBody" State="@PageState" ShowTrajectory="@IsTrajectory" CanManageProviders="@_canManageProviders" OnInspect="InspectStep" OnInspectSystem="InspectSystem" OnInspectReference="InspectReference" OnInspectModel="InspectModel" TrajectorySelection="@StepInUrl" TrajectorySelectionChanged="SelectTrajectoryRecord" TrajectoryTab="@TabInUrl" TrajectoryTabChanged="SetTrajectoryTab" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" TrajectoryQuery="@TrajectoryQuery" />
                 </CascadingValue>
             }
           </div>
@@ -106,24 +106,8 @@
     }
     else if (!IsTrajectory && !string.IsNullOrWhiteSpace(StepInUrl) && !PageState.IsHistoryLoading)
     {
-        var systemEvidence = SystemEvidence;
-        <AIWorkspaceRecordSheet Title="@(systemEvidence is not null ? L["Workspace:SystemUpdate"].Value : StepEvidence is { } step ? ChatExecutionPresentation.Title(step, L) : L["Workspace:RecordMissing"].Value)"
-                                Kind="@L["Workspace:InspectRecord"]" Dismissed="DismissEvidence">
-            <Actions>
-                <MudButton Size="Size.Small" StartIcon="@MoIcons.Workflow" OnClick="LocateInTrajectory">@L["Workspace:LocateTrajectory"]</MudButton>
-            </Actions>
-            <ChildContent>
-                @if (systemEvidence is not null)
-                {
-                    <TrajectorySystemPanel Evidence="@systemEvidence" />
-                }
-                else if (StepEvidence is { } activeStep)
-                {
-                    <ChatExecutionInspector Step="@activeStep" SessionId="@PageState.CurrentSessionId" />
-                }
-                else { <MoContentState Compact="true">@L["Workspace:UnknownRecord"]</MoContentState> }
-            </ChildContent>
-        </AIWorkspaceRecordSheet>
+<ChatRecordEvidence Session="@PageState.CurrentSession" RecordId="@StepInUrl" Tab="@TabInUrl" TabChanged="SetTrajectoryTab"
+                            OnSelectRecord="SelectTrajectoryRecord" OnLocate="LocateInTrajectory" Dismissed="DismissEvidence" />
     }
 </div>
 <ChatArchiveDialog @bind-Open="_archiveOpen" Sessions="@PageState.ArchivedSessions"

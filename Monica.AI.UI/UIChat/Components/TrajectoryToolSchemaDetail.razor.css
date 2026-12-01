@@ -1,0 +1,6 @@
+.schema-parameters { display: grid; gap: 0; margin: 0; }
+.schema-parameters > div { display: grid; gap: 3px; padding: 6px 0; border-top: 1px solid var(--mud-palette-divider); }
+.schema-parameters dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; overflow-wrap: anywhere; }
+.schema-parameters dd { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.schema-type { color: var(--mud-palette-text-secondary); }
+.schema-parameters .mo-vl-badge { font-size: 10.5px; }

@@ -1,0 +1,199 @@
+/* Compact controls inside the workspace and its portaled forms. */
+:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root {
+    text-transform: none;
+    letter-spacing: normal;
+}
+:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root :is(.mud-button-icon-start, .mud-button-icon-end) > .mud-icon-root,
+:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-alert-icon .mud-icon-root {
+    width: 15px;
+    height: 15px;
+    font-size: 15px;
+}
+:is(.aiw-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root:is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
+    min-width: 0;
+    font-size: 12.5px;
+    box-shadow: none;
+}
+.aiw-page .ai-administration-actions .mud-button-root { font-size: 13px; }
+.aiw-record-sheet .mud-button-root:is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
+    min-height: 28px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    line-height: 1.45;
+}
+.aiw-record-sheet .record-danger-button.mud-button-root:not(:disabled) {
+    background: color-mix(in srgb, var(--mud-palette-error) 9%, var(--mud-palette-surface));
+}
+.aiw-record-sheet .record-danger-button.mud-button-root:not(:disabled):hover {
+    background: color-mix(in srgb, var(--mud-palette-error) 16%, var(--mud-palette-surface));
+}
+.aiw-record-sheet .mud-button-icon-start { margin-inline: 0 5px; }
+.aiw-record-sheet .mud-button-icon-end { margin-inline: 5px 0; }
+:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-alert-message { font-size: 13px; line-height: 1.55; }
+.aiw-compact-dialog :is(.mud-input, .mud-input-label, .mud-checkbox .mud-typography, .mud-switch .mud-typography) { font-size: 13px; }
+.aiw-compact-dialog :is(.mud-icon-button, .mud-input-adornment, .mud-checkbox) .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
+.aiw-compact-dialog .mud-button-label > .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
+.aiw-compact-dialog .mud-dialog-title .mud-icon-button { width: 30px; height: 30px; padding: 6px; }
+.aiw-select-popover :is(.mud-list-item, .mud-list-item .mud-typography) { font-size: 13px; }
+.aiw-select-popover .mud-list-item .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
+.aiw-compact-dialog .mud-input-helper-text { font-size: 11.5px; line-height: 1.5; }
+.aiw-compact-dialog .mud-dialog-actions .mud-button-root { min-height: 30px; }
+
+/* The dialog is rendered in the global provider. Keep this skin scoped to AI workspace records. */
+.aiw-record-sheet.mo-side-sheet--inset-header.mo-side-sheet--compact {
+    --mo-side-sheet-body-start: 16px;
+    --mo-side-sheet-body-end: 26px;
+}
+.aiw-record-sheet.mo-side-sheet--inset-header:has(.mo-side-sheet-tabs) > .mud-dialog-title { border-bottom: 1px solid var(--mud-palette-divider); }
+.aiw-record-sheet.mo-side-sheet--inset-header .mo-side-sheet-close { margin: 0; color: var(--mud-palette-text-secondary); }
+.aiw-record-sheet .mo-side-sheet-close .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
+.aiw-record-sheet .mo-side-sheet-identity:focus { outline: none; }
+.aiw-record-sheet .aiw-sheet-flags > .mo-vl-badge,
+.aiw-record-dock .record-dock-head > .mo-vl-badge {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 80%, var(--mud-palette-text-primary));
+    font: 600 10.5px / 1.5 var(--mo-font-family-mono);
+}
+.aiw-record-sheet .aiw-sheet-flags:empty { display: none; }
+.aiw-record-sheet .mo-vl-callout .aiw-err-list { margin-block: 4px 0; }
+.aiw-record-sheet .aiw-model-detail.record-section .aiw-cap-grid { gap: 8px; }
+
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) > .mud-tabs-tabbar {
+    background: var(--mud-palette-background);
+    border-bottom: 1px solid var(--mud-palette-divider);
+}
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tabs-tabbar-inner { min-height: 0; }
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tabs-tabbar-content { min-width: 0; width: 100%; }
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tabs-tabbar-wrapper {
+    width: 100%;
+    gap: 2px;
+    flex-wrap: wrap;
+    transform: none !important;
+}
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) :is(.mud-tabs-scroll-button, .mud-tab-slider) { display: none; }
+.aiw-record-sheet.mo-side-sheet--inset-header .mo-side-sheet-tabs .mud-tab,
+.aiw-record-dock-tabs .mud-tabs-tabbar .mud-tab {
+    position: relative;
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 38px;
+    width: auto;
+    padding: 0 12px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: normal;
+}
+.aiw-record-sheet.mo-side-sheet--inset-header .mo-side-sheet-tabs .mud-tab.mud-tab-active,
+.aiw-record-dock-tabs .mud-tabs-tabbar .mud-tab.mud-tab-active {
+    color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary));
+    box-shadow: none;
+    font-weight: 600;
+}
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tab.mud-tab-active::after {
+    position: absolute;
+    inset: auto 10px 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--mud-palette-primary);
+    content: "";
+}
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tab:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+.aiw-record-dock-tabs { flex: 1; min-height: 0; min-width: 0; }
+.aiw-record-dock-tabs > .mud-tabs-tabbar { flex: none; padding-inline: 12px; }
+.aiw-record-dock-tabs .mud-tabs-tabbar .mud-tab { min-height: 34px; padding-inline: 10px; font-size: 12px; }
+.aiw-record-dock-tabs > .mud-tabs-panels { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.aiw-record-dock-tabs > .mud-tabs-panels > [role="tabpanel"].mud-tab-panel-active:not(.mud-tab-panel-hidden) {
+    display: block;
+    min-height: 0;
+    min-width: 0;
+    padding: 12px 14px 20px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+:is(.aiw-record-sheet, .aiw-record-dock) .record-sections { display: grid; gap: 16px; min-width: 0; }
+.aiw-record-dock .record-sections { gap: 12px; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-section { display: grid; gap: 9px; min-width: 0; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-section h3 {
+    margin: 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+:is(.aiw-record-sheet, .aiw-record-dock) .record-section h3 code { text-transform: none; letter-spacing: normal; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    min-width: 0;
+}
+:is(.aiw-record-sheet, .aiw-record-dock) :is(.record-description, .record-muted) {
+    margin: 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+:is(.aiw-record-sheet, .aiw-record-dock) :is(.record-code, .record-mono, .record-facts dd) { font-family: var(--mo-font-family-mono); }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-code {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 6px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary);
+    font-size: 11.5px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+:is(.aiw-record-sheet, .aiw-record-dock) .record-code-compact { max-height: 128px; overflow: auto; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-facts { margin: 0; border-block: 1px solid var(--mud-palette-divider); }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-facts > div {
+    display: grid;
+    grid-template-columns: minmax(90px, 24%) minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 12px;
+    min-height: 38px;
+    padding-block: 8px;
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+:is(.aiw-record-sheet, .aiw-record-dock) .record-facts > div + div { border-top: 1px solid var(--mud-palette-divider); }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-facts dt { color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-callout.mo-vl-callout {
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid color-mix(in srgb, var(--mo-vl-role) 27%, var(--mud-palette-divider));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--mo-vl-role) 6%, var(--mud-palette-surface));
+}
+:is(.aiw-record-sheet, .aiw-record-dock) .record-callout .mo-vl-callout-mark { width: 26px; height: 26px; border-radius: 6px; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-callout .mo-vl-callout-mark svg { width: 15px; height: 15px; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-callout .mo-vl-callout-title { font-size: 13px; font-weight: 600; }
+:is(.aiw-record-sheet, .aiw-record-dock) .record-callout .mo-vl-callout-body { font-size: 12px; line-height: 1.55; }
+
+@media (max-width: 600px) {
+    .aiw-record-sheet.mo-side-sheet--inset-header.mo-side-sheet--compact {
+        --mo-side-sheet-body-start: 14px;
+        --mo-side-sheet-body-end: 22px;
+    }
+}

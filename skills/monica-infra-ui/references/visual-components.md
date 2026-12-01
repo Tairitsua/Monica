@@ -38,7 +38,7 @@ Use `mo-vl-soft-action` and a visual role for a compact inline command. It suppl
 
 ## Modal evidence side sheets
 
-Use `Monica.UI.Shared.Components.Dialogs.MoSideSheet` for modal evidence inspectors. It composes native `MudDialog` and requires the normal Monica UI providers and theme assets. Its provider portal stays outside page container-query and scroll bounds. The shared component owns focus, Escape/backdrop dismissal, the localized Close control, viewport geometry and one scrolling body. Navigation drawers and intentionally inline panels retain their native layout owners.
+Use `Monica.UI.Shared.Components.Dialogs.MoSideSheet` for modal evidence inspectors. It composes native `MudDialog` and requires the normal Monica UI providers and theme assets. Its provider portal stays outside page container-query and scroll bounds. Use `Class` to scope styles to a particular portaled sheet, and load the stylesheet on the owning surface. The shared component owns focus, Escape/backdrop dismissal, the localized Close control, viewport geometry and one scrolling body. Navigation drawers and intentionally inline panels retain their native layout owners.
 
 ```razor
 @using Monica.UI.Shared.Components.Dialogs
@@ -62,7 +62,7 @@ Handle `DismissRequested` when the caller owns dismissal, such as confirming a d
 
 A component rooted in `MoSideSheet` can also be opened with `IDialogService.ShowAsync<T>(title, parameters)` without special dialog options. In that mode `Open` is ignored and the caller owns the returned native reference and retires it with its route. JobScheduler's `ExecutionDetailDialog` and Locker's `LeaseEvidence` demonstrate service-opened and inline ownership respectively. Use ordinary `MudDialog` for confirmations; keep its reference with the feature that owns the decision.
 
-Set `FocusCloseOnOpen="true"` when a read-only evidence sheet starts at Close, as the Repository session sheet does. The native focus trap saves the active opener before the sheet moves focus to the enabled Close control in its stationary heading. Dismissal returns focus to a still-mounted opener. Direct detail URLs also start at Close. With the option omitted, the native dialog chooses initial focus.
+Set `FocusCloseOnOpen="true"` when a read-only evidence sheet starts at Close, as the Repository session sheet does. The native focus trap saves the active opener before the sheet moves focus to the enabled Close control in its stationary heading. Dismissal returns focus to a still-mounted opener. Direct detail URLs also start at Close. Set `FocusHeadingOnOpen="true"` to start at the named heading, as the AI workspace does. The Tab key then reaches Close. When neither option is set the native dialog chooses initial focus.
 
 Module System and Help, HealthCheck, Seeder, Kubernetes and Terminal's modal context use the same component. Verify affected callers after changing it: page scroll before opening, stationary heading/tabs/footer while the body scrolls, desktop and phone bounds, live evidence/title changes, Escape/backdrop/focus return, nested confirmation, disabled dismissal during work, and route/back/forward cleanup. `components/mo-side-sheet.css` owns the shared frame; never copy it into feature CSS.
 

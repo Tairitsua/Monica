@@ -21,7 +21,7 @@ public sealed record TrajectorySystemFrame(string? Prompt, IReadOnlyList<ChatToo
         left.Name == right.Name && left.Description == right.Description
         && (left.Parameters is { } old ? right.Parameters is { } updated && JsonElement.DeepEquals(old, updated) : right.Parameters is null);
 
-    private sealed class ToolSchemaComparer : IEqualityComparer<ChatToolSchema>
+    internal sealed class ToolSchemaComparer : IEqualityComparer<ChatToolSchema>
     {
         internal static ToolSchemaComparer Instance { get; } = new();
         public bool Equals(ChatToolSchema? x, ChatToolSchema? y) => x is null ? y is null : y is not null && SameTool(x, y);
