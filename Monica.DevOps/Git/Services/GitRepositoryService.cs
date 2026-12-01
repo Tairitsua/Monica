@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LibGit2Sharp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -5,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.DevOps.Git.Events;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Models;
+using Monica.DevOps.Git.Support;
 using Monica.EventBus.Abstractions;
 using Monica.Modules;
 
@@ -17,9 +19,13 @@ public sealed class GitRepositoryService(
     IOptions<ModuleGitOption> options,
     GitCredentialManager credentialManager,
     IServiceScopeFactory serviceScopeFactory,
-    ILogger<GitRepositoryService> logger) : IGitRepositoryService
+    ILogger<GitRepositoryService> logger,
+    TimeProvider? timeProvider = null) : IGitRepositoryService
 {
     private readonly ModuleGitOption _option = options.Value;
+    private readonly GitSyncHistory _history = new(timeProvider);
+    private readonly TimeProvider _clock = timeProvider ?? TimeProvider.System;
+    private readonly GitPresentationPrivacy _privacy = new(options.Value.CredentialRegistrations);
     private readonly Dictionary<string, GitRepositoryRegistration> _repositories = options.Value
         .RepositoryRegistrations
         .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase)
@@ -33,9 +39,17 @@ public sealed class GitRepositoryService(
             StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SemaphoreSlim> _locks = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<GitRepositoryStatus>> GetRepositoriesAsync(CancellationToken cancellationToken = default)
+    /// <summary>Creates the default service and records Git activity with the host system clock.</summary>
+    public GitRepositoryService(IOptions<ModuleGitOption> options, GitCredentialManager credentialManager,
+        IServiceScopeFactory serviceScopeFactory, ILogger<GitRepositoryService> logger)
+        : this(options, credentialManager, serviceScopeFactory, logger, null)
     {
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<GitRepositoryStatus>> GetRepositoriesAsync(CancellationToken cancellationToken = default)
+    {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         var result = new List<GitRepositoryStatus>(_repositories.Count);
 
         foreach (var registration in _repositories.Values.OrderBy(x => x.Id, StringComparer.OrdinalIgnoreCase))
@@ -44,15 +58,15 @@ public sealed class GitRepositoryService(
             result.Add(CreateSnapshot(registration));
         }
 
-        return Task.FromResult<IReadOnlyList<GitRepositoryStatus>>(result);
+        return result;
     }
 
     /// <inheritdoc />
-    public Task<GitRepositoryStatus> GetRepositoryAsync(string repositoryId, CancellationToken cancellationToken = default)
+    public async Task<GitRepositoryStatus> GetRepositoryAsync(string repositoryId, CancellationToken cancellationToken = default)
     {
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         cancellationToken.ThrowIfCancellationRequested();
-        var registration = GetRegistration(repositoryId);
-        return Task.FromResult(CreateSnapshot(registration));
+        return CreateSnapshot(GetRegistration(repositoryId));
     }
 
     /// <inheritdoc />
@@ -85,20 +99,38 @@ public sealed class GitRepositoryService(
         var state = _runtimeStates[registration.Id];
         var gate = GetLock(registration.Id);
 
-        await gate.WaitAsync(cancellationToken);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
-            var resolvedLocalPath = Path.GetFullPath(registration.LocalPath);
-            var previousCommit = state.Capture().CurrentCommit;
-
-            state.BeginSync(resolvedLocalPath);
+            var clock = Stopwatch.GetTimestamp();
+            var activity = _history.Start(registration, GitHistoryOperation.Sync, trigger, _privacy.Redact(registration.Branch));
+            var stage = GitRepositoryProgressStages.Preparing;
+            string? resolvedLocalPath = null;
+            string? previousCommit = null;
+            GitResolvedCredential? resolvedCredential = null;
 
             try
             {
-                var resolvedCredential = await credentialManager.ResolveAsync(registration, cancellationToken);
+                resolvedLocalPath = Path.GetFullPath(registration.LocalPath);
+                var clone = !Repository.IsValid(resolvedLocalPath);
+                if (!clone)
+                {
+                    using var existing = new Repository(resolvedLocalPath);
+                    previousCommit = existing.Head.Tip?.Sha;
+                    activity = activity with { PreviousCommit = previousCommit, CurrentCommit = previousCommit };
+                    _history.SetTarget(activity);
+                }
+
+                state.BeginSync(resolvedLocalPath);
+                stage = GitRepositoryProgressStages.CredentialLookup;
+                state.UpdateOperationProgress(stage, null, resolvedLocalPath);
+                resolvedCredential = await credentialManager.ResolveAsync(registration, cancellationToken);
+
+                stage = clone ? GitRepositoryProgressStages.Cloning : GitRepositoryProgressStages.Preparing;
                 using var repository = OpenOrCloneRepository(
                     registration,
                     resolvedLocalPath,
+                    clone,
                     resolvedCredential,
                     state,
                     cancellationToken);
@@ -108,8 +140,10 @@ public sealed class GitRepositoryService(
                              ?? throw new InvalidOperationException(
                                  $"Repository '{registration.Id}' does not contain a Git remote.");
 
+                stage = GitRepositoryProgressStages.Fetching;
                 FetchRemote(repository, remote, resolvedCredential, state, resolvedLocalPath, cancellationToken);
 
+                stage = GitRepositoryProgressStages.Checkout;
                 var targetBranchName = ResolveTargetBranchName(repository, remote.Name, registration.Branch);
                 if (string.IsNullOrWhiteSpace(targetBranchName))
                 {
@@ -117,6 +151,8 @@ public sealed class GitRepositoryService(
                         $"Unable to determine the target branch for repository '{registration.Id}'.");
                 }
 
+                activity = activity with { Branch = _privacy.Redact(targetBranchName) };
+                _history.SetTarget(activity);
                 var remoteBranch = repository.Branches[$"{remote.Name}/{targetBranchName}"]
                                    ?? throw new InvalidOperationException(
                                        $"Remote branch '{remote.Name}/{targetBranchName}' was not found.");
@@ -131,16 +167,22 @@ public sealed class GitRepositoryService(
                         UpdateCheckoutProgress(state, completedSteps, totalSteps, resolvedLocalPath)
                 };
 
-                Commands.Checkout(repository, localBranch, checkoutOptions);
-
                 var wasDirty = repository.RetrieveStatus().IsDirty;
+                Commands.Checkout(repository, localBranch, checkoutOptions);
                 repository.Reset(ResetMode.Hard, remoteBranch.Tip);
                 repository.RemoveUntrackedFiles();
 
                 var currentCommit = repository.Head.Tip?.Sha;
                 var hasChanges = !string.Equals(previousCommit, currentCommit, StringComparison.Ordinal);
                 var syncMessage = BuildSyncMessage(trigger, hasChanges, wasDirty);
-                state.CompleteSync(repository, resolvedLocalPath, targetBranchName, syncMessage, DateTimeOffset.UtcNow);
+                state.CompleteSync(repository, resolvedLocalPath, targetBranchName, syncMessage, _clock.GetUtcNow());
+                _history.Complete(activity with
+                {
+                    Outcome = hasChanges ? GitHistoryOutcome.Updated : GitHistoryOutcome.UpToDate,
+                    CurrentCommit = currentCommit,
+                    ReplacedDirtyWorktree = wasDirty,
+                    Message = syncMessage
+                }, clock);
 
                 await PublishUpdatedEventAsync(
                     registration,
@@ -171,10 +213,19 @@ public sealed class GitRepositoryService(
             }
             catch (Exception ex)
             {
-                RefreshRuntimeStateFromDisk(state, resolvedLocalPath);
-                state.MarkFailed(ex.Message);
+                var message = _privacy.Redact(ex.Message, resolvedCredential?.Secret);
+                var currentCommit = TryReadCommit(resolvedLocalPath);
+                state.MarkFailed(message);
+                _history.Complete(activity with
+                {
+                    Outcome = GitHistoryOutcome.Failed,
+                    CurrentCommit = currentCommit,
+                    FailedStage = stage,
+                    Message = message
+                }, clock);
 
-                logger.LogError(ex, "Failed to synchronize Git repository '{RepositoryId}'", registration.Id);
+                logger.LogError("Git repository '{RepositoryId}' failed during {Stage}: {Message}",
+                    registration.Id, stage, message);
 
                 return new GitSyncResult
                 {
@@ -183,8 +234,9 @@ public sealed class GitRepositoryService(
                     Success = false,
                     HasChanges = false,
                     PreviousCommit = previousCommit,
-                    CurrentCommit = state.Capture().CurrentCommit,
-                    Message = ex.Message
+                    CurrentCommit = currentCommit,
+                    FailedStage = stage,
+                    Message = message
                 };
             }
         }
@@ -203,14 +255,22 @@ public sealed class GitRepositoryService(
         var state = _runtimeStates[registration.Id];
         var gate = GetLock(registration.Id);
 
-        await gate.WaitAsync(cancellationToken);
+        await gate.WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
-            var resolvedLocalPath = Path.GetFullPath(registration.LocalPath);
-            var pathExisted = Directory.Exists(resolvedLocalPath);
+            var clock = Stopwatch.GetTimestamp();
+            var snapshot = state.Capture();
+            var activity = _history.Start(registration, GitHistoryOperation.DeleteLocal, null,
+                _privacy.Redact(snapshot.ResolvedBranch ?? registration.Branch));
+            var resolvedLocalPath = registration.LocalPath;
+            var pathExisted = false;
 
             try
             {
+                resolvedLocalPath = Path.GetFullPath(registration.LocalPath);
+                pathExisted = Directory.Exists(resolvedLocalPath);
+                activity = activity with { LocalPathExisted = pathExisted, PreviousCommit = TryReadCommit(resolvedLocalPath) };
+                _history.SetTarget(activity);
                 if (File.Exists(resolvedLocalPath))
                 {
                     throw new InvalidOperationException(
@@ -227,6 +287,7 @@ public sealed class GitRepositoryService(
                 var deleteMessage = BuildDeleteMessage(pathExisted);
 
                 state.CompleteDeletion(deleteMessage);
+                _history.Complete(activity with { Outcome = GitHistoryOutcome.Deleted, Message = deleteMessage }, clock);
                 await PublishDeletedEventAsync(registration.Id, resolvedLocalPath, pathExisted, cancellationToken);
 
                 logger.LogInformation(
@@ -245,10 +306,17 @@ public sealed class GitRepositoryService(
             }
             catch (Exception ex)
             {
-                RefreshRuntimeStateFromDisk(state, resolvedLocalPath);
-                state.MarkFailed(ex.Message);
+                var message = _privacy.Redact(ex.Message);
+                state.MarkFailed(message);
+                _history.Complete(activity with
+                {
+                    Outcome = GitHistoryOutcome.Failed,
+                    CurrentCommit = TryReadCommit(resolvedLocalPath),
+                    FailedStage = GitRepositoryProgressStages.Deleting,
+                    Message = message
+                }, clock);
 
-                logger.LogError(ex, "Failed to delete local Git repository '{RepositoryId}'", registration.Id);
+                logger.LogError("Failed to delete local Git repository '{RepositoryId}': {Message}", registration.Id, message);
 
                 return new GitRepositoryDeleteResult
                 {
@@ -256,7 +324,7 @@ public sealed class GitRepositoryService(
                     ResolvedLocalPath = resolvedLocalPath,
                     Success = false,
                     PathExisted = pathExisted,
-                    Message = ex.Message
+                    Message = message
                 };
             }
         }
@@ -288,6 +356,55 @@ public sealed class GitRepositoryService(
         }
 
         return results;
+    }
+
+    /// <inheritdoc />
+    public Task<GitSyncHistorySnapshot> GetSyncHistoryAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_history.Capture());
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<GitRepositoryReference>> GetRepositoryReferencesAsync(CancellationToken cancellationToken = default)
+    {
+        var references = new List<GitRepositoryReference>(_repositories.Count);
+        foreach (var registration in _repositories.Values.OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var snapshot = _runtimeStates[registration.Id].Capture();
+            references.Add(new(registration.Id, registration.CredentialId,
+                ResolveDisplayState(snapshot.State, snapshot.IsAvailable), !string.IsNullOrWhiteSpace(snapshot.LastError))
+            {
+                Provider = _privacy.Redact(registration.Provider),
+                Branch = string.IsNullOrWhiteSpace(snapshot.ResolvedBranch ?? registration.Branch)
+                    ? null : _privacy.Redact(snapshot.ResolvedBranch ?? registration.Branch),
+                LastError = snapshot.LastError,
+                LocalChanges = snapshot.IsAvailable && snapshot.IsDirty
+            });
+        }
+
+        return Task.FromResult<IReadOnlyList<GitRepositoryReference>>(references);
+    }
+
+    private static string? TryReadCommit(string? path)
+    {
+        if (path is null)
+            return null;
+
+        try
+        {
+            if (!Repository.IsValid(path))
+                return null;
+
+            using var repository = new Repository(path);
+            return repository.Head.Tip?.Sha;
+        }
+        catch (Exception exception) when (exception is LibGit2SharpException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The primary operation owns the error. An unreadable HEAD supplies no commit evidence.
+            return null;
+        }
     }
 
     /// <inheritdoc />
@@ -414,11 +531,12 @@ public sealed class GitRepositoryService(
     private Repository OpenOrCloneRepository(
         GitRepositoryRegistration registration,
         string resolvedLocalPath,
+        bool clone,
         GitResolvedCredential? resolvedCredential,
         GitRepositoryRuntimeState state,
         CancellationToken cancellationToken)
     {
-        if (!Repository.IsValid(resolvedLocalPath))
+        if (clone)
         {
             if (Directory.Exists(resolvedLocalPath)
                 && Directory.EnumerateFileSystemEntries(resolvedLocalPath).Any())
@@ -574,7 +692,7 @@ public sealed class GitRepositoryService(
         {
             using var eventScope = serviceScopeFactory.CreateScope();
             await eventScope.ServiceProvider.GetRequiredService<ILocalEventBus>().PublishAsync(
-                new GitRepositoryDeletedEvent(repositoryId, resolvedLocalPath, pathExisted, DateTimeOffset.UtcNow),
+                new GitRepositoryDeletedEvent(repositoryId, resolvedLocalPath, pathExisted, _clock.GetUtcNow()),
                 cancellationToken: cancellationToken);
         }
         catch (Exception ex)

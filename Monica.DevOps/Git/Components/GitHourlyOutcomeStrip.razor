@@ -1,0 +1,67 @@
+@inject MoTimeFormatter Clock
+
+@{
+    var buckets = Buckets();
+    var okPeak = buckets.Max(slot => slot.Succeeded);
+    var failPeak = buckets.Max(slot => slot.Failed);
+    var focusHour = Array.FindIndex(buckets, slot => slot.Start.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture) == ActiveHour);
+    if (focusHour < 0) focusHour = buckets.Length - 1;
+}
+
+<mo-git-hours class="git-hourly">
+    <header class="git-instrument-head">
+        <div><h2>@Text.T("GitWorkbench:HistStripTitle")</h2><p>@Text.T("GitWorkbench:HistStripSub")</p></div>
+    </header>
+    <div class="git-hour-grid">
+        <div class="git-hour-labels">
+            <div><span><i class="mo-vl-swatch mo-vl-role--success"></i>@Text.T("GitWorkbench:HistReasons:Updated") / @Text.T("GitWorkbench:HistReasons:UpToDate") <b>@buckets.Sum(slot => slot.Succeeded)</b></span>
+                <small>@Text.T("GitWorkbench:HistPeak", okPeak)</small></div>
+            <div><span><i class="mo-vl-swatch mo-vl-role--error"></i>@Text.T("GitWorkbench:HistReasons:Failed") <b>@buckets.Sum(slot => slot.Failed)</b></span>
+                <small>@Text.T("GitWorkbench:HistPeak", failPeak)</small></div>
+        </div>
+        <div class="git-hour-plot" data-hour-plot role="group" aria-label="@Text.T("GitWorkbench:HistStripTitle")">
+            @for (var index = 0; index < buckets.Length; index++)
+            {
+                var slot = buckets[index];
+                var key = slot.Start.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var caption = Text.T("GitWorkbench:HistReadout", GitActivityTime.HoursLabel(slot.Start, Clock), slot.Total, slot.Succeeded, slot.Failed);
+                var selected = ActiveHour == key;
+                var gap = index > 0 && slot.Start - buckets[index - 1].Start > TimeSpan.FromHours(1);
+                <button @key="key" type="button" class="git-hour-slot @(gap ? "git-hour-gap" : null)" data-hour data-caption="@caption"
+                        aria-pressed="@(selected ? "true" : "false")" aria-label="@caption" tabindex="@(index == focusHour ? "0" : "-1")"
+                        title="@($"{Clock.Format(slot.Start)} · {caption}")" @onclick="() => HourSelected.InvokeAsync(selected ? null : key)">
+                    <i class="git-hour-ok" style="@($"height:{Height(slot.Succeeded, okPeak, 28)}px")" aria-hidden="true"></i>
+                    <i class="git-hour-failed" style="@($"height:{Height(slot.Failed, failPeak, 21)}px")" aria-hidden="true"></i>
+                    <span class="git-hour-tick mo-vl-mono" data-hour-tick aria-hidden="true" hidden>@Clock.Format(slot.Start, "HH:mm")</span>
+                </button>
+            }
+        </div>
+    </div>
+    <p class="git-readout" data-readout data-hint="@Text.T("GitWorkbench:HistHint")" aria-live="polite">@Text.T("GitWorkbench:HistHint")</p>
+</mo-git-hours>
+
+@code {
+    /// <summary>The detached retained history snapshot.</summary>
+    [Parameter, EditorRequired] public GitSyncHistorySnapshot History { get; set; } = default!;
+    /// <summary>The selected deployment hour's UTC epoch key from the URL.</summary>
+    [Parameter] public string? ActiveHour { get; set; }
+    /// <summary>Publishes an hour filter or its removal.</summary>
+    [Parameter] public EventCallback<string?> HourSelected { get; set; }
+    /// <summary>The localized chart vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+
+    private HourBucket[] Buckets()
+    {
+        var events = History.Entries.ToLookup(entry => GitActivityTime.FloorHour(entry.ActivityAtUtc, Clock));
+        var end = GitActivityTime.FloorHour(History.ObservedAtUtc, Clock);
+        var start = GitActivityTime.FloorHour(History.HostStartedAtUtc, Clock);
+        // Long empty intervals need no individual elements. Retained activity remains selectable outside this recent window.
+        var hours = Enumerable.Range(0, 48).Select(index => end.AddHours(-index)).Where(hour => hour >= start);
+        return events.Select(group => group.Key).Concat(hours).DefaultIfEmpty(end).Distinct().Order()
+            .Select(hour => new HourBucket(hour, events[hour].Count(),
+                events[hour].Count(GitWorkspaceModel.Succeeded), events[hour].Count(entry => entry.Outcome == GitHistoryOutcome.Failed))).ToArray();
+    }
+
+    private static int Height(int count, int peak, int amplitude) => count == 0 ? 0 : Math.Max(4, (int)Math.Round(count * (double)amplitude / peak));
+    private readonly record struct HourBucket(DateTimeOffset Start, int Total, int Succeeded, int Failed);
+}

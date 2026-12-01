@@ -46,6 +46,12 @@ internal sealed class ControlledGitRepositoryService : IGitRepositoryService
         return Read();
     }
 
+    public Task<IReadOnlyList<GitRepositoryReference>> GetRepositoryReferencesAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<GitRepositoryReference>>([]);
+
+    public Task<GitSyncHistorySnapshot> GetSyncHistoryAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new GitSyncHistorySnapshot(DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, null, []));
+
     public Task<IReadOnlyList<GitCredentialInfo>> GetCredentialsAsync(CancellationToken cancellationToken = default)
     {
         CredentialReads++;

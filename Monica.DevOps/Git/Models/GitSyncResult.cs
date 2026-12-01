@@ -36,6 +36,11 @@ public sealed class GitSyncResult
     public string? CurrentCommit { get; init; }
 
     /// <summary>
+    /// Gets the observed stage of a failed synchronization, or null if unavailable.
+    /// </summary>
+    public string? FailedStage { get; init; }
+
+    /// <summary>
     /// Gets the result message.
     /// </summary>
     public required string Message { get; init; }

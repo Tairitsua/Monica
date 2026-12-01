@@ -1,0 +1,12 @@
+<div class="git-stage-progress">
+    <span>@Text.Stage(Repository.ProgressStage) @(Repository.ProgressPercent is { } percent ? $" · {percent:0}%" : null)</span>
+    <MudProgressLinear Color="Color.Info" Rounded="true" Size="Size.Small" Value="@(Repository.ProgressPercent ?? 0)"
+                       Indeterminate="@(!Repository.ProgressPercent.HasValue)" aria-label="@Text.T("GitWorkbench:StageProgressHint")" />
+</div>
+
+@code {
+    /// <summary>The repository's active reported stage.</summary>
+    [Parameter, EditorRequired] public GitRepositoryStatus Repository { get; set; } = default!;
+    /// <summary>The workbench's localized display vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+}

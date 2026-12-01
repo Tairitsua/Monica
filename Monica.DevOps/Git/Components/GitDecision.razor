@@ -1,0 +1,33 @@
+<div class="git-decision">
+    <div class="git-decision-value">
+        <h2 id="@HeadingId" class="git-decision-label">@Label</h2>
+        <MoDisplayValue Value="@Value" Unit="@Unit" Compact="true" />
+        <div class="git-reasons">
+            @foreach (var reason in Reasons)
+            {
+                <span class="@(reason.Count == 0 ? "git-zero" : null)">
+                    <i class="mo-vl-swatch mo-vl-swatch--instrument @(reason.Count == 0 ? "mo-vl-swatch--empty" : null) @reason.Role.ToCssClass()" aria-hidden="true"></i>
+                    @Text.T(reason.TextKey) <b>@reason.Count</b>
+                </span>
+            }
+        </div>
+    </div>
+    <p class="git-finding">@ChildContent</p>
+</div>
+
+@code {
+    /// <summary>The heading identity for the signature surface.</summary>
+    [Parameter, EditorRequired] public string HeadingId { get; set; } = "";
+    /// <summary>The population name of the displayed value.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>The primary display value.</summary>
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    /// <summary>The accompanying visible unit or context.</summary>
+    [Parameter] public string? Unit { get; set; }
+    /// <summary>The related measured reasons.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<GitCriterion> Reasons { get; set; } = [];
+    /// <summary>The workbench's localized vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>The evidence finding for this decision.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

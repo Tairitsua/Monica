@@ -1,0 +1,20 @@
+<span class="mo-vl-status @(Pill ? "mo-vl-status--pill" : null) @Role.ToCssClass() @Class" title="@Tooltip">
+    <span class="mo-vl-status-dot" aria-hidden="true"></span>@Label
+</span>
+
+@code {
+    /// <summary>The semantic status text.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>The status's semantic color.</summary>
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
+
+    /// <summary>Whether the status uses a filled capsule.</summary>
+    [Parameter] public bool Pill { get; set; } = true;
+
+    /// <summary>Optional supporting evidence.</summary>
+    [Parameter] public string? Tooltip { get; set; }
+
+    /// <summary>Optional placement class.</summary>
+    [Parameter] public string? Class { get; set; }
+}

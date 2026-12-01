@@ -1,0 +1,32 @@
+@if (References.Count != 0)
+{
+    <div class="git-reference-chips">
+        @foreach (var reference in References)
+        {
+            var role = Missing || reference.HasError ? MoVisualRole.Error
+                : reference.LocalChanges ? MoVisualRole.Warning : GitWorkspaceModel.Role(reference.State);
+            var id = Text.Safe(reference.RepositoryId);
+            <a href="@Route.InspectRepository(id)" class="mo-vl-capsule mo-vl-mono @role.ToCssClass()"
+               title="@($"{id} · {Text.Status(reference.State)}")">
+                <span class="git-reference-dot" aria-hidden="true"></span>@id
+            </a>
+        }
+    </div>
+}
+else
+{
+    <span class="git-muted">@Text.T(Available ? "GitWorkbench:NoReferencingRepos" : "GitWorkbench:ReferencesUnavailable")</span>
+}
+
+@code {
+    /// <summary>Cached repository status and credential links.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<GitRepositoryReference> References { get; set; } = [];
+    /// <summary>The route that owns the repository evidence sheet.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+    /// <summary>The localized link vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>Uses error accents for a verified unregistered credential reference.</summary>
+    [Parameter] public bool Missing { get; set; }
+    /// <summary>Whether the absence of references was actually observed.</summary>
+    [Parameter] public bool Available { get; set; } = true;
+}

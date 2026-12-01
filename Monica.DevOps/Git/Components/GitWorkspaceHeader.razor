@@ -1,31 +1,110 @@
-@namespace Monica.DevOps.Git.Components
-@using Monica.DevOps.Git.Pages
-@using Monica.DevOps.Localization
-@using Monica.UI.Shared.Components.Navigation
-@inject IStringLocalizer<GitResource> L
+@inject MoTimeFormatter Clock
 
-<header class="git-workspace-header">
-    <div class="git-workspace-eyebrow">@L["Workspace:Navigation:Label"]</div>
-    <div class="git-workspace-heading">
-        <div class="git-workspace-identity">
-            <h1>@Title</h1>
-            @if (!string.IsNullOrWhiteSpace(Description)) { <p>@Description</p> }
+<MoPageMasthead Title="@Heading" Crumb="@Text.T("GitWorkbench:Eyebrow")" Icon="@Icon(Kind)" HeadingId="git-workspace-heading">
+    <Meta>
+        <GitStatus Label="@Text.T(Workspace.ManualSyncEnabled ? "GitWorkbench:PolicyManualEnabled" : "GitWorkbench:PolicyManualDisabled")"
+                   Role="@(Workspace.ManualSyncEnabled && !RefreshDegraded ? MoVisualRole.Success : MoVisualRole.Warning)" />
+        <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@Text.T("GitWorkbench:HostLabel") · @Text.Safe(Environment.MachineName)</span>
+        <span class="mo-vl-capsule mo-vl-capsule--outline" title="@Clock.TimeZone.Id">@Text.T("GitWorkbench:TzLabel") · @Clock.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
+    </Meta>
+    <Actions>
+        <div class="git-observation">
+            <span>@Text.T(Kind == GitWorkspacePageKind.Credentials ? "GitWorkbench:MetaObserved" : "GitWorkbench:Observed")</span>
+            @if (ObservedAt is { } instant)
+            {
+                <time class="mo-vl-mono" datetime="@instant.ToString("O")" title="@Clock.Format(instant)">@Clock.FormatTime(instant)</time>
+            }
+            else
+            {
+                <b>—</b>
+            }
         </div>
-        @if (Actions is not null) { <div class="git-workspace-actions">@Actions</div> }
-    </div>
-</header>
-<MoWorkbenchNavigation Label="@L["Workspace:Navigation:Label"]">
-    <a href="@UIGitRepositoriesPage.PAGE_URL" aria-current="@(!IsCredentialsPage ? "page" : null)">@L["Workspace:Navigation:Repositories"]</a>
-    <a href="@UIGitCredentialsPage.PAGE_URL" aria-current="@(IsCredentialsPage ? "page" : null)">@L["Workspace:Navigation:Credentials"]</a>
+        <MudButton Variant="@(CanSyncAll ? Variant.Outlined : Variant.Filled)" Color="@(CanSyncAll ? Color.Default : Color.Primary)"
+                   Disabled="@Workspace.IsBusy" OnClick="Refresh" DropShadow="false" Class="git-header-action">
+            <MoIcon Icon="@MoIcons.Refresh" Size="16px" Class="@(Workspace.IsLoading ? "git-spinning" : null)" />
+            @Text.T(Kind == GitWorkspacePageKind.Credentials ? "GitWorkbench:RefreshMeta" : "GitWorkbench:Refresh")
+        </MudButton>
+        @if (Kind == GitWorkspacePageKind.Repositories)
+        {
+            <MudButton Variant="@(CanSyncAll ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                       Disabled="@(!CanSyncAll || Workspace.IsBusy)" OnClick="SyncAll" DropShadow="false" Class="git-header-action">
+                <MoIcon Icon="@MoIcons.Refresh" Size="16px" /> @Text.T("GitWorkbench:SyncAll")
+            </MudButton>
+        }
+    </Actions>
+</MoPageMasthead>
+
+<MoWorkbenchNavigation Label="@Text.T("GitWorkbench:NavLabel")" Compact="true" Class="git-rail">
+    @foreach (var page in Enum.GetValues<GitWorkspacePageKind>())
+    {
+        var (badge, alert) = Badge(page);
+        <a href="@GitWorkspaceRoute.PathFor(page)" aria-current="@(Kind == page ? "page" : null)">
+            <MoIcon Icon="@Icon(page)" />
+            <span>@Text.T($"GitWorkbench:Nav{page}")</span>
+            <span class="git-nav-count mo-vl-mono @(alert ? "git-nav-count-alert" : null)">@badge</span>
+        </a>
+    }
 </MoWorkbenchNavigation>
 
 @code {
-    /// <summary>Gets or sets the owning route's localized primary heading.</summary>
-    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
-    /// <summary>Gets or sets the localized task sentence below the heading.</summary>
-    [Parameter] public string? Description { get; set; }
-    /// <summary>Gets or sets native route actions; the route owns their admission and lifecycle.</summary>
-    [Parameter] public RenderFragment? Actions { get; set; }
-    /// <summary>Gets or sets exact peer selection for the credentials route, including its query references.</summary>
-    [Parameter] public bool IsCredentialsPage { get; set; }
+    /// <summary>The view whose masthead and navigation link are current.</summary>
+    [Parameter] public GitWorkspacePageKind Kind { get; set; }
+    /// <summary>The localized page heading.</summary>
+    [Parameter, EditorRequired] public string Heading { get; set; } = "";
+    /// <summary>The current shared Git session.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceController Workspace { get; set; } = default!;
+    /// <summary>Derived scope counts.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceModel Model { get; set; } = default!;
+    /// <summary>The localized vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>Requests the current view's observation.</summary>
+    [Parameter] public EventCallback Refresh { get; set; }
+    /// <summary>Requests confirmation of the complete inventory.</summary>
+    [Parameter] public EventCallback SyncAll { get; set; }
+
+    private bool CanSyncAll => Workspace.ManualSyncEnabled && Model.Repositories.Count > 0;
+    private DateTimeOffset? ObservedAt => Kind switch
+    {
+        GitWorkspacePageKind.Credentials => Workspace.MetadataObservedAt,
+        GitWorkspacePageKind.History => Workspace.History?.ObservedAtUtc,
+        _ => Workspace.RepositoriesObservedAt
+    };
+    private bool RefreshDegraded => Kind switch
+    {
+        GitWorkspacePageKind.Credentials => Workspace.MetadataFailure is not null || Workspace.ReferencesFailure is not null,
+        GitWorkspacePageKind.History => Workspace.HistoryFailure is not null,
+        _ => Workspace.RepositoryFailure is not null
+    };
+
+    private (string, bool) Badge(GitWorkspacePageKind page) => page switch
+    {
+        GitWorkspacePageKind.Repositories when Workspace.RepositoriesObservedAt.HasValue =>
+            (Model.Attention == 0 ? Model.Repositories.Count.ToString() : $"{Model.Attention}/{Model.Repositories.Count}", Model.Failed > 0),
+        GitWorkspacePageKind.Repositories when Model.HasAcceptedReferences =>
+            ReferenceBadge(),
+        GitWorkspacePageKind.History when Workspace.History is not null =>
+            (Model.Events.Count.ToString(), Model.Events.Any(entry => entry.Outcome == GitHistoryOutcome.Failed)),
+        GitWorkspacePageKind.Credentials when Workspace.MetadataObservedAt.HasValue && Model.MissingCredentials.Count > 0 =>
+            ($"{Model.Credentials.Count} + {Model.MissingCredentials.Count}!", true),
+        GitWorkspacePageKind.Credentials when Workspace.MetadataObservedAt.HasValue =>
+            ($"{Model.Credentials.Count} · {Workspace.Resolvers.Count}", false),
+        _ => ("—", false)
+    };
+
+    private (string, bool) ReferenceBadge()
+    {
+        var missing = Model.MissingCredentials.Select(item => item.Id).ToHashSet(GitWorkspaceModel.Ids);
+        var attention = Model.References.Count(item => item.HasError || item.LocalChanges
+            || item.State == GitRepositorySyncState.NotReady
+            || item.CredentialId is { } id && missing.Contains(id));
+        var total = Model.References.Count;
+        return (attention == 0 ? total.ToString() : $"{attention}/{total}", Model.References.Any(item => item.HasError));
+    }
+
+    private static string Icon(GitWorkspacePageKind page) => page switch
+    {
+        GitWorkspacePageKind.Credentials => MoIcons.Key,
+        GitWorkspacePageKind.History => MoIcons.History,
+        _ => MoIcons.FileCode
+    };
 }

@@ -1,0 +1,361 @@
+@inject MoTimeFormatter Clock
+
+@if (Model.Repositories.Count == 0)
+{
+    <section class="mo-vl-surface git-panel">
+        <MoContentState Class="git-empty-state">
+            <MoIcon Icon="@MoIcons.Inbox" Size="24px" />
+            <h2>@Text.T("GitWorkbench:EmptyTitle")</h2>
+            <p>@Text.T("GitWorkbench:EmptyBody")</p>
+            <MudButton Href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials)" Variant="Variant.Outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</MudButton>
+        </MoContentState>
+    </section>
+}
+else
+{
+    var windowKey = WindowKey;
+    var accepted = Workspace.History;
+    var counts = RecentSyncs();
+    <section class="mo-vl-surface git-panel git-signature" aria-labelledby="git-attention">
+        <GitDecision HeadingId="git-attention" Label="@Text.T("GitWorkbench:AttentionLabel")" Value="@Model.Attention.ToString()"
+                     Unit="@Text.T("GitWorkbench:OfConfigured", Model.Repositories.Count)" Reasons="Model.RepositoryReasons" Text="Text">
+            @if (Model.Attention == 0 && Model.Syncing == 0)
+            {
+                <MoRichFinding Template="@Text.T("GitWorkbench:ReposCalm")" Values="@([ValueMark(Model.Repositories.Count, MoVisualRole.Success)])" />
+            }
+            else
+            {
+                var causes = Model.RepositoryReasons.Take(4).Where(reason => reason.Count > 0).ToArray();
+                @for (var index = 0; index < causes.Length; index++)
+                {
+                    var cause = causes[index];
+                    @if (index > 0) { @Text.T("GitWorkbench:ListSeparator") }
+                    <MoRichFinding Template="@Text.T($"GitWorkbench:Finding:{cause.TextKey.Split(':')[^1]}")" Values="@([ValueMark(cause.Count, cause.Role)])" />
+                }
+                @if (causes.Length > 0) { @Text.T("GitWorkbench:SentenceEnd") }
+                @if (Model.Repositories.FirstOrDefault(row => row.Status.State == GitRepositorySyncState.Failed) is { } failed)
+                {
+                    <MoRichFinding Template="@Text.T(failed.FailureStreak > 1 ? "GitWorkbench:RepoStreak" : "GitWorkbench:RepoFailed")"
+                                   Values="@([RepositoryMark(failed, MoVisualRole.Error), ValueMark(failed.FailureStreak, MoVisualRole.Error)])" />
+                }
+                @if (Model.Repositories.FirstOrDefault(row => row.CloneFailed) is { } clone)
+                {
+                    <MoRichFinding Template="@Text.T(clone.CredentialMissing ? "GitWorkbench:RepoMissingCredential" : "GitWorkbench:RepoCloneFailed")"
+                                   Values="@([RepositoryMark(clone, MoVisualRole.Error), CredentialMark(clone.Status.CredentialId)])" />
+                }
+                else if (Model.Repositories.FirstOrDefault(row => row.CredentialMissing) is { } missing)
+                {
+                    <MoRichFinding Template="@Text.T("GitWorkbench:RepoMissingCredential")"
+                                   Values="@([RepositoryMark(missing, MoVisualRole.Error), CredentialMark(missing.Status.CredentialId)])" />
+                }
+                @if (Model.Repositories.Where(row => row.LocalChanges).OrderBy(row => row.HasError).FirstOrDefault() is { } dirty)
+                {
+                    <MoRichFinding Template="@Text.T("GitWorkbench:RepoDirty")" Values="@([RepositoryMark(dirty, MoVisualRole.Warning)])" />
+                }
+            }
+        </GitDecision>
+        <div class="git-scope">
+            <span class="git-scope-note">
+                <MoIcon Icon="@MoIcons.Clock" Size="15px" />
+                <span>
+                    @(accepted is null ? Text.T("GitWorkbench:HistoryUnavailable")
+                        : accepted.EvictedThroughUtc is { } boundary ? Text.T("GitWorkbench:TlTrimmed", Clock.Format(accepted.HostStartedAtUtc), Clock.Format(boundary))
+                        : Text.T("GitWorkbench:TlSub", Clock.Format(accepted.HostStartedAtUtc)))
+                </span>
+            </span>
+            <div class="git-window" role="group" aria-label="@Text.T("GitWorkbench:TlWindowLabel")">
+                @foreach (var key in Windows)
+                {
+                    <button type="button" aria-pressed="@(windowKey == key ? "true" : "false")" @onclick='() => Route.Filter(("window", key == "16h" ? null : key))'>
+                        @Text.T($"GitWorkbench:TlWindows:Hours{key[..^1]}")
+                    </button>
+                }
+            </div>
+        </div>
+        <dl class="git-facts" aria-label="@Text.T("GitWorkbench:FactsLabel")">
+            @Fact("GitWorkbench:FactRuntimeSyncs", accepted is null ? MoVisualRole.Neutral : counts.Failed > 0 ? MoVisualRole.Error :
+                counts.Updated + counts.UpToDate > 0 ? MoVisualRole.Success : MoVisualRole.Neutral,
+                accepted is null ? "—" : $"{counts.Updated + counts.UpToDate} / {counts.Updated + counts.UpToDate + counts.Failed}",
+                accepted is null ? Text.T("GitWorkbench:HistoryUnavailable") : Text.T("GitWorkbench:FactRuntimeSyncsSub", counts.Updated, counts.UpToDate, counts.Failed))
+            @Fact("GitWorkbench:FactDisk", MoVisualRole.Info, GitWorkspaceText.Bytes(Model.Repositories.Sum(row => row.Status.WorkingDirectorySizeBytes)),
+                Text.T("GitWorkbench:FactDiskSub", Model.Repositories.Count(row => row.Status.IsAvailable), Model.Repositories.Count))
+            @Fact("GitWorkbench:FactPolicy", Workspace.ManualSyncEnabled ? MoVisualRole.Success : MoVisualRole.Warning,
+                Text.T(Workspace.ManualSyncEnabled ? "GitWorkbench:FactPolicyEnabled" : "GitWorkbench:FactPolicyDisabled"),
+                Text.T("GitWorkbench:FactPolicySub", Workspace.EnabledSyncTriggers.Count == 0
+                    ? Text.T("GitWorkbench:None") : string.Join(" · ", Workspace.EnabledSyncTriggers.Select(trigger => Text.Trigger(trigger)))))
+            @Fact("GitWorkbench:FactDirty", Model.Dirty > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral,
+                Model.Dirty.ToString(), Text.T("GitWorkbench:FactDirtySub"), Text.T("GitWorkbench:FactDirtyUnit"))
+        </dl>
+        @if (accepted is not null)
+        {
+            <GitSyncActivityTimeline Model="Model" History="accepted" WindowKey="@windowKey" Text="Text" Route="Route" />
+        }
+    </section>
+
+    var stateMatches = SelectedStates();
+    var bySearchCredential = Model.Repositories.Where(MatchesSearchAndCredential).ToArray();
+    var byDirty = bySearchCredential.Where(row => Route.Value("dirty") != "1" || row.LocalChanges).ToArray();
+    var byState = bySearchCredential.Where(row => stateMatches.Count == 0 || stateMatches.Contains(row.Status.State)).ToArray();
+    var matches = Sort(byDirty.Where(row => stateMatches.Count == 0 || stateMatches.Contains(row.Status.State))).ToArray();
+    var credential = Route.Value("credential");
+    var dirtyOnly = Route.Value("dirty") == "1";
+
+    <section class="mo-vl-surface git-panel git-inventory" aria-labelledby="git-inventory-title">
+        <header class="git-panel-head">
+            <div>
+                <h2 id="git-inventory-title">@Text.T("GitWorkbench:InvTitle")</h2>
+                <p>@Text.T(matches.Length == Model.Repositories.Count ? "GitWorkbench:RepoTotal" : "GitWorkbench:ShowingCount", matches.Length, Model.Repositories.Count)</p>
+            </div>
+            <div class="git-head-actions">
+                @if (credential is not null)
+                {
+                    <button type="button" class="mo-vl-capsule mo-vl-role--primary" @onclick='() => Route.Filter(("credential", null))'>
+                        <MoIcon Icon="@MoIcons.Key" Size="14px" /> @(credential == "__anonymous__" ? Text.T("GitWorkbench:AnonymousInline") : Text.Safe(credential)) ×
+                    </button>
+                }
+                @if (HasFilters)
+                {
+                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                }
+            </div>
+        </header>
+        @if (Workspace.Outcome is { Scope.Kind: GitCommandKind.SyncAll } outcome)
+        {
+            var failureCount = outcome.SyncResults.Count(item => !item.Success) + (outcome.FacadeError is null ? 0 : 1);
+            <div class="git-outcome">
+                <MoSemanticCallout Severity="@(failureCount > 0 ? MoVisualRole.Warning : MoVisualRole.Success)"
+                                   Title="@Text.T("GitWorkbench:OperationCounts", outcome.SyncResults.Count(item => item.Success), failureCount)">
+                    @if (outcome.FacadeError is { } error)
+                    {
+                        @Text.Safe(error)
+                    }
+                    @foreach (var failure in outcome.SyncResults.Where(item => !item.Success))
+                    {
+                        <div><b>@Text.Safe(failure.RepositoryId)</b> · @Text.Safe(failure.Message)</div>
+                    }
+                </MoSemanticCallout>
+            </div>
+        }
+        <div class="git-controls">
+            <GitWorkspaceSearch Value="@Route.Value("q")" Label="@Text.T("GitWorkbench:InvSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")"
+                                Changed='value => Route.Filter(("q", value))' />
+            <div class="git-filters" role="group" aria-label="@Text.T("GitWorkbench:InvCols:State")">
+                @foreach (var state in States)
+                {
+                    <MoFilterChip Label="@Text.Status(state)" Count="@byDirty.Count(row => row.Status.State == state)" Role="@GitWorkspaceModel.Role(state)"
+                                  Selected="@stateMatches.Contains(state)" SelectedChanged="() => ToggleState(state)"
+                                  ShowDot="true" Pill="true" Class="mo-vl-chip--instrument" />
+                }
+                <MoFilterChip Label="@Text.T("GitWorkbench:InvChangesOnly")" Role="MoVisualRole.Warning" Count="@byState.Count(row => row.LocalChanges)"
+                              Selected="dirtyOnly" SelectedChanged='() => Route.Filter(("dirty", dirtyOnly ? null : "1"))'
+                              ShowDot="true" Pill="true" Class="mo-vl-chip--instrument" />
+            </div>
+            <div class="git-selection">
+                <label for="git-sort-records">@Text.T("GitWorkbench:InvSortLabel")</label>
+                <MudSelect T="string" InputId="git-sort-records" Value="@(Route.Value("sort") ?? "attention")"
+                           ValueChanged="SetSort" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                    @foreach (var key in SortKeys)
+                    {
+                        <MudSelectItem T="string" Value="@key">@Text.T($"GitWorkbench:InvSorts:{GitWorkspaceText.KeyPart(key)}")</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+        @if (matches.Length == 0)
+        {
+            <MoContentState Compact="true" role="status">
+                <MoIcon Icon="@MoIcons.Search" Size="20px" />
+                <p>@Text.T("GitWorkbench:InvNoMatches")</p>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+            </MoContentState>
+        }
+        else
+        {
+            <div class="git-table-wrap">
+                <table class="git-table git-repositories-table" aria-labelledby="git-inventory-title">
+                    <thead><tr>
+                        @foreach (var key in RepositoryColumns) { <th scope="col">@Text.T($"GitWorkbench:InvCols:{GitWorkspaceText.KeyPart(key)}")</th> }
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var row in matches)
+                        {
+                            var repository = row.Status;
+                            var id = Text.Safe(repository.Id);
+                            var branch = repository.ResolvedBranch ?? repository.ConfiguredBranch;
+                            var selected = GitWorkspaceModel.Ids.Equals(Route.Repository, repository.Id);
+                            <tr @key="repository.Id" class="@(selected ? "git-selected-row" : null)">
+                                <td data-label="@Text.T("GitWorkbench:InvCols:Repo")">
+                                    <div class="git-cell-stack">
+                                        <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                                        <small>@Text.Display(repository.Provider) <span aria-hidden="true">·</span>
+                                            <span class="mo-vl-mono" title="@Text.Safe(repository.RemoteUrl)">@RemoteHost(repository.RemoteUrl)</span></small>
+                                    </div>
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:InvCols:BranchCommit")">
+                                    <div class="git-cell-stack">
+                                        <span class="@(branch is null ? "git-muted" : "mo-vl-mono")">@(branch is null ? Text.T("GitWorkbench:AutoBranch") : Text.Safe(branch))</span>
+                                        <small class="mo-vl-mono" title="@Text.Safe(repository.CurrentCommit)">@GitWorkspaceText.ShortCommit(Text.Safe(repository.CurrentCommit))</small>
+                                    </div>
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:InvCols:State")">
+                                    <div class="git-cell-stack">
+                                        <div class="git-tags">
+                                            <GitStatus Label="@Text.Status(repository.State)" Role="row.Role" />
+                                            @if (row.LocalChanges) { <GitStatus Label="@Text.T("GitWorkbench:DirtyChip")" Role="MoVisualRole.Warning" /> }
+                                        </div>
+                                        @if (repository.State == GitRepositorySyncState.Syncing)
+                                        {
+                                            <GitStageProgress Repository="repository" Text="Text" />
+                                        }
+                                        else if (row.HasError)
+                                        {
+                                            <p class="git-inline-error mo-vl-mono" title="@Text.Safe(repository.LastError)">@Text.Display(repository.LastError)</p>
+                                        }
+                                        else if (row.Latest is { } latest)
+                                        {
+                                            <small>@Text.Trigger(latest.Trigger) · @Text.Outcome(latest.Outcome)</small>
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:InvCols:LastSync")">
+                                    <div class="git-cell-stack">
+                                        @if (repository.LastSyncAtUtc is { } synced)
+                                        {
+                                            <time class="mo-vl-mono" datetime="@synced.ToString("O")">@Clock.Format(synced)</time>
+                                        }
+                                        else
+                                        {
+                                            <small title="@Text.T("GitWorkbench:NeverSyncedFull")">@Text.T("GitWorkbench:NeverSyncedShort")</small>
+                                        }
+                                        @if (repository.IsAvailable)
+                                        {
+                                            <small class="mo-vl-mono">@GitWorkspaceText.Bytes(repository.WorkingDirectorySizeBytes, true)</small>
+                                        }
+                                        else
+                                        {
+                                            <small class="git-hatched-tag" title="@Text.T("GitWorkbench:DirtyUnavailable")"><i></i>@Text.T("GitWorkbench:UnavailDisk")</small>
+                                        }
+                                    </div>
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:InvCols:Credential")">
+                                    @if (repository.CredentialId is { Length: > 0 } credentialId)
+                                    {
+                                        var role = row.CredentialMissing ? MoVisualRole.Error : !Model.CanCheckReferences || row.Credential?.HasSecret == false
+                                            ? MoVisualRole.Warning : MoVisualRole.Neutral;
+                                        <div class="git-cell-stack">
+                                            <a class="mo-vl-capsule mo-vl-mono @role.ToCssClass() @(role == MoVisualRole.Neutral ? "mo-vl-capsule--outline" : null)"
+                                               href="@Route.InspectCredential(Text.Safe(credentialId), id)">
+                                                <MoIcon Icon="@MoIcons.Key" Size="14px" />@Text.Safe(credentialId)
+                                            </a>
+                                            @if (row.CredentialMissing) { <small class="git-inline-error">@Text.T("GitWorkbench:MissingCredInline")</small> }
+                                        </div>
+                                    }
+                                    else { <span class="git-muted">@Text.T("GitWorkbench:AnonymousInline")</span> }
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:InvCols:Actions")">
+                                    <div class="git-row-actions">
+                                        <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
+                                                @onclick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">@Text.T("GitWorkbench:SyncAction")</button>
+                                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Workspace.IsBusy"
+                                                @onclick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteAction")</button>
+                                        <a class="git-icon-link" href="@Route.InspectRepository(id)" aria-label="@Text.T("GitWorkbench:InspectRecord", id)" title="@Text.T("GitWorkbench:InspectAction")">
+                                            <MoIcon Icon="@MoIcons.ChevronRight" Size="17px" />
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The accepted observations and command admission state.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceController Workspace { get; set; } = default!;
+    /// <summary>Derived working-copy rows and scope counts.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceModel Model { get; set; } = default!;
+    /// <summary>The localized and redacted display vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>Controls the application's shareable view state.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+    /// <summary>Requests a frozen single-target confirmation.</summary>
+    [Parameter] public EventCallback<(GitCommandKind Kind, GitRepositoryStatus Repository)> Command { get; set; }
+
+    private static readonly string[] Windows = ["6h", "16h", "24h"];
+    private static readonly string[] SortKeys = ["attention", "id", "lastSync", "size"];
+    private static readonly string[] RepositoryColumns = ["repo", "branchCommit", "state", "lastSync", "credential", "actions"];
+    private static readonly GitRepositorySyncState[] States = [GitRepositorySyncState.Ready, GitRepositorySyncState.NotReady,
+        GitRepositorySyncState.Syncing, GitRepositorySyncState.Failed];
+    private string WindowKey => Route.Value("window") is "6h" or "24h" ? Route.Value("window")! : "16h";
+    private bool HasFilters => Route.Value("q") is not null || Route.Value("states") is not null
+        || Route.Value("dirty") == "1" || Route.Value("credential") is not null;
+
+    private (int Updated, int UpToDate, int Failed) RecentSyncs()
+    {
+        var syncs = Model.Events.Where(item => item.Operation == GitHistoryOperation.Sync).ToArray();
+        return (syncs.Count(item => item.Outcome == GitHistoryOutcome.Updated), syncs.Count(item => item.Outcome == GitHistoryOutcome.UpToDate),
+            syncs.Count(item => item.Outcome == GitHistoryOutcome.Failed));
+    }
+
+    private RenderFragment Fact(string key, MoVisualRole role, string value, string detail, string? unit = null) =>
+        @<div class="git-fact">
+            <dt><i class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass()" aria-hidden="true"></i>@Text.T(key)</dt>
+            <dd>@value @if (unit is not null) { <small>@unit</small> }</dd>
+            <span class="git-fact-detail">@detail</span>
+        </div>;
+
+    private RenderFragment ValueMark(int count, MoVisualRole role) => @<MoValueMark Role="role">@count</MoValueMark>;
+    private RenderFragment RepositoryMark(GitRepositoryRow row, MoVisualRole role)
+    {
+        var id = Text.Safe(row.Status.Id);
+        return @<MoValueMark Href="@Route.InspectRepository(id)" Role="role" Class="mo-vl-mono">@id</MoValueMark>;
+    }
+
+    private RenderFragment CredentialMark(string? id) =>
+        @<MoValueMark Href="@(id is null ? null : Route.InspectCredential(Text.Safe(id)))" Role="MoVisualRole.Error" Class="mo-vl-mono">@Text.Safe(id)</MoValueMark>;
+
+    private HashSet<GitRepositorySyncState> SelectedStates()
+    {
+        var filter = Route.Value("states")?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        return States.Where(state => filter.Contains(state.ToString(), StringComparer.Ordinal)).ToHashSet();
+    }
+
+    private void ToggleState(GitRepositorySyncState state)
+    {
+        var active = SelectedStates();
+        if (!active.Remove(state)) active.Add(state);
+        Route.Filter(("states", string.Join(',', States.Where(active.Contains))));
+    }
+
+    private void SetSort(string value) => Route.Filter(("sort", value == "attention" ? null : value));
+    private void ClearFilters() => Route.Filter(("q", null), ("states", null), ("dirty", null), ("credential", null));
+    private IEnumerable<GitRepositoryRow> Sort(IEnumerable<GitRepositoryRow> rows) => (Route.Value("sort") switch
+    {
+        "lastSync" => rows.OrderByDescending(row => row.Status.LastSyncAtUtc),
+        "size" => rows.OrderByDescending(row => row.Status.WorkingDirectorySizeBytes),
+        "id" => rows.OrderBy(row => row.Status.Id, GitWorkspaceModel.Ids),
+        _ => rows.OrderByDescending(row => row.AttentionRank)
+    }).ThenBy(row => row.Status.Id, GitWorkspaceModel.Ids);
+
+    private bool MatchesSearchAndCredential(GitRepositoryRow row)
+    {
+        var repository = row.Status;
+        var filter = Route.Value("credential");
+        if (filter == "__anonymous__" ? !string.IsNullOrEmpty(repository.CredentialId)
+            : filter is not null && !GitWorkspaceModel.Ids.Equals(filter, repository.CredentialId))
+            return false;
+
+        var query = Route.Value("q")?.Trim();
+        return string.IsNullOrEmpty(query) || new[] { repository.Id, repository.Provider, repository.ConfiguredBranch,
+            repository.ResolvedBranch, repository.RemoteUrl, repository.LocalPath, repository.ResolvedLocalPath,
+            repository.CredentialId, repository.CurrentCommit, repository.LastError }
+            .Any(item => Text.Safe(item).Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string RemoteHost(string remote) => Uri.TryCreate(remote, UriKind.Absolute, out var uri)
+        ? uri.IsFile ? Text.T("GitWorkbench:LocalRemote") : Text.Display(uri.Host)
+        : Text.Display(remote.Contains('@') && remote.Contains(':') ? remote[(remote.IndexOf('@') + 1)..].Split(':')[0] : remote);
+}

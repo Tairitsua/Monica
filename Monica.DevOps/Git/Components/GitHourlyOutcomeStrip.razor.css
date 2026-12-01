@@ -1,0 +1,32 @@
+.git-hourly { display: block; min-width: 0; padding: 20px 28px 18px; }
+.git-hour-grid { display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 6px 14px; margin-top: 12px; }
+.git-hour-labels { display: flex; flex-direction: column; gap: 8px; }
+.git-hour-labels > div { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 26px; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.git-hour-labels > div:first-child { min-height: 34px; }
+.git-hour-labels span { display: flex; align-items: center; gap: 6px; }
+.git-hour-labels b { margin-inline-start: auto; color: var(--mud-palette-text-primary); font-family: var(--mo-font-family-mono); font-weight: 500; }
+.git-hour-labels small { color: var(--mud-palette-text-secondary); font-family: var(--mo-font-family-mono); font-size: 11px; }
+.git-hour-plot {
+    display: flex;
+    position: relative;
+    height: 68px;
+    margin-bottom: 18px;
+    background: linear-gradient(var(--mud-palette-divider), var(--mud-palette-divider)) left 33px / 100% 1px no-repeat,
+                linear-gradient(var(--mud-palette-divider), var(--mud-palette-divider)) left bottom / 100% 1px no-repeat;
+}
+.git-hour-slot { position: relative; flex: 1 1 0; min-width: 0; border-radius: 3px; }
+.git-hour-slot:is(:hover, :focus-visible) { background: var(--mud-palette-action-default-hover); }
+.git-hour-slot:focus-visible { outline-offset: -2px; }
+.git-hour-slot[aria-pressed="true"] { background: color-mix(in srgb, var(--mud-palette-primary) 13%, transparent); }
+.git-hour-slot > i { position: absolute; display: block; left: 50%; width: min(22px, 76%); transform: translateX(-50%); border-radius: 2px; }
+.git-hour-ok { bottom: 35px; background: var(--mud-palette-success); }
+.git-hour-failed { bottom: 1px; background: var(--mud-palette-error); }
+.git-hour-gap { border-inline-start: 1px dashed var(--mud-palette-lines-inputs); border-radius: 0; }
+.git-hour-tick { position: absolute; top: calc(100% + 3px); left: calc(50% + var(--git-hour-tick-offset, 0px)); color: var(--mud-palette-text-secondary); font-size: 11px; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
+
+@container page (max-width: 620px) {
+    .git-hourly { padding: 16px; }
+    .git-hour-grid { grid-template-columns: minmax(0, 1fr); }
+    .git-hour-labels { flex-direction: row; flex-wrap: wrap; gap: 10px 22px; padding-bottom: 3px; }
+    .git-hour-labels > div, .git-hour-labels > div:first-child { min-height: 0; }
+}

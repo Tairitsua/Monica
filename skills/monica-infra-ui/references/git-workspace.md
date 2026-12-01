@@ -1,9 +1,9 @@
 # Git working-copy workspace
 
-`AddGitUI()` contributes `/git-repositories` and `/git-credentials` to the Infrastructure
-category. The first page inspects and maintains configured working copies; the second reads
-credential registration metadata and resolver precedence. They share native route navigation,
-direct links, and the host's existing shell access policy. The UI module requires Git,
+`AddGitUI()` contributes `/git-repositories`, `/git-repositories/history`, and `/git-credentials`
+to Infrastructure. The views cover working-copy posture, retained sync and deletion activity,
+and credential registrations with resolver precedence. They share a circuit-scoped snapshot,
+a route rail, and right-side evidence sheets. All routes follow the host's existing shell access policy. The UI module requires Git,
 Localization, and Shell UI; it does not add a separate authentication scheme.
 
 ```csharp
@@ -30,18 +30,20 @@ descriptor. `UseSyncTriggers` replaces the enabled set; the example selects Manu
 module's default set includes Startup, Webhook, and Manual. The facade and service enforce the
 configured Manual policy; disabling it does not disable the independent delete-local action.
 
-Repository filters combine selected runtime states with search and the independent local-changes
-filter. They do not change the selected target or narrow Sync all. Refresh reads current disk
-and runtime evidence rather than synchronizing the remote. A failed read retains accepted data
-with a separate failure indication. The selected sheet preserves configured and resolved branch
-and path, full commit, reported directory size, and actual error/message evidence.
+The repository inventory combines `states`, `q`, `dirty=1`, and `credential` filters. `sort`
+orders the visible working copies and `window` selects the timeline range. These controls
+leave the exact selected target and Sync all scope intact. Refresh reads disk and runtime
+evidence. A failed read retains the previous accepted snapshot and its observation time.
+`repo`, `event`, and `inspectCred` select evidence. The repository sheet shows the configured
+and resolved branch and path, full commit, directory size, redacted messages and five recent
+retained operations.
 
 Ready is a runtime state, not proof of a clean worktree, remote connectivity, or successful
 authentication. Local availability describes disk evidence; during an operation it can mean
 directory existence. Local changes are independent of Ready. Last successful sync is distinct
 from snapshot receipt time and remains recorded after local deletion. A missing timestamp means
-no successful sync is recorded in the current host runtime. Progress percentages belong to an
-actual stage; they are not an overall batch percentage or an ETA.
+no successful sync is recorded in the current host runtime. Progress percentages describe the active stage. A `NotReady` working copy with a last error
+contributes to the sync or clone failure count while retaining its actual state in the inventory.
 
 Synchronize fetches or clones, forcibly checks out the target branch, hard-resets to the remote
 tip, and removes untracked files. Its confirmation identifies the target and loss effect. Sync
@@ -52,10 +54,25 @@ Cancel, Escape, dismissal, or retiring a pending confirmation does not admit a m
 after an affirmative action stops UI publication and tracking while joining the actual operation;
 the current facade does not offer page-lifetime cancellation of an admitted backend mutation.
 
-`/git-credentials?credential=<escaped-id>` inspects an exact case-insensitive registration
-reference. The page reconciles its native pagination and reveals the matching identity. Missing
-references, empty registrations, filters, and metadata-read failures remain distinct. This route
-does not read repository disk state or invoke credential resolution.
+The history ledger combines `q`, `repo`, `trigger`, `outcome`, and `hour`. Hour keys encode the
+start of a deployment clock hour as UTC epoch milliseconds. `event` opens an exact operation and
+`inspectRepo` selects a working copy independent of the repository filter. `GitFacade.GetSyncHistoryAsync()`
+returns active operations and up to 200 completed operations across the serving host, with a
+limit of 25 completed operations per repository. Capture starts with each host process and stays
+in memory until restart. The snapshot exposes its observation time and eviction boundary. Each
+record carries the actual trigger, outcome, commit transition, duration and failed stage when
+available. The replacement flag means a completed sync replaced a dirty worktree. Partial
+changes remain possible when a destructive stage fails. Inspect a failed working copy to verify
+its current state. A disabled trigger or canceled confirmation creates no operation record.
+
+`/git-credentials?credential=<escaped-id>` focuses an exact case-insensitive registration or an
+unregistered reference. `q` and `type` filter registrations, and `inspectCred` opens metadata evidence.
+`GitFacade.GetRepositoryReferencesAsync()` reads configured links, cached state and redacted errors
+without opening worktrees or resolving credentials. A repository chip explicitly requests that
+individual working copy. Failure to read metadata or references leaves prior evidence visible
+with a degraded state and suspends missing-reference judgments whose inputs are unavailable.
+Custom `IGitRepositoryService` implementations can expose both reads through the corresponding
+interface methods. Their default implementations report the capability as unsupported.
 
 Credential metadata contains ID, authentication kind, user name, and registered token/password
 presence. Presence is not an authentication result or a claim about externally supplied secrets.
@@ -66,7 +83,8 @@ readable generic arguments, not serialized CLR identities.
 
 UI text redacts configured token/password literals and common URL credential fields before
 presentation. That bounded hygiene is not an arbitrary-secret detector. Keep credentials and
-complete module options out of UI payloads, copied evidence, and screenshots. The page-created
-state and interop belong to its visit; injected facades and repository services remain borrowed.
+complete module options out of UI payloads, copied evidence, and screenshots. Routed components own their interop, targeted evidence reads and pending confirmations. The
+circuit owns the shared Git controller. The default service redacts configured and resolved
+credential values and common URL secret fields before retaining operation errors.
 Component authoring and responsive review follow the
 working-interface language in `$monica-ui-development` (`references/monica-workbench-design-language.md`).

@@ -1,8 +1,0 @@
-.git-workspace-header { min-width: 0; padding-bottom: 20px; }
-.git-workspace-eyebrow { margin-bottom: 10px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--git-muted); }
-.git-workspace-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px; }
-.git-workspace-identity { min-width: 0; flex: 1 1 300px; }
-.git-workspace-identity h1 { margin: 0; color: var(--mud-palette-text-primary); font-family: var(--mud-typography-h1-family); font-size: 30px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
-.git-workspace-identity p { margin: 10px 0 0; color: var(--git-muted); font-size: 13px; line-height: 1.6; }
-.git-workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-@media (max-width: 600px) { .git-workspace-identity { flex-basis: 100%; } .git-workspace-identity h1 { font-size: 28px; } }

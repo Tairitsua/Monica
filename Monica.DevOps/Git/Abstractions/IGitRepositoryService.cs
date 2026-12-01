@@ -46,6 +46,20 @@ public interface IGitRepositoryService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads detached in-memory runtime history without accessing working copies.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The provider does not expose runtime history.</exception>
+    Task<GitSyncHistorySnapshot> GetSyncHistoryAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This Git service does not expose runtime history.");
+
+    /// <summary>
+    /// Reads configured credential references and cached state without opening working copies or resolving credentials.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The provider does not expose a disk-free reference query.</exception>
+    Task<IReadOnlyList<GitRepositoryReference>> GetRepositoryReferencesAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This Git service does not expose cached repository references.");
+
+    /// <summary>
     /// Gets configured credential metadata.
     /// </summary>
     Task<IReadOnlyList<GitCredentialInfo>> GetCredentialsAsync(CancellationToken cancellationToken = default);

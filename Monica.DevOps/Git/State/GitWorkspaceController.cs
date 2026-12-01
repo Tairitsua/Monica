@@ -2,13 +2,14 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.DevOps.Git.Facades;
 using Monica.DevOps.Git.Models;
+using Monica.DevOps.Git.Support;
 using Monica.Modules;
 
 namespace Monica.DevOps.Git.State;
 
-/// <summary>Owns one UI visit's accepted Git evidence and admitted operations. The facade is borrowed.</summary>
-/// <remarks>Call from the component dispatcher. Retire before releasing component resources. Retirement stops
-/// presentation and polling, but joins mutations because the facade has no cancellation contract.</remarks>
+/// <summary>Owns the accepted Git evidence and admitted operations shared in a UI circuit.</summary>
+/// <remarks>Call from the component dispatcher. Routed consumers own their confirmation and subscriptions.
+/// Circuit disposal stops presentation and polling and joins already admitted mutations.</remarks>
 public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitOption> options) : IAsyncDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
@@ -29,7 +30,20 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
     /// <summary>Gets the selected accepted snapshot even when inventory filters hide its row.</summary>
     public GitRepositoryStatus? SelectedRepository => Repositories.FirstOrDefault(x => SameId(x.Id, SelectedId));
     /// <summary>Gets configured manual admission policy; the facade remains authoritative.</summary>
-    public bool ManualSyncEnabled => options.Value.IsSyncTriggerEnabled(GitSyncTrigger.Manual);
+    public bool ManualSyncEnabled => EnabledSyncTriggers.Contains(GitSyncTrigger.Manual);
+    /// <summary>Gets the admitted synchronization triggers from the facade.</summary>
+    public IReadOnlyList<GitSyncTrigger> EnabledSyncTriggers => facade.EnabledSyncTriggers;
+    /// <summary>Gets the last accepted in-memory runtime history.</summary>
+    public GitSyncHistorySnapshot? History { get; private set; }
+    /// <summary>Gets the last accepted disk-free repository references.</summary>
+    public IReadOnlyList<GitRepositoryReference> References { get; private set; } = [];
+    /// <summary>Gets when repository reference metadata was last accepted.</summary>
+    public DateTimeOffset? ReferencesObservedAt { get; private set; }
+    /// <summary>Gets the most recent failed history read, if there is one.</summary>
+    public GitWorkspaceFailure? HistoryFailure { get; private set; }
+    /// <summary>Gets the most recent failed repository-reference read, if there is one.</summary>
+    public GitWorkspaceFailure? ReferencesFailure { get; private set; }
+    internal GitPresentationPrivacy Privacy { get; } = new(options.Value.CredentialRegistrations);
     /// <summary>Gets whether an explicit evidence refresh is admitted.</summary>
     public bool IsLoading { get; private set; }
     /// <summary>Gets whether this visit has permanently stopped admitting work or publishing changes.</summary>
@@ -62,40 +76,52 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
     }
 
     /// <summary>Refreshes accepted evidence. Failed reads retain the previous accepted data.</summary>
-    public Task RefreshAsync(bool includeMetadata = true)
-    {
-        if (IsRetired || IsBusy) return Task.CompletedTask;
-        IsLoading = true;
-        return Track(async () =>
-        {
-            try { Notify(); if (!IsRetired) await ReadAsync(includeMetadata); }
-            finally { if (!IsRetired) { IsLoading = false; Notify(); } }
-        });
-    }
+    public Task RefreshAsync(bool includeMetadata = true) => Refresh(() => ReadAsync(includeMetadata));
 
-    /// <summary>Refreshes the safe credential/resolver pair without reading repository disk state.</summary>
-    public Task RefreshMetadataAsync()
+    /// <summary>Refreshes credential, resolver, cached reference and history data without accessing disk worktrees.</summary>
+    public Task RefreshMetadataAsync() => Refresh(async () =>
+    {
+        await ReadMetadataAndReferencesAsync();
+        if (!IsRetired) await ReadHistoryAsync();
+    });
+
+    /// <summary>Refreshes history and related metadata without opening disk worktrees.</summary>
+    public Task RefreshHistoryAsync() => Refresh(async () =>
+    {
+        await ReadHistoryAsync();
+        if (!IsRetired) await ReadMetadataAndReferencesAsync();
+    });
+
+    private Task Refresh(Func<Task> read)
     {
         if (IsRetired || IsBusy) return Task.CompletedTask;
         IsLoading = true;
         return Track(async () =>
         {
-            try { Notify(); if (!IsRetired) await ReadMetadataAsync(); }
+            try { Notify(); if (!IsRetired) await read(); }
             finally { if (!IsRetired) { IsLoading = false; Notify(); } }
         });
     }
 
     /// <summary>Reserves a command before the caller opens native confirmation. No mutation starts here.</summary>
-    public bool TryBeginCommand(GitCommandKind kind, out GitCommandScope? scope)
+    public bool TryBeginCommand(GitCommandKind kind, out GitCommandScope? scope) =>
+        TryBeginCommand(kind, SelectedRepository, out scope);
+
+    internal bool TryBeginCommand(GitCommandKind kind, GitRepositoryStatus? repository, out GitCommandScope? scope)
     {
         scope = null;
         if (kind is not (GitCommandKind.Sync or GitCommandKind.SyncAll or GitCommandKind.DeleteLocal)) return false;
         if (IsRetired || IsBusy || (kind != GitCommandKind.DeleteLocal && !ManualSyncEnabled)) return false;
         IReadOnlyList<GitRepositoryStatus> targets = kind == GitCommandKind.SyncAll ? Repositories :
-            SelectedRepository is { } selected ? new[] { selected } : [];
+            repository is not null ? new[] { repository } : [];
         if (targets.Count == 0) return false;
         scope = new GitCommandScope(++_commandVersion, kind, targets.Select(x => new GitCommandTarget(
-            x.Id, x.ResolvedLocalPath, x.ConfiguredBranch, x.ResolvedBranch, x.IsDirty, x.IsAvailable)).ToArray());
+            x.Id, x.ResolvedLocalPath, x.ConfiguredBranch, x.ResolvedBranch, x.IsDirty, x.IsAvailable)
+        {
+            State = x.State,
+            HasError = !string.IsNullOrWhiteSpace(x.LastError),
+            RemoteUrl = x.RemoteUrl
+        }).ToArray());
         Operation = scope;
         Outcome = null;
         Notify();
@@ -178,11 +204,49 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
             Repositories = values.ToArray();
             SelectedId = Repositories.FirstOrDefault(x => SameId(x.Id, SelectedId))?.Id ?? Repositories.FirstOrDefault()?.Id;
             RepositoryFailure = null;
-            RepositoriesObservedAt = DateTimeOffset.Now;
+            RepositoriesObservedAt = DateTimeOffset.UtcNow;
         }
         Notify();
-        if (!metadata || IsRetired) return;
+        if (IsRetired) return;
+        await ReadHistoryAsync();
+        if (IsRetired) return;
+        if (metadata) await ReadMetadataAndReferencesAsync();
+        else await ReadReferencesAsync();
+    }
+
+    private async Task ReadHistoryAsync()
+    {
+        var result = await facade.GetSyncHistoryAsync();
+        if (IsRetired) return;
+        if (result.IsFailure() || result.Data is null)
+            HistoryFailure = new(GitWorkspaceReadKind.History, result.Message ?? string.Empty);
+        else
+        {
+            History = result.Data;
+            HistoryFailure = null;
+        }
+        Notify();
+    }
+
+    private async Task ReadMetadataAndReferencesAsync()
+    {
         await ReadMetadataAsync();
+        if (!IsRetired) await ReadReferencesAsync();
+    }
+
+    private async Task ReadReferencesAsync()
+    {
+        var result = await facade.GetRepositoryReferencesAsync();
+        if (IsRetired) return;
+        if (result.IsFailure() || result.Data is null)
+            ReferencesFailure = new(GitWorkspaceReadKind.References, result.Message ?? string.Empty);
+        else
+        {
+            References = result.Data;
+            ReferencesFailure = null;
+            ReferencesObservedAt = DateTimeOffset.UtcNow;
+        }
+        Notify();
     }
 
     private async Task ReadMetadataAsync()
@@ -200,7 +264,7 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
         Credentials = credentialValues.ToArray();
         Resolvers = resolverValues.ToArray();
         MetadataFailure = null;
-        MetadataObservedAt = DateTimeOffset.Now;
+        MetadataObservedAt = DateTimeOffset.UtcNow;
         Notify();
     }
 
@@ -259,12 +323,20 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
 /// <summary>Supported deliberate UI actions; DeleteLocal is independent of manual-sync policy.</summary>
 public enum GitCommandKind { Sync, SyncAll, DeleteLocal }
 /// <summary>Identifies the actual facade read that failed.</summary>
-public enum GitWorkspaceReadKind { Repositories, Credentials, Resolvers }
+public enum GitWorkspaceReadKind { Repositories, Credentials, Resolvers, History, References }
 /// <summary>A read failure distinct from accepted repository LastError and command outcomes.</summary>
 public sealed record GitWorkspaceFailure(GitWorkspaceReadKind Kind, string Detail);
 /// <summary>Frozen confirmation evidence; it does not claim the disk remains unchanged before execution.</summary>
 public sealed record GitCommandTarget(string Id, string ResolvedLocalPath, string? ConfiguredBranch,
-    string? ResolvedBranch, bool IsDirty, bool IsAvailable);
+    string? ResolvedBranch, bool IsDirty, bool IsAvailable)
+{
+    /// <summary>Gets the accepted status at confirmation admission.</summary>
+    public GitRepositorySyncState State { get; init; }
+    /// <summary>Gets whether the accepted state carries failure evidence.</summary>
+    public bool HasError { get; init; }
+    /// <summary>Gets the configured remote. Redact before rendering or copying.</summary>
+    public string? RemoteUrl { get; init; }
+}
 /// <summary>An owner-issued, one-shot command reservation. The UI owns its native confirmation lifetime.</summary>
 public sealed class GitCommandScope(long version, GitCommandKind kind, IReadOnlyList<GitCommandTarget> targets)
 {
