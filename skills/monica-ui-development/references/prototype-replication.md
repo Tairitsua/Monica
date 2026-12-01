@@ -18,6 +18,8 @@ Keep the mapping and screenshots in the task's temporary evidence location. Put 
 
 Use the existing themed selection and date/time components, such as `MudSelect`, `MudDatePicker` and `MudTimePicker`, when a prototype uses a plain `select` or browser `date`, `time` or `datetime-local` input as a functional placeholder. A matching closed field does not justify an unthemed operating-system popup. Preserve the field's value and null semantics, precision (including seconds when required), timezone interpretation, validation and change notifications. Ordinary styled buttons, links and simple search fields can remain native HTML when their semantics fit; this is not a requirement to wrap every element in a component.
 
+Use [MoJson](../../monica-infra-ui/references/json.md) for JSON evidence, schemas, request arguments and editable JSON drafts. Preserve the prototype's placement, disclosure and evidence scope. The shared component supplies syntax colors, formatting, raw view and copy even when the prototype displays JSON as plain text. Give mixed-content results a plain-text fallback, and keep ordinary prose, logs and other formats in their own presentation. Check nearby drawers, tabs and pages for the same evidence pattern before finishing.
+
 ## Extract, migrate, and delete
 
 An extraction is complete when the common owner is used and the replaced implementations are gone. Search for old class names, local render helpers, duplicated declarations and sibling variants. Remove unused styles instead of leaving the old implementation behind a new wrapper. Prefer a narrow parameter expressing meaning over page-name switches, arbitrary style dictionaries, or flags for every screenshot difference.
