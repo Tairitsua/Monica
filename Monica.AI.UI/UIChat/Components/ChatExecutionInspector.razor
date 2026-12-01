@@ -2,6 +2,7 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Support
+@using Monica.UI.Shared.Components.Json
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
@@ -26,11 +27,11 @@
         }
         else if (Tab == "arguments")
         {
-            @CodeSection(L["Workspace:RecordToolArguments", tool.Name], tool.Arguments, copy: true)
+            @PayloadSection(L["Workspace:RecordToolArguments", tool.Name], tool.Arguments, allowPlainText: true)
         }
         else if (Tab == "result")
         {
-            @CodeSection(L["Workspace:RecordResult"], tool.Result, copy: true)
+            @PayloadSection(L["Workspace:RecordResult"], tool.Result, allowPlainText: true)
         }
         else
         {
@@ -43,8 +44,8 @@
                     @Fact("Workbench:Elapsed", ChatExecutionPresentation.Duration(Step.Duration))
                 </dl>
             </section>
-            @CodeSection(L["Workspace:RecordArguments"], tool.Arguments, compact: true)
-            @if (!string.IsNullOrWhiteSpace(tool.Result)) { @CodeSection(L["Workspace:RecordResult"], tool.Result, compact: true) }
+            @PayloadSection(L["Workspace:RecordArguments"], tool.Arguments, allowPlainText: true, compact: true)
+            @if (!string.IsNullOrWhiteSpace(tool.Result)) { @PayloadSection(L["Workspace:RecordResult"], tool.Result, allowPlainText: true, compact: true) }
         }
     }
     else if (Step?.Request is { } request)
@@ -65,13 +66,13 @@
         }
         else if (Tab == "raw")
         {
-            @CodeSection(L["Workbench:RequestOptions"], Serialize(new
+            @PayloadSection(L["Workbench:RequestOptions"], Serialize(new
             {
                 request.ProviderId, request.ModelName, request.ConfigurationRevision, request.Settings,
                 request.Instructions, request.KnowledgeBaseIds,
                 Messages = request.Messages.Select(message => new { Role = message.Role.ToString(), message.IsSummary, Parts = message.Parts.Select(RawPart) })
-            }), copy: true)
-            @CodeSection(L["Workbench:Output"], Serialize(request.Output.Select(RawPart)), copy: true)
+            }))
+            @PayloadSection(L["Workbench:Output"], Serialize(request.Output.Select(RawPart)))
         }
         else
         {
@@ -112,13 +113,23 @@
         <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Info" Icon="@MoIcons.Minimize" Title="@L["Workbench:Compaction"]">
             @L["Workbench:CompactionSummary", compacted.BeforeTokens, compacted.AfterTokens] · @compacted.Reason
         </MoSemanticCallout>
-        @CodeSection(L[Tab == "raw" ? "Workspace:RecordRaw" : "Workspace:Overview"], Tab == "raw" ? Serialize(compacted) : compacted.Summary, copy: Tab == "raw")
+        @if (Tab == "raw")
+        {
+            @PayloadSection(L["Workspace:RecordRaw"], Serialize(compacted))
+        }
+        else
+        {
+            <section class="record-section">
+                <h3>@L["Workspace:Overview"]</h3>
+                <pre class="record-code">@(string.IsNullOrWhiteSpace(compacted.Summary) ? L["Workbench:NoRecordedContent"].Value : compacted.Summary)</pre>
+            </section>
+        }
     }
     else if (Message is { } message)
     {
         @if (Tab == "raw")
         {
-            @CodeSection(L["Workspace:RecordRaw"], Serialize(new { Role = message.Role.ToString(), Parts = message.Parts.Select(RawPart) }), copy: true)
+            @PayloadSection(L["Workspace:RecordRaw"], Serialize(new { Role = message.Role.ToString(), Parts = message.Parts.Select(RawPart) }))
         }
         else
         {
@@ -135,7 +146,7 @@
     }
     else if (Tab == "raw" && Step is { } recorded)
     {
-        @CodeSection(L["Workspace:RecordRaw"], Serialize(new { recorded.StartedAt, recorded.CompletedAt, recorded.Error }), copy: true)
+        @PayloadSection(L["Workspace:RecordRaw"], Serialize(new { recorded.StartedAt, recorded.CompletedAt, recorded.Error }))
     }
     else
     {
@@ -173,15 +184,18 @@
         </dd>
     </div>;
 
-    private RenderFragment CodeSection(string heading, string? value, bool compact = false, bool copy = false) => @<section class="record-section">
-        <div class="record-section-head">
-            <h3>@heading</h3>
-            @if (copy && !string.IsNullOrWhiteSpace(value))
-            {
-                <MoCopyButton Value="@value" Label="@L["Workspace:CopyRecordValue", heading]">@L["Chat:Actions:Copy"]</MoCopyButton>
-            }
-        </div>
-        <pre class="record-code @(compact ? "record-code-compact" : null)">@(string.IsNullOrWhiteSpace(value) ? L["Workbench:NoRecordedContent"].Value : value)</pre>
+    private RenderFragment PayloadSection(string heading, string? value, bool allowPlainText = false, bool compact = false) => @<section class="record-section">
+        <h3>@heading</h3>
+        @if (string.IsNullOrWhiteSpace(value))
+        {
+            <p class="record-muted">@L["Workbench:NoRecordedContent"]</p>
+        }
+        else
+        {
+            <MoJson Value="@value" Label="@heading" AllowPlainText="@allowPlainText" WrapLines="true"
+                    ShowToolbar="@(!compact)" ShowStatus="@(!compact)" ShowLineNumbers="@(!compact)"
+                    MaxHeight="@(compact ? "128px" : "320px")" />
+        }
     </section>;
 
     private RenderFragment Part(ChatContentPart part) => @<text>
@@ -189,9 +203,17 @@
         {
             <ChatAttachments Attachments="@([attachment])" SessionId="@SessionId" />
         }
+        else if ((part.Kind is ChatContentKind.ToolCall or ChatContentKind.ToolResult) && part.Text is { } payload)
+        {
+            <MoJson Value="@payload" AllowPlainText="true" WrapLines="true" />
+        }
+        else if (part.Text is null && part.Data is { ValueKind: not JsonValueKind.Undefined } data)
+        {
+            <MoJson Value="@data.GetRawText()" WrapLines="true" />
+        }
         else
         {
-            <pre class="record-code">@(part.Text ?? part.Data?.ToString() ?? part.Error ?? L["Workbench:NoRecordedContent"].Value)</pre>
+            <pre class="record-code">@(part.Text ?? part.Error ?? L["Workbench:NoRecordedContent"].Value)</pre>
         }
     </text>;
 

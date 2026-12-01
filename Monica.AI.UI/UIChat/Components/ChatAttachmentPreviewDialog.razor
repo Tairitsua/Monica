@@ -3,6 +3,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.Core.Results
 @using Monica.AI.UI.Shared.Components
+@using Monica.UI.Shared.Components.Json
 @using Monica.UI.Shared.Components.Visual
 @implements IAsyncDisposable
 @inject ChatAttachmentFacade AttachmentFacade
@@ -15,7 +16,14 @@
             @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
             else if (_error is not null) { <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Workspace:RecordMissing"]">@_error</MoSemanticCallout> }
             else if (_imageSource is not null) { <img src="@_imageSource" alt="@Attachment.FileName" /> }
-            else if (_text is not null) { <pre class="record-code">@_text</pre> }
+            else if (_text is not null)
+            {
+                @if (Attachment.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+                {
+                    <MoJson Value="@_text" Label="@Attachment.FileName" FormatOnDisplay="false" WrapLines="true" />
+                }
+                else { <pre class="record-code">@_text</pre> }
+            }
             @if (Attachment.Kind == ChatAttachmentKind.Document && !_loading && _error is null)
             {
                 <p class="record-muted">@L["Workbench:DocumentDelivery"]</p>

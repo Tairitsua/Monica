@@ -847,7 +847,6 @@
     "RecordCacheRatio": "Cache hit rate",
     "InheritedRecord": "Inherits from {0}",
     "NoRecordedSchema": "This request has no captured definition for the tool.",
-    "CopySchema": "Copy tool schema",
     "CopyRecordValue": "Copy {0}",
     "SchemaRequired": "Required",
     "SchemaOptional": "Optional",

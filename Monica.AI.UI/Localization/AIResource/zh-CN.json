@@ -847,7 +847,6 @@
     "RecordCacheRatio": "缓存命中率",
     "InheritedRecord": "继承自 {0}",
     "NoRecordedSchema": "本次请求未记录该工具的定义。",
-    "CopySchema": "复制工具架构",
     "CopyRecordValue": "复制{0}",
     "SchemaRequired": "必填",
     "SchemaOptional": "可选",

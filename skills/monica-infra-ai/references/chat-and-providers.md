@@ -1,6 +1,6 @@
 # Chat, providers, and history
 
-Tool arguments/results, request options and parameter schemas use the shared JSON viewer in `$monica-infra-ui` (`references/json.md`). Non-JSON tool output remains encoded plain text; copy retains the original evidence.
+The trajectory inspector uses the shared JSON viewer for tool arguments and results, raw request and message evidence, and captured schemas. The Skills and MCP drawers use it for raw tool schemas, and the attachment preview uses it for JSON files. The viewer encodes plain-text tool output and copies the original evidence. See `$monica-infra-ui` (`references/json.md`).
 
 Chat session, archive and execution receipts use the shell's Clock-based page time display in `$monica-infra-ui` (`references/time-display.md`). Persisted conversation instants remain unchanged.
 

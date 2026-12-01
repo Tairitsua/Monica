@@ -326,11 +326,11 @@
     </div>;
 
     private RenderFragment McpInventory() => @<div class="aiw-table-wrap">
-        <table class="aiw-table">
+        <table class="aiw-table aiw-mcp-inventory">
             <thead><tr>
                 <th scope="col">@L["Workspace:EntryTransport"]</th><th scope="col">@L["Workspace:McpDirection"]</th>
                 <th scope="col">@L["Workspace:AgentAccess"]</th><th scope="col">@L["Capabilities:Mcp:Endpoint"]</th>
-                <th scope="col">@L["Workspace:ToolsAndProbe"]</th><th scope="col">@L["Workspace:Actions"]</th>
+                <th scope="col">@L["Workspace:ToolsAndProbe"]</th><th scope="col" class="aiw-col-act">@L["Workspace:Actions"]</th>
             </tr></thead>
             <tbody>
                 @foreach (var entry in VisibleEntries)
@@ -397,11 +397,16 @@
                              Class="@(color == Color.Error ? "record-danger-button" : null)" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
             : @<MudIconButton Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
 
-    private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div>
-        <a class="aiw-row-link" href="@InspectHref(entry)"><MoIcon Icon="@(entry.Kind == AgentCapabilityKind.Skill ? MoIcons.Puzzle : MoIcons.Workflow)" Size="15px" /><strong>@entry.Title</strong></a>
+    private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div class="capability-identity">
+        <div class="aiw-cell-id">
+            <a class="aiw-row-link" href="@InspectHref(entry)">
+                <MoIcon Icon="@(entry.Kind == AgentCapabilityKind.Skill ? MoIcons.Puzzle : MoIcons.Workflow)" Size="15px" />
+                <strong>@entry.Title</strong>
+            </a>
+            @if (showTransport) { <code class="mo-vl-badge mo-vl-role--neutral">@Transport(entry)</code> }
+        </div>
         @if (entry.Title != entry.Name) { <code class="aiw-sub-code">@entry.Name</code> }
-        @if (showTransport) { <code class="mo-vl-badge mo-vl-role--neutral">@Transport(entry)</code> }
-        <p class="aiw-row-desc">@entry.Description</p>
+        @if (!string.IsNullOrWhiteSpace(entry.Description)) { <p class="aiw-row-desc">@entry.Description</p> }
     </div>;
 
     private RenderFragment Status(AgentCapabilityEntryInfo entry) =>

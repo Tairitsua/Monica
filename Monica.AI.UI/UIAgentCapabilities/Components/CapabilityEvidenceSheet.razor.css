@@ -50,5 +50,4 @@
 .capability-schema summary:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 .capability-schema .schema-chevron { display: inline-flex; }
 .capability-schema[open] .schema-chevron { transform: rotate(180deg); }
-.capability-schema-content { display: grid; justify-items: end; gap: 6px; padding-top: 7px; }
-.capability-schema-content .record-code { width: 100%; }
+.capability-schema-content { min-width: 0; padding-top: 7px; }

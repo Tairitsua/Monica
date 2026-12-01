@@ -1,7 +1,7 @@
 @using System.Text.Json
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
-@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Components.Json
 @inject IStringLocalizer<AIResource> L
 
 @if (!string.IsNullOrWhiteSpace(Tool.Description))
@@ -11,10 +11,7 @@
 @if (Tool.Parameters is { } schema)
 {
     var properties = SchemaProperties(schema);
-    <div class="record-section-head">
-        <h3>@L["Workspace:RecordSchema"]</h3>
-        <MoCopyButton Value="@schema.GetRawText()" Label="@L["Workspace:CopySchema"]">@L["Chat:Actions:Copy"]</MoCopyButton>
-    </div>
+    <h3>@L["Workspace:RecordSchema"]</h3>
     @if (properties.Length > 0)
     {
         <dl class="schema-parameters">
@@ -32,7 +29,7 @@
             }
         </dl>
     }
-    <pre class="record-code">@JsonSerializer.Serialize(schema, JsonOptions)</pre>
+    <MoJson Value="@schema.GetRawText()" WrapLines="true" MaxHeight="320px" />
 }
 else
 {
@@ -43,7 +40,10 @@ else
     <section class="record-section">
         <h3>@L["Workspace:PreviousDefinition"]</h3>
         @if (!string.IsNullOrWhiteSpace(previous.Description)) { <p class="record-description">@previous.Description</p> }
-        @if (previous.Parameters is { } schemaBefore) { <pre class="record-code">@JsonSerializer.Serialize(schemaBefore, JsonOptions)</pre> }
+        @if (previous.Parameters is { } schemaBefore)
+        {
+            <MoJson Value="@schemaBefore.GetRawText()" Label="@L["Workspace:PreviousDefinition"]" WrapLines="true" MaxHeight="320px" />
+        }
     </section>
 }
 
@@ -52,8 +52,6 @@ else
     [Parameter, EditorRequired] public ChatToolSchema Tool { get; set; } = default!;
     /// <summary>Original definition, when this is a changed function.</summary>
     [Parameter] public ChatToolSchema? Previous { get; set; }
-
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     private static ParameterEvidence[] SchemaProperties(JsonElement schema)
     {

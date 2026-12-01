@@ -294,7 +294,6 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
-:is(.aiw-record-sheet, .aiw-record-dock) .record-code-compact { max-height: 128px; overflow: auto; }
 :is(.aiw-record-sheet, .aiw-record-dock) .record-facts { margin: 0; border-block: 1px solid var(--mud-palette-divider); }
 :is(.aiw-record-sheet, .aiw-record-dock) .record-facts > div {
     display: grid;

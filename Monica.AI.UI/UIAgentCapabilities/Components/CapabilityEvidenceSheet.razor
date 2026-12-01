@@ -3,6 +3,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.UIAgentCapabilities.State
+@using Monica.UI.Shared.Components.Json
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<AIResource> L
@@ -185,8 +186,7 @@ else
                                         <span class="schema-chevron"><MoIcon Icon="@MoIcons.ChevronDown" Size="14px" /></span>
                                     </summary>
                                     <div class="capability-schema-content">
-                                        <MoCopyButton Value="@tool.ParametersSchemaJson" Label="@L["Workspace:CopySchema"]">@L["Chat:Actions:Copy"]</MoCopyButton>
-                                        <pre class="record-code">@tool.ParametersSchemaJson</pre>
+                                        <MoJson Value="@tool.ParametersSchemaJson" WrapLines="true" MaxHeight="320px" />
                                     </div>
                                 </details>
                             }
