@@ -3,8 +3,8 @@
 @using Monica.UI.UIDiffHighlight.Models
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
-    <DialogContent>
+<MoSideSheet Title="@Definition?.DisplayName" Width="860px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
         <div class="configuration-definition-publication-content">
             <div class="configuration-definition-publication-header">
                 <div class="configuration-definition-publication-identity">
@@ -75,11 +75,11 @@
                 </div>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>
 
 @code {
     private readonly DiffHighlightOptions _diffOptions = new()

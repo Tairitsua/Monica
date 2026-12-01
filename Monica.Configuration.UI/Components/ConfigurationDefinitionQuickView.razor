@@ -1,0 +1,133 @@
+@implements IAsyncDisposable
+@inject ConfigurationFacade Facade
+@inject ConfigurationValueVisibility Visibility
+@inject NavigationManager Navigation
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<MoSideSheet Open="true" OpenChanged="Close" Title="@(_state?.Definition.DisplayName ?? DefinitionKey)"
+             Width="720px" Compact="true" InsetHeader="true" TonalTabs="true" WrapTabs="true" FocusCloseOnOpen="true">
+    <HeaderContent>
+        <code>@DefinitionKey</code>
+        @if (FocusPath is not null) { <span> · </span><code>@FocusPath</code> }
+        @if (FocusedValue is { } field)
+        {
+            <div class="cfg-spotlight"><strong>@Display(field)</strong><span>@field.EffectiveSource?.DisplayName</span>
+                <MoValueMark Role="@ValidationRole">@ValidationLabel</MoValueMark>
+            </div>
+        }
+    </HeaderContent>
+    <TabPanels>
+        <MudTabPanel Text="@L["Console:Live"]">
+            @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
+            else if (_state is null) { <MudAlert Severity="Severity.Warning">@L["State:Definitions:RequestedDefinitionNotFound", DefinitionKey]</MudAlert> }
+            else
+            {
+                @if (FocusPath is not null && FocusedValue is null) { <p>@L["Console:MissingField", FocusPath]</p> }
+                <p>@_state.Definition.Description</p>
+                <div class="cfg-reference-list">@foreach (var value in _state.EffectiveValues)
+                {
+                    <div><code>@value.LogicalPath.ToCanonicalString()</code><strong>@Display(value)</strong><small>@value.EffectiveSource?.DisplayName</small></div>
+                }</div>
+            }
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Workbench:Sources"]">
+            @if (_sources is null) { <p>@L[_loading ? "Common:States:Loading" : "Common:Errors:LoadFailed"]</p> }
+            else if (_chain is not null)
+            {
+                <div class="cfg-reference-list">@foreach (var contribution in _chain.Values)
+                {
+                    <div><strong>@contribution.Source.DisplayName</strong><code>@_chain.ConfigurationPath</code><span>@(contribution.IsEffective ? L["Sources:Effective"] : L["Sources:Inventory:Overridden"])</span></div>
+                }</div>
+            }
+            else if (_sources.Count == 0) { <p>@L["Sources:Empty"]</p> }
+            else
+            {
+                <div class="cfg-reference-list">@foreach (var source in _sources)
+                {
+                    <div><strong>@source.Source.DisplayName</strong><code>@source.Source.SourceKey</code><span>P@source.Source.PriorityIndex</span></div>
+                }</div>
+            }
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Console:Governance"]">
+            @if (_publication is null) { <p>@L[_loading ? "Common:States:Loading" : "Console:NoPublication"]</p> }
+            else
+            {
+                <strong>@L["Console:SchemaRevision", _publication.SchemaVersion, _publication.DefinitionRevision]</strong>
+                <div class="cfg-reference-list">@foreach (var publisher in _publication.PublisherStates)
+                {
+                    <div><code>@publisher.PublisherKey</code><span>@ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</span></div>
+                }
+                @foreach (var revision in _publication.RevisionHistories)
+                {
+                    <div><span>@L["Console:SchemaRevision", revision.NewSchemaVersion, revision.DefinitionRevision]</span><code>@revision.NewSchemaHash</code></div>
+                }</div>
+            }
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Workbench:History"]">
+            @if (_history is null) { <p>@L[_loading ? "Common:States:Loading" : "Common:Errors:LoadFailed"]</p> }
+            else if (_history.Items.Count == 0) { <p>@L["History:States:Empty"]</p> }
+            else
+            {
+                <div class="cfg-reference-list">@foreach (var record in _history.Items)
+                {
+                    <div><code>@record.LogicalPath.ToCanonicalString()</code><time>@TimeDisplay.Format(record.ModifiedTime)</time><small>@record.Reason</small></div>
+                }</div>
+            }
+        </MudTabPanel>
+    </TabPanels>
+    <FooterContent>
+        <MudButton Href="@EditorLink" EndIcon="@MoIcons.ArrowRight" Variant="Variant.Filled" Color="Color.Primary">@L["Console:OpenEditor"]</MudButton>
+    </FooterContent>
+</MoSideSheet>
+
+@code {
+    [Parameter, EditorRequired] public string DefinitionKey { get; set; } = string.Empty;
+    [Parameter] public string? FocusPath { get; set; }
+    private readonly ConfigurationOperationLifetime _lifetime = new();
+    private ConfigurationDefinitionState? _state;
+    private ConfigurationHistoryPageResult? _history;
+    private ConfigurationDefinitionPublicationOverview? _publication;
+    private IReadOnlyList<ConfigurationDefinitionSourceContribution>? _sources;
+    private ConfigurationSourceChain? _chain;
+    private ConfigurationValidationReport? _validation;
+    private bool _loading = true;
+    private ConfigurationEffectiveValue? FocusedValue => _state?.EffectiveValues.FirstOrDefault(v =>
+        string.Equals(v.LogicalPath.ToCanonicalString(), FocusPath, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(v.ConfigurationPath, FocusPath, StringComparison.OrdinalIgnoreCase) && FocusPath is not null);
+    private string EditorLink => ConfigurationUiRoutes.State(DefinitionKey, FocusedValue?.LogicalPath);
+    private bool FieldHasIssue => _validation?.Issues.Any(i => i.DefinitionKey == DefinitionKey &&
+        (i.LogicalPath.Equals(FocusedValue?.LogicalPath) || i.LogicalPaths.Any(path => path.Equals(FocusedValue?.LogicalPath)))) == true;
+    private MoVisualRole ValidationRole => FieldHasIssue ? MoVisualRole.Error : _validation?.DefinitionReports.FirstOrDefault(report => report.DefinitionKey == DefinitionKey)?.Coverage == ConfigurationValidationCoverage.Complete ? MoVisualRole.Success : MoVisualRole.Neutral;
+    private string ValidationLabel => FieldHasIssue ? L["Validation:Invalid"] : ValidationRole == MoVisualRole.Success ? L["Validation:Valid"] : L["Validation:Unavailable"];
+    private string Display(ConfigurationEffectiveValue value) => Visibility.ShouldMask(value.IsSensitive) ? L["State:Value:Sensitive"] : value.DisplayValue ?? L["Value:States:Empty"];
+
+    protected override Task OnInitializedAsync() => _lifetime.RunAsync(async token =>
+    {
+        var state = await Facade.GetDefinitionStateAsync(DefinitionKey, Visibility.ShowSensitiveValues);
+        token.ThrowIfCancellationRequested();
+        _state = state.Data;
+        if (_state is not null)
+        {
+            var sources = Facade.GetDefinitionSourceContributionsAsync(DefinitionKey);
+            var governance = Facade.GetDefinitionPublicationOverviewAsync(DefinitionKey);
+            var history = Facade.QueryHistoryPageAsync(new() { DefinitionKey = DefinitionKey, PageSize = 20 });
+            var validation = Facade.GetRuntimeValidationReportAsync(token);
+            await Task.WhenAll(sources, governance, history, validation);
+            token.ThrowIfCancellationRequested();
+            _sources = sources.Result.Data;
+            _publication = governance.Result.Data;
+            _history = history.Result.Data;
+            _validation = validation.Result.Data;
+            if (FocusedValue is { } field)
+                _chain = (await Facade.GetSourceChainAsync(DefinitionKey, field.LogicalPath, Visibility.ShowSensitiveValues)).Data;
+        }
+        _loading = false;
+    });
+
+    private void Close(bool open)
+    {
+        if (!open && !_lifetime.IsRetired) Navigation.NavigateTo(Navigation.Inspect(null), replace: true);
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

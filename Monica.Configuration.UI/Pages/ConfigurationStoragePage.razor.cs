@@ -44,7 +44,7 @@ public partial class ConfigurationStoragePage
 
     private async Task LoadAsync()
     {
-        if (_operations.IsRetired || _state is null) return;
+        if (_operations.IsRetired || _state is null || !Facade.HasManagedStore) return;
         try { await _state.LoadAsync(); }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }

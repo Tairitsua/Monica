@@ -5,11 +5,11 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
+<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
     <TitleContent>
         <MoDialogHeading Text="@L["Sources:Definition:Title"]" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-sources" aria-busy="@((_loading || _fileDialogOpen) ? "true" : "false")">
             <header class="configuration-sources-identity">
                 <h3>@_definitionDisplayName</h3>
@@ -122,10 +122,10 @@
                 </div>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="configuration-sources-actions">
             <MudButton OnClick="CloseAsync">@L["Common:Actions:Close"]</MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>

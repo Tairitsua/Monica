@@ -24,4 +24,12 @@ public sealed record ConfigurationStorageOverview
     /// Gets whether a change notifier is registered.
     /// </summary>
     public bool HasChangeNotifier { get; init; }
+
+    /// <summary>Gets the registered change notifiers and their declared destinations in registration order.</summary>
+    public IReadOnlyList<ConfigurationNotifierDescriptor> Notifiers { get; init; } = [];
 }
+
+/// <summary>Identifies a notifier registration without sending a signal.</summary>
+/// <param name="Provider">Concrete provider name.</param>
+/// <param name="Channel">Configured destination, or null when the provider does not expose one.</param>
+public sealed record ConfigurationNotifierDescriptor(string Provider, string? Channel);

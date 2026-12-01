@@ -1,9 +1,9 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
+<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
     <TitleContent><MoDialogHeading Text="@DialogTitle" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="unified-version-diff-dialog">
             <div class="unified-version-diff-context">
                 @foreach (var item in SnapshotContexts)
@@ -30,11 +30,11 @@
             </div>
             <ConfigurationUnifiedVersionDiffPanel Comparison="@_comparison" ShowSummaryHeader="false" />
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="unified-version-diff-actions"><MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton></div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;

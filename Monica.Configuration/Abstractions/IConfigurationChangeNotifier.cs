@@ -11,6 +11,9 @@ namespace Monica.Configuration.Abstractions;
 /// </remarks>
 public interface IConfigurationChangeNotifier
 {
+    /// <summary>Gets the configured transport destination when the notifier exposes one for diagnostics.</summary>
+    string? Channel => null;
+
     /// <summary>
     /// Sends a reload signal.
     /// </summary>

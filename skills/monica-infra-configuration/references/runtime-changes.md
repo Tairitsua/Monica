@@ -129,6 +129,12 @@ The bridge owns one explicit distributed subscription on its configured topic an
 
 `monica.AddConfigurationUI()` contributes state, history, versions, runtime sources, storage, and debug pages with shell and localization dependencies. A Web host completes `app.UseMonica()` and `app.MapMonica()`. The State workspace retains `/configuration/state`; catalog selection, search results, and deep links use the definition identity and actual schema `RelativePath`, including configuration aliases rather than CLR property names. State diagnostics separate the current source snapshot from the latest observed default-options attempt; unobserved is not a green success. `EnableAffectedServiceConfirmation` adds a point-in-time affected-service prompt for shared stores; it does not prove service liveness or reload delivery. `RequiresRestart` and `StaticAfterStartup` remain consumer lifecycle requirements.
 
+Sources uses a single scale for managed winners, unmanaged winners, and shadowed contributions. The ladder includes every provider, with the three strongest dossiers expanded initially. Search indexes provider and field metadata. A definition reference opens a right-side quick view on the current page. Use its Values link to edit the definition.
+
+Storage groups registrations by \`StoreKey\` and shows the independently observed registration and operation times. \`GetStorageOverviewAsync()\` exposes a descriptor per registered notifier. A notifier can implement \`IConfigurationChangeNotifier.Channel\` to report its destination. The EventBus notifier reports its configured topic.
+
+Diagnostics gets per-key values and winning providers from a single \`GetDebugEntries()\` traversal. The result contains raw values. UI consumers apply managed schema sensitivity and credential heuristics before display, filtering, and clipboard output. Revealing a single line does not widen search or clipboard scope. Refresh clears deliberate reveals.
+
 The UI masks annotated sensitive values by default. Set `ShowSensitiveValues` once on the UI module to show every configuration value:
 
 ```csharp

@@ -5,13 +5,52 @@
 
 <PageTitle>@L["Pages:ConfigurationStorage:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
-    <ConfigurationPageHeader Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+    <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]">
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
     @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+    <ConfigurationSignature Label="@L["Console:Storage:ScopeLabel"]" Value="@(Facade.HasManagedStore && _overview is null ? "—" : StoreDossiers.Count.ToString())" Unit="@L["Console:Storage:PostureUnit"]">
+        <Finding>
+            @if (_overview is { } overview)
+            {
+                <MoValueMark Role="MoVisualRole.Primary">3 @L["Console:Storage:RoleCount"]</MoValueMark>
+                <span> · @L["Storage:Notifications:Title"] </span>
+                <MoValueMark Role="@(overview.HasChangeNotifier ? MoVisualRole.Info : MoVisualRole.Neutral)">@L[overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"]</MoValueMark>
+                @if (_hasLoadedStoreStates)
+                {
+                    var failures = _states.Count(s => HasRecordedOperation(s) && !s.LastOperationSucceeded);
+                    <span> · </span><MoValueMark Role="@(failures == 0 ? MoVisualRole.Success : MoVisualRole.Error)">@failures @L["Console:Storage:FailedCount"]</MoValueMark>
+                }
+            }
+            else { @L[Facade.HasManagedStore ? "Storage:Workbench:NotAvailable" : "Console:StartupOnly"] }
+        </Finding>
+        <ChildContent>
+            <div class="cfg-topo-band" aria-label="@L["Console:Storage:TopologyTitle"]">
+                <div class="cfg-topo-grid">
+                    @foreach (var role in new[] { ("Storage:Roles:EffectiveValues", _overview?.EffectiveValueStore), ("Storage:Roles:History", _overview?.HistoryStore), ("Storage:Roles:Metadata", _overview?.MetadataStore) })
+                    {
+                        var operation = _states.FirstOrDefault(s => s.StoreKey == role.Item2?.StoreKey);
+                        <div class="cfg-topo-cell"><span class="cfg-topo-role">@L[role.Item1]</span><b class="cfg-topo-owner">@(role.Item2?.DisplayName ?? "—")</b>
+                            <div class="cfg-topo-foot"><code>@(role.Item2?.StoreKey ?? "—")</code><i class="cfg-operation-dot" data-state="@(HasRecordedOperation(operation) ? operation!.LastOperationSucceeded ? "success" : "error" : "unknown")"></i></div>
+                        </div>
+                    }
+                    <div class="cfg-topo-cell"><span class="cfg-topo-role">@L["Storage:Notifications:Title"]</span>
+                        @if (_overview?.Notifiers.Count > 0)
+                        {
+                            @foreach (var notifier in _overview.Notifiers)
+                            { <b class="cfg-topo-owner">@notifier.Provider</b><div class="cfg-topo-foot"><code>@(notifier.Channel ?? "—")</code><i class="cfg-operation-dot" data-state="info"></i></div> }
+                        }
+                        else { <b class="cfg-topo-owner">@L[_overview is null && Facade.HasManagedStore ? "Storage:Workbench:NotAvailable" : "Storage:Notifications:NotRegistered"]</b> }
+                    </div>
+                </div>
+                <div class="cfg-topo-meta"><span>@L["Console:Storage:OverviewAccepted"] <b>@(_overviewObservedAtUtc is { } a ? TimeDisplay.FormatTime(a) : "—")</b></span>
+                    <span>@L["Console:Storage:OpsAccepted"] <b>@(_storeStatesObservedAtUtc is { } b ? TimeDisplay.FormatTime(b) : "—")</b></span>
+                    <span class="cfg-topo-note">@L["Console:Storage:PostureNote"]</span></div>
+            </div>
+        </ChildContent>
+    </ConfigurationSignature>
     <section class="configuration-store-workspace">
-        <header><div><h2>@L["Workbench:Storage"]</h2><p>@L["Storage:Workbench:OverviewHelp"]</p></div>@if (_overviewObservedAtUtc is { } observed) { <div class="configuration-storage-observation"><span>@L["Storage:Workbench:AcceptedAt"]</span><time datetime="@observed.ToString("O")">@TimeDisplay.Format(observed)</time></div> }</header>
         @if (!string.IsNullOrWhiteSpace(_overviewLoadError)) { <div class="configuration-storage-feedback"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_overviewLoadError</MudAlert></div> }
         @if (!string.IsNullOrWhiteSpace(_storeStateLoadError)) { <div class="configuration-storage-feedback"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_storeStateLoadError</MudAlert></div> }
         @if (_overview is not null)
@@ -41,9 +80,12 @@
                     </article>
                 }
             </div>
-            <section class="configuration-store-notifier"><div><h3>@L["Storage:Notifications:Title"]</h3><p>@L["Storage:Notifications:Subtitle"]</p></div><span data-tone="@(_overview.HasChangeNotifier ? "primary" : "secondary")">@(_overview.HasChangeNotifier ? L["Storage:Notifications:Registered"] : L["Storage:Notifications:NotRegistered"])</span></section>
+            <section class="configuration-store-notifier"><div><h3>@L["Storage:Notifications:Title"]</h3><p>@L["Storage:Notifications:Subtitle"]</p>
+                @foreach (var notifier in _overview.Notifiers) { <code>@notifier.Provider · @(notifier.Channel ?? "—")</code> }</div>
+                <MoValueMark Role="@(_overview.HasChangeNotifier ? MoVisualRole.Info : MoVisualRole.Neutral)">@L[_overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"]</MoValueMark>
+            </section>
         }
-        else if (_hasLoadedOverview) { <div class="configuration-storage-empty"><p>@L["Storage:Empty"]</p></div> }
+        else if (_hasLoadedOverview || !Facade.HasManagedStore) { <div class="configuration-storage-empty"><p>@L["Storage:Empty"]</p></div> }
         else if (_loading) { <div class="configuration-storage-empty"><p>@L["Common:States:Loading"]</p></div> }
         @if (_overview is null && _hasLoadedStoreStates)
         {
@@ -75,6 +117,6 @@
                 }
             </section>
         }
-        @if (_storeStatesObservedAtUtc is { } operationsObserved) { <footer class="configuration-storage-observation"><span>@L["Storage:Workbench:LatestOperation"] · @L["Storage:Workbench:AcceptedAt"]</span><time datetime="@operationsObserved.ToString("O")">@TimeDisplay.Format(operationsObserved)</time></footer> }
+        @if (_overview is null && _storeStatesObservedAtUtc is { } operationsObserved) { <footer class="configuration-storage-observation"><span>@L["Storage:Workbench:LatestOperation"] · @L["Storage:Workbench:AcceptedAt"]</span><time datetime="@operationsObserved.ToString("O")">@TimeDisplay.Format(operationsObserved)</time></footer> }
     </section>
 </ConfigurationEvidenceLayout>

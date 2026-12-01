@@ -1,3 +1,4 @@
+@inject NavigationManager Navigation
 @inject ConfigurationValueVisibility Visibility
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
@@ -8,20 +9,59 @@
 
 <PageTitle>@L["Pages:ConfigurationSources:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
-    <ConfigurationPageHeader Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+    <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]">
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
     @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
     <section class="configuration-source-workspace">
-        <header class="configuration-source-feature">
-            @if (_hasLoadedSourceInventories) { <strong class="configuration-source-total">@L["Storage:Workbench:SourceCount", _sourceInventories.Count]</strong> }
-            <div class="configuration-source-observation">
-                @if (_sourceInventoriesObservedAtUtc is { } observed) { <span>@L["Storage:Workbench:AcceptedAt"]</span><time datetime="@observed.ToString("O")">@TimeDisplay.Format(observed)</time> }
-            </div>
-        </header>
+        <ConfigurationSignature Label="@L["Console:Sources:ScopeLabel"]" Value="@(_hasLoadedSourceInventories ? _sourceInventories.Count.ToString() : "—")" Unit="@L["Console:Sources:PostureUnit"]">
+            <Finding>
+                @if (_sourceInventories.FirstOrDefault() is { } strongest)
+                {
+                    <button type="button" class="cfg-reference" @onclick="() => SelectProvider(strongest.Source.SourceKey)">@strongest.Source.DisplayName</button>
+                    <span> · @L["Console:Sources:Supplies"]. </span>
+                    <MoValueMark Role="MoVisualRole.Primary">@L["Console:Sources:ManagedEffective"] @ManagedEffective</MoValueMark>
+                    <MoValueMark Role="MoVisualRole.Info">@L["Console:Sources:UnmanagedEffective"] @(Effective - ManagedEffective)</MoValueMark>
+                    <MoValueMark Role="MoVisualRole.Warning">@L["Console:Sources:Shadowed"] @Shadowed</MoValueMark>
+                }
+            </Finding>
+            <ChildContent>
+                <div class="cfg-ladder" role="region" aria-label="@L["Console:Sources:LadderTitle"]">
+                    <div class="cfg-ladder-head"><strong>@L["Console:Sources:LadderTitle"]</strong>
+                        <span class="cfg-legend"><i class="cfg-primary"></i>@L["Console:Sources:ManagedEffective"] <i class="cfg-info"></i>@L["Console:Sources:UnmanagedEffective"] <i class="hatch"></i>@L["Console:Sources:Shadowed"]</span>
+                    </div>
+                    <div class="cfg-ladder-rows">
+                    @foreach (var inventory in _sourceInventories)
+                    {
+                        var src = inventory.Source;
+                        var managed = inventory.Items.Count(i => i.IsManagedByMonica && i.IsEffective);
+                        var overridden = inventory.SuppliedValueCount - inventory.EffectiveValueCount;
+                        <button type="button" @key="src.SourceKey" @ref="_ladder[src.SourceKey]" class="cfg-ladder-row @(ActiveKey == src.SourceKey ? "is-selected" : null)" aria-pressed="@(ActiveKey == src.SourceKey)" @onclick="() => SelectProvider(src.SourceKey)" @onkeydown="e => MoveProviderAsync(e, src.SourceKey)">
+                            <span class="cfg-prio-tag">P@src.PriorityIndex</span>
+                            <span class="cfg-ladder-name"><span class="cfg-ladder-name-top"><b>@src.DisplayName</b>@if (src.IsManagedByMonica) { <MoValueMark Role="MoVisualRole.Primary">@L["Sources:Managed"]</MoValueMark> }</span><small>@src.Kind · @L["Sources:Inventory:ManagedCount", inventory.ManagedValueCount] · @L["Sources:Inventory:UnmanagedCount", inventory.UnmanagedValueCount]</small></span>
+                            <span class="cfg-ladder-track" aria-hidden="true">
+                                @if (managed > 0) { <i class="cfg-ladder-seg cfg-primary" style="@BarWidth(managed)"></i> }
+                                @if (inventory.EffectiveValueCount > managed) { <i class="cfg-ladder-seg cfg-info" style="@BarWidth(inventory.EffectiveValueCount - managed)"></i> }
+                                @if (overridden > 0) { <i class="cfg-ladder-seg hatch" style="@BarWidth(overridden)"></i> }
+                            </span>
+                            <span class="cfg-ladder-counts"><b>@inventory.EffectiveValueCount</b> @if (overridden > 0) { <small>+@overridden</small> } / @inventory.SuppliedValueCount</span>
+                            <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                        </button>
+                    }
+                    </div>
+                    <p class="cfg-ruler-note">@L["Console:Sources:PostureNote"]</p>
+                </div>
+            </ChildContent>
+        </ConfigurationSignature>
         <div class="configuration-source-evidence">
-        <div class="configuration-source-filter"><MudTextField ClearIcon="@MoIcons.Close" T="string" @bind-Value="_sourceSearchText" Label="@L["Storage:Workbench:SearchSources"]" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />@if (_hasLoadedSourceInventories) { <p>@L["Storage:Workbench:SourcesShowing", FilteredSourceInventories.Count(), _sourceInventories.Count]</p> }</div>
+        <div class="configuration-source-filter"><MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@Search" ValueChanged="@(s => SetQuery(nameof(Search), s))" Label="@L["Storage:Workbench:SearchSources"]" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />@if (_hasLoadedSourceInventories) { <p>@L["Storage:Workbench:SourcesShowing", FilteredSourceInventories.Count(), _sourceInventories.Count]</p> }</div>
+        <div class="cfg-filter-chips">
+            @foreach (var filter in SourceFilters)
+            {
+                <button type="button" aria-pressed="@((Filter ?? "All") == filter)" @onclick="() => SelectFilter(filter)">@L["Console:Sources:Filter" + filter]</button>
+            }
+        </div>
         @if (!string.IsNullOrWhiteSpace(_sourceInventoryLoadError))
         {
             <div class="configuration-storage-feedback"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_sourceInventoryLoadError</MudAlert></div>
@@ -40,7 +80,7 @@
                 <MudExpansionPanels MultiExpansion="true" Elevation="0" Square="true" Outlined="false" Gutters="false">
                     @foreach (var inventory in FilteredSourceInventories)
                     {
-                        <MudExpansionPanel Icon="@MoIcons.ChevronDown" @key="inventory.Source.SourceKey">
+                        <MudExpansionPanel Icon="@MoIcons.ChevronDown" @key="inventory.Source.SourceKey" Expanded="@IsExpanded(inventory.Source.SourceKey)" ExpandedChanged="v => _opened[inventory.Source.SourceKey] = v">
                             <TitleContent>
                                 <div class="configuration-source-title">
                                     <span class="configuration-source-priority">@L["Sources:Columns:Priority"] <strong>@inventory.Source.PriorityIndex</strong></span>
@@ -77,7 +117,7 @@
                                                             <ColGroup><col style="width: 38%" /><col style="width: 40%" /><col style="width: 22%" /></ColGroup>
                                                             <HeaderContent><MudTh>@L["Sources:Inventory:FieldColumn"]</MudTh><MudTh>@L["Sources:Inventory:ValueColumn"]</MudTh><MudTh>@L["Sources:Inventory:StateColumn"]</MudTh></HeaderContent>
                                                             <RowTemplate>
-                                                                <MudTd DataLabel="@L["Sources:Inventory:FieldColumn"]"><div class="configuration-source-field"><strong>@FieldLabel(context)</strong><code>@context.ConfigurationPath</code></div></MudTd>
+                                                                <MudTd DataLabel="@L["Sources:Inventory:FieldColumn"]"><div class="configuration-source-field">@if (context.DefinitionKey is { } key) { <a class="cfg-reference" href="@Navigation.Inspect(key, context.ConfigurationPath)">@FieldLabel(context)</a> } else { <strong>@FieldLabel(context)</strong> }<code>@context.ConfigurationPath</code></div></MudTd>
                                                                 <MudTd DataLabel="@L["Sources:Inventory:ValueColumn"]"><code class="configuration-source-value" data-sensitive="@(context.IsSensitive ? "true" : "false")">@DisplayValue(context)</code></MudTd>
                                                                 <MudTd DataLabel="@L["Sources:Inventory:StateColumn"]">
                                                                     <div class="configuration-source-state" data-tone="@(context.IsEffective ? "success" : "secondary")">

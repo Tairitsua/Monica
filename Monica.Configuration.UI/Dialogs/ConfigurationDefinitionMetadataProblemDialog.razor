@@ -1,7 +1,7 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
-    <DialogContent>
+<MoSideSheet Title="@L["State:Definitions:ProblemSummary"]" Width="860px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
         <MudStack Spacing="3">
             <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
                 @L["State:Definitions:ProblemSummary"]
@@ -45,11 +45,11 @@
                 </MudStack>
             </MudAlert>
         </MudStack>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;

@@ -17,6 +17,9 @@ public sealed class ConfigurationEventBusChangeNotifier(
     : IConfigurationChangeNotifier
 {
     /// <inheritdoc />
+    public string? Channel => options.Value.TopicName;
+
+    /// <inheritdoc />
     public async Task NotifyAsync(ConfigurationReloadSignal signal, CancellationToken cancellationToken)
     {
         using var scope = serviceScopeFactory.CreateScope();

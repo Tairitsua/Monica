@@ -1200,7 +1200,7 @@ internal sealed class ConfigurationSourceInspector(
         return current;
     }
 
-    private static bool IsSensitiveConfigurationPath(
+    internal static bool IsSensitiveConfigurationPath(
         ConfigurationDefinition definition,
         string configurationPath)
     {

@@ -1,39 +1,35 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
+@inject ConfigurationValueVisibility Visibility
+@inject ConfigurationFacade Facade
 
-<header class="configuration-page-header">
-    <div class="configuration-page-heading-layout">
-        <span class="configuration-page-eyebrow">@L["Workbench:Eyebrow"]</span>
-        <div class="configuration-page-title-row">
-            <h1>@Title</h1>
-            @if (TitleAccessory is not null)
-            {
-                <div class="configuration-page-title-accessory">@TitleAccessory</div>
-            }
-        </div>
-        <p class="configuration-page-subtitle">@Subtitle</p>
-        @if (Actions is not null)
+<MoPageMasthead Title="@Title" Icon="@Icon" Crumb="@L["Workbench:Eyebrow"]">
+    <Meta>
+        <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@StatusLabel</span>
+        <span class="cfg-meta-chip">@L["Console:Host"] · <code>@Environment.MachineName</code></span>
+        <span class="cfg-meta-chip">@L["Console:Zone"] · @TimeDisplay.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
+        @TitleAccessory
+    </Meta>
+    <Actions>
+        @if (ObservedAt is { } accepted)
         {
-            <div class="configuration-page-actions">
-                @Actions
-            </div>
+            <span class="cfg-capture">@L["Console:Captured"]<time datetime="@accepted.ToString("O")">@TimeDisplay.FormatTime(accepted)</time></span>
         }
-    </div>
-</header>
+        @Actions
+    </Actions>
+</MoPageMasthead>
 
 @code {
-    /// <summary>Gets or sets the localized heading for this Configuration route.</summary>
-    [Parameter, EditorRequired]
-    public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Subtitle { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    /// <summary>When this route last accepted the evidence it shows.</summary>
+    [Parameter] public DateTimeOffset? ObservedAt { get; set; }
+    [Parameter] public RenderFragment? TitleAccessory { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
 
-    /// <summary>Gets or sets the localized description beneath the route heading.</summary>
-    [Parameter, EditorRequired]
-    public string Subtitle { get; set; } = string.Empty;
+    private MoVisualRole StatusRole => Facade.MaintenanceReadOnlyReason is not null ? MoVisualRole.Neutral
+        : !Facade.HasManagedStore ? MoVisualRole.Info : Visibility.ShowSensitiveValues ? MoVisualRole.Warning : MoVisualRole.Success;
 
-    /// <summary>Gets or sets contextual status controls beside the title. The caller owns their state and overlays.</summary>
-    [Parameter]
-    public RenderFragment? TitleAccessory { get; set; }
-
-    /// <summary>Gets or sets route actions rendered in the common reserved action track.</summary>
-    [Parameter]
-    public RenderFragment? Actions { get; set; }
+    private string StatusLabel => Facade.MaintenanceReadOnlyReason is not null ? L["Console:Manual"]
+        : !Facade.HasManagedStore ? L["Console:StartupOnly"] : Visibility.ShowSensitiveValues ? L["Console:Visible"] : L["Console:Masked"];
 }

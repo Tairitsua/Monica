@@ -5,9 +5,9 @@
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
+<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
     <TitleContent><MoDialogHeading Text="@L["Sources:File:Title", _fileView?.Source.DisplayName ?? SourceKey]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-source-file" aria-busy="@(_loading ? "true" : "false")">
             @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Info" /> }
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert> }
@@ -35,6 +35,6 @@
                 @if (_loading) { <MoContentState Loading="true" Compact="true"><p>@L["Common:States:Loading"]</p></MoContentState> }
             }
         </div>
-    </DialogContent>
-    <DialogActions><div class="configuration-source-file-actions"><MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton></div></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><div class="configuration-source-file-actions"><MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton></div></FooterContent>
+</MoSideSheet>

@@ -1,3 +1,4 @@
+@inject NavigationManager Navigation
 @inject ConfigurationValueVisibility Visibility
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
@@ -7,44 +8,45 @@
 
 <PageTitle>@L["Pages:ConfigurationDebug:Title"]</PageTitle>
 <div class="configuration-debug-page" aria-busy="@(_loading ? "true" : "false")">
-    <ConfigurationPageHeader Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+    <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]">
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
+        <Finding>@if (_hasLoadedDebugView) {
+            <MoValueMark Role="MoVisualRole.Info">@ProviderGroups.Count @L["Console:Sources:PostureUnit"]</MoValueMark>
+            <span> · </span><MoValueMark Role="MoVisualRole.Warning">@SensitiveLineCount @L["Console:Debug:SensitiveLines"]</MoValueMark>
+            @if (_debugModeState is not null) { <span> · </span><MoValueMark Role="@PolicyRole">@L[PolicyKey]</MoValueMark> }
+        }</Finding>
+        <ChildContent>
+            <div class="cfg-dbg-strip"><strong>@L["Console:Debug:ProviderStripTitle"]</strong>
+                <div class="cfg-dbg-meter">@foreach (var group in ProviderGroups)
+                {
+                    <button type="button" class="@group.Role.ToCssClass()" style="@($"flex-grow:{group.Count}")" title="@($"{group.Source.DisplayName} · {group.Count}")" aria-label="@group.Source.DisplayName" @onclick="() => SetProvider(group.Source.SourceKey)"></button>
+                }</div>
+                <div class="cfg-dbg-chips"><button type="button" aria-pressed="@(Provider is null)" @onclick="() => SetProvider(null)">@L["Console:Debug:FilterAllProviders"]</button>
+                    @foreach (var group in ProviderGroups)
+                    { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@(Provider == group.Source.SourceKey)" @onclick="() => SetProvider(group.Source.SourceKey)"><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
+                </div>
+            </div>
+        </ChildContent>
+    </ConfigurationSignature>
     @if (_debugModeState is { } policy)
     {
-        <MudAlert Severity="@(policy.ActualValue ? Severity.Warning : Severity.Info)" Variant="Variant.Outlined">
-            <MudText Typo="Typo.subtitle1">@L["Debug:Policy:Title"]</MudText>
-            <MudText Typo="Typo.body2">@L["Debug:Policy:Description"]</MudText>
-            <dl class="configuration-debug-summary configuration-debug-policy-values">
-                <div><dt>@L["Debug:Policy:Actual"]</dt><dd>@FormatDebugMode(policy.ActualValue)</dd></div>
-                <div><dt>@L["Debug:Policy:ActualSource"]</dt><dd>@FormatPolicySource(policy.ActualSource)</dd></div>
-                <div><dt>@L["Debug:Policy:Candidate"]</dt><dd>@FormatDebugMode(policy.CandidateValue)</dd></div>
-                <div><dt>@L["Debug:Policy:CandidateSource"]</dt><dd>@FormatPolicySource(policy.CandidateSource)</dd></div>
-            </dl>
-            @if (policy.CandidateError is not null)
-            {
-                <MudText Color="Color.Error">@L["Debug:Policy:InvalidCandidate"]</MudText>
-            }
-            else if (policy.RequiresRestart)
-            {
-                <MudText>@L["Debug:Policy:RestartRequired"]</MudText>
-            }
-        </MudAlert>
+        <section class="cfg-policy-card"><header><div><h2>@L["Console:Debug:PolicyTitle"]</h2><p>@L["Console:Debug:PolicyDesc"]</p></div><MoValueMark Role="@PolicyRole">@L[PolicyKey]</MoValueMark></header>
+            <div class="cfg-policy-pair">
+                <div class="cfg-policy-cell"><strong>@L["Console:Debug:PolicyActual"]</strong><div class="cfg-policy-val"><b>@FormatDebugMode(policy.ActualValue)</b><code>@FormatPolicySource(policy.ActualSource)</code></div></div>
+                <div class="cfg-policy-cell @(policy.RequiresRestart || policy.CandidateError is not null ? "is-changed" : null)"><strong>@L["Console:Debug:PolicyCandidate"]</strong><div class="cfg-policy-val"><b>@FormatDebugMode(policy.CandidateValue)</b><code>@FormatPolicySource(policy.CandidateSource)</code></div></div>
+            </div>
+        </section>
     }
-    @if (_debugModeError is not null)
-    {
-        <MudAlert Severity="Severity.Error">@_debugModeError</MudAlert>
-    }
-    <section class="configuration-debug-feature">
-        <div class="configuration-debug-feature-context"><MoIcon Icon="@MoIcons.Braces" Size="1.5rem" /><p>@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilityScope"] : L["Debug:Workbench:Scope"])</p>@if (_debugObservedAtUtc is { } observed) { <div class="configuration-debug-observation"><span>@L["Debug:Workbench:AcceptedAt"]</span><time datetime="@observed.ToString("O")">@TimeDisplay.Format(observed)</time></div> }</div>
-        @if (_hasLoadedDebugView)
-        {
-            <dl class="configuration-debug-summary"><div><dt>@L["Debug:Workbench:LoadedLines"]</dt><dd>@_lines.Count</dd></div><div><dt>@L["Debug:Workbench:SensitiveLines"]</dt><dd>@SensitiveLineCount</dd></div><div><dt>@L["Debug:Workbench:MatchingLines"]</dt><dd>@FilteredLines.Count()</dd></div></dl>
-        }
-    </section>
+    @if (_debugModeError is not null) { <MudAlert Severity="Severity.Error">@_debugModeError</MudAlert> }
     <section class="configuration-debug-ledger">
-        <header class="configuration-debug-filter"><MudTextField ClearIcon="@MoIcons.Close" T="string" @bind-Value="_searchText" Label="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchLabel"] : L["Debug:Workbench:SearchLabel"])" Placeholder="@L["Debug:SearchPlaceholder"]" HelperText="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchHelp"] : L["Debug:Workbench:SearchHelp"])" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" /></header>
+        <header class="configuration-debug-filter"><MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@Search" ValueChanged="SetSearch" Label="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchLabel"] : L["Debug:Workbench:SearchLabel"])" Placeholder="@L["Debug:SearchPlaceholder"]" HelperText="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchHelp"] : L["Debug:Workbench:SearchHelp"])" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
+            <button type="button" class="cfg-sensitive-filter" aria-pressed="@(Sensitive == true)" @onclick="ToggleSensitiveFilter">@L["Console:Debug:FilterSensitiveOnly"]</button>
+            <span>@L["Console:Debug:MatchingLines"] <b>@FilteredLines.Count()</b></span>
+            <MoCopyButton Value="@SafeOutput" Label="@L["Console:Debug:CopySafe"]">@L["Console:Debug:CopySafe"]</MoCopyButton>
+        </header>
         @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Info" /> }
         @if (!string.IsNullOrWhiteSpace(_loadError)) { <div class="configuration-debug-feedback"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_loadError</MudAlert></div> }
         @if (!Visibility.ShowSensitiveValues && _hasLoadedDebugView && SensitiveLineCount > 0) { <div class="configuration-debug-feedback"><MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@L["Debug:SensitiveNotice", SensitiveLineCount]</MudAlert></div> }
@@ -57,8 +59,9 @@
                 @foreach (var line in FilteredLines)
                 {
                     var isRevealed = Visibility.ShowSensitiveValues || _revealedLines.Contains(line.Index);
-                    <div class="debug-line @(IsMatch(line) && !string.IsNullOrWhiteSpace(_searchText) ? "debug-line-match" : null) @(line.IsSensitive ? "debug-line-sensitive" : null)" data-revealed="@(isRevealed ? "true" : "false")" @key="line.Index">
-                        <span class="debug-line-number" aria-hidden="true">@(line.Index + 1)</span><code class="debug-line-content">@line.GetDisplayText(isRevealed)</code>
+                    <div class="debug-line @(IsMatch(line) && !string.IsNullOrWhiteSpace(Search) ? "debug-line-match" : null) @(line.IsSensitive ? "debug-line-sensitive" : null)" data-revealed="@(isRevealed ? "true" : "false")" @key="line.Index">
+                        <span class="debug-line-number" aria-hidden="true">@(line.Index + 1)</span><span class="debug-line-content">@if (line.DefinitionKey is { } definition) { <a href="@Navigation.Inspect(definition, line.Key)"><code>@line.Key</code></a> } else { <code>@line.Key</code> }<code>@(line.GetDisplayText(isRevealed)[line.Key.Length..])</code></span>
+                        @if (line.Source is { } source) { <small class="cfg-debug-provider">@source.DisplayName</small> }
                         @if (Visibility.ShouldMask(line.IsSensitive))
                         {
                             <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])"><MudIconButton Icon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" Color="Color.Default" Disabled="@_loading" aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])" aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)" /></MudTooltip>

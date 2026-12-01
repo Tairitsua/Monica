@@ -3,8 +3,8 @@
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
-    <DialogContent>
+<MoSideSheet Title="@Definition.DisplayName" Width="860px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
         <MudStack Spacing="3">
             <MudPaper Outlined="true" Class="pa-3">
                 <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
@@ -44,8 +44,8 @@
                 </div>
             }
         </MudStack>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         @if (AllowJsonEdit)
         {
             <MudButton Variant="Variant.Outlined"
@@ -55,8 +55,8 @@
             </MudButton>
         }
         <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;

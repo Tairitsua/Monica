@@ -7,9 +7,9 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="configuration-history-diff-dialog" ContentClass="pa-0" ActionsClass="pa-0">
+<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
     <TitleContent><MoDialogHeading Text="@DialogTitle" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-history-diff-dialog-content">
             @if (_group is not null || _focusPath is not null)
             {
@@ -125,8 +125,8 @@
                 <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_loadError</MudAlert>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="configuration-history-diff-dialog-actions">
             @if (_hasMore)
             {
@@ -134,8 +134,8 @@
             }
             <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>
 @code {
     private const string GROUP_SUMMARY_ENTRY_ID = "group";
 

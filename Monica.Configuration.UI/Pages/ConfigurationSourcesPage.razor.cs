@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
@@ -169,11 +171,51 @@ public partial class ConfigurationSourcesPage
         int EffectiveCount,
         int UnmanagedCount);
 
-    private string _sourceSearchText = string.Empty;
-    private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => string.IsNullOrWhiteSpace(_sourceSearchText)
-        ? _sourceInventories : _sourceInventories.Where(inventory => SourceMatches(inventory.Source));
+    [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "filter")] private string? Filter { get; set; }
+    [SupplyParameterFromQuery(Name = "provider")] private string? Provider { get; set; }
+    private static readonly string[] SourceFilters = ["All", "Writable", "Overridden", "Managed"];
+    private readonly Dictionary<string, ElementReference> _ladder = [];
+    private readonly Dictionary<string, bool> _opened = [];
+    private string? ActiveKey => Provider ?? _sourceInventories.FirstOrDefault()?.Source.SourceKey;
+    private int Effective => _sourceInventories.Sum(i => i.EffectiveValueCount);
+    private int ManagedEffective => _sourceInventories.Sum(i => i.Items.Count(v => v.IsManagedByMonica && v.IsEffective));
+    private int Shadowed => _sourceInventories.Sum(i => i.SuppliedValueCount - i.EffectiveValueCount);
+    private string BarWidth(int count) => FormattableString.Invariant($"width:{100d * count / Math.Max(1, _sourceInventories.Max(i => i.SuppliedValueCount)):0.###}%");
 
-    private bool SourceMatches(ConfigurationSourceDescriptor source) =>
-        new[] { source.DisplayName, source.SourceKey, source.PhysicalPath, source.SourcePath, source.ProviderType, source.Kind.ToString() }
-            .Any(value => value?.Contains(_sourceSearchText, StringComparison.OrdinalIgnoreCase) == true);
+    private bool IsExpanded(string key) => _opened.TryGetValue(key, out var expanded) ? expanded :
+        Provider == key || _sourceInventories.Take(3).Any(i => i.Source.SourceKey == key);
+
+    private void SelectProvider(string key)
+    {
+        _opened[key] = true;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", key), replace: true);
+    }
+
+    private async Task MoveProviderAsync(KeyboardEventArgs args, string key)
+    {
+        var offset = args.Key switch { "ArrowDown" => 1, "ArrowUp" => -1, _ => 0 };
+        if (offset == 0) return;
+        var keys = _sourceInventories.Select(i => i.Source.SourceKey).ToArray();
+        var next = keys[Math.Clamp(Array.IndexOf(keys, key) + offset, 0, keys.Length - 1)];
+        SelectProvider(next);
+        if (_ladder.TryGetValue(next, out var element)) await element.FocusAsync();
+    }
+
+    private void SelectFilter(string filter) => SetQuery(nameof(Filter), filter == "All" ? null : filter);
+    private void SetQuery(string name, string? value) => Navigation.NavigateTo(
+        Navigation.GetUriWithQueryParameter(name == nameof(Search) ? "q" : "filter", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
+
+    private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => _sourceInventories.Where(inventory =>
+        (Filter switch { "Writable" => inventory.Source.IsWritable, "Managed" => inventory.Source.IsManagedByMonica,
+            "Overridden" => inventory.SuppliedValueCount > inventory.EffectiveValueCount, _ => true }) && SourceMatches(inventory));
+
+    private bool SourceMatches(ConfigurationSourceInventory inventory)
+    {
+        if (string.IsNullOrWhiteSpace(Search)) return true;
+        bool Matches(string? text) => text?.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase) == true;
+        var source = inventory.Source;
+        return new[] { source.DisplayName, source.SourceKey, source.PhysicalPath, source.SourcePath, source.ProviderType, source.Kind.ToString() }.Any(Matches)
+            || inventory.Items.Any(i => Matches(i.ConfigurationPath) || Matches(i.DefinitionKey) || Matches(i.DefinitionDisplayName) || Matches(i.NodeLabel));
+    }
 }
