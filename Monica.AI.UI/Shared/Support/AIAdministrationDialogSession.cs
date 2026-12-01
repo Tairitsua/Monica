@@ -74,7 +74,7 @@ internal sealed class AIAdministrationDialogSession(IDialogService dialogs, Func
             [nameof(AIAdministrationConfirmation.Title)] = title,
             [nameof(AIAdministrationConfirmation.Description)] = description,
             [nameof(AIAdministrationConfirmation.ConfirmText)] = confirmText
-        }, new() { FullWidth = true, MaxWidth = MaxWidth.Small, CloseButton = true, CloseOnEscapeKey = true })
+        }, new() { FullWidth = true, MaxWidth = MaxWidth.Small, CloseButton = false, CloseOnEscapeKey = true })
         is { Canceled: false, Data: true };
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

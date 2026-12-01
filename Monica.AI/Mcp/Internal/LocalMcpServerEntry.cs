@@ -66,7 +66,7 @@ internal sealed record LocalMcpServerEntry(
             tools);
     }
 
-    internal McpCatalogEntryInfo ToInfo(AgentCapabilityState state)
+    internal McpCatalogEntryInfo ToInfo(AgentCapabilityState state, bool? hostExposureActive)
     {
         var catalogEnabled = state.McpEnabled;
         var entryEnabled = state.IsEntryEnabled(AgentCapabilityKind.Mcp, Definition.Name);
@@ -97,7 +97,10 @@ internal sealed record LocalMcpServerEntry(
                 tool.Name,
                 tool.Description,
                 isAgentToolEnabled,
-                AgentCapabilitySchemaParser.FormatSchema(tool.SdkTool.ProtocolTool.InputSchema))).ToList());
+                AgentCapabilitySchemaParser.FormatSchema(tool.SdkTool.ProtocolTool.InputSchema))).ToList())
+        {
+            HostExposureActive = hostExposureActive
+        };
     }
 
     internal bool IsStartupEnabled(AgentCapabilityState state)

@@ -156,6 +156,10 @@ public sealed record AgentCapabilityEntryInfo
     /// </summary>
     public McpCatalogSourceKind? McpSourceKind { get; }
 
+    /// <summary>Whether MCP serving was enabled in the local host's startup snapshot. Null means inapplicable or unobserved.</summary>
+    /// <remarks>This can differ from the desired Skill-to-MCP configuration until the next host start.</remarks>
+    public bool? McpHostExposureActive { get; init; }
+
     /// <summary>
     /// Monica-owned MCP transport for local MCP servers.
     /// </summary>

@@ -13,66 +13,25 @@ namespace Monica.AI.UI.UIAgentCapabilities.State;
 internal sealed class AgentCapabilityAdministrationState(
     AgentCapabilityFacade capabilities,
     McpFacade mcp,
-    IStringLocalizer<AIResource> localizer) : IAsyncDisposable
+    IStringLocalizer<AIResource> localizer,
+    AIWorkspaceProbeJournal probes) : IAsyncDisposable
 {
     private readonly AIAdministrationOperationLifetime _lifetime = new();
-    private string? _selectedKey;
-    private long _selectionVersion;
-
     internal AgentCapabilityManagementInfo? Management { get; private set; }
-    internal bool HasLoaded { get; private set; }
+    internal DateTimeOffset? CapturedAt { get; private set; }
     internal bool IsBusy { get; private set; }
+    internal bool IsStale { get; private set; }
     internal bool IsRetired => _lifetime.IsRetired;
     internal string? Error { get; private set; }
-    internal AgentCapabilityKind ActiveKind { get; private set; } = AgentCapabilityKind.Skill;
-    internal string Query { get; private set; } = string.Empty;
-    internal bool? EnabledFilter { get; private set; }
-    internal AgentCapabilitySourceKind? SkillSourceFilter { get; private set; }
-    internal McpCatalogSourceKind? McpSourceFilter { get; private set; }
-    internal CapabilityProbeOutcome? LastProbe { get; private set; }
-    internal IReadOnlyList<AgentCapabilityEntryInfo> CurrentEntries => ActiveKind == AgentCapabilityKind.Skill
-        ? Management?.Skills ?? [] : Management?.McpEntries ?? [];
-    internal AgentCapabilityEntryInfo? SelectedEntry => CurrentEntries.FirstOrDefault(entry => SameKey(entry.Key, _selectedKey));
-    internal bool IsCatalogEnabled => ActiveKind == AgentCapabilityKind.Skill
-        ? Management?.AreSkillsEnabled == true : Management?.AreMcpToolsEnabled == true;
-    internal IReadOnlyList<AgentCapabilityEntryInfo> VisibleEntries => CurrentEntries.Where(entry =>
-        (EnabledFilter is null || entry.IsEnabled == EnabledFilter)
-        && (ActiveKind != AgentCapabilityKind.Skill || SkillSourceFilter is null || entry.SourceKind == SkillSourceFilter)
-        && (ActiveKind != AgentCapabilityKind.Mcp || McpSourceFilter is null || entry.McpSourceKind == McpSourceFilter)
-        && (Matches(entry.Name) || Matches(entry.Title) || Matches(entry.Description) || entry.Tools.Any(tool => Matches(tool.Name))))
-        .ToArray();
+    internal CapabilityProbeOutcome? Probe(string entry) =>
+        Management is { } management ? probes.Mcp.GetValueOrDefault((management.Revision, entry)) : null;
 
-    internal void SetQuery(string? value) => _lifetime.TryApply(() => Query = value ?? string.Empty);
-    internal void SetEnabledFilter(bool? value) => _lifetime.TryApply(() => EnabledFilter = value);
-    internal void SetSkillSourceFilter(AgentCapabilitySourceKind? value) => _lifetime.TryApply(() => SkillSourceFilter = value);
-    internal void SetMcpSourceFilter(McpCatalogSourceKind? value) => _lifetime.TryApply(() => McpSourceFilter = value);
-    internal void ClearFilters() => _lifetime.TryApply(() =>
+    internal async Task<bool> RefreshAsync()
     {
-        Query = string.Empty;
-        EnabledFilter = null;
-        SkillSourceFilter = null;
-        McpSourceFilter = null;
-    });
-
-    internal void SetActiveKind(AgentCapabilityKind kind) => _lifetime.TryApply(() =>
-    {
-        if (kind is not (AgentCapabilityKind.Skill or AgentCapabilityKind.Mcp) || kind == ActiveKind) return;
-        ActiveKind = kind;
-        _selectionVersion++;
-        LastProbe = null;
-        EnsureSelectedEntry();
-    });
-
-    internal void SelectEntry(AgentCapabilityEntryInfo entry) => _lifetime.TryApply(() =>
-    {
-        if (entry.Kind != ActiveKind || !CurrentEntries.Any(item => SameKey(item.Key, entry.Key)) || SameKey(_selectedKey, entry.Key)) return;
-        _selectedKey = entry.Key;
-        _selectionVersion++;
-        LastProbe = null;
-    });
-
-    internal async Task<bool> RefreshAsync() => await ApplyManagementAsync(
-        token => capabilities.GetManagementInfoAsync(token)) is null;
+        var result = await ApplyManagementAsync(token => capabilities.GetManagementInfoAsync(token));
+        _lifetime.TryApply(() => IsStale = result is not null && Management is not null);
+        return result is null;
+    }
 
     internal Task<string?> SetCatalogEnabledAsync(AgentCapabilityKind kind, bool enabled) =>
         ApplyManagementAsync(token => capabilities.SetCatalogEnabledAsync(kind, enabled, token));
@@ -93,7 +52,7 @@ internal sealed class AgentCapabilityAdministrationState(
 
     /// <summary>Saves a submitted profile; dialog callers should use the captured-origin overload when editing.</summary>
     internal Task<string?> SaveExternalProfileAsync(ExternalMcpClientProfile profile, CancellationToken ct = default) =>
-        ApplyManagementAsync(token => mcp.SaveExternalProfileAsync(profile, token), ct, profile.Headers, profile.Name);
+        ApplyManagementAsync(token => mcp.SaveExternalProfileAsync(profile, token), ct, profile.Headers);
 
     internal Task<string?> SaveExternalProfileAsync(
         ExternalMcpProfileEditCapture capture, ExternalMcpClientProfile profile, CancellationToken ct = default)
@@ -120,51 +79,36 @@ internal sealed class AgentCapabilityAdministrationState(
     internal Task<string?> TestMcpAsync(AgentCapabilityEntryInfo entry)
     {
         if (!OwnsEntry(entry) || entry.Kind != AgentCapabilityKind.Mcp) return Task.FromResult<string?>(GenericError);
-        var selectionVersion = _selectionVersion;
         var revision = Management!.Revision;
         return RunOperationAsync(async token =>
         {
-            _lifetime.TryApply(() => LastProbe = null);
             var result = await mcp.TestConnectivityAsync(entry.Name, token);
             token.ThrowIfCancellationRequested();
-            if (IsRetired || _selectionVersion != selectionVersion || !SameKey(SelectedEntry?.Key, entry.Key)
-                || Management?.Revision != revision || !OwnsEntry(entry)) return null;
-            var error = result.WithoutData();
-            var connectivity = result.Data;
-            if (result.IsFailure() || connectivity is null)
-            {
-                var diagnostic = Redact(error.Message ?? GenericError, entry.McpExternalProfile?.Headers);
-                _lifetime.TryApply(() => LastProbe = new(entry.Key, entry.Name, revision, null, diagnostic));
-                return diagnostic;
-            }
-            var sanitized = connectivity with { Message = Redact(connectivity.Message, entry.McpExternalProfile?.Headers) };
-            var probeError = sanitized.Success ? null : sanitized.Message;
-            _lifetime.TryApply(() => LastProbe = new(entry.Key, entry.Name, revision, sanitized, probeError));
-            return probeError;
+            var sanitized = result.Data is { } evidence
+                ? evidence with { Message = Redact(evidence.Message, entry.McpExternalProfile?.Headers) } : null;
+            var error = result.IsFailure() || sanitized is null
+                ? Redact(result.Message ?? GenericError, entry.McpExternalProfile?.Headers)
+                : sanitized.Success ? null : sanitized.Message;
+            _lifetime.TryApply(() => probes.Mcp[(revision, entry.Key)] = new(entry.Key, entry.Name, revision, sanitized, error));
+            return null;
         });
     }
 
     private Task<string?> ApplyManagementAsync(
         Func<CancellationToken, Task<Result<AgentCapabilityManagementInfo>>> producer,
-        CancellationToken ct = default, IReadOnlyDictionary<string, string>? headers = null, string? selectName = null) =>
+        CancellationToken ct = default, IReadOnlyDictionary<string, string>? headers = null) =>
         RunOperationAsync(async token =>
         {
             var result = await producer(token);
             token.ThrowIfCancellationRequested();
             var error = result.WithoutData();
             var management = result.Data;
-            if (result.IsFailure()) return Redact(error.Message ?? GenericError, headers);
+            if (result.IsFailure() || management is null) return Redact(error.Message ?? GenericError, headers);
             _lifetime.TryApply(() =>
             {
                 Management = management;
-                HasLoaded = true;
-                LastProbe = null;
-                EnsureSelectedEntry();
-                if (selectName is not null && ActiveKind == AgentCapabilityKind.Mcp)
-                {
-                    var saved = CurrentEntries.FirstOrDefault(entry => SameKey(entry.Name, selectName));
-                    if (saved is not null) _selectedKey = saved.Key;
-                }
+                CapturedAt = DateTimeOffset.UtcNow;
+                IsStale = false;
             });
             return _lifetime.IsRetired ? GenericError : null;
         }, ct);
@@ -196,17 +140,8 @@ internal sealed class AgentCapabilityAdministrationState(
         finally { _lifetime.TryApply(() => IsBusy = false); }
     }
 
-    private void EnsureSelectedEntry()
-    {
-        if (SelectedEntry is not null) return;
-        _selectedKey = CurrentEntries.FirstOrDefault()?.Key;
-        _selectionVersion++;
-    }
-
     private bool OwnsEntry(AgentCapabilityEntryInfo entry) => !IsRetired
         && Management?.Entries.Any(item => ReferenceEquals(item, entry)) == true;
-    private bool Matches(string value) => string.IsNullOrWhiteSpace(Query)
-        || value.Contains(Query.Trim(), StringComparison.OrdinalIgnoreCase);
     private string GenericError => localizer["Error:Generic"].Value;
     private static bool SameKey(string? left, string? right) => left is not null && right is not null
         && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);

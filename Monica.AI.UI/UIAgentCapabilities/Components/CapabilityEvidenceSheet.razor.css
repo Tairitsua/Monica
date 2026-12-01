@@ -1,0 +1,19 @@
+.capability-evidence-toolbar, .capability-evidence-intro, .capability-tool > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.capability-evidence-toolbar { justify-content: flex-start; }
+.capability-evidence { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.capability-evidence p { color: var(--mud-palette-text-secondary); font-size: 13px; }
+.capability-evidence h3 { font-size: 14px; margin: 0; }
+.capability-evidence-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
+.capability-evidence-facts > div, .capability-tool, .capability-schema { padding: 9px 11px; border: 1px solid var(--mud-palette-divider); border-radius: 8px; min-width: 0; }
+.capability-evidence-facts dt { color: var(--mud-palette-text-secondary); font-size: 11px; }
+.capability-evidence-facts dd { margin: 3px 0 0; font-size: 12px; }
+.capability-tool { display: grid; gap: 8px; }
+.capability-schema summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
+.capability-schema pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+@media (max-width: 440px) { .capability-evidence-facts { grid-template-columns: minmax(0,1fr); } }

@@ -3,7 +3,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px">
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px">
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
     <DialogContent><div class="ai-confirmation-content"><p>@Description</p></div></DialogContent>
     <DialogActions>

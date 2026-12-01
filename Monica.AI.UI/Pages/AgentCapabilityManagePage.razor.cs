@@ -13,6 +13,7 @@ using Monica.AI.UI.UIAgentCapabilities.State;
 using Monica.AI.UI.UIMcp.Components;
 using Monica.UI.Icons;
 using MudBlazor;
+using static Monica.AI.UI.UIAgentCapabilities.State.AgentCapabilityPresentation;
 
 namespace Monica.AI.UI.Pages;
 
@@ -37,106 +38,72 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     [Inject] private IJSRuntime JSRuntime { get; set; } = null!;
     [Inject] private NavigationManager NavigationManager { get; set; } = null!;
 
+    [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "source")] private string? Source { get; set; }
+    [SupplyParameterFromQuery(Name = "avail")] private string? Availability { get; set; }
+    [SupplyParameterFromQuery(Name = "inspect")] private string? Inspect { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] private string? Tab { get; set; }
+
     private readonly AIAdministrationOperationLifetime _ui = new();
     private AgentCapabilityAdministrationState _state = null!;
     private AIAdministrationDialogSession _dialogs = null!;
-    private ElementReference _pageElement;
-    private readonly string _focusVisit = "capability-" + Guid.NewGuid().ToString("N");
-    private long _focusVersion;
-    private FocusIntent? _focusIntent;
-    private Task<IJSObjectReference>? _focusModuleImport;
-    private bool _catalogOpen;
+    private bool? _sourcesExpanded;
     private bool _clipboardBusy;
 
-    private bool Busy => _state?.IsBusy == true;
-    private string BusyAttribute => Busy ? "true" : "false";
-    private string PageTitleText => L[CatalogKind == AgentCapabilityKind.Mcp ? "Capabilities:Mcp:PageTitle" : "Capabilities:Skill:PageTitle"];
-    private string PageSubtitleText => L[CatalogKind == AgentCapabilityKind.Mcp ? "Capabilities:Mcp:PageSubtitle" : "Capabilities:Skill:PageSubtitle"];
-    private string ResultCount => L["Capabilities:Administration:ResultCount", _state.VisibleEntries.Count, _state.CurrentEntries.Count];
-    private string EffectiveFilter => _state.EnabledFilter switch { true => "available", false => "unavailable", _ => "all" };
-    private string SourceFilter => _state.ActiveKind == AgentCapabilityKind.Skill
-        ? _state.SkillSourceFilter?.ToString() ?? "all" : _state.McpSourceFilter?.ToString() ?? "all";
-    private bool HasFilters => !string.IsNullOrWhiteSpace(_state.Query) || _state.EnabledFilter is not null
-        || (_state.ActiveKind == AgentCapabilityKind.Skill ? _state.SkillSourceFilter is not null : _state.McpSourceFilter is not null);
+    private bool IsSkill => CatalogKind == AgentCapabilityKind.Skill;
+    private bool Busy => _state.IsBusy;
+    private string ActiveRoute => IsSkill ? PAGE_URL : McpCapabilityManagePage.PAGE_URL;
+    private string PageTitleText => L[IsSkill ? "Administration:Skills" : "Administration:Mcp"];
+    private string PageSubtitleText => L[IsSkill ? "Workspace:SkillScope" : "Workspace:McpScope"];
+    private bool HasFilters => !string.IsNullOrWhiteSpace(Query) || Source is not null || Availability is not null;
+    private int InspectorTab => Tab switch { "tools" => 1, "resources" or "connection" => 2, _ => 0 };
+    private IReadOnlyList<AgentCapabilityEntryInfo> Entries => IsSkill ? _state.Management?.Skills ?? [] : _state.Management?.McpEntries ?? [];
+    private AgentCapabilityEntryInfo? Inspected => _state.Management?.Entries.FirstOrDefault(entry => Same(entry.Key, Inspect));
+    private IReadOnlyList<AgentCapabilityEntryInfo> VisibleEntries => Entries.Where(entry =>
+        (string.IsNullOrWhiteSpace(Query) || Matches(entry.Name) || Matches(entry.Title) || Matches(entry.Description)
+            || Matches(entry.SourcePath) || Matches(entry.McpExternalProfile?.Endpoint) || entry.Tools.Any(tool => Matches(tool.Name)))
+        && (Availability is null || !IsSkill || Standing(entry) == Availability)
+        && (Source is null || string.Equals(Source, IsSkill ? entry.SourceKind?.ToString() : entry.McpSourceKind?.ToString(), StringComparison.OrdinalIgnoreCase))).ToArray();
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        _state = new(CapabilityFacade, McpFacade, L);
-        _state.SetActiveKind(CatalogKind);
+        _state = new(CapabilityFacade, McpFacade, L, Observations);
         _dialogs = new(DialogService, action => InvokeAsync(action));
-        await _state.RefreshAsync();
-        _catalogOpen = _state.SelectedEntry is null;
+        return RefreshAsync();
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private Task RefreshAsync() => _state.RefreshAsync();
+    private void OnSearch(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("q", Normalize(args.Value))));
+    private void OnSource(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("source", Normalize(args.Value))));
+    private void DismissInspection() => NavigationManager.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
+    private void SetInspectorTab(int tab) => NavigationManager.NavigateTo(Route(("tab", tab switch
     {
-        if (_focusIntent is not { } intent || _ui.IsRetired) return;
-        _focusIntent = null;
-        try
-        {
-            await _ui.RunAsync(async token =>
-            {
-                token.ThrowIfCancellationRequested();
-                // Observe the actual resource-producing task even if this visit retires during import.
-                _focusModuleImport ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/UIAgentCapabilities/capability-picker.js").AsTask();
-                var module = await _focusModuleImport;
-                if (_ui.IsRetired || intent.Version != _focusVersion || intent.Key != (_state.SelectedEntry?.Key ?? string.Empty)) return;
-                await module.InvokeVoidAsync("reveal", _pageElement, _focusVisit, intent.Version, intent.Kind, intent.Key);
-            });
-        }
-        catch (OperationCanceledException) when (_ui.IsRetired) { }
-        catch (JSDisconnectedException) { }
-    }
+        1 => "tools",
+        2 => Inspected?.Kind == AgentCapabilityKind.Skill ? "resources" : "connection",
+        _ => null
+    })), replace: true);
+    private void InspectRelated(string key) => NavigationManager.NavigateTo(Route(("inspect", key), ("tab", null)));
+    private string InspectHref(AgentCapabilityEntryInfo entry, string? tab = null) => Route(("inspect", entry.Key), ("tab", tab));
+    private string Route(params (string Key, object? Value)[] values) => NavigationManager.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
+    internal static string CapabilityLink(AgentCapabilityEntryInfo entry) => (entry.Kind == AgentCapabilityKind.Skill ? PAGE_URL : McpCapabilityManagePage.PAGE_URL)
+        + "?inspect=" + Uri.EscapeDataString(entry.Key);
 
-    private void CancelFocusIntent() { _focusVersion++; _focusIntent = null; }
-    private void SetQuery(string? value) { CancelFocusIntent(); _state.SetQuery(value); }
-    private void ClearFilters() { CancelFocusIntent(); _state.ClearFilters(); }
-
-    private async Task RefreshAsync()
+    private AgentCapabilityEntryInfo? Related(AgentCapabilityEntryInfo? entry) => entry?.Kind switch
     {
-        if (Busy || _ui.IsRetired) return;
-        CancelFocusIntent();
-        await _state.RefreshAsync();
-        if (_ui.IsRetired) return;
-        if (_state.SelectedEntry is null) _catalogOpen = true;
-        await InvokeAsync(StateHasChanged);
-    }
+        AgentCapabilityKind.Skill when entry.SkillMcpServerName is { } server => _state.Management?.McpEntries.FirstOrDefault(item =>
+            item.McpSourceKind == McpCatalogSourceKind.SkillServer && Same(item.Name, server)),
+        AgentCapabilityKind.Mcp when entry.McpSourceKind == McpCatalogSourceKind.SkillServer => _state.Management?.Skills.FirstOrDefault(item => Same(item.SkillMcpServerName, entry.Name)),
+        _ => null
+    };
 
-    private void SetEffectiveFilter(string value)
-    {
-        CancelFocusIntent();
-        _state.SetEnabledFilter(value switch { "available" => true, "unavailable" => false, _ => null });
-    }
-
-    private void SetSourceFilter(string value)
-    {
-        CancelFocusIntent();
-        if (_state.ActiveKind == AgentCapabilityKind.Skill)
-            _state.SetSkillSourceFilter(Enum.TryParse<AgentCapabilitySourceKind>(value, out var skillSource) ? skillSource : null);
-        else
-            _state.SetMcpSourceFilter(Enum.TryParse<McpCatalogSourceKind>(value, out var mcpSource) ? mcpSource : null);
-    }
-
-    private void ToggleCatalog()
-    {
-        if (_ui.IsRetired) return;
-        CancelFocusIntent();
-        _catalogOpen = !_catalogOpen;
-        if (_catalogOpen) _focusIntent = new(_focusVersion, "catalog", _state.SelectedEntry?.Key ?? string.Empty);
-    }
-
-    private void SelectEntry(AgentCapabilityEntryInfo entry)
-    {
-        if (_ui.IsRetired) return;
-        _state.SelectEntry(entry);
-        if (_state.SelectedEntry?.Key != entry.Key) return;
-        CancelFocusIntent();
-        _catalogOpen = false;
-        // Reveal the selected dossier in either layout without changing the inventory's local scroll.
-        _focusIntent = new(_focusVersion, "detail", entry.Key);
-    }
-
-    private Task SetCatalogEnabledAsync(bool enabled) => RunMutationAsync(() => _state.SetCatalogEnabledAsync(_state.ActiveKind, enabled));
+    private bool Matches(string? value) => value?.Contains(Query!, StringComparison.OrdinalIgnoreCase) == true;
+    private static string? Normalize(object? value) => string.IsNullOrWhiteSpace(value?.ToString()) ? null : value.ToString()!.Trim();
+    private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+    private static string Transport(AgentCapabilityEntryInfo entry) => entry.McpExternalProfile?.TransportMode.ToString() ?? entry.McpTransportKind?.ToString() ?? "—";
+    private static int IssueCount(IEnumerable<AgentCapabilityFileSkillSourceStatusInfo> sources) => sources.Sum(source =>
+        source.Issues.Count + source.Paths.Sum(path => Math.Max(path.Exists ? 0 : 1, path.Issues.Count)));
+    private Task SetCatalogEnabledAsync(bool enabled) => RunMutationAsync(() => _state.SetCatalogEnabledAsync(CatalogKind, enabled));
     private Task SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunMutationAsync(() => _state.SetEntryEnabledAsync(entry, enabled));
     private Task SetSkillMcpServerEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunMutationAsync(() => _state.SetSkillMcpServerEnabledAsync(entry, enabled));
 
@@ -183,76 +150,13 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
             && !_ui.IsRetired) await RunMutationAsync(() => _state.DeleteExternalProfileAsync(entry));
     }
 
-    private async Task TestMcpAsync(AgentCapabilityEntryInfo entry)
+    private async Task TestAndShowAsync(AgentCapabilityEntryInfo entry)
     {
         if (Busy || _ui.IsRetired) return;
         await _state.TestMcpAsync(entry);
-        if (_ui.IsRetired || _state.LastProbe is not { } probe || probe.EntryKey != entry.Key) return;
-        if (probe.Result is { } result)
-            Snackbar.Add(FormatConnectivityMessage(result), result.Success ? Severity.Success : Severity.Error);
-    }
-
-    private static string GetEntryIcon(AgentCapabilityEntryInfo entry) => entry.Kind == AgentCapabilityKind.Skill
-        ? MoIcons.Sparkle : MoIcons.Workflow;
-
-    private static Color GetStatusColor(AgentCapabilityEntryInfo entry)
-    {
-        if (entry.IsEnabled) return Color.Success;
-        if (!entry.IsCatalogEnabled || !entry.IsEntryEnabled || !entry.IsBuiltInEnabled
-            || entry.DisabledReason is McpCapabilityMessageCode.DisabledReason.SkillMcpExposureDisabled
-                or McpCapabilityMessageCode.DisabledReason.NotAgentTool or McpCapabilityMessageCode.DisabledReason.SkillServerNotAgentTool)
-            return Color.Default;
-        return Color.Warning;
-    }
-
-    private string GetStatusText(AgentCapabilityEntryInfo entry) => L[entry.IsEnabled
-        ? "Capabilities:Administration:Available" : "Capabilities:Administration:Unavailable"];
-    private string BooleanText(bool value) => L[value ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"];
-    private string GetSourceText(AgentCapabilityEntryInfo entry) => entry.McpSourceKind is { } mcpSource
-        ? GetMcpSourceKindText(mcpSource) : L[entry.SourceKind == AgentCapabilitySourceKind.ExternalFile
-            ? "Capabilities:Skill:External" : "Capabilities:Administration:CodeDefined"];
-
-    private string GetMcpSourceKindText(McpCatalogSourceKind source) => L[source switch
-    {
-        McpCatalogSourceKind.LocalServer => "Capabilities:Mcp:Source:LocalServer",
-        McpCatalogSourceKind.SkillServer => "Capabilities:Mcp:Source:SkillServer",
-        McpCatalogSourceKind.ExternalClient => "Capabilities:Mcp:Source:ExternalClient",
-        _ => "Capabilities:Administration:CodeDefined"
-    }];
-
-    private string FormatDisabledReason(string reason)
-    {
-        if (SkillCapabilityMessageCode.DisabledReason.TryParseRequiredModulesMissing(reason, out var missingModules))
-            return L["Capabilities:Skill:DisabledReason:RequiredModulesMissing", missingModules];
-        return reason switch
-        {
-            SkillCapabilityMessageCode.DisabledReason.ImplementationDisabled => L["Capabilities:Skill:DisabledReason:ImplementationDisabled"],
-            SkillCapabilityMessageCode.DisabledReason.ReadOnlyFileAccessNoRoots => L["Capabilities:Skill:DisabledReason:ReadOnlyFileAccessNoRoots"],
-            SkillCapabilityMessageCode.DisabledReason.CatalogDisabled => L["Capabilities:Skill:DisabledReason:CatalogDisabled"],
-            SkillCapabilityMessageCode.DisabledReason.EntryDisabled => L["Capabilities:Skill:DisabledReason:EntryDisabled"],
-            McpCapabilityMessageCode.DisabledReason.SkillMcpExposureDisabled => L["Capabilities:Mcp:DisabledReason:SkillMcpExposureDisabled"],
-            McpCapabilityMessageCode.DisabledReason.SkillServerNotAgentTool => L["Capabilities:Mcp:DisabledReason:SkillServerNotAgentTool"],
-            McpCapabilityMessageCode.DisabledReason.NotAgentTool => L["Capabilities:Mcp:DisabledReason:NotAgentTool"],
-            McpCapabilityMessageCode.DisabledReason.CatalogDisabled => L["Capabilities:Mcp:DisabledReason:CatalogDisabled"],
-            McpCapabilityMessageCode.DisabledReason.EntryDisabled => L["Capabilities:Mcp:DisabledReason:EntryDisabled"],
-            _ => reason
-        };
-    }
-
-    private string FormatConnectivityMessage(McpConnectivityTestResult result) => result.Message switch
-    {
-        McpCapabilityMessageCode.Connectivity.ConnectedToEndpoint => L["Capabilities:Mcp:Connectivity:ConnectedToEndpoint", result.ToolCount],
-        McpCapabilityMessageCode.Connectivity.ConnectedAndListedTools => L["Capabilities:Mcp:Connectivity:ConnectedAndListedTools", result.ToolCount],
-        McpCapabilityMessageCode.Connectivity.LocalHttpDisplayUrlMissing => L["Capabilities:Mcp:Connectivity:LocalHttpDisplayUrlMissing", result.ToolCount],
-        McpCapabilityMessageCode.Connectivity.LocalStdioInProcessReady => L["Capabilities:Mcp:Connectivity:LocalStdioInProcessReady", result.ToolCount],
-        _ => result.Message
-    };
-
-    private static string SanitizeDiagnostic(AgentCapabilityEntryInfo entry, string diagnostic)
-    {
-        foreach (var value in (entry.McpExternalProfile?.Headers.Values.AsEnumerable() ?? []).Where(value => !string.IsNullOrEmpty(value)).OrderByDescending(value => value.Length))
-            diagnostic = diagnostic.Replace(value, "[redacted]", StringComparison.Ordinal);
-        return diagnostic;
+        if (_ui.IsRetired || _state.Probe(entry.Key) is not { } probe) return;
+        if (probe.Result is { } result) Snackbar.Add(Connectivity(L, result), result.Success ? Severity.Success : Severity.Error);
+        NavigationManager.NavigateTo(InspectHref(entry, "connection"), replace: Same(entry.Key, Inspect));
     }
 
     private static bool CanCopyMcpConfig(AgentCapabilityEntryInfo entry) => entry.Kind == AgentCapabilityKind.Mcp
@@ -312,15 +216,5 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
 
     /// <summary>Cancels and drains component-owned consumers without disposing borrowed services.</summary>
     public async ValueTask DisposeAsync() => await Task.WhenAll(
-        _ui.RetireAsync(DisposeFocusModuleAsync).AsTask(), _dialogs.DisposeAsync().AsTask(), _state.DisposeAsync().AsTask());
-
-    private async ValueTask DisposeFocusModuleAsync()
-    {
-        if (_focusModuleImport is null) return;
-        try { await (await _focusModuleImport).DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) when (_ui.IsRetired) { }
-    }
-
-    private sealed record FocusIntent(long Version, string Kind, string Key);
+        _ui.RetireAsync().AsTask(), _dialogs.DisposeAsync().AsTask(), _state.DisposeAsync().AsTask());
 }

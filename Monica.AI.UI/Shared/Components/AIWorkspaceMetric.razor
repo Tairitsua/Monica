@@ -1,0 +1,14 @@
+@using Monica.UI.Shared.Components.Visual
+
+<div class="aiw-metric @Role.ToCssClass()">
+    <span><i class="mo-vl-swatch"></i>@Label</span>
+    <strong>@Value</strong>
+    <small>@Note</small>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
+}

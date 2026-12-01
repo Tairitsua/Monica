@@ -1,0 +1,123 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Chat.Facades
+@using Monica.AI.Configuration.Facades
+@using Monica.AI.Configuration.Models
+@using Monica.AI.Facades
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Pages
+@using Monica.Core.Results
+@using Monica.UI.Shared.Components.Navigation
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shell.Support
+@inject IStringLocalizer<AIResource> L
+@inject AIConfigurationFacade Configuration
+@inject ChatFacade Chat
+@inject PageAccessEvaluator PageAccess
+@inject AgentCapabilityFacade Capabilities
+@inject ChatHistoryFacade History
+@implements IAsyncDisposable
+
+<div class="ai-workspace-navigation">
+    <MoWorkbenchNavigation Compact="true" Label="@L["Administration:Navigation"]">
+        @NavLink(ChatPage.PAGE_URL, MoIcons.Bot, L["Pages:AIChat:Title"], (SessionCount ?? _historyCount)?.ToString(), MoVisualRole.Warning)
+        @if (_canManageProviders) { @NavLink(ProviderManagePage.PAGE_URL, MoIcons.Network, L["Workspace:Providers"], Fraction(ReadyProviders, Providers?.Providers.Count), ReadyProviders < Providers?.Providers.Count ? MoVisualRole.Error : MoVisualRole.Success) }
+        @if (_canManageSkills) { @NavLink(AgentCapabilityManagePage.PAGE_URL, MoIcons.Puzzle, L["Administration:Skills"], Fraction(Skills, SkillTotal), Skills < SkillTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
+        @if (_canManageMcp) { @NavLink(McpCapabilityManagePage.PAGE_URL, MoIcons.Workflow, L["Administration:Mcp"], Fraction(Mcp, McpTotal), Mcp < McpTotal ? MoVisualRole.Warning : MoVisualRole.Success) }
+    </MoWorkbenchNavigation>
+    @if (ShowReadiness)
+    {
+        <div class="ai-readiness" aria-label="@L["Workspace:Readiness"]">
+            @{ var ready = ReadyModels; }
+            @if (_canManageProviders)
+            {
+                <a href="@ProviderManagePage.PAGE_URL" class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</a>
+            }
+            else
+            {
+                <span class="mo-vl-capsule @(ready == 0 ? "mo-vl-role--error" : "mo-vl-role--warning")"><MoIcon Icon="@MoIcons.Network" Size="14px" />@L["Workspace:ReadyModelCount", ready]</span>
+            }
+            @if (_canManageSkills && Skills is { } skills)
+            {
+                <a href="@AgentCapabilityManagePage.PAGE_URL" class="mo-vl-capsule mo-vl-role--third"><MoIcon Icon="@MoIcons.Puzzle" Size="14px" />@L["Workspace:SkillCount", skills]</a>
+            }
+            @if (_canManageMcp && Mcp is { } mcp)
+            {
+                <a href="@McpCapabilityManagePage.PAGE_URL" class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Workspace:McpCount", mcp]</a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+    [Parameter] public bool ShowReadiness { get; set; }
+    [Parameter] public AIConfigurationSnapshot? ProviderSnapshot { get; set; }
+    [Parameter] public AgentCapabilityManagementInfo? CapabilitySnapshot { get; set; }
+    [Parameter] public int? SessionCount { get; set; }
+    [Parameter] public long RefreshVersion { get; set; }
+
+    private readonly Monica.AI.UI.Shared.Support.AIAdministrationOperationLifetime _lifetime = new();
+    private long? _readVersion;
+    private int? _historyCount;
+    private bool _canManageProviders, _canManageSkills, _canManageMcp;
+    private AIConfigurationSnapshot? _providers;
+    private IReadOnlyList<AgentCapabilityReferenceCandidate>? _capabilities;
+    private AIConfigurationSnapshot? Providers => ProviderSnapshot ?? _providers;
+    private int? ReadyProviders => Providers?.Providers.Count(IsReady);
+    private int ReadyModels => Chat.GetProviders().Where(provider => provider.IsValid)
+        .Sum(provider => provider.SupportedModels?.OfType<LLMModelInfo>().Count() ?? 0);
+    private int? Skills => CapabilitySnapshot?.Skills.Count(entry => entry.IsEnabled) ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Skill && entry.IsEnabled);
+    private int? Mcp => CapabilitySnapshot?.McpEntries.Count(entry => entry.IsEnabled && entry.DiscoveryError is null) ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Mcp && entry.IsEnabled);
+    private int? SkillTotal => CapabilitySnapshot?.Skills.Count ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Skill);
+    private int? McpTotal => CapabilitySnapshot?.McpEntries.Count ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Mcp);
+
+    private static bool IsReady(AIProviderSettings item) => item.Configuration.Enabled && item.ValidationErrors.Count == 0;
+    private static string? Fraction(int? value, int? total) => value is { } count && total is { } population ? $"{count}/{population}" : null;
+
+    private RenderFragment NavLink(string route, string icon, string label, string? count, MoVisualRole role) => @<a href="@route" aria-current="@(route == Current ? "page" : null)">
+        <MoIcon Icon="@icon" Size="15px" />@label
+        @if (count is not null) { <span class="ai-nav-count @role.ToCssClass()">@count</span> }
+    </a>;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_readVersion == RefreshVersion || _lifetime.IsRetired) return;
+        var version = RefreshVersion;
+        _readVersion = version;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                var providers = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, token);
+                var skills = await PageAccess.IsAuthorizedAsync(AgentCapabilityManagePage.PAGE_URL, token);
+                var mcp = await PageAccess.IsAuthorizedAsync(McpCapabilityManagePage.PAGE_URL, token);
+                if (_readVersion != version || !_lifetime.TryApply(() => { _canManageProviders = providers; _canManageSkills = skills; _canManageMcp = mcp; })) return;
+                await Task.WhenAll(
+                    !providers || Current == ProviderManagePage.PAGE_URL ? Task.CompletedTask : ReadProvidersAsync(version, token),
+                    (!skills && !mcp) || Current == AgentCapabilityManagePage.PAGE_URL || Current == McpCapabilityManagePage.PAGE_URL ? Task.CompletedTask : ReadCapabilitiesAsync(version, token),
+                    Current == ChatPage.PAGE_URL ? Task.CompletedTask : ReadHistoryAsync(version, token));
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+    }
+
+    private async Task ReadProvidersAsync(long version, CancellationToken token)
+    {
+        var result = await Configuration.GetAsync(token);
+        if (_readVersion == version && result.IsSuccess()) _lifetime.TryApply(() => _providers = result.Data);
+    }
+
+    private async Task ReadCapabilitiesAsync(long version, CancellationToken token)
+    {
+        var result = await Capabilities.GetReferenceCandidatesAsync(ct: token);
+        if (_readVersion == version && result.IsSuccess()) _lifetime.TryApply(() => _capabilities = result.Data);
+    }
+
+    private async Task ReadHistoryAsync(long version, CancellationToken token)
+    {
+        var result = await History.GetCatalogAsync(token);
+        if (_readVersion == version && result.IsSuccess()) _lifetime.TryApply(() => _historyCount = result.Data?.Sessions.Count(session => session.ArchivedAt is null));
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

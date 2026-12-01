@@ -1,0 +1,18 @@
+<div class="aiw-decision">
+    <div>
+        <span class="aiw-decision-label">@Label</span>
+        <div class="aiw-decision-value"><strong>@Count</strong><span>@Population</span></div>
+        @if (Note is not null) { <p class="aiw-decision-note">@Note</p> }
+        <div class="aiw-reasons">@Reasons</div>
+    </div>
+    <p class="aiw-finding">@Finding</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public int Count { get; set; }
+    [Parameter, EditorRequired] public string Population { get; set; } = string.Empty;
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public RenderFragment? Reasons { get; set; }
+    [Parameter] public RenderFragment? Finding { get; set; }
+}

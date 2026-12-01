@@ -1,266 +1,431 @@
-@using Monica.UI.Shared.Components.Json
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @attribute [Route(PAGE_URL)]
+@rendermode InteractiveServer
 @using Monica.AI.Mcp.Models
 @using Monica.AI.UI.Shared.Components
-@rendermode InteractiveServer
+@using Monica.AI.UI.UIAgentCapabilities.Components
+@using Monica.AI.UI.UIAgentCapabilities.State
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@using static Monica.AI.UI.UIAgentCapabilities.State.AgentCapabilityPresentation
+@inject MoTimeFormatter UiTime
 
 <PageTitle>@PageTitleText</PageTitle>
-
-<div class="capability-page" @ref="_pageElement" data-focus-visit="@_focusVisit" data-focus-version="@_focusVersion" data-selected-key="@(_state?.SelectedEntry?.Key ?? string.Empty)" data-catalog-open="@(_catalogOpen ? "true" : "false")">
-    <AIAdministrationHeader Title="@PageTitleText" Description="@PageSubtitleText" IsProviderPage="false" IsMcpPage="@(CatalogKind == AgentCapabilityKind.Mcp)">
+<AIWorkspacePage Inspection="@Inspect">
+    <AIAdministrationHeader Title="@PageTitleText" Description="@PageSubtitleText" Current="@ActiveRoute"
+                            CapabilitySnapshot="@_state.Management" CapturedAt="@_state.CapturedAt">
         <Actions>
-            @if (CatalogKind == AgentCapabilityKind.Mcp)
+            <MudButton Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="RefreshAsync">@L["Capabilities:Refresh"]</MudButton>
+            @if (!IsSkill)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" aria-disabled="@BusyAttribute" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
             }
-            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" aria-disabled="@BusyAttribute" OnClick="RefreshAsync">@L["Capabilities:Refresh"]</MudButton>
         </Actions>
     </AIAdministrationHeader>
-    @if (_state?.Error is { } error)
-    {
-        <div class="page-feedback" role="alert">
-            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@error</MudAlert>
-            @if (_state.Management is not null) { <MudText Typo="Typo.body2">@L["Capabilities:Administration:PreviousData"]</MudText> }
-            <MudButton Variant="Variant.Text" aria-disabled="@BusyAttribute" OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
-        </div>
-    }
-    @if (Busy) { <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="page-progress" aria-label="@L["Capabilities:Administration:Loading"]" /> }
-    @if (_state?.Management is not null)
-    {
-        @RenderCatalog()
-    }
-    else if (_state?.Error is null) { <MoContentState Loading="true">@L["Capabilities:Administration:Loading"]</MoContentState> }
-</div>
 
-@code {
-    private RenderFragment RenderCatalog() => @<div class="catalog-panel">
-        <section class="catalog-gate" aria-label="@L["Capabilities:Administration:CatalogGate"]">
-            <div><h2>@(_state!.ActiveKind == AgentCapabilityKind.Skill ? L["Capabilities:Administration:SkillsGateTitle"] : L["Capabilities:Administration:McpGateTitle"])</h2>
-                <p>@(_state.ActiveKind == AgentCapabilityKind.Skill ? L["Capabilities:Administration:SkillsScope"] : L["Capabilities:Administration:McpScope"])</p></div>
-            <MudSwitch T="bool" Value="@_state.IsCatalogEnabled" ValueChanged="SetCatalogEnabledAsync" ReadOnly="@Busy" aria-disabled="@BusyAttribute" Color="Color.Primary" Label="@L["Capabilities:Administration:CatalogEnabled"]" />
-        </section>
-        @if (_state.ActiveKind == AgentCapabilityKind.Skill) { @RenderFileSources() }
-        <div class="catalog-workspace">
-            <aside class="@($"catalog-index {(_catalogOpen ? "catalog-open" : "catalog-closed")}")" aria-label="@L["Capabilities:Administration:Catalog"]">
-                <button type="button" class="compact-catalog-toggle" aria-expanded="@(_catalogOpen ? "true" : "false")" aria-controls="capability-catalog-body" @onclick="ToggleCatalog">
-                    <span><strong>@(_state.SelectedEntry?.Title ?? L["Capabilities:Administration:Catalog"])</strong><small>@ResultCount</small></span>
-                    <span>@L["Capabilities:Administration:ChangeEntry"] <MoIcon Icon="@(_catalogOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="1.5rem" /></span>
-                </button>
-                <div class="catalog-body" id="capability-catalog-body">
-                    <div class="catalog-heading"><h2>@L["Capabilities:Administration:Catalog"]</h2><span>@ResultCount</span></div>
-                    <MudTextField T="string" Value="@_state.Query" ValueChanged="SetQuery" Label="@L["Capabilities:Search"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Immediate="true" />
-                    <div class="catalog-filters">
-                        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@EffectiveFilter" ValueChanged="SetEffectiveFilter" Label="@L["Capabilities:Administration:EffectiveFilter"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                            <MudSelectItem T="string" Value='@("all")'>@L["Capabilities:Administration:AllEntries"]</MudSelectItem>
-                            <MudSelectItem T="string" Value='@("available")'>@L["Capabilities:Administration:Available"]</MudSelectItem>
-                            <MudSelectItem T="string" Value='@("unavailable")'>@L["Capabilities:Administration:Unavailable"]</MudSelectItem>
-                        </MudSelect>
-                        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@SourceFilter" ValueChanged="SetSourceFilter" Label="@L["Capabilities:Administration:SourceFilter"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                            <MudSelectItem T="string" Value='@("all")'>@L["Capabilities:Administration:AllSources"]</MudSelectItem>
-                            @if (_state.ActiveKind == AgentCapabilityKind.Skill)
-                            {
-                                <MudSelectItem T="string" Value="@nameof(AgentCapabilitySourceKind.CodeDefined)">@L["Capabilities:Administration:CodeDefined"]</MudSelectItem>
-                                <MudSelectItem T="string" Value="@nameof(AgentCapabilitySourceKind.ExternalFile)">@L["Capabilities:Skill:External"]</MudSelectItem>
-                            }
-                            else
-                            {
-                                @foreach (var source in Enum.GetValues<McpCatalogSourceKind>()) { <MudSelectItem T="string" Value="@source.ToString()">@GetMcpSourceKindText(source)</MudSelectItem> }
-                            }
-                        </MudSelect>
-                    </div>
-                    @if (HasFilters) { <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="ClearFilters">@L["Capabilities:Administration:ClearFilters"]</MudButton> }
-                    <div class="entry-list" role="group" aria-label="@L["Capabilities:Administration:Catalog"]" tabindex="0">
-                        @foreach (var catalogEntry in _state.VisibleEntries)
-                        {
-                            <button type="button" class="@(catalogEntry.Key == _state.SelectedEntry?.Key ? "entry-button selected" : "entry-button")" aria-pressed="@(catalogEntry.Key == _state.SelectedEntry?.Key ? "true" : "false")" data-entry-key="@catalogEntry.Key" @onclick="@(() => SelectEntry(catalogEntry))" @key="catalogEntry.Key">
-                                <span class="entry-identity"><MoIcon Icon="@GetEntryIcon(catalogEntry)" Size="1.25rem" /><strong>@catalogEntry.Title</strong></span>
-                                @if (catalogEntry.Title != catalogEntry.Name) { <span class="technical entry-name">@catalogEntry.Name</span> }
-                                <span class="entry-description">@catalogEntry.Description</span>
-                                <span class="entry-meta"><MudChip T="string" Size="Size.Small" Color="@GetStatusColor(catalogEntry)" Variant="Variant.Outlined">@GetStatusText(catalogEntry)</MudChip><span>@catalogEntry.Tools.Count @L["Capabilities:Tools"]</span></span>
-                                <span class="entry-source">@GetSourceText(catalogEntry)</span>
-                            </button>
-                        }
-                        @if (_state.VisibleEntries.Count == 0) { <MoContentState Compact="true"><MudText Typo="Typo.body2">@L[_state.CurrentEntries.Count == 0 ? "Capabilities:Administration:CatalogEmpty" : "Capabilities:Administration:NoMatches"]</MudText></MoContentState> }
-                    </div>
+    @if (Busy) { <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Capabilities:Administration:Loading"]" /> }
+    @if (_state.Error is { } error)
+    {
+        <MudAlert Severity="@(_state.IsStale ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined">@error
+            @if (_state.IsStale) { <span>@L["Capabilities:Administration:PreviousData"]</span> }
+            <MudButton OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
+        </MudAlert>
+    }
+    @if (_state.Management is { } management)
+    {
+        @if (IsSkill) { @SkillsSignature(management) @FileSources(management.FileSkillSources) }
+        else { @McpSignature(management) }
+        <section class="aiw-sig aiw-inv" aria-labelledby="aiw-capability-inventory">
+            <div class="aiw-inv-head">
+                <div class="aiw-inv-title"><MoIcon Icon="@(IsSkill ? MoIcons.Puzzle : MoIcons.Workflow)" Size="18px" />
+                    <h2 id="aiw-capability-inventory" class="aiw-section-title">@L[IsSkill ? "Workspace:SkillInventory" : "Workspace:McpInventory"]</h2>
+                    <span class="mo-vl-capsule mo-vl-role--neutral">@VisibleEntries.Count / @Entries.Count</span></div>
+                <div class="aiw-inv-controls">
+                    <label class="aiw-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
+                        <input type="search" value="@Query" @onchange="OnSearch" placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
+                    </label>
+                    @if (IsSkill)
+                    {
+                        <select value="@(Source ?? "")" @onchange="OnSource" aria-label="@L["Capabilities:Administration:SourceFilter"]">
+                            <option value="">@L["Capabilities:Administration:AllSources"]</option>
+                            <option value="CodeDefined">@L["Capabilities:Administration:CodeDefined"]</option>
+                            <option value="ExternalFile">@L["Capabilities:Skill:External"]</option>
+                        </select>
+                    }
                 </div>
-            </aside>
-            <div class="entry-dossier">
-                @if (_state.SelectedEntry is { } entry)
-                {
-                    @if (!_state.VisibleEntries.Any(item => item.Key == entry.Key)) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Capabilities:Administration:FilteredSelection"]</MudAlert> }
-                    @RenderDetail(entry)
-                }
-                else { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["Capabilities:SelectPrompt"]</MudAlert> }
             </div>
-        </div>
-    </div>;
-
-    private RenderFragment RenderDetail(AgentCapabilityEntryInfo entry) => @<article class="detail-panel" @key="entry.Key">
-        <header class="detail-header" data-entry-key="@entry.Key">
-            <span class="identity-emblem"><MoIcon Icon="@GetEntryIcon(entry)" Size="1.5rem" /></span>
-            <div class="detail-heading"><h2 tabindex="-1" id="@(_focusVisit + "-detail-title")">@entry.Title</h2><span class="technical">@entry.Name</span><p>@entry.Description</p></div>
-            <MudSwitch T="bool" Value="@entry.IsEntryEnabled" ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))" ReadOnly="@Busy" aria-disabled="@BusyAttribute" Color="Color.Primary" Label="@L["Capabilities:Administration:EntryEnabled"]" />
-        </header>
-        <section class="detail-section access-section">
-            <h3>@L["Capabilities:Administration:AgentAccess"]</h3>
-            <dl class="evidence-grid">
-                <div><dt>@L["Capabilities:Administration:CatalogGate"]</dt><dd>@BooleanText(entry.IsCatalogEnabled)</dd></div>
-                <div><dt>@L["Capabilities:Administration:EntrySetting"]</dt><dd>@BooleanText(entry.IsEntryEnabled)</dd></div>
-                <div><dt>@L["Capabilities:Administration:ImplementationGate"]</dt><dd>@BooleanText(entry.IsBuiltInEnabled)</dd></div>
-                <div><dt>@L["Capabilities:Administration:EffectiveAvailability"]</dt><dd><MudChip T="string" Size="Size.Small" Color="@GetStatusColor(entry)" Variant="Variant.Outlined">@GetStatusText(entry)</MudChip></dd></div>
-            </dl>
-            @if (!string.IsNullOrWhiteSpace(entry.DisabledReason)) { <MudAlert Icon="@(GetStatusColor(entry) == Color.Default ? MoIcons.Info : MoIcons.Warning)" Severity="@(GetStatusColor(entry) == Color.Default ? Severity.Info : Severity.Warning)" Dense="true">@FormatDisabledReason(entry.DisabledReason)</MudAlert> }
-        </section>
-        <section class="detail-section">
-            <h3>@L["Capabilities:Administration:Registration"]</h3>
-            <dl class="evidence-grid">
-                <div><dt>@L["Capabilities:Administration:SourceFilter"]</dt><dd>@GetSourceText(entry)</dd></div>
-                @if (!string.IsNullOrWhiteSpace(entry.ImplementationType)) { <div><dt>@L["Capabilities:Administration:ImplementationType"]</dt><dd class="technical">@entry.ImplementationType</dd></div> }
-                <div><dt>@L["Capabilities:Administration:RequiredModules"]</dt><dd class="@(entry.RequiredModules.Count > 0 ? "technical" : null)">@(entry.RequiredModules.Count == 0 ? L["Capabilities:Administration:NoRequiredModules"].Value : string.Join(", ", entry.RequiredModules))</dd></div>
-                @if (!string.IsNullOrWhiteSpace(entry.SourcePath)) { <div class="full-evidence"><dt>@L["Capabilities:Skill:SourcePath"]</dt><dd class="technical">@entry.SourcePath</dd></div> }
-            </dl>
-        </section>
-        @if (entry.CanExposeAsMcpServer)
-        {
-            <section class="detail-section exposure-section">
-                <h3>@L["Capabilities:Skill:McpServerTitle"]</h3><p>@L["Capabilities:Skill:McpServerDescription", entry.SkillMcpServerName ?? entry.Name]</p>
-                <MudSwitch T="bool" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))" ReadOnly="@Busy" aria-disabled="@BusyAttribute" Color="Color.Primary" Label="@L["Capabilities:Skill:McpServerToggle"]" />
-                @if (entry.McpServerExposureRequiresRestart) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Capabilities:Skill:McpServerRestartHint"]</MudAlert> }
-            </section>
-        }
-        @if (entry.Kind == AgentCapabilityKind.Mcp)
-        {
-            <section class="detail-section connection-section">
-                <h3>@L["Capabilities:Administration:Connection"]</h3>
-                <dl class="evidence-grid">
-                    <div><dt>@L["Capabilities:Administration:Transport"]</dt><dd>@(entry.McpExternalProfile?.TransportMode.ToString() ?? entry.McpTransportKind?.ToString())</dd></div>
-                    <div><dt>@L["Capabilities:Administration:ProfileOwnership"]</dt><dd>@L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"]</dd></div>
-                    @if (entry.McpExternalProfile is { } profile)
+            <div class="aiw-filter-bar">
+                <div class="capability-filter-group">
+                    @if (IsSkill)
                     {
-                        <div class="full-evidence"><dt>@L["Capabilities:Mcp:Endpoint"]</dt><dd class="technical">@profile.Endpoint</dd></div>
-                        <div><dt>@L["Capabilities:Mcp:Dialog:Headers"]</dt><dd>@L["Capabilities:Mcp:Headers", profile.Headers.Count]</dd></div>
-                        <div><dt>@L["Capabilities:Administration:AgentToolExposure"]</dt><dd>@BooleanText(profile.IsAgentToolEnabled)</dd></div>
+                        @Filter("avail", null, L["Capabilities:Administration:AllEntries"], Entries.Count, MoVisualRole.Primary)
+                        @Filter("avail", "available", L["Capabilities:Administration:Available"], Entries.Count(IsReady), MoVisualRole.Success)
+                        @Filter("avail", "blocked", L["Workspace:PrerequisiteBlocked"], Entries.Count(entry => Standing(entry) == "blocked"), MoVisualRole.Warning)
+                        @Filter("avail", "disabled", L["Capabilities:Status:Disabled"], Entries.Count(entry => Standing(entry) == "disabled"), MoVisualRole.Neutral)
                     }
-                    @if (!string.IsNullOrWhiteSpace(entry.McpEndpointPath)) { <div class="full-evidence"><dt>@L["Capabilities:Administration:RegisteredPath"]</dt><dd class="technical">@entry.McpEndpointPath</dd></div> }
-                    @if (!string.IsNullOrWhiteSpace(entry.McpDisplayUrl)) { <div class="full-evidence"><dt>@L["Capabilities:Administration:DisplayUrl"]</dt><dd class="technical">@entry.McpDisplayUrl</dd></div> }
-                </dl>
-                <div class="connection-actions">
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" aria-disabled="@BusyAttribute" OnClick="@(() => TestMcpAsync(entry))">@L["Capabilities:Mcp:Test"]</MudButton>
-                    <MudTooltip Text="@L[CanCopyMcpConfig(entry) ? "Capabilities:Mcp:CopyConfigTooltip" : "Capabilities:Mcp:CopyConfigUnavailable"]">
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Copy" Disabled="@(!CanCopyMcpConfig(entry))" aria-disabled="@((Busy || _clipboardBusy || !CanCopyMcpConfig(entry)) ? "true" : "false")" OnClick="@(() => CopyMcpConfigAsync(entry))">@L[entry.McpExternalProfile?.Headers.Count > 0 ? "Capabilities:Administration:CopyIncludingHeaders" : "Capabilities:Mcp:CopyConfig"]</MudButton>
-                    </MudTooltip>
-                    @if (CanExportSkillPack(entry)) { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Download" aria-disabled="@BusyAttribute" OnClick="@(() => ShowSkillPackExportDialogAsync(entry))">@L["Capabilities:Mcp:ExportSkill:Action"]</MudButton> }
-                    @if (entry.IsUserManaged)
+                    else
                     {
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Edit" aria-disabled="@BusyAttribute" OnClick="@(() => ShowEditMcpProfileDialogAsync(entry))">@L["Common:Edit"]</MudButton>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" StartIcon="@MoIcons.Delete" aria-disabled="@BusyAttribute" OnClick="@(() => DeleteMcpProfileAsync(entry))">@L["Common:Delete"]</MudButton>
+                        @Filter("source", null, L["Capabilities:Administration:AllEntries"], Entries.Count, MoVisualRole.Primary)
+                        @Filter("source", "ExternalClient", L["Capabilities:Mcp:Source:ExternalClient"], Entries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.ExternalClient), MoVisualRole.Info)
+                        @Filter("source", "LocalServer", L["Capabilities:Mcp:Source:LocalServer"], Entries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.LocalServer), MoVisualRole.Third)
+                        @Filter("source", "SkillServer", L["Capabilities:Mcp:Source:SkillServer"], Entries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.SkillServer), MoVisualRole.Third)
                     }
                 </div>
-                <div class="probe-evidence" role="status" aria-live="polite">
-                    <h4>@L["Capabilities:Administration:CheckTitle"]</h4>
-                    @if (_state!.LastProbe is { } probe && probe.EntryKey == entry.Key)
-                    {
-                        @if (probe.Result is { } result)
-                        {
-                            <MudAlert Icon="@(result.Success ? MoIcons.Success : MoIcons.Error)" Severity="@(result.Success ? Severity.Success : Severity.Error)" Dense="true">@FormatConnectivityMessage(result)</MudAlert>
-                            <dl class="probe-facts">
-                                <div><dt>@L["Capabilities:Administration:TestedAt"]</dt><dd title="@UiTime.Format(result.TestedAt)">@UiTime.Format(result.TestedAt)</dd></div>
-                                <div><dt>@L["Capabilities:Administration:Duration", result.Duration.TotalMilliseconds.ToString("0")]</dt><dd>@L["Capabilities:Administration:ToolCount", result.ToolCount]</dd></div>
-                            </dl>
-                            @if (result.ToolNames is { Count: > 0 } toolNames) { <p class="technical">@string.Join(", ", toolNames)</p> }
-                        }
-                        else { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@probe.Error</MudAlert> }
-                    }
-                    else { <p>@L["Capabilities:Administration:NoCheck"]</p> }
-                </div>
-            </section>
-        }
-        @if (!string.IsNullOrWhiteSpace(entry.Content))
-        {
-            <MudExpansionPanels Elevation="0" Dense="true" Class="content-panels"><MudExpansionPanel Text="@L["Capabilities:Content"]" Icon="@MoIcons.FileText"><pre class="diagnostic-block">@entry.Content</pre></MudExpansionPanel></MudExpansionPanels>
-        }
-        <section class="detail-section tools-section">
-            <h3>@L["Capabilities:Sections:Tools"] <span class="section-count">@entry.Tools.Count</span></h3>
-            @if (!string.IsNullOrWhiteSpace(entry.DiscoveryError)) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true"><strong>@L["Capabilities:Administration:DiscoveryFailed"]</strong><div>@SanitizeDiagnostic(entry, entry.DiscoveryError)</div></MudAlert> }
-            @if (entry.Tools.Count == 0)
+                @if (HasFilters) { <a class="aiw-inline-link" href="@Route(("q", null), ("source", null), ("avail", null))">@L["Capabilities:Administration:ClearFilters"]</a> }
+            </div>
+            @if (VisibleEntries.Count == 0)
             {
-                @if (string.IsNullOrWhiteSpace(entry.DiscoveryError)) { <MudText Typo="Typo.body2">@L["Capabilities:NoTools"]</MudText> }
+                <MoContentState Compact="true">@L[Entries.Count == 0 ? "Capabilities:Administration:CatalogEmpty" : "Capabilities:Administration:NoMatches"]</MoContentState>
             }
             else
             {
-                <div class="tool-table-owner">
-                    <MudTable T="AgentCapabilityToolInfo" Items="@entry.Tools" Dense="true" Hover="true" Elevation="0" Breakpoint="Breakpoint.Xs" Class="tool-table">
-                        <HeaderContent><MudTh>@L["Capabilities:Tool:Name"]</MudTh><MudTh>@L["Capabilities:Tool:Parameters"]</MudTh></HeaderContent>
-                        <RowTemplate>
-                            <MudTd DataLabel="@L["Capabilities:Tool:Name"]"><strong class="technical tool-name">@context.Name</strong><p class="tool-description">@context.Description</p>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(context.IsEnabled ? Color.Success : Color.Default)">@L[context.IsEnabled ? "Capabilities:Administration:ToolAvailable" : "Capabilities:Administration:ToolUnavailable"]</MudChip>
-                            </MudTd>
-                            <MudTd DataLabel="@L["Capabilities:Tool:Parameters"]">
-                                @if (context.Parameters.Count == 0) { <span>@L["Capabilities:Tool:NoParameters"]</span> }
-                                else
-                                {
-                                    <dl class="parameter-list">
-                                        @foreach (var parameter in context.Parameters)
-                                        {
-                                            <div><dt><span class="technical">@parameter.Name <span class="parameter-type">@parameter.Type</span></span><small>@L[parameter.IsRequired ? "Capabilities:Administration:ParameterRequired" : "Capabilities:Administration:ParameterOptional"]</small></dt>
-                                                <dd>@parameter.Description @if (parameter.DefaultValue is not null) { <span class="technical parameter-default">@L["Capabilities:Administration:ParameterDefault"]: @parameter.DefaultValue</span> }</dd></div>
-                                        }
-                                    </dl>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(context.ParametersSchemaJson))
-                                {
-                                    <div class="schema-disclosure">
-                                        <MudExpansionPanels Elevation="0" Dense="true"><MudExpansionPanel Text="@L["Capabilities:Tool:Schema"]" Icon="@MoIcons.Braces"><MoJson Value="@context.ParametersSchemaJson" ShowLineNumbers="false" /></MudExpansionPanel></MudExpansionPanels>
-                                    </div>
-                                }
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
-                </div>
+                @if (IsSkill) { @SkillInventory() }
+                else { @McpInventory() }
             }
         </section>
-        @if (entry.Resources.Count > 0)
-        {
-            <section class="detail-section"><h3>@L["Capabilities:Sections:Resources"] <span class="section-count">@entry.Resources.Count</span></h3><dl class="resource-list">
-                @foreach (var resource in entry.Resources) { <div><dt class="technical">@resource.Name</dt><dd>@resource.Description</dd></div> }
-            </dl></section>
-        }
-    </article>;
-
-    private RenderFragment RenderFileSources()
+    }
+    else
     {
-        var management = _state.Management!;
-        return @<details class="file-source-disclosure">
-        <summary><span><strong>@L["Capabilities:Skill:Sources:Title"]</strong><small>@L["Capabilities:Skill:Sources:Summary", management.FileSkillSources.Sum(source => source.LoadedSkillCount), management.FileSkillSources.Count]</small></span>
-            @if (management.FileSkillSources.Any(source => source.HasIssues)) { <span class="source-issue-label" role="status">@L["Capabilities:Skill:Sources:HasIssues"]</span> }
-        </summary>
-        <div class="file-source-body">
-            @if (management.FileSkillSources.Count == 0) { <p>@L["Capabilities:Administration:NoSources"]</p> }
-            @foreach (var source in management.FileSkillSources)
-            {
-                <section class="source-group">
-                    <dl class="evidence-grid">
-                        <div class="full-evidence"><dt>@L["Capabilities:Administration:ConfiguredRoots"]</dt><dd class="technical">@foreach (var root in source.ConfiguredPaths) { <div>@root</div> }</dd></div>
-                        <div><dt>@L["Capabilities:Administration:RunnerType"]</dt><dd>@L[source.UsesSubprocessRunner ? "Capabilities:Skill:Sources:SubprocessRunner" : source.HasScriptRunner ? "Capabilities:Skill:Sources:CustomRunner" : "Capabilities:Skill:Sources:NoRunner"]</dd></div>
-                        <div><dt>@L["Capabilities:Skill:Sources:Loaded", source.LoadedSkillCount]</dt><dd class="technical">@string.Join(", ", source.LoadedSkillNames)</dd></div>
-                    </dl>
-                    @if (!source.HasIssues) { <p>@L["Capabilities:Administration:NoReportedIssues"]</p> }
-                    @if (source.Issues.Count > 0) { @RenderIssues(source.Issues) }
-                    @foreach (var path in source.Paths)
+        <section class="aiw-sig"><MoContentState Loading="@Busy">@L[Busy ? "Capabilities:Administration:Loading" : "Capabilities:Administration:Unavailable"]</MoContentState></section>
+    }
+    @if (!string.IsNullOrWhiteSpace(Inspect) && _state.Management is { } inspectedManagement)
+    {
+        var entry = Inspected;
+        var related = Related(entry);
+        <CapabilityEvidenceSheet InspectKey="@Inspect" Entry="@entry" Related="@related" RelatedSelected="InspectRelated"
+                                 JumpHref="@(entry is not null && entry.Kind != CatalogKind ? CapabilityLink(entry) : null)"
+                                 Dismissed="DismissInspection" Tab="@InspectorTab" TabChanged="SetInspectorTab" Busy="@Busy"
+                                 OnEntryChanged="@(entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetEntryEnabledAsync(entry, value)) : default)"
+                                 OnExposureChanged="@(entry?.CanExposeAsMcpServer == true ? EventCallback.Factory.Create<bool>(this, value => SetSkillMcpServerEnabledAsync(entry, value)) : default)"
+                                 ExposurePending="@(entry is not null && IsExposurePending(entry, inspectedManagement.McpEntries))"
+                                 OnProbe="TestAndShowAsync" ProbeResult="@(entry is null ? null : _state.Probe(entry.Key)?.Result)" ProbeError="@(entry is null ? null : _state.Probe(entry.Key)?.Error)">
+            <Commands>
+                @if (entry?.Kind == AgentCapabilityKind.Mcp) { @McpActions(entry, true, false) }
+            </Commands>
+        </CapabilityEvidenceSheet>
+    }
+</AIWorkspacePage>
+
+@code {
+    private RenderFragment SkillsSignature(AgentCapabilityManagementInfo info)
+    {
+        var items = info.Skills;
+        var ready = items.Count(IsReady);
+        var passEntry = items.Count(entry => entry.IsCatalogEnabled && entry.IsEntryEnabled);
+        var blockedCount = items.Count(entry => Standing(entry) == "blocked");
+        var firstBlocked = items.FirstOrDefault(entry => Standing(entry) == "blocked");
+        var exposed = info.McpEntries.Count(entry => entry.McpSourceKind == McpCatalogSourceKind.SkillServer && IsHostServed(entry));
+        var pending = items.Where(entry => IsExposurePending(entry, info.McpEntries)).ToArray();
+        var sourceIssues = IssueCount(info.FileSkillSources);
+        return @<section class="aiw-sig" aria-label="@L["Workspace:SkillsDecision"]">
+            <AIWorkspaceDecision Count="@ready" Label="@L["Workspace:SkillsDecision"]" Population="@L["Workspace:SkillsPopulation", items.Count]">
+                <Reasons>
+                    @Reason(MoVisualRole.Success, L["Capabilities:Administration:Available"], ready)
+                    @Reason(MoVisualRole.Warning, L["Workspace:PrerequisiteBlocked"], blockedCount)
+                    @Reason(MoVisualRole.Neutral, L["Workspace:SwitchDisabled"], items.Count - ready - blockedCount)
+                    @Reason(MoVisualRole.Third, L["Workspace:ExposedAsMcp"], exposed)
+                </Reasons>
+                <Finding>
+                    @if (!info.AreSkillsEnabled)
                     {
-                        <div class="source-path-group">
-                            <div class="source-path-heading"><strong class="technical">@path.Path</strong><MudChip T="string" Size="Size.Small" Color="@(path.Exists ? Color.Default : Color.Warning)" Variant="Variant.Outlined">@L[path.Exists ? "Capabilities:Administration:PathExists" : "Capabilities:Administration:PathMissing"]</MudChip></div>
-                            <p>@L["Capabilities:Skill:Sources:PathLoaded", path.LoadedSkillCount]</p>
-                            @if (path.LoadedSkillNames.Count > 0) { <p class="technical">@string.Join(", ", path.LoadedSkillNames)</p> }
-                            @if (path.Issues.Count > 0) { @RenderIssues(path.Issues) }
-                        </div>
+                        <MoValueMark Role="MoVisualRole.Warning">@L["Workspace:CatalogPaused"]</MoValueMark> @L["Workspace:SkillsPausedFinding"]
                     }
-                </section>
-            }
-        </div>
-    </details>;
+                    else
+                    {
+                        <MoValueMark Role="MoVisualRole.Success">@ready / @items.Count</MoValueMark> @L["Workspace:SkillsFinding"]
+                        @if (firstBlocked is not null)
+                        {
+                            @(" ")<span><MoValueMark Role="MoVisualRole.Warning" Href="@Route(("avail", "blocked"))">@L["Workspace:BlockedCount", blockedCount]</MoValueMark>
+                                @L["Workspace:BlockedFinding"] <MoValueMark Role="MoVisualRole.Warning" Href="@InspectHref(firstBlocked)">@firstBlocked.Name</MoValueMark>.</span>
+                        }
+                        @if (sourceIssues > 0) { @(" ")<span><MoValueMark Role="MoVisualRole.Warning">@L["Workspace:SourceIssues", sourceIssues]</MoValueMark> @L["Workspace:SourceFinding"]</span> }
+                        @if (pending.FirstOrDefault() is { } firstPending)
+                        {
+                            @(" ")<span><MoValueMark Role="MoVisualRole.Third" Href="@InspectHref(firstPending)">@firstPending.Name</MoValueMark> @L["Workspace:RestartFinding"]</span>
+                        }
+                    }
+                </Finding>
+            </AIWorkspaceDecision>
+            @CatalogGate(info.AreSkillsEnabled)
+            <div class="aiw-metrics">
+                <AIWorkspaceMetric Role="MoVisualRole.Success" Label="@L["Workspace:AvailableSkillTools"]" Value="@items.Sum(entry => entry.Tools.Count(tool => tool.IsEnabled)).ToString()" Note="@L["Workspace:RegisteredTools", items.Sum(entry => entry.Tools.Count)]" />
+                <AIWorkspaceMetric Role="@(sourceIssues > 0 ? MoVisualRole.Warning : MoVisualRole.Info)" Label="@L["Capabilities:Skill:Sources:Title"]" Value="@info.FileSkillSources.Count.ToString()" Note="@L["Workspace:SourceScope", info.FileSkillSources.Sum(source => source.LoadedSkillCount), sourceIssues]" />
+                <AIWorkspaceMetric Role="@(pending.Length > 0 ? MoVisualRole.Warning : MoVisualRole.Third)" Label="@L["Capabilities:Skill:McpServerTitle"]" Value="@exposed.ToString()" Note="@L["Workspace:RestartCount", pending.Length]" />
+                <AIWorkspaceMetric Role="MoVisualRole.Neutral" Label="@L["Workspace:Resources"]" Value="@items.Sum(entry => entry.Resources.Count).ToString()" Note="@L["Workspace:ResourceScope"]" />
+            </div>
+            <div class="aiw-funnel">
+                <div class="aiw-funnel-head"><h2 class="aiw-section-title">@L["Workspace:AccessPipeline"]</h2><p>@L["Workspace:AccessPipelineScope"]</p></div>
+                <div class="aiw-funnel-track">
+                    @GateStage(L["Capabilities:Administration:CatalogGate"], info.AreSkillsEnabled ? items.Count : 0, items.Count, info.AreSkillsEnabled ? MoVisualRole.Primary : MoVisualRole.Warning, null)
+                    <i class="aiw-funnel-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></i>
+                    @GateStage(L["Capabilities:Administration:EntrySetting"], passEntry, items.Count, passEntry < items.Count ? MoVisualRole.Neutral : MoVisualRole.Info, "disabled")
+                    <i class="aiw-funnel-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></i>
+                    @GateStage(L["Workspace:ImplementationModules"], ready, items.Count, blockedCount > 0 ? MoVisualRole.Warning : MoVisualRole.Success, "blocked")
+                    <i class="aiw-funnel-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></i>
+                    @GateStage(L["Workspace:Effective"], ready, items.Count, ready > 0 ? MoVisualRole.Success : MoVisualRole.Neutral, "available")
+                </div>
+            </div>
+        </section>;
     }
 
-    private RenderFragment RenderIssues(IReadOnlyList<string> issues) => @<MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true"><ul class="issue-list">@foreach (var issue in issues) { <li>@issue</li> }</ul></MudAlert>;
+    private RenderFragment McpSignature(AgentCapabilityManagementInfo info)
+    {
+        var entries = info.McpEntries;
+        var ready = entries.Where(IsReady).ToArray();
+        var external = entries.Where(entry => entry.McpSourceKind == McpCatalogSourceKind.ExternalClient).ToArray();
+        var served = entries.Where(IsHostServed).ToArray();
+        var firstError = external.FirstOrDefault(entry => !string.IsNullOrWhiteSpace(entry.DiscoveryError));
+        var faults = entries.Count(entry => entry.DiscoveryError is not null || _state.Probe(entry.Key)?.Error is not null);
+        var servedOnly = served.Count(entry => !IsReady(entry));
+        var paused = entries.Count(entry => !IsReady(entry) && !IsHostServed(entry) && entry.DiscoveryError is null);
+        var toolCount = ready.Sum(entry => entry.Tools.Count(tool => tool.IsEnabled));
+        return @<section class="aiw-sig" aria-label="@L["Workspace:McpDecision"]">
+            <AIWorkspaceDecision Count="@ready.Length" Label="@L["Workspace:McpDecision"]" Population="@L["Workspace:McpPopulation", entries.Count]" Note="@L["Workspace:ServedSummary", served.Length]">
+                <Reasons>
+                    @Reason(MoVisualRole.Success, L["Workspace:AgentReady"], ready.Length)
+                    @Reason(MoVisualRole.Third, L["Workspace:HostServedOnly"], servedOnly)
+                    @Reason(MoVisualRole.Error, L["Workspace:McpFaults"], faults)
+                    @Reason(MoVisualRole.Neutral, L["Workspace:Paused"], paused)
+                </Reasons>
+                <Finding>
+                    <MoValueMark Role="MoVisualRole.Success">@L["Workspace:McpReadyCount", ready.Length]</MoValueMark> @L["Workspace:McpFinding"]
+                    <MoValueMark Role="MoVisualRole.Third">@L["Workspace:ServedCount", served.Length]</MoValueMark>.
+                    @if (firstError is not null)
+                    {
+                        @(" ")<span><MoValueMark Role="MoVisualRole.Error" Href="@InspectHref(firstError)">@firstError.Name</MoValueMark>
+                            @L["Workspace:McpDiscoveryFinding", Sanitize(firstError, firstError.DiscoveryError!)]</span>
+                    }
+                    @if (paused > 0) { @(" ")<span><MoValueMark Role="MoVisualRole.Neutral">@paused</MoValueMark> @L["Workspace:McpPausedFinding"]</span> }
+                </Finding>
+            </AIWorkspaceDecision>
+            @CatalogGate(info.AreMcpToolsEnabled)
+            <div class="aiw-metrics">
+                <AIWorkspaceMetric Role="MoVisualRole.Info" Label="@L["Workspace:ExternalClients"]" Value="@external.Length.ToString()" Note="@L["Workspace:ExternalScope", external.Count(IsReady), external.Length]" />
+                <AIWorkspaceMetric Role="MoVisualRole.Third" Label="@L["Workspace:HostEndpoints"]" Value="@served.Length.ToString()" Note="@L["Workspace:TransportCounts", served.Count(entry => entry.McpTransportKind == McpServerTransportKind.Http), served.Count(entry => entry.McpTransportKind == McpServerTransportKind.Stdio)]" />
+                <AIWorkspaceMetric Role="MoVisualRole.Success" Label="@L["Workspace:DiscoveredTools"]" Value="@entries.Sum(entry => entry.Tools.Count).ToString()" Note="@L["Workspace:CallableTools", toolCount]" />
+                <AIWorkspaceMetric Role="@(faults == 0 ? MoVisualRole.Neutral : MoVisualRole.Error)" Label="@L["Workspace:McpFaults"]" Value="@faults.ToString()" Note="@L["Workspace:ProbeAgain"]" />
+            </div>
+            <div class="aiw-bridge">
+                <div class="aiw-bridge-head"><h2 class="aiw-section-title">@L["Workspace:McpBridge"]</h2><p>@L["Workspace:McpBridgeScope"]</p></div>
+                <div class="aiw-bridge-grid">
+                    @BridgeColumn(L["Workspace:Inbound"], external, MoVisualRole.Info)
+                    <div class="aiw-bridge-hub">
+                        <i class="aiw-bridge-arrow-rail"><span class="aiw-bridge-arrow-line"></span><MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></i>
+                        <div class="aiw-bridge-core mo-vl-role--primary"><MoIcon Icon="@MoIcons.Workflow" Size="18px" />
+                            <strong>@L["Workspace:HostCatalog"]</strong><span>@L[info.AreMcpToolsEnabled ? "Workspace:McpGateOn" : "Workspace:McpGateOff"]</span>
+                            <span class="aiw-bridge-core-stats">@L["Workspace:ToolTotal", toolCount] · @L["Workspace:ServedCount", served.Length]</span>
+                        </div>
+                        <i class="aiw-bridge-arrow-rail"><span class="aiw-bridge-arrow-line"></span><MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></i>
+                    </div>
+                    @BridgeColumn(L["Workspace:Outbound"], served, MoVisualRole.Third)
+                </div>
+            </div>
+        </section>;
+    }
+
+    private RenderFragment CatalogGate(bool enabled) => @<div class="aiw-gate-band">
+        <div class="aiw-gate-band-copy">
+            <span class="aiw-status-text @(enabled ? "mo-vl-role--success" : "mo-vl-role--warning")"><i class="mo-vl-swatch"></i>@L[IsSkill ? "Capabilities:Administration:SkillsGateTitle" : "Capabilities:Administration:McpGateTitle"]</span>
+            <span class="aiw-gate-band-desc">@L[IsSkill ? "Capabilities:Administration:SkillsScope" : "Capabilities:Administration:McpScope"]</span>
+        </div>
+        <AIWorkspaceSwitch Prominent="true" Value="@enabled" ValueChanged="SetCatalogEnabledAsync" Disabled="@Busy" Label="@L[enabled ? "Capabilities:Administration:CatalogEnabled" : "Workspace:CatalogPaused"]" />
+    </div>;
+
+    private RenderFragment FileSources(IReadOnlyList<AgentCapabilityFileSkillSourceStatusInfo> sources)
+    {
+        var issueCount = IssueCount(sources);
+        var expanded = _sourcesExpanded ?? issueCount > 0;
+        return @<section class="aiw-sig aiw-sources">
+            <div class="aiw-sources-head">
+                <div class="aiw-sources-title">
+                    <span class="mo-vl-tile @(issueCount > 0 ? "mo-vl-role--warning" : "mo-vl-role--info")"><MoIcon Icon="@MoIcons.Folder" Size="16px" /></span>
+                    <div><h2>@L["Capabilities:Skill:Sources:Title"]</h2><p>@L["Capabilities:Skill:Sources:Summary", sources.Sum(source => source.LoadedSkillCount), sources.Count]</p></div>
+                </div>
+                <div class="aiw-sources-right">
+                    @if (issueCount > 0) { <span class="mo-vl-capsule mo-vl-role--warning"><i class="mo-vl-swatch"></i>@L["Workspace:SourceIssues", issueCount]</span> }
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" EndIcon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" aria-expanded="@(expanded ? "true" : "false")"
+                               aria-controls="ai-skill-root-status" OnClick="@(() => _sourcesExpanded = !expanded)">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]</MudButton>
+                </div>
+            </div>
+            @if (expanded)
+            {
+                <div id="ai-skill-root-status" class="aiw-sources-body">
+                    @if (sources.Count == 0) { <MoContentState Compact="true">@L["Capabilities:Administration:NoSources"]</MoContentState> }
+                    @foreach (var source in sources)
+                    {
+                        <section class="aiw-source-group">
+                            <div class="aiw-source-group-meta">
+                                <span class="mo-vl-capsule mo-vl-role--info">@L[source.UsesSubprocessRunner ? "Capabilities:Skill:Sources:SubprocessRunner" : source.HasScriptRunner ? "Capabilities:Skill:Sources:CustomRunner" : "Capabilities:Skill:Sources:NoRunner"]</span>
+                                <span>@L["Capabilities:Skill:Sources:Loaded", source.LoadedSkillCount]</span>
+                            </div>
+                            @if (source.Issues.Count > 0) { @Issues(source.Issues) }
+                            <div class="aiw-path-rows">
+                                @foreach (var path in source.Paths)
+                                {
+                                    <div class="aiw-path-row @(path.Exists ? null : "is-missing")">
+                                        <div class="aiw-path-top"><code>@path.Path</code>
+                                            <span class="mo-vl-capsule @(path.Exists ? "mo-vl-role--success" : "mo-vl-role--warning")">@L[path.Exists ? "Capabilities:Administration:PathExists" : "Capabilities:Administration:PathMissing"]</span></div>
+                                        <p class="aiw-path-skills">@L["Capabilities:Skill:Sources:PathLoaded", path.LoadedSkillCount] @string.Join(" · ", path.LoadedSkillNames)</p>
+                                        @if (path.Issues.Count > 0) { @Issues(path.Issues) }
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+            }
+        </section>;
+    }
+
+    private RenderFragment SkillInventory() => @<div class="aiw-table-wrap">
+        <table class="aiw-table">
+            <thead><tr>
+                <th scope="col">@L["Administration:Skills"]</th><th scope="col">@L["Capabilities:Administration:SourceFilter"]</th>
+                <th scope="col">@L["Workspace:AccessGates"]</th><th scope="col">@L["Capabilities:Administration:EffectiveAvailability"]</th>
+                <th scope="col">@L["Capabilities:Tools"]</th><th scope="col">@L["Workspace:ExposedAsMcp"]</th><th scope="col">@L["Capabilities:Administration:EntrySetting"]</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var entry in VisibleEntries)
+                {
+                    var related = Related(entry);
+                    <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
+                        <td>@Identity(entry)</td>
+                        <td data-label="@L["Capabilities:Administration:SourceFilter"]"><div>
+                            <span class="mo-vl-badge @(entry.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span>
+                            @if (entry.SourcePath is { } source) { <code class="aiw-sub-code">@source</code> }
+                        </div></td>
+                        <td data-label="@L["Workspace:AccessGates"]"><div class="aiw-gate-triplet">
+                            @MiniGate("Workspace:CatalogCode", L["Capabilities:Administration:CatalogGate"], entry.IsCatalogEnabled, MoVisualRole.Primary)
+                            <i class="aiw-gate-sep">·</i>
+                            @MiniGate("Workspace:EntryCode", L["Capabilities:Administration:EntrySetting"], entry.IsEntryEnabled, MoVisualRole.Neutral)
+                            <i class="aiw-gate-sep">·</i>
+                            @MiniGate("Workspace:ImplementationCode", L["Workspace:ImplementationModules"], IsSkillImplementationReady(entry), MoVisualRole.Warning)
+                        </div></td>
+                        <td data-label="@L["Capabilities:Administration:EffectiveAvailability"]"><div>@Status(entry)
+                            @if (FormatDisabledReason(L, entry) is { } reason) { <span class="aiw-sub-reason">@reason</span> }</div></td>
+                        <td data-label="@L["Capabilities:Tools"]"><div><code>@entry.Tools.Count(tool => tool.IsEnabled) / @entry.Tools.Count</code>
+                            @if (entry.Resources.Count > 0) { <span class="aiw-sub-meta">@L["Workspace:ResourceCount", entry.Resources.Count]</span> }
+                        </div></td>
+                        <td data-label="@L["Workspace:ExposedAsMcp"]"><div class="aiw-mcp-expose-cell">
+                            @if (entry.CanExposeAsMcpServer)
+                            {
+                                <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
+                                    Disabled="@Busy" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]" />
+                                @if (IsExposurePending(entry, _state.Management!.McpEntries)) { <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:RestartRequired"]</span> }
+                                @if (related is not null) { <a class="aiw-inline-link" href="@InspectHref(related)">@L["Workspace:InspectMcp"]</a> }
+                            }
+                            else { <span>—</span> }
+                        </div></td>
+                        <td data-label="@L["Capabilities:Administration:EntrySetting"]"><AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled" ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
+                            Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>;
+
+    private RenderFragment McpInventory() => @<div class="aiw-table-wrap">
+        <table class="aiw-table">
+            <thead><tr>
+                <th scope="col">@L["Workspace:McpEntry"]</th><th scope="col">@L["Capabilities:Administration:SourceFilter"]</th>
+                <th scope="col">@L["Capabilities:Administration:Transport"]</th><th scope="col">@L["Capabilities:Mcp:Endpoint"]</th>
+                <th scope="col">@L["Workspace:AgentAccess"]</th><th scope="col">@L["Capabilities:Tools"]</th>
+                <th scope="col">@L["Capabilities:Administration:CheckTitle"]</th><th scope="col">@L["Workspace:Actions"]</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var entry in VisibleEntries)
+                {
+                    var probe = _state.Probe(entry.Key);
+                    var endpoint = entry.McpExternalProfile?.Endpoint ?? entry.McpDisplayUrl ?? entry.McpEndpointPath;
+                    <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
+                        <td>@Identity(entry)</td>
+                        <td data-label="@L["Capabilities:Administration:SourceFilter"]"><span class="mo-vl-badge @(entry.McpSourceKind == McpCatalogSourceKind.ExternalClient ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span></td>
+                        <td data-label="@L["Capabilities:Administration:Transport"]"><code class="mo-vl-badge mo-vl-role--neutral">@Transport(entry)</code></td>
+                        <td data-label="@L["Capabilities:Mcp:Endpoint"]"><code class="aiw-endpoint-code" title="@endpoint">@(endpoint ?? "—")</code></td>
+                        <td data-label="@L["Workspace:AgentAccess"]"><div>@Status(entry)
+                            @if (entry.IsBuiltInEnabled) { <AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled" ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))" Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" /> }
+                            @if (FormatDisabledReason(L, entry) is { } reason && !IsHostServed(entry)) { <span class="aiw-sub-reason">@reason</span> }</div></td>
+                        <td data-label="@L["Capabilities:Tools"]"><code>@entry.Tools.Count</code></td>
+                        <td data-label="@L["Capabilities:Administration:CheckTitle"]"><div class="aiw-probe-cell">
+                            @if (probe?.Result is { } result)
+                            {
+                                <a href="@InspectHref(entry, "connection")" class="@(result.Success ? "aiw-probe-ok" : "aiw-probe-err")">@L[result.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"]</a>
+                                <time datetime="@result.TestedAt.ToString("O")">@UiTime.Format(result.TestedAt)</time>
+                            }
+                            else if (probe?.Error is not null) { <a class="aiw-probe-err" href="@InspectHref(entry, "connection")">@L["Workspace:ProbeFailed"]</a> }
+                            else { <span class="aiw-sub-meta">@L["Workspace:NotProbed"]</span> }
+                        </div></td>
+                        <td data-label="@L["Workspace:Actions"]" class="aiw-col-act">@McpActions(entry, false, true)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>;
+
+    private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<div class="capability-actions">
+        @if (includeProbe)
+        {
+            <MudIconButton Icon="@MoIcons.Pulse" Size="Size.Small" Disabled="@Busy" aria-label="@L["Workspace:Probe"]" title="@L["Workspace:Probe"]" OnClick="@(() => TestAndShowAsync(entry))" />
+        }
+        @if (CanCopyMcpConfig(entry))
+        {
+            @Action(MoIcons.Copy, L["Capabilities:Mcp:CopyConfig"], () => CopyMcpConfigAsync(entry), expanded, Busy || _clipboardBusy)
+        }
+        @if (CanExportSkillPack(entry))
+        {
+            @Action(MoIcons.Download, L["Capabilities:Mcp:ExportSkill:Action"], () => ShowSkillPackExportDialogAsync(entry), expanded, Busy)
+        }
+        @if (entry.IsUserManaged)
+        {
+            @Action(MoIcons.Edit, L["Common:Edit"], () => ShowEditMcpProfileDialogAsync(entry), expanded, Busy)
+            @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy, Color.Error)
+        }
+        @if (!expanded && Related(entry) is { } skill)
+        {
+            <MudIconButton Icon="@MoIcons.Puzzle" Href="@InspectHref(skill)" Size="Size.Small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]" />
+        }
+    </div>;
+
+    private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, Color color = Color.Default) =>
+        expanded ? @<MudButton Size="Size.Small" Color="@color" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
+            : @<MudIconButton Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
+
+    private RenderFragment Identity(AgentCapabilityEntryInfo entry) => @<div>
+        <a class="aiw-row-link" href="@InspectHref(entry)"><MoIcon Icon="@(entry.Kind == AgentCapabilityKind.Skill ? MoIcons.Puzzle : MoIcons.Workflow)" Size="15px" /><strong>@entry.Title</strong></a>
+        @if (entry.Title != entry.Name) { <code class="aiw-sub-code">@entry.Name</code> }
+        <p class="aiw-row-desc">@entry.Description</p>
+    </div>;
+
+    private RenderFragment Status(AgentCapabilityEntryInfo entry) =>
+        @<span class="aiw-status-text @Role(entry).ToCssClass()"><i class="mo-vl-swatch"></i>@L[StatusKey(entry)]</span>;
+
+    private RenderFragment Filter(string key, string? value, string label, int count, MoVisualRole role) => @<a class="aiw-chip @role.ToCssClass() @(count == 0 ? "is-zero" : null)"
+        aria-pressed="@(Same(value, key == "avail" ? Availability : Source) ? "true" : "false")" href="@Route((key, value))">
+        <i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></a>;
+
+    private RenderFragment Reason(MoVisualRole role, string label, int count) => @<span class="@role.ToCssClass()"><i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></span>;
+
+    private RenderFragment GateStage(string label, int count, int total, MoVisualRole role, string? filter) =>
+        @<a class="aiw-funnel-stage @role.ToCssClass() @(Availability is not null && Same(filter, Availability) ? "is-active" : null)" href="@Route(("avail", Same(Availability, filter) ? null : filter))">
+            <span class="aiw-funnel-label">@label</span><span class="aiw-funnel-num">@count <small>/ @total</small></span>
+            <span class="aiw-funnel-bar"><i style="@($"width:{(total == 0 ? 0 : 100 * count / total)}%")"></i></span></a>;
+
+    private RenderFragment BridgeColumn(string label, IReadOnlyList<AgentCapabilityEntryInfo> items, MoVisualRole role) => @<div class="aiw-bridge-col">
+        <div class="aiw-bridge-col-label @role.ToCssClass()"><i class="mo-vl-swatch"></i>@label <code>(@items.Count)</code></div>
+        <div class="aiw-bridge-list">
+            @foreach (var entry in items)
+            {
+                <a class="aiw-bridge-node @Role(entry).ToCssClass() @(Same(Inspect, entry.Key) ? "is-selected" : null)" href="@InspectHref(entry)" @key="entry.Key">
+                    <span class="aiw-bridge-node-top"><i class="mo-vl-swatch"></i><strong><code>@entry.Name</code></strong><code class="mo-vl-badge mo-vl-role--neutral">@Transport(entry)</code></span>
+                    <span class="aiw-bridge-node-sub">@L[SourceKey(entry)] <code>@(entry.DiscoveryError is null ? L["Workspace:ToolTotal", entry.Tools.Count] : L["Capabilities:Administration:DiscoveryFailed"])</code></span>
+                </a>
+            }
+            @if (items.Count == 0) { <p class="aiw-sub-meta">@L["Capabilities:Administration:CatalogEmpty"]</p> }
+        </div>
+    </div>;
+
+    private RenderFragment MiniGate(string code, string label, bool active, MoVisualRole role) =>
+        @<span class="aiw-mini-gate @(active ? "is-on" : "is-off") @role.ToCssClass()" title="@L["Workspace:PipLabel", label, L[active ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]]">@L[code]</span>;
+
+    private static RenderFragment Issues(IReadOnlyList<string> issues) => @<MudAlert Severity="Severity.Warning" Dense="true">
+        <ul class="aiw-err-list">@foreach (var issue in issues) { <li>@issue</li> }</ul></MudAlert>;
 }
