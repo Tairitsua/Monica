@@ -36,6 +36,8 @@ Use a `mo-workbench-container` around `mo-page-shell mo-page-shell--workbench` t
 
 Use `mo-vl-soft-action` and a visual role for a compact inline command. It supplies hover, press and focus paint for native buttons and links. Use `mo-vl-search-clear` for a clear action inside a compound search field and `mo-vl-search-clearable` on the field wrapper to suppress the browser's duplicate cancel control. The caller controls visibility and keyword state. Use `mo-vl-swatch--instrument` for a 10 px square and `mo-vl-swatch--label` for optical adjustment next to a text label. Data marks use their plot geometry.
 
+For a dense workbench `MudSelect` using `Variant.Outlined`, use `Class="mo-select-compact"` and `PopoverClass="mo-select-compact-popover"` together with `Dense="true"`. Supply `MoIcons.ChevronDown` and `MoIcons.ChevronUp` for `OpenIcon` and `CloseIcon`. The classes cover both the input and the native portaled option list. The combobox is 34 px high by default. Use `--mo-compact-select-height` on its enclosing control group when it should align to a different row height. Keep width and reflow in the caller and verify both open and closed states.
+
 ## Modal evidence side sheets
 
 Use `Monica.UI.Shared.Components.Dialogs.MoSideSheet` for modal evidence inspectors. It composes native `MudDialog` and requires the normal Monica UI providers and theme assets. Its provider portal stays outside page container-query and scroll bounds. The shared component owns focus, Escape/backdrop dismissal, the localized Close control, viewport geometry and one scrolling body. Navigation drawers and intentionally inline panels retain their native layout owners.
@@ -53,6 +55,8 @@ The example's localizer, `_open` state and `EvidenceContent` belong to the calle
 `TitleContent` replaces the text heading inside the shared padded identity region. Compose the subject, icon and status there. `HeaderContent` is a stationary toolbar region below the heading. Its default is edge to edge, so callers using that default supply their own inner padding. Set `InsetHeader="true"` for an unpadded toolbar when the actions and tab bar should share the heading and body gutters, as in `RepositoryContextEvidence`. Combine it with `Compact="true"` for workbench density.
 
 `ChildContent` scrolls, and `FooterContent` holds stationary actions. Put related navigation in the evidence body when the workflow's primary decision belongs in the fixed footer. For tabbed evidence, supply native `MudTabPanel` children through `TabPanels` and bind `ActiveTabIndex`/`ActiveTabIndexChanged` (index defaults to zero). The shared `MudTabs` keeps the tab bar stationary and preserves tab associations and keyboard behavior. With `InsetHeader`, the active tab panel owns scrolling and starts at the top when selected.
+
+Use `TabAccessory` with `InsetHeader` and `TabPanels` for source, status, or selection marks that belong next to the native tabs. The accessory sits after the tab choices in the same stationary row and wraps below at narrow widths. Provide marks with their own accessible text. Keep actions that apply to the entire sheet in `HeaderContent` or `FooterContent`.
 
 Use `WrapTabs="true"` with `InsetHeader` for a short tab list that must stay visible at phone width, such as the four DataChannel evidence tabs. The tab bar can grow by a row while retaining native tab selection and keyboard behavior.
 

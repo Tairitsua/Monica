@@ -209,6 +209,20 @@ button.mo-vl-spine-node { cursor: pointer; }
 .mo-vl-callout-title { margin: 0; color: var(--mud-palette-text-primary); font-size: .84375rem; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
 .mo-vl-callout-body { margin-top: 3px; color: color-mix(in srgb, var(--mud-palette-text-secondary) 90%, var(--mud-palette-text-primary)); font-size: .78125rem; line-height: 1.65; overflow-wrap: anywhere; }
 
+/* Native selects with workbench density, including the portaled listbox. */
+.mo-select-compact.mud-input-control, .mo-select-compact .mud-input-control { margin: 0; }
+.mo-select-compact .mud-input.mud-input-outlined.mud-input-adorned-end { padding-inline-end: 10px; }
+.mo-select-compact .mud-input.mud-input-outlined > .mud-input-root[role="combobox"] {
+    box-sizing: border-box; height: var(--mo-compact-select-height, 34px); padding: 0; padding-inline-start: 10px;
+    font-size: 12.5px; font-weight: 500; line-height: var(--mo-compact-select-height, 34px);
+}
+.mo-select-compact .mud-input.mud-input-outlined > .mud-input-adornment-end { align-self: center; margin-inline: 4px 0; }
+.mo-select-compact .mud-input-adornment .mud-icon-root { width: 15px; height: 15px; }
+.mo-select-compact-popover .mud-list { padding-block: 4px; }
+.mo-select-compact-popover .mud-list-item.mud-list-item-dense { min-height: 30px; padding: 4px 10px; }
+.mo-select-compact-popover .mud-list-item :is(.mud-list-item-text, .mud-typography) { margin-block: 0; font-size: 12.5px; line-height: 1.4; }
+.mo-select-compact-popover .mud-list-item .mud-icon-root { width: 15px; height: 15px; }
+
 .mo-vl-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .mo-vl-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 11px; border: 1px solid var(--mud-palette-divider); border-radius: 6px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); font-family: inherit; font-size: .75rem; line-height: 1.5; cursor: pointer; }
 .mo-vl-chip:hover { border-color: var(--mud-palette-lines-inputs); color: var(--mud-palette-text-primary); }
