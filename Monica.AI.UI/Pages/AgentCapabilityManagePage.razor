@@ -368,7 +368,7 @@
         </table>
     </div>;
 
-    private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<div class="capability-actions">
+    private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<div class="capability-actions @(includeProbe ? "mcp-row-actions" : null)">
         @if (includeProbe)
         {
             <MudButton Class="mcp-probe-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
