@@ -9,10 +9,20 @@ public sealed record TerminalEnvironmentSnapshot(
     string RuntimeIdentifier, string ShellPath, ImmutableArray<string> ShellArguments,
     string DefaultWorkingDirectory, string ApplicationBaseDirectory)
 {
-    internal static TerminalEnvironmentSnapshot From(TerminalEnvironmentInfo environment) => new(
-        environment.OperatingSystemFamily, environment.OperatingSystemDescription, environment.Architecture,
-        environment.RuntimeIdentifier, environment.ShellPath, [.. environment.ShellArguments],
-        environment.DefaultWorkingDirectory, environment.ApplicationBaseDirectory);
+    /// <summary>Gets the name of the host on which commands execute.</summary>
+    public string HostName { get; init; } = string.Empty;
+
+    /// <summary>Gets the effective default timeout in seconds after applying the host limit.</summary>
+    public int DefaultTimeoutSeconds { get; init; }
+
+    /// <summary>Gets the largest permitted timeout in seconds.</summary>
+    public int MaxTimeoutSeconds { get; init; }
+
+    /// <summary>Gets the configured line cap for the session transcript and each completed command.</summary>
+    public int MaxOutputLines { get; init; }
+
+    /// <summary>Gets the configured number of retained command strings per session.</summary>
+    public int MaxHistoryEntries { get; init; }
 }
 
 /// <summary>Detached immutable evidence of a retained host-memory session.</summary>
@@ -25,11 +35,21 @@ public sealed record TerminalSessionSnapshot(
 {
     /// <summary>Gets whether execution, output, or command callback drainage is active.</summary>
     public bool IsRunning => ActiveCommand is not null;
+
+    /// <summary>Gets the number of earlier transcript lines pruned since the last clear, excluding retention notices.</summary>
+    public long RemovedOutputLines { get; init; }
 }
 
 /// <summary>An admitted command and its cancellation request state.</summary>
 public sealed record TerminalActiveCommandSnapshot(
-    string CommandId, string Command, string WorkingDirectory, bool CancellationRequested);
+    string CommandId, string Command, string WorkingDirectory, bool CancellationRequested)
+{
+    /// <summary>Gets the host instant at which this command was admitted.</summary>
+    public DateTimeOffset StartedAt { get; init; }
+
+    /// <summary>Gets the effective timeout captured at admission for the process runner.</summary>
+    public int EffectiveTimeoutSeconds { get; init; }
+}
 
 /// <summary>Immutable completed command evidence, preserving prior results while a later command runs.</summary>
 /// <remarks>Duration includes actual process/output/observer drainage. Cancellation does not undo effects.

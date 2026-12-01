@@ -1,12 +1,97 @@
-.terminal-composer { padding: 16px 20px; border-top: 1px solid var(--mud-palette-lines-default); background: var(--mud-palette-surface); }
-.terminal-composer__row { display: flex; align-items: center; gap: 12px; }
-.terminal-composer__field { flex: 1; min-width: 0; }
-.terminal-composer__field ::deep input { font-family: var(--mo-font-family-mono); }
-.terminal-composer__row ::deep .mud-button { flex-shrink: 0; min-height: 40px; }
-.terminal-composer p { margin: 8px 0 0; color: var(--mud-palette-text-secondary); font-size: .78rem; line-height: 1.5; }
-@container terminal-page (max-width: 520px) {
-    .terminal-composer { padding: 14px 16px; }
-    .terminal-composer__row { flex-wrap: wrap; gap: 8px; }
-    .terminal-composer__field { flex-basis: 100%; }
-    .terminal-composer__row ::deep .mud-button { width: 100%; }
+.tm-composer {
+    padding: 14px 16px 15px;
+    border-top: 1px solid var(--mud-palette-divider);
+    background: color-mix(in srgb, var(--mud-palette-background-gray) 45%, var(--mud-palette-surface));
+}
+.tm-composer-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.tm-composer-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    padding: 0 10px 0 6px;
+    border-radius: var(--mo-input-border-radius, 6px);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs), 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent);
+}
+.tm-composer-field:focus-within {
+    box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary), 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent);
+}
+.tm-prompt-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mud-palette-primary) 72%, var(--mud-palette-text-primary));
+    font-size: 12px;
+    font-weight: 600;
+    max-width: 150px;
+}
+.tm-prompt-tag span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tm-composer-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font-size: 13px;
+}
+.tm-composer-input::placeholder {
+    color: var(--mud-palette-text-secondary);
+    font-family: var(--mo-font-family-body);
+}
+.tm-composer-input:disabled {
+    color: var(--mud-palette-text-disabled);
+}
+.tm-timeout-pick {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+    height: 38px;
+    flex: 0 0 168px;
+    min-width: 0;
+    padding-inline: 9px 0;
+    border-radius: var(--mo-input-border-radius, 6px);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
+    color: var(--mud-palette-text-secondary);
+}
+.tm-timeout-pick ::deep .tm-timeout { min-width: 0; width: 100%; margin: 0; }
+.tm-timeout-pick ::deep .mud-input { margin: 0; }
+.tm-timeout-pick ::deep .tm-timeout .mud-input .mud-input-slot { padding: 8px 2px; font-size: 12px; }
+.tm-timeout-pick ::deep .mud-input-outlined-border { border: 0; }
+.tm-timeout-pick:focus-within { box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary); }
+.tm-composer-row ::deep .tm-submit, .tm-composer-cancel { min-height: 38px; }
+.tm-composer-row ::deep .mud-button.tm-submit:disabled {
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 48%, var(--mud-palette-surface)) !important;
+    color: var(--mud-palette-primary-text) !important;
+}
+.tm-composer-help {
+    margin-top: 8px;
+    max-width: 72ch;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+}
+@container terminal (max-width: 680px) {
+    .tm-composer { padding: 12px; }
+    .tm-composer-row { flex-wrap: wrap; }
+    .tm-composer-field { flex: 1 1 100%; }
+    .tm-timeout-pick, .tm-composer-row ::deep .tm-submit, .tm-composer-cancel { flex: 1 1 auto; }
 }

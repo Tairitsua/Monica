@@ -11,25 +11,14 @@ export function createTerminalScroller(element, receiver) {
     let touch = null;
     let lastScrollTop = element.scrollTop;
     let document = element.ownerDocument;
-    let workspace = element.closest(".terminal-body");
-    let page = workspace.closest(".terminal-page");
-    let owner = workspace.closest(".mo-body-content") ?? page.parentElement;
+    let workspace = element.closest(".tm-stage");
+    let page = workspace.closest(".tm-page");
+    const wide = matchMedia("(min-width: 1160px)");
 
     const atEnd = () => element.scrollHeight - element.scrollTop - element.clientHeight <= 24;
-    const capacity = () => {
-        const bodyBounds = workspace.getBoundingClientRect();
-        const pageBounds = page.getBoundingClientRect();
-        const bottomInset = parseFloat(getComputedStyle(page).paddingBottom);
-        const height = owner.clientHeight - (bodyBounds.top - pageBounds.top) - bottomInset;
-        const main = workspace.querySelector(".terminal-main");
-        const fixedHeight = [...main.children].filter(child => !child.classList.contains("terminal-transcript"))
-            .reduce((total, child) => total + child.getBoundingClientRect().height, 0);
-        return [workspace.clientWidth < 1040 || height < 480, height < fixedHeight + 224];
-    };
     const publish = () => {
         if (disposed) return;
-        const [compact, flow] = capacity();
-        const state = [compact, !following && !atEnd(), flow];
+        const state = [!wide.matches, !following];
         if (publishedState?.every((value, index) => value === state[index])) {
             pendingState = null;
             return;
@@ -50,7 +39,7 @@ export function createTerminalScroller(element, receiver) {
             pump();
         });
     };
-    const update = (revealLatest = false) => {
+    const update = (revealLatest = false, line = null) => {
         if (disposed) return false;
         if (revealLatest) {
             following = true;
@@ -61,10 +50,18 @@ export function createTerminalScroller(element, receiver) {
         frame = requestAnimationFrame(() => {
             frame = null;
             if (disposed || !element?.isConnected) return;
-            if (following) element.scrollTop = element.scrollHeight;
+            const row = line === null ? null : element.querySelector('[data-line="' + line + '"]');
+            if (row) {
+                following = false;
+                scrollIntent = null;
+                row.scrollIntoView({ block: "nearest", inline: "nearest" });
+            } else if (following) {
+                element.scrollTop = element.scrollHeight;
+            }
+            if (revealLatest) element.focus({ preventScroll: true });
             publish();
         });
-        return !following && !atEnd();
+        return !following;
     };
     const onScroll = () => {
         if (disposed) return;
@@ -145,6 +142,20 @@ export function createTerminalScroller(element, receiver) {
         publish();
     };
     const onScrollEnd = () => { scrollIntent = null; };
+    const onWorkbenchKeyDown = event => {
+        const target = event.target.closest("[data-terminal-keys]");
+        if (!target || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.isComposing) {
+            if (target.dataset.terminalKeys === "draft") event.stopPropagation();
+            return;
+        }
+        const keys = target.dataset.terminalKeys === "draft"
+            ? ["Enter", "ArrowUp", "ArrowDown"]
+            : ["ArrowLeft", "ArrowRight", "Home", "End"];
+        if (keys.includes(event.key)) event.preventDefault();
+    };
+    page.addEventListener("keydown", onWorkbenchKeyDown);
+    wide.addEventListener("change", publish);
     element.addEventListener("scroll", onScroll, { passive: true });
     element.addEventListener("scrollend", onScrollEnd, { passive: true });
     element.addEventListener("wheel", onWheel, { passive: true });
@@ -159,12 +170,13 @@ export function createTerminalScroller(element, receiver) {
     const resize = new ResizeObserver(() => update());
     resize.observe(workspace);
     resize.observe(element);
-    resize.observe(owner);
     const shutdown = () => {
         if (shutdownPromise) return shutdownPromise;
         disposed = true;
         removal.disconnect();
         resize.disconnect();
+        wide.removeEventListener("change", publish);
+        page?.removeEventListener("keydown", onWorkbenchKeyDown);
         element?.removeEventListener("scroll", onScroll);
         element?.removeEventListener("scrollend", onScrollEnd);
         element?.removeEventListener("wheel", onWheel);
@@ -188,7 +200,6 @@ export function createTerminalScroller(element, receiver) {
             workspace = null;
             receiver = null;
             page = null;
-            owner = null;
             document = null;
         })();
         return shutdownPromise;
@@ -197,6 +208,6 @@ export function createTerminalScroller(element, receiver) {
         if (!element?.isConnected) void shutdown();
     });
     removal.observe(document.body, { childList: true, subtree: true });
-    update(true);
+    update();
     return { update, shutdown };
 }

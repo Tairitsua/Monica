@@ -1,0 +1,42 @@
+@using Monica.DevOps.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.UI.Shared.Components.Dialogs
+@inject IStringLocalizer<TerminalResource> L
+
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+    <TitleContent><div class="tm-dialog-title">
+        <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Terminal" Size="18px" /></span>
+        <MoDialogHeading Text="@L["Dialogs:NewTitle"]" />
+    </div></TitleContent>
+    <DialogContent>
+        <p class="tm-dialog-description">@L["Dialogs:NewDescription"]</p>
+        <form id="@_formId" class="tm-dialog-form" @onsubmit="Create" @onsubmit:preventDefault>
+            <label for="@($"{_formId}-name")">@L["Dialogs:Name"]</label>
+            <input id="@($"{_formId}-name")" type="text" autocomplete="off" maxlength="64" @bind="_name" @bind:event="oninput"
+                   placeholder="@L["Dialogs:NamePlaceholder"]" />
+            <label for="@($"{_formId}-directory")">@L["Dialogs:Directory"]</label>
+            <input id="@($"{_formId}-directory")" class="mo-vl-mono" autocomplete="off" spellcheck="false"
+                   @bind="_directory" @bind:event="oninput" placeholder="@DefaultDirectory" />
+            <small>@L["Dialogs:DirectoryHint", DefaultDirectory]</small>
+        </form>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" OnClick="Dialog.Cancel">@L["Dialogs:Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" DropShadow="false"
+                   form="@_formId">@L["Dialogs:Create"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public string DefaultDirectory { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string InitialDirectory { get; set; } = string.Empty;
+
+    private readonly string _formId = $"tm-create-{Guid.NewGuid():N}";
+    private string _name = string.Empty;
+    private string _directory = string.Empty;
+
+    protected override void OnInitialized() => _directory = InitialDirectory;
+
+    private void Create() => Dialog.Close(DialogResult.Ok(new TerminalSessionCreateRequest { Name = _name, WorkingDirectory = _directory }));
+}

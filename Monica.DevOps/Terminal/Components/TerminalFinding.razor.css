@@ -1,0 +1,24 @@
+.tm-finding {
+    margin: 0;
+    max-width: 68ch;
+    font-size: 13px;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+}
+.tm-lede-link {
+    display: inline;
+    padding: 0 2px;
+    border-radius: 4px;
+    color: color-mix(in srgb, var(--mo-vl-role, var(--mud-palette-primary)) 76%, var(--mud-palette-text-primary));
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in srgb, var(--mo-vl-role, var(--mud-palette-primary)) 45%, transparent);
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+.tm-lede-link:hover {
+    background: color-mix(in srgb, var(--mo-vl-role, var(--mud-palette-primary)) 10%, var(--mud-palette-surface));
+    text-decoration-color: currentColor;
+}
+.tm-lede-link:focus-visible { outline: 2px solid var(--mo-vl-role); outline-offset: 2px; }

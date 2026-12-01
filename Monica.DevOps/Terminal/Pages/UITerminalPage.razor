@@ -3,8 +3,9 @@
 @using Monica.DevOps.Terminal.Facades
 @using Monica.DevOps.Terminal.Models
 @using Monica.DevOps.Terminal.State
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
 @using Monica.UI.Shell.Support
-@using Microsoft.JSInterop
 @using Microsoft.Extensions.Logging
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
@@ -12,281 +13,270 @@
 @inject IBrowserStorage BrowserStorage
 @inject IStringLocalizer<TerminalResource> L
 @inject ILogger<UITerminalPage> Logger
+@inject MoTimeFormatter UiTime
+@inject NavigationManager Navigation
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
 
-<PageTitle>@L["Page:DocumentTitle"]</PageTitle>
+<PageTitle>@L["Pages:Terminal:Title"]</PageTitle>
 
-<div class="terminal-page @(_flow ? "terminal-page--flow" : "")">
-    <header class="terminal-header">
-        <div class="terminal-header__heading"><h1>@L["Page:Title"]</h1><p>@L["Page:Subtitle"]</p></div>
-        @if (_visit is { IsInitialized: true, ActiveSession: not null } headingVisit)
-        {
-            <div class="terminal-header__actions"><MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Add"
-                Disabled="@(!headingVisit.CanChangeSession)" OnClick="headingVisit.CreateSessionAsync">@L["Actions:NewSession"]</MudButton></div>
-        }
-    </header>
-    @if (_visit is { } visit)
+@{
+    var session = _visit.ActiveSession;
+    var environment = _visit.Environment;
+    var status = session is not null ? TerminalPresentation.Status(session, L) :
+        _visit.InitializationFailure is not null ? (L["States:InitializationFailed"].Value, MoVisualRole.Error) :
+        _visit.IsInitialized ? (L["States:NoSessionShort"].Value, MoVisualRole.Warning) :
+        (L["States:Loading"].Value, MoVisualRole.Info);
+}
+<div class="tm-page">
+    <MoPageMasthead Class="tm-mh" Icon="@MoIcons.Terminal" Title="@L["Pages:Terminal:Title"]">
+        <Meta>
+            <span class="mo-vl-status mo-vl-status--pill @status.Item2.ToCssClass() @(session?.ActiveCommand is { CancellationRequested: false } ? "mo-vl-status--live" : null)">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Item1
+            </span>
+            @if (environment is not null)
+            {
+                <span class="mo-vl-capsule mo-vl-role--third mo-vl-mono">
+                    <MoIcon Icon="@MoIcons.Server" Size="13px" />
+                    @environment.HostName · @environment.OperatingSystemFamily · @TerminalPresentation.Leaf(environment.ShellPath)
+                </span>
+                <span class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Cpu" Size="13px" />@L["Labels:HostMemory"]</span>
+            }
+        </Meta>
+        <Actions>
+            @if (_visit.ObservedAt is { } observed)
+            {
+                <div class="tm-mh-stamp" title="@(_visit.HasRunningSessions ? L["Labels:PollActive"] : L["Labels:PollIdle"])">
+                    <span>@(_visit.ReadFailure is null ? L["Labels:Observed"] : L["Labels:Captured"])</span>
+                    <b class="mo-vl-mono">@UiTime.FormatTime(observed)</b>
+                </div>
+            }
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
+                       Disabled="@(!_visit.CanChangeSession || _visit.IsRefreshing)" OnClick="RefreshAsync">
+                @(_visit.IsRefreshing ? L["Actions:Refreshing"] : L["Actions:Refresh"])
+            </MudButton>
+            @if (session is not null)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Info"
+                           OnClick="@(() => OpenSheet("host"))">@L["Labels:SessionHost"]</MudButton>
+            }
+            @if (_visit.IsInitialized)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Add"
+                           Disabled="@(!_visit.CanChangeSession || _presentingDialog)" OnClick="NewSessionAsync">@L["Actions:NewSession"]</MudButton>
+            }
+        </Actions>
+    </MoPageMasthead>
+
+    @if (_visit.ReadFailure is { } readFailure)
     {
-        @if (!visit.IsInitialized)
-        {
-            <div class="terminal-initialization"><MoContentState Loading="@visit.IsLoading">
-                @if (visit.InitializationFailure is not null)
+        <div class="tm-alert-row">
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["States:Stale"]">@readFailure</MoSemanticCallout>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
+                       Disabled="@(!_visit.CanChangeSession || _visit.IsRefreshing)" OnClick="_visit.RefreshAsync">@L["Actions:Retry"]</MudButton>
+        </div>
+    }
+    @if (_visit.OperationFailure is { } operationFailure)
+    {
+        <div class="tm-alert-row">
+            <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["States:OperationFailed"]">@operationFailure</MoSemanticCallout>
+            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="_visit.DismissOperationFailure">@L["Actions:Dismiss"]</MudButton>
+        </div>
+    }
+    @if (session?.LastExecutionFailure is { } executionFailure)
+    {
+        <div class="tm-alert-row">
+            <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["States:ExecutionFailedTitle"]">
+                <code class="mo-vl-mono">@executionFailure.Command</code> — @executionFailure.Message <span class="tm-muted">@L["Evidence:FailureNote"]</span>
+            </MoSemanticCallout>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => OpenSheet("failure"))">@L["Actions:Details"]</MudButton>
+        </div>
+    }
+
+    @if (!_visit.IsInitialized)
+    {
+        <section class="mo-vl-panel tm-state-card">
+            <MoContentState Class="tm-page-state" Loading="@(_visit.InitializationFailure is null)" Compact="true">
+                @if (_visit.InitializationFailure is { } failure)
                 {
-                    <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@(visit.OwnerStorageFailure is not null ? L["Messages:OwnerStorageFailed"] : L["Messages:InitializationFailed", visit.InitializationFailure])</MudAlert>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@visit.IsLoading" OnClick="visit.InitializeAsync">@L["Actions:Retry"]</MudButton>
+                    <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
+                    <h2>@L["States:InitializationFailed"]</h2>
+                    <p>@(_visit.OwnerStorageFailure is not null ? L["Messages:OwnerStorageFailed"].Value : failure)</p>
+                    <p>@L["Evidence:InitializationNote"]</p>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Refresh"
+                               OnClick="_visit.InitializeAsync">@L["Actions:Retry"]</MudButton>
                 }
                 else
                 {
-                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" /><p>@L["States:Loading"]</p>
+                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+                    <p>@L["States:Loading"]</p>
                 }
-            </MoContentState></div>
-        }
-        else if (visit.ActiveSession is { } session)
-        {
-            <div class="terminal-workbench">
-                <TerminalTargetBand @ref="_target" Session="session" Sessions="visit.Sessions" Environment="visit.Environment"
-                                    Disabled="@(!visit.CanChangeSession)" Selected="SelectAsync"
-                                    Clear="ClearAsync" CloseSession="CloseSessionAsync" />
-                @if (visit.ReadFailure is not null)
-                {
-                    <div class="terminal-evidence-error"><MudAlert Severity="Severity.Error" Dense="true" Icon="@MoIcons.Error">@L["Messages:RefreshFailed", visit.ReadFailure]</MudAlert>
-                        <MudButton Size="Size.Small" Disabled="@visit.IsOperationPending" OnClick="visit.RefreshAsync">@L["Actions:Retry"]</MudButton></div>
-                }
-                @if (visit.OperationFailure is not null || session.LastExecutionFailure is not null)
-                {
-                    <div class="terminal-evidence-error"><MudAlert Severity="Severity.Error" Dense="true" Icon="@MoIcons.Error">@L["Messages:OperationFailed", visit.OperationFailure ?? session.LastExecutionFailure!.Message]</MudAlert></div>
-                }
-                <div class="terminal-body @(_context is not null && !_modal ? "terminal-body--context" : "")">
-                    <div class="terminal-main">
-                        <div class="terminal-toolbar">
-                            <div class="terminal-toolbar__state" role="status" aria-live="polite"><strong>@L["Labels:Transcript"]</strong>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(session.IsRunning ? Color.Info : Color.Default)" Class="@(session.IsRunning ? "terminal-toolbar__status--running" : null)" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
-                                    @(session.ActiveCommand?.CancellationRequested == true ? L["States:CancellationRequested"] : session.IsRunning ? L["States:Running"] : L["States:Ready"])
-                                </MudChip>
-                                @if (session.IsRunning) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Primary" /> }
-                            </div>
-                            <div class="terminal-toolbar__actions">
-                                @if (_unseen && _unseenSessionId == session.Id)
-                                {
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowDown" OnClick="RevealLatestAsync">@L["Actions:Latest"]</MudButton>
-                                }
-                                <MudButton @ref="_historyButton" Size="Size.Small" Variant="Variant.Text" StartIcon="@MoIcons.History" OnClick="@(() => OpenContext("history", _historyButton))" aria-pressed="@(_context == "history" ? "true" : "false")">@L["Labels:History"]</MudButton>
-                                <MudButton @ref="_hostButton" Size="Size.Small" Variant="Variant.Text" StartIcon="@MoIcons.Info" OnClick="@(() => OpenContext("host", _hostButton))" aria-pressed="@(_context == "host" ? "true" : "false")">@L["Labels:SessionHost"]</MudButton>
-                                @if (session.ActiveCommand is not null) { <MudButton @ref="_currentButton" Size="Size.Small" Variant="Variant.Text" OnClick="CurrentDetails">@L["Labels:CurrentCommand"]</MudButton> }
-                            </div>
-                        </div>
-                        <TerminalTranscript @ref="_transcript" @key="session.Id" Session="session" CompactChanged="CompactChanged" FlowChanged="FlowChanged" UnseenChanged="UnseenChanged" />
-                        @if (session.LastResult is { } result)
+            </MoContentState>
+        </section>
+    }
+    else if (session is null || environment is null)
+    {
+        <section class="mo-vl-panel tm-state-card">
+            <MoContentState Class="tm-page-state" Compact="true">
+                <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Terminal" Size="18px" /></span>
+                <h2>@L["States:NoSession"]</h2>
+                <p>@L["Evidence:NoSessionNote"]</p>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Add"
+                           Disabled="@(!_visit.CanChangeSession || _presentingDialog)" OnClick="NewSessionAsync">@L["Actions:NewSession"]</MudButton>
+            </MoContentState>
+        </section>
+    }
+    else
+    {
+        var view = ReadTranscript(session);
+        var active = session.ActiveCommand;
+        var cancellationRequested = active?.CancellationRequested == true;
+        var historyVisible = !_compact && _inlineHistory;
+        var historyPressed = historyVisible || _sheet == "history";
+        <TerminalTargetBand Session="session" Sessions="_visit.Sessions" Environment="environment" View="view"
+                            NavigationDisabled="@(!_visit.CanChangeSession)" Selected="SelectSessionAsync" OpenSheet="OpenSheet"
+                            ShowStderr="@(() => UpdateFilter(TerminalOutputStreams.Stderr, _search))"
+                            SelectedTurn="_selectedTurn" JumpTurn="JumpTurn" />
+
+        <section class="mo-vl-panel tm-stage" id="tm-session-workbench" role="tabpanel"
+                 aria-labelledby="@($"tm-session-{session.Id}")">
+            <div class="tm-toolbar">
+                <div class="tm-toolbar-left">
+                    <div class="tm-filter-chips" role="group" aria-label="@L["Labels:Transcript"]">
+                        @foreach (var stream in FilterStreams)
                         {
-                            <TerminalResultStrip @ref="_resultStrip" Result="result" Details="@((MudButton opener) => ResultDetails(result, opener))" />
+                            <MoFilterChip @key="stream" Class="tm-filter-chip" Role="@TerminalTranscriptView.StreamRole(stream)" Pill="true"
+                                          Label="@TerminalTranscriptView.StreamLabel(stream, L, compact: true)" Count="@view.Count(stream)"
+                                          ShowDot="@(stream != TerminalTranscriptView.ALL)" Selected="@(view.Stream == stream)"
+                                          SelectedChanged="@(_ => UpdateFilter(stream, _search))" />
                         }
-                        <TerminalCommandComposer @ref="_composer" Draft="@visit.Draft" DraftChanged="DraftChanged" Disabled="@(!visit.CanChangeSession)"
-                                                 Running="session.IsRunning" CancellationRequested="@(session.ActiveCommand?.CancellationRequested == true)"
-                                                 CanRun="visit.CanRun" CanCancel="visit.CanCancel" Run="visit.StartCommandAsync" Cancel="visit.CancelCommandAsync" />
                     </div>
-                    @if (_context is not null && !_modal)
+                    <div class="tm-search-box mo-vl-search-clearable">
+                        <MoIcon Icon="@MoIcons.Search" Size="14px" />
+                        <input type="search" spellcheck="false" autocomplete="off" value="@_search"
+                               aria-label="@L["Input:Search"]" placeholder="@L["Input:Search"]"
+                               @oninput="@(args => UpdateFilter(_stream, args.Value?.ToString() ?? string.Empty))" />
+                        @if (_search.Length > 0)
+                        {
+                            <button type="button" class="mo-vl-search-clear" aria-label="@L["Actions:ClearSearch"]"
+                                    @onclick="@(() => UpdateFilter(_stream, string.Empty))">
+                                <MoIcon Icon="@MoIcons.Close" Size="13px" />
+                            </button>
+                        }
+                    </div>
+                    @if (view.IsFiltered)
                     {
-                        <aside class="terminal-inline-context"><TerminalContextPanel Session="session" Environment="visit.Environment" History="@(_context == "history")"
-                            Result="_inspectedResult" CurrentCommand="_inspectedCommand" InspectedSessionName="@_inspectedSessionName" InspectedSessionId="@_inspectedSessionId" Disabled="@(!visit.CanChangeSession)" Close="CloseContext" Reuse="ReuseAsync" /></aside>
+                        <span class="tm-match-count mo-vl-mono">@L["Labels:Matches", view.Lines.Count, session.Output.Length]</span>
                     }
                 </div>
+                <div class="tm-toolbar-right">
+                    @if (_followPaused)
+                    {
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--primary" @onclick="RevealLatestAsync">
+                            <MoIcon Icon="@MoIcons.ArrowDown" Size="15px" />@L["Actions:Latest"]
+                            @if (HasUnseen(session)) { <span class="mo-vl-badge">@L["Labels:NewOutput"]</span> }
+                        </button>
+                    }
+                    <button type="button" class="tm-toolbar-action @(_timestamps ? "mo-vl-soft-action mo-vl-role--info" : null)"
+                            aria-pressed="@(_timestamps ? "true" : "false")" @onclick="@(() => _timestamps = !_timestamps)">
+                        <MoIcon Icon="@MoIcons.Clock" Size="15px" />@L["Actions:Timestamps"]
+                    </button>
+                    <button type="button" class="tm-toolbar-action @(_wrapLines ? "mo-vl-soft-action mo-vl-role--info" : null)"
+                            aria-pressed="@(_wrapLines ? "true" : "false")" @onclick="@(() => _wrapLines = !_wrapLines)">
+                        <MoIcon Icon="@MoIcons.Rows" Size="15px" />@L["Actions:Wrap"]
+                    </button>
+                    <span class="tm-toolbar-copy">
+                        <MoCopyButton Value="@string.Join('\n', view.Lines.Select(line => line.Text))" Label="@L["Actions:CopyOutput"]"><span>@L["Actions:Copy"]</span></MoCopyButton>
+                    </span>
+                    <button type="button" class="tm-toolbar-action tm-history-toggle @(historyPressed ? "mo-vl-soft-action mo-vl-role--primary" : null)"
+                            aria-pressed="@(historyPressed ? "true" : "false")" @onclick="ToggleHistory">
+                        <MoIcon Icon="@MoIcons.History" Size="15px" />@L["Labels:History"]
+                        <span class="tm-count mo-vl-mono">@session.History.Length.ToString("N0")</span>
+                    </button>
+                    <button type="button" class="tm-toolbar-action" title="@L["Actions:Clear"]"
+                            disabled="@(!_visit.CanEditDraft || (session.Output.IsEmpty && session.LastResult is null && session.LastExecutionFailure is null))"
+                            @onclick="ClearAsync">
+                        <MoIcon Icon="@MoIcons.ClearList" Size="15px" />@L["Actions:ClearShort"]
+                    </button>
+                    <button type="button" class="tm-toolbar-action tm-close-sess-btn" title="@L["Actions:CloseSession"]"
+                            disabled="@(!_visit.CanChangeSession || _presentingDialog)" @onclick="@(() => CloseSessionAsync(session))">
+                        <MoIcon Icon="@MoIcons.Close" Size="15px" />@L["Actions:CloseShort"]
+                    </button>
+                </div>
             </div>
-            @if (_context is not null && _modal)
-            {
-                <TerminalContextPanel Modal="true" Session="session" Environment="visit.Environment" History="@(_context == "history")"
-                    Result="_inspectedResult" CurrentCommand="_inspectedCommand" InspectedSessionName="@_inspectedSessionName" InspectedSessionId="@_inspectedSessionId" Disabled="@(!visit.CanChangeSession)" Close="CloseContext" Reuse="ReuseAsync" />
-            }
-        }
-        else
-        {
-            <div class="terminal-initialization"><MoContentState Loading="@visit.IsLoading"><p>@L["States:NoSession"]</p>
-                @if (visit.ReadFailure is not null) { <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@L["Messages:RefreshFailed", visit.ReadFailure]</MudAlert> }
-                @if (visit.OperationFailure is not null) { <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@L["Messages:OperationFailed", visit.OperationFailure]</MudAlert> }
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(!visit.CanChangeSession)" OnClick="visit.CreateSessionAsync">@L["Actions:NewSession"]</MudButton>
-            </MoContentState></div>
-        }
+
+            <div class="tm-stage-body @(historyVisible ? "has-rail" : null)">
+                <div class="tm-stage-main">
+                    @if (active is not null)
+                    {
+                        <div class="tm-active-bar @(cancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info")">
+                            <div class="tm-active-info">
+                                <span class="mo-vl-status @(!cancellationRequested ? "mo-vl-status--live" : null)">
+                                    <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                                    @(cancellationRequested ? L["States:CancelingBanner"] : L["States:RunningBanner"])
+                                </span>
+                                <code class="tm-active-cmd mo-vl-mono" title="@active.Command">@active.Command</code>
+                                <span class="tm-active-meta mo-vl-mono">
+                                    @L["Labels:RunningDirectory"] @active.WorkingDirectory · @L["Labels:DurationValue", Math.Floor(TerminalPresentation.ElapsedSeconds(active))]
+                                    · @L["Labels:TimeoutCap", active.EffectiveTimeoutSeconds]
+                                </span>
+                            </div>
+                            <div class="tm-active-actions">
+                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => OpenSheet("current"))">@L["Actions:Details"]</MudButton>
+                                <button type="button" class="mo-vl-soft-action mo-vl-role--warning" disabled="@(!_visit.CanCancel)"
+                                        @onclick="@(() => CancelAsync(session.Id, active.CommandId))">
+                                    <MoIcon Icon="@MoIcons.StopCircle" Size="15px" />
+                                    @(cancellationRequested ? L["States:CancellationRequested"] : L["Actions:Cancel"])
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    @if (session.RemovedOutputLines > 0)
+                    {
+                        <div class="tm-trunc-bar">
+                            <span class="tm-trunc-swatch tm-hatch" aria-hidden="true"></span>
+                            <div class="tm-trunc-copy"><b>@L["Output:TruncatedTitle", session.RemovedOutputLines]</b><span>@L["Output:TruncatedBody"]</span></div>
+                        </div>
+                    }
+                    <TerminalTranscript @key="(session.Id, typeof(TerminalTranscript))" @ref="_transcript" Session="session" View="view"
+                                        Examples="@ExamplesFor(environment)"
+                                        SelectedTurn="_selectedTurn" ReuseDisabled="@(!_visit.CanEditDraft)" WrapLines="_wrapLines" ShowTimestamps="_timestamps"
+                                        ResetFilters="ResetFilter" FollowChanged="FollowChanged" Reuse="ReuseAsync" />
+                    @if (session.LastResult is { } result)
+                    {
+                        <TerminalResultStrip Result="result" SessionDirectory="@session.WorkingDirectory"
+                                             IsPrevious="@(active is not null || session.LastExecutionFailure is not null)"
+                                             ReuseDisabled="@(!_visit.CanEditDraft)" Details="@(() => OpenSheet("result"))" Reuse="ReuseAsync" />
+                    }
+                    <TerminalCommandComposer @key="(session.Id, typeof(TerminalCommandComposer))" @ref="_composer" Session="session" Environment="environment"
+                                             Draft="@_visit.Draft" DraftChanged="_visit.SetDraft" Disabled="@(!_visit.CanEditDraft)"
+                                             CanRun="_visit.CanRun" CanCancel="_visit.CanCancel" Run="RunAsync"
+                                             Cancel="@(() => active is null ? Task.CompletedTask : CancelAsync(session.Id, active.CommandId))" />
+                </div>
+                @if (historyVisible)
+                {
+                    <aside class="tm-inline-rail" aria-label="@L["Labels:History"]">
+                        <header class="tm-inline-rail-head">
+                            <div class="tm-inline-rail-title">
+                                <MoIcon Icon="@MoIcons.History" Size="15px" />
+                                <h3>@L["Labels:History"]</h3><span class="tm-count mo-vl-mono">@session.History.Length.ToString("N0")</span>
+                            </div>
+                            <button type="button" class="mo-vl-search-clear" aria-label="@L["Actions:CloseContext"]" @onclick="@(() => _inlineHistory = false)">
+                                <MoIcon Icon="@MoIcons.Close" Size="15px" />
+                            </button>
+                        </header>
+                        <div class="tm-inline-rail-scroll">
+                            <TerminalHistory Session="session" Limit="environment.MaxHistoryEntries" Disabled="@(!_visit.CanEditDraft)"
+                                             Search="@_historySearch" SearchChanged="UpdateHistorySearch" Reuse="ReuseAsync" />
+                        </div>
+                    </aside>
+                }
+            </div>
+        </section>
+
+        <TerminalContextPanel Session="session" Environment="environment" Mode="@_sheet" OwnerKey="@_visit.OwnerKey"
+                              ReuseDisabled="@(!_visit.CanEditDraft)" CanCancel="_visit.CanCancel"
+                              HistorySearch="@_historySearch" HistorySearchChanged="UpdateHistorySearch" ModeChanged="OpenSheet"
+                              Reuse="ReuseFromSheetAsync" Cancel="@(id => CancelAsync(session.Id, id))" Close="CloseSheet" />
     }
 </div>
-
-@code {
-    public const string PAGE_URL = "/ui/terminal";
-    private TerminalVisitController? _visit;
-    private TerminalCommandComposer? _composer;
-    private TerminalTargetBand? _target;
-    private TerminalTranscript? _transcript;
-    private TerminalResultStrip? _resultStrip;
-    private MudButton? _historyButton;
-    private MudButton? _hostButton;
-    private MudButton? _currentButton;
-    private MudButton? _contextOpener;
-    private ContextFocusIntent? _contextFocusIntent;
-    private long _contextVersion;
-    private bool _unseen;
-    private string? _unseenSessionId;
-    private string? _context;
-    private bool _compact = true;
-    private bool _flow;
-    private bool _modal;
-    private bool _disposed;
-    private Task? _retirement;
-    private bool _selectionIntent;
-    private bool _selectionCompact;
-    private TerminalCommandResultSnapshot? _inspectedResult;
-    private TerminalActiveCommandSnapshot? _inspectedCommand;
-    private string? _inspectedSessionName;
-    private string? _inspectedSessionId;
-    private Exception? _loggedNotification;
-
-    protected override void OnInitialized() => _visit = new(TerminalFacade, BrowserStorage, work => InvokeAsync(work), PublishVisitAsync);
-
-    private Task PublishVisitAsync()
-    {
-        if (_disposed) return Task.CompletedTask;
-        var sessionId = _visit?.SelectedSessionId;
-        if (_unseenSessionId != sessionId)
-        {
-            _unseenSessionId = sessionId;
-            _unseen = false;
-            _contextFocusIntent = null;
-            _contextVersion++;
-        }
-        StateHasChanged();
-        return Task.CompletedTask;
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_disposed || _visit is null) return;
-        if (_visit.NotificationError is { } error && !ReferenceEquals(error, _loggedNotification))
-        {
-            _loggedNotification = error;
-            Logger.LogError(error, "Terminal visit publication failed");
-        }
-        if (firstRender) { await _visit.InitializeAsync(); return; }
-        var intent = _visit.TakeFocusIntent();
-        var contextIntent = _contextFocusIntent;
-        _contextFocusIntent = null;
-        if (intent is null)
-        {
-            if (contextIntent is null) return;
-            await _visit.RunPresentationAsync(async () =>
-            {
-                if (_disposed || _context is not null || _contextVersion != contextIntent.Version ||
-                    _visit.SelectedSessionId != contextIntent.SessionId || !IsContextOpenerCurrent(contextIntent.Opener)) return;
-                try { await contextIntent.Opener.FocusAsync(); }
-                catch (JSDisconnectedException) { }
-            });
-            return;
-        }
-        var selection = _selectionIntent;
-        var compact = _selectionCompact;
-        _selectionIntent = false;
-        await _visit.RunPresentationAsync(async () =>
-        {
-            if (_disposed || !_visit.IsFocusIntentCurrent(intent)) return;
-            try
-            {
-                if (selection) { if (compact && _target is not null) await _target.FocusTargetAsync(); }
-                else if (_composer is not null) await _composer.FocusAsync();
-            }
-            catch (JSDisconnectedException) { }
-        });
-    }
-
-    private void DraftChanged(string value) => _visit?.SetDraft(value);
-    private async Task SelectAsync(string id)
-    {
-        if (_disposed || _visit is null || !_visit.CanChangeSession) return;
-        _selectionIntent = true;
-        _selectionCompact = _compact;
-        DismissContext(false);
-        await _visit.SelectSessionAsync(id);
-    }
-    private async Task ReuseAsync(string command)
-    {
-        if (_disposed || _visit is null || !_visit.CanChangeSession) return;
-        _contextFocusIntent = null;
-        _contextVersion++;
-        if (_modal) DismissContext(false);
-        await _visit.UseHistoryAsync(command);
-    }
-    private async Task ClearAsync() { if (_visit is null) return; await _visit.ClearOutputAsync(); if (_visit.OperationFailure is null) DismissContext(false); }
-    private async Task CloseSessionAsync() { if (_visit is null) return; await _visit.CloseSessionAsync(); if (_visit.OperationFailure is null) DismissContext(false); }
-    private void OpenContext(string context, MudButton? opener)
-    {
-        if (_disposed) return;
-        _contextVersion++;
-        _contextFocusIntent = null;
-        _contextOpener = opener;
-        _context = context;
-        _modal = _modal || _compact;
-        _inspectedResult = null;
-        _inspectedCommand = null;
-        _inspectedSessionName = null;
-        _inspectedSessionId = null;
-    }
-    private void CaptureInspectedSession() { _inspectedSessionName = _visit?.ActiveSession?.Name; _inspectedSessionId = _visit?.ActiveSession?.Id; }
-    private void ResultDetails(TerminalCommandResultSnapshot result, MudButton opener) { OpenContext("result", opener); _inspectedResult = result; CaptureInspectedSession(); }
-    private void CurrentDetails() { if (_visit?.ActiveSession?.ActiveCommand is { } command) { OpenContext("current", _currentButton); _inspectedCommand = command; CaptureInspectedSession(); } }
-    private void CloseContext() => DismissContext(true);
-    private void DismissContext(bool restoreFocus)
-    {
-        if (_context is null)
-        {
-            if (!restoreFocus) { _contextFocusIntent = null; _contextVersion++; }
-            return;
-        }
-        var opener = _contextOpener;
-        var inline = !_modal;
-        var sessionId = _visit?.SelectedSessionId;
-        _contextVersion++;
-        _contextFocusIntent = !_disposed && restoreFocus && inline && opener is not null && sessionId is not null
-            ? new(_contextVersion, sessionId, opener) : null;
-        _context = null;
-        _modal = false;
-        _contextOpener = null;
-        _inspectedResult = null;
-        _inspectedCommand = null;
-        _inspectedSessionName = null;
-        _inspectedSessionId = null;
-    }
-    private void UnseenChanged((string SessionId, bool Unseen) state)
-    {
-        if (_disposed || _visit?.SelectedSessionId != state.SessionId) return;
-        _unseenSessionId = state.SessionId;
-        _unseen = state.Unseen;
-    }
-    private bool IsContextOpenerCurrent(MudButton opener) => ReferenceEquals(opener, _historyButton) || ReferenceEquals(opener, _hostButton) ||
-        (_visit?.ActiveSession?.ActiveCommand is not null && ReferenceEquals(opener, _currentButton)) ||
-        (_visit?.ActiveSession?.LastResult is not null && _resultStrip?.IsDetailsOpener(opener) == true);
-    private Task RevealLatestAsync()
-    {
-        if (_disposed || _transcript is not { } transcript || _visit?.SelectedSessionId != transcript.Session.Id)
-            return Task.CompletedTask;
-        return transcript.RevealLatestAsync();
-    }
-    private void CompactChanged(bool compact) { if (_disposed) return; _compact = compact; if (_context is not null && compact) _modal = true; }
-    private void FlowChanged(bool flow) { if (!_disposed) _flow = flow; }
-    public ValueTask DisposeAsync()
-    {
-        if (_retirement is not null) return new(_retirement);
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _retirement = completion.Task;
-        _disposed = true;
-        _contextFocusIntent = null;
-        _contextOpener = null;
-        _ = DrainAsync();
-        return new(completion.Task);
-        async Task DrainAsync()
-        {
-            try
-            {
-                var transcriptRetirement = _transcript?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-                var visitRetirement = _visit?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-                await Task.WhenAll(transcriptRetirement, visitRetirement);
-                completion.TrySetResult();
-            }
-            catch (Exception exception) { completion.TrySetException(exception); }
-        }
-    }
-    private sealed record ContextFocusIntent(long Version, string SessionId, MudButton Opener);
-}

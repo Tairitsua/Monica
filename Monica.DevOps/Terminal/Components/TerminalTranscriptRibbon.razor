@@ -1,0 +1,145 @@
+@using Monica.DevOps.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.Terminal.State
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<TerminalResource> L
+@inject MoTimeFormatter UiTime
+
+<div class="tm-ribbon-wrap">
+    <div class="tm-ribbon" role="group" aria-label="@L["Ribbon:Label"]">
+        @if (Session.RemovedOutputLines > 0)
+        {
+            <div class="tm-ribbon-pruned tm-hatch" tabindex="0" aria-label="@PrunedCaption"
+                 @onfocus="@(() => _prunedFocused = true)" @onblur="@(() => _prunedFocused = false)"
+                 @onmouseenter="@(() => _prunedHovered = true)" @onmouseleave="@(() => _prunedHovered = false)">
+                <span>@L["Ribbon:Pruned", Session.RemovedOutputLines]</span>
+            </div>
+        }
+        <div class="tm-ribbon-track">
+            @for (var i = 0; i < View.Turns.Count; i++)
+            {
+                var index = i;
+                var turn = View.Turns[index];
+                var selected = ReferenceEquals(SelectedTurn, turn.FirstFrame);
+                var errors = turn.Count(TerminalOutputStreams.Stderr);
+                <button @key="turn.Number" @ref="_buttons[index]" type="button"
+                        class="tm-turn-seg @turn.Role.ToCssClass() @(selected ? "is-selected" : null)"
+                        style="@($"flex:{Math.Max(12, Math.Round(100d * turn.LineCount / _total))} 1 0")"
+                        data-terminal-keys="ribbon" tabindex="@(index == _focusIndex ? 0 : -1)"
+                        aria-label="@Caption(turn)" aria-pressed="@(selected ? "true" : "false")"
+                        @onfocus="@(() => FocusTurn(index, turn))" @onblur="@(() => _focused = null)"
+                        @onmouseenter="@(() => _hovered = turn.FirstFrame)" @onmouseleave="@(() => _hovered = null)"
+                        @onkeydown="@(args => OnKeyAsync(args, index))" @onclick="@(() => JumpTurn.InvokeAsync(turn.FirstFrame))">
+                    <span class="tm-turn-bar" aria-hidden="true">
+                        @foreach (var stream in BarStreams)
+                        {
+                            var count = turn.Count(stream);
+                            if (count > 0)
+                            {
+                                <i class="tm-seg-@stream @TerminalTranscriptView.StreamRole(stream).ToCssClass()" style="@($"flex:{count} 1 0")"></i>
+                            }
+                        }
+                    </span>
+                    <span class="tm-turn-meta mo-vl-mono">
+                        <span class="tm-turn-tag">@(turn.HasInput ? $"#{turn.Number}" : L["Ribbon:BeforeTag"].Value)</span>
+                        <span class="tm-turn-cmd">@(turn.HasInput ? turn.FirstFrame.Text : L["Ribbon:BeforeCommand", turn.LineCount].Value)</span>
+                        @if (errors > 0) { <span class="tm-turn-err mo-vl-role--error">!@errors</span> }
+                    </span>
+                </button>
+            }
+        </div>
+        @if (Session.ActiveCommand is { } active)
+        {
+            <span class="tm-ribbon-live @(active.CancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info")">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                @(active.CancellationRequested ? L["Ribbon:Canceling"] : L["Ribbon:Live"])
+            </span>
+        }
+    </div>
+    <div class="tm-ribbon-foot">
+        <div class="tm-ribbon-caption" aria-live="polite">@Readout</div>
+        <div class="mo-vl-legend tm-ribbon-legend">
+            @foreach (var stream in TerminalTranscriptView.Streams)
+            {
+                <span><i class="mo-vl-swatch @TerminalTranscriptView.StreamRole(stream).ToCssClass()" aria-hidden="true"></i>@TerminalTranscriptView.StreamLabel(stream, L, compact: true)</span>
+            }
+            @if (Session.RemovedOutputLines > 0)
+            {
+                <span><i class="mo-vl-swatch tm-hatch" aria-hidden="true"></i>@L["Ribbon:PrunedLegend"]</span>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private static readonly string[] BarStreams =
+        [TerminalOutputStreams.Input, TerminalOutputStreams.Stdout, TerminalOutputStreams.System, TerminalOutputStreams.Stderr];
+
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
+    [Parameter] public int MaxOutputLines { get; set; }
+    [Parameter] public TerminalOutputLine? SelectedTurn { get; set; }
+    [Parameter] public EventCallback<TerminalOutputLine?> JumpTurn { get; set; }
+
+    private ElementReference[] _buttons = [];
+    private TerminalOutputLine? _hovered, _focused;
+    private bool _prunedHovered, _prunedFocused, _suppressFocus;
+    private int _focusIndex, _total;
+
+    private string PrunedCaption => L["Ribbon:PrunedCaption", Session.RemovedOutputLines, MaxOutputLines];
+
+    private string Readout
+    {
+        get
+        {
+            if (_prunedHovered || _prunedFocused) return PrunedCaption;
+            var frame = _hovered ?? (_suppressFocus ? null : _focused) ?? SelectedTurn;
+            var turn = frame is null ? null : View.Turns.FirstOrDefault(turn => ReferenceEquals(turn.FirstFrame, frame));
+            return turn is null ? L["Ribbon:IdleCaption", View.CommandTurnCount, Session.Output.Length] : Caption(turn);
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_buttons.Length != View.Turns.Count) _buttons = new ElementReference[View.Turns.Count];
+        _focusIndex = Math.Min(_focusIndex, Math.Max(0, _buttons.Length - 1));
+        _total = Math.Max(1, View.Turns.Sum(turn => turn.LineCount));
+    }
+
+    private string Caption(TerminalTurn turn) => turn.HasInput
+        ? L["Ribbon:TurnCaption", turn.Number, View.CommandTurnCount, turn.FirstFrame.Text,
+            turn.LineCount, UiTime.FormatTime(turn.FirstFrame.Timestamp)].Value + ErrorCount(turn)
+        : L["Ribbon:BeforeCaption", turn.LineCount].Value + ErrorCount(turn);
+
+    private string ErrorCount(TerminalTurn turn) => turn.Count(TerminalOutputStreams.Stderr) is > 0 and var errors
+        ? L["Ribbon:Errors", errors].Value : string.Empty;
+
+    private void FocusTurn(int index, TerminalTurn turn)
+    {
+        _focusIndex = index;
+        _focused = turn.FirstFrame;
+        _suppressFocus = false;
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs args, int index)
+    {
+        if (args.Key == "Escape")
+        {
+            _hovered = null;
+            _suppressFocus = true;
+            await JumpTurn.InvokeAsync(null);
+            return;
+        }
+        var count = _buttons.Length;
+        var next = args.Key switch
+        {
+            "ArrowRight" => (index + 1) % count,
+            "ArrowLeft" => (index - 1 + count) % count,
+            "Home" => 0,
+            "End" => count - 1,
+            _ => index
+        };
+        if (next != index) await _buttons[next].FocusAsync();
+    }
+}

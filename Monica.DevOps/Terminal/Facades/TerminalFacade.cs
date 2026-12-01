@@ -17,7 +17,7 @@ public sealed class TerminalFacade(
     IStringLocalizer<TerminalResource> localizer)
 {
     /// <summary>
-    /// Gets the local terminal environment.
+    /// Gets the local terminal environment and effective execution limits.
     /// </summary>
     /// <returns>The detected environment information.</returns>
     public Task<Result<TerminalEnvironmentSnapshot>> GetEnvironmentAsync()
@@ -80,7 +80,7 @@ public sealed class TerminalFacade(
             localizer["Messages:RunCommandFailed"].Value);
 
     /// <summary>
-    /// Clears retained output for an owner-scoped terminal session.
+    /// Clears retained output for an idle owner-scoped terminal session.
     /// </summary>
     /// <param name="ownerKey">Stable owner key that isolates browser or user terminal sessions.</param>
     /// <param name="sessionId">Session identifier.</param>
