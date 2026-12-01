@@ -240,5 +240,5 @@ public partial class KnowledgeBaseManagePage
     });
 
     private static readonly DialogOptions SmallDialog = new()
-    { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+    { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" };
 }

@@ -225,14 +225,15 @@
       "CreateDialog": {
         "Title": "Create Knowledge Base",
         "Id": "Business ID (immutable)",
-        "IdPlaceholder": "e.g. product-docs",
-        "IdHelper": "Used as the unique knowledge base ID. Lowercase letters, numbers, and hyphens only.",
+        "IdPlaceholder": "e.g. flight-ops-runbooks",
+        "IdHelper": "Lowercase ASCII letters, digits, and hyphens (up to 64 characters). Used as the vector collection and storage key.",
         "IdReadOnlyHelper": "The business ID cannot be changed after the knowledge base is created.",
-        "IdInvalid": "The business ID must use lowercase letters, numbers, and hyphens only, with a maximum length of 64 characters.",
+        "IdInvalid": "Use lowercase ASCII letters and digits separated by single hyphens, up to 64 characters.",
         "Name": "Display name",
-        "Description": "Description",
-        "NamePlaceholder": "e.g. Product Documentation",
-        "DescPlaceholder": "Optional description..."
+        "Description": "Description (optional)",
+        "NameRequired": "Enter a knowledge base name.",
+        "NamePlaceholder": "e.g. Flight Operations Runbooks",
+        "DescPlaceholder": "Describe which documents belong here and when to use them…"
       },
       "EditDialog": {
         "Title": "Edit Knowledge Base"
@@ -1287,6 +1288,7 @@
     "retMismatchWarn": "Query override model differs from bound models (dimensions match, semantic space may diverge): {0}.",
     "retNoHitsDesc": "An empty result does not prove every selected collection was searched. Check vector validation, provider status, or try different terms.",
     "retNoHitsTitle": "No chunks returned",
+    "retOverrideHint": "An embedding override applies to this query only. The saved knowledge base bindings stay in effect for other queries.",
     "retOverride": "Query embedding override",
     "retPresetsLabel": "Sample queries",
     "retQueryPlaceholder": "Ask a question or enter troubleshooting terms (Enter to search)…",
@@ -1370,6 +1372,7 @@
     "sheetMatchedLegend": "Matched chunk",
     "sheetOpenCollection": "Open collection workspace",
     "sheetOpenIndexing": "View in indexing queue",
+    "sheetUnroutedTag": "Unrouted",
     "sheetOverlapLegend": "Overlap",
     "sheetRawMode": "Raw source",
     "sheetRetryIndex": "Retry indexing",

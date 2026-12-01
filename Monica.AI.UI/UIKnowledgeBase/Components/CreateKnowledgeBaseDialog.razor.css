@@ -1,9 +1,28 @@
-.knowledge-dialog-owner { display:contents; }
-.knowledge-dialog-owner ::deep .knowledge-dialog-content { min-height:0; overflow:auto; }
-.knowledge-base-fields { display:flex; flex-direction:column; gap:20px; padding:24px; min-width:0; }
-.knowledge-base-fields ::deep .mud-input-control { margin:0; }
-@media (max-width:600px) { .knowledge-base-fields { padding:20px; } }
-
-.dialog-actions { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; width:100%; padding:16px 24px 20px; }
-.dialog-actions ::deep .mud-button-root { min-height:36px; }
-@media (max-width:600px) { .dialog-actions { padding:16px 20px 20px; } }
+.knowledge-base-fields { display: grid; gap: 14px; min-width: 0; padding: 0 22px 2px; }
+.knowledge-form-field { display: grid; gap: 5px; min-width: 0; }
+.knowledge-form-field label { font-size: 13px; font-weight: 600; }
+.knowledge-form-input {
+    display: block; width: 100%; min-width: 0; padding: 6px 10px;
+    border: 1px solid var(--mud-palette-lines-inputs); border-radius: 6px;
+    background: var(--mud-palette-surface); color: var(--mud-palette-text-primary);
+    font: 400 13px/1.6 var(--mud-typography-default-family,var(--mo-font-family-body));
+}
+input.knowledge-form-input { height: 34px; }
+textarea.knowledge-form-input { padding: 8px 10px; resize: vertical; }
+.knowledge-form-input:focus-visible { outline: 1.5px solid var(--mud-palette-primary); outline-offset: -1px; }
+.knowledge-form-input[aria-invalid=true] { border-color: var(--mud-palette-error); }
+.knowledge-form-input[aria-invalid=true]:focus-visible { outline-color: var(--mud-palette-error); }
+.knowledge-form-input:disabled { color: var(--mud-palette-text-secondary); background: var(--mud-palette-background); }
+.knowledge-form-id { font-family: var(--mo-font-family-mono); }
+.knowledge-form-error, .knowledge-form-help { margin: 0; font-size: 12px; line-height: 1.5; }
+.knowledge-form-help { color: var(--mud-palette-text-secondary); }
+.knowledge-form-error { color: color-mix(in srgb,var(--mud-palette-error) 84%,var(--mud-palette-text-primary)); }
+.knowledge-dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
+.knowledge-dialog-actions ::deep .mud-button-root { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
+.knowledge-dialog-actions ::deep .mud-button-filled-primary:disabled {
+    background: color-mix(in srgb,var(--mud-palette-primary) 50%,var(--mud-palette-surface)) !important;
+    color: var(--mud-palette-primary-text) !important;
+}
+.knowledge-dialog-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
+.knowledge-dialog-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+@media (max-width: 600px) { .knowledge-base-fields, .knowledge-dialog-actions { padding-inline: 16px; } }

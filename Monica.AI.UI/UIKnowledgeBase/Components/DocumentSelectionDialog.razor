@@ -1,63 +1,46 @@
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.AI.UI.Shared.Components
+@using Monica.UI.Shared.Components.Visual
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.Markdown.Models
 @inject IStringLocalizer<AIResource> L
 
-<div class="knowledge-dialog-owner">
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" ContentClass="pa-0 knowledge-dialog-content" ActionsClass="pa-0" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px;overflow:hidden">
-    <TitleContent><MoDialogHeading Text="@L["KnowledgeBase:DocumentImport:Title"]" /></TitleContent>
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
+           Style="width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+    <TitleContent>
+        <KnowledgeOverlayHeading Title="@L["KnowledgeBase:DocumentImport:Title"]" Caption="@(AvailableDocuments.FirstOrDefault() is { } source ? L["KnowledgeDialogs:SourceGroup", source.GroupKey].Value : null)"
+                                 Icon="@MoIcons.FolderOpen" Role="MoVisualRole.Info" Close="Cancel" />
+    </TitleContent>
     <DialogContent>
         <div class="document-selection-content">
-            @if (AvailableDocuments.FirstOrDefault() is { } source)
-            {
-                <p class="source-group">@L["KnowledgeDialogs:SourceGroup", source.GroupKey]</p>
-            }
-            <MudTextField T="string" @bind-Value="_filter" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                          Label="@L["KnowledgeDialogs:FilterSources"]" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
             <div class="selection-header">
-                <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    @L["RAG:DocumentSelection:Selected", SelectedDocuments.Count]
-                </MudText>
+                <label class="source-search">
+                    <MoIcon Icon="@MoIcons.Search" Size="15px" />
+                    <input type="search" @bind="_filter" @bind:event="oninput" aria-label="@L["KnowledgeDialogs:FilterSources"]"
+                           placeholder="@L["KnowledgeDialogs:FilterSources"]" />
+                </label>
                 <div class="selection-actions">
-                    <MudButton Size="Size.Small"
-                               OnClick="SelectAll"
-                               Disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)">
+                    <MudButton Size="Size.Small" OnClick="SelectAll" Disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)">
                         @L["RAG:DocumentSelection:SelectAll"]
                     </MudButton>
-                    <MudButton Size="Size.Small"
-                               OnClick="DeselectAll"
-                               Disabled="@(SelectedDocuments.Count == 0)">
+                    <MudButton Size="Size.Small" OnClick="DeselectAll" Disabled="@(SelectedDocuments.Count == 0)">
                         @L["RAG:DocumentSelection:DeselectAll"]
                     </MudButton>
+                    <span class="selection-count">@L["RAG:DocumentSelection:Selected", SelectedDocuments.Count]</span>
                 </div>
             </div>
-
-            <MudDivider Class="my-3" />
-
             <div class="document-list">
                 @foreach (var doc in FilteredDocuments)
                 {
-                    <div class="document-item">
-                        <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool"
-                                     aria-label="@doc.Title"
-                                     Value="@SelectedDocuments.Contains(doc.RelativePath)"
-                                     ValueChanged="@((bool value) => ToggleDocument(doc.RelativePath, value))"
-                                     Color="Color.Primary"
-                                     Dense="true" />
-                        <div class="document-info">
-                            <MudText Typo="Typo.body2">@doc.Title</MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                @doc.RelativePath
-                            </MudText>
-                        </div>
+                    <label class="document-item" @key="doc.RelativePath">
+                        <input type="checkbox" aria-label="@doc.Title" checked="@SelectedDocuments.Contains(doc.RelativePath)"
+                               @onchange="e => ToggleDocument(doc.RelativePath, e.Value is true)" />
+                        <span class="document-info"><strong>@doc.Title</strong><small>@doc.RelativePath</small></span>
                         @if (ExistingDocumentIds.Contains(doc.RelativePath))
                         {
-                            <MudChip T="string" Size="Size.Small" Color="Color.Success">
-                                @L["KnowledgeBase:DocumentImport:AlreadyAdded"]
-                            </MudChip>
+                            <span class="source-added"><MoIcon Icon="@MoIcons.Check" Size="13px" />@L["KnowledgeBase:DocumentImport:AlreadyAdded"]</span>
                         }
-                    </div>
+                    </label>
                 }
                 @if (!FilteredDocuments.Any())
                 {
@@ -68,17 +51,14 @@
     </DialogContent>
     <DialogActions>
         <div class="dialog-actions">
-            <MudButton OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       OnClick="Submit"
-                       Disabled="@(SelectedDocuments.Count == 0)">
+            <MudButton Size="Size.Small" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.FilePlus"
+                       OnClick="Submit" Disabled="@(SelectedDocuments.Count == 0)">
                 @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
             </MudButton>
         </div>
     </DialogActions>
 </MudDialog>
-</div>
 
 @code {
     [CascadingParameter]

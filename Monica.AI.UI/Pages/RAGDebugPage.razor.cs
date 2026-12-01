@@ -33,6 +33,7 @@ public partial class RAGDebugPage
     private SearchRequest? _submitted;
     private string? _searchError;
     private bool _searching;
+    private int _activeRank;
     private int EffectiveTopK => TopK is { } requested && TopKChoices.Contains(requested) ? requested : 5;
     private EmbeddingModelDiagnosticInfo? Override => Workbench.Snapshot?.Models
         .FirstOrDefault(m => m.IsProviderValid && string.Equals(m.ModelKey, ModelKey, StringComparison.OrdinalIgnoreCase));
@@ -126,6 +127,7 @@ public partial class RAGDebugPage
             }
 
             _submitted = request;
+            _activeRank = 0;
             _results = [];
             var queryOverride = choice is null ? null : new RAGSearchEmbeddingOverride(choice.ProviderId, choice.ModelName);
             var response = await Search.SearchAsync(request.Query, request.Ids, request.TopK, queryOverride, token);

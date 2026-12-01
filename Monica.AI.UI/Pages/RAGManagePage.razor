@@ -10,7 +10,7 @@
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.1")" Busy="@Refreshing" Refresh="RefreshAsync"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
                              OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence"
-                             SetRaw='raw => SetQuery("raw", raw ? "1" : null)' StartIndexing="StartOneAsync">
+                             SetRaw="SetEvidenceReadingMode" StartIndexing="StartOneAsync">
     <ChildContent>
         @if (Workbench.Snapshot is { } snapshot)
         {
@@ -22,6 +22,11 @@
             var indexed = bound.Sum(c => c.Done);
             var needWork = active + pending + failed;
             var providers = snapshot.Models.GroupBy(m => m.ProviderId, StringComparer.OrdinalIgnoreCase).ToArray();
+            var missingModels = bound.Where(kb => kb.Model is null).DistinctBy(kb => kb.BindingKey).ToArray();
+            var invalidModels = snapshot.Models.Where(model => !model.IsProviderValid).ToArray();
+            var missingProviders = missingModels.Select(kb => kb.Collection.EmbeddingProviderId!).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Count(id => !providers.Any(provider => provider.Key.Equals(id, StringComparison.OrdinalIgnoreCase)));
+            var hasInvalid = missingModels.Length > 0 || invalidModels.Length > 0;
             <section class="kr-sig">
                 <KnowledgeDecision Label="@K("idxLabel")" Value="@(needWork > 0 ? needWork : indexed)"
                                    Unit="@(bound.Length == 0 ? K("idxUnitNoRag") : K(needWork > 0 ? "idxUnitNeed" : "idxUnitCalm", needWork + indexed))">
@@ -52,8 +57,8 @@
                 </KnowledgeDecision>
                 <div class="kr-two-column kr-infrastructure" role="region" aria-label="@K("infraTitle")">
                     <section class="kr-two-pane">
-                        <header class="kr-inline kr-two-copy">
-                            <span class="kr-tile-icon @StoreRole.ToCssClass()"><MoIcon Icon="@MoIcons.Database" Size="17px" /></span>
+                        <header class="kr-infrastructure-head kr-two-copy">
+                            <span class="kr-tile-icon @StoreRole.ToCssClass()"><MoIcon Icon="@MoIcons.Database" Size="16px" /></span>
                             <div class="kr-infrastructure-title">
                                 <h3>@K("vsCardTitle")@(snapshot.Store is { } store ? " · " + store.ProviderDisplayName : "")</h3>
                                 @if (snapshot.Store is { } details)
@@ -73,38 +78,44 @@
                         <div class="kr-controls">
                             <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Play" aria-disabled="@(_probing ? "true" : null)"
                                        OnClick="ProbeStoreAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
-                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Info" OnClick='() => OpenEvidence("vector-store")'>@K("vsInspectBtn")</MudButton>
+                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Sliders" OnClick='() => OpenEvidence("vector-store")'>@K("vsInspectBtn")</MudButton>
                         </div>
                     </section>
                     <section class="kr-two-pane">
-                        <header class="kr-inline kr-two-copy">
-                            <span class="kr-tile-icon @MoVisualRole.Warning.ToCssClass()"><MoIcon Icon="@MoIcons.Cpu" Size="17px" /></span>
-                            <div><h3>@K("emCardTitle")</h3><p>@K("emReadySummary", providers.Count(group => group.Any(m => m.IsProviderValid)), providers.Length, snapshot.Models.Count)</p></div>
+                        <header class="kr-infrastructure-head kr-two-copy">
+                            <span class="kr-tile-icon @(hasInvalid ? MoVisualRole.Warning.ToCssClass() : MoVisualRole.Primary.ToCssClass())"><MoIcon Icon="@MoIcons.Cpu" Size="16px" /></span>
+                            <div class="kr-infrastructure-title">
+                                <h3>@K("emCardTitle")</h3>
+                                <p>@K("emReadySummary", providers.Count(group => group.Any(m => m.IsProviderValid)),
+                                      providers.Length + missingProviders, snapshot.Models.Count + missingModels.Length)</p>
+                            </div>
+                            @if (hasInvalid)
+                            {
+                                <div class="kr-provider-risks">
+                                    @foreach (var collection in missingModels)
+                                    {
+                                        <KnowledgeStatus Role="MoVisualRole.Error">@K("emInvalidCallout", collection.Collection.EmbeddingProviderId!, collection.Collection.EmbeddingModelName!)</KnowledgeStatus>
+                                    }
+                                    @foreach (var model in invalidModels)
+                                    {
+                                        <KnowledgeStatus Role="MoVisualRole.Error">@K("emInvalidCallout", model.ProviderId, model.ModelName)</KnowledgeStatus>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <KnowledgeStatus Role="MoVisualRole.Success">@K("sheetEmbedValid")</KnowledgeStatus>
+                            }
                         </header>
-                        @{
-                            var missingModels = bound.Where(kb => kb.Model is null).DistinctBy(kb => kb.BindingKey).ToArray();
-                            var invalidModels = snapshot.Models.Where(model => !model.IsProviderValid).ToArray();
-                        }
-                        @if (missingModels.Length > 0 || invalidModels.Length > 0)
-                        {
+                        <div class="kr-infrastructure-actions">
                             <div class="kr-provider-models">
-                                @foreach (var collection in missingModels)
+                                @foreach (var model in snapshot.Models.Where(m => m.IsProviderValid))
                                 {
-                                    <KnowledgeStatus Role="MoVisualRole.Error">@K("emInvalidCallout", collection.Collection.EmbeddingProviderId!, collection.Collection.EmbeddingModelName!)</KnowledgeStatus>
-                                }
-                                @foreach (var model in invalidModels)
-                                {
-                                    <KnowledgeStatus Role="MoVisualRole.Error">@K("emInvalidCallout", model.ProviderId, model.ModelName)</KnowledgeStatus>
+                                    <span class="kr-data-tag kr-model-tag @MoVisualRole.Third.ToCssClass()"><code>@model.ModelName · @Dimensions(model.Dimensions)</code></span>
                                 }
                             </div>
-                        }
-                        <div class="kr-provider-models">
-                            @foreach (var model in snapshot.Models.Where(m => m.IsProviderValid))
-                            {
-                                <MoValueMark Role="MoVisualRole.Third"><code>@model.ModelName</code> · @Dimensions(model.Dimensions)</MoValueMark>
-                            }
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ClipboardCheck" OnClick='() => OpenEvidence("embedding-models")'>@K("emInspectBtn")</MudButton>
                         </div>
-                        <div><MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Cpu" OnClick='() => OpenEvidence("embedding-models")'>@K("emInspectBtn")</MudButton></div>
                     </section>
                 </div>
                 @if (bound.Length > 0)
@@ -117,11 +128,12 @@
                             @foreach (var kb in bound)
                             {
                                 var selected = string.Equals(KbFilter, kb.Id, StringComparison.OrdinalIgnoreCase);
+                                var work = kb.Pending + kb.Indexing + kb.Errors;
                                 <button @key="kb.Id" type="button" class="kr-q-tile" data-kr-item tabindex="@(kb.Id == focusedId ? 0 : -1)"
                                         aria-pressed="@(selected ? "true" : "false")" @onclick='() => SetQuery("kb", selected ? null : kb.Id)'>
-                                    <span class="kr-q-tile-top"><b>@kb.Collection.Name</b><KnowledgeStatus Role="@VectorRole(kb.VectorState)" Pill="false">@K($"vectorState.{kb.VectorState}")</KnowledgeStatus></span>
+                                    <span class="kr-q-tile-top"><b title="@kb.Collection.Name">@kb.Collection.Name</b><KnowledgeStatus Role="@VectorRole(kb.VectorState)" Pill="false">@K($"vectorState.{kb.VectorState}")</KnowledgeStatus></span>
                                     <KnowledgeDocumentBars Collection="@kb" />
-                                    <span class="kr-q-tile-meta"><b>@kb.Done/@kb.Documents.Count</b><span>@K("queueLaneWork", kb.Pending, kb.Indexing, kb.Errors)</span><code>@kb.Collection.EmbeddingModelName</code></span>
+                                    <span class="kr-q-tile-meta"><span>@kb.Done/@kb.Documents.Count</span>@if (work > 0) { <span>@K("queueLaneWork", kb.Pending, kb.Indexing, kb.Errors)</span> }<code title="@kb.Collection.EmbeddingModelName">@kb.Collection.EmbeddingModelName</code></span>
                                 </button>
                             }
                         </div>

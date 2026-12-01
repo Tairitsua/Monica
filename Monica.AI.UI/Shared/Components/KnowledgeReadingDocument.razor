@@ -1,0 +1,42 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.RAG.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+<div class="kr-reading-document">
+    <dl class="kr-reading-facts">
+        <dt>@K("colDocName")</dt><dd><MoCopyButton Value="@DocumentPath" Label="@K("copyDocumentPath", DocumentPath)">@DocumentPath</MoCopyButton></dd>
+        <dt>@K("chkMetricChunks")</dt><dd title="@K("sourceLength")"><span>@Chunks.Count · @K("characters", Text.Length)@(Overlap > 0 ? $" · {K("sheetOverlapLegend")} {Overlap}" : null)</span></dd>
+    </dl>
+    @Advisory
+    @if (ChildContent is null)
+    {
+        <pre class="kr-evidence-raw">@Text</pre>
+    }
+    else
+    {
+        @ChildContent
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string DocumentPath { get; set; } = "";
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter] public IReadOnlyList<ChunkHighlight> Chunks { get; set; } = [];
+    [Parameter] public RenderFragment? Advisory { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private IReadOnlyList<ChunkHighlight>? _previous;
+    private int Overlap { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_previous, Chunks)) return;
+        _previous = Chunks;
+        Overlap = KnowledgeChunkRanges.FindOverlaps(Chunks).Sum(range => range.End - range.Start);
+    }
+
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+}

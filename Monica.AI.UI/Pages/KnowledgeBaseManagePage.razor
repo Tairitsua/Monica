@@ -11,7 +11,7 @@
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@PageHeading" Collection="@KnowledgeBaseId" Busy="@Refreshing"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
                              OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence" Refresh="RefreshCollectionAsync"
-                             SetRaw="@(raw => SetQuery("raw", raw ? "1" : null))" StartIndexing="StartOneAsync">
+                             SetRaw="SetEvidenceReadingMode" StartIndexing="StartOneAsync">
     <Actions>
         @if (KnowledgeBaseId is null)
         {
@@ -44,7 +44,7 @@
                 {
                     <section class="kr-panel"><MoContentState><MoIcon Icon="@MoIcons.BookSearch" Size="24px" />
                         <h2>@K("colNotFoundTitle")</h2><p>@K("colNotFoundDesc", KnowledgeBaseId)</p>
-                        <MudButton Href="@SafeReturn(ReturnRoute)" Variant="Variant.Outlined">@K("backToCorpus")</MudButton>
+                        <MudButton Href="@SafeReturn(ReturnRoute)" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeft">@K("backToCorpus")</MudButton>
                     </MoContentState></section>
                 }
             }
@@ -134,9 +134,8 @@
                 {
                     <div class="kr-lane-caption">
                         <KnowledgeCountMark Label="@lane.Collection.Name" Role="MoVisualRole.Info" />
-                        <code class="kr-mono">@(snapshot.Store?.CollectionNamePrefix + lane.Id)</code>
+                        <code class="kr-mono">@lane.Id · @(snapshot.Store?.CollectionNamePrefix + lane.Id)</code>
                         <span>@K("laneCounts", lane.Done, lane.Pending, lane.Errors, lane.Chunks)</span>
-                        <MudButton Size="Size.Small" StartIcon="@MoIcons.Eye" OnClick='() => OpenEvidence(Inspect("kb", lane.Id))'>@K("quickInspect")</MudButton>
                     </div>
                 }
             </div>
@@ -144,16 +143,16 @@
         <section class="kr-panel">
             <header class="kr-panel-pad kr-inline kr-two-copy">
                 <span class="kr-tile-icon @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@MoIcons.Library" Size="17px" /></span>
-                <div><h2>@K("corpusInvTitle")</h2></div><span class="mo-vl-id-chip">@K("corpusInvCount", visible.Length, collections.Count)</span>
+                <div><h2>@K("corpusInvTitle")</h2></div><span class="kr-visible-count">@K("corpusInvCount", visible.Length, collections.Count)</span>
             </header>
-            <div class="kr-toolbox kr-controls">
+            <div class="kr-toolbar">
                 <div class="kr-button-row" role="group" aria-label="@K("corpusLabel")">
                     @foreach (var value in StandingChoices)
                     {
                         var isAll = value == "all";
                         <MoFilterChip Label="@K(isAll ? "filterAll" : $"kbStanding.{value}")" Role="@(isAll ? MoVisualRole.Primary : StandingRole(value))"
                                       Count="@(isAll ? collections.Count : collections.Count(x => x.Standing == value))"
-                                      Selected="@((Standing ?? "all") == value)" ShowDot="@(!isAll)" Class="mo-vl-chip--instrument"
+                                      Selected="@((Standing ?? "all") == value)" ShowDot="@(!isAll)" Pill="true" Class="mo-vl-chip--instrument"
                                       SelectedChanged='() => SetQuery("standing", isAll ? null : value)' />
                     }
                 </div>
@@ -177,10 +176,10 @@
                         @foreach (var kb in visible)
                         {
                             <tr @key="kb.Id">
-                                <td data-label="@K("colKb")"><div class="kr-record">
-                                    <a class="mo-vl-link" href="@CorpusLink(kb)"><b>@kb.Collection.Name</b></a>
+                                <td data-label="@K("colKb")" class="kr-main-cell"><div class="kr-record">
+                                    <a class="kr-record-link" href="@CorpusLink(kb)"><b>@kb.Collection.Name</b></a>
                                     <small class="kr-mono kr-muted">@kb.Id</small>
-                                    @if (!string.IsNullOrEmpty(kb.Collection.Description)) { <small class="kr-muted">@kb.Collection.Description</small> }
+                                    @if (!string.IsNullOrEmpty(kb.Collection.Description)) { <small class="kr-record-description" title="@kb.Collection.Description">@kb.Collection.Description</small> }
                                 </div></td>
                                 <td data-label="@K("colBinding")">
                                     @if (kb.IsBound)
@@ -191,13 +190,13 @@
                                             @if (!kb.IsProviderValid) { <span><KnowledgeStatus Role="MoVisualRole.Error">@K("providerInvalidTag")</KnowledgeStatus></span> }
                                         </div>
                                     }
-                                    else { <MoValueMark Role="MoVisualRole.Neutral">@K("lookupOnlyTag")</MoValueMark> }
+                                    else { <span class="kr-outline-tag">@K("lookupOnlyTag")</span> }
                                 </td>
                                 <td data-label="@K("colDocs")"><div class="kr-inline">
                                     <b class="kr-mono">@kb.Done/@kb.Documents.Count</b>
-                                    @if (kb.Indexing > 0) { <MoValueMark Role="MoVisualRole.Info">@K("docStatus.Indexing") @kb.Indexing</MoValueMark> }
-                                    @if (kb.Pending > 0 && kb.IsBound) { <MoValueMark Role="MoVisualRole.Warning">@K("docStatus.Pending") @kb.Pending</MoValueMark> }
-                                    @if (kb.Errors > 0) { <MoValueMark Role="MoVisualRole.Error">@K("docStatus.Error") @kb.Errors</MoValueMark> }
+                                    @if (kb.Indexing > 0) { <span class="kr-data-tag @MoVisualRole.Info.ToCssClass()">@K("docStatus.Indexing") @kb.Indexing</span> }
+                                    @if (kb.Pending > 0) { <span class="kr-data-tag @MoVisualRole.Warning.ToCssClass()">@K("docStatus.Pending") @kb.Pending</span> }
+                                    @if (kb.Errors > 0) { <span class="kr-data-tag @MoVisualRole.Error.ToCssClass()">@K("docStatus.Error") @kb.Errors</span> }
                                 </div></td>
                                 <td data-label="@K("colChunks")" class="kr-numeric kr-mono">@kb.Chunks</td>
                                 <td data-label="@K("colVector")">
@@ -209,15 +208,15 @@
                                     }
                                     else { <span class="kr-muted">—</span> }
                                 </td>
-                                <td data-label="@K("colActions")"><div class="kr-button-row">
-                                    <MudButton Href="@CorpusLink(kb)" Size="Size.Small" Color="Color.Primary" Variant="Variant.Text">@K("openWorkspace")</MudButton>
+                                <td data-label="@K("colActions")"><div class="kr-row-actions">
+                                    <a class="mo-vl-soft-action @MoVisualRole.Primary.ToCssClass()" href="@CorpusLink(kb)">@K("openWorkspace")</a>
                                     @if (kb.IsBound)
                                     {
-                                        <a class="kr-icon-action" href="@Retrieve(kb.Id)" title="@K("testRetrieval")" aria-label="@K("testRetrieval")"><MoIcon Icon="@MoIcons.TextSearch" Size="16px" /></a>
+                                        <a class="kr-icon-action" href="@Retrieve(kb.Id)" title="@K("testRetrieval")" aria-label="@K("testRetrieval")"><MoIcon Icon="@MoIcons.TextSearch" Size="15px" /></a>
                                     }
-                                    <button type="button" class="kr-icon-action" title="@K("quickInspect")" aria-label="@K("quickInspect")" @onclick='() => OpenEvidence(Inspect("kb", kb.Id))'><MoIcon Icon="@MoIcons.Eye" Size="16px" /></button>
-                                    <button type="button" class="kr-icon-action" title="@K("edit")" aria-label="@K("edit")" @onclick="() => EditAsync(kb)"><MoIcon Icon="@MoIcons.Edit" Size="16px" /></button>
-                                    <button type="button" class="kr-icon-action kr-danger" title="@K("del")" aria-label="@K("del")" disabled="@Workbench.IsBatchActive(kb)" @onclick="() => DeleteAsync(kb)"><MoIcon Icon="@MoIcons.Delete" Size="16px" /></button>
+                                    <button type="button" class="kr-icon-action" title="@K("quickInspect")" aria-label="@K("quickInspect")" @onclick='() => OpenEvidence(Inspect("kb", kb.Id))'><MoIcon Icon="@MoIcons.Eye" Size="15px" /></button>
+                                    <button type="button" class="kr-icon-action" title="@K("edit")" aria-label="@K("edit")" @onclick="() => EditAsync(kb)"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></button>
+                                    <button type="button" class="kr-icon-action kr-danger" title="@K("del")" aria-label="@K("del")" disabled="@Workbench.IsBatchActive(kb)" @onclick="() => DeleteAsync(kb)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
                                 </div></td>
                             </tr>
                         }
@@ -255,20 +254,23 @@
             </KnowledgeDecision>
             <div class="kr-two-column">
                 <section class="kr-two-pane">
-                    <header class="kr-inline kr-two-copy"><div><h3>@K("bindingPanelTitle")</h3></div>
-                        <KnowledgeStatus Role="@(kb.IsBound ? kb.IsProviderValid ? MoVisualRole.Success : MoVisualRole.Error : MoVisualRole.Neutral)">
-                            @K(kb.IsBound ? kb.IsProviderValid ? "bindingPanelStatusBound" : "providerInvalidTag" : "bindingPanelStatusLookup")
-                        </KnowledgeStatus>
+                    <header class="kr-setup-head">
+                        <div class="kr-inline kr-two-copy">
+                            <div><h3>@K("bindingPanelTitle")</h3></div>
+                            <KnowledgeStatus Role="@(kb.IsBound ? kb.IsProviderValid ? MoVisualRole.Success : MoVisualRole.Error : MoVisualRole.Neutral)">
+                                @K(kb.IsBound ? kb.IsProviderValid ? "bindingPanelStatusBound" : "providerInvalidTag" : "bindingPanelStatusLookup")
+                            </KnowledgeStatus>
+                        </div>
+                        <div class="kr-button-row">
+                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Cpu" OnClick='() => OpenEvidence("embedding-models")'>@K("bindingInspectModels")</MudButton>
+                            @if (kb.IsBound)
+                            {
+                                <MudButton Color="Color.Error" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete" Disabled="@locked" OnClick="@(() => RemoveSupportAsync(kb))">@K("bindingRemove")</MudButton>
+                            }
+                        </div>
                     </header>
-                    <div class="kr-button-row">
-                        <MudButton Size="Size.Small" StartIcon="@MoIcons.Cpu" OnClick='() => OpenEvidence("embedding-models")'>@K("bindingInspectModels")</MudButton>
-                        @if (kb.IsBound)
-                        {
-                            <MudButton Color="Color.Error" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete" Disabled="@locked" OnClick="@(() => RemoveSupportAsync(kb))">@K("bindingRemove")</MudButton>
-                        }
-                    </div>
                     <div class="kr-inline">
-                        <MudSelect T="string" Value="@activeModel" ValueChanged="value => _draftModel = value" aria-label="@K("bindingModelSelect")"
+                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="string" Value="@activeModel" ValueChanged="value => _draftModel = value" aria-label="@K("bindingModelSelect")"
                                    Disabled="@locked" Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                             <MudSelectItem T="string" Value="@string.Empty" Disabled="true">@K("bindingNoneOption")</MudSelectItem>
                             @if (kb.IsBound && !kb.IsProviderValid)
@@ -287,13 +289,16 @@
                     <p class="kr-muted">@K(locked ? "batchLockedHint" : kb.IsBound ? "bindingSwitchHint" : "bindingLookupHint")</p>
                 </section>
                 <section class="kr-two-pane">
-                    <header class="kr-inline kr-two-copy"><div><h3>@K("vectorPanelTitle")</h3></div>
-                        <KnowledgeStatus Role="@VectorRole(kb.VectorState)">@VectorLabel(kb)</KnowledgeStatus>
+                    <header class="kr-setup-head">
+                        <div class="kr-inline kr-two-copy">
+                            <div><h3>@K("vectorPanelTitle")</h3></div>
+                            <KnowledgeStatus Role="@VectorRole(kb.VectorState)">@VectorLabel(kb)</KnowledgeStatus>
+                        </div>
+                        <div class="kr-button-row">
+                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="@Refreshing" OnClick="RefreshAsync">@K("vectorRevalidate")</MudButton>
+                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Database" OnClick='() => OpenEvidence("vector-store")'>@K("vectorInspectStore")</MudButton>
+                        </div>
                     </header>
-                    <div class="kr-button-row">
-                        <MudButton Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="@Refreshing" OnClick="RefreshAsync">@K("vectorRevalidate")</MudButton>
-                        <MudButton Size="Size.Small" StartIcon="@MoIcons.Database" OnClick='() => OpenEvidence("vector-store")'>@K("vectorInspectStore")</MudButton>
-                    </div>
                     <p>@CollectionFinding(kb)</p>
                     @if (kb.VectorState == "Missing")
                     {
@@ -310,13 +315,13 @@
                 <div><h2>@K("addSourcesTitle")</h2><p>@K("addSourcesDesc")</p></div>
             </div>
             <div class="kr-inline kr-source-controls">
-                <MudSelect T="string" @bind-Value="_markdownGroup" aria-label="@K("markdownGroupLabel")" Variant="Variant.Outlined" Margin="Margin.Dense"
+                <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="string" @bind-Value="_markdownGroup" aria-label="@K("markdownGroupLabel")" Variant="Variant.Outlined" Margin="Margin.Dense"
                            Disabled="@(_markdownGroups.Count == 0 || _mutating)" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                     @foreach (var group in _markdownGroups) { <MudSelectItem T="string" Value="@group.Key">@($"{group.Key} · {group.Title}")</MudSelectItem> }
                 </MudSelect>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FolderOpen" Disabled="@(_mutating || string.IsNullOrEmpty(_markdownGroup))"
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FolderOpen" Disabled="@string.IsNullOrEmpty(_markdownGroup)" aria-disabled="@(_mutating ? "true" : null)"
                            OnClick="@(() => ImportAsync(kb))">@K("importMarkdownBtn")</MudButton>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Upload" Disabled="@_mutating" OnClick="@(() => UploadAsync(kb))">@K("uploadFileBtn")</MudButton>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Upload" aria-disabled="@(_mutating ? "true" : null)" OnClick="@(() => UploadAsync(kb))">@K("uploadFileBtn")</MudButton>
             </div>
             @if (_sourceError is not null) { <p class="kr-muted" role="alert">@_sourceError</p> }
         </section>

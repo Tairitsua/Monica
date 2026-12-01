@@ -68,13 +68,18 @@ internal sealed class AIAdministrationDialogSession(IDialogService dialogs, Func
         if (component is IAsyncDisposable owner) await owner.DisposeAsync();
     }
 
-    internal async Task<bool> ConfirmAsync(string title, string description, string confirmText) =>
+    internal async Task<bool> ConfirmAsync(string title, string description, string confirmText, bool compact = false) =>
         await ShowAsync<AIAdministrationConfirmation>(title, new()
         {
             [nameof(AIAdministrationConfirmation.Title)] = title,
             [nameof(AIAdministrationConfirmation.Description)] = description,
-            [nameof(AIAdministrationConfirmation.ConfirmText)] = confirmText
-        }, new() { FullWidth = true, MaxWidth = MaxWidth.Small, CloseButton = false, CloseOnEscapeKey = true })
+            [nameof(AIAdministrationConfirmation.ConfirmText)] = confirmText,
+            [nameof(AIAdministrationConfirmation.Compact)] = compact
+        }, new()
+        {
+            FullWidth = true, MaxWidth = MaxWidth.Small, CloseButton = false, CloseOnEscapeKey = true,
+            BackgroundClass = compact ? "mo-side-sheet-backdrop" : null
+        })
         is { Canceled: false, Data: true };
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

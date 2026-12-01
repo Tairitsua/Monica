@@ -44,7 +44,7 @@
     }
     @if (Inspection != "chunk-test")
     {
-        <KnowledgeRetrievalEvidence Key="@Inspection" MatchedChunk="@InspectionChunk" Raw="@(InspectionRaw == "1")"
+        <KnowledgeRetrievalEvidence Key="@Inspection" MatchedChunk="@InspectionChunk" Raw="@ReadRaw"
                                    Close="@CloseEvidence" SetRaw="@SetRaw" StartIndexing="@StartIndexing" />
     }
 </div>
@@ -64,6 +64,9 @@
     [Parameter] public EventCallback Refresh { get; set; }
     [Parameter] public EventCallback<bool> SetRaw { get; set; }
     [Parameter] public EventCallback<DocumentQueueItem> StartIndexing { get; set; }
+
+    private bool ReadRaw => InspectionRaw == "1" || InspectionRaw is null
+        && Inspection?.StartsWith("source:", StringComparison.Ordinal) == true;
 
     private readonly AIAdministrationOperationLifetime _lifetime = new();
     private ElementReference _root;

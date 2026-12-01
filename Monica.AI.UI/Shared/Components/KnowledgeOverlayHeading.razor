@@ -1,0 +1,35 @@
+@using Microsoft.Extensions.Localization
+@using Monica.UI.Localization
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<SharedResource> L
+
+<div class="kr-overlay-heading @(Close.HasDelegate ? "kr-overlay-heading--dialog" : null)">
+    <span class="kr-overlay-icon @Role.ToCssClass()"><MoIcon Icon="@Icon" Size="16px" /></span>
+    <div class="kr-overlay-title">
+        @if (Close.HasDelegate)
+        {
+            <MoDialogHeading Text="@Title" />
+            @if (Caption is not null) { <p>@Caption</p> }
+        }
+        else
+        {
+            @if (Caption is not null) { <p>@Caption</p> }
+            <h2>@Title</h2>
+        }
+    </div>
+    @if (Close.HasDelegate)
+    {
+        <button type="button" class="kr-overlay-close" aria-label="@L["Common:Close"]" @onclick="Close">
+            <MoIcon Icon="@MoIcons.Close" Size="15px" />
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter] public string? Caption { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+    [Parameter] public EventCallback Close { get; set; }
+}

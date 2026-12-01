@@ -8,23 +8,19 @@
 @using Monica.Core.Results
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
-@using Monica.UI.Shared.Services
 @using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes
 @inject IStringLocalizer<AIResource> L
 @inject KnowledgeRetrievalState Workbench
 @inject RAGIndexingFacade Indexing
 @inject KnowledgeDocumentFacade Documents
-@inject MoTimeFormatter Time
 @implements IAsyncDisposable
 
-<MoSideSheet Open="@(!string.IsNullOrEmpty(Key))" Width="@(_kind is "chunks" or "source" or "embedding-models" ? "640px" : "560px")"
-             Compact="true" InsetHeader="true" WrapTabs="true" FocusCloseOnOpen="true"
-             DismissRequested="@Close" Title="@Title" TabPanels="@(_kind == "chunks" ? ChunkTabs : null)"
-             ActiveTabIndex="@(Raw ? 1 : 0)" ActiveTabIndexChanged="SetTabAsync">
+<MoSideSheet Open="@(!string.IsNullOrEmpty(Key))" Width="@(ReadsDocument || _kind == "embedding-models" ? "680px" : "520px")"
+             Compact="true" InsetHeader="@ReadsDocument" WrapTabs="@ReadsDocument" FocusCloseOnOpen="true"
+             DismissRequested="@Close" Title="@Title" TabPanels="@(ReadsDocument ? ReadingTabs : null)"
+             TabAccessory="@(ReadsDocument ? ReadingMarks : null)" ActiveTabIndex="@(Raw ? 1 : 0)" ActiveTabIndexChanged="SetTabAsync">
     <TitleContent>
-        <div class="kr-evidence-title">
-            <span>@K(TitleKey)</span><h2>@Title</h2>
-        </div>
+        <KnowledgeOverlayHeading Title="@Title" Caption="@Caption" Icon="@SubjectIcon" Role="@SubjectRole" />
     </TitleContent>
     <ChildContent>
         <div class="kr-evidence">
@@ -46,55 +42,54 @@
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadAsync">@K("refresh")</MudButton>
                 </MoContentState>
             }
-            else if (_kind == "source" && _source is { } source)
-            {
-                @SourceFacts(source.DocumentId, source.SourceKind, source.SourceGroupKey, source.Content)
-                <pre class="kr-evidence-raw">@source.Content</pre>
-            }
             else if (_kind == "error" && CollectionView is { } failed && Document is { } doc)
             {
-                <dl class="kr-evidence-facts">
-                    <dt>@K("colKb")</dt><dd><a class="mo-vl-link" href="@Collection(failed.Id)">@failed.Collection.Name</a></dd>
-                    <dt>@K("colDocName")</dt><dd><code>@doc.Id</code></dd>
-                    <dt>@K("colDocStatus")</dt><dd><KnowledgeStatus Role="MoVisualRole.Error">@K("docStatus.Error")</KnowledgeStatus></dd>
-                    <dt>@K("colDocIndexedAt")</dt><dd>@Time.Format(doc.IndexedAt)</dd>
-                </dl>
-                <h3>@K("sheetErrorPayload")</h3>
-                <pre class="kr-evidence-raw kr-evidence-error">@(!string.IsNullOrEmpty(doc.ErrorMessage) ? doc.ErrorMessage : K("errorNoPayload"))</pre>
-                @if (Diagnose(doc) is { } diagnosis)
-                {
-                    <MoSemanticCallout Title="@K("diagnosisTitle")" Severity="MoVisualRole.Warning">@diagnosis</MoSemanticCallout>
-                }
                 <div class="kr-evidence-actions">
                     @if (StartIndexing.HasDelegate && failed.IsProviderValid && !Workbench.IsBatchActive(failed) && doc.Status == DocumentStatus.Error)
                     {
                         <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play" OnClick="@(() => StartIndexing.InvokeAsync(doc))">@K("sheetRetryIndex")</MudButton>
                     }
-                    <MudButton Size="Size.Small" Href="@CHUNKERS" StartIcon="@MoIcons.Split">@K("sheetGoChunkers")</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Href="@CHUNKERS" StartIcon="@MoIcons.Split">@K("sheetGoChunkers")</MudButton>
+                    <MudButton Size="Size.Small" Href="@Collection(failed.Id)" StartIcon="@MoIcons.FolderOpen">@K("sheetOpenCollection")</MudButton>
                 </div>
+                @if (Diagnose(doc) is { } diagnosis)
+                {
+                    <MoSemanticCallout Title="@K("diagnosisTitle")" Severity="MoVisualRole.Warning" Icon="@MoIcons.Warning">@diagnosis</MoSemanticCallout>
+                }
+                <section class="kr-evidence-section">
+                    <h3>@K("sheetErrorPayload")</h3>
+                    <pre class="kr-evidence-error">@(!string.IsNullOrEmpty(doc.ErrorMessage) ? doc.ErrorMessage : K("errorNoPayload"))</pre>
+                </section>
+                <dl class="kr-evidence-facts">
+                    <dt>@K("colKb")</dt><dd><a class="mo-vl-link" href="@Collection(failed.Id)">@failed.Collection.Name</a> <code>@failed.Id</code></dd>
+                    <dt>@K("colDocName")</dt><dd><MoCopyButton Value="@doc.Id" Label="@K("copyDocumentPath", doc.Id)">@doc.Id</MoCopyButton></dd>
+                    <dt>@K("colDocSource")</dt><dd>@SourceLabel(doc.SourceKind, doc.SourceGroupKey)</dd>
+                    <dt>@K("colDocStatus")</dt><dd><KnowledgeStatus Role="MoVisualRole.Error">@K("docStatus.Error")</KnowledgeStatus></dd>
+                </dl>
             }
             else if (_kind == "kb" && CollectionView is { } kb)
             {
-                <div class="kr-evidence-actions">
-                    <KnowledgeStatus Role="@StandingRole(kb.Standing)">@K($"kbStanding.{kb.Standing}")</KnowledgeStatus>
-                    <KnowledgeStatus Role="@VectorRole(kb.VectorState)">@K($"vectorState.{kb.VectorState}")</KnowledgeStatus>
-                </div>
-                <dl class="kr-evidence-facts">
-                    <dt>@K("colKb")</dt><dd><MoCopyButton Value="@kb.Id" Label="@K("copyCollectionId", kb.Id)">@kb.Id</MoCopyButton></dd>
-                    <dt>@K("colDocs")</dt><dd>@K("scopeCounts", kb.Done, kb.Documents.Count, kb.Chunks)</dd>
-                    <dt>@K("colBinding")</dt><dd>@(kb.Collection.EmbeddingModelName ?? K("lookupOnlyTag")) @kb.Model?.ProviderDisplayName</dd>
-                    <dt>@K("colVector")</dt><dd>@K($"vectorState.{kb.VectorState}")</dd>
-                    <dt>@K("vsCardTitle")</dt><dd><code>@(Workbench.Snapshot?.Store?.CollectionNamePrefix + kb.Id)</code></dd>
-                </dl>
-                @if (!string.IsNullOrEmpty(kb.Collection.Description)) { <p>@kb.Collection.Description</p> }
                 <div class="kr-evidence-actions">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Href="@Collection(kb.Id)" StartIcon="@MoIcons.FolderOpen">@K("sheetOpenCollection")</MudButton>
                     @if (kb.IsBound)
                     {
                         <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@IndexingLink(kb.Id)" StartIcon="@MoIcons.ListVideo">@K("sheetOpenIndexing")</MudButton>
-                        <MudButton Size="Size.Small" Href="@Retrieve(kb.Id)" StartIcon="@MoIcons.TextSearch">@K("testRetrieval")</MudButton>
                     }
                 </div>
+                @if (!string.IsNullOrEmpty(kb.Collection.Description)) { <p class="kr-evidence-description">@kb.Collection.Description</p> }
+                <dl class="kr-evidence-facts">
+                    <dt>@K("colKb")</dt><dd><MoCopyButton Value="@kb.Id" Label="@K("copyCollectionId", kb.Id)">@kb.Id</MoCopyButton></dd>
+                    <dt>@K("vsCardTitle")</dt><dd><code>@(Workbench.Snapshot?.Store?.CollectionNamePrefix + kb.Id)</code></dd>
+                    <dt>@K("colBinding")</dt><dd><code>@(kb.Collection.EmbeddingModelName ?? K("lookupOnlyTag"))</code> @kb.Model?.ProviderDisplayName</dd>
+                    <dt>@K("colDocs")</dt><dd>@K("scopeCounts", kb.Done, kb.Documents.Count, kb.Chunks)</dd>
+                    <dt>@K("colVector")</dt><dd><KnowledgeStatus Role="@VectorRole(kb.VectorState)">@K($"vectorState.{kb.VectorState}")</KnowledgeStatus></dd>
+                </dl>
+                @if (kb.Evidence.Validation is { HasValidVectors: false } sample && kb.VectorState == "Missing")
+                {
+                    <MoSemanticCallout Title="@K("missingKeysBadge", sample.MissingVectorRecordKeys.Count)" Severity="MoVisualRole.Warning" Icon="@MoIcons.Warning">
+                        <p>@K("vectorMissingDetail", sample.MissingDocumentPath ?? "—", sample.MissingVectorRecordKeys.Count)</p>
+                    </MoSemanticCallout>
+                }
             }
             else if (Key is not null)
             {
@@ -113,7 +108,7 @@
     [Parameter] public EventCallback<DocumentQueueItem> StartIndexing { get; set; }
 
     private readonly AIAdministrationOperationLifetime _lifetime = new();
-    private string? _loadedKey, _collectionId, _documentId, _error;
+    private string? _loadedKey, _collectionId, _documentId, _error, _boundaryError;
     private string _kind = "";
     private bool _loading;
     private DocumentChunkView? _chunks;
@@ -121,14 +116,35 @@
     private KnowledgeCollectionView? CollectionView => Workbench.Snapshot?.Find(_collectionId);
     private DocumentQueueItem? Document => CollectionView?.Documents.FirstOrDefault(d => string.Equals(d.Id, _documentId, StringComparison.OrdinalIgnoreCase));
     private bool Busy => _loading || Workbench.Snapshot is null && Workbench.CaptureError is null && _collectionId is not null;
+    private bool ReadsDocument => _kind is "source" or "chunks";
+    private string SubjectIcon => _kind switch
+    {
+        "vector-store" => MoIcons.Database,
+        "embedding-models" => MoIcons.Cpu,
+        "error" => MoIcons.Error,
+        "chunks" or "source" => MoIcons.Split,
+        _ => MoIcons.BookSearch
+    };
+    private MoVisualRole SubjectRole => _kind switch
+    {
+        "vector-store" => Workbench.VectorProbe is { Succeeded: false }
+            || Workbench.Snapshot?.Collections.Any(c => c.Evidence.VectorStoreUnavailable) == true ? MoVisualRole.Error : MoVisualRole.Success,
+        "embedding-models" => Workbench.Snapshot?.Collections.Any(c => c.IsBound && !c.IsProviderValid) == true
+            || Workbench.Snapshot?.Models.Any(m => !m.IsProviderValid) == true ? MoVisualRole.Warning : MoVisualRole.Primary,
+        "error" => MoVisualRole.Error,
+        "chunks" or "source" => MatchedChunk.HasValue ? MoVisualRole.Success : MoVisualRole.Third,
+        "kb" when CollectionView is { } kb => StandingRole(kb.Standing),
+        _ => MoVisualRole.Neutral
+    };
+    private string? Caption => _kind is "vector-store" or "embedding-models" ? K("infraTitle")
+        : ReadsDocument || _kind is "kb" or "error" ? K(TitleKey) : null;
     private string TitleKey => _kind switch
     {
         "vector-store" => "sheetVectorTitle",
         "embedding-models" => "sheetEmbedTitle",
         "kb" => "sheetKbQuickTitle",
         "error" => "sheetErrorTitle",
-        "source" => "sheetRawMode",
-        "chunks" => "sheetChunksTitle",
+        "source" or "chunks" => "sheetChunksTitle",
         _ => "sheetUnknownTitle"
     };
     private string Title => _source?.DocumentName ?? _chunks?.DocumentName ?? Document?.Name
@@ -152,32 +168,34 @@
     private async Task LoadAsync()
     {
         _error = null;
+        _boundaryError = null;
         _chunks = null;
         _source = null;
         _loading = false;
-        if (_collectionId is not { } id || _documentId is not { } doc || _kind is not ("chunks" or "source")) return;
+        if (_collectionId is not { } id || _documentId is not { } doc || !ReadsDocument) return;
         var subject = Key;
         _loading = true;
         try
         {
             await _lifetime.RunAsync(async token =>
             {
-                if (_kind == "chunks")
+                var boundaries = await Indexing.GetDocumentChunksAsync(id, doc);
+                token.ThrowIfCancellationRequested();
+                if (Key != subject) return;
+
+                if (boundaries.IsSuccess() && boundaries.Data is { } chunks)
                 {
-                    var result = await Indexing.GetDocumentChunksAsync(id, doc);
-                    token.ThrowIfCancellationRequested();
-                    if (Key != subject) return;
-                    _chunks = result.Data;
-                    _error = result.IsFailure() ? result.Message ?? K("evidenceLoadFailed") : null;
+                    _chunks = chunks;
+                    return;
                 }
-                else
-                {
-                    var result = await Documents.GetDocumentPreviewAsync(id, doc);
-                    token.ThrowIfCancellationRequested();
-                    if (Key != subject) return;
-                    _source = result.Data;
-                    _error = result.IsFailure() ? result.Message ?? K("evidenceLoadFailed") : null;
-                }
+
+                // Raw text remains available for uploaded sources whose extension has no chunker.
+                _boundaryError = boundaries.Message ?? K("evidenceLoadFailed");
+                var raw = await Documents.GetDocumentPreviewAsync(id, doc);
+                token.ThrowIfCancellationRequested();
+                if (Key != subject) return;
+                _source = raw.Data;
+                _error = raw.IsFailure() ? raw.Message ?? K("evidenceLoadFailed") : null;
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
@@ -189,56 +207,87 @@
         <p>@K("sheetUnknownDesc", Key ?? "—")</p>
     </MoContentState>;
 
-    private RenderFragment ChunkTabs => @<text>
-        <MudTabPanel Text="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">
-            <div class="kr-evidence">
-                @if (Busy)
-                {
-                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Size="Size.Small" Indeterminate="true" /><p>@K("loading")</p></MoContentState>
-                }
-                else if (_chunks is { } view)
-                {
-                    @SourceFacts(view.DocumentPath, view.SourceKind, view.SourceGroupKey, view.OriginalText)
-                    <div class="kr-evidence-actions">
-                        <MoValueMark Role="MoVisualRole.Third">@view.ChunkerId</MoValueMark>
-                        <MoValueMark Role="@(view.IsPreview ? MoVisualRole.Info : MoVisualRole.Success)">@K(view.IsPreview ? "previewBoundaries" : "indexedBoundaries")</MoValueMark>
-                        @if (MatchedChunk is { } match)
-                        { <MoValueMark Role="MoVisualRole.Success">@K("sheetMatchedBadge", match + 1)</MoValueMark> }
-                    </div>
-                    <KnowledgeChunkReader Text="@view.OriginalText" Chunks="@view.Chunks" Matched="@MatchedChunk" RevealMatched="true" ShowJump="true" />
-                }
-                else if (_error is { } error)
-                {
-                    <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("evidenceLoadFailed")</h3><p>@error</p>
-                        <MudButton Variant="Variant.Outlined" OnClick="LoadAsync">@K("refresh")</MudButton>
-                    </MoContentState>
-                }
-                else { @MissingContent }
-            </div>
-        </MudTabPanel>
-        <MudTabPanel Text="@K("sheetRawMode")" Icon="@MoIcons.FileText">
-            <div class="kr-evidence">
-                @if (_chunks is { } view)
-                {
-                    @SourceFacts(view.DocumentPath, view.SourceKind, view.SourceGroupKey, view.OriginalText)
-                    <pre class="kr-evidence-raw">@view.OriginalText</pre>
-                }
-                else if (_error is { } error) { <p role="alert">@error</p> }
-                else { <MoContentState Loading="@Busy" Compact="true"><p>@K(Busy ? "loading" : "sheetUnknownTitle")</p></MoContentState> }
-            </div>
-        </MudTabPanel>
+    private RenderFragment ReadingTabs => @<text>
+        <MudTabPanel Text="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">@ReadingBody(false)</MudTabPanel>
+        <MudTabPanel Text="@K("sheetRawMode")" Icon="@MoIcons.FileText">@ReadingBody(true)</MudTabPanel>
     </text>;
 
-    private RenderFragment SourceFacts(string path, string source, string? group, string text) => @<dl class="kr-evidence-facts">
-        <dt>@K("colDocName")</dt><dd><MoCopyButton Value="@path" Label="@K("copyDocumentPath", path)">@path</MoCopyButton></dd>
-        <dt>@K("colDocSource")</dt><dd>@K($"sourceKind.{(source is "markdown" or "uploaded" ? source : "unknown")}") @(group is not null ? "· " + group : "")</dd>
-        <dt>@K("sourceLength")</dt><dd>@K("characters", text.Length)</dd>
-    </dl>;
+    private RenderFragment ReadingMarks => @<div class="kr-evidence-marks">
+        @if (_chunks is { } view)
+        {
+            <span class="kr-evidence-tag @MoVisualRole.Third.ToCssClass()" title="@K(view.IsPreview ? "previewBoundaries" : "indexedBoundaries")"><code>@view.ChunkerId</code></span>
+            <span class="kr-evidence-tag @MoVisualRole.Neutral.ToCssClass()">@SourceLabel(view.SourceKind, view.SourceGroupKey)</span>
+            @if (MatchedChunk is { } match)
+            {
+                <span class="kr-evidence-tag @MoVisualRole.Success.ToCssClass()"><MoIcon Icon="@MoIcons.Crosshair" Size="13px" />@K("sheetMatchedBadge", match + 1)</span>
+            }
+        }
+        else if (_source is { } source)
+        {
+            @if (UnroutedExtension(source.DocumentId) is { } extension)
+            {
+                <span class="kr-evidence-tag @MoVisualRole.Third.ToCssClass()" title="@K("unroutedErrorDiagnosis", extension)"><code>@K("sheetUnroutedTag")</code></span>
+            }
+            <span class="kr-evidence-tag @MoVisualRole.Neutral.ToCssClass()">@SourceLabel(source.SourceKind, source.SourceGroupKey)</span>
+        }
+    </div>;
+
+    private RenderFragment ReadingBody(bool raw) => @<div class="kr-evidence">
+        @if (Busy)
+        {
+            <MoContentState Loading="true" Compact="true"><MudProgressCircular Size="Size.Small" Indeterminate="true" /><p>@K("loading")</p></MoContentState>
+        }
+        else if (_chunks is { } view)
+        {
+            @if (raw || view.Chunks.Count == 0)
+            {
+                <KnowledgeReadingDocument DocumentPath="@view.DocumentPath" Text="@view.OriginalText" Chunks="@view.Chunks" />
+            }
+            else
+            {
+                <KnowledgeReadingDocument DocumentPath="@view.DocumentPath" Text="@view.OriginalText" Chunks="@view.Chunks">
+                    <KnowledgeChunkReader Text="@view.OriginalText" Chunks="@view.Chunks" Matched="@MatchedChunk" RevealMatched="true" ShowJump="true" />
+                </KnowledgeReadingDocument>
+            }
+        }
+        else if (_source is { } source)
+        {
+            <KnowledgeReadingDocument DocumentPath="@source.DocumentId" Text="@source.Content">
+                <Advisory>
+                    @if (!raw && _boundaryError is { } boundaryError)
+                    {
+                        <MoSemanticCallout Title="@K("diagnosisTitle")" Severity="MoVisualRole.Warning" Icon="@MoIcons.Warning">
+                            @(UnroutedExtension(source.DocumentId) is { } extension ? K("unroutedErrorDiagnosis", extension) : boundaryError)
+                        </MoSemanticCallout>
+                    }
+                </Advisory>
+            </KnowledgeReadingDocument>
+        }
+        else if (_error is { } error)
+        {
+            <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("evidenceLoadFailed")</h3><p>@error</p>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="LoadAsync">@K("refresh")</MudButton>
+            </MoContentState>
+        }
+        else { @MissingContent }
+    </div>;
+
+    private string SourceLabel(string? source, string? group)
+    {
+        var label = K($"sourceKind.{(source is "markdown" or "uploaded" ? source : "unknown")}");
+        return group is null ? label : $"{label} · {group}";
+    }
+
+    private string? UnroutedExtension(string documentId)
+    {
+        var extension = Path.GetExtension(documentId);
+        return Workbench.Snapshot?.Unrouted.Any(item => item.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase)) == true
+            ? extension : null;
+    }
 
     private string? Diagnose(DocumentQueueItem doc)
     {
-        var extension = Path.GetExtension(doc.Id);
-        if (Workbench.Snapshot?.Unrouted.Any(item => item.Extension.Equals(extension, StringComparison.OrdinalIgnoreCase)) == true)
+        if (UnroutedExtension(doc.Id) is { } extension)
             return K("unroutedErrorDiagnosis", extension);
         if (doc.ErrorMessage?.Contains("429", StringComparison.Ordinal) == true)
             return K("sheetErrorHint429");

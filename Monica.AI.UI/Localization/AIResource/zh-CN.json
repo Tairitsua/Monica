@@ -224,15 +224,16 @@
     "Manage": {
       "CreateDialog": {
         "Title": "创建知识库",
-        "Id": "业务 ID（不可更改）",
-        "IdPlaceholder": "例如：product-docs",
-        "IdHelper": "将作为知识库唯一 ID 使用。仅支持小写字母、数字和连字符。",
+        "Id": "业务标识符（不可变更）",
+        "IdPlaceholder": "例如：flight-ops-runbooks",
+        "IdHelper": "仅限小写英文字母、数字和连字符，创建后用作向量集合与存储键（最多 64 个字符）。",
         "IdReadOnlyHelper": "知识库创建后业务 ID 不可修改。",
-        "IdInvalid": "业务 ID 只能包含小写字母、数字和连字符，且长度不能超过 64 个字符。",
+        "IdInvalid": "请输入小写英文字母或数字，分段仅可用单个连字符，长度不超过 64 个字符。",
         "Name": "显示名称",
-        "Description": "描述",
-        "NamePlaceholder": "例如：产品文档",
-        "DescPlaceholder": "可选描述..."
+        "Description": "描述（可选）",
+        "NameRequired": "请输入知识库名称。",
+        "NamePlaceholder": "例如：航班运行处置手册",
+        "DescPlaceholder": "说明该知识库收录的文档范围与使用场景…"
       },
       "EditDialog": {
         "Title": "编辑知识库"
@@ -1287,6 +1288,7 @@
     "retMismatchWarn": "查询覆盖模型与部分已选知识库绑定模型不同（维度一致但语义空间可能偏差）：{0}。",
     "retNoHitsDesc": "空结果不能证明所选全部知识库均被检索，请检查向量校验状态、提供者健康度或换用其他关键词。",
     "retNoHitsTitle": "未返回匹配文本块",
+    "retOverrideHint": "覆盖模型仅用于本次查询，其他查询继续使用知识库已保存的模型绑定。",
     "retOverride": "查询嵌入模型覆盖",
     "retPresetsLabel": "示例查询",
     "retQueryPlaceholder": "输入自然语言问题或故障关键词（按 Enter 运行检索）…",
@@ -1370,6 +1372,7 @@
     "sheetMatchedLegend": "命中分块",
     "sheetOpenCollection": "进入完整知识库工作区",
     "sheetOpenIndexing": "在索引队列查看",
+    "sheetUnroutedTag": "未路由",
     "sheetOverlapLegend": "重叠区间",
     "sheetRawMode": "原始文本",
     "sheetRetryIndex": "重新索引该文档",

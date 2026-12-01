@@ -105,6 +105,9 @@ public abstract class KnowledgeRetrievalPageBase : ComponentBase, IAsyncDisposab
     private protected void OpenEvidence(string key, int? chunk = null) => SetQuery(new Dictionary<string, object?>
         { ["inspect"] = key, ["chunk"] = chunk, ["raw"] = null }, replace: false);
 
+    private protected void SetEvidenceReadingMode(bool raw) => SetQuery("raw", raw ? "1"
+        : Inspection?.StartsWith("source:", StringComparison.Ordinal) == true ? "0" : null);
+
     private protected void CloseEvidence() => SetQuery(new Dictionary<string, object?>
         { ["inspect"] = null, ["chunk"] = null, ["raw"] = null });
 
@@ -123,7 +126,7 @@ public abstract class KnowledgeRetrievalPageBase : ComponentBase, IAsyncDisposab
     }
 
     private protected Task<bool> ConfirmAsync(string title, string description, string confirm) =>
-        _dialogs.ConfirmAsync(title, description, confirm);
+        _dialogs.ConfirmAsync(title, description, confirm, compact: true);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

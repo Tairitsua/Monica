@@ -1,37 +1,50 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Support
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.AI.UI.Shared.Components
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 @inject KnowledgeRetrievalState Workbench
 @implements IAsyncDisposable
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild">
-    <TitleContent><MoDialogHeading Text="@K("dlgUploadTitle")" /></TitleContent>
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
+           Style="width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+    <TitleContent>
+        <KnowledgeOverlayHeading Title="@K("dlgUploadTitle")" Icon="@MoIcons.Upload" Role="MoVisualRole.Third" Close="Cancel" />
+    </TitleContent>
     <DialogContent>
-        <MudStack Spacing="3">
-            <p>@K("uploadLimitHint")</p>
-            <MudFileUpload T="IBrowserFile" Accept=".md,.markdown,.txt,.pdf" MaximumFileCount="1" FilesChanged="ReadFileAsync">
-                <CustomContent Context="upload">
-                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Upload" Disabled="@_reading" OnClick="upload.OpenFilePickerAsync">@K("chooseFile")</MudButton>
-                </CustomContent>
-            </MudFileUpload>
-            <MudTextField T="string" @bind-Value="_fileName" Immediate="true" Label="@K("dlgUploadFileName")" Variant="Variant.Outlined" />
-            <MudTextField T="string" @bind-Value="_content" Immediate="true" Label="@K("dlgUploadContent")" Variant="Variant.Outlined" Lines="8" />
-            @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+        <div class="kr-upload-form">
+            <label class="kr-upload-field">@K("dlgUploadFileName")
+                <input type="text" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
+            </label>
+            <div class="kr-upload-picker">
+                <MudFileUpload T="IBrowserFile" Accept=".md,.markdown,.txt,.pdf" MaximumFileCount="1" FilesChanged="ReadFileAsync">
+                    <CustomContent Context="upload">
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Upload" Disabled="@_reading"
+                                   OnClick="upload.OpenFilePickerAsync">@K("chooseFile")</MudButton>
+                    </CustomContent>
+                </MudFileUpload>
+                <small>@K("uploadLimitHint")</small>
+            </div>
+            @if (_error is not null) { <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Error" Title="@K("failedOperation")">@_error</MoSemanticCallout> }
             @if (HasSupportedName && Workbench.Snapshot?.Chunking is { } routing
                 && !routing.Routes.Any(route => string.Equals(route.Extension, Extension, StringComparison.OrdinalIgnoreCase)))
             {
-                <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@K("unroutedUploadWarn", Extension)">
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Icon="@MoIcons.Warning" Title="@K("unroutedUploadWarn", Extension)">
                     @K("bindingLookupHint")
                 </MoSemanticCallout>
             }
-        </MudStack>
+            <label class="kr-upload-field">@K("dlgUploadContent")
+                <textarea @bind="_content" @bind:event="oninput" rows="8" spellcheck="false"></textarea>
+            </label>
+        </div>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => Dialog.Cancel())">@K("dlgCancel")</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanSubmit)" OnClick="Submit">@K("dlgUploadSubmit")</MudButton>
+        <div class="kr-upload-actions">
+            <MudButton Size="Size.Small" OnClick="Cancel">@K("dlgCancel")</MudButton>
+            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Upload"
+                       Disabled="@(!CanSubmit)" OnClick="Submit">@K("dlgUploadSubmit")</MudButton>
+        </div>
     </DialogActions>
 </MudDialog>
 
@@ -70,6 +83,8 @@
         }
         finally { _reading = false; }
     }
+
+    private void Cancel() => Dialog.Cancel();
 
     private void Submit()
     {
