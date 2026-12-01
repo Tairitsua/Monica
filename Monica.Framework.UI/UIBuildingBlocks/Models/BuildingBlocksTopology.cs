@@ -8,6 +8,8 @@ internal sealed class BuildingBlocksTopology
     internal static readonly string[] Modes = ["trace", "layered", "structure", "groups", "force", "chord"];
     internal static readonly string[] Depths = ["1", "2", "3", "all"];
     internal static readonly string[] Directions = ["both", "up", "down"];
+    internal const int AutoCompactNodeThreshold = 120;
+    internal const int AutoFocusEdgeThreshold = 180;
     private static readonly string[] GroupDimensions = ["kind", "domain", "role", "tag", "owner", "structure"];
 
     internal BuildingBlocksTopology(BuildingBlocksView view)
@@ -47,6 +49,13 @@ internal sealed class BuildingBlocksTopology
             .Select(edge => new GraphEdge(block.Key, edge.Key, edge.Invocations))).ToArray();
         Picked = view.ByKey.GetValueOrDefault(query["pick"]) ?? (Mode == "trace" ? Focus : null);
         PickedGroup = query["chord"];
+        Density = query["density"] is "compact" or "standard" ? query["density"] : "auto";
+        EdgeVisibility = query["edges"] is "focus" or "all" ? query["edges"] : "auto";
+        IsCompact = Mode is not ("force" or "chord")
+            && (Density == "compact" || (Density != "standard" && Mode != "trace" && Nodes.Count > AutoCompactNodeThreshold));
+        IsAutoCompact = IsCompact && Density != "compact";
+        FocusEdgesOnly = Mode is not ("trace" or "chord")
+            && (EdgeVisibility == "focus" || (EdgeVisibility != "all" && Edges.Count > AutoFocusEdgeThreshold));
     }
 
     internal string Mode { get; }
@@ -54,6 +63,11 @@ internal sealed class BuildingBlocksTopology
     internal string Depth { get; }
     internal string Direction { get; }
     internal string Structure { get; }
+    internal string Density { get; }
+    internal string EdgeVisibility { get; }
+    internal bool IsCompact { get; }
+    internal bool IsAutoCompact { get; }
+    internal bool FocusEdgesOnly { get; }
     internal BuildingBlockSummary? Focus { get; }
     internal BuildingBlockSummary? Picked { get; }
     internal string PickedGroup { get; }

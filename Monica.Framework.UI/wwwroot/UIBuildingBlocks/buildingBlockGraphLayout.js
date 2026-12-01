@@ -20,11 +20,16 @@ const CARD_W = 224;
 const FOCUS_CARD_W = 258;
 const CARD_HEADER_H = 52;
 const FOCUS_HEADER_H = 66;
+const COMPACT_CARD_W = 188;
+const COMPACT_FOCUS_W = 216;
+const COMPACT_CARD_H = 38;
+const COMPACT_FOCUS_H = 44;
 const CARD_PAD_X = 11;
 const PILL_H = 18;
 const PILL_GAP_X = 5;
 const PILL_GAP_Y = 5;
 const FOOTER_PAD_Y = 8;
+const FALLBACK_COLLAPSE_THRESHOLD = 24;
 
 /* Precision notched chevron arrowhead in userSpaceOnUse coordinates:
    - Tip at x = 9.7, swept-back notch at x = 2.3, path endpoint (refX) at x = 2.8.
@@ -222,13 +227,60 @@ function footerHeightForRows(rows) {
     return FOOTER_PAD_Y * 2 + rows * PILL_H + (rows - 1) * PILL_GAP_Y;
 }
 
-/** Computes each card's own exact height so 1-row cards never inherit empty 2-row grey trays. */
-function cardMetrics(rec, displayFields, mode, groupBy, copy, isFocus = false) {
+/** Computes each card's own exact height so 1-row cards never inherit empty 2-row grey trays.
+    In compact mode, collapses each card to a dense single-line spec pill (zero footer tray). */
+function cardMetrics(rec, displayFields, mode, groupBy, copy, isFocus = false, isCompact = false) {
+    if (isCompact) {
+        const w = isFocus ? COMPACT_FOCUS_W : COMPACT_CARD_W;
+        const h = isFocus ? COMPACT_FOCUS_H : COMPACT_CARD_H;
+        return { w, h, headerH: h, metaRows: 0, isCompact: true };
+    }
     const w = isFocus ? FOCUS_CARD_W : CARD_W;
     const headerH = isFocus ? FOCUS_HEADER_H : CARD_HEADER_H;
     const metaRows = estimateMetaRowCount(rec, displayFields, mode, groupBy, copy, w);
     const h = headerH + footerHeightForRows(metaRows);
-    return { w, h, headerH, metaRows };
+    return { w, h, headerH, metaRows, isCompact: false };
+}
+
+/** Computes an aspect-balanced column count for `count` cards of size `cellW x cellH`. */
+function dynamicCols(count, cellW, cellH, targetAspect = 1.35, maxCols = 12) {
+    if (count <= 2) return 1;
+    const cellAspect = cellW / Math.max(28, cellH);
+    const ideal = Math.round(Math.sqrt((count * targetAspect) / cellAspect));
+    return Math.max(1, Math.min(maxCols, count, ideal));
+}
+
+/** Computes a scale-adaptive horizontal packing budget matching total container area and viewport ratio. */
+function computeDynamicRowWidth(boxes, gapX, vpAspect = 1.55) {
+    const totalArea = boxes.reduce((acc, b) => acc + (b.w + gapX) * (b.h + 24), 0);
+    const maxBoxW = boxes.reduce((m, b) => Math.max(m, b.w), 640);
+    const ideal = Math.round(Math.sqrt(totalArea * Math.max(1.25, Math.min(2.1, vpAspect))) * 1.08);
+    return Math.max(maxBoxW, Math.min(7600, Math.max(1680, ideal)));
+}
+
+/** Packs sized rectangular containers left-to-right into rows under `maxRowW`. */
+function packBoxesIntoRows(boxes, gapX, maxRowW) {
+    const rows = [];
+    let cur = [];
+    let curW = 0;
+    for (const b of boxes) {
+        const nextW = cur.length === 0 ? b.w : curW + gapX + b.w;
+        if (cur.length > 0 && nextW > maxRowW) {
+            rows.push(cur);
+            cur = [b];
+            curW = b.w;
+        } else {
+            cur.push(b);
+            curW = nextW;
+        }
+    }
+    if (cur.length > 0) rows.push(cur);
+    return rows;
+}
+
+/** Equalizes sibling container heights only when heights are within 1.65x; never stretches a 1-card box to match a giant bucket. */
+function balancedBoxHeight(ownH, rowMaxH) {
+    return rowMaxH <= ownH * 1.65 ? rowMaxH : ownH;
 }
 
 /** Measures a 1..N-column card stack/grid using each card's tailored height. */
@@ -522,7 +574,7 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
 }
 
 /* ---------- Layout 1: Trace Flow (signed-hop left-to-right causal flow) ---------- */
-function computeTraceLayout(traceResult, lang, displayFields, copy) {
+function computeTraceLayout(traceResult, lang, displayFields, copy, isCompact = false) {
     const colMap = new Map();
     for (const item of traceResult.nodes.values()) {
         if (!colMap.has(item.signedHop)) colMap.set(item.signedHop, []);
@@ -573,19 +625,27 @@ function computeTraceLayout(traceResult, lang, displayFields, copy) {
         }
     }
 
-    const cardGapY = 18;
+    const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
+    const focusW = isCompact ? COMPACT_FOCUS_W : FOCUS_CARD_W;
+    const cardGapY = isCompact ? 10 : 18;
+    const subColGapX = isCompact ? 20 : 24;
+    const lanePadX = isCompact ? 10 : 12;
     const hasRoutingCallout = Boolean(displayFields?.health && traceResult.edges.some(e => e.invocation && e.invocation.routeKind !== "local"));
-    const colGap = hasRoutingCallout ? 424 : 316;
+    const corridorGap = hasRoutingCallout ? 190 : 88;
     const headerH = 44;
     const padY = 20;
 
     const colStacks = new Map();
-    let maxColH = FOCUS_HEADER_H + footerHeightForRows(1) + 24;
+    const minFocusH = isCompact ? COMPACT_FOCUS_H + 20 : FOCUS_HEADER_H + footerHeightForRows(1) + 24;
+    let maxColH = minFocusH;
     for (const hop of hops) {
         const list = colMap.get(hop);
         const isFocus = hop === 0;
-        const grid = measureCardGrid(list, 1, cardGapY, item => cardMetrics(item.record, displayFields, "trace", "none", copy, isFocus));
-        colStacks.set(hop, grid);
+        const innerCols = !isFocus && list.length > 14 ? Math.min(4, Math.ceil(list.length / 12)) : 1;
+        const grid = measureCardGrid(list, innerCols, cardGapY, item => cardMetrics(item.record, displayFields, "trace", "none", copy, isFocus, isCompact));
+        const baseW = isFocus ? focusW : cardW;
+        const laneW = lanePadX * 2 + innerCols * baseW + (innerCols - 1) * subColGapX + (isFocus ? 2 : 0);
+        colStacks.set(hop, { grid, innerCols, laneW, baseW });
         maxColH = Math.max(maxColH, grid.totalH + 16);
     }
 
@@ -594,18 +654,21 @@ function computeTraceLayout(traceResult, lang, displayFields, copy) {
 
     const pos = new Map();
     const lanes = [];
+    let xCursor = 0;
 
     hops.forEach((hop, ci) => {
         const list = colMap.get(hop);
-        const grid = colStacks.get(hop);
-        const cx = ci * colGap;
-        const laneW = hop === 0 ? FOCUS_CARD_W + 26 : CARD_W + 24;
-        const startY = headerH + padY + (laneContentH - grid.totalH) / 2;
+        const { grid, innerCols, laneW, baseW } = colStacks.get(hop);
+        const laneX = xCursor;
+        const cx = laneX + laneW / 2;
+        const startY = laneContentH > 920
+            ? (headerH + padY)
+            : (headerH + padY + Math.max(0, (laneContentH - grid.totalH) / 2));
 
         lanes.push({
             hop,
             cx,
-            x: cx - laneW / 2,
+            x: laneX,
             y: 0,
             w: laneW,
             h: laneH,
@@ -613,25 +676,33 @@ function computeTraceLayout(traceResult, lang, displayFields, copy) {
             side: hop < 0 ? "up" : hop > 0 ? "down" : "center"
         });
 
-        grid.items.forEach(({ rec: item, m }, ri) => {
+        grid.items.forEach(({ rec: item, m }, idx) => {
             const isFocus = hop === 0;
+            const ic = idx % innerCols;
+            const ir = Math.floor(idx / innerCols);
+            const itemX = innerCols === 1
+                ? cx
+                : laneX + lanePadX + ic * (baseW + subColGapX) + m.w / 2;
             pos.set(item.record.key, {
                 key: item.record.key,
                 record: item.record,
-                x: cx,
-                y: startY + grid.rowTops[ri] + m.h / 2,
+                x: itemX,
+                y: startY + grid.rowTops[ir] + m.h / 2,
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
                 metaRows: m.metaRows,
+                isCompact: m.isCompact,
                 signedHop: hop,
                 side: item.side,
                 isFocus,
                 isEntry: item.isEntry,
                 col: ci,
-                row: ri
+                row: ir
             });
         });
+
+        xCursor += laneW + corridorGap;
     });
 
     const minX = lanes.length ? lanes[0].x - 16 : -150;
@@ -641,8 +712,8 @@ function computeTraceLayout(traceResult, lang, displayFields, copy) {
     return { pos, lanes, hops, bounds, outAdj, inAdj };
 }
 
-/* ---------- Layout 2A: Flat Architectural Layers (5-strata left-to-right flow) ---------- */
-function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy) {
+/* ---------- Layout 2A: Flat Architectural Layers (5-strata left-to-right adaptive multi-column flow) ---------- */
+function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCompact = false, vpAspect = 1.55) {
     const outAdj = new Map(nodes.map(n => [n.key, []]));
     const inAdj = new Map(nodes.map(n => [n.key, []]));
     for (const e of edges) {
@@ -689,23 +760,41 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy) {
         }
     }
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", "none", copy, false);
-    const colGap = CARD_W + 88;
-    const laneW = CARD_W + 24;
-    const cardGapY = 14;
-    const isoGapY = 12;
+    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", "none", copy, false, isCompact);
+    const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
+    const avgCardH = isCompact ? COMPACT_CARD_H : 88;
+    const cardGapY = isCompact ? 9 : 14;
+    const isoGapY = isCompact ? 8 : 12;
+    const subColGapX = isCompact ? 24 : 28;
+    const lanePadX = isCompact ? 10 : 12;
+    const stratumGap = isCompact ? 76 : 88;
     const headerH = 44;
     const padY = 22;
 
+    /* Preserve pure 1-column strata on small scopes; adaptively pack heavy strata into sub-columns at scale. */
+    const maxLaneN = Math.max(0, ...strataUsed.map(s => Math.max(connCols.get(s).length, isoCols.get(s).length)));
+    const singleColumnOnly = maxLaneN <= 14 && nodes.length <= 80;
+    const targetAspect = Math.max(1.25, Math.min(1.85, vpAspect * 0.96));
+    const targetRows = Math.max(12, Math.round(Math.sqrt((nodes.length * (cardW + subColGapX)) / ((avgCardH + cardGapY) * targetAspect))));
+
     const connStacks = new Map();
     const isoStacks = new Map();
+    const laneMeta = new Map();
     let connBandH = 0;
     let isoBandH = 0;
+
     for (const s of strataUsed) {
-        const cg = measureCardGrid(connCols.get(s), 1, cardGapY, metricsFn);
-        const ig = measureCardGrid(isoCols.get(s), 1, isoGapY, metricsFn);
+        const connList = connCols.get(s);
+        const isoList = isoCols.get(s);
+        const laneCols = singleColumnOnly
+            ? 1
+            : Math.max(1, Math.min(12, Math.ceil(Math.max(connList.length, isoList.length) / targetRows)));
+        const laneW = lanePadX * 2 + laneCols * cardW + (laneCols - 1) * subColGapX;
+        const cg = measureCardGrid(connList, laneCols, cardGapY, metricsFn);
+        const ig = measureCardGrid(isoList, laneCols, isoGapY, metricsFn);
         connStacks.set(s, cg);
         isoStacks.set(s, ig);
+        laneMeta.set(s, { laneCols, laneW });
         connBandH = Math.max(connBandH, cg.totalH);
         isoBandH = Math.max(isoBandH, ig.totalH);
     }
@@ -716,55 +805,72 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy) {
 
     const pos = new Map();
     const lanes = [];
+    let xCursor = 0;
 
     strataUsed.forEach((stratum, ci) => {
-        const cx = ci * colGap;
+        const { laneCols, laneW } = laneMeta.get(stratum);
+        const laneX = xCursor;
+        const cx = laneX + laneW / 2;
         const connGrid = connStacks.get(stratum);
         const isoGrid = isoStacks.get(stratum);
         lanes.push({
             stratum,
             cx,
-            x: cx - laneW / 2,
+            x: laneX,
             y: 0,
             w: laneW,
             h: laneH,
+            laneCols,
             count: connGrid.items.length + isoGrid.items.length
         });
 
-        const cStartY = headerH + padY + Math.max(0, (connBandH - connGrid.totalH) / 2);
+        /* Top-align tall views so shorter strata never sink thousands of pixels below their own header. */
+        const cStartY = connBandH > 920
+            ? (headerH + padY)
+            : (headerH + padY + Math.max(0, (connBandH - connGrid.totalH) / 2));
 
-        connGrid.items.forEach(({ rec, m }, ri) => {
+        connGrid.items.forEach(({ rec, m }, idx) => {
+            const ic = idx % laneCols;
+            const ir = Math.floor(idx / laneCols);
             pos.set(rec.key, {
                 key: rec.key,
                 record: rec,
-                x: cx,
-                y: cStartY + connGrid.rowTops[ri] + m.h / 2,
+                x: laneX + lanePadX + ic * (cardW + subColGapX) + m.w / 2,
+                y: cStartY + connGrid.rowTops[ir] + m.h / 2,
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
                 metaRows: m.metaRows,
+                isCompact: m.isCompact,
                 col: ci,
-                row: ri,
+                subCol: ic,
+                row: ir,
                 groupKey: "all"
             });
         });
 
-        isoGrid.items.forEach(({ rec, m }, ri) => {
+        isoGrid.items.forEach(({ rec, m }, idx) => {
+            const ic = idx % laneCols;
+            const ir = Math.floor(idx / laneCols);
             pos.set(rec.key, {
                 key: rec.key,
                 record: rec,
-                x: cx,
-                y: isoStartY + isoGrid.rowTops[ri] + m.h / 2,
+                x: laneX + lanePadX + ic * (cardW + subColGapX) + m.w / 2,
+                y: isoStartY + isoGrid.rowTops[ir] + m.h / 2,
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
                 metaRows: m.metaRows,
+                isCompact: m.isCompact,
                 col: ci,
-                row: connGrid.items.length + ri,
+                subCol: ic,
+                row: connGrid.innerRows + ir,
                 isIsolatedPos: true,
                 groupKey: "all"
             });
         });
+
+        xCursor += laneW + stratumGap;
     });
 
     const minX = lanes.length ? lanes[0].x - 16 : -140;
@@ -775,7 +881,7 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy) {
 }
 
 /* ---------- Layout 2B: 2D Architectural Swimlane Matrix (Strata columns × Group By rows) ---------- */
-function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy) {
+function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy, isCompact = false) {
     const outAdj = new Map(nodes.map(n => [n.key, []]));
     const inAdj = new Map(nodes.map(n => [n.key, []]));
     for (const e of edges) {
@@ -807,27 +913,46 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
             || a.meta.label.localeCompare(b.meta.label)
         );
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", groupBy, copy, false);
-    const cardGapY = 12;
+    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", groupBy, copy, false, isCompact);
+    const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
+    const avgCardH = isCompact ? COMPACT_CARD_H : 88;
+    const cardGapY = isCompact ? 9 : 12;
+    const subColGapX = isCompact ? 20 : 24;
+    const lanePadX = isCompact ? 10 : 12;
     const railW = 204;
-    const colW = CARD_W + 24;
-    const colGap = 48;
+    const colGap = isCompact ? 42 : 48;
     const headerH = 44;
     const rowPadY = 14;
     const rowGapY = 14;
 
-    const colHeaders = strataUsed.map((stratum, ci) => {
-        const x = railW + 16 + ci * (colW + colGap);
-        return {
+    /* Compute each stratum column's sub-column count from its heaviest row cell. */
+    const maxCellByStratum = new Map(strataUsed.map(s => [s, 0]));
+    for (const g of orderedGroups) {
+        const counts = new Map();
+        for (const rec of g.list) counts.set(rec.stratum, (counts.get(rec.stratum) ?? 0) + 1);
+        for (const [s, cnt] of counts.entries()) {
+            maxCellByStratum.set(s, Math.max(maxCellByStratum.get(s) ?? 0, cnt));
+        }
+    }
+
+    let xCursor = railW + 16;
+    const colHeaders = strataUsed.map(stratum => {
+        const maxCellN = maxCellByStratum.get(stratum) ?? 0;
+        const subCols = maxCellN <= 8 ? 1 : dynamicCols(maxCellN, cardW + subColGapX, avgCardH + cardGapY, 1.15, 6);
+        const colW = lanePadX * 2 + subCols * cardW + (subCols - 1) * subColGapX;
+        const col = {
             stratum,
-            x,
-            cx: x + colW / 2,
+            x: xCursor,
+            cx: xCursor + colW / 2,
             w: colW,
+            subCols,
             count: nodes.filter(n => n.stratum === stratum).length
         };
+        xCursor += colW + colGap;
+        return col;
     });
 
-    const totalW = railW + 16 + strataUsed.length * colW + Math.max(0, strataUsed.length - 1) * colGap + 14;
+    const totalW = Math.max(railW + 120, xCursor - colGap + 14);
 
     const pos = new Map();
     const rows = [];
@@ -840,12 +965,13 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
         }
         const cellGrids = new Map();
         let maxCellH = 0;
-        for (const [stratum, list] of cells.entries()) {
+        strataUsed.forEach((stratum, ci) => {
+            const list = cells.get(stratum);
             list.sort((a, b) => b.totalDegree - a.totalDegree || blockTitle(a, lang).localeCompare(blockTitle(b, lang)));
-            const cg = measureCardGrid(list, 1, cardGapY, metricsFn);
+            const cg = measureCardGrid(list, colHeaders[ci].subCols, cardGapY, metricsFn);
             cellGrids.set(stratum, cg);
             maxCellH = Math.max(maxCellH, cg.totalH);
-        }
+        });
 
         const rowH = Math.max(84, rowPadY * 2 + maxCellH);
 
@@ -861,23 +987,29 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
         });
 
         strataUsed.forEach((stratum, ci) => {
+            const col = colHeaders[ci];
             const cg = cellGrids.get(stratum);
-            const cx = colHeaders[ci].cx;
-            const startY = curY + rowPadY + Math.max(0, (rowH - rowPadY * 2 - cg.totalH) / 2);
+            const startY = rowH > 720
+                ? (curY + rowPadY)
+                : (curY + rowPadY + Math.max(0, (rowH - rowPadY * 2 - cg.totalH) / 2));
 
-            cg.items.forEach(({ rec, m }, ri) => {
+            cg.items.forEach(({ rec, m }, idx) => {
+                const ic = idx % col.subCols;
+                const ir = Math.floor(idx / col.subCols);
                 pos.set(rec.key, {
                     key: rec.key,
                     record: rec,
-                    x: cx,
-                    y: startY + cg.rowTops[ri] + m.h / 2,
+                    x: col.x + lanePadX + ic * (cardW + subColGapX) + m.w / 2,
+                    y: startY + cg.rowTops[ir] + m.h / 2,
                     w: m.w,
                     h: m.h,
                     headerH: m.headerH,
                     metaRows: m.metaRows,
+                    isCompact: m.isCompact,
                     groupKey: g.key,
                     col: ci,
-                    row: ri
+                    subCol: ic,
+                    row: ir
                 });
             });
         });
@@ -891,7 +1023,7 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
 }
 
 /* ---------- Layout 3: Project Structure Map (Nested Subdomain->Role/Core + Platform/Host OR Flat Role) ---------- */
-function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, displayFields, copy) {
+function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, displayFields, copy, isCompact = false, vpAspect = 1.55) {
     const outAdj = new Map(nodes.map(n => [n.key, []]));
     const inAdj = new Map(nodes.map(n => [n.key, []]));
     for (const e of edges) {
@@ -899,9 +1031,11 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
         inAdj.get(e.target)?.push(e.source);
     }
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "structure", "structure", copy, false);
-    const cardGapY = 18;
-    const cardGapX = 18;
+    const metricsFn = rec => cardMetrics(rec, displayFields, "structure", "structure", copy, false, isCompact);
+    const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
+    const avgCardH = isCompact ? COMPACT_CARD_H : 88;
+    const cardGapY = isCompact ? 12 : 18;
+    const cardGapX = isCompact ? 14 : 18;
     const pos = new Map();
     const bands = [];
     const containers = [];
@@ -918,7 +1052,6 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
             .map(([key, list]) => ({ key, list, meta: describeGroup(model, "role", key, lang, t) }))
             .sort((a, b) => (a.meta.sortOrder - b.meta.sortOrder) || (b.list.length - a.list.length) || a.meta.label.localeCompare(b.meta.label));
 
-        const colsPerRow = entries.length <= 2 ? entries.length : entries.length <= 6 ? 3 : 4;
         const boxPadX = 14;
         const boxHeaderH = 44;
         const boxPadTop = 12;
@@ -928,20 +1061,23 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
 
         const boxMetrics = entries.map(ent => {
             const sorted = [...ent.list].sort((a, b) => a.stratum - b.stratum || b.totalDegree - a.totalDegree || blockTitle(a, lang).localeCompare(blockTitle(b, lang)));
-            const innerCols = sorted.length >= 7 ? 2 : 1;
+            const innerCols = dynamicCols(sorted.length, cardW + cardGapX, avgCardH + cardGapY, 1.35, 10);
             const grid = measureCardGrid(sorted, innerCols, cardGapY, metricsFn);
-            const w = boxPadX * 2 + innerCols * CARD_W + (innerCols - 1) * cardGapX;
+            const w = boxPadX * 2 + innerCols * cardW + (innerCols - 1) * cardGapX;
             const h = boxHeaderH + boxPadTop + boxPadBottom + grid.totalH;
             return { ...ent, sorted, grid, innerCols, w, h };
         });
 
+        const maxRowW = computeDynamicRowWidth(boxMetrics, boxGapX, vpAspect);
+        const packedRows = packBoxesIntoRows(boxMetrics, boxGapX, maxRowW);
+
         let curY = 16;
         let maxRight = 400;
-        for (let i = 0; i < boxMetrics.length; i += colsPerRow) {
-            const slice = boxMetrics.slice(i, i + colsPerRow);
+        for (const slice of packedRows) {
             const rowMaxH = Math.max(...slice.map(b => b.h));
             let curX = 0;
             for (const b of slice) {
+                const boxH = balancedBoxHeight(b.h, rowMaxH);
                 containers.push({
                     id: b.key,
                     title: b.meta.label,
@@ -954,7 +1090,7 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
                     x: curX,
                     y: curY,
                     w: b.w,
-                    h: rowMaxH,
+                    h: boxH,
                     isDashed: Boolean(displayFields?.health && b.meta.runtimeStatus === "Inactive")
                 });
                 b.grid.items.forEach(({ rec, m }, idx) => {
@@ -963,12 +1099,13 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
                     pos.set(rec.key, {
                         key: rec.key,
                         record: rec,
-                        x: curX + boxPadX + ic * (CARD_W + cardGapX) + m.w / 2,
+                        x: curX + boxPadX + ic * (cardW + cardGapX) + m.w / 2,
                         y: curY + boxHeaderH + boxPadTop + b.grid.rowTops[ir] + m.h / 2,
                         w: m.w,
                         h: m.h,
                         headerH: m.headerH,
                         metaRows: m.metaRows,
+                        isCompact: m.isCompact,
                         groupKey: b.key
                     });
                 });
@@ -1061,44 +1198,32 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
     const zoneHeaderH = 30;
     const zonePad = 11;
     const zoneGapX = 14;
+    const zoneGapY = 14;
     const domGapX = 26;
     const domGapY = 24;
 
     const sizedDoms = domEntries.map(d => {
         const sizedZones = d.zones.map(z => {
-            const innerCols = z.list.length >= 8 ? 2 : 1;
+            const innerCols = dynamicCols(z.list.length, cardW + cardGapX, avgCardH + cardGapY, 1.32, 10);
             const grid = measureCardGrid(z.list, innerCols, cardGapY, metricsFn);
-            const zw = zonePad * 2 + innerCols * CARD_W + (innerCols - 1) * cardGapX;
+            const zw = zonePad * 2 + innerCols * cardW + (innerCols - 1) * cardGapX;
             const zh = zoneHeaderH + zonePad * 2 + grid.totalH;
             return { ...z, grid, innerCols, w: zw, h: zh };
         });
-        const totalZoneW = sizedZones.reduce((s, z) => s + z.w, 0) + Math.max(0, sizedZones.length - 1) * zoneGapX;
-        const maxZoneH = Math.max(88, ...sizedZones.map(z => z.h));
+        const zoneRowBudget = computeDynamicRowWidth(sizedZones, zoneGapX, Math.max(1.35, vpAspect));
+        const zoneRows = sizedZones.length <= 2 ? [sizedZones] : packBoxesIntoRows(sizedZones, zoneGapX, zoneRowBudget);
+        const maxZoneRowW = Math.max(0, ...zoneRows.map(r => r.reduce((s, z) => s + z.w, 0) + Math.max(0, r.length - 1) * zoneGapX));
+        const totalZoneH = zoneRows.reduce((s, r) => s + Math.max(...r.map(z => z.h)), 0) + Math.max(0, zoneRows.length - 1) * zoneGapY;
         return {
             ...d,
-            zones: sizedZones,
-            w: Math.max(272, padOuter * 2 + totalZoneW),
-            h: domHeaderH + padOuter * 2 + maxZoneH,
-            maxZoneH
+            zoneRows,
+            w: Math.max(272, padOuter * 2 + maxZoneRowW),
+            h: domHeaderH + padOuter * 2 + Math.max(88, totalZoneH)
         };
     });
 
-    const maxRowWidth = 1920;
-    const packedRows = [];
-    let activeRow = [];
-    let activeW = 0;
-    for (const d of sizedDoms) {
-        const nextW = activeRow.length === 0 ? d.w : activeW + domGapX + d.w;
-        if (activeRow.length > 0 && nextW > maxRowWidth) {
-            packedRows.push(activeRow);
-            activeRow = [d];
-            activeW = d.w;
-        } else {
-            activeRow.push(d);
-            activeW = nextW;
-        }
-    }
-    if (activeRow.length > 0) packedRows.push(activeRow);
+    const maxRowWidth = computeDynamicRowWidth(sizedDoms, domGapX, vpAspect);
+    const packedRows = packBoxesIntoRows(sizedDoms, domGapX, maxRowWidth);
 
     let curY = 40;
     let maxCanvasW = 680;
@@ -1109,6 +1234,7 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
             const rowH = Math.max(...row.map(d => d.h));
             let curX = 16;
             for (const d of row) {
+                const domH = balancedBoxHeight(d.h, rowH);
                 const domRole = displayFields?.health
                     ? (d.runtimeStatus === "Faulted" ? "error" : d.runtimeStatus === "Degraded" ? "warning" : d.runtimeStatus === "Inactive" ? "neutral" : "primary")
                     : "primary";
@@ -1124,43 +1250,50 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
                     x: curX,
                     y: curY,
                     w: d.w,
-                    h: rowH,
+                    h: domH,
                     isDashed: Boolean(displayFields?.health && d.runtimeStatus === "Inactive")
                 });
 
-                let zx = curX + padOuter;
-                const zy = curY + domHeaderH + padOuter;
-                const zh = rowH - domHeaderH - padOuter * 2;
-                for (const z of d.zones) {
-                    subBoxes.push({
-                        id: z.id,
-                        title: z.title,
-                        badge: z.badge,
-                        role: z.role,
-                        kind: z.kind,
-                        headerH: zoneHeaderH,
-                        isDashed: z.isDashed,
-                        x: zx,
-                        y: zy,
-                        w: z.w,
-                        h: zh
-                    });
-                    z.grid.items.forEach(({ rec, m }, idx) => {
-                        const ic = idx % z.innerCols;
-                        const ir = Math.floor(idx / z.innerCols);
-                        pos.set(rec.key, {
-                            key: rec.key,
-                            record: rec,
-                            x: zx + zonePad + ic * (CARD_W + cardGapX) + m.w / 2,
-                            y: zy + zoneHeaderH + zonePad + z.grid.rowTops[ir] + m.h / 2,
-                            w: m.w,
-                            h: m.h,
-                            headerH: m.headerH,
-                            metaRows: m.metaRows,
-                            groupKey: `dom:${d.domId}`
+                let zy = curY + domHeaderH + padOuter;
+                const singleZoneRow = d.zoneRows.length === 1;
+                const availSingleZoneH = domH - domHeaderH - padOuter * 2;
+                for (const zRow of d.zoneRows) {
+                    const zRowMaxH = singleZoneRow ? availSingleZoneH : Math.max(...zRow.map(z => z.h));
+                    let zx = curX + padOuter;
+                    for (const z of zRow) {
+                        const zh = balancedBoxHeight(z.h, zRowMaxH);
+                        subBoxes.push({
+                            id: z.id,
+                            title: z.title,
+                            badge: z.badge,
+                            role: z.role,
+                            kind: z.kind,
+                            headerH: zoneHeaderH,
+                            isDashed: z.isDashed,
+                            x: zx,
+                            y: zy,
+                            w: z.w,
+                            h: zh
                         });
-                    });
-                    zx += z.w + zoneGapX;
+                        z.grid.items.forEach(({ rec, m }, idx) => {
+                            const ic = idx % z.innerCols;
+                            const ir = Math.floor(idx / z.innerCols);
+                            pos.set(rec.key, {
+                                key: rec.key,
+                                record: rec,
+                                x: zx + zonePad + ic * (cardW + cardGapX) + m.w / 2,
+                                y: zy + zoneHeaderH + zonePad + z.grid.rowTops[ir] + m.h / 2,
+                                w: m.w,
+                                h: m.h,
+                                headerH: m.headerH,
+                                metaRows: m.metaRows,
+                                isCompact: m.isCompact,
+                                groupKey: `dom:${d.domId}`
+                            });
+                        });
+                        zx += z.w + zoneGapX;
+                    }
+                    zy += zRowMaxH + zoneGapY;
                 }
                 curX += d.w + domGapX;
             }
@@ -1183,9 +1316,9 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
         .map(([key, list]) => {
             const sorted = [...list].sort((a, b) => a.stratum - b.stratum || b.totalDegree - a.totalDegree || blockTitle(a, lang).localeCompare(blockTitle(b, lang)));
             const isHost = key === "__host__";
-            const innerCols = sorted.length >= 10 ? 4 : sorted.length >= 5 ? 3 : sorted.length >= 2 ? 2 : 1;
+            const innerCols = dynamicCols(sorted.length, cardW + cardGapX, avgCardH + cardGapY, 2.2, 12);
             const grid = measureCardGrid(sorted, innerCols, cardGapY, metricsFn);
-            const w = padOuter * 2 + innerCols * CARD_W + (innerCols - 1) * cardGapX;
+            const w = padOuter * 2 + innerCols * cardW + (innerCols - 1) * cardGapX;
             const h = domHeaderH + padOuter * 2 + grid.totalH;
             return {
                 key,
@@ -1205,44 +1338,51 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
 
     if (foundEntries.length > 0) {
         const bandTopY = curY + 10;
-        const innerY = bandTopY + 40;
-        const rowH = Math.max(...foundEntries.map(f => f.h));
-        let fx = 16;
-        for (const f of foundEntries) {
-            containers.push({
-                id: `found:${f.key}`,
-                title: f.title,
-                sub: f.sub,
-                role: f.role,
-                icon: f.icon,
-                runtimeStatus: f.runtimeStatus,
-                count: f.sorted.length,
-                headerH: domHeaderH,
-                x: fx,
-                y: innerY,
-                w: f.w,
-                h: rowH,
-                isDashed: false
-            });
-            f.grid.items.forEach(({ rec, m }, idx) => {
-                const ic = idx % f.innerCols;
-                const ir = Math.floor(idx / f.innerCols);
-                pos.set(rec.key, {
-                    key: rec.key,
-                    record: rec,
-                    x: fx + padOuter + ic * (CARD_W + cardGapX) + m.w / 2,
-                    y: innerY + domHeaderH + padOuter + f.grid.rowTops[ir] + m.h / 2,
-                    w: m.w,
-                    h: m.h,
-                    headerH: m.headerH,
-                    metaRows: m.metaRows,
-                    groupKey: `found:${f.key}`
+        const foundBudget = Math.max(maxCanvasW - 32, computeDynamicRowWidth(foundEntries, domGapX, vpAspect));
+        const foundRows = packBoxesIntoRows(foundEntries, domGapX, foundBudget);
+        let fy = bandTopY + 40;
+        for (const fRow of foundRows) {
+            const rowH = Math.max(...fRow.map(f => f.h));
+            let fx = 16;
+            for (const f of fRow) {
+                const boxH = balancedBoxHeight(f.h, rowH);
+                containers.push({
+                    id: `found:${f.key}`,
+                    title: f.title,
+                    sub: f.sub,
+                    role: f.role,
+                    icon: f.icon,
+                    runtimeStatus: f.runtimeStatus,
+                    count: f.sorted.length,
+                    headerH: domHeaderH,
+                    x: fx,
+                    y: fy,
+                    w: f.w,
+                    h: boxH,
+                    isDashed: false
                 });
-            });
-            fx += f.w + domGapX;
+                f.grid.items.forEach(({ rec, m }, idx) => {
+                    const ic = idx % f.innerCols;
+                    const ir = Math.floor(idx / f.innerCols);
+                    pos.set(rec.key, {
+                        key: rec.key,
+                        record: rec,
+                        x: fx + padOuter + ic * (cardW + cardGapX) + m.w / 2,
+                        y: fy + domHeaderH + padOuter + f.grid.rowTops[ir] + m.h / 2,
+                        w: m.w,
+                        h: m.h,
+                        headerH: m.headerH,
+                        metaRows: m.metaRows,
+                        isCompact: m.isCompact,
+                        groupKey: `found:${f.key}`
+                    });
+                });
+                fx += f.w + domGapX;
+            }
+            maxCanvasW = Math.max(maxCanvasW, fx - domGapX + 16);
+            fy += rowH + domGapY;
         }
-        maxCanvasW = Math.max(maxCanvasW, fx - domGapX + 16);
-        const bandH = 40 + rowH + 16;
+        const bandH = (fy - domGapY) - bandTopY + 16;
         bands.push({
             id: "foundation",
             title: t.structure.foundationBand,
@@ -1260,8 +1400,8 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
     return { pos, bands, containers, subBoxes, bounds, outAdj, inAdj };
 }
 
-/* ---------- Layout 4: Tag & Dimension Cluster Atlas (groups mode) ---------- */
-function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy) {
+/* ---------- Layout 4: Tag & Dimension Cluster Atlas (groups mode with collapsible fallback band) ---------- */
+function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy, isCompact = false, vpAspect = 1.55, expandedFallbacks = new Set(), selectedKey = null) {
     const dim = ["tag", "owner", "domain", "role", "structure"].includes(groupBy) ? groupBy : "tag";
     const outAdj = new Map(nodes.map(n => [n.key, []]));
     const inAdj = new Map(nodes.map(n => [n.key, []]));
@@ -1277,59 +1417,47 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
         bucketMap.get(gk).push(rec);
     }
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "groups", dim, copy, false);
-    const cardGapY = 18;
-    const cardGapX = 18;
+    const metricsFn = rec => cardMetrics(rec, displayFields, "groups", dim, copy, false, isCompact);
+    const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
+    const avgCardH = isCompact ? COMPACT_CARD_H : 88;
+    const cardGapY = isCompact ? 12 : 18;
+    const cardGapX = isCompact ? 14 : 18;
     const boxPad = 14;
     const boxHeaderH = 46;
     const boxGapX = 24;
     const boxGapY = 24;
 
-    const clusters = [...bucketMap.entries()]
+    const allBuckets = [...bucketMap.entries()]
         .map(([key, list]) => {
             const meta = describeGroup(model, dim, key, lang, t);
             const sorted = [...list].sort((a, b) => a.stratum - b.stratum || b.totalDegree - a.totalDegree || blockTitle(a, lang).localeCompare(blockTitle(b, lang)));
             const secondaryMatches = dim === "tag" && key !== UNTAGGED_KEY
                 ? nodes.filter(r => r.primaryTag !== key && r.tags.some(tg => tg.toLowerCase() === key.toLowerCase())).length
                 : 0;
-            const innerCols = sorted.length >= 10 ? 3 : sorted.length >= 5 ? 2 : 1;
-            const grid = measureCardGrid(sorted, innerCols, cardGapY, metricsFn);
-            const w = boxPad * 2 + innerCols * CARD_W + (innerCols - 1) * cardGapX;
-            const h = boxHeaderH + boxPad * 2 + grid.totalH;
-            return {
-                key,
-                meta,
-                sorted,
-                grid,
-                secondaryMatches,
-                innerCols,
-                w,
-                h,
-                isMuted: key === UNTAGGED_KEY || key === UNASSIGNED_OWNER
-            };
+            const isMuted = key === UNTAGGED_KEY || key === UNASSIGNED_OWNER;
+            return { key, meta, sorted, secondaryMatches, isMuted };
         })
         .sort((a, b) =>
-            (a.meta.sortOrder - b.meta.sortOrder)
+            (Number(a.isMuted) - Number(b.isMuted))
+            || (a.meta.sortOrder - b.meta.sortOrder)
             || (b.sorted.length - a.sorted.length)
             || a.meta.label.localeCompare(b.meta.label)
         );
 
-    const maxRowWidth = 1900;
-    const rows = [];
-    let curRow = [];
-    let curW = 0;
-    for (const c of clusters) {
-        const nextW = curRow.length === 0 ? c.w : curW + boxGapX + c.w;
-        if (curRow.length > 0 && nextW > maxRowWidth) {
-            rows.push(curRow);
-            curRow = [c];
-            curW = c.w;
-        } else {
-            curRow.push(c);
-            curW = nextW;
-        }
-    }
-    if (curRow.length > 0) rows.push(curRow);
+    const regularRaw = allBuckets.filter(b => !b.isMuted);
+    const fallbackRaw = regularRaw.length > 0 ? allBuckets.filter(b => b.isMuted) : [];
+    const primaryRaw = regularRaw.length > 0 ? regularRaw : allBuckets;
+
+    const sizedPrimary = primaryRaw.map(c => {
+        const innerCols = dynamicCols(c.sorted.length, cardW + cardGapX, avgCardH + cardGapY, regularRaw.length === 0 ? 1.85 : 1.35, regularRaw.length === 0 ? 14 : 10);
+        const grid = measureCardGrid(c.sorted, innerCols, cardGapY, metricsFn);
+        const w = boxPad * 2 + innerCols * cardW + (innerCols - 1) * cardGapX;
+        const h = boxHeaderH + boxPad * 2 + grid.totalH;
+        return { ...c, grid, innerCols, w, h };
+    });
+
+    const maxRowWidth = computeDynamicRowWidth(sizedPrimary, boxGapX, vpAspect);
+    const rows = packBoxesIntoRows(sizedPrimary, boxGapX, maxRowWidth);
 
     const pos = new Map();
     const containers = [];
@@ -1340,6 +1468,7 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
         const rowH = Math.max(...row.map(c => c.h));
         let curX = 12;
         for (const c of row) {
+            const boxH = balancedBoxHeight(c.h, rowH);
             containers.push({
                 id: c.key,
                 title: c.meta.label,
@@ -1353,8 +1482,10 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
                 x: curX,
                 y: curY,
                 w: c.w,
-                h: rowH,
-                isDashed: c.isMuted || Boolean(displayFields?.health && c.meta.runtimeStatus === "Inactive")
+                h: boxH,
+                isDashed: c.isMuted || Boolean(displayFields?.health && c.meta.runtimeStatus === "Inactive"),
+                collapsible: false,
+                isCollapsed: false
             });
             c.grid.items.forEach(({ rec, m }, idx) => {
                 const ic = idx % c.innerCols;
@@ -1362,12 +1493,13 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
                 pos.set(rec.key, {
                     key: rec.key,
                     record: rec,
-                    x: curX + boxPad + ic * (CARD_W + cardGapX) + m.w / 2,
+                    x: curX + boxPad + ic * (cardW + cardGapX) + m.w / 2,
                     y: curY + boxHeaderH + boxPad + c.grid.rowTops[ir] + m.h / 2,
                     w: m.w,
                     h: m.h,
                     headerH: m.headerH,
                     metaRows: m.metaRows,
+                    isCompact: m.isCompact,
                     groupKey: c.key
                 });
             });
@@ -1377,11 +1509,92 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
         curY += rowH + boxGapY;
     }
 
+    /* Dedicated full-width bottom band for fallback buckets (Untagged / Unassigned Owner) so giant fallback sets
+       never stretch compact labeled clusters and can fold cleanly on real-scale catalogs. */
+    const topContentW = Math.max(580, maxRight - 24);
+    for (const fb of fallbackRaw) {
+        const collapsible = fb.sorted.length >= FALLBACK_COLLAPSE_THRESHOLD;
+        const hasSelectedInside = Boolean(selectedKey && fb.sorted.some(r => r.key === selectedKey));
+        const isCollapsed = collapsible && !expandedFallbacks.has(fb.key) && !hasSelectedInside;
+
+        if (isCollapsed) {
+            const barH = 54;
+            const barW = Math.max(580, topContentW);
+            containers.push({
+                id: fb.key,
+                title: fb.meta.label,
+                sub: copy.fallbackCollapsedHint,
+                role: fb.meta.role,
+                icon: fb.meta.icon,
+                runtimeStatus: fb.meta.runtimeStatus,
+                count: fb.sorted.length,
+                secondaryMatches: 0,
+                headerH: barH,
+                x: 12,
+                y: curY,
+                w: barW,
+                h: barH,
+                isDashed: true,
+                isFallbackBand: true,
+                collapsible: true,
+                isCollapsed: true
+            });
+            maxRight = Math.max(maxRight, 12 + barW + 12);
+            curY += barH + boxGapY;
+            continue;
+        }
+
+        const idealCols = dynamicCols(fb.sorted.length, cardW + cardGapX, avgCardH + cardGapY, 2.5, 14);
+        const fitCols = Math.max(1, Math.floor((topContentW - boxPad * 2 + cardGapX) / (cardW + cardGapX)));
+        const innerCols = Math.min(fb.sorted.length, Math.max(idealCols, Math.min(14, fitCols)));
+        const grid = measureCardGrid(fb.sorted, innerCols, cardGapY, metricsFn);
+        const w = Math.max(topContentW, boxPad * 2 + innerCols * cardW + (innerCols - 1) * cardGapX);
+        const h = boxHeaderH + boxPad * 2 + grid.totalH;
+
+        containers.push({
+            id: fb.key,
+            title: fb.meta.label,
+            sub: fb.meta.sub,
+            role: fb.meta.role,
+            icon: fb.meta.icon,
+            runtimeStatus: fb.meta.runtimeStatus,
+            count: fb.sorted.length,
+            secondaryMatches: 0,
+            headerH: boxHeaderH,
+            x: 12,
+            y: curY,
+            w,
+            h,
+            isDashed: true,
+            isFallbackBand: true,
+            collapsible,
+            isCollapsed: false
+        });
+        grid.items.forEach(({ rec, m }, idx) => {
+            const ic = idx % innerCols;
+            const ir = Math.floor(idx / innerCols);
+            pos.set(rec.key, {
+                key: rec.key,
+                record: rec,
+                x: 12 + boxPad + ic * (cardW + cardGapX) + m.w / 2,
+                y: curY + boxHeaderH + boxPad + grid.rowTops[ir] + m.h / 2,
+                w: m.w,
+                h: m.h,
+                headerH: m.headerH,
+                metaRows: m.metaRows,
+                isCompact: m.isCompact,
+                groupKey: fb.key
+            });
+        });
+        maxRight = Math.max(maxRight, 12 + w + 12);
+        curY += h + boxGapY;
+    }
+
     const bounds = { minX: -12, minY: -8, maxX: maxRight + 12, maxY: Math.max(220, curY + 6) };
     return { dim, pos, containers, bounds, outAdj, inAdj };
 }
 
-/* ---------- Layout 5: Force Constellation (with optional Group By cluster envelopes) ---------- */
+/* ---------- Layout 5: Force Constellation (scale-adaptive ticks, spacing & wide isolated dock) ---------- */
 function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy, lang, t) {
     const outAdj = new Map(nodes.map(n => [n.key, []]));
     const inAdj = new Map(nodes.map(n => [n.key, []]));
@@ -1393,13 +1606,14 @@ function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy
     const connected = nodes.filter(n => !n.isIsolated);
     const isolated = nodes.filter(n => n.isIsolated);
     const useGroups = groupBy && groupBy !== "none";
+    const scaleSpread = Math.max(1, Math.sqrt(Math.max(1, connected.length) / 42));
 
     const groupCentroids = new Map();
     if (useGroups && connected.length > 0) {
         const gKeys = [...new Set(connected.map(n => groupKeyForBlock(n, groupBy)))];
-        const cols = Math.ceil(Math.sqrt(gKeys.length * 1.4));
-        const gxGap = 360;
-        const gyGap = 270;
+        const cols = Math.ceil(Math.sqrt(gKeys.length * 1.45));
+        const gxGap = Math.round(360 * Math.min(2.4, scaleSpread));
+        const gyGap = Math.round(270 * Math.min(2.4, scaleSpread));
         const rows = Math.ceil(gKeys.length / cols);
         gKeys.forEach((gk, idx) => {
             const c = idx % cols;
@@ -1411,12 +1625,13 @@ function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy
         });
     }
 
+    const stratumSpacing = Math.round(305 * Math.min(2.6, scaleSpread));
     const simNodes = connected.map((rec, i) => {
         const r = nodeRadius(rec);
         const gk = useGroups ? groupKeyForBlock(rec, groupBy) : "all";
-        const cent = useGroups ? (groupCentroids.get(gk) ?? { x: 0, y: 0 }) : { x: (rec.stratum - 2) * 305, y: 0 };
+        const cent = useGroups ? (groupCentroids.get(gk) ?? { x: 0, y: 0 }) : { x: (rec.stratum - 2) * stratumSpacing, y: 0 };
         const angle = (i * 2.399963) % (Math.PI * 2);
-        const spread = 32 + (i % 6) * 20;
+        const spread = (32 + (i % 8) * 20) * Math.min(2.2, scaleSpread);
         return {
             key: rec.key,
             record: rec,
@@ -1434,41 +1649,46 @@ function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy
         .map(e => ({ source: e.source, target: e.target }));
 
     if (simNodes.length > 0) {
+        const ticks = simNodes.length > 500 ? 110 : simNodes.length > 200 ? 160 : 230;
+        const collidePad = simNodes.length > 350 ? 34 : 48;
         const sim = d3.forceSimulation(simNodes)
             .force("link", d3.forceLink(simLinks).id(d => d.key).distance(distance).strength(useGroups ? 0.32 : 0.45))
             .force("charge", d3.forceManyBody().strength(strength).distanceMax(660))
-            .force("collide", d3.forceCollide().radius(d => d.r + 48).iterations(4))
-            .force("x", d3.forceX(d => useGroups ? (groupCentroids.get(d.groupKey)?.x ?? 0) : (d.record.stratum - 2) * 305).strength(useGroups ? 0.28 : 0.14))
-            .force("y", d3.forceY(d => useGroups ? (groupCentroids.get(d.groupKey)?.y ?? 0) : 0).strength(useGroups ? 0.28 : 0.18))
+            .force("collide", d3.forceCollide().radius(d => d.r + collidePad).iterations(simNodes.length > 350 ? 2 : 4))
+            .force("x", d3.forceX(d => useGroups ? (groupCentroids.get(d.groupKey)?.x ?? 0) : (d.record.stratum - 2) * stratumSpacing).strength(useGroups ? 0.28 : 0.14))
+            .force("y", d3.forceY(d => useGroups ? (groupCentroids.get(d.groupKey)?.y ?? 0) : 0).strength(useGroups ? 0.28 : 0.16))
             .force("center", d3.forceCenter(0, 0).strength(0.03))
             .stop();
 
-        for (let tick = 0; tick < 230; tick++) sim.tick();
+        for (let tick = 0; tick < ticks; tick++) sim.tick();
 
-        const rxPad = 78;
-        const ryPad = 50;
-        for (let iter = 0; iter < 10; iter++) {
-            let moved = false;
-            for (let i = 0; i < simNodes.length; i++) {
-                for (let j = i + 1; j < simNodes.length; j++) {
-                    const a = simNodes[i];
-                    const b = simNodes[j];
-                    const dx = (b.x - a.x) || 0.5;
-                    const dy = (b.y - a.y) || 0.5;
-                    const nx = dx / (rxPad * 2);
-                    const ny = dy / (ryPad * 2);
-                    const d = Math.hypot(nx, ny);
-                    if (d < 1 && d > 0.0001) {
-                        const push = (1 - d) * 0.55;
-                        const ux = (dx / Math.hypot(dx, dy)) * push * rxPad;
-                        const uy = (dy / Math.hypot(dx, dy)) * push * ryPad;
-                        a.x -= ux; a.y -= uy;
-                        b.x += ux; b.y += uy;
-                        moved = true;
+        /* Elliptical label-safe separation runs only at interactive sizes; quadtree forceCollide governs large graphs. */
+        if (simNodes.length <= 350) {
+            const rxPad = 78;
+            const ryPad = 50;
+            for (let iter = 0; iter < 10; iter++) {
+                let moved = false;
+                for (let i = 0; i < simNodes.length; i++) {
+                    for (let j = i + 1; j < simNodes.length; j++) {
+                        const a = simNodes[i];
+                        const b = simNodes[j];
+                        const dx = (b.x - a.x) || 0.5;
+                        const dy = (b.y - a.y) || 0.5;
+                        const nx = dx / (rxPad * 2);
+                        const ny = dy / (ryPad * 2);
+                        const d = Math.hypot(nx, ny);
+                        if (d < 1 && d > 0.0001) {
+                            const push = (1 - d) * 0.55;
+                            const ux = (dx / Math.hypot(dx, dy)) * push * rxPad;
+                            const uy = (dy / Math.hypot(dx, dy)) * push * ryPad;
+                            a.x -= ux; a.y -= uy;
+                            b.x += ux; b.y += uy;
+                            moved = true;
+                        }
                     }
                 }
+                if (!moved) break;
             }
-            if (!moved) break;
         }
     }
 
@@ -1518,7 +1738,7 @@ function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy
     let isoTray = null;
     if (isolated.length > 0) {
         const stepX = 168;
-        const perRow = Math.min(6, Math.max(3, Math.floor((maxX - minX) / stepX)));
+        const perRow = Math.min(18, Math.max(4, Math.floor((maxX - minX) / stepX), Math.ceil(Math.sqrt(isolated.length * 2.4))));
         const rows = Math.ceil(isolated.length / perRow);
         const trayW = Math.max(420, Math.min(perRow, isolated.length) * stepX + 40);
         const centerX = (minX + maxX) / 2;
@@ -1653,17 +1873,19 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
     /* Layered Z-order:
        1. bandLayer       — macro bands & Force cluster hulls
        2. laneBgLayer     — container/swimlane/subzone backgrounds
-       3. edgeLayer       — directed edges & chord ribbons (resting edges cleanly tuck behind container headers!)
+       3. edgeLayer       — resting directed edges & chord ribbons (tucked behind container headers and cards)
        4. laneHeaderLayer — opaque container/subzone/swimlane headers + measured status pills
-       5. edgeCalloutLayer— [RunOnRole] / remote HTTP callout pills on top of edges
-       6. nodeLayer       — building-block spec cards, orbs, chord arcs & callouts */
+       5. nodeLayer       — building-block spec cards, orbs, chord arcs & callouts
+       6. activeEdgeLayer — focused/hovered active flow edges elevated cleanly above dimmed cards
+       7. edgeCalloutLayer— [RunOnRole] / remote HTTP callout pills always legible on top */
     const viewport = svg.append("g").attr("class", "bb-d3-viewport");
     const bandLayer = viewport.append("g").attr("class", "bb-d3-bands");
     const laneBgLayer = viewport.append("g").attr("class", "bb-d3-lanes-bg");
     const edgeLayer = viewport.append("g").attr("class", "bb-d3-edges");
     const laneHeaderLayer = viewport.append("g").attr("class", "bb-d3-lanes-head");
-    const edgeCalloutLayer = viewport.append("g").attr("class", "bb-d3-edge-callouts");
     const nodeLayer = viewport.append("g").attr("class", "bb-d3-nodes");
+    const activeEdgeLayer = viewport.append("g").attr("class", "bb-d3-edges-active");
+    const edgeCalloutLayer = viewport.append("g").attr("class", "bb-d3-edge-callouts");
 
     let lastState = null;
     let lastGeometrySig = "";
@@ -1674,6 +1896,7 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
     let hoveredKey = null;
     let hoveredKind = null;
     let hoveredClusterKey = null;
+    const expandedFallbacks = new Set();
 
     const zoom = d3.zoom()
         .scaleExtent([MIN_SCALE, MAX_SCALE])
@@ -1702,6 +1925,11 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         return { w: Math.max(320, r.width || 960), h: Math.max(280, r.height || 580) };
     }
 
+    function getViewportAspect() {
+        const { w, h } = getSize();
+        return Math.max(1.15, Math.min(2.1, w / Math.max(280, h)));
+    }
+
     function fit(duration = 260) {
         if (!lastState?.nodes.length) return;
         const { w, h } = getSize();
@@ -1712,7 +1940,10 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         const availW = Math.max(240, w - leftInset - pad * 2);
         const availH = Math.max(220, h - pad * 2 - (lastState?.isFullscreen ? 36 : 0));
         const maxInitScale = lastState?.mode === "trace" ? 1.12 : 1.08;
-        const k = Math.max(MIN_SCALE, Math.min(maxInitScale, Math.min(availW / bw, availH / bh)));
+        const rawFitScale = Math.min(availW / bw, availH / bh);
+        const effectiveMinScale = Math.min(MIN_SCALE, Math.max(0.04, rawFitScale * 0.72));
+        zoom.scaleExtent([effectiveMinScale, MAX_SCALE]);
+        const k = Math.max(effectiveMinScale, Math.min(maxInitScale, rawFitScale));
         const cx = (currentBounds.minX + currentBounds.maxX) / 2;
         const cy = (currentBounds.minY + currentBounds.maxY) / 2;
         const tx = leftInset + pad + availW / 2 - cx * k;
@@ -1833,7 +2064,11 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
     function applyInteractiveHighlight() {
         if (!lastState) return;
-        const { mode, selectedKey, selectedKind, groupBy, highlightCross } = lastState;
+        const { mode, selectedKey, selectedKind, groupBy, highlightCross, focusEdgesOnly } = lastState;
+        const edgeHost = edgeLayer.node();
+        const activeHost = activeEdgeLayer.node();
+        const allEdges = viewport.selectAll("path.bb-d3-edge");
+        const allPulses = viewport.selectAll("path.bb-d3-edge-pulse");
 
         if (mode === "chord") {
             const active = hoveredKind || selectedKind || null;
@@ -1858,13 +2093,19 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
                 .classed("is-tag-peer", d => d.groupKey !== hoveredClusterKey && d.record.tags.some(tg => tg.toLowerCase() === targetTag))
                 .classed("is-dim", d => d.groupKey !== hoveredClusterKey && !d.record.tags.some(tg => tg.toLowerCase() === targetTag))
                 .classed("is-active", d => d.groupKey === hoveredClusterKey || d.record.tags.some(tg => tg.toLowerCase() === targetTag));
-            edgeLayer.selectAll("path.bb-d3-edge")
-                .classed("is-dim", e => e._src.groupKey !== hoveredClusterKey && e._tgt.groupKey !== hoveredClusterKey)
-                .classed("is-active", e => e._src.groupKey === hoveredClusterKey || e._tgt.groupKey === hoveredClusterKey)
-                .classed("is-flow", e => allowMotion && (e._src.groupKey === hoveredClusterKey || e._tgt.groupKey === hoveredClusterKey))
-                .classed("is-flow-gentle", false);
-            edgeLayer.selectAll("path.bb-d3-edge-pulse")
-                .classed("is-dim", e => e._src.groupKey !== hoveredClusterKey && e._tgt.groupKey !== hoveredClusterKey)
+            const isClusterEdge = e => e._src.groupKey === hoveredClusterKey || e._tgt.groupKey === hoveredClusterKey;
+            allEdges
+                .classed("is-suppressed", e => Boolean(focusEdgesOnly && !isClusterEdge(e)))
+                .classed("is-dim", e => !isClusterEdge(e))
+                .classed("is-active", isClusterEdge)
+                .classed("is-flow", e => allowMotion && isClusterEdge(e))
+                .classed("is-flow-gentle", false)
+                .each(function (e) {
+                    const targetParent = isClusterEdge(e) ? activeHost : edgeHost;
+                    if (this.parentNode !== targetParent) targetParent.appendChild(this);
+                });
+            allPulses
+                .classed("is-dim", e => !isClusterEdge(e))
                 .classed("is-pulsing", false);
             return;
         }
@@ -1906,15 +2147,29 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
             }
             return Boolean(highlightCross && !e._isCross);
         };
+        /* In focus-edges mode (auto on large graphs), suppress ordinary static edges at rest while keeping
+           cross-host [RunOnRole] routing edges visible and immediately revealing active call chains on focus. */
+        const isEdgeSuppressed = e => {
+            if (!focusEdgesOnly || mode === "trace") return false;
+            if (isEdgeActive(e)) return false;
+            if (focusSet || highlightCross) return true;
+            return !e._visual?.isRouting;
+        };
 
         const allowMotion = !reducedMotion();
-        edgeLayer.selectAll("path.bb-d3-edge")
+        const elevateActive = Boolean(focusSet || highlightCross);
+        allEdges
+            .classed("is-suppressed", isEdgeSuppressed)
             .classed("is-active", isEdgeActive)
             .classed("is-dim", isEdgeDim)
             .classed("is-flow", e => allowMotion && isEdgeActive(e))
-            .classed("is-flow-gentle", e => allowMotion && mode === "trace" && !focusSet && !e._visual?.isRouting);
+            .classed("is-flow-gentle", e => allowMotion && mode === "trace" && !focusSet && !e._visual?.isRouting)
+            .each(function (e) {
+                const targetParent = elevateActive && isEdgeActive(e) ? activeHost : edgeHost;
+                if (this.parentNode !== targetParent) targetParent.appendChild(this);
+            });
 
-        edgeLayer.selectAll("path.bb-d3-edge-pulse")
+        allPulses
             .classed("is-dim", isEdgeDim)
             .classed("is-pulsing", e => allowMotion && !isEdgeDim(e) && !isEdgeActive(e) && Boolean(e._visual?.isRouting));
 
@@ -1943,10 +2198,11 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         });
     }
 
-    /** Shared Two-Zone Architectural Spec-Card Renderer (Trace, Layers, Structure, Groups).
-        - Symmetric 11px header inset with 30x30 icon tile and generous title width (zero awkward mid-word clipping).
-        - Structured bottom-rounded tinted metadata footer tray separated by a 1px divider, with exact
-          8px top/bottom symmetry and live SVG `getComputedTextLength()` pill sizing (zero CJK/Latin overflow!). */
+    /** Shared Architectural Spec-Card Renderer (Trace, Layers, Structure, Groups).
+        - Standard mode: symmetric 11px header inset + bottom-rounded tinted metadata footer tray with exact
+          live SVG `getComputedTextLength()` pill sizing.
+        - Compact mode: dense 188x38 single-line spec pill-card (22x22 icon tile + live-fit title + right
+          degree badge + posture dot) cutting large-graph canvas area by ~65% without losing readability. */
     function renderCardNodes(nodeData, state, { showEntryBadge = false, showFocusCaption = false, showSidePorts = true } = {}) {
         const { lang, copy, displayFields, mode, groupBy } = state;
 
@@ -1955,6 +2211,7 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
             .join("g")
             .attr("class", d => [
                 "bb-d3-node bb-d3-card",
+                d.isCompact ? "is-compact" : "",
                 `role-${d.record.role}`,
                 d.isFocus ? "is-focus" : "",
                 d.isEntry ? "is-entry" : "",
@@ -1973,187 +2230,250 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
             .attr("y", d => -d.h / 2)
             .attr("width", d => d.w)
             .attr("height", d => d.h)
-            .attr("rx", 10);
+            .attr("rx", d => d.isCompact ? 8 : 10);
 
-        /* Tinted bottom metadata tray (rendered strictly inside card border when card has footer rows) */
-        nodeG.filter(d => d.metaRows > 0).each(function (d) {
-            const g = d3.select(this);
-            const trayY = -d.h / 2 + d.headerH;
-            const trayH = d.h - d.headerH;
-            g.append("path")
-                .attr("class", "bb-d3-card-tray")
-                .attr("d", bottomTrayPath(-d.w / 2 + 0.9, trayY, d.w - 1.8, trayH - 0.9, 9.2));
-            g.append("line")
-                .attr("class", "bb-d3-card-divider")
-                .attr("x1", -d.w / 2 + 0.9)
-                .attr("x2", d.w / 2 - 0.9)
-                .attr("y1", trayY)
-                .attr("y2", trayY);
-        });
+        const compactG = nodeG.filter(d => d.isCompact);
+        const standardG = nodeG.filter(d => !d.isCompact);
 
-        /* Left 30x30 icon squircle tile (exact 11px top/left/bottom symmetry in 52px header) */
-        const tileG = nodeG.append("g")
-            .attr("class", "bb-d3-card-tile")
-            .attr("transform", d => {
-                const ty = -d.h / 2 + (d.isFocus && showFocusCaption ? 18 : 11);
-                return `translate(${(-d.w / 2 + CARD_PAD_X).toFixed(1)},${ty.toFixed(1)})`;
-            });
-        tileG.append("rect").attr("width", 30).attr("height", 30).attr("rx", 7);
-        tileG.append("g")
-            .attr("transform", "translate(7.5,7.5)")
-            .html(d => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.record.icon}</svg>`);
+        /* ---- Compact single-line spec pill-card ---- */
+        if (!compactG.empty()) {
+            const cTile = compactG.append("g")
+                .attr("class", "bb-d3-card-tile")
+                .attr("transform", d => `translate(${(-d.w / 2 + 8).toFixed(1)},-11)`);
+            cTile.append("rect").attr("width", 22).attr("height", 22).attr("rx", 5.5);
+            cTile.append("g")
+                .attr("transform", "translate(5,5)")
+                .html(d => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.record.icon}</svg>`);
 
-        /* Trace focus eyebrow caption */
-        if (showFocusCaption) {
-            nodeG.filter(d => d.isFocus)
-                .append("text")
-                .attr("class", "bb-d3-focus-caption")
-                .attr("x", d => -d.w / 2 + 49)
-                .attr("y", d => -d.h / 2 + 17)
-                .text(copy.focusBadge);
-        }
-
-        /* Title — exact live SVG getComputedTextLength() fit so no title ever touches card right border */
-        nodeG.append("text")
-            .attr("class", "bb-d3-card-title")
-            .attr("x", d => -d.w / 2 + 49)
-            .attr("y", d => -d.h / 2 + (d.isFocus && showFocusCaption ? 35 : 24))
-            .each(function (d) {
-                const tSel = d3.select(this);
-                const reserveRight = showEntryBadge && d.isEntry && !d.isFocus ? 48 : 13;
-                const availPx = d.w - 49 - reserveRight;
+            compactG.each(function (d) {
+                const g = d3.select(this);
+                const degText = (d.record.depCount + d.record.dependedByCount) > 0
+                    ? `${d.record.depCount}↗${d.record.dependedByCount}↙`
+                    : "0";
+                const degSel = g.append("text")
+                    .attr("class", "bb-d3-card-deg")
+                    .attr("x", d.w / 2 - 8)
+                    .attr("y", 3.4)
+                    .attr("text-anchor", "end")
+                    .text(degText);
+                const degW = measureSvgText(degSel, degText, 5.4);
+                const availPx = Math.max(48, d.w - 37 - degW - 14);
+                const tSel = g.append("text")
+                    .attr("class", "bb-d3-card-title")
+                    .attr("x", -d.w / 2 + 37)
+                    .attr("y", 3.8);
                 let str = blockTitle(d.record, lang);
                 tSel.text(str);
-                let len = measureSvgText(tSel, str, 6.8);
+                let len = measureSvgText(tSel, str, 6.4);
                 if (len > availPx) {
-                    str = truncateVisual(str, availPx / 6.7);
+                    str = truncateVisual(str, availPx / 6.3);
                     tSel.text(str);
-                    len = measureSvgText(tSel, str, 6.8);
+                    len = measureSvgText(tSel, str, 6.4);
                     while (len > availPx && str.length > 4) {
                         str = `${str.slice(0, -2)}…`;
                         tSel.text(str);
-                        len = measureSvgText(tSel, str, 6.8);
+                        len = measureSvgText(tSel, str, 6.4);
                     }
                 }
             });
 
-        /* Subtitle (Kind + degrees) — exact SVG width fit */
-        nodeG.append("text")
-            .attr("class", "bb-d3-card-sub")
-            .attr("x", d => -d.w / 2 + 49)
-            .attr("y", d => -d.h / 2 + (d.isFocus && showFocusCaption ? 51 : 40))
-            .each(function (d) {
-                const tSel = d3.select(this);
-                const availPx = d.w - 49 - 12;
-                const suffix = ` · ${d.record.depCount}↗ ${d.record.dependedByCount}↙`;
-                let kLabel = copy.kindLabel(d.record.kind);
-                tSel.text(`${kLabel}${suffix}`);
-                let len = measureSvgText(tSel, `${kLabel}${suffix}`, 5.8);
-                while (len > availPx && kLabel.length > 4) {
-                    kLabel = `${kLabel.slice(0, -2)}…`;
-                    tSel.text(`${kLabel}${suffix}`);
-                    len = measureSvgText(tSel, `${kLabel}${suffix}`, 5.8);
-                }
-            });
-
-        /* Structured metadata footer pills — live getComputedTextLength() sizing prevents ALL CJK/Latin overflow! */
-        nodeG.filter(d => d.metaRows > 0).each(function (d) {
-            const tokens = buildCardMetaTokens(d.record, displayFields, mode, groupBy, copy);
-            if (tokens.length === 0) return;
-
-            const g = d3.select(this);
-            const trayY = -d.h / 2 + d.headerH;
-            const leftX = -d.w / 2 + CARD_PAD_X;
-            const maxRight = d.w / 2 - CARD_PAD_X;
-            const maxRowW = maxRight - leftX;
-
-            let rowIdx = 0;
-            let tx = leftX;
-
-            for (const tok of tokens) {
-                const padLeft = tok.dot ? 13.5 : 7;
-                const padRight = 7;
-
-                const pill = g.append("g")
-                    .attr("class", [
-                        "bb-d3-meta-pill",
-                        `role-${tok.role}`,
-                        tok.dashed ? "is-dashed" : "",
-                        tok.emphasized ? "is-emph" : ""
-                    ].filter(Boolean).join(" "));
-
-                const rect = pill.append("rect")
-                    .attr("height", PILL_H)
-                    .attr("rx", 5);
-
-                if (tok.dot) {
-                    pill.append("circle")
-                        .attr("class", "bb-d3-pill-dot")
-                        .attr("cx", 7.2)
-                        .attr("cy", PILL_H / 2)
-                        .attr("r", 2.3);
-                }
-
-                let label = tok.text;
-                const textSel = pill.append("text")
-                    .attr("x", padLeft)
-                    .attr("y", PILL_H / 2 + 3.4)
-                    .text(label);
-
-                let textW = measureSvgText(textSel, label, 5.9);
-                let pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
-
-                /* Guarantee a single long pill never exceeds card interior width. */
-                while (pw > maxRowW && label.length > 4) {
-                    label = `${label.slice(0, -2)}…`;
-                    textSel.text(label);
-                    textW = measureSvgText(textSel, label, 5.9);
-                    pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
-                }
-
-                /* Wrap to Row 2 if current row has insufficient space. */
-                if (tx > leftX && tx + pw > maxRight + 0.5) {
-                    rowIdx += 1;
-                    if (rowIdx >= d.metaRows) {
-                        pill.remove();
-                        break;
-                    }
-                    tx = leftX;
-                }
-
-                const py = trayY + FOOTER_PAD_Y + rowIdx * (PILL_H + PILL_GAP_Y);
-                rect.attr("width", Math.min(maxRowW, pw).toFixed(1));
-                pill.attr("transform", `translate(${tx.toFixed(1)},${py.toFixed(1)})`);
-                tx += Math.min(maxRowW, pw) + PILL_GAP_X;
+            if (displayFields?.health) {
+                compactG.filter(d => ["Faulted", "Degraded", "Inactive"].includes(d.record.runtime.status) || Boolean(d.record.requiredRole))
+                    .append("circle")
+                    .attr("class", d => {
+                        const dotRole = d.record.requiredRole && !d.record.runtime.isActiveOnCurrentHost
+                            ? "primary"
+                            : d.record.runtime.role;
+                        return `bb-d3-health-dot role-${dotRole}`;
+                    })
+                    .attr("cx", d => d.w / 2 - 5)
+                    .attr("cy", d => -d.h / 2 + 5)
+                    .attr("r", 3.5);
             }
-        });
+        }
 
-        /* Entry badge (Trace mode — measured pill width) */
-        if (showEntryBadge) {
-            nodeG.filter(d => d.isEntry && !d.isFocus)
-                .each(function (d) {
-                    const g = d3.select(this);
-                    const ep = g.append("g").attr("class", "bb-d3-entry-pill");
-                    const rect = ep.append("rect").attr("height", 16).attr("rx", 4.5);
-                    const tSel = ep.append("text").attr("x", 6).attr("y", 11.4).text(copy.entryTag);
-                    const pw = Math.ceil(measureSvgText(tSel, copy.entryTag, 5.8) + 12);
-                    rect.attr("width", pw);
-                    ep.attr("transform", `translate(${(d.w / 2 - pw - 9).toFixed(1)},${(-d.h / 2 + 8).toFixed(1)})`);
+        /* ---- Standard two-zone spec card ---- */
+        if (!standardG.empty()) {
+            /* Tinted bottom metadata tray (rendered strictly inside card border when card has footer rows) */
+            standardG.filter(d => d.metaRows > 0).each(function (d) {
+                const g = d3.select(this);
+                const trayY = -d.h / 2 + d.headerH;
+                const trayH = d.h - d.headerH;
+                g.append("path")
+                    .attr("class", "bb-d3-card-tray")
+                    .attr("d", bottomTrayPath(-d.w / 2 + 0.9, trayY, d.w - 1.8, trayH - 0.9, 9.2));
+                g.append("line")
+                    .attr("class", "bb-d3-card-divider")
+                    .attr("x1", -d.w / 2 + 0.9)
+                    .attr("x2", d.w / 2 - 0.9)
+                    .attr("y1", trayY)
+                    .attr("y2", trayY);
+            });
+
+            /* Left 30x30 icon squircle tile (exact 11px top/left/bottom symmetry in 52px header) */
+            const tileG = standardG.append("g")
+                .attr("class", "bb-d3-card-tile")
+                .attr("transform", d => {
+                    const ty = -d.h / 2 + (d.isFocus && showFocusCaption ? 18 : 11);
+                    return `translate(${(-d.w / 2 + CARD_PAD_X).toFixed(1)},${ty.toFixed(1)})`;
                 });
+            tileG.append("rect").attr("width", 30).attr("height", 30).attr("rx", 7);
+            tileG.append("g")
+                .attr("transform", "translate(7.5,7.5)")
+                .html(d => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.record.icon}</svg>`);
+
+            /* Trace focus eyebrow caption */
+            if (showFocusCaption) {
+                standardG.filter(d => d.isFocus)
+                    .append("text")
+                    .attr("class", "bb-d3-focus-caption")
+                    .attr("x", d => -d.w / 2 + 49)
+                    .attr("y", d => -d.h / 2 + 17)
+                    .text(copy.focusBadge);
+            }
+
+            /* Title — exact live SVG getComputedTextLength() fit so no title ever touches card right border */
+            standardG.append("text")
+                .attr("class", "bb-d3-card-title")
+                .attr("x", d => -d.w / 2 + 49)
+                .attr("y", d => -d.h / 2 + (d.isFocus && showFocusCaption ? 35 : 24))
+                .each(function (d) {
+                    const tSel = d3.select(this);
+                    const reserveRight = showEntryBadge && d.isEntry && !d.isFocus ? 48 : 13;
+                    const availPx = d.w - 49 - reserveRight;
+                    let str = blockTitle(d.record, lang);
+                    tSel.text(str);
+                    let len = measureSvgText(tSel, str, 6.8);
+                    if (len > availPx) {
+                        str = truncateVisual(str, availPx / 6.7);
+                        tSel.text(str);
+                        len = measureSvgText(tSel, str, 6.8);
+                        while (len > availPx && str.length > 4) {
+                            str = `${str.slice(0, -2)}…`;
+                            tSel.text(str);
+                            len = measureSvgText(tSel, str, 6.8);
+                        }
+                    }
+                });
+
+            /* Subtitle (Kind + degrees) — exact SVG width fit */
+            standardG.append("text")
+                .attr("class", "bb-d3-card-sub")
+                .attr("x", d => -d.w / 2 + 49)
+                .attr("y", d => -d.h / 2 + (d.isFocus && showFocusCaption ? 51 : 40))
+                .each(function (d) {
+                    const tSel = d3.select(this);
+                    const availPx = d.w - 49 - 12;
+                    const suffix = ` · ${d.record.depCount}↗ ${d.record.dependedByCount}↙`;
+                    let kLabel = copy.kindLabel(d.record.kind);
+                    tSel.text(`${kLabel}${suffix}`);
+                    let len = measureSvgText(tSel, `${kLabel}${suffix}`, 5.8);
+                    while (len > availPx && kLabel.length > 4) {
+                        kLabel = `${kLabel.slice(0, -2)}…`;
+                        tSel.text(`${kLabel}${suffix}`);
+                        len = measureSvgText(tSel, `${kLabel}${suffix}`, 5.8);
+                    }
+                });
+
+            /* Structured metadata footer pills — live getComputedTextLength() sizing prevents ALL CJK/Latin overflow! */
+            standardG.filter(d => d.metaRows > 0).each(function (d) {
+                const tokens = buildCardMetaTokens(d.record, displayFields, mode, groupBy, copy);
+                if (tokens.length === 0) return;
+
+                const g = d3.select(this);
+                const trayY = -d.h / 2 + d.headerH;
+                const leftX = -d.w / 2 + CARD_PAD_X;
+                const maxRight = d.w / 2 - CARD_PAD_X;
+                const maxRowW = maxRight - leftX;
+
+                let rowIdx = 0;
+                let tx = leftX;
+
+                for (const tok of tokens) {
+                    const padLeft = tok.dot ? 13.5 : 7;
+                    const padRight = 7;
+
+                    const pill = g.append("g")
+                        .attr("class", [
+                            "bb-d3-meta-pill",
+                            `role-${tok.role}`,
+                            tok.dashed ? "is-dashed" : "",
+                            tok.emphasized ? "is-emph" : ""
+                        ].filter(Boolean).join(" "));
+
+                    const rect = pill.append("rect")
+                        .attr("height", PILL_H)
+                        .attr("rx", 5);
+
+                    if (tok.dot) {
+                        pill.append("circle")
+                            .attr("class", "bb-d3-pill-dot")
+                            .attr("cx", 7.2)
+                            .attr("cy", PILL_H / 2)
+                            .attr("r", 2.3);
+                    }
+
+                    let label = tok.text;
+                    const textSel = pill.append("text")
+                        .attr("x", padLeft)
+                        .attr("y", PILL_H / 2 + 3.4)
+                        .text(label);
+
+                    let textW = measureSvgText(textSel, label, 5.9);
+                    let pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
+
+                    /* Guarantee a single long pill never exceeds card interior width. */
+                    while (pw > maxRowW && label.length > 4) {
+                        label = `${label.slice(0, -2)}…`;
+                        textSel.text(label);
+                        textW = measureSvgText(textSel, label, 5.9);
+                        pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
+                    }
+
+                    /* Wrap to Row 2 if current row has insufficient space. */
+                    if (tx > leftX && tx + pw > maxRight + 0.5) {
+                        rowIdx += 1;
+                        if (rowIdx >= d.metaRows) {
+                            pill.remove();
+                            break;
+                        }
+                        tx = leftX;
+                    }
+
+                    const py = trayY + FOOTER_PAD_Y + rowIdx * (PILL_H + PILL_GAP_Y);
+                    rect.attr("width", Math.min(maxRowW, pw).toFixed(1));
+                    pill.attr("transform", `translate(${tx.toFixed(1)},${py.toFixed(1)})`);
+                    tx += Math.min(maxRowW, pw) + PILL_GAP_X;
+                }
+            });
+
+            /* Entry badge (Trace mode — measured pill width) */
+            if (showEntryBadge) {
+                standardG.filter(d => d.isEntry && !d.isFocus)
+                    .each(function (d) {
+                        const g = d3.select(this);
+                        const ep = g.append("g").attr("class", "bb-d3-entry-pill");
+                        const rect = ep.append("rect").attr("height", 16).attr("rx", 4.5);
+                        const tSel = ep.append("text").attr("x", 6).attr("y", 11.4).text(copy.entryTag);
+                        const pw = Math.ceil(measureSvgText(tSel, copy.entryTag, 5.8) + 12);
+                        rect.attr("width", pw);
+                        ep.attr("transform", `translate(${(d.w / 2 - pw - 9).toFixed(1)},${(-d.h / 2 + 8).toFixed(1)})`);
+                    });
+            }
         }
 
         /* Catalog Alert dot (top-left corner for static naming/association diagnostics) */
         nodeG.filter(d => d.record.alerts.length > 0)
             .append("circle")
             .attr("class", d => `bb-d3-alert-dot role-${d.record.topAlert === "Error" ? "error" : "warning"}`)
-            .attr("cx", d => -d.w / 2 + 6)
-            .attr("cy", d => -d.h / 2 + 6)
-            .attr("r", 4.4);
+            .attr("cx", d => -d.w / 2 + (d.isCompact ? 5 : 6))
+            .attr("cy", d => -d.h / 2 + (d.isCompact ? 5 : 6))
+            .attr("r", d => d.isCompact ? 3.6 : 4.4);
 
         /* Horizontal ports ONLY on horizontal-flow layouts (Trace / Layers) — avoids dangling dots in 2D grids! */
         if (showSidePorts) {
-            nodeG.append("circle").attr("class", "bb-d3-port").attr("cx", d => -d.w / 2).attr("cy", 0).attr("r", 2.5);
-            nodeG.append("circle").attr("class", "bb-d3-port").attr("cx", d => d.w / 2).attr("cy", 0).attr("r", 2.5);
+            nodeG.append("circle").attr("class", "bb-d3-port").attr("cx", d => -d.w / 2).attr("cy", 0).attr("r", d => d.isCompact ? 2.1 : 2.5);
+            nodeG.append("circle").attr("class", "bb-d3-port").attr("cx", d => d.w / 2).attr("cy", 0).attr("r", d => d.isCompact ? 2.1 : 2.5);
         }
 
         nodeG.append("title").text(d => {
@@ -2180,8 +2500,9 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         laneBgLayer.selectAll("*").remove();
         edgeLayer.selectAll("*").remove();
         laneHeaderLayer.selectAll("*").remove();
-        edgeCalloutLayer.selectAll("*").remove();
         nodeLayer.selectAll("*").remove();
+        activeEdgeLayer.selectAll("*").remove();
+        edgeCalloutLayer.selectAll("*").remove();
     }
 
     function renderEdgesWithVisual(edgeData) {
@@ -2221,8 +2542,8 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
     /* ---------- Render 1: Trace Flow ---------- */
     function renderTrace(state) {
-        const { traceResult, lang, copy, displayFields } = state;
-        const layout = computeTraceLayout(traceResult, lang, displayFields, copy);
+        const { traceResult, lang, copy, displayFields, compactCards } = state;
+        const layout = computeTraceLayout(traceResult, lang, displayFields, copy, Boolean(compactCards));
         activePosMap = layout.pos;
         activeOutAdj = layout.outAdj;
         activeInAdj = layout.inAdj;
@@ -2291,13 +2612,15 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
     /* ---------- Render 2: Architectural Layers (Flat 5-strata OR 2D Swimlane Matrix) ---------- */
     function renderLayered(state) {
-        const { model, nodes, edges, groupBy, lang, copy, t, displayFields } = state;
+        const { model, nodes, edges, groupBy, lang, copy, t, displayFields, compactCards } = state;
         const useMatrix = groupBy && groupBy !== "none";
+        const isCompact = Boolean(compactCards);
+        const vpAspect = getViewportAspect();
 
         clearLayers();
 
         if (!useMatrix) {
-            const layout = computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy);
+            const layout = computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCompact, vpAspect);
             activePosMap = layout.pos;
             activeOutAdj = layout.outAdj;
             activeInAdj = layout.inAdj;
@@ -2373,7 +2696,7 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         }
 
         /* 2D Swimlane Matrix: Stratum Columns × Group By Rows */
-        const layout = computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy);
+        const layout = computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy, isCompact);
         activePosMap = layout.pos;
         activeOutAdj = layout.outAdj;
         activeInAdj = layout.inAdj;
@@ -2471,8 +2794,8 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
     /* ---------- Render 3: Project Structure Map ---------- */
     function renderStructure(state) {
-        const { model, nodes, edges, structureLayout, lang, copy, t, displayFields } = state;
-        const layout = computeStructureLayout(model, nodes, edges, structureLayout, lang, t, displayFields, copy);
+        const { model, nodes, edges, structureLayout, lang, copy, t, displayFields, compactCards } = state;
+        const layout = computeStructureLayout(model, nodes, edges, structureLayout, lang, t, displayFields, copy, Boolean(compactCards), getViewportAspect());
         activePosMap = layout.pos;
         activeOutAdj = layout.outAdj;
         activeInAdj = layout.inAdj;
@@ -2580,19 +2903,33 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
         subHdG.each(function (d) {
             const g = d3.select(this);
+            let badgeText = d.badge;
             const badgeSel = g.append("text")
                 .attr("class", "bb-d3-subzone-badge")
                 .attr("x", d.x + d.w - 10)
                 .attr("y", d.y + 19)
                 .attr("text-anchor", "end")
-                .text(d.badge);
-            const badgeW = measureSvgText(badgeSel, d.badge, 5.6);
-            const availPx = Math.max(64, d.w - 22 - badgeW);
-            g.append("text")
+                .text(badgeText);
+            const maxBadgePx = Math.max(54, d.w * 0.52);
+            let badgeW = measureSvgText(badgeSel, badgeText, 5.6);
+            while (badgeW > maxBadgePx && badgeText.length > 5) {
+                badgeText = `${badgeText.slice(0, -2)}…`;
+                badgeSel.text(badgeText);
+                badgeW = measureSvgText(badgeSel, badgeText, 5.6);
+            }
+            const availPx = Math.max(40, d.w - 28 - badgeW);
+            let titleText = d.title;
+            const titleSel = g.append("text")
                 .attr("class", "bb-d3-subzone-title")
                 .attr("x", d.x + 10)
                 .attr("y", d.y + 19)
-                .text(truncateVisual(d.title, availPx / 6.3));
+                .text(titleText);
+            let titleW = measureSvgText(titleSel, titleText, 6.4);
+            while (titleW > availPx && titleText.length > 4) {
+                titleText = `${titleText.slice(0, -2)}…`;
+                titleSel.text(titleText);
+                titleW = measureSvgText(titleSel, titleText, 6.4);
+            }
         });
 
         const edgeData = edges.map(e => {
@@ -2616,9 +2953,12 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
     /* ---------- Render 4: Tag & Dimension Cluster Atlas (groups mode) ---------- */
     function renderGroups(state) {
-        const { model, nodes, edges, groupBy, lang, copy, t, displayFields } = state;
+        const { model, nodes, edges, groupBy, lang, copy, t, displayFields, compactCards, selectedKey } = state;
         const dim = ["tag", "owner", "domain", "role", "structure"].includes(groupBy) ? groupBy : "tag";
-        const layout = computeGroupsLayout(model, nodes, edges, dim, lang, t, displayFields, copy);
+        const layout = computeGroupsLayout(
+            model, nodes, edges, dim, lang, t, displayFields, copy,
+            Boolean(compactCards), getViewportAspect(), expandedFallbacks, selectedKey
+        );
         activePosMap = layout.pos;
         activeOutAdj = layout.outAdj;
         activeInAdj = layout.inAdj;
@@ -2626,12 +2966,20 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
         clearLayers();
 
+        const toggleFallback = (ev, d) => {
+            if (!d.collapsible) return;
+            ev.stopPropagation();
+            if (expandedFallbacks.has(d.id)) expandedFallbacks.delete(d.id);
+            else expandedFallbacks.add(d.id);
+            if (lastState) update(lastState);
+        };
+
         const boxBgG = laneBgLayer.selectAll("g.bb-d3-enclosure")
             .data(layout.containers, d => d.id)
             .join("g")
-            .attr("class", d => `bb-d3-enclosure is-cluster role-${d.role}${d.isDashed ? " is-dashed" : ""}`)
+            .attr("class", d => `bb-d3-enclosure is-cluster role-${d.role}${d.isDashed ? " is-dashed" : ""}${d.isCollapsed ? " is-collapsed" : ""}`)
             .on("pointerenter", (ev, d) => {
-                if (dim === "tag") {
+                if (dim === "tag" && !d.isFallbackBand) {
                     hoveredClusterKey = d.id;
                     applyInteractiveHighlight();
                 }
@@ -2641,7 +2989,8 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
                     hoveredClusterKey = null;
                     applyInteractiveHighlight();
                 }
-            });
+            })
+            .on("click", toggleFallback);
 
         boxBgG.append("rect")
             .attr("class", "bb-d3-enclosure-bg")
@@ -2653,9 +3002,9 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         const boxHdG = laneHeaderLayer.selectAll("g.bb-d3-enclosure-head")
             .data(layout.containers, d => d.id)
             .join("g")
-            .attr("class", d => `bb-d3-enclosure-head is-cluster role-${d.role}`)
+            .attr("class", d => `bb-d3-enclosure-head is-cluster role-${d.role}${d.collapsible ? " is-collapsible" : ""}`)
             .on("pointerenter", (ev, d) => {
-                if (dim === "tag") {
+                if (dim === "tag" && !d.isFallbackBand) {
                     hoveredClusterKey = d.id;
                     applyInteractiveHighlight();
                 }
@@ -2665,13 +3014,17 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
                     hoveredClusterKey = null;
                     applyInteractiveHighlight();
                 }
-            });
+            })
+            .on("click", toggleFallback);
 
         boxHdG.append("path")
             .attr("class", "bb-d3-enclosure-head-bg")
-            .attr("d", d => topHeaderPath(d.x + 0.8, d.y + 0.8, d.w - 1.6, d.headerH - 0.8, 11.2));
+            .attr("d", d => d.isCollapsed
+                ? `M${(d.x + 12).toFixed(1)},${(d.y + 0.8).toFixed(1)} H${(d.x + d.w - 12).toFixed(1)} Q${(d.x + d.w - 0.8).toFixed(1)},${(d.y + 0.8).toFixed(1)} ${(d.x + d.w - 0.8).toFixed(1)},${(d.y + 12).toFixed(1)} V${(d.y + d.h - 12).toFixed(1)} Q${(d.x + d.w - 0.8).toFixed(1)},${(d.y + d.h - 0.8).toFixed(1)} ${(d.x + d.w - 12).toFixed(1)},${(d.y + d.h - 0.8).toFixed(1)} H${(d.x + 12).toFixed(1)} Q${(d.x + 0.8).toFixed(1)},${(d.y + d.h - 0.8).toFixed(1)} ${(d.x + 0.8).toFixed(1)},${(d.y + d.h - 12).toFixed(1)} V${(d.y + 12).toFixed(1)} Q${(d.x + 0.8).toFixed(1)},${(d.y + 0.8).toFixed(1)} ${(d.x + 12).toFixed(1)},${(d.y + 0.8).toFixed(1)} Z`
+                : topHeaderPath(d.x + 0.8, d.y + 0.8, d.w - 1.6, d.headerH - 0.8, 11.2));
 
-        boxHdG.append("line")
+        boxHdG.filter(d => !d.isCollapsed)
+            .append("line")
             .attr("class", "bb-d3-enclosure-head-rule")
             .attr("x1", d => d.x + 0.8).attr("x2", d => d.x + d.w - 0.8)
             .attr("y1", d => d.y + d.headerH).attr("y2", d => d.y + d.headerH);
@@ -2679,36 +3032,62 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         boxHdG.each(function (d) {
             const g = d3.select(this);
             const countX = d.x + d.w - 13;
-            g.append("text")
-                .attr("class", "bb-d3-enclosure-count")
-                .attr("x", countX)
-                .attr("y", d.y + 22)
-                .attr("text-anchor", "end")
-                .text(String(d.count));
-
             let reservedRight = 32;
-            if (displayFields?.health && d.runtimeStatus) {
-                const pw = appendMeasuredStatusPill(g, {
-                    rightX: countX - 18,
-                    y: d.y + 9,
-                    label: copy.runtimeShort(d.runtimeStatus),
-                    role: RUNTIME_STATUS_ROLE[d.runtimeStatus] ?? "neutral"
-                });
-                reservedRight = 32 + pw + 12;
+
+            if (d.collapsible) {
+                const actionLabel = d.isCollapsed
+                    ? `${copy.expandFallback(d.count)} ▾`
+                    : `${copy.collapseFallback} ▴`;
+                const btnG = g.append("g")
+                    .attr("class", `bb-d3-fallback-toggle role-${d.isCollapsed ? "primary" : "neutral"}`);
+                const rect = btnG.append("rect").attr("height", 24).attr("rx", 6);
+                const tSel = btnG.append("text").attr("x", 10).attr("y", 15.6).text(actionLabel);
+                const pw = Math.ceil(measureSvgText(tSel, actionLabel, 6.2) + 20);
+                rect.attr("width", pw);
+                const bx = d.x + d.w - pw - 12;
+                const by = d.y + (d.headerH - 24) / 2;
+                btnG.attr("transform", `translate(${bx.toFixed(1)},${by.toFixed(1)})`);
+                reservedRight = pw + 26;
+                if (!d.isCollapsed) {
+                    g.append("text")
+                        .attr("class", "bb-d3-enclosure-count")
+                        .attr("x", bx - 10)
+                        .attr("y", d.y + 22)
+                        .attr("text-anchor", "end")
+                        .text(String(d.count));
+                    reservedRight += 36;
+                }
+            } else {
+                g.append("text")
+                    .attr("class", "bb-d3-enclosure-count")
+                    .attr("x", countX)
+                    .attr("y", d.y + 22)
+                    .attr("text-anchor", "end")
+                    .text(String(d.count));
+
+                if (displayFields?.health && d.runtimeStatus) {
+                    const pw = appendMeasuredStatusPill(g, {
+                        rightX: countX - 18,
+                        y: d.y + 9,
+                        label: copy.runtimeShort(d.runtimeStatus),
+                        role: RUNTIME_STATUS_ROLE[d.runtimeStatus] ?? "neutral"
+                    });
+                    reservedRight = 32 + pw + 12;
+                }
             }
 
             const titleAvailPx = Math.max(70, d.w - 14 - reservedRight);
             g.append("text")
                 .attr("class", "bb-d3-enclosure-title")
                 .attr("x", d.x + 14)
-                .attr("y", d.y + 21)
+                .attr("y", d.y + (d.isCollapsed ? 23 : 21))
                 .text(truncateVisual(d.title, titleAvailPx / 7.2));
 
             g.append("text")
                 .attr("class", "bb-d3-enclosure-sub")
                 .attr("x", d.x + 14)
-                .attr("y", d.y + 37)
-                .text(truncateVisual(d.sub, (d.w - 28) / 5.7));
+                .attr("y", d.y + (d.isCollapsed ? 40 : 37))
+                .text(truncateVisual(d.sub, Math.max(80, d.w - 28 - (d.collapsible ? reservedRight : 0)) / 5.7));
         });
 
         const edgeData = edges.map(e => {
@@ -2913,10 +3292,10 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
                 d.x = ev.x;
                 d.y = ev.y;
                 d3.select(this).attr("transform", `translate(${d.x.toFixed(1)},${d.y.toFixed(1)})`);
-                edgeSel
+                viewport.selectAll("path.bb-d3-edge")
                     .filter(e => e.source === d.key || e.target === d.key)
                     .attr("d", e => constellationEdgePath(e._src, e._tgt));
-                edgeLayer.selectAll("path.bb-d3-edge-pulse")
+                viewport.selectAll("path.bb-d3-edge-pulse")
                     .filter(e => e.source === d.key || e.target === d.key)
                     .attr("d", e => constellationEdgePath(e._src, e._tgt));
             })
@@ -3099,6 +3478,18 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
 
     function update(state) {
         const cameraChanged = lastState?.isFullscreen !== state.isFullscreen || lastState?.dockOffsetLeft !== state.dockOffsetLeft;
+        if (lastState && (lastState.mode !== state.mode || lastState.groupBy !== state.groupBy)) {
+            expandedFallbacks.clear();
+        }
+        /* Auto-expand a collapsed fallback bucket if the operator explicitly selects a node inside it. */
+        if (state.mode === "groups" && state.selectedKey) {
+            const dim = ["tag", "owner", "domain", "role", "structure"].includes(state.groupBy) ? state.groupBy : "tag";
+            const picked = state.nodes.find(n => n.key === state.selectedKey);
+            if (picked) {
+                const gk = groupKeyForBlock(picked, dim);
+                if (gk === UNTAGGED_KEY || gk === UNASSIGNED_OWNER) expandedFallbacks.add(gk);
+            }
+        }
         lastState = state;
         if (!state.nodes.length) {
             clearLayers();
@@ -3109,8 +3500,10 @@ export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
         }
         const df = state.displayFields ?? {};
         const dfSig = `${df.owner ? 1 : 0}${df.role ? 1 : 0}${df.tags ? 1 : 0}${df.health ? 1 : 0}`;
+        const fbSig = [...expandedFallbacks].sort().join(",");
         const geomSig = JSON.stringify([
-            state.revision, state.mode, state.groupBy, state.structureLayout, state.forceDistance, state.forceStrength, dfSig, state.lang,
+            state.revision, state.mode, state.groupBy, state.structureLayout, state.forceDistance, state.forceStrength,
+            Boolean(state.compactCards), dfSig, fbSig, state.lang,
             state.nodes.map(node => node.key), state.hops.map(hop => hop.signedHop),
             state.edges.map(({ source, target }) => [source, target])
         ]);

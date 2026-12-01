@@ -413,8 +413,24 @@
     </div>;
 
     private void SetGroup(string group) => View.Change(("group", group), ("chord", null));
+    private void ToggleDensity() => View.Change(("density", Graph.IsCompact ? "standard" : "compact"));
+    private void ToggleFocusEdges() => View.Change(("edges", Graph.FocusEdgesOnly ? "all" : "focus"));
 
     private RenderFragment ScopeToggles() => @<text>
+        @if (Graph.Mode is "trace" or "layered" or "structure" or "groups")
+        {
+            <button type="button" class="fchip role-neutral"
+                    aria-pressed="@Bool(Graph.IsCompact)"
+                    title="@(Graph.IsAutoCompact ? T("compactAutoTitle") : null)"
+                    @onclick="ToggleDensity">@T("compactCards")</button>
+        }
+        @if (Graph.Mode is "layered" or "structure" or "groups" or "force")
+        {
+            <button type="button" class="fchip role-primary"
+                    aria-pressed="@Bool(Graph.FocusEdgesOnly)"
+                    title="@T("focusEdgesTitle")"
+                    @onclick="ToggleFocusEdges">@T("focusEdgesOnly")</button>
+        }
         @if (Graph.Mode != "trace")
         { <button type="button" class="fchip role-neutral" aria-pressed="@Bool(View.Query.IsOn("hideIso"))" @onclick='() => View.Toggle("hideIso")'>@T("hideIsolated")</button> }
         @if (Graph.Mode is "layered" or "structure" or "groups")

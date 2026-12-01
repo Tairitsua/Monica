@@ -152,6 +152,7 @@ export function update(root, payload) {
         runtimeLabel: status => runtime(status, "runtimeLabels"),
         extraTags: count => format(labels.canvas.extraTags, count),
         crossMatches: count => format(labels.canvas.crossMatches, count),
+        expandFallback: count => format(labels.canvas.expandFallback, count),
         routing: {
             remoteRunOnRoleShort: app => route("remoteRunOnRoleShort", app),
             remoteRunOnRoleFull: (role, app) => route("remoteRunOnRoleFull", role, app),

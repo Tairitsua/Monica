@@ -39,7 +39,7 @@
     private const string MODULE_PATH = "./_content/Monica.Framework.UI/UIBuildingBlocks/buildingBlockGraph.js";
     private static readonly string[] GroupDimensions = ["kind", "domain", "role", "tag", "owner", "structure"];
     private static readonly string[] CanvasLabels = ["entryTag", "focusBadge", "isolatedDockLabel", "chordCenterSub", "hopCenter", "hopUp", "hopDown",
-        "unassignedCard", "extraTags", "crossMatches"];
+        "unassignedCard", "extraTags", "crossMatches", "expandFallback", "collapseFallback", "fallbackCollapsedHint"];
     private static readonly string[] RoutingLabels = ["remoteRunOnRoleShort", "remoteRunOnRoleFull", "localRunOnRoleShort", "localRunOnRoleFull",
         "remoteArtifactShort", "remoteArtifactFull", "remoteInactiveCard", "localOrdinary", "localOrdinaryShort"];
     private static readonly string[] StructureLabels = ["subdomainsBand", "foundationBand", "platformShared", "domainCoreZone", "roleZone"];
@@ -199,6 +199,8 @@
             edges = Graph.Edges.Select(edge => new { edge.Source, edge.Target, invocation = Invocation(edge.Invocations) }).ToArray(),
             hops = Graph.Hops.Select(hop => new { hop.Block.Key, hop.SignedHop }).ToArray(),
             displayFields = BuildingBlockQueryState.DisplayFields.ToDictionary(key => key, View.Query.Shows),
+            compactCards = Graph.IsCompact,
+            focusEdgesOnly = Graph.FocusEdgesOnly,
             highlightCross = View.Query.IsOn("cross"),
             isFullscreen = View.Query.IsOn("fs"),
             hasInspector = View.Query["inspect"].Length > 0,
