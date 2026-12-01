@@ -647,7 +647,6 @@
       }
     },
     "Workbench": {
-      "LatestHelp": "纳入捕获范围的配置变更完成后自动保存。这份历史快照与当前生效值是不同的数据。",
       "CapturedAt": "捕获时间",
       "CaptureGroup": "捕获变更组",
       "OperatorId": "操作人标识",
@@ -1175,7 +1174,7 @@
       "TopologyTitle": "配置职责 → 存储后端归属映射",
       "OverviewAccepted": "注册概览接收于",
       "OpsAccepted": "操作状态接收于",
-      "Finding": "{0} 个存储承担 {1} 项配置职责。变更通知状态为{2}。",
+      "Finding": "注册的 {0} 个存储承担 {1} 项配置职责。变更通知状态为{2}。",
       "Failures": "其中 {0} 个存储的最近一次操作失败。"
     },
     "Debug": {
@@ -1194,7 +1193,9 @@
       "MatchingLines": "匹配行",
       "CopySafe": "复制当前安全输出",
       "VisibleFinding": "已从 {1} 个提供程序加载 {0} 行。宿主允许显示其中 {2} 行可能含有凭据的内容。",
-      "MaskedFinding": "已从 {1} 个提供程序加载 {0} 行，其中 {2} 行可能含有凭据，已遮蔽。"
+      "MaskedFinding": "已从 {1} 个提供程序加载 {0} 行，其中 {2} 行可能含有凭据，已遮蔽。",
+      "Reveal": "显示",
+      "Hide": "隐藏"
     },
     "History": {
       "ScopeLabel": "当前查询范围内的持久化变更",
@@ -1225,7 +1226,9 @@
       "Gap": "缺少 {0}",
       "Disabled": "当前宿主未启用统一版本捕获。",
       "Finding": "已加载 {0} 个保留快照，最新版本为 {1}。时间尺中共有 {2} 个缺失版本号。每个快照记录捕获时的生效值。",
-      "RestorePreview": "恢复预览"
+      "RestorePreview": "恢复预览",
+      "LatestDossier": "最新捕获快照（非实时配置）",
+      "CopyGroup": "复制捕获组"
     },
     "State": {
       "AttentionLabel": "需关注的配置定义",

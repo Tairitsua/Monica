@@ -6,3 +6,5 @@
 .cfg-meta-chip code, .cfg-capture time { font: inherit; font-family: var(--mo-font-family-mono); }
 .cfg-capture { display: grid; color: var(--mud-palette-text-secondary); gap: 2px; font-size: 11px; }
 .cfg-capture time { color: var(--mud-palette-text-primary); font-size: 13px; }
+
+.cfg-masthead ::deep .mo-vl-masthead__seal { background:var(--mud-palette-text-primary); color:var(--mud-palette-surface); }

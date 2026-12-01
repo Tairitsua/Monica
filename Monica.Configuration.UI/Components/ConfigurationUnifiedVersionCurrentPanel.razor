@@ -1,37 +1,34 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+@inject NavigationManager Navigation
+
 <section class="configuration-captured-version" aria-label="@L["Versions:Current:Title"]">
-    <div class="configuration-captured-identity">
-        <span class="configuration-captured-eyebrow"><MoIcon Icon="@MoIcons.Layers" Size="1.25rem" />@L["Versions:Current:Title"]</span>
-        <strong class="configuration-captured-number">@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version)</strong>
-        <p>@L["Versions:Workbench:LatestHelp"]</p>
+    <header class="cfg-latest-head">
+        <span class="cfg-latest-icon"><MoIcon Icon="@MoIcons.Restore" Size="18px" /></span>
+        <div><h2>@L["Console:Versions:LatestDossier"]</h2><code>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version) · @TimeDisplay.Format(Version.CreatedTime)</code></div>
         @if (RestoreRequested.HasDelegate) { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton> }
-    </div>
-    <div class="configuration-captured-audit">
-        <div><span>@L["Versions:Workbench:CapturedAt"]</span><time datetime="@Version.CreatedTime.ToString("O")">@TimeDisplay.Format(Version.CreatedTime)</time></div>
-        <div><span>@L["History:Dialog:Operator"]</span><strong>@ConfigurationUnifiedVersionDisplayFormatter.OperatorText(Version, L["Common:States:Empty"])</strong>
+    </header>
+    <dl>
+        <div><dt>@L["Versions:Workbench:CapturedAt"]</dt><dd><time datetime="@Version.CreatedTime.ToString("O")">@TimeDisplay.Format(Version.CreatedTime)</time></dd></div>
+        <div><dt>@L["History:Dialog:Operator"]</dt><dd>@ConfigurationUnifiedVersionDisplayFormatter.OperatorText(Version, L["Common:States:Empty"])
             @if (!string.IsNullOrWhiteSpace(Version.ModifierName) && !string.IsNullOrWhiteSpace(Version.ModifierId) && Version.ModifierName != Version.ModifierId)
-            {
-                <ConfigurationAuditIdentity Label="@L["Versions:Workbench:OperatorId"]" Value="@Version.ModifierId" />
-            }
-        </div>
+            { <ConfigurationAuditIdentity Label="@L["Versions:Workbench:OperatorId"]" Value="@Version.ModifierId" /> }</dd></div>
         @if (!string.IsNullOrWhiteSpace(Version.MutationGroupId))
         {
-            <div class="configuration-captured-group"><ConfigurationAuditIdentity Label="@L["Versions:Workbench:CaptureGroup"]" Value="@Version.MutationGroupId" /></div>
+            <div><dt>@L["Versions:Workbench:CaptureGroup"]</dt><dd><a href="@GroupUrl">@Version.MutationGroupId</a><MoCopyButton Value="@Version.MutationGroupId" Label="@L["Console:Versions:CopyGroup"]" /></dd></div>
         }
-        @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <p class="configuration-captured-reason">@Version.Reason</p> }
-    </div>
-    <div class="configuration-captured-scope" @key="Version.Version">
-        <ConfigurationDefinitionScope DefinitionKeys="Version.DefinitionKeys" DefinitionCount="Version.DefinitionCount" />
         @if (Version.TriggerDefinitionKeys.Count > 0)
         {
-            <span class="configuration-captured-trigger">@L["Versions:Workbench:TriggeredBy"]</span>
-            <ConfigurationDefinitionScope DefinitionKeys="Version.TriggerDefinitionKeys" />
+            <div><dt>@L["Versions:Workbench:TriggeredBy"]</dt><dd>@foreach (var key in Version.TriggerDefinitionKeys) { <MoValueMark Role="MoVisualRole.Neutral" Href="@Navigation.Inspect(key)">@key</MoValueMark> }</dd></div>
         }
-    </div>
+        @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <div class="wide"><dt>@L["Group:Reason"]</dt><dd>@Version.Reason</dd></div> }
+        <div class="wide"><dt>@L["Versions:Workbench:CapturedDefinitions"]</dt><dd><ConfigurationDefinitionScope @key="Version.Version" DefinitionKeys="Version.DefinitionKeys" DefinitionCount="Version.DefinitionCount" /></dd></div>
+    </dl>
 </section>
 
 @code {
+    private string GroupUrl => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE).ToString(),
+        new Dictionary<string, object?> { ["groupId"] = Version.MutationGroupId });
     /// <summary>Opens a fresh restore preview for the current snapshot. Omitted for stale evidence.</summary>
     [Parameter] public EventCallback<ConfigurationUnifiedVersionSummary> RestoreRequested { get; set; }
     /// <summary>Gets or sets the newest returned saved snapshot, not the current effective configuration.</summary>

@@ -9,7 +9,7 @@
 <PageTitle>@L["Pages:ConfigurationSources:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
     <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_sourceInventoriesObservedAtUtc" />
     @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
@@ -38,7 +38,7 @@
                         var src = inventory.Source;
                         var managed = inventory.Items.Count(i => i.IsManagedByMonica && i.IsEffective);
                         var overridden = inventory.SuppliedValueCount - inventory.EffectiveValueCount;
-                        <button type="button" @key="src.SourceKey" @ref="_ladder[src.SourceKey]" class="cfg-ladder-row @(ActiveKey == src.SourceKey ? "is-selected" : null)" aria-pressed="@(ActiveKey == src.SourceKey)" @onclick="() => SelectProvider(src.SourceKey)" @onkeydown="e => MoveProviderAsync(e, src.SourceKey)">
+                        <button type="button" @key="src.SourceKey" @ref="_ladder[src.SourceKey]" class="cfg-ladder-row @(ActiveKey == src.SourceKey ? "is-selected" : null)" aria-pressed="@((ActiveKey == src.SourceKey) ? "true" : "false")" @onclick="() => SelectProvider(src.SourceKey)" @onkeydown="e => MoveProviderAsync(e, src.SourceKey)">
                             <span class="cfg-prio-tag">P@(src.PriorityIndex)</span>
                             <span class="cfg-ladder-name"><span class="cfg-ladder-name-top"><b>@src.DisplayName</b>@if (src.IsManagedByMonica) { <MoValueMark Role="MoVisualRole.Primary">@L["Sources:Managed"]</MoValueMark> }</span><small>@src.Kind · @L["Sources:Inventory:ManagedCount", inventory.ManagedValueCount] · @L["Sources:Inventory:UnmanagedCount", inventory.UnmanagedValueCount]</small></span>
                             <span class="cfg-ladder-track" aria-hidden="true">
@@ -60,7 +60,7 @@
         <div class="cfg-filter-chips">
             @foreach (var filter in SourceFilters)
             {
-                <button type="button" aria-pressed="@((Filter ?? "All") == filter.Id)" @onclick="() => SelectFilter(filter.Id)">@L[filter.Label]</button>
+                <button type="button" aria-pressed="@(((Filter ?? "All") == filter.Id) ? "true" : "false")" @onclick="() => SelectFilter(filter.Id)">@L[filter.Label]</button>
             }
         </div>
         @if (!string.IsNullOrWhiteSpace(_sourceInventoryLoadError))

@@ -19,14 +19,14 @@
                                   Adornment="Adornment.Start"
                                   AdornmentIcon="@MoIcons.Search" />
                 </div>
-                <button type="button" class="cfg-match-values" aria-pressed="@(MatchValues == true)" @onclick="ToggleMatchValues">@L["Console:State:MatchValues"]</button>
+                <button type="button" class="cfg-match-values" aria-pressed="@((MatchValues == true) ? "true" : "false")" @onclick="ToggleMatchValues">@L["Console:State:MatchValues"]</button>
                 <div class="cfg-group-controls" aria-label="@L["State:Definitions:GroupModeLabel"]">
                     @foreach (var mode in Enum.GetValues<ConfigurationDefinitionGroupMode>())
-                    { <button type="button" aria-pressed="@(_groupMode == mode)" @onclick="() => OnGroupModeChanged(mode)">@GroupModeText(mode)</button> }
+                    { <button type="button" aria-pressed="@((_groupMode == mode) ? "true" : "false")" @onclick="() => OnGroupModeChanged(mode)">@GroupModeText(mode)</button> }
                 </div>
                 <div class="cfg-lifecycle" aria-label="@L["State:Definitions:LifecycleFilter:Label"]">
                     @foreach (var filter in Enum.GetValues<ConfigurationDefinitionLifecycleFilter>())
-                    { <button type="button" aria-pressed="@(LifecycleFilter == filter)" @onclick="() => OnLifecycleFilterChanged(filter)">@LifecycleFilterText(filter) <b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b></button> }
+                    { <button type="button" aria-pressed="@((LifecycleFilter == filter) ? "true" : "false")" @onclick="() => OnLifecycleFilterChanged(filter)">@LifecycleFilterText(filter) <b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b></button> }
                 </div>
             </div>
 

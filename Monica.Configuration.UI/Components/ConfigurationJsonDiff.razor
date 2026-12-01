@@ -6,7 +6,7 @@
 <div class="cfg-json-diff">
     @if (_changes.Count > 0)
     {
-        <div class="cfg-diff-switch"><button type="button" aria-pressed="@(!_json)" @onclick="() => _json = false">@L["Console:Diff:Structured"] (@_changes.Count)</button>
+        <div class="cfg-diff-switch"><button type="button" aria-pressed="@((!_json) ? "true" : "false")" @onclick="() => _json = false">@L["Console:Diff:Structured"] (@_changes.Count)</button>
             <button type="button" aria-pressed="@_json" @onclick="ShowDocument">@L["Console:Diff:Json"]</button></div>
     }
     @if (!_json && _changes.Count > 0)

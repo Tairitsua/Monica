@@ -50,7 +50,7 @@ public partial class ConfigurationHistoryPage
     private readonly object _retirementGate = new();
     private readonly ConfigurationHistoryQuerySession _queries = new();
     private ConfigurationHistoryQuerySession.Query? _activeQuery;
-    private (string? DefinitionKey, string? Path, string? Target, string? From, string? To)? _routeIdentity;
+    private (string? DefinitionKey, string? Path, string? Target, string? From, string? To, string? GroupId)? _routeIdentity;
     private TaskCompletionSource? _retirement;
     private ConfigurationOperationLifetime? _dialogAdmission;
     private bool _disposed;
@@ -77,9 +77,9 @@ public partial class ConfigurationHistoryPage
         ConfigurationOperationLifetime owner;
         lock (_retirementGate)
         {
-            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To)) return;
+            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To, GroupId)) return;
             previous = _routeIdentity is null ? null : _operations;
-            _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To);
+            _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To, GroupId);
             owner = previous is null ? _operations : new ConfigurationOperationLifetime();
             _operations = owner;
             _routeOwners.Add(owner);
@@ -202,6 +202,7 @@ public partial class ConfigurationHistoryPage
         try
         {
             var requests = CreateRequests(_definitionKey, _pathText, _targetFilter, _fromDate, _toDate, TimeDisplay.TimeZone);
+            if (!string.IsNullOrWhiteSpace(GroupId)) requests.History = requests.History with { MutationGroupId = GroupId };
             if (!Equals(_loadedHistoryRequest, requests.History) || !Equals(_loadedGroupRequest, requests.Groups)) ClearQueryEvidence();
             _historyLoadError = _groupLoadError = null;
             if (requests.History.LogicalPath is { } path) _pathText = path.ToCanonicalString();

@@ -37,9 +37,9 @@
             }
 
             <div class="cfg-diff-filters">
-                <button type="button" aria-pressed="@(ActiveFilter is null)" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
+                <button type="button" aria-pressed="@((ActiveFilter is null) ? "true" : "false")" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
                 @foreach (var kind in prepared.Rows.Select(r => r.ChangeKind).Distinct())
-                { <button type="button" aria-pressed="@(ActiveFilter == kind.ToString())" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
+                { <button type="button" aria-pressed="@((ActiveFilter == kind.ToString()) ? "true" : "false")" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
             </div>
             @foreach (var row in prepared.Rows.Where(r => ActiveFilter is null || r.ChangeKind.ToString() == ActiveFilter))
             {

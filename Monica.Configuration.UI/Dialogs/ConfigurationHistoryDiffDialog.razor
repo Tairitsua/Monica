@@ -115,7 +115,7 @@
                                     </section>
                                 }
                             </div>
-                            <div class="cfg-baseline"><button type="button" aria-pressed="@(!_live)" @onclick="() => _live = false">@L["Console:Diff:Prior"]</button>
+                            <div class="cfg-baseline"><button type="button" aria-pressed="@((!_live) ? "true" : "false")" @onclick="() => _live = false">@L["Console:Diff:Prior"]</button>
                                 <button type="button" aria-pressed="@_live" @onclick="() => _live = true">@L["Console:Diff:Live"]</button></div>
                             <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" ViewMode="EDiffViewMode.Unified" />
                         </section>

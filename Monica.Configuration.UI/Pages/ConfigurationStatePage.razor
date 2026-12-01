@@ -51,7 +51,7 @@
             else if (_catalogObservedAt.HasValue) {
                 @MoRichFinding.Compose(L["Console:State:CalmFinding"], ConfigurationSignature.Mark(_definitions.Count(d => d.CanManage && d.LifecycleState == ConfigurationDefinitionLifecycleState.Active), MoVisualRole.Success),
                     ConfigurationSignature.Mark(_definitions.Count(d => d.Kind == ConfigurationKind.Startup), MoVisualRole.Info))
-                <span> @RuntimeValidationSummary</span>
+                <span>&nbsp;@RuntimeValidationSummary</span>
             }
         </Finding>
         <ChildContent>

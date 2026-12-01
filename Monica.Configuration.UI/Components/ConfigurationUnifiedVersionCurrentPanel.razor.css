@@ -1,16 +1,13 @@
-.configuration-captured-version { --captured-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); display: grid; grid-template-columns: minmax(190px, .9fr) minmax(0, 1.6fr) minmax(170px, .8fr); gap: 28px; padding: 28px; min-width: 0; background: var(--mud-palette-surface); border: 1px solid var(--mud-palette-divider); border-radius: var(--mo-card-border-radius,12px); }
-.configuration-captured-version > div { min-width: 0; }
-.configuration-captured-eyebrow { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary)); font-size: 11px; font-weight: 600; }
-.configuration-captured-number { display: block; font-size: clamp(32px, 3.3vw, 48px); font-weight: 500; line-height: 1.2; margin: 16px 0 12px; letter-spacing: -.025em; }
-.configuration-captured-identity p { margin: 0; color: var(--captured-muted); font-size: 12px; line-height: 1.7; }
-.configuration-captured-audit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 18px; }
-.configuration-captured-audit > div { display: grid; align-content: start; justify-items: start; gap: 6px; min-width: 0; }
-.configuration-captured-audit span, .configuration-captured-scope > span { color: var(--captured-muted); font-size: 11px; line-height: 1.6; }
-.configuration-captured-audit time, .configuration-captured-audit strong { font-size: 12px; font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
-.configuration-captured-version code { font-size: 11px; line-height: 1.7; color: var(--captured-muted); overflow-wrap: anywhere; max-width: 100%; }
-.configuration-captured-group, .configuration-captured-reason { grid-column: 1 / -1; }
-.configuration-captured-reason { margin: 0; color: var(--captured-muted); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
-.configuration-captured-scope { display: grid; align-content: start; justify-items: start; gap: 6px; padding-inline-start: 24px; border-inline-start: 1px solid color-mix(in srgb, var(--mud-palette-primary) 20%, var(--mud-palette-lines-default)); }
-.configuration-captured-trigger { margin-top: 12px; }
-@media (max-width: 1100px) { .configuration-captured-version { grid-template-columns: minmax(160px, .8fr) minmax(0, 1.2fr); gap: 24px; } .configuration-captured-scope { grid-column: 1 / -1; padding-inline-start: 0; padding-top: 20px; border-inline-start: 0; border-top: 1px solid var(--mud-palette-lines-default); } }
-@media (max-width: 650px) { .configuration-captured-version { grid-template-columns: minmax(0, 1fr); padding: 20px; gap: 24px; } .configuration-captured-audit { grid-template-columns: minmax(0, 1fr); } .configuration-captured-number { font-size: 36px; } }
+.configuration-captured-version { min-width:0; border-radius:var(--mo-card-border-radius,12px); background:var(--mud-palette-surface); border:1px solid var(--mud-palette-divider); padding:16px 20px; }
+.cfg-latest-head { display:flex; align-items:center; gap:10px; }
+.cfg-latest-head h2 { margin:0; font-size:15px; font-weight:600; }
+.cfg-latest-head code, dd time, dd a { font-family:var(--mo-font-family-mono); font-size:12px; }
+.cfg-latest-head code, dt { color:var(--mud-palette-text-secondary); }
+.cfg-latest-head ::deep .mud-button { margin-inline-start:auto; white-space:nowrap; }
+.cfg-latest-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:8px; color:var(--mud-palette-primary); background:color-mix(in srgb,var(--mud-palette-primary) 10%,transparent); }
+dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; margin:14px 0 0; font-size:13px; }
+dl > div { display:grid; grid-template-columns:minmax(88px,34%) minmax(0,1fr); border-top:1px solid var(--mud-palette-divider); align-items:start; padding:8px 0; gap:10px; }
+dt,dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+dd a { color:var(--mud-palette-primary); text-decoration:underline; }
+.wide { grid-column:1/-1; }
+@media(max-width:760px) { dl {grid-template-columns: minmax(0,1fr);} .cfg-latest-head {flex-wrap:wrap;} }

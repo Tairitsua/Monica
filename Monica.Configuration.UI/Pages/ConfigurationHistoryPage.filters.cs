@@ -7,6 +7,7 @@ namespace Monica.Configuration.UI.Pages;
 
 public partial class ConfigurationHistoryPage
 {
+    [SupplyParameterFromQuery(Name = "groupId")] private string? GroupId { get; set; }
     [SupplyParameterFromQuery(Name = "target")] private string? Target { get; set; }
     [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
     [SupplyParameterFromQuery(Name = "to")] private string? To { get; set; }

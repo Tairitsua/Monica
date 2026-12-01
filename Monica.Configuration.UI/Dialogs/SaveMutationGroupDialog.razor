@@ -11,7 +11,7 @@
     <DialogContent>
         <p class="configuration-save-group-intro">@L["Workbench:SaveHelp"]</p>
         <div class="cfg-review-phone-tabs">@foreach (var tab in new[] { "AuditDetails", "ChangeReview", "Validation" })
-        { <button type="button" aria-pressed="@(_phoneTab == tab)" @onclick="() => _phoneTab = tab">@L["Workbench:" + tab]</button> }</div>
+        { <button type="button" aria-pressed="@((_phoneTab == tab) ? "true" : "false")" @onclick="() => _phoneTab = tab">@L["Workbench:" + tab]</button> }</div>
         <div class="configuration-save-group-dialog-body" data-phone="@_phoneTab">
             <section class="configuration-save-group-form" aria-label="@L["Workbench:AuditDetails"]">
                 <h3>@L["Workbench:AuditDetails"]</h3>

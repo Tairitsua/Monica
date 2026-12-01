@@ -11,7 +11,7 @@
 <div class="configuration-versions-page" aria-busy="@(State.Loading ? "true" : "false")">
     <ConfigurationPageHeader Icon="@MoIcons.Restore" ObservedAt="@State.ObservedAt" Title="@L["Pages:ConfigurationVersions:Title"]" Subtitle="@L["Versions:Subtitle"]">
         <Actions>
-            <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@State.Loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@State.Loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
         </Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@State.ObservedAt" />

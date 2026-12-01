@@ -647,7 +647,6 @@
       }
     },
     "Workbench": {
-      "LatestHelp": "Automatically captured after an included configuration change. This saved evidence is separate from current effective values.",
       "CapturedAt": "Captured at",
       "CaptureGroup": "Capture group",
       "OperatorId": "Operator identity",
@@ -1175,7 +1174,7 @@
       "TopologyTitle": "Configuration Role → Store Backend Ownership",
       "OverviewAccepted": "Overview accepted at",
       "OpsAccepted": "Operations accepted at",
-      "Finding": "{0} stores own {1} configuration roles. Change notifications are {2}.",
+      "Finding": "Registered stores ({0}) cover {1} configuration roles. Change notification status is {2}.",
       "Failures": " The latest recorded operation failed on {0} stores."
     },
     "Debug": {
@@ -1194,7 +1193,9 @@
       "MatchingLines": "Matching lines",
       "CopySafe": "Copy safe output",
       "VisibleFinding": "Loaded {0} lines across {1} providers. The host permits disclosure of the {2} credential-like lines.",
-      "MaskedFinding": "Loaded {0} lines across {1} providers. {2} credential-like lines are masked."
+      "MaskedFinding": "Loaded {0} lines across {1} providers. Credential masking applies to {2}.",
+      "Reveal": "Reveal",
+      "Hide": "Hide"
     },
     "History": {
       "ScopeLabel": "Persisted mutations in current query",
@@ -1225,7 +1226,9 @@
       "Gap": "Missing {0}",
       "Disabled": "Unified version capture is disabled for this host.",
       "Finding": "Loaded {0} retained snapshots through {1}. The ruler contains {2} missing version numbers. Each snapshot records the effective values at capture time.",
-      "RestorePreview": "Restore preview"
+      "RestorePreview": "Restore preview",
+      "LatestDossier": "Latest Captured Snapshot (separate from live values)",
+      "CopyGroup": "Copy capture group"
     },
     "State": {
       "AttentionLabel": "Definitions needing attention",

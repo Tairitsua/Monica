@@ -54,8 +54,8 @@
                 {
                     <div class="cfg-complex-modes">
                         @foreach (var filter in new[] { ("All", "Console:State:All"), ("Modified", "Console:State:Modified"), ("Issues", "Console:State:Issues") })
-                        { <button type="button" aria-pressed="@(_entryFilter == filter.Item1)" @onclick="() => ApplyEntryFilter(filter.Item1)">@L[filter.Item2]</button> }
-                        <button type="button" aria-pressed="@(!_singleFocus)" @onclick="() => _singleFocus = false">@L["Console:State:Continuous"]</button>
+                        { <button type="button" aria-pressed="@((_entryFilter == filter.Item1) ? "true" : "false")" @onclick="() => ApplyEntryFilter(filter.Item1)">@L[filter.Item2]</button> }
+                        <button type="button" aria-pressed="@((!_singleFocus) ? "true" : "false")" @onclick="() => _singleFocus = false">@L["Console:State:Continuous"]</button>
                         <button type="button" aria-pressed="@_singleFocus" @onclick="() => _singleFocus = true">@L["Console:State:Single"]</button>
                         <select aria-label="@CollectionKindLabel" value="@_selectedEntryKey" @onchange="e => SelectEntry(e.Value?.ToString() ?? string.Empty)">
                             @foreach (var entry in FilteredEntries) { <option value="@entry.SelectionKey">@entry.Title</option> }
@@ -183,7 +183,7 @@
                                                         {
                                                             var fieldPath = FieldPath(field, entry.Path, valueSchema);
                                                             var validationIssue = ValidationIssueFor(field, fieldPath);
-                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true)">
+                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true ? "true" : "false")">
                                                                 <MudStack Spacing="1" @key="fieldPath.ToCanonicalString()">
                                                                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                                                                         <MudText Typo="Typo.caption">@DisplayName(field)</MudText>
@@ -273,7 +273,7 @@
                                                                         {
                                                                             var fieldPath = FieldPath(field, objectSection.Path, objectSection.Node);
                                                                             var validationIssue = ValidationIssueFor(field, fieldPath);
-                                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true)">
+                                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true ? "true" : "false")">
                                                                                 <MudStack Spacing="1" @key="fieldPath.ToCanonicalString()">
                                                                                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                                                                                         <MudText Typo="Typo.caption">@DisplayName(field)</MudText>

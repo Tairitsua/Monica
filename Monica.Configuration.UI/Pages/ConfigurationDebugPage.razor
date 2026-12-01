@@ -9,7 +9,7 @@
 <PageTitle>@L["Pages:ConfigurationDebug:Title"]</PageTitle>
 <div class="configuration-debug-page" aria-busy="@(_loading ? "true" : "false")">
     <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_debugObservedAtUtc" />
     @if ((_state?.Read.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
@@ -26,9 +26,10 @@
                 {
                     <button type="button" class="@group.Role.ToCssClass()" style="@($"flex-grow:{group.Count}")" title="@($"{group.Source.DisplayName} · {group.Count}")" aria-label="@group.Source.DisplayName" @onclick="() => SetProvider(group.Source.SourceKey)"></button>
                 }</div>
-                <div class="cfg-dbg-chips"><button type="button" aria-pressed="@(Provider is null)" @onclick="() => SetProvider(null)">@L["Console:Debug:FilterAllProviders"]</button>
+                <div class="cfg-dbg-chips"><button type="button" aria-pressed="@((Provider is null) ? "true" : "false")" @onclick="() => SetProvider(null)">@L["Console:Debug:FilterAllProviders"]</button>
                     @foreach (var group in ProviderGroups)
-                    { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@(Provider == group.Source.SourceKey)" @onclick="() => SetProvider(group.Source.SourceKey)"><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
+                    { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@((Provider == group.Source.SourceKey) ? "true" : "false")" @onclick="() => SetProvider(group.Source.SourceKey)"><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
+                    <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" @onclick="ToggleSensitiveFilter">@L["Console:Debug:FilterSensitiveOnly"]</button>
                 </div>
             </div>
         </ChildContent>
@@ -45,7 +46,6 @@
     @if (_debugModeError is not null) { <MudAlert Severity="Severity.Error">@_debugModeError</MudAlert> }
     <section class="configuration-debug-ledger">
         <header class="configuration-debug-filter"><MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@Search" ValueChanged="SetSearch" Label="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchLabel"] : L["Debug:Workbench:SearchLabel"])" Placeholder="@L["Debug:SearchPlaceholder"]" HelperText="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchHelp"] : L["Debug:Workbench:SearchHelp"])" Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
-            <button type="button" class="cfg-sensitive-filter" aria-pressed="@(Sensitive == true)" @onclick="ToggleSensitiveFilter">@L["Console:Debug:FilterSensitiveOnly"]</button>
             <span>@L["Console:Debug:MatchingLines"] <b>@FilteredLines.Count()</b></span>
             <MoCopyButton Value="@SafeOutput" Label="@L["Console:Debug:CopySafe"]">@L["Console:Debug:CopySafe"]</MoCopyButton>
         </header>
@@ -66,7 +66,7 @@
                         @if (line.Source is { } source) { <small class="cfg-debug-provider">@source.DisplayName</small> }
                         @if (Visibility.ShouldMask(line.IsSensitive))
                         {
-                            <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])"><MudIconButton Icon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" Color="Color.Default" Disabled="@(_loading || _state?.Read.StaleValue is not null)" aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])" aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)" /></MudTooltip>
+                            <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])"><MudButton Variant="Variant.Outlined" StartIcon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" Color="Color.Default" Disabled="@(_loading || _state?.Read.StaleValue is not null)" aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])" aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)">@L[isRevealed ? "Console:Debug:Hide" : "Console:Debug:Reveal"]</MudButton></MudTooltip>
                         }
                     </div>
                 }

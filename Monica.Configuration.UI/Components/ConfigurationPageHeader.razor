@@ -2,7 +2,7 @@
 @inject ConfigurationValueVisibility Visibility
 @inject ConfigurationFacade Facade
 
-<MoPageMasthead Title="@Title" Icon="@Icon" Crumb="@L["Console:Crumb"]">
+<div class="cfg-masthead"><MoPageMasthead Title="@Title" Icon="@Icon" Crumb="@L["Console:Crumb"]">
     <Meta>
         <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@StatusLabel</span>
         <span class="cfg-meta-chip">@L["Console:Host"] · <code>@Environment.MachineName</code></span>
@@ -16,7 +16,7 @@
         }
         @Actions
     </Actions>
-</MoPageMasthead>
+</MoPageMasthead></div>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
