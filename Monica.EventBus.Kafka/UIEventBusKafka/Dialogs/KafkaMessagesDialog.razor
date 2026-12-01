@@ -1,5 +1,6 @@
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Json
 @inject IStringLocalizer<EventBusKafkaResource> L
 
 <MudDialog Gutters="false">
@@ -52,7 +53,17 @@
                                 </MudAlert>
                             }
 
-                            <pre class="message-body" aria-label="@L["Topics:MessagesDialog:Payload"]">@FormatValue(message)</pre>
+                            @if (!message.IsTombstone && !string.IsNullOrEmpty(message.Value)
+                                && string.Equals(message.ValueEncoding, "utf-8", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <MoJson Value="@message.Value" Label="@L["Topics:MessagesDialog:Payload"]"
+                                        AllowPlainText="true" FormatOnDisplay="false" WrapLines="true"
+                                        ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" MaxHeight="none" />
+                            }
+                            else
+                            {
+                                <pre class="message-body" aria-label="@L["Topics:MessagesDialog:Payload"]">@FormatValue(message)</pre>
+                            }
                         </section>
                     }
                 }
