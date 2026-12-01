@@ -12,6 +12,20 @@
 
 <div class="tm-transcript @(WrapLines ? null : "is-nowrap") @(ShowTimestamps ? null : "no-time")"
      @ref="_output" tabindex="0" role="region" aria-label="@L["Labels:Transcript"]">
+    @if (Session.RemovedOutputLines > 0)
+    {
+        <div class="tm-trunc-bar">
+            <span class="tm-trunc-swatch" aria-hidden="true"></span>
+            <b>@L["Output:TruncatedTitle", Session.RemovedOutputLines]</b>
+            <span>@L["Output:TruncatedBody"]</span>
+        </div>
+    }
+    @if (_failure is not null)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["States:BrowserDegraded"]">
+            @L["Messages:BrowserFailure", _failure]
+        </MoSemanticCallout>
+    }
     @if (Session.Output.IsEmpty)
     {
         <div class="tm-transcript-state">
@@ -79,12 +93,6 @@
         </div>
     }
 </div>
-@if (_failure is not null)
-{
-    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["States:BrowserDegraded"]">
-        @L["Messages:BrowserFailure", _failure]
-    </MoSemanticCallout>
-}
 
 @code {
     [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;

@@ -30,17 +30,21 @@
 }
 .tm-ribbon-track {
     display: flex;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 4px;
     flex: 1;
     min-width: 0;
+    block-size: 38px;
+    overflow: auto hidden;
+    scrollbar-width: thin;
 }
 .tm-turn-seg {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    min-width: 0;
-    padding: 6px 8px;
+    gap: 3px;
+    min-width: 92px;
+    block-size: 32px;
+    padding: 4px 8px;
     border-radius: var(--mo-input-border-radius, 6px);
     background: var(--mud-palette-surface);
     box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
@@ -126,31 +130,38 @@
 }
 .tm-ribbon-foot {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 16px;
-    margin-top: 8px;
+    gap: 4px 12px;
+    margin-top: 5px;
 }
 .tm-ribbon-caption {
     color: var(--mud-palette-text-secondary);
     font-size: 12px;
+    flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
-.tm-ribbon-track { overflow-x: auto; scrollbar-width: thin; }
-.tm-turn-seg { min-width: 92px; }
 .tm-turn-seg:focus-visible, .tm-ribbon-pruned:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 .tm-seg-input { max-width: 6px; }
 .tm-ribbon-live .mo-vl-status-dot { width: 6px; height: 6px; box-shadow: none; }
-.tm-ribbon-legend { padding-top: 0; }
+.tm-ribbon-legend {
+    padding-top: 0;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    min-width: 0;
+    block-size: 22px;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+}
 .tm-hatch { background-image: var(--tm-unobserved-pattern); background-color: var(--mud-palette-surface); }
 
 @container terminal (max-width: 960px) {
-    .tm-ribbon { flex-direction: column; }
-    .tm-ribbon-track { flex-wrap: wrap; max-height: 360px; overflow-y: auto; }
-    .tm-turn-seg { flex: 1 1 180px !important; }
-    .tm-ribbon-live { min-height: 24px; }
+    .tm-ribbon-foot { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .tm-ribbon-pruned { min-width: 0; padding-inline: 4px; }
+    .tm-ribbon-live { padding-inline: 5px; }
 }
 @container terminal (max-width: 680px) {
     .tm-ribbon-wrap { padding: 0 14px 14px; }

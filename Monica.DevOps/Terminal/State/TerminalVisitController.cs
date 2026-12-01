@@ -231,14 +231,15 @@ internal sealed class TerminalVisitController : IAsyncDisposable
         });
     }
 
-    internal Task StartCommandAsync(int? timeoutSeconds = null)
+    internal async Task StartCommandAsync(int? timeoutSeconds = null)
     {
-        if (!CanRun || !TryReserveMutation()) return Task.CompletedTask;
+        if (!CanRun || !TryReserveMutation()) return;
         var owner = _owner!;
         var id = SelectedSessionId!;
         var command = Draft.Trim();
         var generation = _draftGeneration;
-        return MutateAsync(async () =>
+        TerminalActiveCommandSnapshot? accepted = null;
+        await MutateAsync(async () =>
         {
             var result = await _facade.StartCommandAsync(owner, id, new() { Command = command, TimeoutSeconds = timeoutSeconds });
             if (_retired) return;
@@ -254,7 +255,54 @@ internal sealed class TerminalVisitController : IAsyncDisposable
             _ownedCommand = (id, acceptance.CommandId, focusGeneration);
             AdoptSession(acceptance.Session);
             ObserveOwnedCompletion();
+            if (acceptance.Session.ActiveCommand is { } active && active.CommandId == acceptance.CommandId)
+                accepted = active;
         });
+        if (accepted is not null) _ = Track(() => ObserveCommandAsync(owner, id, accepted));
+    }
+
+    private async Task ObserveCommandAsync(string owner, string sessionId, TerminalActiveCommandSnapshot command)
+    {
+        try
+        {
+            var completion = _facade.WaitForCommandCompletionAsync(owner, sessionId, command.CommandId, _lifetimeToken);
+            var untilProgress = command.StartedAt + TerminalPresentation.ProgressDelay - DateTimeOffset.UtcNow;
+            if (!completion.IsCompleted && untilProgress > TimeSpan.Zero)
+            {
+                try { await completion.WaitAsync(untilProgress, _clock, _lifetimeToken); }
+                catch (TimeoutException)
+                {
+                    await _dispatcher(async () =>
+                    {
+                        if (_retired || IsOperationPending || completion.IsCompleted) return;
+                        // Recheck the host before showing progress when completion races the deadline.
+                        if (await ReadCoreAsync()) await PublishAsync();
+                    });
+                }
+            }
+
+            var response = await completion;
+            await _dispatcher(async () =>
+            {
+                if (_retired) return;
+                if (response.IsFailure()) ReadFailure = response.Message ?? string.Empty;
+                else if (response.Data is { } snapshot &&
+                         Sessions.Any(previous => previous.Id == snapshot.Id && previous.Revision < snapshot.Revision))
+                {
+                    _evidenceGeneration++;
+                    AdoptSession(snapshot);
+                    ObserveOwnedCompletion();
+                }
+                else return;
+                await PublishAsync();
+            });
+        }
+        catch (OperationCanceledException error) when (_retired && error.CancellationToken == _lifetimeToken) { }
+        catch (Exception error)
+        {
+            NotificationError = error;
+            if (!_retired) ReadFailure = error.Message ?? string.Empty;
+        }
     }
 
     internal Task CancelCommandAsync() => ActiveSession is { ActiveCommand: { } command } session

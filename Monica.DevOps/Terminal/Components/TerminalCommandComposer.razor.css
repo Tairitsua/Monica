@@ -78,7 +78,7 @@
 .tm-timeout-pick ::deep .tm-timeout .mud-input .mud-input-slot { padding: 8px 2px; font-size: 12px; }
 .tm-timeout-pick ::deep .mud-input-outlined-border { border: 0; }
 .tm-timeout-pick:focus-within { box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary); }
-.tm-composer-row ::deep .tm-submit, .tm-composer-cancel { min-height: 38px; }
+.tm-composer-row ::deep .tm-submit { min-height: 38px; }
 .tm-composer-row ::deep .mud-button.tm-submit:disabled {
     background-color: color-mix(in srgb, var(--mud-palette-primary) 48%, var(--mud-palette-surface)) !important;
     color: var(--mud-palette-primary-text) !important;
@@ -93,5 +93,5 @@
     .tm-composer { padding: 12px; }
     .tm-composer-row { flex-wrap: wrap; }
     .tm-composer-field { flex: 1 1 100%; }
-    .tm-timeout-pick, .tm-composer-row ::deep .tm-submit, .tm-composer-cancel { flex: 1 1 auto; }
+    .tm-timeout-pick, .tm-composer-row ::deep .tm-submit { flex: 1 1 auto; }
 }

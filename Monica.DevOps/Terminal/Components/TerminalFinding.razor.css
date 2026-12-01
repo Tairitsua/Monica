@@ -3,7 +3,16 @@
     max-width: 68ch;
     font-size: 13px;
     line-height: 1.75;
+    block-size: 3.5em;
+    padding-inline-end: 4px;
+    overflow: auto;
     overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.tm-finding:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+@container terminal (max-width: 680px) {
+    .tm-finding { block-size: 5.25em; }
 }
 .tm-lede-link {
     display: inline;

@@ -10,8 +10,8 @@
     var prior = result is null ? string.Empty : L["Finding:Prior", result.ExitCode, result.Command].Value;
     var other = OtherRunning == 0 ? string.Empty : L["Finding:Other", OtherRunning].Value;
 }
-<div class="tm-finding mo-vl-lede">
-    @if (Session.ActiveCommand is { } command)
+<div class="tm-finding mo-vl-lede" tabindex="0">
+    @if (ActiveCommand is { } command)
     {
         var elapsed = L["Labels:DurationValue", Math.Floor(TerminalPresentation.ElapsedSeconds(command))].Value;
         if (command.CancellationRequested)
@@ -69,6 +69,7 @@
 @code {
     [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
     [Parameter, EditorRequired] public TerminalEnvironmentSnapshot Environment { get; set; } = null!;
+    [Parameter] public TerminalActiveCommandSnapshot? ActiveCommand { get; set; }
     [Parameter] public int OtherRunning { get; set; }
     [Parameter] public EventCallback<string> OpenSheet { get; set; }
     [Parameter] public EventCallback ShowStderr { get; set; }

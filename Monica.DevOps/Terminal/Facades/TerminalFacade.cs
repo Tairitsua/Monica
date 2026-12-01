@@ -79,6 +79,13 @@ public sealed class TerminalFacade(
             () => Task.FromResult(sessionService.StartCommand(ownerKey, sessionId, request)),
             localizer["Messages:RunCommandFailed"].Value);
 
+    /// <summary>Waits for an admitted command's evidence without binding execution to the caller's lifetime.</summary>
+    internal Task<Result<TerminalSessionSnapshot?>> WaitForCommandCompletionAsync(string ownerKey, string sessionId,
+        string commandId, CancellationToken ct)
+        => ExecuteAsync(
+            () => sessionService.WaitForCommandCompletionAsync(ownerKey, sessionId, commandId, ct),
+            localizer["Messages:LoadSessionsFailed"].Value);
+
     /// <summary>
     /// Clears retained output for an idle owner-scoped terminal session.
     /// </summary>

@@ -23,7 +23,8 @@
 @{
     var session = _visit.ActiveSession;
     var environment = _visit.Environment;
-    var status = session is not null ? TerminalPresentation.Status(session, L) :
+    var visibleCommand = TerminalPresentation.VisibleCommand(session, _visit.ObservedAt);
+    var status = session is not null ? TerminalPresentation.Status(session, visibleCommand, L) :
         _visit.InitializationFailure is not null ? (L["States:InitializationFailed"].Value, MoVisualRole.Error) :
         _visit.IsInitialized ? (L["States:NoSessionShort"].Value, MoVisualRole.Warning) :
         (L["States:Loading"].Value, MoVisualRole.Info);
@@ -31,14 +32,15 @@
 <div class="tm-page">
     <MoPageMasthead Class="tm-mh" Icon="@MoIcons.Terminal" Title="@L["Pages:Terminal:Title"]">
         <Meta>
-            <span class="mo-vl-status mo-vl-status--pill @status.Item2.ToCssClass() @(session?.ActiveCommand is { CancellationRequested: false } ? "mo-vl-status--live" : null)">
+            <span class="mo-vl-status mo-vl-status--pill @status.Item2.ToCssClass() @(visibleCommand is { CancellationRequested: false } ? "mo-vl-status--live" : null)">
                 <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Item1
             </span>
             @if (environment is not null)
             {
-                <span class="mo-vl-capsule mo-vl-role--third mo-vl-mono">
+                var host = $"{environment.HostName} · {environment.OperatingSystemFamily} · {TerminalPresentation.Leaf(environment.ShellPath)}";
+                <span class="mo-vl-capsule mo-vl-role--third mo-vl-mono tm-host-capsule" title="@host">
                     <MoIcon Icon="@MoIcons.Server" Size="13px" />
-                    @environment.HostName · @environment.OperatingSystemFamily · @TerminalPresentation.Leaf(environment.ShellPath)
+                    <span class="tm-host-label">@host</span>
                 </span>
                 <span class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Cpu" Size="13px" />@L["Labels:HostMemory"]</span>
             }
@@ -129,11 +131,11 @@
     else
     {
         var view = ReadTranscript(session);
-        var active = session.ActiveCommand;
+        var active = visibleCommand;
         var cancellationRequested = active?.CancellationRequested == true;
         var historyVisible = !_compact && _inlineHistory;
         var historyPressed = historyVisible || _sheet == "history";
-        <TerminalTargetBand Session="session" Sessions="_visit.Sessions" Environment="environment" View="view"
+        <TerminalTargetBand Session="session" Sessions="_visit.Sessions" Environment="environment" View="view" ObservedAt="_visit.ObservedAt"
                             NavigationDisabled="@(!_visit.CanChangeSession)" Selected="SelectSessionAsync" OpenSheet="OpenSheet"
                             ShowStderr="@(() => UpdateFilter(TerminalOutputStreams.Stderr, _search))"
                             SelectedTurn="_selectedTurn" JumpTurn="JumpTurn" />
@@ -170,13 +172,6 @@
                     }
                 </div>
                 <div class="tm-toolbar-right">
-                    @if (_followPaused)
-                    {
-                        <button type="button" class="mo-vl-soft-action mo-vl-role--primary" @onclick="RevealLatestAsync">
-                            <MoIcon Icon="@MoIcons.ArrowDown" Size="15px" />@L["Actions:Latest"]
-                            @if (HasUnseen(session)) { <span class="mo-vl-badge">@L["Labels:NewOutput"]</span> }
-                        </button>
-                    }
                     <button type="button" class="tm-toolbar-action @(_timestamps ? "mo-vl-soft-action mo-vl-role--info" : null)"
                             aria-pressed="@(_timestamps ? "true" : "false")" @onclick="@(() => _timestamps = !_timestamps)">
                         <MoIcon Icon="@MoIcons.Clock" Size="15px" />@L["Actions:Timestamps"]
@@ -207,51 +202,50 @@
 
             <div class="tm-stage-body @(historyVisible ? "has-rail" : null)">
                 <div class="tm-stage-main">
-                    @if (active is not null)
-                    {
-                        <div class="tm-active-bar @(cancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info")">
-                            <div class="tm-active-info">
-                                <span class="mo-vl-status @(!cancellationRequested ? "mo-vl-status--live" : null)">
-                                    <span class="mo-vl-status-dot" aria-hidden="true"></span>
-                                    @(cancellationRequested ? L["States:CancelingBanner"] : L["States:RunningBanner"])
-                                </span>
-                                <code class="tm-active-cmd mo-vl-mono" title="@active.Command">@active.Command</code>
-                                <span class="tm-active-meta mo-vl-mono">
-                                    @L["Labels:RunningDirectory"] @active.WorkingDirectory · @L["Labels:DurationValue", Math.Floor(TerminalPresentation.ElapsedSeconds(active))]
-                                    · @L["Labels:TimeoutCap", active.EffectiveTimeoutSeconds]
-                                </span>
+                    <div class="tm-transcript-frame">
+                        @if (active is not null)
+                        {
+                            <div class="tm-active-bar @(cancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info")">
+                                <div class="tm-active-info">
+                                    <span role="status" class="mo-vl-status @(!cancellationRequested ? "mo-vl-status--live" : null)"
+                                          title="@(cancellationRequested ? L["States:CancelingBanner"] : L["States:RunningBanner"])">
+                                        <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                                        @(cancellationRequested ? L["States:CancellationRequested"] : L["States:Running"])
+                                    </span>
+                                    <code class="tm-active-cmd mo-vl-mono" title="@active.Command">@active.Command</code>
+                                    <span class="tm-active-meta mo-vl-mono">
+                                        @L["Labels:RunningDirectory"] @active.WorkingDirectory · @L["Labels:DurationValue", Math.Floor(TerminalPresentation.ElapsedSeconds(active))]
+                                        · @L["Labels:TimeoutCap", active.EffectiveTimeoutSeconds]
+                                    </span>
+                                </div>
+                                <div class="tm-active-actions">
+                                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => OpenSheet("current"))">@L["Actions:Details"]</MudButton>
+                                    <button type="button" class="mo-vl-soft-action mo-vl-role--warning" disabled="@(!_visit.CanCancel)"
+                                            @onclick="@(() => CancelAsync(session.Id, active.CommandId))">
+                                        <MoIcon Icon="@MoIcons.StopCircle" Size="15px" />
+                                        @L["Actions:Cancel"]
+                                    </button>
+                                </div>
                             </div>
-                            <div class="tm-active-actions">
-                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => OpenSheet("current"))">@L["Actions:Details"]</MudButton>
-                                <button type="button" class="mo-vl-soft-action mo-vl-role--warning" disabled="@(!_visit.CanCancel)"
-                                        @onclick="@(() => CancelAsync(session.Id, active.CommandId))">
-                                    <MoIcon Icon="@MoIcons.StopCircle" Size="15px" />
-                                    @(cancellationRequested ? L["States:CancellationRequested"] : L["Actions:Cancel"])
-                                </button>
-                            </div>
-                        </div>
-                    }
-                    @if (session.RemovedOutputLines > 0)
-                    {
-                        <div class="tm-trunc-bar">
-                            <span class="tm-trunc-swatch tm-hatch" aria-hidden="true"></span>
-                            <div class="tm-trunc-copy"><b>@L["Output:TruncatedTitle", session.RemovedOutputLines]</b><span>@L["Output:TruncatedBody"]</span></div>
-                        </div>
-                    }
-                    <TerminalTranscript @key="(session.Id, typeof(TerminalTranscript))" @ref="_transcript" Session="session" View="view"
-                                        Examples="@ExamplesFor(environment)"
-                                        SelectedTurn="_selectedTurn" ReuseDisabled="@(!_visit.CanEditDraft)" WrapLines="_wrapLines" ShowTimestamps="_timestamps"
-                                        ResetFilters="ResetFilter" FollowChanged="FollowChanged" Reuse="ReuseAsync" />
-                    @if (session.LastResult is { } result)
-                    {
-                        <TerminalResultStrip Result="result" SessionDirectory="@session.WorkingDirectory"
-                                             IsPrevious="@(active is not null || session.LastExecutionFailure is not null)"
-                                             ReuseDisabled="@(!_visit.CanEditDraft)" Details="@(() => OpenSheet("result"))" Reuse="ReuseAsync" />
-                    }
+                        }
+                        <TerminalTranscript @key="(session.Id, typeof(TerminalTranscript))" @ref="_transcript" Session="session" View="view"
+                                            Examples="@ExamplesFor(environment)"
+                                            SelectedTurn="_selectedTurn" ReuseDisabled="@(!_visit.CanEditDraft)" WrapLines="_wrapLines" ShowTimestamps="_timestamps"
+                                            ResetFilters="ResetFilter" FollowChanged="FollowChanged" Reuse="ReuseAsync" />
+                        @if (_followPaused)
+                        {
+                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary tm-follow-latest" @onclick="RevealLatestAsync">
+                                <MoIcon Icon="@MoIcons.ArrowDown" Size="15px" />@L["Actions:Latest"]
+                                @if (HasUnseen(session)) { <span class="mo-vl-badge">@L["Labels:NewOutput"]</span> }
+                            </button>
+                        }
+                    </div>
+                    <TerminalResultStrip Result="session.LastResult" SessionDirectory="@session.WorkingDirectory"
+                                         IsPrevious="@(active is not null || session.LastExecutionFailure is not null)"
+                                         ReuseDisabled="@(!_visit.CanEditDraft)" Details="@(() => OpenSheet("result"))" Reuse="ReuseAsync" />
                     <TerminalCommandComposer @key="(session.Id, typeof(TerminalCommandComposer))" @ref="_composer" Session="session" Environment="environment"
                                              Draft="@_visit.Draft" DraftChanged="_visit.SetDraft" Disabled="@(!_visit.CanEditDraft)"
-                                             CanRun="_visit.CanRun" CanCancel="_visit.CanCancel" Run="RunAsync"
-                                             Cancel="@(() => active is null ? Task.CompletedTask : CancelAsync(session.Id, active.CommandId))" />
+                                             CanRun="_visit.CanRun" Run="RunAsync" />
                 </div>
                 @if (historyVisible)
                 {

@@ -34,7 +34,9 @@ History, Session & host and command evidence stay on the Terminal route. On wide
 
 The route accepts `session`, `stream`, `q`, `historyQ` and `sheet`. The session ID resolves only within the current browser owner partition. The stream filter accepts `input`, `stdout`, `stderr` and `system`. The drawer accepts `host`, `history`, `current`, `result` and `failure`. Filter edits replace the current history entry. Session changes and drawer openings create entries that can be revisited with browser history.
 
-Output follows new lines until the reader scrolls upward or jumps to a command turn from the ribbon. Jump to latest or scrolling back to the end resumes following. Transcript search and stream counts describe the retained window. Appends and layout changes preserve the reader’s follow choice. Browser input can arrive after the scroll position has already moved to the top, so upward intent still pauses a scrollable transcript.
+The transcript scrolls inside the workbench. The ribbon also scrolls horizontally as command turns accumulate. For a command still running after 180 ms, the progress bar overlays the first transcript row and offers cancellation and command details.
+
+Output follows new lines until the reader scrolls upward or jumps to a command turn from the ribbon. The Jump to latest action appears inside the transcript when following is paused. Use it or scroll back to the end to resume following. Transcript search and stream counts describe the retained window. Appends and layout changes preserve the reader’s follow choice. Browser input can arrive after the scroll position has already moved to the top, so upward intent still pauses a scrollable transcript.
 
 Create a session with an optional custom name and starting directory. The creation form starts from the selected directory when available. A blank or unavailable directory resolves to the host default. Operators can switch or create sessions while a command runs elsewhere in the partition. Run, clear and draft reuse require the selected session to be idle. Closing a running session requests cancellation for its admitted command. Closing the final visible session through the page creates a replacement.
 
@@ -54,7 +56,7 @@ Clear takes an idle session and removes retained output, its cumulative truncati
 
 ## Admission, cancellation and lifetime
 
-`TerminalFacade.StartCommandAsync(owner, sessionId, request)` returns `Result<TerminalCommandAcceptance>`. Its command ID and detached session capture prove admission only. A fast command may already have completed in that capture; a later process-start failure is visible in `LastExecutionFailure`. The page observes immutable snapshots through a single serial loop, including while idle so another same-owner tab's active command can become visible.
+`TerminalFacade.StartCommandAsync(owner, sessionId, request)` returns `Result<TerminalCommandAcceptance>`. Its command ID and detached session capture prove admission only. A fast command may already have completed in that capture; a later process-start failure is visible in `LastExecutionFailure`. The page awaits completion of its own admitted commands to publish a fresh result as soon as the host records it. It continues polling for streamed output and for changes from other tabs, including while idle.
 
 Leaving the route retires the visit without canceling the host-owned command or waiting for its duration. Returning reads actual running state and can request cancellation. A visit requests command-field focus only for a command it admitted, with the matching session and eligible draft generation; reentry or another visit's completion does not take focus.
 

@@ -27,20 +27,10 @@
                 }
             </MudSelect>
         </div>
-        @if (Session.ActiveCommand is { } active)
-        {
-            <button type="button" class="mo-vl-soft-action mo-vl-role--warning tm-composer-cancel" disabled="@(!CanCancel)" @onclick="Cancel">
-                <MoIcon Icon="@MoIcons.StopCircle" Size="16px" />
-                @(active.CancellationRequested ? L["States:CancellationRequested"] : L["Actions:Cancel"])
-            </button>
-        }
-        else
-        {
-            <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play"
-                       DropShadow="false" Disabled="@(!CanRun)" Class="tm-submit">@L["Actions:Run"]</MudButton>
-        }
+        <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play"
+                   DropShadow="false" Disabled="@(!CanRun)" Class="tm-submit">@L["Actions:Run"]</MudButton>
     </div>
-    <p class="tm-composer-help">@(Session.IsRunning ? L["Input:Locked"] : L["Input:Helper"])</p>
+    <p class="tm-composer-help">@L["Input:Helper"]</p>
 </form>
 
 @code {
@@ -50,11 +40,9 @@
     [Parameter, EditorRequired] public TerminalEnvironmentSnapshot Environment { get; set; } = null!;
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool CanRun { get; set; }
-    [Parameter] public bool CanCancel { get; set; }
     [Parameter] public string Draft { get; set; } = string.Empty;
     [Parameter] public EventCallback<string> DraftChanged { get; set; }
     [Parameter] public EventCallback<int> Run { get; set; }
-    [Parameter] public EventCallback Cancel { get; set; }
 
     private int[] _presets = [];
     private TerminalEnvironmentSnapshot? _lastEnvironment;

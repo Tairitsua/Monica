@@ -7,9 +7,16 @@ namespace Monica.DevOps.Terminal.State;
 
 internal static class TerminalPresentation
 {
-    internal static (string Label, MoVisualRole Role) Status(TerminalSessionSnapshot session, IStringLocalizer<TerminalResource> l)
+    internal static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(180);
+
+    internal static TerminalActiveCommandSnapshot? VisibleCommand(TerminalSessionSnapshot? session, DateTimeOffset? observedAt) =>
+        session?.ActiveCommand is { } command &&
+        (command.CancellationRequested || observedAt - command.StartedAt >= ProgressDelay) ? command : null;
+
+    internal static (string Label, MoVisualRole Role) Status(TerminalSessionSnapshot session,
+        TerminalActiveCommandSnapshot? command, IStringLocalizer<TerminalResource> l)
     {
-        if (session.ActiveCommand is { } command)
+        if (command is not null)
             return command.CancellationRequested
                 ? (l["States:CancellationRequested"], MoVisualRole.Warning)
                 : (l["States:Running"], MoVisualRole.Info);

@@ -4,34 +4,45 @@
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<TerminalResource> L
 
-@{
-    var status = TerminalPresentation.Status(Result, L);
-}
 <div class="tm-result-strip">
     <div class="tm-result-id">
-        <span class="tm-result-label">@(IsPrevious ? L["Labels:PreviousResult"] : L["Labels:LatestResult"])</span>
-        <code class="mo-vl-mono" title="@Result.Command">@Result.Command</code>
-    </div>
-    <div class="tm-result-meta">
-        <span class="mo-vl-status mo-vl-status--pill @status.Role.ToCssClass()">
-            <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Label
-        </span>
-        <span class="tm-result-kv">@L["Labels:ExitCode"] <code class="mo-vl-mono">@Result.ExitCode</code></span>
-        <span class="tm-result-kv">@L["Labels:Duration"] <code class="mo-vl-mono">@L["Labels:DurationValue", Result.Duration.TotalSeconds.ToString("F2")]</code></span>
-        @if (Result.WorkingDirectory != SessionDirectory)
+        @{
+            var label = IsPrevious && Result is not null ? L["Labels:PreviousResult"] : L["Labels:LatestResult"];
+        }
+        <span class="tm-result-label" title="@label">@label</span>
+        @if (Result is { } result)
         {
-            <span class="tm-result-kv mo-vl-mono" title="@Result.WorkingDirectory">@@ @TerminalPresentation.Leaf(Result.WorkingDirectory)</span>
+            <code class="mo-vl-mono" title="@result.Command">@result.Command</code>
+        }
+        else
+        {
+            <span class="tm-result-empty">@L["Facts:LatestNone"]</span>
         }
     </div>
-    <div class="tm-result-actions">
-        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@ReuseDisabled"
-                   OnClick="@(() => Reuse.InvokeAsync(Result.Command))">@L["Actions:Reuse"]</MudButton>
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Details">@L["Actions:Details"]</MudButton>
-    </div>
+    @if (Result is { } completed)
+    {
+        var status = TerminalPresentation.Status(completed, L);
+        <div class="tm-result-meta">
+            <span class="mo-vl-status mo-vl-status--pill @status.Role.ToCssClass()">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Label
+            </span>
+            <span class="tm-result-kv">@L["Labels:ExitCode"] <code class="mo-vl-mono">@completed.ExitCode</code></span>
+            <span class="tm-result-kv">@L["Labels:Duration"] <code class="mo-vl-mono">@L["Labels:DurationValue", completed.Duration.TotalSeconds.ToString("F2")]</code></span>
+            @if (completed.WorkingDirectory != SessionDirectory)
+            {
+                <span class="tm-result-directory mo-vl-mono" title="@completed.WorkingDirectory">@@ @TerminalPresentation.Leaf(completed.WorkingDirectory)</span>
+            }
+        </div>
+        <div class="tm-result-actions">
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@ReuseDisabled"
+                       OnClick="@(() => Reuse.InvokeAsync(completed.Command))">@L["Actions:Reuse"]</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Details">@L["Actions:Details"]</MudButton>
+        </div>
+    }
 </div>
 
 @code {
-    [Parameter, EditorRequired] public TerminalCommandResultSnapshot Result { get; set; } = null!;
+    [Parameter] public TerminalCommandResultSnapshot? Result { get; set; }
     [Parameter, EditorRequired] public string SessionDirectory { get; set; } = string.Empty;
     [Parameter] public bool IsPrevious { get; set; }
     [Parameter] public bool ReuseDisabled { get; set; }

@@ -1,4 +1,5 @@
 .tm-sig {
+    flex: none;
     overflow: hidden;
     background: linear-gradient(180deg,
         color-mix(in srgb, var(--tm-wash-role, var(--mo-vl-role)) 5%, var(--mud-palette-surface)),
@@ -10,24 +11,28 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px 14px;
-    flex-wrap: wrap;
-    padding: 10px 16px;
+    padding: 8px 16px;
     border-bottom: 1px solid var(--mud-palette-divider);
     background: color-mix(in srgb, var(--mud-palette-background-gray) 68%, var(--mud-palette-surface));
 }
 .tm-session-tabs {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
+    align-items: flex-start;
+    flex: 1;
     gap: 6px;
     min-width: 0;
+    block-size: 37px;
+    overflow: auto hidden;
+    scrollbar-width: thin;
 }
 .tm-sess-tab {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 8px;
-    min-height: 32px;
-    max-width: 100%;
+    min-height: 30px;
+    max-inline-size: min(100%, 300px);
+    white-space: nowrap;
     padding: 4px 11px;
     border-radius: 8px;
     background: transparent;
@@ -46,8 +51,10 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 38%, var(--mud-palette-lines-inputs)), 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent);
 }
 .tm-sess-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: 600;
-    white-space: nowrap;
 }
 .tm-sess-dir {
     color: var(--mud-palette-text-secondary);
@@ -58,6 +65,9 @@
     white-space: nowrap;
 }
 .tm-session-meta {
+    max-inline-size: min(30ch, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--mud-palette-text-secondary);
     font-size: 11.5px;
     white-space: nowrap;
@@ -78,12 +88,14 @@
 .tm-sig-finding {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
     min-width: 0;
-    padding-top: 4px;
 }
 .tm-scope-line {
-    max-width: 68ch;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--mud-palette-text-secondary);
     font-size: 12px;
 }
@@ -149,7 +161,9 @@
     .tm-sig-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 }
 @container terminal (max-width: 680px) {
-    .tm-session-bar { padding: 10px 12px; }
+    .tm-session-bar { align-items: stretch; flex-direction: column; gap: 2px; padding: 8px 12px; }
+    .tm-session-tabs { flex: none; }
+    .tm-session-meta { max-inline-size: 100%; }
     .tm-sig-hero { padding: 16px 14px 14px; }
     .tm-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .tm-fact { padding-inline: 12px; }

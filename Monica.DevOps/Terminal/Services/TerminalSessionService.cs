@@ -67,6 +67,18 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         var (session, run) = Admit(ownerKey, sessionId, request, null, CancellationToken.None);
         return new(run.Id, session.Snapshot());
     }
+    /// <summary>Observes a specific admitted command until its result is visible in the session snapshot.</summary>
+    /// <remarks>Cancellation releases the observer. Execution remains owned by the host.</remarks>
+    internal async Task<TerminalSessionSnapshot?> WaitForCommandCompletionAsync(string ownerKey, string sessionId,
+        string commandId, CancellationToken ct)
+    {
+        var sessions = GetOwner(ownerKey).Sessions;
+        if (!sessions.TryGetValue(sessionId, out var session)) return null;
+        if (session.FindRun(commandId) is { } run)
+            await run.Completion.WaitAsync(ct).ConfigureAwait(false);
+        return sessions.ContainsKey(sessionId) ? session.Snapshot() : null;
+    }
+
     /// <summary>Admits and awaits the same host-owned producer used by StartCommand.</summary>
     /// <remarks>The caller token explicitly cancels execution. Output observers are serialized, awaited and
     /// drained; observer faults propagate after cleanup. They must not await their own command's completion.</remarks>
@@ -377,13 +389,12 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
                 return _run;
             }
         }
-        public RunningCommand CaptureRun(string id)
+        public RunningCommand CaptureRun(string id) =>
+            FindRun(id) ?? throw new InvalidOperationException("The requested terminal command is no longer active.");
+
+        public RunningCommand? FindRun(string id)
         {
-            lock (_sync)
-            {
-                if (_run is null || _run.Id != id) throw new InvalidOperationException("The requested terminal command is no longer active.");
-                return _run;
-            }
+            lock (_sync) return _run?.Id == id ? _run : null;
         }
         public void MarkCancellation(RunningCommand run) { lock (_sync) { if (ReferenceEquals(_run, run)) Touch(); } }
         public RunningCommand? Close() { lock (_sync) { _closed = true; return _run; } }

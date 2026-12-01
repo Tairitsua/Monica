@@ -5,12 +5,12 @@
 @inject IStringLocalizer<TerminalResource> L
 
 @{
-    var status = TerminalPresentation.Status(Session, L);
+    var active = TerminalPresentation.VisibleCommand(Session, ObservedAt);
+    var status = TerminalPresentation.Status(Session, active, L);
     var latest = Session.LastResult;
     var failure = Session.LastExecutionFailure;
-    var active = Session.ActiveCommand;
     var directory = active?.WorkingDirectory ?? Session.WorkingDirectory;
-    var runningCount = Sessions.Count(snapshot => snapshot.IsRunning);
+    var runningCount = Sessions.Count(snapshot => TerminalPresentation.VisibleCommand(snapshot, ObservedAt) is not null);
     var latestRole = failure is not null ? MoVisualRole.Error :
         latest is not null ? TerminalPresentation.Status(latest, L).Role : MoVisualRole.Neutral;
 }
@@ -22,9 +22,10 @@
             {
                 var index = i;
                 var candidate = Sessions[index];
-                var candidateStatus = TerminalPresentation.Status(candidate, L);
+                var command = TerminalPresentation.VisibleCommand(candidate, ObservedAt);
+                var candidateStatus = TerminalPresentation.Status(candidate, command, L);
                 var selected = candidate.Id == Session.Id;
-                var badge = SessionBadge(candidate, candidateStatus.Label);
+                var badge = SessionBadge(candidate, command, candidateStatus.Label);
                 <button @key="candidate.Id" @ref="_tabs[index]" type="button" role="tab"
                         id="@($"tm-session-{candidate.Id}")" aria-controls="tm-session-workbench"
                         aria-selected="@(selected ? "true" : "false")" tabindex="@(selected ? 0 : -1)"
@@ -32,8 +33,8 @@
                         class="tm-sess-tab @candidateStatus.Role.ToCssClass() @(selected ? "is-active" : null)"
                         @onclick="@(() => Selected.InvokeAsync(candidate.Id))"
                         @onkeydown="@(args => OnTabKeyAsync(args, index))">
-                    <span class="tm-session-dot @(candidate.ActiveCommand is { CancellationRequested: false } ? "is-live" : null)" aria-hidden="true"></span>
-                    <span class="tm-sess-name">@candidate.Name</span>
+                    <span class="tm-session-dot @(command is { CancellationRequested: false } ? "is-live" : null)" aria-hidden="true"></span>
+                    <span class="tm-sess-name" title="@candidate.Name">@candidate.Name</span>
                     <span class="tm-sess-dir mo-vl-mono" title="@candidate.WorkingDirectory">@TerminalPresentation.Leaf(candidate.WorkingDirectory)</span>
                     @if (badge is not null)
                     {
@@ -42,7 +43,7 @@
                 </button>
             }
         </div>
-        <span class="tm-session-meta mo-vl-mono">@Session.Name · #@Session.Revision.ToString("N0")</span>
+        <span class="tm-session-meta mo-vl-mono" title="@Session.Name">@Session.Name · #@Session.Revision.ToString("N0")</span>
     </div>
 
     <div class="tm-sig-hero">
@@ -57,18 +58,19 @@
                             Unit="@L["Summary:LineCap", Environment.MaxOutputLines]" />
         </div>
         <div class="tm-sig-finding">
-            <TerminalFinding Session="Session" Environment="Environment" OtherRunning="@(runningCount - (Session.IsRunning ? 1 : 0))"
+            <TerminalFinding Session="Session" Environment="Environment" ActiveCommand="active" OtherRunning="@(runningCount - (active is null ? 0 : 1))"
                              OpenSheet="OpenSheet" ShowStderr="ShowStderr" />
-            <p class="tm-scope-line">@L["Summary:Scope", View.CommandTurnCount, Session.History.Length,
-                                       Environment.MaxHistoryEntries, Sessions.Count]@(runningCount > 0 ? L["Summary:ActiveScope", runningCount].Value : string.Empty)</p>
+            @{
+                var scope = L["Summary:Scope", View.CommandTurnCount, Session.History.Length,
+                    Environment.MaxHistoryEntries, Sessions.Count].Value +
+                    (runningCount > 0 ? L["Summary:ActiveScope", runningCount].Value : string.Empty);
+            }
+            <p class="tm-scope-line" title="@scope">@scope</p>
         </div>
     </div>
 
-    @if (View.Turns.Count > 0 || Session.RemovedOutputLines > 0)
-    {
-        <TerminalTranscriptRibbon @key="Session.Id" Session="Session" View="View" MaxOutputLines="Environment.MaxOutputLines"
-                                  SelectedTurn="SelectedTurn" JumpTurn="JumpTurn" />
-    }
+    <TerminalTranscriptRibbon @key="Session.Id" Session="Session" ActiveCommand="active" View="View" MaxOutputLines="Environment.MaxOutputLines"
+                              SelectedTurn="SelectedTurn" JumpTurn="JumpTurn" />
 
     <dl class="tm-facts" aria-label="@L["Facts:Label"]">
         @Fact(active is null ? L["Labels:WorkingDirectory"] : L["Facts:RunningDirectory"], directory, null,
@@ -94,6 +96,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<TerminalSessionSnapshot> Sessions { get; set; } = [];
     [Parameter, EditorRequired] public TerminalEnvironmentSnapshot Environment { get; set; } = null!;
     [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
+    [Parameter] public DateTimeOffset? ObservedAt { get; set; }
     [Parameter] public bool NavigationDisabled { get; set; }
     [Parameter] public TerminalOutputLine? SelectedTurn { get; set; }
     [Parameter] public EventCallback<string> Selected { get; set; }
@@ -120,13 +123,13 @@
             _ => index
         };
         if (next == index || NavigationDisabled) return;
-        await _tabs[next].FocusAsync(preventScroll: true);
+        await _tabs[next].FocusAsync();
         await Selected.InvokeAsync(Sessions[next].Id);
     }
 
-    private string? SessionBadge(TerminalSessionSnapshot session, string label) => session switch
+    private string? SessionBadge(TerminalSessionSnapshot session, TerminalActiveCommandSnapshot? command, string label) => session switch
     {
-        { ActiveCommand: not null } or { LastExecutionFailure: not null } => label,
+        _ when command is not null || session.LastExecutionFailure is not null => label,
         { LastResult: { TimedOut: true } or { Canceled: true } } => label,
         { LastResult.ExitCode: not 0 } => L["Labels:ExitValue", session.LastResult.ExitCode],
         _ => null

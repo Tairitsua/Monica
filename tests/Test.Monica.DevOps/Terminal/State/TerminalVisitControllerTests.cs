@@ -121,6 +121,37 @@ public sealed class TerminalVisitControllerTests
     }
 
     [Fact]
+    public async Task StartCommandAsync_WhenHostFinishesBeforeIdlePoll_ShouldPublishResultAndRestoreFocus()
+    {
+        await using var fixture = new TerminalRuntimeFixture();
+        var session = fixture.CreateSession(OWNER);
+        var clock = new ControlledClock();
+        var published = Signal();
+        Func<Task>? observe = null;
+        await using var controller = CreateController(fixture, new(), () => observe?.Invoke() ?? Task.CompletedTask, clock);
+        await controller.InitializeAsync();
+        controller.TakeFocusIntent();
+        observe = () =>
+        {
+            if (controller.ActiveSession?.LastResult?.Command == "fast command") published.TrySetResult();
+            return Task.CompletedTask;
+        };
+
+        controller.SetDraft("fast command");
+        await controller.StartCommandAsync();
+        var process = Assert.Single(fixture.Factory.Processes);
+        await WaitAsync(process.Started);
+        Assert.True(controller.IsRunning);
+        process.Emit("immediate output");
+        process.Complete();
+
+        await WaitAsync(published.Task);
+        Assert.Equal(0, controller.ActiveSession!.LastResult!.ExitCode);
+        Assert.Contains(controller.ActiveSession.Output, line => line.Text == "immediate output");
+        Assert.Equal(session.Id, controller.TakeFocusIntent()?.SessionId);
+    }
+
+    [Fact]
     public async Task CreateAndSelectSession_WhenAnotherCommandIsRunning_ShouldKeepIndependentCommandsAndTargets()
     {
         await using var fixture = new TerminalRuntimeFixture();

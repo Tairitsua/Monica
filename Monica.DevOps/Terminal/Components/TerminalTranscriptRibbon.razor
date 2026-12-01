@@ -49,7 +49,7 @@
                 </button>
             }
         </div>
-        @if (Session.ActiveCommand is { } active)
+        @if (ActiveCommand is { } active)
         {
             <span class="tm-ribbon-live @(active.CancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info")">
                 <span class="mo-vl-status-dot" aria-hidden="true"></span>
@@ -58,7 +58,7 @@
         }
     </div>
     <div class="tm-ribbon-foot">
-        <div class="tm-ribbon-caption" aria-live="polite">@Readout</div>
+        <div class="tm-ribbon-caption" title="@Readout" aria-live="polite">@Readout</div>
         <div class="mo-vl-legend tm-ribbon-legend">
             @foreach (var stream in TerminalTranscriptView.Streams)
             {
@@ -78,6 +78,7 @@
 
     [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
     [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
+    [Parameter] public TerminalActiveCommandSnapshot? ActiveCommand { get; set; }
     [Parameter] public int MaxOutputLines { get; set; }
     [Parameter] public TerminalOutputLine? SelectedTurn { get; set; }
     [Parameter] public EventCallback<TerminalOutputLine?> JumpTurn { get; set; }
