@@ -32,6 +32,8 @@ When adjacent branches reuse the same keyed child and the parent needs its refer
 
 When a page resets a debounced native input, reset the input owner as well as the filtered model. In MudBlazor 9, `MudTextField.ClearAsync()` through a component reference clears its internal text/value path; changing only a parent query can restore rows while leaving stale text visible. Native browser checks must assert both the actual input value and the restored results, re-enter the identical query, and cover clearing a pending debounce, rather than treating row counts alone as a successful reset.
 
+For immediate URL-backed search in interactive server components, keep the native field in charge of the typing draft. Initialize it from the URL and explicitly restore it on Clear and browser history navigation. Treat the acknowledgements for the component’s own URL writes separately so those acknowledgements cannot restore an older query over fresh input. Verify uninterrupted burst typing, the committed URL, and the visible field after Back and Forward.
+
 ### 1.4 Native Dialog Headings
 
 Use `Monica.UI.Shared.Components.Dialogs.MoDialogHeading` inside a native `MudDialog`'s `TitleContent` when the modal needs a localized accessible name. Supply the caller's localized `Text`; optional `Class` adds presentation classes. The normal Monica shell supplies the native dialog provider. Keep dialog focus, Escape, backdrop and result handling with MudBlazor.

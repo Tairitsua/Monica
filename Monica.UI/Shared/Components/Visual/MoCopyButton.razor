@@ -6,11 +6,18 @@
 @inject IStringLocalizer<SharedResource> L
 @inject ISnackbar Snackbar
 
-<button type="button" class="mo-copy-button @(ChildContent is null ? "is-icon" : "is-labelled")"
+<button type="button" class="mo-copy-button @(ChildContent is null ? "is-icon" : "is-labelled") @Class"
         aria-label="@Label" title="@Label" disabled="@string.IsNullOrEmpty(Value)"
         aria-busy="@(_session.State.IsCopying ? "true" : null)" @onclick="CopyAsync">
+    @if (IconBeforeContent)
+    {
+        <MoIcon Icon="@Icon" Size="14px" />
+    }
     @ChildContent
-    <MoIcon Icon="@MoIcons.Copy" Size="14px" />
+    @if (!IconBeforeContent)
+    {
+        <MoIcon Icon="@Icon" Size="14px" />
+    }
 </button>
 
 @code {
@@ -20,8 +27,17 @@
     /// <summary>Localized accessible name identifying what is copied.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
-    /// <summary>Optional visible content preceding the copy icon. Defaults to an icon button.</summary>
+    /// <summary>Optional visible caption. Omit it for an icon-only button.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Icon identifying the copied content. Defaults to the standard copy glyph.</summary>
+    [Parameter] public string Icon { get; set; } = MoIcons.Copy;
+
+    /// <summary>Places the icon before the caption. The default places it after the caption.</summary>
+    [Parameter] public bool IconBeforeContent { get; set; }
+
+    /// <summary>Optional class for the button's placement in its owning surface.</summary>
+    [Parameter] public string? Class { get; set; }
 
     private TextCopySession _session = null!;
 

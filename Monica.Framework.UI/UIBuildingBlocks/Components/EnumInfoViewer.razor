@@ -1,830 +1,331 @@
-@using Monica.UI.Shared.Components.States
 @using System.Globalization
-@using Monica.BuildingBlocks.Facades
-@using Monica.Core.Results
 @using Monica.BuildingBlocks.Models
-@inject BuildingBlocksFacade BuildingBlocksFacade
-@inject ISnackbar Snackbar
-@inject IJSRuntime JSRuntime
-@inject IStringLocalizer<BuildingBlocksResource> L
-@implements IAsyncDisposable
+@using Monica.Framework.UI.UIBuildingBlocks.State
+@using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
 
-<section class="enum-info-viewer" @ref="_viewerContainer">
-    <header class="enum-info-viewer__heading">
-        <div>
-            <span class="enum-info-viewer__eyebrow">@L["EnumInfoViewer:Desk:Eyebrow"]</span>
-            <h1>@L["EnumInfoViewer:Header:Title"]</h1>
-            <p>@L["EnumInfoViewer:Header:Description"]</p>
-        </div>
-        <div class="enum-info-viewer__refresh">
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadAllEnumsAsync"
-                       StartIcon="@MoIcons.Refresh" Disabled="@_loading">@L["Shared:Actions:Refresh"]</MudButton>
-        </div>
-    </header>
-    <div class="enum-info-viewer__toolbar">
-        <div class="enum-info-viewer__search-input">
-            <MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@_searchText" ValueChanged="OnSearchTextChanged" Immediate="true" Clearable="true"
-                          Variant="Variant.Outlined" Label="@L["EnumInfoViewer:Desk:SearchLabel"]"
-                          Placeholder="@L["EnumInfoViewer:Search:Placeholder"]" Adornment="Adornment.Start"
-                          AdornmentIcon="@MoIcons.Search" Disabled="@(_loading || _enumGroups.Count == 0)" />
-        </div>
-        <div class="enum-info-viewer__toolbar-actions">
-            <span class="enum-info-viewer__search-summary" role="status">@GetSearchSummary()</span>
-            <MudIconButton Icon="@MoIcons.ArrowUp" aria-label="@L["Shared:Actions:PreviousMatch"]"
-                           OnClick="GoToPreviousMatchAsync" Disabled="@(_loading || !HasSearchMatches)" />
-            <MudIconButton Icon="@MoIcons.ArrowDown" aria-label="@L["Shared:Actions:NextMatch"]"
-                           OnClick="GoToNextMatchAsync" Disabled="@(_loading || !HasSearchMatches)" />
-        </div>
-        <p>@L["EnumInfoViewer:Search:Hint"]</p>
-    </div>
-    @if (_loading)
-    {
-        <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
-    }
-    @if (_loadError is not null)
-    {
-        <div class="enum-info-viewer__error" role="alert">@_loadError</div>
-    }
-    <nav class="enum-info-viewer__stages" aria-label="@L["EnumInfoViewer:Desk:StagesLabel"]">
-        <button type="button" disabled="@_interopFailed" @onclick="@(() => RevealPane(SearchSection.Assembly))">01 · @L["EnumInfoViewer:Panels:Assemblies"]</button>
-        <button type="button" disabled="@(_interopFailed || SelectedAssembly is null)" @onclick="@(() => RevealPane(SearchSection.Enum))">02 · @L["EnumInfoViewer:Panels:Enums"]</button>
-        <button type="button" disabled="@(_interopFailed || SelectedEnum is null)" @onclick="@(() => RevealPane(SearchSection.Value))">03 · @L["EnumInfoViewer:Panels:Values"]</button>
-    </nav>
-
-    <div class="enum-info-viewer__grid">
-        <section class="enum-info-viewer__panel enum-info-viewer__panel--assemblies">
-            <header class="enum-info-viewer__panel-header">
-                <span class="enum-info-viewer__stage-number">01</span>
-                <div><h3>@L["EnumInfoViewer:Panels:Assemblies"]</h3><p>@GetAssemblyPanelSummary()</p></div>
-            </header>
-            <div class="enum-info-viewer__panel-content" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]" @ref="_assemblyContainer">
-                @for (var assemblyIndex = 0; assemblyIndex < _enumGroups.Count; assemblyIndex++)
+<div class="mo-workbench-container er-frame" @ref="_root">
+    <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width er-page">
+        <MoPageMasthead Title="@L["Pages:EnumReference:Title"]" Crumb="@L["EnumInfoViewer:Desk:Eyebrow"]" Icon="@MoIcons.Braces">
+            <Meta>
+                <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" role="status">
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@StatusText
+                </span>
+                @if (_desk?.Snapshot.Service is { } service)
                 {
-                    var currentAssemblyIndex = assemblyIndex;
-                    var group = _enumGroups[currentAssemblyIndex];
-                    var itemClass = GetAssemblyItemClass(currentAssemblyIndex);
-                    <button type="button" class="@itemClass" data-search-key="@GetAssemblySearchKey(currentAssemblyIndex)"
-                            aria-pressed="@(_selectedAssemblyIndex == currentAssemblyIndex ? "true" : "false")"
-                            aria-current="@(itemClass.Contains("enum-info-viewer__item--current", StringComparison.Ordinal) ? "true" : null)"
-                            disabled="@_loading" @onclick="@(() => SelectAssembly(currentAssemblyIndex))">
-                        <span class="enum-info-viewer__item-top">
-                            <span class="enum-info-viewer__item-title"><MudHighlighter Text="@GetShortAssemblyName(group.From)" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></span>
-                            <span class="enum-info-viewer__item-badge">@L.GetCountText(BuildingBlocksCountText.Enum, group.Enums.Count)</span>
-                        </span>
-                        @if (!string.IsNullOrWhiteSpace(group.From))
-                        {
-                            <span class="enum-info-viewer__assembly-full-name"><MudHighlighter Text="@group.From" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></span>
-                        }
-                    </button>
-                }
-                @if (!_loading && _loadError is null && _enumGroups.Count == 0)
-                {
-                    <MoContentState Compact="true"><p>@L["EnumInfoViewer:States:Empty"]</p></MoContentState>
-                }
-            </div>
-        </section>
-        <section class="enum-info-viewer__panel enum-info-viewer__panel--enums">
-            <header class="enum-info-viewer__panel-header">
-                <span class="enum-info-viewer__stage-number">02</span>
-                <div><h3>@L["EnumInfoViewer:Panels:Enums"]</h3><p>@GetEnumPanelSummary()</p></div>
-            </header>
-            <div class="enum-info-viewer__panel-content" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Enums"]" @ref="_enumContainer">
-                @if (SelectedAssembly is { } assembly && _selectedAssemblyIndex is int selectedAssemblyIndex)
-                {
-                    @for (var enumIndex = 0; enumIndex < assembly.Enums.Count; enumIndex++)
+                    <MoCopyButton Value="@service.AppId" Label="@L["EnumInfoViewer:Copy:Host"]"
+                                  Icon="@MoIcons.Server" IconBeforeContent="true" Class="er-host-copy">
+                        <code class="mo-vl-mono">@(service.AppVersion is { Length: > 0 } version ? $"{service.AppId} · v{version}" : service.AppId)</code>
+                    </MoCopyButton>
+                    @if (service.DomainName is { Length: > 0 } domain)
                     {
-                        var currentEnumIndex = enumIndex;
-                        var enumInfo = assembly.Enums[currentEnumIndex];
-                        var itemClass = GetEnumItemClass(selectedAssemblyIndex, currentEnumIndex);
-                        <button type="button" class="@itemClass" data-search-key="@GetEnumSearchKey(selectedAssemblyIndex, currentEnumIndex)"
-                                aria-pressed="@(_selectedEnumIndex == currentEnumIndex ? "true" : "false")"
-                                aria-current="@(itemClass.Contains("enum-info-viewer__item--current", StringComparison.Ordinal) ? "true" : null)"
-                                disabled="@_loading" @onclick="@(() => SelectEnum(selectedAssemblyIndex, currentEnumIndex))">
-                            <span class="enum-info-viewer__item-top">
-                                <span class="enum-info-viewer__item-title"><MudHighlighter Text="@enumInfo.Name" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></span>
-                                <span class="enum-info-viewer__item-badge">@L.GetCountText(BuildingBlocksCountText.EnumValue, enumInfo.Values.Count)</span>
-                            </span>
-                        </button>
+                        <span class="mo-vl-capsule mo-vl-capsule--outline">@service.ProjectName · @domain</span>
                     }
+                    <span class="mo-vl-capsule mo-vl-role--third">@L["EnumInfoViewer:Desk:Live"]</span>
+                }
+            </Meta>
+            <Actions>
+                <div class="er-stamp">
+                    <span>@L["EnumInfoViewer:Desk:Captured"]</span>
+                    @if (_desk is { Snapshot.CapturedAt: var captured })
+                    {
+                        <time class="mo-vl-mono" datetime="@captured.ToString("O", CultureInfo.InvariantCulture)" title="@Time.Format(captured)"><b>@Time.FormatTime(captured)</b></time>
+                    }
+                    else
+                    {
+                        <b>@L["EnumInfoViewer:Desk:NotCaptured"]</b>
+                    }
+                </div>
+                <a class="er-button er-button--outline" href="@UIBuildingBlocksCatalogPage.PAGE_URL">
+                    <MoIcon Icon="@MoIcons.Workflow" Size="16px" />@L["EnumInfoViewer:Actions:OpenCatalog"]
+                </a>
+                <button type="button" class="er-button er-button--primary" disabled="@_busy" @onclick="RefreshAsync">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@L["Shared:Actions:Refresh"]
+                </button>
+            </Actions>
+        </MoPageMasthead>
+
+        @if (_failed && _desk is { } stale)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["EnumInfoViewer:States:StaleTitle"]">
+                @L["EnumInfoViewer:States:StaleBody", Time.Format(stale.Snapshot.CapturedAt)]
+                <code class="mo-vl-mono er-diagnostic">@L["EnumInfoViewer:States:ReadDiagnostic"]</code>
+            </MoSemanticCallout>
+        }
+
+        @if (_desk is not { } desk)
+        {
+            <section class="mo-vl-surface er-state-panel">
+                @if (_busy)
+                {
+                    <MoContentState Loading="true" AlignStart="true">
+                        <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Loader" Size="18px" /></span>
+                        <h2>@L["EnumInfoViewer:States:LoadingTitle"]</h2>
+                        <p>@L["EnumInfoViewer:States:LoadingBody"]</p>
+                    </MoContentState>
                 }
                 else
                 {
-                    <MoContentState Compact="true"><p>@L["EnumInfoViewer:States:SelectAssembly"]</p></MoContentState>
+                    <MoContentState AlignStart="true" role="alert">
+                        <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
+                        <h2>@L["EnumInfoViewer:States:FailedTitle"]</h2>
+                        <p>@L["EnumInfoViewer:States:FailedBody"]</p>
+                        <p class="er-state-error"><code class="mo-vl-mono">@L["EnumInfoViewer:States:ReadDiagnostic"]</code></p>
+                        <button type="button" class="er-button er-button--primary" @onclick="RefreshAsync">
+                            <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@L["EnumInfoViewer:Actions:Retry"]
+                        </button>
+                    </MoContentState>
                 }
-            </div>
-        </section>
-        <section class="enum-info-viewer__panel enum-info-viewer__panel--values">
-            <header class="enum-info-viewer__panel-header">
-                <span class="enum-info-viewer__stage-number">03</span>
-                <div><h3>@L["EnumInfoViewer:Panels:Values"]</h3><p>@GetValuePanelSummary()</p></div>
-            </header>
-            <div class="enum-info-viewer__panel-content" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Values"]" @ref="_valueContainer">
-                @if (SelectedEnum is { } selectedEnum && _selectedAssemblyIndex is int valueAssemblyIndex && _selectedEnumIndex is int valueEnumIndex)
-                {
-                    <div class="enum-info-viewer__selected-enum">
-                        <strong><MudHighlighter Text="@selectedEnum.Name" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></strong>
-                        <span>@L.GetCountText(BuildingBlocksCountText.EnumValue, selectedEnum.Values.Count)</span>
-                        <p>@L["EnumInfoViewer:Desk:PositionHint"]</p>
+            </section>
+        }
+        else
+        {
+            <section class="mo-vl-surface er-signature" aria-label="@L["EnumInfoViewer:Desk:DisplayLabel"]">
+                <div class="er-decision">
+                    <div>
+                        <p class="er-display-label">@L["EnumInfoViewer:Desk:DisplayLabel"]</p>
+                        <div class="mo-vl-display mo-vl-display--compact">
+                            <span class="mo-vl-display__value">@desk.EnumCount</span>
+                            <small class="mo-vl-display__unit">@L["EnumInfoViewer:Desk:DisplayUnit", L.GetCountText(BuildingBlocksCountText.Assembly, desk.Assemblies.Count)]</small>
+                        </div>
                     </div>
-                    @for (var valueIndex = 0; valueIndex < selectedEnum.Values.Count; valueIndex++)
-                    {
-                        var currentValueIndex = valueIndex;
-                        var value = selectedEnum.Values[currentValueIndex];
-                        var itemClass = GetValueItemClass(valueAssemblyIndex, valueEnumIndex, currentValueIndex);
-                        <button type="button" class="@itemClass" data-search-key="@GetValueSearchKey(valueAssemblyIndex, valueEnumIndex, currentValueIndex)"
-                                aria-current="@(itemClass.Contains("enum-info-viewer__item--current", StringComparison.Ordinal) ? "true" : null)"
-                                disabled="@_loading" @onclick="@(() => SelectValueMatch(valueAssemblyIndex, valueEnumIndex, currentValueIndex))">
-                            <span class="enum-info-viewer__item-top">
-                                <span class="enum-info-viewer__item-title"><MudHighlighter Text="@value.Name" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></span>
-                                <span class="enum-info-viewer__value-index"><span>@L["EnumInfoViewer:Desk:Position"]</span><MudHighlighter Text="@value.Index.ToString(CultureInfo.InvariantCulture)" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></span>
-                            </span>
-                            @if (!string.IsNullOrWhiteSpace(value.Description))
+                    <p class="mo-vl-lede er-finding">
+                        @if (desk.LargestAssembly is { } greatest)
+                        {
+                            <MoRichFinding Template="@L["EnumInfoViewer:Desk:Finding"]" Values="@Finding(desk, greatest)" />
+                        }
+                        else
+                        {
+                            @L["EnumInfoViewer:Desk:EmptyFinding"]
+                        }
+                    </p>
+                </div>
+
+                <div class="er-search-band">
+                    <div class="er-search-row">
+                        <div class="er-search-box">
+                            <MoIcon Icon="@MoIcons.Search" Size="15px" />
+                            <input type="search" data-enum-search value="@_initialSearchText"
+                                   placeholder="@L["EnumInfoViewer:Search:Placeholder"]" aria-label="@L["EnumInfoViewer:Search:Label"]"
+                                   disabled="@(desk.EnumCount == 0)" @oninput="SearchChanged" />
+                            @if (desk.Query.Text.Length > 0)
                             {
-                                <span class="enum-info-viewer__item-description"><MudHighlighter Text="@value.Description" HighlightedTexts="@_searchTerms" Class="enum-info-viewer__highlight" /></span>
+                                <button type="button" class="mo-vl-search-clear" aria-label="@L["EnumInfoViewer:Actions:Clear"]" @onclick="ClearSearch">
+                                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
+                                </button>
                             }
+                        </div>
+                        <div class="er-search-navigation">
+                            <span class="er-match-status mo-vl-mono" role="status" aria-live="polite">@SearchStatus(desk)</span>
+                            <button type="button" class="er-icon-button" data-enum-previous disabled="@(desk.MatchCount == 0)"
+                                    aria-label="@L["Shared:Actions:PreviousMatch"]" title="@L["Shared:Actions:PreviousMatch"]" @onclick="@(() => StepMatch(previous: true))">
+                                <MoIcon Icon="@MoIcons.ArrowUp" Size="15px" />
+                            </button>
+                            <button type="button" class="er-icon-button" data-enum-next disabled="@(desk.MatchCount == 0)"
+                                    aria-label="@L["Shared:Actions:NextMatch"]" title="@L["Shared:Actions:NextMatch"]" @onclick="@(() => StepMatch(previous: false))">
+                                <MoIcon Icon="@MoIcons.ArrowDown" Size="15px" />
+                            </button>
+                        </div>
+                    </div>
+                    <p class="er-search-hint">@L["EnumInfoViewer:Search:Hint"]</p>
+                </div>
+
+                <dl class="er-facts" aria-label="@L["EnumInfoViewer:Desk:DisplayLabel"]">
+                    @Fact(L["EnumInfoViewer:Facts:Assemblies"], desk.Assemblies.Count.ToString(CultureInfo.CurrentCulture), MoVisualRole.Primary)
+                    @Fact(L["EnumInfoViewer:Facts:Enums"], desk.EnumCount.ToString(CultureInfo.CurrentCulture), MoVisualRole.Info)
+                    @Fact(L["EnumInfoViewer:Facts:Members"], desk.MemberCount.ToString(CultureInfo.CurrentCulture), MoVisualRole.Third)
+                    @Fact(L["EnumInfoViewer:Facts:Position"], L["EnumInfoViewer:Facts:PositionOrder"], MoVisualRole.Neutral, L["EnumInfoViewer:Facts:PositionDetail"])
+                </dl>
+            </section>
+
+            @if (desk.EnumCount == 0)
+            {
+                <section class="mo-vl-surface er-state-panel">
+                    <MoContentState AlignStart="true">
+                        <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Braces" Size="18px" /></span>
+                        <h2>@L["EnumInfoViewer:States:EmptyTitle"]</h2>
+                        <p>@L["EnumInfoViewer:States:EmptyBody"]</p>
+                        <button type="button" class="er-button er-button--outline" disabled="@_busy" @onclick="RefreshAsync">
+                            <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@L["EnumInfoViewer:Actions:Retry"]
                         </button>
-                    }
-                }
-                else
-                {
-                    <MoContentState Compact="true"><p>@L["EnumInfoViewer:States:SelectEnum"]</p></MoContentState>
-                }
-            </div>
-        </section>
-    </div>
-</section>
-
-@code {
-    private readonly HashSet<int> _matchedAssemblyIndices = [];
-    private readonly HashSet<(int AssemblyIndex, int EnumIndex)> _matchedEnumIndices = [];
-    private readonly HashSet<(int AssemblyIndex, int EnumIndex, int ValueIndex)> _matchedValueIndices = [];
-    private readonly List<SearchMatch> _searchMatches = [];
-    private readonly List<SearchScrollRequest> _pendingScrollRequests = [];
-    private readonly SemaphoreSlim _jsGate = new(1, 1);
-    private readonly CancellationTokenSource _lifetime = new();
-
-    private IJSObjectReference? _jsModule;
-    private IJSObjectReference? _scrollController;
-    private Task? _disposeTask;
-    private ElementReference _viewerContainer;
-    private CancellationToken _lifetimeToken;
-    private bool _disposed;
-    private bool _interopFailed;
-    private bool _loaded;
-    private bool _cancelPendingScroll;
-    private string? _loadError;
-    private SearchSection? _pendingFocusSection;
-    private long _scrollRevision;
-    private ElementReference _assemblyContainer;
-    private ElementReference _enumContainer;
-    private ElementReference _valueContainer;
-
-    private List<DtoAssemblyEnumInfo> _enumGroups = [];
-    private List<string> _searchTerms = [];
-    private string _searchText = string.Empty;
-    private bool _loading;
-    private int _currentMatchIndex = -1;
-    private int? _selectedAssemblyIndex;
-    private int? _selectedEnumIndex;
-
-    private DtoAssemblyEnumInfo? SelectedAssembly =>
-        _selectedAssemblyIndex is int assemblyIndex
-        && assemblyIndex >= 0
-        && assemblyIndex < _enumGroups.Count
-            ? _enumGroups[assemblyIndex]
-            : null;
-
-    private DtoEnumInfo? SelectedEnum =>
-        SelectedAssembly is not null
-        && _selectedEnumIndex is int enumIndex
-        && enumIndex >= 0
-        && enumIndex < SelectedAssembly.Enums.Count
-            ? SelectedAssembly.Enums[enumIndex]
-            : null;
-
-    private bool HasSearchQuery => _searchTerms.Count > 0;
-
-    private bool HasSearchMatches => _searchMatches.Count > 0;
-
-    protected override Task OnInitializedAsync()
-    {
-        _lifetimeToken = _lifetime.Token;
-        return LoadAllEnumsAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_disposed || _interopFailed) return;
-        var acquired = false;
-        try
-        {
-            await _jsGate.WaitAsync(_lifetimeToken);
-            acquired = true;
-            if (_disposed) return;
-            if (_jsModule is null)
-            {
-                var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import",
-                    "./_content/Monica.Framework.UI/UIBuildingBlocks/enumInfoViewer.js");
-                if (_disposed)
-                {
-                    await module.DisposeAsync();
-                    return;
-                }
-                _jsModule = module;
-            }
-            if (_scrollController is null)
-            {
-                var controller = await _jsModule.InvokeAsync<IJSObjectReference>("createScrollController", _viewerContainer);
-                if (_disposed)
-                {
-                    await StopControllerAsync(controller);
-                    return;
-                }
-                _scrollController = controller;
-            }
-
-            var requests = _pendingScrollRequests.ToArray();
-            _pendingScrollRequests.Clear();
-            var cancelPendingScroll = _cancelPendingScroll;
-            _cancelPendingScroll = false;
-            var focusSection = _pendingFocusSection;
-            _pendingFocusSection = null;
-            var revision = _scrollRevision;
-            if (cancelPendingScroll || requests.Length > 0)
-            {
-                await _scrollController.InvokeVoidAsync("cancelPending");
-            }
-            if (requests.Length > 0)
-            {
-                foreach (var request in requests)
-                {
-                    if (_disposed || revision != _scrollRevision) return;
-                    await _scrollController.InvokeVoidAsync("scrollToMatch", GetContainer(request.Section), request.SearchKey);
-                }
-            }
-            if (!_disposed && revision == _scrollRevision && focusSection is { } section)
-            {
-                await _scrollController.InvokeVoidAsync("revealPane", GetContainer(section));
-            }
-        }
-        catch (OperationCanceledException) when (_lifetimeToken.IsCancellationRequested) { }
-        catch (JSDisconnectedException) { }
-        catch (JSException ex)
-        {
-            if (!_disposed)
-            {
-                _interopFailed = true;
-                Snackbar.Add(L["EnumInfoViewer:Desk:NavigationFailed", ex.Message], Severity.Error);
-                StateHasChanged();
-            }
-        }
-        finally
-        {
-            if (acquired) _jsGate.Release();
-        }
-    }
-
-    private ElementReference GetContainer(SearchSection section) => section switch
-    {
-        SearchSection.Assembly => _assemblyContainer,
-        SearchSection.Enum => _enumContainer,
-        SearchSection.Value => _valueContainer,
-        _ => default
-    };
-
-    private void RevealPane(SearchSection section)
-    {
-        if (_disposed) return;
-        _pendingFocusSection = section;
-    }
-
-    private async Task LoadAllEnumsAsync()
-    {
-        if (_disposed || _loading) return;
-        _loading = true;
-        _loadError = null;
-        StateHasChanged();
-
-        try
-        {
-            var selectedAssemblyFrom = SelectedAssembly?.From;
-            var selectedEnumName = SelectedEnum?.Name;
-
-            var result = await BuildingBlocksFacade.GetEnumInfoAsync();
-            if (_disposed) return;
-            var error = result.WithoutData();
-            var data = result.Data;
-            if (result.IsFailure())
-            {
-                _loadError = L["Shared:Messages:LoadFailed", error];
-                Snackbar.Add(_loadError, Severity.Error);
-                return;
-            }
-
-            _enumGroups = data ?? [];
-            _loaded = true;
-
-            if (HasSearchQuery)
-            {
-                RebuildSearchMatches(selectFirstMatch: true);
+                    </MoContentState>
+                </section>
             }
             else
             {
-                RestoreSelection(selectedAssemblyFrom, selectedEnumName);
+                var selectedAssembly = desk.Assembly!;
+                var selectedEnum = desk.Enum;
+                <nav class="er-stage-bar" aria-label="@L["EnumInfoViewer:Panels:StagesLabel"]">
+                    <button type="button" aria-pressed="@Pressed(desk.Pane == EnumReferencePane.Assemblies)" @onclick="@(() => ShowPane(EnumReferencePane.Assemblies))">
+                        @L["EnumInfoViewer:Panels:StageAssemblies", desk.Assemblies.Count]
+                    </button>
+                    <button type="button" aria-pressed="@Pressed(desk.Pane == EnumReferencePane.Enums)" @onclick="@(() => ShowPane(EnumReferencePane.Enums))">
+                        @L["EnumInfoViewer:Panels:StageEnums", selectedAssembly.Enums.Count]
+                    </button>
+                    <button type="button" aria-pressed="@Pressed(desk.Pane == EnumReferencePane.Values)" @onclick="@(() => ShowPane(EnumReferencePane.Values))">
+                        @L["EnumInfoViewer:Panels:StageValues", selectedEnum?.Members.Count ?? 0]
+                    </button>
+                </nav>
+
+                <div class="er-browser" data-stage="@desk.Pane">
+                    <section class="mo-vl-surface er-pane" data-enum-pane="Assemblies" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]">
+                        <header class="er-pane-head">
+                            @PaneTitle("01", L["EnumInfoViewer:Panels:Assemblies"], L.GetCountText(BuildingBlocksCountText.Assembly, desk.Assemblies.Count))
+                        </header>
+                        <div class="er-pane-list" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]">
+                            @for (var i = 0; i < desk.Assemblies.Count; i++)
+                            {
+                                var index = i;
+                                var assembly = desk.Assemblies[i];
+                                <button @key="assembly.Identity" type="button" class="@($"er-record{desk.AssemblyClass(i)}")" title="@assembly.Identity"
+                                        aria-pressed="@Pressed(desk.AssemblySelected(i))" aria-current="@(desk.CurrentAssembly(i) ? "true" : null)"
+                                        @onclick="@(() => SelectAssembly(index))">
+                                    <span class="er-record-top">
+                                        <strong><MudHighlighter Text="@assembly.Name" HighlightedTexts="@desk.Terms" Class="er-mark" /></strong>
+                                        <span class="er-count">@assembly.Enums.Count</span>
+                                    </span>
+                                    <span class="er-record-meta">
+                                        <span class="mo-vl-mono">@(assembly.Version is { } version ? $"v{version}" : string.Empty)</span>
+                                        @HitBadge(desk.AssemblyHits(i))
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    </section>
+
+                    <section class="mo-vl-surface er-pane" data-enum-pane="Enums" aria-label="@L["EnumInfoViewer:Panels:Enums"]">
+                        <header class="er-pane-head">
+                            @PaneTitle("02", L["EnumInfoViewer:Panels:Enums"], L.GetCountText(BuildingBlocksCountText.Enum, selectedAssembly.Enums.Count))
+                            <MoCopyButton Class="er-copy-quiet" Value="@selectedAssembly.Identity" Label="@L["EnumInfoViewer:Copy:Assembly"]" />
+                        </header>
+                        <div class="er-pane-list" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Enums"]">
+                            @for (var i = 0; i < selectedAssembly.Enums.Count; i++)
+                            {
+                                var index = i;
+                                var type = selectedAssembly.Enums[i];
+                                var hits = desk.EnumHits(i);
+                                <button @key="type.FullName" type="button" class="@($"er-record{desk.EnumClass(i)}")" title="@type.FullName"
+                                        aria-pressed="@Pressed(desk.EnumSelected(i))" aria-current="@(desk.CurrentEnum(i) ? "true" : null)"
+                                        @onclick="@(() => SelectEnum(index))">
+                                    <span class="er-record-top">
+                                        <strong class="mo-vl-mono"><MudHighlighter Text="@type.Name" HighlightedTexts="@desk.Terms" Class="er-mark" /></strong>
+                                        <span class="er-count">@type.Members.Count</span>
+                                    </span>
+                                    @if (hits > 0)
+                                    {
+                                        <span class="er-record-meta">@HitBadge(hits)</span>
+                                    }
+                                </button>
+                            }
+                        </div>
+                    </section>
+
+                    <section class="mo-vl-surface er-pane er-values" data-enum-pane="Values" aria-label="@L["EnumInfoViewer:Panels:Values"]">
+                        <header class="er-pane-head">
+                            @PaneTitle("03", selectedEnum?.Name ?? L["EnumInfoViewer:Panels:Values"],
+                                selectedEnum is null ? selectedAssembly.Name : $"{selectedAssembly.Name} · {L.GetCountText(BuildingBlocksCountText.EnumValue, selectedEnum.Members.Count)}",
+                                monospaced: true, tooltip: selectedEnum?.FullName)
+                            @if (selectedEnum is not null)
+                            {
+                                <div class="er-value-actions">
+                                    <MoCopyButton Value="@selectedEnum.Name" Label="@L["EnumInfoViewer:Copy:Enum"]" Icon="@MoIcons.Braces" Class="er-copy-symbol" />
+                                    <MoCopyButton Value="@MemberList(selectedEnum)" Label="@L["EnumInfoViewer:Copy:Members"]" IconBeforeContent="true" Class="er-copy-list">
+                                        @L["EnumInfoViewer:Copy:Members"]
+                                    </MoCopyButton>
+                                </div>
+                            }
+                        </header>
+                        @if (selectedEnum is not null)
+                        {
+                            <p class="er-position-note">
+                                <MoIcon Icon="@MoIcons.Info" Size="13px" /> <span>@L["EnumInfoViewer:Desk:PositionHint"]</span>
+                            </p>
+                        }
+                        <div class="er-pane-list er-value-scroll" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Values"]">
+                            @if (selectedEnum is null)
+                            {
+                                <p class="er-placeholder">@L["EnumInfoViewer:States:SelectEnum"]</p>
+                            }
+                            else
+                            {
+                                <table class="er-table" role="table">
+                                    <thead>
+                                        <tr>
+                                            <th scope="col" class="er-numeric">@L["EnumInfoViewer:Panels:PositionColumn"]</th>
+                                            <th scope="col">@L["EnumInfoViewer:Panels:NameColumn"]</th>
+                                            <th scope="col">@L["EnumInfoViewer:Panels:DescriptionColumn"]</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody role="rowgroup">
+                                        @for (var i = 0; i < selectedEnum.Members.Count; i++)
+                                        {
+                                            var member = selectedEnum.Members[i];
+                                            var description = EnumReferenceDesk.GetDescription(member, CultureInfo.CurrentUICulture);
+                                            <tr @key="member.Name" role="row" class="@desk.MemberClass(i)" aria-current="@(desk.CurrentMember(i) ? "true" : null)">
+                                                <td role="cell" class="er-numeric" data-label="@L["EnumInfoViewer:Panels:PositionColumn"]">
+                                                    <span class="er-position-pill"><MudHighlighter Text="@member.Position.ToString(CultureInfo.InvariantCulture)" HighlightedTexts="@desk.Terms" Class="er-mark" /></span>
+                                                </td>
+                                                <td role="cell" data-label="@L["EnumInfoViewer:Panels:NameColumn"]">
+                                                    <div class="er-member-name">
+                                                        <code class="mo-vl-mono"><MudHighlighter Text="@member.Name" HighlightedTexts="@desk.Terms" Class="er-mark" /></code>
+                                                        <MoCopyButton Value="@member.Name" Label="@L["EnumInfoViewer:Copy:Member", member.Name]" Class="er-copy-quiet" />
+                                                    </div>
+                                                </td>
+                                                <td role="cell" data-label="@L["EnumInfoViewer:Panels:DescriptionColumn"]">
+                                                    @if (description.Text is { } text)
+                                                    {
+                                                        <MudHighlighter Text="@text" HighlightedTexts="@desk.Terms" Class="er-mark" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="er-no-description">@(description.MissingTranslation ? L["EnumInfoViewer:Panels:NoTranslation"] : L["EnumInfoViewer:Panels:NoDescription"])</span>
+                                                    }
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            }
+                        </div>
+                    </section>
+                </div>
             }
+
+            <p class="er-scope-note"><MoIcon Icon="@MoIcons.Info" Size="14px" /> <span>@L["EnumInfoViewer:Desk:Scope"]</span></p>
         }
-        catch (Exception ex)
+    </div>
+</div>
+
+@code {
+    private RenderFragment[] Finding(EnumReferenceDesk desk, EnumReferenceAssembly assembly) =>
+    [
+        @<MoValueMark>@desk.MemberCount</MoValueMark>,
+        @<button type="button" class="er-jump" @onclick="SelectLargestAssembly">@assembly.Name</button>,
+        @<text>@L.GetCountText(BuildingBlocksCountText.Enum, assembly.Enums.Count)</text>
+    ];
+
+    private RenderFragment Fact(string label, string value, MoVisualRole role, string? detail = null) => @<div class="er-fact">
+        <dt><span class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass()" aria-hidden="true"></span>@label</dt>
+        <dd>@value</dd>
+        @if (detail is not null)
         {
-            if (_disposed) return;
-            _loadError = L["Shared:Messages:LoadException", ex.Message];
-            Snackbar.Add(_loadError, Severity.Error);
+            <dd class="er-fact-detail mo-vl-mono">@detail</dd>
         }
-        finally
+    </div>;
+
+    private static RenderFragment PaneTitle(string number, string title, string subtitle, bool monospaced = false, string? tooltip = null) =>
+        @<div class="er-pane-title">
+            <span class="er-stage-number mo-vl-tile mo-vl-role--primary mo-vl-mono" aria-hidden="true">@number</span>
+            <div class="@(monospaced ? "mo-vl-mono" : null)">
+                <h2 title="@tooltip">@title</h2>
+                <p title="@subtitle">@subtitle</p>
+            </div>
+        </div>;
+
+    private RenderFragment HitBadge(int hits) => @<text>
+        @if (hits > 0)
         {
-            if (!_disposed)
-            {
-                _loading = false;
-                StateHasChanged();
-            }
+            <span class="er-hit-badge mo-vl-role--primary">@(hits == 1 ? L["EnumInfoViewer:Search:OneHit", hits] : L["EnumInfoViewer:Search:Hits", hits])</span>
         }
-    }
-
-    private Task OnSearchTextChanged(string? value)
-    {
-        if (_disposed || _loading) return Task.CompletedTask;
-        _searchText = value ?? string.Empty;
-        RebuildSearchMatches(selectFirstMatch: true);
-        return Task.CompletedTask;
-    }
-
-    private void SelectAssembly(int assemblyIndex)
-    {
-        if (_disposed || _loading) return;
-        CancelPendingNavigation();
-        _selectedAssemblyIndex = assemblyIndex;
-        _selectedEnumIndex = null;
-        SyncCurrentMatchFromSelection(SearchTargetType.Assembly, assemblyIndex, null, null);
-    }
-
-    private void SelectEnum(int assemblyIndex, int enumIndex)
-    {
-        if (_disposed || _loading) return;
-        CancelPendingNavigation();
-        _selectedAssemblyIndex = assemblyIndex;
-        _selectedEnumIndex = enumIndex;
-        SyncCurrentMatchFromSelection(SearchTargetType.Enum, assemblyIndex, enumIndex, null);
-    }
-
-    private void SelectValueMatch(int assemblyIndex, int enumIndex, int valueIndex)
-    {
-        if (_disposed || _loading) return;
-        CancelPendingNavigation();
-        _selectedAssemblyIndex = assemblyIndex;
-        _selectedEnumIndex = enumIndex;
-        SyncCurrentMatchFromSelection(SearchTargetType.Value, assemblyIndex, enumIndex, valueIndex);
-    }
-
-    private Task GoToPreviousMatchAsync()
-    {
-        if (_disposed || _loading || !HasSearchMatches)
-        {
-            return Task.CompletedTask;
-        }
-
-        _currentMatchIndex = (_currentMatchIndex - 1 + _searchMatches.Count) % _searchMatches.Count;
-        ActivateCurrentMatch(requestScroll: true);
-        return Task.CompletedTask;
-    }
-
-    private Task GoToNextMatchAsync()
-    {
-        if (_disposed || _loading || !HasSearchMatches)
-        {
-            return Task.CompletedTask;
-        }
-
-        _currentMatchIndex = (_currentMatchIndex + 1) % _searchMatches.Count;
-        ActivateCurrentMatch(requestScroll: true);
-        return Task.CompletedTask;
-    }
-
-    private void RebuildSearchMatches(bool selectFirstMatch)
-    {
-        _matchedAssemblyIndices.Clear();
-        _matchedEnumIndices.Clear();
-        _matchedValueIndices.Clear();
-        _searchMatches.Clear();
-        CancelPendingNavigation();
-
-        _searchTerms = ParseSearchTerms(_searchText);
-
-        if (!HasSearchQuery)
-        {
-            _currentMatchIndex = -1;
-            return;
-        }
-
-        for (var assemblyIndex = 0; assemblyIndex < _enumGroups.Count; assemblyIndex++)
-        {
-            var group = _enumGroups[assemblyIndex];
-            if (MatchesAssembly(group))
-            {
-                _matchedAssemblyIndices.Add(assemblyIndex);
-                _searchMatches.Add(new SearchMatch(SearchTargetType.Assembly, assemblyIndex, null, null));
-            }
-
-            for (var enumIndex = 0; enumIndex < group.Enums.Count; enumIndex++)
-            {
-                var enumInfo = group.Enums[enumIndex];
-                if (MatchesEnum(enumInfo))
-                {
-                    _matchedEnumIndices.Add((assemblyIndex, enumIndex));
-                    _searchMatches.Add(new SearchMatch(SearchTargetType.Enum, assemblyIndex, enumIndex, null));
-                }
-
-                for (var valueIndex = 0; valueIndex < enumInfo.Values.Count; valueIndex++)
-                {
-                    var value = enumInfo.Values[valueIndex];
-                    if (!MatchesValue(value))
-                    {
-                        continue;
-                    }
-
-                    _matchedValueIndices.Add((assemblyIndex, enumIndex, valueIndex));
-                    _searchMatches.Add(new SearchMatch(SearchTargetType.Value, assemblyIndex, enumIndex, valueIndex));
-                }
-            }
-        }
-
-        if (!HasSearchMatches)
-        {
-            _currentMatchIndex = -1;
-            return;
-        }
-
-        _currentMatchIndex = selectFirstMatch ? 0 : Math.Clamp(_currentMatchIndex, 0, _searchMatches.Count - 1);
-        ActivateCurrentMatch(requestScroll: true);
-    }
-
-    private void ActivateCurrentMatch(bool requestScroll)
-    {
-        var match = CurrentMatch;
-        if (match is null)
-        {
-            return;
-        }
-
-        _selectedAssemblyIndex = match.AssemblyIndex;
-        _selectedEnumIndex = match.EnumIndex;
-
-        if (!requestScroll)
-        {
-            return;
-        }
-
-        CancelPendingNavigation();
-        _pendingScrollRequests.Add(new SearchScrollRequest(SearchSection.Assembly, GetAssemblySearchKey(match.AssemblyIndex)));
-
-        if (match.EnumIndex is int enumIndex)
-        {
-            _pendingScrollRequests.Add(new SearchScrollRequest(SearchSection.Enum, GetEnumSearchKey(match.AssemblyIndex, enumIndex)));
-        }
-
-        if (match is { EnumIndex: int ownerEnumIndex, ValueIndex: int valueIndex })
-        {
-            _pendingScrollRequests.Add(new SearchScrollRequest(
-                SearchSection.Value,
-                GetValueSearchKey(match.AssemblyIndex, ownerEnumIndex, valueIndex)));
-        }
-    }
-
-    private void SyncCurrentMatchFromSelection(
-        SearchTargetType targetType,
-        int assemblyIndex,
-        int? enumIndex,
-        int? valueIndex)
-    {
-        if (!HasSearchMatches)
-        {
-            return;
-        }
-
-        var matchedIndex = _searchMatches.FindIndex(match =>
-            match.TargetType == targetType
-            && match.AssemblyIndex == assemblyIndex
-            && match.EnumIndex == enumIndex
-            && match.ValueIndex == valueIndex);
-
-        if (matchedIndex >= 0)
-        {
-            _currentMatchIndex = matchedIndex;
-        }
-    }
-
-    private void CancelPendingNavigation()
-    {
-        _pendingScrollRequests.Clear();
-        _pendingFocusSection = null;
-        _scrollRevision++;
-        _cancelPendingScroll = true;
-    }
-
-    private void RestoreSelection(string? selectedAssemblyFrom, string? selectedEnumName)
-    {
-        _selectedAssemblyIndex = null;
-        _selectedEnumIndex = null;
-
-        if (string.IsNullOrWhiteSpace(selectedAssemblyFrom))
-        {
-            return;
-        }
-
-        var assemblyIndex = _enumGroups.FindIndex(group =>
-            string.Equals(group.From, selectedAssemblyFrom, StringComparison.Ordinal));
-
-        if (assemblyIndex < 0)
-        {
-            return;
-        }
-
-        _selectedAssemblyIndex = assemblyIndex;
-
-        if (string.IsNullOrWhiteSpace(selectedEnumName))
-        {
-            return;
-        }
-
-        var enumIndex = _enumGroups[assemblyIndex].Enums.FindIndex(enumInfo =>
-            string.Equals(enumInfo.Name, selectedEnumName, StringComparison.Ordinal));
-
-        if (enumIndex >= 0)
-        {
-            _selectedEnumIndex = enumIndex;
-        }
-    }
-
-    private bool MatchesAssembly(DtoAssemblyEnumInfo group)
-    {
-        return MatchesText(GetShortAssemblyName(group.From), group.From);
-    }
-
-    private bool MatchesEnum(DtoEnumInfo enumInfo)
-    {
-        return MatchesText(enumInfo.Name);
-    }
-
-    private bool MatchesValue(DtoEnumValue value)
-    {
-        return MatchesText(
-            value.Index.ToString(CultureInfo.InvariantCulture),
-            value.Name,
-            value.Description);
-    }
-
-    private bool MatchesText(params string?[] values)
-    {
-        if (!HasSearchQuery)
-        {
-            return false;
-        }
-
-        var searchableText = string.Join(' ',
-            values.Where(static value => !string.IsNullOrWhiteSpace(value)));
-
-        if (string.IsNullOrWhiteSpace(searchableText))
-        {
-            return false;
-        }
-
-        return _searchTerms.All(term =>
-            searchableText.Contains(term, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static List<string> ParseSearchTerms(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return [];
-        }
-
-        return value
-            .Split([' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
-    private SearchMatch? CurrentMatch =>
-        _currentMatchIndex >= 0 && _currentMatchIndex < _searchMatches.Count
-            ? _searchMatches[_currentMatchIndex]
-            : null;
-
-    private string GetAssemblyPanelSummary()
-    {
-        if (!_loaded)
-        {
-            return L["EnumInfoViewer:Summaries:NotLoaded"];
-        }
-
-        return L.GetCountText(BuildingBlocksCountText.Assembly, _enumGroups.Count);
-    }
-
-    private string GetEnumPanelSummary()
-    {
-        if (SelectedAssembly is null)
-        {
-            return L["EnumInfoViewer:Summaries:SelectAssembly"];
-        }
-
-        return L.GetCountText(BuildingBlocksCountText.Enum, SelectedAssembly.Enums.Count);
-    }
-
-    private string GetValuePanelSummary()
-    {
-        if (SelectedEnum is null)
-        {
-            return L["EnumInfoViewer:Summaries:SelectEnum"];
-        }
-
-        return L.GetCountText(BuildingBlocksCountText.EnumValue, SelectedEnum.Values.Count);
-    }
-
-    private string GetSearchSummary()
-    {
-        if (!HasSearchQuery)
-        {
-            return L["EnumInfoViewer:Summaries:StartSearch"];
-        }
-
-        if (!HasSearchMatches)
-        {
-            return L.GetCountText(BuildingBlocksCountText.Match, 0);
-        }
-
-        return L["EnumInfoViewer:Summaries:MatchProgress", _currentMatchIndex + 1, _searchMatches.Count];
-    }
-
-    private string GetAssemblyItemClass(int assemblyIndex)
-    {
-        return BuildItemClass(
-            isSelected: _selectedAssemblyIndex == assemblyIndex,
-            isMatched: _matchedAssemblyIndices.Contains(assemblyIndex),
-            isCurrent: CurrentMatch is
-            {
-                TargetType: SearchTargetType.Assembly,
-                AssemblyIndex: var currentAssemblyIndex
-            } && currentAssemblyIndex == assemblyIndex);
-    }
-
-    private string GetEnumItemClass(int assemblyIndex, int enumIndex)
-    {
-        return BuildItemClass(
-            isSelected: _selectedAssemblyIndex == assemblyIndex && _selectedEnumIndex == enumIndex,
-            isMatched: _matchedEnumIndices.Contains((assemblyIndex, enumIndex)),
-            isCurrent: CurrentMatch is
-            {
-                TargetType: SearchTargetType.Enum,
-                AssemblyIndex: var currentAssemblyIndex,
-                EnumIndex: var currentEnumIndex
-            } && currentAssemblyIndex == assemblyIndex && currentEnumIndex == enumIndex);
-    }
-
-    private string GetValueItemClass(int assemblyIndex, int enumIndex, int valueIndex)
-    {
-        return BuildItemClass(
-            isSelected: false,
-            isMatched: _matchedValueIndices.Contains((assemblyIndex, enumIndex, valueIndex)),
-            isCurrent: CurrentMatch is
-            {
-                TargetType: SearchTargetType.Value,
-                AssemblyIndex: var currentAssemblyIndex,
-                EnumIndex: var currentEnumIndex,
-                ValueIndex: var currentValueIndex
-            }
-            && currentAssemblyIndex == assemblyIndex
-            && currentEnumIndex == enumIndex
-            && currentValueIndex == valueIndex);
-    }
-
-    private static string BuildItemClass(bool isSelected, bool isMatched, bool isCurrent)
-    {
-        var classes = new List<string> { "enum-info-viewer__item" };
-
-        if (isSelected)
-        {
-            classes.Add("enum-info-viewer__item--selected");
-        }
-
-        if (isMatched)
-        {
-            classes.Add("enum-info-viewer__item--match");
-        }
-
-        if (isCurrent)
-        {
-            classes.Add("enum-info-viewer__item--current");
-        }
-
-        return string.Join(' ', classes);
-    }
-
-    private static string GetAssemblySearchKey(int assemblyIndex) => $"assembly-{assemblyIndex}";
-
-    private static string GetEnumSearchKey(int assemblyIndex, int enumIndex) => $"enum-{assemblyIndex}-{enumIndex}";
-
-    private static string GetValueSearchKey(int assemblyIndex, int enumIndex, int valueIndex) =>
-        $"value-{assemblyIndex}-{enumIndex}-{valueIndex}";
-
-    private string GetShortAssemblyName(string? fullName)
-    {
-        if (string.IsNullOrWhiteSpace(fullName))
-        {
-            return L["Shared:Labels:Unknown"];
-        }
-
-        var parts = fullName.Split(',');
-        return parts.Length > 0 ? parts[0] : fullName;
-    }
-
-    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
-
-    private async Task DisposeCoreAsync()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        _lifetime.Cancel();
-        _pendingScrollRequests.Clear();
-        _pendingFocusSection = null;
-        await _jsGate.WaitAsync();
-        try
-        {
-            var controller = _scrollController;
-            var module = _jsModule;
-            _scrollController = null;
-            _jsModule = null;
-            try
-            {
-                if (controller is not null) await StopControllerAsync(controller);
-            }
-            finally
-            {
-                if (module is not null) await module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException) { }
-        finally
-        {
-            _jsGate.Release();
-            _jsGate.Dispose();
-            _lifetime.Dispose();
-        }
-    }
-
-    private static async ValueTask StopControllerAsync(IJSObjectReference controller)
-    {
-        try
-        {
-            await controller.InvokeVoidAsync("dispose");
-        }
-        catch (JSDisconnectedException) { }
-        finally
-        {
-            await controller.DisposeAsync();
-        }
-    }
-
-    private sealed class SearchMatch(
-        SearchTargetType targetType,
-        int assemblyIndex,
-        int? enumIndex,
-        int? valueIndex)
-    {
-        public SearchTargetType TargetType { get; } = targetType;
-
-        public int AssemblyIndex { get; } = assemblyIndex;
-
-        public int? EnumIndex { get; } = enumIndex;
-
-        public int? ValueIndex { get; } = valueIndex;
-    }
-
-    private sealed class SearchScrollRequest(SearchSection section, string searchKey)
-    {
-        public SearchSection Section { get; } = section;
-
-        public string SearchKey { get; } = searchKey;
-    }
-
-    private enum SearchTargetType
-    {
-        Assembly,
-        Enum,
-        Value
-    }
-
-    private enum SearchSection
-    {
-        Assembly,
-        Enum,
-        Value
-    }
+    </text>;
 }

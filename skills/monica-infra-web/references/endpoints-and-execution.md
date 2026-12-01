@@ -103,7 +103,11 @@ Configuration details report Startup values as requiring restart even when their
 | `/building-blocks/catalog` | Searchable unit catalog and full-identity inspection |
 | `/building-blocks/graph` | Directed relationships, connected-component exploration, and the equivalent native unit/relationship ledger |
 
-The same registration adds **Enum reference** (`/enum-reference`) under Documentation. It reads enum names, descriptions, and positions from the current host’s catalog.
+The same registration adds **Enum reference** (`/enum-reference`) under Documentation. `BuildingBlocksFacade.GetEnumReferenceAsync()` reads public enums from the host's discovered business assemblies. The page shows every named member, including aliases, at its zero-based CLR declaration position. A refresh reads metadata and keeps the last successful capture available if the query fails.
+
+Search requires all terms to match one record across the assembly, enum, or member panes. Links carry `q`, `assembly`, `enum`, and optionally the matched `member`. An assembly or type can be addressed by its full identity. The page uses full identities in links when short names collide. Copy controls expose the assembly identity, enum and member names, or the member list in declaration order.
+
+Declare descriptions on enum fields with `DescriptionAttribute` or repeat `EnumMemberDescriptionAttribute(cultureName, description)` from `Monica.BuildingBlocks.Annotations` to supply localized text. The page checks the current culture and its parents before using invariant text. In English, an invariant description containing Han characters is reported as missing an English description and remains available in Chinese. Search covers all declared descriptions. The reference query reads attribute metadata without running attribute constructors.
 
 The three routes share the latest successful facade snapshot in the interactive circuit. Refresh reads the startup catalog and a fresh instance-local role-health observation. It does not rescan assemblies or execute building blocks. Failed refreshes retain the last successful snapshot with its capture time and stale status. Coverage measures four independent dimensions over the catalog. An empty catalog has no coverage percentage.
 

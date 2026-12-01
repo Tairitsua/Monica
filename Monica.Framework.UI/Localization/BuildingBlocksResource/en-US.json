@@ -27,13 +27,6 @@
       "PreviousMatch": "Previous match",
       "NextMatch": "Next match"
     },
-    "Labels": {
-      "Unknown": "Unknown"
-    },
-    "Messages": {
-      "LoadFailed": "Load failed: {0}",
-      "LoadException": "Load exception: {0}"
-    },
     "BuildingBlockKinds": {
       "ApplicationRequestHandler": "Application Request Handler",
       "CrudApplicationService": "CRUD Application Service",
@@ -65,8 +58,8 @@
         "Plural": "{0} enums"
       },
       "EnumValue": {
-        "Singular": "{0} enum value",
-        "Plural": "{0} enum values"
+        "Singular": "{0} value",
+        "Plural": "{0} values"
       },
       "BuildingBlock": {
         "Singular": "{0} building block",
@@ -129,38 +122,79 @@
     }
   },
   "EnumInfoViewer": {
-    "Header": {
-      "Title": "Enum Information Viewer",
-      "Description": "Navigate the host's assembly, enum, and value catalog without losing technical context."
+    "Desk": {
+      "Eyebrow": "Monica / Documentation · Enum Reference",
+      "Captured": "Captured",
+      "NotCaptured": "Not captured",
+      "Live": "Live",
+      "DisplayLabel": "Discovered public enums on this host",
+      "DisplayUnit": "across {0}",
+      "Finding": "The catalog indexes {0} enum members. {1} contributes the most ({2}). Positions follow zero-based declaration order, independent of numeric values.",
+      "EmptyFinding": "No public enum types were discovered on this host.",
+      "PositionHint": "Position is the zero-based declaration order of the member, independent of its numeric value.",
+      "Scope": "Public enum catalog from the current host’s discovered assemblies (BuildingBlocksFacade.GetEnumReferenceAsync). Refresh reads CLR metadata."
     },
-    "Search": {
-      "Placeholder": "Search assemblies, enums, and values",
-      "Hint": "All keywords must match one assembly, enum, or value. Matches navigate the complete catalog."
-    },
-    "Panels": {
-      "Assemblies": "Assemblies",
-      "Enums": "Enums",
-      "Values": "Enum values"
+    "Status": {
+      "Ready": "Catalog ready",
+      "Stale": "Stale snapshot",
+      "Failed": "Load failed",
+      "Loading": "Loading",
+      "Empty": "No enums"
     },
     "States": {
-      "Empty": "No enums were discovered in this host.",
-      "SelectAssembly": "Select an assembly to inspect its enums.",
-      "SelectEnum": "Select an enum to inspect its values."
+      "StaleTitle": "Refresh failed. The previous enum catalog is still available",
+      "StaleBody": "Last captured at {0}. Check the host and retry.",
+      "FailedTitle": "Unable to load the host enum catalog",
+      "FailedBody": "The host could not read its enum catalog. Check the host and retry.",
+      "ReadDiagnostic": "BuildingBlocksFacade.GetEnumReferenceAsync · Enum metadata unavailable",
+      "LoadingTitle": "Loading host enum catalog",
+      "LoadingBody": "Reading discovered assemblies, enum types, member positions, and descriptions…",
+      "EmptyTitle": "No public enums discovered",
+      "EmptyBody": "No public enum types were discovered across this host’s scanned assemblies.",
+      "SelectEnum": "Select an enum to inspect its members."
     },
-    "Summaries": {
-      "NotLoaded": "Data not loaded",
-      "SelectAssembly": "Displayed after selecting an assembly",
-      "SelectEnum": "Displayed after selecting an enum",
-      "StartSearch": "Enter keywords to start searching",
-      "MatchProgress": "{0} / {1} matches"
+    "Search": {
+      "Label": "Search the full enum catalog",
+      "Placeholder": "Search assemblies, enum names, member names, or descriptions (space-separated AND terms)…",
+      "Hint": "All keywords must match one assembly, enum, or member. Matches step through the complete catalog and keep the surrounding context visible.",
+      "Idle": "Enter terms to locate matches across all three levels",
+      "Progress": "Match {0} of {1}",
+      "OneHit": "{0} hit",
+      "Hits": "{0} hits"
     },
-    "Desk": {
-      "Eyebrow": "ENUM REFERENCE",
-      "SearchLabel": "Search the full enum catalog",
-      "StagesLabel": "Reference panels",
-      "PositionHint": "Position is enumeration order, not the numeric enum value.",
-      "Position": "Position",
-      "NavigationFailed": "Enum navigation is unavailable: {0}"
+    "Facts": {
+      "Assemblies": "Assemblies",
+      "Enums": "Enum types",
+      "Members": "Enum members",
+      "Position": "Position meaning",
+      "PositionOrder": "0-based order",
+      "PositionDetail": "Independent of numeric value"
+    },
+    "Panels": {
+      "StagesLabel": "Enum reference panels",
+      "StageAssemblies": "01 · Assemblies ({0})",
+      "StageEnums": "02 · Enums ({0})",
+      "StageValues": "03 · Values ({0})",
+      "Assemblies": "Assemblies",
+      "Enums": "Enums",
+      "Values": "Enum values",
+      "PositionColumn": "Pos",
+      "NameColumn": "Member",
+      "DescriptionColumn": "Description",
+      "NoDescription": "No description declared",
+      "NoTranslation": "No English description declared"
+    },
+    "Actions": {
+      "Clear": "Clear",
+      "Retry": "Retry",
+      "OpenCatalog": "Building block catalog"
+    },
+    "Copy": {
+      "Host": "Copy host ID",
+      "Assembly": "Copy full assembly name",
+      "Enum": "Copy enum name",
+      "Members": "Copy all members",
+      "Member": "Copy {0}"
     }
   },
   "BuildingBlockVisualization": {

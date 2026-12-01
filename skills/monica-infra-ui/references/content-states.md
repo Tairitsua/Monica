@@ -1,6 +1,6 @@
-# Centered content states
+# Content states
 
-Use `Monica.UI.Shared.Components.States.MoContentState` for a loading, empty, or unavailable block that replaces a table, card, or results region. It owns a real layout box, horizontal and vertical centering, wrapping, and consistent spacing. It stays within its containing surface and does not create a scroll owner or use viewport height.
+Use `Monica.UI.Shared.Components.States.MoContentState` for a loading, empty, or unavailable block that replaces a table, card, or results region. It owns a real layout box, wrapping, and consistent spacing. It centers results by default. It stays within its containing surface and does not create a scroll owner or use viewport height.
 
 ```razor
 @using Monica.UI.Shared.Components.States
@@ -11,7 +11,7 @@ Use `Monica.UI.Shared.Components.States.MoContentState` for a loading, empty, or
 </MoContentState>
 ```
 
-The caller supplies all localized content, including the spinner when needed, and retains data loading, cancellation, selection, and recovery callbacks. `Loading` defaults to `false`; enabling it adds busy and polite status semantics, without generating a spinner or initiating work. `Compact` defaults to `false`: the standard results region reserves 180px; compact nested cards or table states reserve 96px. These are minimum content-region sizes, not fixed heights. Long content grows naturally. Native attributes can supply an explicit role, accessible label, or test identity. `Class` is an optional identification hook; the shared component owns alignment and spacing.
+The caller supplies all localized content, including the spinner when needed, and retains data loading, cancellation, selection, and recovery callbacks. `Loading` defaults to `false`; enabling it adds busy and polite status semantics, without generating a spinner or initiating work. `Compact` defaults to `false`: the standard results region reserves 180px; compact nested cards or table states reserve 96px. These are minimum content-region sizes, not fixed heights. Long content grows naturally. Set `AlignStart` for a standalone state panel with a leading icon and recovery action. It aligns content to the reading edge and lets the content determine the height. Native attributes can supply an explicit role, accessible label, or test identity. `Class` is an optional identification hook; the shared component owns alignment and spacing.
 
 Keep a surrounding native surface when it owns a border, paint, or scroll lifetime. Remove its retired state-only padding and alignment to avoid double insets. Do not expect a page's isolated class on this child component to style its root; use its parameters or a real wrapper with a narrowly scoped `::deep` selector. Headings, paragraphs, and native typography get consistent margins. An embedded `MudAlert` is centered as a block while its explanatory text retains reading alignment.
 

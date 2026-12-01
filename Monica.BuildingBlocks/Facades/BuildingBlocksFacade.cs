@@ -93,6 +93,30 @@ public sealed class BuildingBlocksFacade(
     }
 
     /// <summary>
+    /// Captures the names and declared descriptions of public enums from this host's discovery scope.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the metadata query.</param>
+    /// <returns>A result containing the host identity and the complete reference in declaration order.</returns>
+    /// <remarks>The query reads CLR metadata without constructing enum attributes or invoking enum code.</remarks>
+    /// <exception cref="OperationCanceledException">The query was cancelled.</exception>
+    public Task<Result<EnumReferenceSnapshot>> GetEnumReferenceAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Task.FromResult(Result.Success(CatalogService.GetEnumReference(cancellationToken)));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to capture the enum reference.");
+            return Task.FromResult(Result.Failure<EnumReferenceSnapshot>("Failed to capture the enum reference."));
+        }
+    }
+
+    /// <summary>
     /// Gets enum metadata.
     /// </summary>
     /// <param name="name">An optional short enum type name used to filter the result.</param>

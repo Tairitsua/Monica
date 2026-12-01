@@ -1,71 +1,50 @@
-export function createScrollController(root) {
-    let disposed = false;
-    const frames = new Map();
-    const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const cancelPending = () => {
-        for (const pending of frames.values()) {
-            cancelAnimationFrame(pending.first);
-            if (pending.second !== null) cancelAnimationFrame(pending.second);
-        }
-        frames.clear();
-    };
-    const observer = new MutationObserver(() => {
-        if (!root?.isConnected) dispose();
-    });
-    const dispose = () => {
-        if (disposed) return;
-        disposed = true;
-        cancelPending();
-        observer.disconnect();
-    };
-    if (root?.isConnected) observer.observe(document.documentElement, { childList: true, subtree: true });
-    else dispose();
+const prepared = new WeakSet();
 
-    return {
-        cancelPending,
-        scrollToMatch(container, searchKey) {
-            if (disposed || !root?.isConnected || !container?.isConnected || !root.contains(container)) return;
-            const previous = frames.get(container);
-            if (previous) {
-                cancelAnimationFrame(previous.first);
-                if (previous.second !== null) cancelAnimationFrame(previous.second);
-            }
-            const pending = { first: null, second: null };
-            pending.first = requestAnimationFrame(() => {
-                pending.second = requestAnimationFrame(() => {
-                    if (disposed || frames.get(container) !== pending || !container.isConnected || !root.contains(container)) return;
-                    frames.delete(container);
-                    const target = [...container.querySelectorAll("[data-search-key]")]
-                        .find(element => element.dataset.searchKey === searchKey);
-                    if (!target) return;
-                    const containerRect = container.getBoundingClientRect();
-                    const targetRect = target.getBoundingClientRect();
-                    const relativeTop = targetRect.top - containerRect.top + container.scrollTop;
-                    const centered = relativeTop - Math.max(0, (container.clientHeight - targetRect.height) / 2);
-                    const maximum = Math.max(0, container.scrollHeight - container.clientHeight);
-                    container.scrollTo({ top: Math.min(maximum, Math.max(centered, 0)), behavior: reducedMotion() ? "auto" : "smooth" });
-                });
-            });
-            frames.set(container, pending);
-        },
-        revealPane(container) {
-            if (disposed || !root?.isConnected || !container?.isConnected || !root.contains(container)) return;
-            container.focus({ preventScroll: true });
-            container.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
-        },
-        dispose
-    };
+export function attachSearchKeys(root) {
+    if (!root?.isConnected || prepared.has(root)) return;
+    prepared.add(root);
+    // The listener lives on the component root and never calls a retained .NET object.
+    root.addEventListener("keydown", event => {
+        if (event.isComposing || !event.target.matches("[data-enum-search]") ||
+            event.altKey || event.ctrlKey || event.metaKey) return;
+        const key = event.key;
+        if (key !== "Enter" && key !== "ArrowUp" && key !== "ArrowDown") return;
+        const previous = key === "ArrowUp" || (key === "Enter" && event.shiftKey);
+        const button = root.querySelector(previous ? "[data-enum-previous]" : "[data-enum-next]");
+        if (!button || button.disabled) return;
+        event.preventDefault();
+        button.click();
+    });
 }
 
-const legacyControllers = new WeakMap();
-
-export function scrollToMatch(container, searchKey) {
-    const root = container?.closest(".enum-info-viewer");
-    if (!root) return;
-    let controller = legacyControllers.get(root);
-    if (!controller) {
-        controller = createScrollController(root);
-        legacyControllers.set(root, controller);
+export function revealSelection(root, focus, searchText) {
+    if (!root?.isConnected) return;
+    const searchInput = root.querySelector("[data-enum-search]");
+    if (searchInput && searchText !== null && searchInput.value !== searchText) {
+        searchInput.value = searchText;
     }
-    controller.scrollToMatch(container, searchKey);
+    for (const list of root.querySelectorAll(".er-pane-list")) {
+        if (!list.getClientRects().length) continue;
+        const target = list.querySelector('[aria-current="true"]') ?? list.querySelector('[aria-pressed="true"]');
+        if (!target) {
+            list.scrollTop = 0;
+            continue;
+        }
+        // Scroll the pane, keeping the page and its active search input in place.
+        const listBounds = list.getBoundingClientRect();
+        const targetBounds = target.getBoundingClientRect();
+        if (targetBounds.top < listBounds.top) {
+            list.scrollTop += targetBounds.top - listBounds.top;
+        } else if (targetBounds.bottom > listBounds.top + list.clientHeight) {
+            list.scrollTop += targetBounds.bottom - listBounds.top - list.clientHeight;
+        }
+    }
+
+    if (focus === "search") {
+        searchInput?.focus({ preventScroll: true });
+    } else if (focus && root.querySelector(".er-stage-bar")?.getClientRects().length) {
+        const pane = root.querySelector('[data-enum-pane="' + focus + '"] .er-pane-list');
+        pane?.focus({ preventScroll: true });
+        pane?.scrollIntoView({ block: "nearest" });
+    }
 }
