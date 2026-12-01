@@ -4,7 +4,7 @@
     gap: 24px;
     width: 100%;
     min-width: 0;
-    padding: clamp(20px, 3vw, 36px);
+    padding: clamp(16px, 2.25vw, 32px);
     color: var(--mud-palette-text-primary);
 }
 
@@ -270,7 +270,7 @@
     gap: 8px;
     min-width: 0;
     padding: 12px 14px;
-    border-radius: var(--mo-radius-tile);
+    border-radius: 8px;
     background: var(--mud-palette-background-gray);
     box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
 }
@@ -281,7 +281,7 @@
 .cfg-policy-val { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .cfg-policy-val .mono { overflow-wrap: anywhere; }
 
-.cfg-policy-card { padding:18px 22px; border:1px solid var(--mud-palette-divider); border-radius:var(--mo-radius-card); background:var(--mud-palette-surface); }
+.cfg-policy-card { padding:18px 22px; border:1px solid var(--mud-palette-divider); border-radius:var(--mo-card-border-radius,12px); background:var(--mud-palette-surface); }
 .cfg-policy-card header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:12px; margin-bottom:16px; }
 .cfg-policy-card h2 { font-size:18px; } .cfg-policy-card header p { color:var(--mud-palette-text-secondary); font-size:13px; }
 .cfg-dbg-meter, .cfg-dbg-chips, .configuration-debug-filter { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }

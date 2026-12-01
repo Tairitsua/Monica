@@ -26,8 +26,10 @@ public partial class ConfigurationDebugPage
 
     private MoVisualRole PolicyRole => _debugModeState?.CandidateError is not null ? MoVisualRole.Error
         : _debugModeState?.RequiresRestart == true ? MoVisualRole.Warning : MoVisualRole.Success;
-    private string PolicyKey => "Console:Debug:" + (PolicyRole == MoVisualRole.Error ? "PolicyInvalid"
-        : PolicyRole == MoVisualRole.Warning ? "PolicyRestart" : "PolicySynced");
+    private string PolicyKey => PolicyRole switch
+    {
+        MoVisualRole.Error => "Console:Debug:PolicyInvalid", MoVisualRole.Warning => "Console:Debug:PolicyRestart", _ => "Console:Debug:PolicySynced"
+    };
     private sealed record ProviderCount(ConfigurationSourceDescriptor Source, int Count, MoVisualRole Role);
     private IReadOnlyList<ProviderCount> ProviderGroups => _lines.Where(l => l.Source is not null)
         .GroupBy(l => l.Source!.SourceKey).OrderByDescending(g => g.Count())
@@ -46,12 +48,12 @@ public partial class ConfigurationDebugPage
     private ApplicationDebugModeState? _debugModeState;
     private string? _debugModeError;
 
-    private IReadOnlyList<ConfigurationDebugLine> _lines => _state?.Read.Value ?? [];
+    private IReadOnlyList<ConfigurationDebugLine> _lines => _state?.Read.Value ?? _state?.Read.StaleValue ?? [];
     private IReadOnlySet<int> _revealedLines => _state?.RevealedLines ?? EmptyRevealedLines;
     private bool _loading => _state?.Read.Loading ?? true;
-    private bool _hasLoadedDebugView => _state?.Read.HasLoaded ?? false;
+    private bool _hasLoadedDebugView => _state?.Read.HasLoaded == true || _state?.Read.StaleValue is not null;
     private string? _loadError => _state?.Read.Error;
-    private DateTimeOffset? _debugObservedAtUtc => _state?.Read.ObservedAtUtc;
+    private DateTimeOffset? _debugObservedAtUtc => _state?.Read.ObservedAtUtc ?? _state?.Read.StaleAt;
     private IEnumerable<ConfigurationDebugLine> FilteredLines => _lines.Where(l => (Sensitive != true || l.IsSensitive) &&
         (Provider is null || Provider == l.Source?.SourceKey) && IsMatch(l));
     private int SensitiveLineCount => _lines.Count(static line => line.IsSensitive);

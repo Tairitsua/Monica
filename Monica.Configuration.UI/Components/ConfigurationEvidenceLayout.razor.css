@@ -4,7 +4,7 @@
     gap: 24px;
     width: 100%;
     min-width: 0;
-    padding: clamp(20px, 3vw, 36px);
+    padding: clamp(16px, 2.25vw, 32px);
     color: var(--mud-palette-text-primary);
 }
 

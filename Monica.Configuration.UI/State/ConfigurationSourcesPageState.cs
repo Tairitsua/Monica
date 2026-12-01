@@ -24,7 +24,7 @@ internal sealed class ConfigurationSourcesPageState : IAsyncDisposable
     {
         _lifetime = lifetime ?? new();
         _inventories = inventories;
-        SourceInventories = new(_lifetime, unavailableText, timeProvider);
+        SourceInventories = new(_lifetime, unavailableText, timeProvider, staleCopy: value => value);
     }
 
     internal ConfigurationReadState<IReadOnlyList<ConfigurationSourceInventory>> SourceInventories { get; }

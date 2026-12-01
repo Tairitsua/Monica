@@ -6,21 +6,22 @@
 <PageTitle>@L["Pages:ConfigurationStorage:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
     <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    @if ((_state?.Overview.StaleAt ?? _state?.StoreStates.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
     <ConfigurationSignature Label="@L["Console:Storage:ScopeLabel"]" Value="@(Facade.HasManagedStore && _overview is null ? "—" : StoreDossiers.Count.ToString())" Unit="@L["Console:Storage:PostureUnit"]">
         <Finding>
             @if (_overview is { } overview)
             {
-                <MoValueMark Role="MoVisualRole.Primary">3 @L["Console:Storage:RoleCount"]</MoValueMark>
-                <span> · @L["Storage:Notifications:Title"] </span>
-                <MoValueMark Role="@(overview.HasChangeNotifier ? MoVisualRole.Info : MoVisualRole.Neutral)">@L[overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"]</MoValueMark>
+                @MoRichFinding.Compose(L["Console:Storage:Finding"], ConfigurationSignature.Mark(StoreDossiers.Count, MoVisualRole.Neutral),
+                    ConfigurationSignature.Mark(3, MoVisualRole.Primary), ConfigurationSignature.Mark(L[overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"],
+                    overview.HasChangeNotifier ? MoVisualRole.Info : MoVisualRole.Neutral))
                 @if (_hasLoadedStoreStates)
                 {
                     var failures = _states.Count(s => HasRecordedOperation(s) && !s.LastOperationSucceeded);
-                    <span> · </span><MoValueMark Role="@(failures == 0 ? MoVisualRole.Success : MoVisualRole.Error)">@failures @L["Console:Storage:FailedCount"]</MoValueMark>
+                    @MoRichFinding.Compose(L["Console:Storage:Failures"], ConfigurationSignature.Mark(failures, failures > 0 ? MoVisualRole.Error : MoVisualRole.Success))
                 }
             }
             else { @L[Facade.HasManagedStore ? "Storage:Workbench:NotAvailable" : "Console:StartupOnly"] }

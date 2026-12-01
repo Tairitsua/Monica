@@ -15,15 +15,15 @@ public partial class ConfigurationStoragePage
     public const string PAGE_URL = ConfigurationUiRoutes.STORAGE_ROUTE;
     private readonly ConfigurationOperationLifetime _operations = new();
     private ConfigurationStoragePageState? _state;
-    private ConfigurationStorageOverview? _overview => _state?.Overview.Value;
-    private IReadOnlyList<ConfigurationStoreState> _states => _state?.StoreStates.Value ?? [];
+    private ConfigurationStorageOverview? _overview => _state?.Overview.Value ?? _state?.Overview.StaleValue;
+    private IReadOnlyList<ConfigurationStoreState> _states => _state?.StoreStates.Value ?? _state?.StoreStates.StaleValue ?? [];
     private bool _loading => _state?.Loading ?? true;
-    private bool _hasLoadedOverview => _state?.Overview.HasLoaded ?? false;
-    private bool _hasLoadedStoreStates => _state?.StoreStates.HasLoaded ?? false;
+    private bool _hasLoadedOverview => _state?.Overview.HasLoaded == true || _state?.Overview.StaleValue is not null;
+    private bool _hasLoadedStoreStates => _state?.StoreStates.HasLoaded == true || _state?.StoreStates.StaleValue is not null;
     private string? _overviewLoadError => _state?.Overview.Error;
     private string? _storeStateLoadError => _state?.StoreStates.Error;
-    private DateTimeOffset? _overviewObservedAtUtc => _state?.Overview.ObservedAtUtc;
-    private DateTimeOffset? _storeStatesObservedAtUtc => _state?.StoreStates.ObservedAtUtc;
+    private DateTimeOffset? _overviewObservedAtUtc => _state?.Overview.ObservedAtUtc ?? _state?.Overview.StaleAt;
+    private DateTimeOffset? _storeStatesObservedAtUtc => _state?.StoreStates.ObservedAtUtc ?? _state?.StoreStates.StaleAt;
 
     private IReadOnlyList<StoreDossier> StoreDossiers => _overview is not { } overview ? []
         : new[]

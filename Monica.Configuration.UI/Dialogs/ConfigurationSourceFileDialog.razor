@@ -5,7 +5,7 @@
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
+<MoSideSheet Open="@Open" OpenChanged="SheetChanged" Width="860px" Compact="true" FocusCloseOnOpen="true">
     <TitleContent><MoDialogHeading Text="@L["Sources:File:Title", _fileView?.Source.DisplayName ?? SourceKey]" /></TitleContent>
     <ChildContent>
         <div class="configuration-source-file" aria-busy="@(_loading ? "true" : "false")">

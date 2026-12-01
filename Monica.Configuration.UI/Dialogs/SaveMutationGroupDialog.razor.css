@@ -11,7 +11,7 @@
 
 .cfg-review-phone-tabs {display:none;}
 @media (max-width:600px) {
- .cfg-review-phone-tabs {display:flex;gap:4px;flex-wrap:wrap;} .cfg-review-phone-tabs button {padding:6px 9px;border-radius:var(--mo-radius-control);}
+ .cfg-review-phone-tabs {display:flex;gap:4px;flex-wrap:wrap;} .cfg-review-phone-tabs button {padding:6px 9px;border-radius:var(--mo-button-border-radius,6px);}
  .cfg-review-phone-tabs button[aria-pressed=true] {background:var(--mud-palette-primary-hover);color:var(--mud-palette-primary);}
  [data-phone=AuditDetails] .configuration-save-group-preview,[data-phone=ChangeReview] .configuration-save-group-form,[data-phone=Validation] .configuration-save-group-form,[data-phone=ChangeReview] .cfg-review-validation {display:none;}
  [data-phone=Validation] .configuration-save-group-preview ::deep .configuration-pending-review-tabs,[data-phone=Validation] .configuration-save-group-preview>h3{display:none;}

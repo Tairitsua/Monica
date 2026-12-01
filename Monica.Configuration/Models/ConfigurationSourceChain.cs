@@ -166,6 +166,12 @@ public sealed record ConfigurationSourceInventoryItem
     /// </summary>
     public bool IsSensitive { get; init; }
 
+    /// <summary>Higher-priority provider that shadows this item, when its identity can be established.</summary>
+    public ConfigurationSourceDescriptor? OverridingSource { get; init; }
+
+    /// <summary>Explicit null or empty-container ancestor responsible for shadowing this value.</summary>
+    public string? BarrierPath { get; init; }
+
     /// <summary>
     /// Gets whether this source currently wins for the path.
     /// </summary>

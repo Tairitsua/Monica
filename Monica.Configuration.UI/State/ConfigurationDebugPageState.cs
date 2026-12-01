@@ -16,7 +16,8 @@ internal sealed class ConfigurationDebugPageState : IAsyncDisposable
         ConfigurationOperationLifetime lifetime)
     {
         _lifetime = lifetime;
-        Read = new(_lifetime, unavailableText);
+        Read = new(_lifetime, unavailableText, staleCopy: lines => lines.Select(line =>
+            line.IsSensitive ? line with { RawText = line.MaskedText } : line).ToArray());
         _load = () =>
         {
             var result = facade.GetDebugEntries();
@@ -37,7 +38,8 @@ internal sealed class ConfigurationDebugPageState : IAsyncDisposable
                 : Result.Success<IReadOnlyList<ConfigurationDebugLine>>(Array.AsReadOnly(ConfigurationDebugValueRedactor.Parse(text).ToArray()));
         };
         _lifetime = lifetime ?? new();
-        Read = new(_lifetime, unavailableText);
+        Read = new(_lifetime, unavailableText, staleCopy: lines => lines.Select(line =>
+            line.IsSensitive ? line with { RawText = line.MaskedText } : line).ToArray());
     }
 
     internal ConfigurationReadState<IReadOnlyList<ConfigurationDebugLine>> Read { get; }

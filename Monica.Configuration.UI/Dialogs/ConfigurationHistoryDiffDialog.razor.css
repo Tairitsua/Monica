@@ -225,4 +225,4 @@
     .configuration-history-diff-dialog-content { padding: 16px; }
     .configuration-history-diff-dialog-actions { padding: 16px; }
 }
-.cfg-baseline { display:flex;gap:5px;flex-wrap:wrap; } .cfg-baseline button {padding:5px 10px;border:1px solid var(--mud-palette-divider);border-radius:var(--mo-radius-control);} .cfg-baseline button[aria-pressed=true] {color:var(--mud-palette-primary);background:var(--mud-palette-primary-hover);}
+.cfg-baseline { display:flex;gap:5px;flex-wrap:wrap; } .cfg-baseline button {padding:5px 10px;border:1px solid var(--mud-palette-divider);border-radius:var(--mo-button-border-radius,6px);} .cfg-baseline button[aria-pressed=true] {color:var(--mud-palette-primary);background:var(--mud-palette-primary-hover);}

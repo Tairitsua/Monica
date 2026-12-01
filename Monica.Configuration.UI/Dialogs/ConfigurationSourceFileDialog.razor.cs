@@ -10,7 +10,11 @@ namespace Monica.Configuration.UI.Dialogs;
 /// <remarks>Retirement and changed parameters reject late adoption and drain actual tokenless reads.</remarks>
 public partial class ConfigurationSourceFileDialog
 {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    /// <summary>Shows an inline sheet for a URL-selected source.</summary>
+    [Parameter] public bool Open { get; set; }
+    /// <summary>Clears the inline owner's file selection after dismissal.</summary>
+    [Parameter] public EventCallback Closed { get; set; }
     /// <summary>Gets or sets the exact runtime source identity without trimming or normalization.</summary>
     [Parameter, EditorRequired] public string SourceKey { get; set; } = string.Empty;
     private readonly ConfigurationOperationLifetime _operations = new();
@@ -31,9 +35,14 @@ public partial class ConfigurationSourceFileDialog
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    private void Close()
+    private Task SheetChanged(bool open) => open ? Task.CompletedTask : Close();
+
+    private Task Close()
     {
-        if (!_operations.IsRetired) MudDialog.Close();
+        if (_operations.IsRetired) return Task.CompletedTask;
+        if (MudDialog is null) return Closed.InvokeAsync();
+        MudDialog.Close();
+        return Task.CompletedTask;
     }
 
     /// <summary>Joins actual file-read completion without disposing borrowed services.</summary>

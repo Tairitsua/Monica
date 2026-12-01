@@ -8,6 +8,7 @@
              Width="720px" Compact="true" InsetHeader="true" TonalTabs="true" WrapTabs="true" FocusCloseOnOpen="true">
     <HeaderContent>
         <code>@DefinitionKey</code>
+        @if (_failure is not null) { <MudAlert Severity="Severity.Error">@_failure</MudAlert> }
         @if (FocusPath is not null) { <span> · </span><code>@FocusPath</code> }
         @if (FocusedValue is { } field)
         {
@@ -44,7 +45,7 @@
             {
                 <div class="cfg-reference-list">@foreach (var source in _sources)
                 {
-                    <div><strong>@source.Source.DisplayName</strong><code>@source.Source.SourceKey</code><span>P@source.Source.PriorityIndex</span></div>
+                    <div><strong>@source.Source.DisplayName</strong><code>@source.Source.SourceKey</code><span>P@(source.Source.PriorityIndex)</span></div>
                 }</div>
             }
         </MudTabPanel>
@@ -91,7 +92,9 @@
     private ConfigurationSourceChain? _chain;
     private ConfigurationValidationReport? _validation;
     private bool _loading = true;
-    private ConfigurationEffectiveValue? FocusedValue => _state?.EffectiveValues.FirstOrDefault(v =>
+    private ConfigurationEffectiveValue? _nestedValue;
+    private string? _failure;
+    private ConfigurationEffectiveValue? FocusedValue => _nestedValue ?? _state?.EffectiveValues.FirstOrDefault(v =>
         string.Equals(v.LogicalPath.ToCanonicalString(), FocusPath, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(v.ConfigurationPath, FocusPath, StringComparison.OrdinalIgnoreCase) && FocusPath is not null);
     private string EditorLink => ConfigurationUiRoutes.State(DefinitionKey, FocusedValue?.LogicalPath);
@@ -103,26 +106,60 @@
 
     protected override Task OnInitializedAsync() => _lifetime.RunAsync(async token =>
     {
-        var state = await Facade.GetDefinitionStateAsync(DefinitionKey, Visibility.ShowSensitiveValues);
+        var state = Facade.GetDefinitionStateAsync(DefinitionKey, Visibility.ShowSensitiveValues);
+        var history = Facade.QueryHistoryPageAsync(new() { DefinitionKey = DefinitionKey, PageSize = 20 });
+        await Task.WhenAll(state, history);
         token.ThrowIfCancellationRequested();
-        _state = state.Data;
+        _history = history.Result.Data;
+        _state = state.Result.Data;
+        if (state.Result.IsFailure()) _failure = state.Result.Message;
         if (_state is not null)
         {
             var sources = Facade.GetDefinitionSourceContributionsAsync(DefinitionKey);
             var governance = Facade.GetDefinitionPublicationOverviewAsync(DefinitionKey);
-            var history = Facade.QueryHistoryPageAsync(new() { DefinitionKey = DefinitionKey, PageSize = 20 });
             var validation = Facade.GetRuntimeValidationReportAsync(token);
-            await Task.WhenAll(sources, governance, history, validation);
+            await Task.WhenAll(sources, governance, validation);
             token.ThrowIfCancellationRequested();
             _sources = sources.Result.Data;
             _publication = governance.Result.Data;
-            _history = history.Result.Data;
             _validation = validation.Result.Data;
+            if (FocusedValue is null && ResolveFocus(_state.Definition, FocusPath) is { } path)
+            {
+                var value = await Facade.GetEffectiveValueAsync(DefinitionKey, path, Visibility.ShowSensitiveValues);
+                token.ThrowIfCancellationRequested();
+                if (value.Data is { } detail && (detail.DisplayValue is not null || detail.IsSensitive || detail.EffectiveSource is not null))
+                    _nestedValue = detail;
+            }
             if (FocusedValue is { } field)
                 _chain = (await Facade.GetSourceChainAsync(DefinitionKey, field.LogicalPath, Visibility.ShowSensitiveValues)).Data;
         }
         _loading = false;
     });
+
+    private static LogicalPath? ResolveFocus(ConfigurationDefinition definition, string? focus)
+    {
+        if (string.IsNullOrWhiteSpace(focus)) return null;
+        if (!focus.StartsWith(definition.SectionPath + ":", StringComparison.OrdinalIgnoreCase))
+        {
+            try { return LogicalPath.Parse(focus); }
+            catch (FormatException) { return null; }
+        }
+        var node = definition.Root;
+        var path = LogicalPath.Root;
+        foreach (var part in focus[(definition.SectionPath.Length + 1)..].Split(':'))
+        {
+            ConfigurationPathSegment segment;
+            if (node.NodeKind == ConfigurationNodeKind.Object && node.Children.FirstOrDefault(c => string.Equals(c.Name, part, StringComparison.OrdinalIgnoreCase)) is { } child)
+            { node = child; segment = new PropertySegment(child.Name); }
+            else if (node.DictionaryTemplate is { } dictionary)
+            { node = dictionary.ValueTemplate; segment = new DictionaryKeySegment(part); }
+            else if (node.ListTemplate is { } list && int.TryParse(part, out var index) && index >= 0)
+            { node = list.ItemTemplate; segment = new ListIndexSegment(index); }
+            else return null;
+            path = path.Append(segment);
+        }
+        return path;
+    }
 
     private void Close(bool open)
     {

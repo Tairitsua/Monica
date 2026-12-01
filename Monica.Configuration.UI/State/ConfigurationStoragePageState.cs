@@ -28,8 +28,8 @@ internal sealed class ConfigurationStoragePageState : IAsyncDisposable
         _lifetime = lifetime ?? new();
         _overview = overview;
         _storeStates = storeStates;
-        Overview = new(_lifetime, unavailableText, timeProvider);
-        StoreStates = new(_lifetime, unavailableText, timeProvider);
+        Overview = new(_lifetime, unavailableText, timeProvider, staleCopy: value => value);
+        StoreStates = new(_lifetime, unavailableText, timeProvider, staleCopy: value => value);
     }
 
     internal ConfigurationReadState<ConfigurationStorageOverview> Overview { get; }

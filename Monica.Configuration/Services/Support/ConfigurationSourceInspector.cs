@@ -331,7 +331,20 @@ internal sealed class ConfigurationSourceInspector(
             var isEffective = effectivePriorityByPath.TryGetValue(entry.Item.ConfigurationPath, out var priority)
                               && priority == entry.PriorityIndex
                               && !IsHiddenByHigherProvider(entry.Item.ConfigurationPath, priority, providers, root);
-            builders[entry.SourceKey].Add(entry.Item with { IsEffective = isEffective });
+            ConfigurationSourceDescriptor? overridingSource = null;
+            string? barrierPath = null;
+            if (!isEffective)
+            {
+                for (var i = providers.Length - 1; i > entry.PriorityIndex; i--)
+                {
+                    var provider = providers[i];
+                    barrierPath = ConfigurationShapeView.FindBarrierPath(provider, entry.Item.ConfigurationPath);
+                    if (barrierPath is null && (!effectivePriorityByPath.TryGetValue(entry.Item.ConfigurationPath, out var winner) || winner != i)) continue;
+                    overridingSource = sourcesByPriority.GetValueOrDefault(i);
+                    break;
+                }
+            }
+            builders[entry.SourceKey].Add(entry.Item with { IsEffective = isEffective, OverridingSource = overridingSource, BarrierPath = barrierPath });
         }
 
         return builders.Values

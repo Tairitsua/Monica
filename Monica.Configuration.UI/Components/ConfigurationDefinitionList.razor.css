@@ -27,6 +27,6 @@
 
 .configuration-definition-list-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px 6px; }
 .cfg-group-controls,.cfg-lifecycle { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:5px; }
-.cfg-group-controls button,.cfg-lifecycle button,.cfg-match-values { color:var(--mud-palette-text-primary); padding:4px 8px; border:1px solid var(--mud-palette-divider); border-radius:var(--mo-radius-control); font-size:12px; }
+.cfg-group-controls button,.cfg-lifecycle button,.cfg-match-values { color:var(--mud-palette-text-primary); padding:4px 8px; border:1px solid var(--mud-palette-divider); border-radius:var(--mo-button-border-radius,6px); font-size:12px; }
 .cfg-lifecycle button { border-radius:14px; } .cfg-lifecycle b {font-family:var(--mo-font-family-mono);font-size:11px;}
 button[aria-pressed=true] {border-color:var(--mud-palette-primary);color:var(--mud-palette-primary);background:var(--mud-palette-primary-hover);}

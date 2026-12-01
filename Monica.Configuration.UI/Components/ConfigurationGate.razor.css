@@ -12,7 +12,7 @@
     color: var(--mud-palette-text-primary);
     text-align: left;
     cursor: pointer;
-    transition: background-color var(--mo-duration-fast) var(--mo-ease);
+    transition: background-color 120ms ease-out;
 }
 .cfg-gate + .cfg-gate { box-shadow: inset 1px 0 0 var(--mud-palette-divider); }
 .cfg-gate:hover { background: color-mix(in srgb, var(--mud-palette-text-primary) 3.5%, var(--mud-palette-surface)); }

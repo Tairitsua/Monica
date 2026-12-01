@@ -9,14 +9,16 @@
 <PageTitle>@L["Pages:ConfigurationDebug:Title"]</PageTitle>
 <div class="configuration-debug-page" aria-busy="@(_loading ? "true" : "false")">
     <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
+        <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    @if ((_state?.Read.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
         <Finding>@if (_hasLoadedDebugView) {
-            <MoValueMark Role="MoVisualRole.Info">@ProviderGroups.Count @L["Console:Sources:PostureUnit"]</MoValueMark>
-            <span> · </span><MoValueMark Role="MoVisualRole.Warning">@SensitiveLineCount @L["Console:Debug:SensitiveLines"]</MoValueMark>
-            @if (_debugModeState is not null) { <span> · </span><MoValueMark Role="@PolicyRole">@L[PolicyKey]</MoValueMark> }
+            @MoRichFinding.Compose(L[Visibility.ShowSensitiveValues ? "Console:Debug:VisibleFinding" : "Console:Debug:MaskedFinding"],
+                ConfigurationSignature.Mark(_lines.Count, MoVisualRole.Neutral), ConfigurationSignature.Mark(ProviderGroups.Count, MoVisualRole.Info),
+                ConfigurationSignature.Mark(SensitiveLineCount, MoVisualRole.Warning))
+            @if (_debugModeState is not null) { <span> Application:DebugMode · </span><MoValueMark Role="@PolicyRole">@L[PolicyKey]</MoValueMark> }
         }</Finding>
         <ChildContent>
             <div class="cfg-dbg-strip"><strong>@L["Console:Debug:ProviderStripTitle"]</strong>
@@ -64,7 +66,7 @@
                         @if (line.Source is { } source) { <small class="cfg-debug-provider">@source.DisplayName</small> }
                         @if (Visibility.ShouldMask(line.IsSensitive))
                         {
-                            <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])"><MudIconButton Icon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" Color="Color.Default" Disabled="@_loading" aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])" aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)" /></MudTooltip>
+                            <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])"><MudIconButton Icon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" Color="Color.Default" Disabled="@(_loading || _state?.Read.StaleValue is not null)" aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])" aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)" /></MudTooltip>
                         }
                     </div>
                 }
