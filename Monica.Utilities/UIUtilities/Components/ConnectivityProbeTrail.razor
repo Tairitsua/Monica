@@ -1,0 +1,54 @@
+@inject IStringLocalizer<UtilitiesResource> L
+@inject MoTimeFormatter Time
+
+@if (Runs is { Count: > 0 } trail)
+{
+    <ul class="ut-trail-list">
+        @foreach (var record in trail)
+        {
+            var item = record.Result;
+            var http = (int?)item.Http?.StatusCode;
+            var role = !item.Succeeded ? MoVisualRole.Error : http is not null ? ConnectivityProbeView.HttpRole(http) : MoVisualRole.Success;
+            <li @key="record.Id" class="ut-trail-item @(SelectedRun == record.Id ? "is-selected" : null)">
+                <div class="ut-trail-top">
+                    <span class="mo-vl-badge @(item.ProbeKind == ConnectivityProbeKind.Https ? "mo-vl-role--primary" : "mo-vl-role--info")">
+                        @ConnectivityProbePanel.ProtocolTag(item.ProbeKind)
+                    </span>
+                    <span class="ut-trail-ep mo-vl-mono" title="@item.Endpoint">@item.Endpoint</span>
+                    @if (LatestRunId == record.Id)
+                    {
+                        <span class="ut-trail-tag">@L["Trail:Latest"]</span>
+                    }
+                </div>
+                <div class="ut-trail-meta">
+                    <span class="mo-vl-status @role.ToCssClass()">
+                        <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                        @(http is { } code ? $"HTTP {code}" : L[item.Succeeded ? "Connectivity:StageSucceeded" : "Connectivity:StageFailed"].Value)
+                    </span>
+                    <span class="mo-vl-mono">@ConnectivityProbeView.Milliseconds(L, item.TotalDurationMilliseconds)</span>
+                    <time class="mo-vl-mono" datetime="@item.StartedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
+                          title="@Time.Format(item.StartedAt)">@Time.FormatTime(item.StartedAt)</time>
+                </div>
+                <div class="ut-trail-actions">
+                    <MudButton Class="ut-button" Variant="Variant.Outlined" Size="Size.Small"
+                               OnClick="() => OnInspect.InvokeAsync(record.Id)">@L["Trail:Inspect"]</MudButton>
+                    <MudButton Class="ut-button" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@IsBusy"
+                               OnClick="() => OnLoad.InvokeAsync(record.Request)">@L["Trail:Load"]</MudButton>
+                </div>
+            </li>
+        }
+    </ul>
+}
+else
+{
+    <p class="ut-trail-empty">@L["Trail:Empty"]</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ConnectivityProbeRun> Runs { get; set; } = [];
+    [Parameter] public string? LatestRunId { get; set; }
+    [Parameter] public bool IsBusy { get; set; }
+    [Parameter] public string? SelectedRun { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> OnInspect { get; set; }
+    [Parameter, EditorRequired] public EventCallback<ConnectivityProbeRequest> OnLoad { get; set; }
+}

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -14,6 +15,10 @@ public sealed class ConnectivityProbeState(
     ConnectivityProbeFacade connectivityProbeFacade,
     IOptions<ModuleUtilitiesOption> moduleOptions)
 {
+    /// <summary>Maximum number of recent completed probes retained within the circuit.</summary>
+    public const int TRAIL_LIMIT = 20;
+
+    private ImmutableList<ConnectivityProbeRun> _trail = [];
     private readonly ModuleUtilitiesOption _moduleOption = moduleOptions.Value;
     private CancellationTokenSource? _activeCancellation;
     private long _revision;
@@ -34,10 +39,25 @@ public sealed class ConnectivityProbeState(
     /// Gets the request associated with <see cref="LastResult"/>, including its HTTPS certificate-validation choice.
     /// This snapshot never follows subsequent draft edits.
     /// </summary>
-    public ConnectivityProbeRequest? CompletedRequest { get; private set; }
+    public ConnectivityProbeRequest? CompletedRequest => LatestRun?.Request;
+
+    /// <summary>Gets the current display result together with its request and trail identifier.</summary>
+    public ConnectivityProbeRun? LatestRun { get; private set; }
+
+    /// <summary>
+    /// Gets the newest-first circuit trail. It includes structured network failures and survives form reset
+    /// and validation failures. It ends with the circuit and is never persisted.
+    /// </summary>
+    public IReadOnlyList<ConnectivityProbeRun> Trail => _trail;
+
+    /// <summary>Gets the configured default timeout for a new draft.</summary>
+    public int DefaultTimeoutMilliseconds => _moduleOption.DefaultProbeTimeoutMilliseconds;
+
+    /// <summary>Gets the configured default HTTP path for a new draft.</summary>
+    public string DefaultHttpPath => _moduleOption.DefaultHttpRequestPath;
 
     /// <summary>Gets the service's effective timeout upper bound, including its minimum of 250 milliseconds.</summary>
-    public int MaximumTimeoutMilliseconds => Math.Max(250, _moduleOption.MaximumProbeTimeoutMilliseconds);
+    public int MaximumTimeoutMilliseconds => Math.Max(ConnectivityProbeRequest.MINIMUM_TIMEOUT_MILLISECONDS, _moduleOption.MaximumProbeTimeoutMilliseconds);
 
     /// <summary>
     /// Gets or sets the target host name or IP address.
@@ -82,7 +102,7 @@ public sealed class ConnectivityProbeState(
     /// <summary>
     /// Gets the latest completed probe result.
     /// </summary>
-    public ConnectivityProbeResult? LastResult { get; private set; }
+    public ConnectivityProbeResult? LastResult => LatestRun?.Result;
 
     /// <summary>
     /// Gets whether the current probe kind requires a target port.
@@ -98,6 +118,32 @@ public sealed class ConnectivityProbeState(
     /// Gets whether the HTTPS certificate toggle should be visible.
     /// </summary>
     public bool ShowsCertificateToggle => ProbeKind == ConnectivityProbeKind.Https;
+
+    /// <summary>Gets an independent snapshot of the current form fields.</summary>
+    public ConnectivityProbeRequest Draft => new()
+    {
+        Host = Host,
+        Port = Port,
+        ProbeKind = ProbeKind,
+        Path = Path,
+        TimeoutMilliseconds = TimeoutMilliseconds,
+        AllowInvalidCertificate = ShowsCertificateToggle && AllowInvalidCertificate
+    };
+
+    /// <summary>Loads a draft without sending a probe or changing the accepted records.</summary>
+    public void LoadDraft(ConnectivityProbeRequest request)
+    {
+        Host = request.Host;
+        ProbeKind = request.ProbeKind;
+        Port = request.ProbeKind == ConnectivityProbeKind.Ping ? null : request.Port;
+        Path = request.Path;
+        TimeoutMilliseconds = request.TimeoutMilliseconds;
+        AllowInvalidCertificate = ShowsCertificateToggle && request.AllowInvalidCertificate;
+        ErrorMessage = null;
+    }
+
+    internal ConnectivityProbeRequest Normalize(ConnectivityProbeRequest request) =>
+        request.Normalize(DefaultTimeoutMilliseconds, MaximumTimeoutMilliseconds, DefaultHttpPath);
 
     /// <summary>
     /// Updates the selected probe kind and applies sensible default values for protocol-specific fields.
@@ -156,15 +202,7 @@ public sealed class ConnectivityProbeState(
 
         using var operationCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var revision = ++_revision;
-        var request = new ConnectivityProbeRequest
-        {
-            Host = Host,
-            Port = Port,
-            ProbeKind = ProbeKind,
-            Path = Path,
-            TimeoutMilliseconds = TimeoutMilliseconds,
-            AllowInvalidCertificate = ProbeKind == ConnectivityProbeKind.Https && AllowInvalidCertificate
-        };
+        var request = Draft;
         _activeCancellation = operationCancellation;
         ActiveRequest = request;
         IsBusy = true;
@@ -186,13 +224,15 @@ public sealed class ConnectivityProbeState(
             if (result.IsFailure())
             {
                 ErrorMessage = error.Message;
-                LastResult = null;
-                CompletedRequest = null;
+                LatestRun = null;
             }
-            else
+            else if (probeResult is not null)
             {
-                LastResult = probeResult;
-                CompletedRequest = request;
+                var run = new ConnectivityProbeRun(Guid.NewGuid().ToString("N"), request, probeResult);
+                if (_trail.Count == TRAIL_LIMIT)
+                    _trail = _trail.RemoveAt(TRAIL_LIMIT - 1);
+                _trail = _trail.Insert(0, run);
+                LatestRun = run;
             }
 
             return result;
@@ -224,8 +264,7 @@ public sealed class ConnectivityProbeState(
         TimeoutMilliseconds = _moduleOption.DefaultProbeTimeoutMilliseconds;
         AllowInvalidCertificate = false;
         ErrorMessage = null;
-        LastResult = null;
-        CompletedRequest = null;
+        LatestRun = null;
     }
 
     private async Task NotifyChangedAsync()
@@ -236,3 +275,9 @@ public sealed class ConnectivityProbeState(
             await subscriber();
     }
 }
+
+/// <summary>A completed probe and the exact draft used to submit it.</summary>
+/// <param name="Id">Opaque ID valid only in the originating circuit.</param>
+/// <param name="Request">Submitted parameters, including the requested HTTPS validation policy.</param>
+/// <param name="Result">Structured network evidence and effective execution values.</param>
+public sealed record ConnectivityProbeRun(string Id, ConnectivityProbeRequest Request, ConnectivityProbeResult Result);

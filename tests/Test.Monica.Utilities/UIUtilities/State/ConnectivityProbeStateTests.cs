@@ -229,6 +229,67 @@ public sealed class ConnectivityProbeStateTests
         state.MaximumTimeoutMilliseconds.Should().Be(250);
     }
 
+    [Fact]
+    public async Task RunAsync_WhenTrailFillsAndDraftFailsValidation_ShouldKeepNewestCompletedEvidence()
+    {
+        await using var endpoint = await ControlledHttpEndpoint.StartAsync();
+        var state = CreateHttpState(endpoint, "/complete");
+        var cancellation = TestContext.Current.CancellationToken;
+        var runs = new List<ConnectivityProbeRun>();
+
+        for (var index = 0; index <= ConnectivityProbeState.TRAIL_LIMIT; index++)
+        {
+            var result = await state.RunAsync(cancellation);
+            result.Status.Should().Be(ResultStatus.Ok);
+            result.Message.Should().BeNull();
+            result.Data.Should().BeSameAs(state.LatestRun!.Result);
+            runs.Add(state.LatestRun);
+        }
+
+        state.Trail.Select(run => run.Id).Should().Equal(runs.Skip(1).Reverse().Select(run => run.Id));
+        state.Port = 70000;
+
+        var rejected = await state.RunAsync(cancellation);
+
+        rejected.Status.Should().Be(ResultStatus.BadRequest);
+        rejected.Message.Should().NotBeNullOrWhiteSpace();
+        rejected.Data.Should().BeNull();
+        state.LatestRun.Should().BeNull();
+        state.Reset();
+        state.Trail.Should().HaveCount(ConnectivityProbeState.TRAIL_LIMIT);
+
+        state.LoadDraft(state.Trail[0].Request);
+        state.Port.Should().Be(endpoint.Address.Port);
+        state.Path.Should().Be("/complete");
+        endpoint.RequestCount.Should().Be(ConnectivityProbeState.TRAIL_LIMIT + 1);
+    }
+
+    [Fact]
+    public async Task RunAsync_WhenHttpsRejectsCertificate_ShouldRecordRejectionAndKeepExplicitBypassScopedToItsRun()
+    {
+        await using var endpoint = await ControlledHttpEndpoint.StartAsync(useHttps: true);
+        var state = CreateHttpState(endpoint, "/complete");
+        state.SetProbeKind(ConnectivityProbeKind.Https);
+
+        var rejected = await state.RunAsync(TestContext.Current.CancellationToken);
+
+        rejected.Status.Should().Be(ResultStatus.Ok);
+        rejected.Message.Should().BeNull();
+        rejected.Data!.Succeeded.Should().BeFalse();
+        rejected.Data.Http!.CertificateValidationFailed.Should().BeTrue();
+        state.LatestRun!.Request.AllowInvalidCertificate.Should().BeFalse();
+
+        state.AllowInvalidCertificate = true;
+        var bypassed = await state.RunAsync(TestContext.Current.CancellationToken);
+
+        bypassed.Status.Should().Be(ResultStatus.Ok);
+        bypassed.Message.Should().BeNull();
+        bypassed.Data!.Http!.CertificateValidationFailed.Should().BeFalse();
+        bypassed.Data.Http.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        state.LatestRun!.Request.AllowInvalidCertificate.Should().BeTrue();
+        state.Trail[1].Result.Should().BeSameAs(rejected.Data);
+    }
+
     private static ConnectivityProbeState CreateHttpState(ControlledHttpEndpoint endpoint, string path,
         ModuleUtilitiesOption? options = null)
     {

@@ -15,6 +15,9 @@ namespace Monica.Utilities.Connectivity.Services;
 /// </summary>
 public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> options)
 {
+    internal const string PROBE_USER_AGENT = "Monica.Utilities/0.1";
+
+    private static readonly ProductInfoHeaderValue s_probeUserAgent = ProductInfoHeaderValue.Parse(PROBE_USER_AGENT);
     private static readonly HttpMethod s_httpMethod = HttpMethod.Get;
     private readonly ModuleUtilitiesOption _option = options.Value;
 
@@ -34,7 +37,7 @@ public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> opt
             _option.DefaultHttpRequestPath);
 
         var port = normalized.Port;
-        var endpoint = BuildEndpoint(normalized, port);
+        var endpoint = normalized.FormatEndpoint();
         var startedAt = DateTimeOffset.UtcNow;
         var totalWatch = Stopwatch.StartNew();
 
@@ -59,11 +62,11 @@ public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> opt
             if (normalized.ProbeKind is ConnectivityProbeKind.Http or ConnectivityProbeKind.Https)
             {
                 httpResult = tcpResult.Succeeded
-                    ? await ProbeHttpAsync(normalized, port.Value, cancellationToken)
+                    ? await ProbeHttpAsync(normalized, cancellationToken)
                     : new ConnectivityHttpProbeResult(
                         false,
                         s_httpMethod.Method,
-                        BuildUri(normalized, port.Value).ToString(),
+                        normalized.BuildHttpUri().ToString(),
                         null,
                         null,
                         null,
@@ -192,10 +195,9 @@ public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> opt
 
     private static async Task<ConnectivityHttpProbeResult> ProbeHttpAsync(
         ConnectivityProbeRequest request,
-        int port,
         CancellationToken cancellationToken)
     {
-        var requestUri = BuildUri(request, port);
+        var requestUri = request.BuildHttpUri();
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(request.TimeoutMilliseconds);
 
@@ -205,11 +207,16 @@ public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> opt
             AllowAutoRedirect = false
         };
 
-        if (request.ProbeKind == ConnectivityProbeKind.Https && request.AllowInvalidCertificate)
+        var certificateRejected = false;
+        if (request.ProbeKind == ConnectivityProbeKind.Https)
         {
             handler.SslOptions = new SslClientAuthenticationOptions
             {
-                RemoteCertificateValidationCallback = static (_, _, _, _) => true
+                RemoteCertificateValidationCallback = (_, _, _, errors) =>
+                {
+                    certificateRejected = errors != SslPolicyErrors.None && !request.AllowInvalidCertificate;
+                    return !certificateRejected;
+                }
             };
         }
 
@@ -219,7 +226,7 @@ public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> opt
         };
 
         using var requestMessage = new HttpRequestMessage(s_httpMethod, requestUri);
-        requestMessage.Headers.UserAgent.Add(new ProductInfoHeaderValue("Monica.Utilities", "0.1"));
+        requestMessage.Headers.UserAgent.Add(s_probeUserAgent);
 
         var watch = Stopwatch.StartNew();
         try
@@ -265,29 +272,11 @@ public sealed class ConnectivityProbeService(IOptions<ModuleUtilitiesOption> opt
                 null,
                 null,
                 watch.ElapsedMilliseconds,
-                ex.Message);
+                ex.Message)
+            {
+                CertificateValidationFailed = certificateRejected
+            };
         }
-    }
-
-    private static string BuildEndpoint(ConnectivityProbeRequest request, int? port)
-    {
-        return request.ProbeKind switch
-        {
-            ConnectivityProbeKind.Ping => request.Host,
-            ConnectivityProbeKind.Tcp => $"{request.Host}:{port}",
-            _ => BuildUri(request, port!.Value).ToString()
-        };
-    }
-
-    private static Uri BuildUri(ConnectivityProbeRequest request, int port)
-    {
-        return new UriBuilder
-        {
-            Scheme = request.ProbeKind == ConnectivityProbeKind.Https ? Uri.UriSchemeHttps : Uri.UriSchemeHttp,
-            Host = request.Host,
-            Port = port,
-            Path = request.Path
-        }.Uri;
     }
 
     private static string BuildPingFailureMessage(IPStatus status, int timeoutMilliseconds)

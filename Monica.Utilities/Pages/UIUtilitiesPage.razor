@@ -1,16 +1,17 @@
 @attribute [Route(PAGE_URL)]
-@using Monica.Utilities.Localization
 @using Monica.Utilities.UIUtilities.Components
 @inject IStringLocalizer<UtilitiesResource> L
 @rendermode RenderMode.InteractiveServer
 
 <PageTitle>@L["Connectivity:Title"]</PageTitle>
 
-<UtilitiesWorkspace>
-    <ConnectivityProbePanel />
-</UtilitiesWorkspace>
+<ConnectivityProbePanel Stage="@Stage" Sheet="@Sheet" RunId="@RunId" />
 
 @code {
     /// <summary>Gets the original Utilities entry route, now the connectivity workspace.</summary>
     public const string PAGE_URL = "/ui/utilities";
+
+    [SupplyParameterFromQuery(Name = "stage")] private string? Stage { get; set; }
+    [SupplyParameterFromQuery(Name = "sheet")] private string? Sheet { get; set; }
+    [SupplyParameterFromQuery(Name = "run")] private string? RunId { get; set; }
 }

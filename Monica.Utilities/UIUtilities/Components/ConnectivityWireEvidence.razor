@@ -1,0 +1,143 @@
+@inject IStringLocalizer<UtilitiesResource> L
+@inject MoTimeFormatter Time
+
+@{
+    var view = new ConnectivityProbeView(Run);
+    var result = view.Result;
+}
+
+<div class="ut-facts-band">
+    <dl class="mo-vl-facts" aria-label="@L["Connectivity:Dossier"]">
+        <div class="mo-vl-fact mo-vl-role--primary">
+            <dt>@L["Connectivity:ProbeType"]</dt>
+            <dd>@ConnectivityProbeView.KindName(L, result.ProbeKind)</dd>
+        </div>
+        <div class="mo-vl-fact mo-vl-role--info">
+            <dt>@L["Connectivity:HostEndpoint"]</dt><dd>@result.Host</dd>
+            <dd class="ut-fact-note mo-vl-mono">@result.Endpoint</dd>
+        </div>
+        <div class="mo-vl-fact mo-vl-role--neutral">
+            <dt>@L["Connectivity:StartedAt"]</dt><dd>@Time.FormatTime(result.StartedAt)</dd>
+            <dd class="ut-fact-note mo-vl-mono">@Time.Format(result.StartedAt) · @Time.FormatZoneLabel(result.StartedAt)</dd>
+        </div>
+        <div class="mo-vl-fact mo-vl-role--third">
+            <dt>@L["Connectivity:EffectiveTimeout"]</dt>
+            <dd>@ConnectivityProbeView.Number(result.TimeoutMilliseconds)<small>@L["Connectivity:MillisecondUnit"]</small></dd>
+            <dd class="ut-fact-note">@L["Connectivity:UnmeasuredOverhead", view.UnmeasuredOverhead]</dd>
+        </div>
+    </dl>
+</div>
+
+<div class="ut-stage-list">
+    <article id="ut-evidence-dns" class="@StageClass("dns")">
+        <header class="ut-stage-head">
+            <h3>@ConnectivityProbeView.StageName(L, "dns", result.ProbeKind, view.IsIpLiteral)</h3>
+            @Status(view.Stages[0].Role, result.ResolutionError is not null ? L["Connectivity:StageFailed"]
+                : result.ResolvedAddresses.Count == 0 ? L["Connectivity:NoneReported"] : L["Pipeline:IpCount", result.ResolvedAddresses.Count])
+        </header>
+        <div class="ut-addr-row">
+            <span class="ut-addr-label">@L["Connectivity:Addresses"]</span>
+            @if (result.ResolvedAddresses.Count == 0)
+            {
+                <span class="ut-muted">@L["Connectivity:NoneReported"]</span>
+            }
+            else
+            {
+                <div class="ut-addr-chips">
+                    @foreach (var address in result.ResolvedAddresses)
+                    {
+                        <span class="ut-addr-chip mo-vl-mono">
+                            @address <MoCopyButton Label="@L["Copy:Value", address]" Value="@address" />
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+        @if (result.ResolutionError is { } resolution)
+        {
+            <div class="ut-stage-callout">
+                <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Connectivity:ResolutionError"]">@resolution</MoSemanticCallout>
+            </div>
+        }
+    </article>
+
+    @if (result.Ping is { } ping)
+    {
+        <article id="ut-evidence-ping" class="@StageClass("ping")">
+            <header class="ut-stage-head"><h3>@L["Connectivity:PingTitle"]</h3>@Outcome(ping.Succeeded)</header>
+            <dl class="ut-key-values">
+                <UtilitiesKeyValue Label="@L["Connectivity:ReplyAddress"]" Value="@Available(ping.ReplyAddress)" Copy="@(!string.IsNullOrWhiteSpace(ping.ReplyAddress))" />
+                <UtilitiesKeyValue Label="@L["Connectivity:PingStatus"]" Value="@Available(ping.Status)" />
+                <UtilitiesKeyValue Label="@L["Connectivity:PingLatency"]" Value="@ConnectivityProbeView.Milliseconds(L, ping.LatencyMilliseconds)" />
+                <UtilitiesKeyValue Label="@L["Connectivity:Failure"]" Value="@Reported(ping.FailureMessage)" Monospace="false" Wide="@(ping.FailureMessage is not null)" />
+            </dl>
+        </article>
+    }
+
+    @if (result.Tcp is { } tcp)
+    {
+        <article id="ut-evidence-tcp" class="@StageClass("tcp")">
+            <header class="ut-stage-head"><h3>@L["Connectivity:TcpTitle"]</h3>@Outcome(tcp.Succeeded)</header>
+            <dl class="ut-key-values">
+                <UtilitiesKeyValue Label="@L["Connectivity:RemoteEndpoint"]" Value="@Available(tcp.RemoteEndpoint)" Copy="@(!string.IsNullOrWhiteSpace(tcp.RemoteEndpoint))" />
+                <UtilitiesKeyValue Label="@L["Connectivity:TcpLatency"]" Value="@ConnectivityProbeView.Milliseconds(L, tcp.LatencyMilliseconds)" />
+                <UtilitiesKeyValue Label="@L["Connectivity:Failure"]" Value="@Reported(tcp.FailureMessage)" Monospace="false" Wide="@(tcp.FailureMessage is not null)" />
+            </dl>
+        </article>
+    }
+
+    @if (result.Http is { } http)
+    {
+        <article id="ut-evidence-http" class="@StageClass("http")">
+            <header class="ut-stage-head">
+                <h3>@ConnectivityProbeView.StageName(L, "http", result.ProbeKind, view.IsIpLiteral)</h3>
+                @Status(view.Stages[^1].Role, L[view.HttpSkipped ? "Connectivity:NotAttempted"
+                    : http.Succeeded ? "Connectivity:HttpResponseReceived" : "Connectivity:StageFailed"])
+            </header>
+            <dl class="ut-key-values">
+                <UtilitiesKeyValue Label="@L["Connectivity:Method"]">
+                    <span class="mo-vl-badge mo-vl-role--third">@http.Method</span>
+                </UtilitiesKeyValue>
+                <UtilitiesKeyValue Label="@L["Connectivity:StatusCode"]"
+                                   Value="@(view.StatusCode is not null ? ConnectivityProbeView.StatusText(http) : L[view.HttpSkipped ? "Connectivity:NotAttempted" : "Connectivity:NotAvailable"].Value)" />
+                <UtilitiesKeyValue Label="@L["Connectivity:RequestUri"]" Value="@http.RequestUri" Copy="true" Wide="true" />
+                <UtilitiesKeyValue Label="@L["Connectivity:ServerHeader"]" Value="@Reported(http.ServerHeader)" />
+                <UtilitiesKeyValue Label="@L["Connectivity:HttpLatency"]"
+                                   Value="@(view.HttpSkipped ? L["Connectivity:NotAttempted"].Value : ConnectivityProbeView.Milliseconds(L, http.LatencyMilliseconds))" />
+                <UtilitiesKeyValue Label="@L["Connectivity:RedirectPolicy"]" Value="@L["Connectivity:RedirectNotFollowed"]" Monospace="false" Wide="true" />
+                @if (result.ProbeKind == ConnectivityProbeKind.Https)
+                {
+                    <UtilitiesKeyValue Label="@L["Connectivity:TlsRequestOption"]" Wide="true">
+                        @Status(view.CertificateBypassed ? MoVisualRole.Warning : MoVisualRole.Success,
+                            L[view.CertificateBypassed ? "Connectivity:CertificateBypassed" : "Connectivity:CertificateValidated"])
+                    </UtilitiesKeyValue>
+                }
+                <UtilitiesKeyValue Label="@L["Connectivity:Failure"]" Value="@(view.HttpSkipped ? L["Pipeline:SkippedReason"].Value : Reported(http.FailureMessage))"
+                                   Monospace="false" Wide="@(http.FailureMessage is not null)" />
+            </dl>
+            @if (view.StatusCode is >= 400)
+            {
+                <div class="ut-stage-callout">
+                    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@($"HTTP {ConnectivityProbeView.StatusText(http)}")">
+                        @L["Connectivity:HttpErrorResponseNote", view.StatusCode.Value]
+                    </MoSemanticCallout>
+                </div>
+            }
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ConnectivityProbeRun Run { get; set; } = default!;
+    [Parameter] public string? SelectedStage { get; set; }
+
+    private string StageClass(string id) => id == SelectedStage ? "ut-stage-block is-focused" : "ut-stage-block";
+    private string Available(string? value) => string.IsNullOrWhiteSpace(value) ? L["Connectivity:NotAvailable"] : value;
+    private string Reported(string? value) => string.IsNullOrWhiteSpace(value) ? L["Connectivity:NoneReported"] : value;
+
+    private RenderFragment Outcome(bool succeeded) => Status(succeeded ? MoVisualRole.Success : MoVisualRole.Error,
+        L[succeeded ? "Connectivity:StageSucceeded" : "Connectivity:StageFailed"]);
+
+    private static RenderFragment Status(MoVisualRole role, string label) =>
+        @<span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@label</span>;
+}

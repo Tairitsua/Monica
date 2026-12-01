@@ -1,0 +1,28 @@
+@inject IStringLocalizer<UtilitiesResource> L
+
+<div class="ut-key-value @(Wide ? "is-wide" : null)">
+    <dt>@Label</dt>
+    <dd>
+        @if (ChildContent is not null)
+        {
+            @ChildContent
+        }
+        else
+        {
+            <span class="@(Monospace ? "mo-vl-mono" : null)">@Value</span>
+        }
+        @if (Copy && !string.IsNullOrWhiteSpace(Value))
+        {
+            <MoCopyButton Label="@L["Copy:Value", Value]" Value="@Value" />
+        }
+    </dd>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public bool Copy { get; set; }
+    [Parameter] public bool Wide { get; set; }
+    [Parameter] public bool Monospace { get; set; } = true;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

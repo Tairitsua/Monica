@@ -1,29 +1,60 @@
-@using Monica.UI.Shared.Components.Navigation
-@using Monica.Utilities.Localization
+@using Microsoft.Extensions.Options
+@using Monica.Modules
 @using Monica.Utilities.Pages
 @inject IStringLocalizer<UtilitiesResource> L
+@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject ConnectivityProbeState Probe
+@inject TextTransformState Text
 
-<div class="utilities-page mo-page-shell mo-page-shell--full-width">
-    <header class="utilities-heading">
-        <span class="utilities-family">@L["Page:Title"]</span>
-        <h1>@L[IsTextPage ? "TextJson:Title" : "Connectivity:Title"]</h1>
-        <p>@L[IsTextPage ? "TextJson:Subtitle" : "Connectivity:Subtitle"]</p>
-    </header>
-    <MoWorkbenchNavigation Label="@L["Page:Navigation"]">
+<div class="utilities-workspace mo-page-shell mo-page-shell--full-width">
+    <MoPageMasthead Title="@L[IsTextPage ? "TextJson:Title" : "Connectivity:Title"]"
+                    Icon="@(IsTextPage ? MoIcons.Code : MoIcons.Network)"
+                    Crumb="@L["Page:Title"]">
+        <Meta>
+            @if (IsTextPage)
+            {
+                <span class="mo-vl-capsule mo-vl-capsule--outline">@L["TextJson:Unicode"]</span>
+            }
+            else
+            {
+                <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info @(Probe.IsBusy ? "mo-vl-status--live" : null)">
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Connectivity:Origin", ShellOptions.Value.GetAppId()]
+                </span>
+                <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@L["Connectivity:Maximum", Probe.MaximumTimeoutMilliseconds]</span>
+            }
+            <span class="mo-vl-capsule mo-vl-role--third">@L[IsTextPage ? "Page:Circuit" : "Page:Live"]</span>
+        </Meta>
+        <Actions>
+            <MudButton Class="ut-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Sliders" OnClick="OpenInspector">
+                @L[IsTextPage ? "Sheet:ProvenanceRules" : "Sheet:Options"]
+            </MudButton>
+        </Actions>
+    </MoPageMasthead>
+
+    <MoWorkbenchNavigation Label="@L["Page:Navigation"]" Compact="true">
         <a href="@UIUtilitiesPage.PAGE_URL" aria-current="@(!IsTextPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Network" Size="1.5rem" />@L["Tabs:Connectivity"]
+            <MoIcon Icon="@MoIcons.Network" />@L["Tabs:Connectivity"]
+            @if (Probe.IsBusy || Probe.LastResult is not null)
+            {
+                var role = Probe.IsBusy ? MoVisualRole.Info : Probe.LastResult!.Succeeded ? MoVisualRole.Success : MoVisualRole.Error;
+                <span class="mo-vl-swatch ut-route-dot @role.ToCssClass()" aria-hidden="true"></span>
+            }
         </a>
         <a href="@UIUtilitiesTextPage.PAGE_URL" aria-current="@(IsTextPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Code" Size="1.5rem" />@L["Tabs:TextJson"]
+            <MoIcon Icon="@MoIcons.Code" />@L["Tabs:TextJson"]
+            @if (Text.ErrorMessage is not null || Text.LastResult is not null)
+            {
+                var role = Text.ErrorMessage is not null ? MoVisualRole.Warning : MoVisualRole.Success;
+                <span class="mo-vl-swatch ut-route-dot @role.ToCssClass()" aria-hidden="true"></span>
+            }
         </a>
     </MoWorkbenchNavigation>
+
     @ChildContent
 </div>
 
 @code {
-    /// <summary>Gets or sets whether the text workspace is current; connectivity is the default.</summary>
     [Parameter] public bool IsTextPage { get; set; }
-
-    /// <summary>Gets or sets the selected tool's working surface.</summary>
     [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+    [Parameter, EditorRequired] public EventCallback OpenInspector { get; set; }
 }

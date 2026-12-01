@@ -3,6 +3,7 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Shell.Models;
+using Monica.Utilities.Connectivity.Models;
 using Monica.Utilities.Localization;
 using Monica.Utilities.Pages;
 using Monica.Utilities.UIUtilities.State;
@@ -85,4 +86,14 @@ public static class ModuleUtilitiesUIBuilderExtensions
 /// </summary>
 public class ModuleUtilitiesUIOption : ModuleOptions<ModuleUtilitiesUI>
 {
+    /// <summary>
+    /// Configures host-owned draft presets. Defaults to an empty list. Selecting one fills the
+    /// form and requires the operator to submit it explicitly.
+    /// </summary>
+    public IReadOnlyList<ConnectivityProbePreset> ProbePresets { get; set; } = [];
 }
+
+/// <summary>A host-configured shortcut that fills a draft without initiating network traffic.</summary>
+/// <param name="Label">Operator-facing name supplied by the host.</param>
+/// <param name="Request">Target and protocol defaults for the next manual probe.</param>
+public sealed record ConnectivityProbePreset(string Label, ConnectivityProbeRequest Request);

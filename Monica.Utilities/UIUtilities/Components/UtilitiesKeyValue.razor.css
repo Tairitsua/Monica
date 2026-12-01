@@ -1,0 +1,17 @@
+.ut-key-value {
+    display: grid;
+    grid-template-columns: minmax(70px, 1fr) minmax(0, 2.25fr);
+    align-items: start;
+    gap: 8px;
+    min-width: 0;
+    padding-block: 8px;
+    border-bottom: 1px dashed var(--mud-palette-lines-default);
+}
+
+.ut-key-value.is-wide { grid-column: 1 / -1; }
+.ut-key-value dt { color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.ut-key-value dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
+@container utilities (max-width: 560px) {
+    .ut-key-value { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+}

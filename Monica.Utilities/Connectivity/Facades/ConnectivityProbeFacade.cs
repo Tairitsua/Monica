@@ -51,8 +51,15 @@ public sealed class ConnectivityProbeFacade
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to execute utilities connectivity probe for host {Host}.", request.Host);
+            var explanation = ex switch
+            {
+                ArgumentException { ParamName: nameof(ConnectivityProbeRequest.Host) } => _localizer["ServiceMessages:ProbeHostRequired"].Value,
+                ArgumentException { ParamName: nameof(ConnectivityProbeRequest.Port) } => _localizer["ServiceMessages:ProbeInvalidPort"].Value,
+                UriFormatException => _localizer["ServiceMessages:ProbeInvalidUri"].Value,
+                _ => ex.GetMessageRecursively()
+            };
             return Result.Failure<ConnectivityProbeResult>(
-                _localizer["ServiceMessages:ConnectivityProbeFailed", ex.GetMessageRecursively()].Value,
+                _localizer["ServiceMessages:ConnectivityProbeFailed", explanation].Value,
                 GetStatus(ex));
         }
     }
@@ -61,7 +68,7 @@ public sealed class ConnectivityProbeFacade
     {
         return exception switch
         {
-            ArgumentException => ResultStatus.BadRequest,
+            ArgumentException or UriFormatException => ResultStatus.BadRequest,
             InvalidOperationException => ResultStatus.BadRequest,
             OperationCanceledException => ResultStatus.BadRequest,
             _ => ResultStatus.InternalError

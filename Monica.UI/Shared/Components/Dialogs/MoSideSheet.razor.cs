@@ -70,6 +70,10 @@ public partial class MoSideSheet : IAsyncDisposable
     /// <remarks>Only applies when <see cref="InsetHeader"/> and <see cref="TabPanels"/> are supplied.</remarks>
     [Parameter] public bool WrapTabs { get; set; }
 
+    /// <summary>Uses a compact tonal fill for the selected native tab. Defaults to false.</summary>
+    /// <remarks>Applies to inset tabs without a tab accessory.</remarks>
+    [Parameter] public bool TonalTabs { get; set; }
+
     /// <summary>Gets or sets whether Close, Escape, and backdrop dismissal are enabled. Defaults to true.</summary>
     /// <remarks>Disabling dismissal does not prevent route retirement or disposal of owned business work.</remarks>
     [Parameter] public bool Dismissible { get; set; } = true;

@@ -1,384 +1,212 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Microsoft.JSInterop
-@using Monica.Utilities.Connectivity.Models
-@using Monica.Utilities.Localization
-@implements IAsyncDisposable
-@inject ConnectivityProbeState State
+@using Microsoft.Extensions.Options
+@using Monica.Modules
 @inject IStringLocalizer<UtilitiesResource> L
+@inject ConnectivityProbeState State
+@inject IOptions<ModuleUtilitiesUIOption> UiOptions
+@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
 
-<div class="connectivity-panel" aria-busy="@(State.IsBusy ? "true" : "false")">
-    <div class="connectivity-panel__layout">
-        <section class="connectivity-panel__request" @ref="_requestOwner">
-            <header class="connectivity-panel__request-heading">
-                <MoIcon Icon="@MoIcons.Globe" aria-hidden="true" Size="1.5rem" />
-                <div><h2>@L["Connectivity:RequestTitle"]</h2><p>@L["Connectivity:ScopeNote"]</p></div>
-            </header>
-            <form class="connectivity-panel__form" @onsubmit="RunProbeAsync" @onsubmit:preventDefault>
-                <div class="connectivity-panel__fields">
-                    <MudTextField T="string" @bind-Value="State.Host" Label="@L["Connectivity:TargetHost"]"
-                                  Placeholder="@L["Connectivity:TargetHostPlaceholder"]" Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" Immediate="true" Disabled="@State.IsBusy" />
-                    <MudSelect T="ConnectivityProbeKind" Value="State.ProbeKind" ValueChanged="State.SetProbeKind"
-                               Label="@L["Connectivity:ProbeKind"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@State.IsBusy" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                        <MudSelectItem T="ConnectivityProbeKind" Value="ConnectivityProbeKind.Ping">@L["Connectivity:Kinds:Ping"]</MudSelectItem>
-                        <MudSelectItem T="ConnectivityProbeKind" Value="ConnectivityProbeKind.Tcp">@L["Connectivity:Kinds:Tcp"]</MudSelectItem>
-                        <MudSelectItem T="ConnectivityProbeKind" Value="ConnectivityProbeKind.Http">@L["Connectivity:Kinds:Http"]</MudSelectItem>
-                        <MudSelectItem T="ConnectivityProbeKind" Value="ConnectivityProbeKind.Https">@L["Connectivity:Kinds:Https"]</MudSelectItem>
-                    </MudSelect>
-                    <div class="connectivity-panel__numbers @(State.RequiresPort ? "connectivity-panel__numbers--paired" : null)">
-                        @if (State.RequiresPort)
+@{
+    var draft = State.Draft;
+    var endpoint = PreviewEndpoint(draft);
+    var view = State.LatestRun is { } run ? new ConnectivityProbeView(run) : null;
+    var selectedStage = view?.Stages.Any(stage => stage.Id == Stage) == true ? Stage : null;
+    var outcome = view?.Role ?? (State.IsBusy ? MoVisualRole.Info : MoVisualRole.Neutral);
+}
+
+<UtilitiesWorkspace OpenInspector='() => ShowSheet("options")'>
+    <section class="mo-vl-surface ut-cmd-surface" aria-label="@L["Connectivity:Title"]">
+        <form class="ut-cmd-form" novalidate @onsubmit="RunProbeAsync" @onsubmit:preventDefault>
+            <div class="ut-cmd-row">
+                <div class="ut-field ut-field-kind">
+                    <span class="ut-field-label">@L["Connectivity:ProbeKind"]</span>
+                    <div class="mo-vl-segment ut-kind-seg" role="group" aria-label="@L["Connectivity:ProbeKind"]">
+                        @foreach (var kind in Enum.GetValues<ConnectivityProbeKind>())
                         {
-                            <MudNumericField T="int?" @bind-Value="State.Port" Label="@L["Connectivity:Port"]"
-                                             Placeholder="@L["Connectivity:PortPlaceholder"]" Variant="Variant.Outlined"
-                                             Margin="Margin.Dense" Min="1" Max="65535" Immediate="true" Disabled="@State.IsBusy" />
+                            <button type="button" disabled="@State.IsBusy" aria-pressed="@Pressed(draft.ProbeKind == kind)"
+                                    @onclick="() => State.SetProbeKind(kind)">@ConnectivityProbeView.KindName(L, kind)</button>
                         }
-                        <MudNumericField T="int" @bind-Value="State.TimeoutMilliseconds" Label="@L["Connectivity:Timeout"]"
-                                         Variant="Variant.Outlined" Margin="Margin.Dense" Min="250"
-                                         Max="@State.MaximumTimeoutMilliseconds" Immediate="true" Disabled="@State.IsBusy" />
-                    </div>
-                    <p class="connectivity-panel__helper">@L["Connectivity:TimeoutHelper"]</p>
-                    @if (State.RequiresHttpPath)
-                    {
-                        <MudTextField T="string" @bind-Value="State.Path" Label="@L["Connectivity:Path"]"
-                                      Placeholder="@L["Connectivity:PathPlaceholder"]" Variant="Variant.Outlined"
-                                      Margin="Margin.Dense" Immediate="true" Disabled="@State.IsBusy" />
-                    }
-                    @if (State.ShowsCertificateToggle)
-                    {
-                        <div class="connectivity-panel__certificate">
-                            <MudCheckBox T="bool" @bind-Value="State.AllowInvalidCertificate" Color="Color.Warning"
-                                         Label="@L["Connectivity:SkipCertificateValidation"]" Disabled="@State.IsBusy" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" />
-                            <p class="connectivity-panel__helper">@L["Connectivity:CertificateBypassHelper"]</p>
-                            @if (State.AllowInvalidCertificate)
-                            {
-                                <p class="connectivity-panel__warning">@L["Connectivity:CertificateBypassWarning"]</p>
-                            }
-                        </div>
-                    }
-                    <p class="connectivity-panel__helper">@GetHintText()</p>
-                    @if (!string.IsNullOrWhiteSpace(State.ErrorMessage))
-                    {
-                        <div class="connectivity-panel__error" role="alert">
-                            <h3 tabindex="-1" @ref="_errorHeading">@L["Connectivity:ErrorTitle"]</h3>
-                            <p>@State.ErrorMessage</p>
-                        </div>
-                    }
-                    <div class="connectivity-panel__actions">
-                        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@State.IsBusy">
-                            @if (State.IsBusy)
-                            {
-                                <MudProgressCircular Color="Color.Inherit" Indeterminate="true" Size="Size.Small" Class="mr-2" />
-                                @L["Connectivity:Running"]
-                            }
-                            else
-                            {
-                                <MoIcon Icon="@MoIcons.Play" Class="mr-1" aria-hidden="true" Size="1.5rem" />
-                                @L["Connectivity:Run"]
-                            }
-                        </MudButton>
-                        <MudButton ButtonType="ButtonType.Button" Variant="Variant.Text" Color="Color.Default"
-                                   OnClick="Reset" Disabled="@State.IsBusy">@L["Connectivity:Reset"]</MudButton>
                     </div>
                 </div>
-            </form>
-        </section>
-        <section class="connectivity-panel__evidence" @ref="_evidenceOwner">
-            <header class="connectivity-panel__evidence-heading">
-                <h2 tabindex="-1" @ref="_resultHeading">@(State.IsBusy && State.LastResult is not null
-                    ? L["Connectivity:PreviousCompleted"] : L["Connectivity:LatestCompleted"])</h2>
-            </header>
-            <p class="connectivity-panel__live @(State.IsBusy ? null : "connectivity-panel__live--completed")" role="status" aria-live="polite" aria-atomic="true">
-                @if (State.IsBusy && State.ActiveRequest is { } activeRequest)
+                <label class="ut-field ut-field-host">
+                    <span class="ut-field-label">@L["Connectivity:TargetHost"]</span>
+                    <input class="ut-input mo-vl-mono" type="text" spellcheck="false" autocomplete="off" disabled="@State.IsBusy"
+                           placeholder="@L["Connectivity:TargetHostPlaceholder"]" @bind="State.Host" @bind:event="oninput" />
+                </label>
+                @if (State.RequiresPort)
                 {
-                    @L["Connectivity:RunningTarget", activeRequest.Host]
+                    <label class="ut-field ut-field-port">
+                        <span class="ut-field-label">@L["Connectivity:Port"]</span>
+                        <input class="ut-input mo-vl-mono" type="number" min="1" max="65535" disabled="@State.IsBusy"
+                               placeholder="@PortPlaceholder" @bind="State.Port" @bind:event="oninput" />
+                    </label>
                 }
-                else if (State.LastResult is { } announcedResult)
+                @if (State.RequiresHttpPath)
                 {
-                    @GetOutcomeText(announcedResult)
+                    <label class="ut-field ut-field-path">
+                        <span class="ut-field-label">@L["Connectivity:Path"]</span>
+                        <input class="ut-input mo-vl-mono" type="text" spellcheck="false" autocomplete="off" disabled="@State.IsBusy"
+                               placeholder="@L["Connectivity:PathPlaceholder"]" @bind="State.Path" @bind:event="oninput" />
+                    </label>
                 }
-            </p>
-            @if (State.LastResult is not { } result)
+                <label class="ut-field ut-field-timeout">
+                    <span class="ut-field-label">@L["Connectivity:Timeout"]</span>
+                    <input class="ut-input mo-vl-mono" type="number" min="250" max="@State.MaximumTimeoutMilliseconds"
+                           title="@L["Connectivity:TimeoutHelper"]" disabled="@State.IsBusy"
+                           @bind="TimeoutInput" @bind:event="oninput" />
+                </label>
+                <div class="ut-cmd-actions">
+                    <MudButton ButtonType="ButtonType.Submit" Class="ut-button" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                               StartIcon="@(State.IsBusy ? MoIcons.Loader : MoIcons.Play)" Disabled="@State.IsBusy">
+                        @L[State.IsBusy ? "Connectivity:Running" : "Connectivity:Run"]
+                    </MudButton>
+                    <MudButton Class="ut-button" Variant="Variant.Outlined" Disabled="@State.IsBusy" OnClick="Reset">@L["Connectivity:Reset"]</MudButton>
+                </div>
+            </div>
+
+            <div class="ut-cmd-meta">
+                <div class="ut-preview-line">
+                    <span class="ut-preview-tag">@L["Connectivity:NormalizedEndpoint"]</span>
+                    <code class="ut-preview-ep mo-vl-mono">@endpoint</code>
+                    @if (State.ShowsCertificateToggle)
+                    {
+                        <div class="ut-cert-inline @(draft.AllowInvalidCertificate ? "is-warn" : null)">
+                            <label class="ut-check">
+                                <input type="checkbox" disabled="@State.IsBusy" @bind="State.AllowInvalidCertificate" />
+                                <span>@L["Connectivity:SkipCertificateValidation"]</span>
+                            </label>
+                            @if (draft.AllowInvalidCertificate)
+                            {
+                                <span class="ut-cert-warn mo-vl-role--warning">
+                                    <MoIcon Icon="@MoIcons.Warning" Size="13px" />@L["Connectivity:CertificateBypassWarning"]
+                                </span>
+                            }
+                        </div>
+                    }
+                    <span class="ut-preview-hint">@L["Connectivity:TimeoutHelper"]</span>
+                </div>
+                @if (UiOptions.Value.ProbePresets.Count != 0)
+                {
+                    <div class="ut-presets-row">
+                        <span class="ut-presets-label" title="@L["Connectivity:PresetHelp"]">@L["Connectivity:Presets"]</span>
+                        <div class="ut-presets-chips">
+                            @foreach (var preset in UiOptions.Value.ProbePresets)
+                            {
+                                <button type="button" class="ut-preset-chip @(draft == preset.Request ? "is-active" : null)" disabled="@State.IsBusy"
+                                        aria-pressed="@Pressed(draft == preset.Request)" @onclick="() => State.LoadDraft(preset.Request)">
+                                    <span class="ut-preset-kind mo-vl-mono">@ProtocolTag(preset.Request.ProbeKind)</span>@preset.Label
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </form>
+    </section>
+
+    @if (State.ErrorMessage is { } error)
+    {
+        <div class="ut-alert-wrap" role="alert" tabindex="-1" @ref="_errorHeading">
+            <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Connectivity:ErrorTitle"]">@error</MoSemanticCallout>
+        </div>
+    }
+
+    <section class="mo-vl-surface ut-sig @(State.IsBusy ? MoVisualRole.Info.ToCssClass() : outcome.ToCssClass())" aria-busy="@Pressed(State.IsBusy)">
+        @if (State.ActiveRequest is { } active)
+        {
+            <div class="ut-running-bar" role="status">
+                <MoIcon Icon="@MoIcons.Loader" Size="15px" Class="ut-spin" />
+                <span>@L["Connectivity:RunningFor", active.Host, ConnectivityProbeView.KindName(L, active.ProbeKind)]</span>
+                <span class="mo-vl-mono ut-running-ep">@PreviewEndpoint(active)</span>
+            </div>
+        }
+
+        <div class="ut-decision">
+            <div class="ut-decision-left">
+                <div class="ut-display-label">
+                    <span>@L[DisplayLabel(view)]</span>
+                    <span class="mo-vl-status mo-vl-status--pill @outcome.ToCssClass() @(State.IsBusy ? "mo-vl-status--live" : null)">
+                        <span class="mo-vl-status-dot" aria-hidden="true"></span>@OutcomeLabel(view)
+                    </span>
+                </div>
+                @if (view is not null)
+                {
+                    <MoDisplayValue Compact="true" Value="@ConnectivityProbeView.Number(view.Result.TotalDurationMilliseconds)" Unit="@L["Connectivity:MillisecondUnit"]"
+                                    AccessibleLabel="@ConnectivityProbeView.Milliseconds(L, view.Result.TotalDurationMilliseconds)" />
+                    <div class="ut-verdict-pills">
+                        <span class="ut-endpoint-pill mo-vl-mono" title="@view.Result.Endpoint">@view.Result.Endpoint</span>
+                        @if (view.StatusCode is { } code)
+                        {
+                            <span class="mo-vl-capsule mo-vl-mono @ConnectivityProbeView.HttpRole(code).ToCssClass()">HTTP @ConnectivityProbeView.StatusText(view.Result.Http)</span>
+                            <span class="mo-vl-capsule mo-vl-role--success">@L["Connectivity:Contact"]</span>
+                        }
+                        @if (view.IsRedirect)
+                        {
+                            <span class="mo-vl-capsule mo-vl-role--info">@L["Connectivity:RedirectNotFollowed"]</span>
+                        }
+                        @if (view.CertificateBypassed)
+                        {
+                            <span class="mo-vl-capsule mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@L["Connectivity:CertificateBypassed"]</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="ut-empty-lead">
+                        <h2>@L[State.ErrorMessage is not null ? "Connectivity:NoCompletedResult" : "Connectivity:NoResultTitle"]</h2>
+                        <p>@L[State.ErrorMessage is not null ? "Connectivity:NoCompletedResultHelper" : "Connectivity:NoResultSubtitle"]</p>
+                    </div>
+                }
+            </div>
+            @if (view is not null)
             {
-                <div class="connectivity-panel__empty"><MoContentState>
-                    <MoIcon Icon="@MoIcons.Globe" aria-hidden="true" Size="1.5rem" />
-                    <h3>@(State.ErrorMessage is null ? L["Connectivity:NoResultTitle"] : L["Connectivity:NoCompletedResult"])</h3>
-                    <p>@(State.ErrorMessage is null ? L["Connectivity:NoResultSubtitle"] : L["Connectivity:NoCompletedResultHelper"])</p>
-                </MoContentState></div>
+                <p class="mo-vl-lede ut-finding">@Finding(view)</p>
+            }
+        </div>
+
+        <ConnectivityPipelineTrace Run="@State.LatestRun" Draft="@draft" Endpoint="@endpoint" Origin="@ShellOptions.Value.GetAppId()"
+                                   SelectedStage="@selectedStage" IsBusy="@State.IsBusy" OnSelect="SelectStage"
+                                   OnEscalate="LoadEscalation" OnEvidence='() => ShowSheet("evidence")'
+                                   Summary="@(view is not null ? ResultSummary(view.Result) : null)" />
+    </section>
+
+    <div class="ut-lower-grid">
+        <section class="mo-vl-surface" aria-labelledby="ut-dossier-title">
+            <header class="mo-vl-surface-heading">
+                <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.FileText" Size="16px" /></span>
+                <div>
+                    <h2 id="ut-dossier-title">@L["Connectivity:Dossier"]</h2>
+                    <p>@L["Connectivity:DossierHint"]</p>
+                </div>
+            </header>
+            @if (view is not null)
+            {
+                <ConnectivityWireEvidence Run="@view.Run" SelectedStage="@selectedStage" />
             }
             else
             {
-                <div class="connectivity-panel__outcome @(result.Succeeded ? "connectivity-panel__outcome--success" : "connectivity-panel__outcome--warning")">
-                    <div class="connectivity-panel__outcome-title">
-                        <MoIcon Icon="@(result.Succeeded ? MoIcons.Success : MoIcons.Warning)" aria-hidden="true" Size="1.5rem" />
-                        <h3>@GetOutcomeText(result)</h3>
-                    </div>
-                    <p class="connectivity-panel__endpoint">@result.Endpoint</p>
-                    <p class="connectivity-panel__summary">@GetResultSummary(result)</p>
-                </div>
-                <div class="connectivity-panel__dossier">
-                    <dl class="connectivity-panel__facts">
-                        <dt>@L["Connectivity:ProbeType"]</dt><dd>@GetKindText(result.ProbeKind)</dd>
-                        <dt>@L["Connectivity:Host"]</dt><dd>@result.Host</dd>
-                        <dt>@L["Connectivity:Port"]</dt><dd>@(result.Port?.ToString() ?? L["Connectivity:NoneReported"].Value)</dd>
-                        <dt>@L["Connectivity:EffectiveTimeout"]</dt><dd>@FormatMilliseconds(result.TimeoutMilliseconds)</dd>
-                        <dt>@L["Connectivity:StartedAt"]</dt><dd>@UiTime.Format(result.StartedAt)</dd>
-                        <dt>@L["Connectivity:Duration"]</dt><dd>@FormatMilliseconds(result.TotalDurationMilliseconds)</dd>
-                    </dl>
-                    <section class="connectivity-panel__group">
-                        <div class="connectivity-panel__group-heading">
-                            <h3>@L["Connectivity:AddressResolution"]</h3>
-                            <span class="connectivity-panel__stage @(result.ResolutionError is not null ? "connectivity-panel__stage--warning" : null)">
-                                @(result.ResolutionError is not null ? L["Connectivity:AddressResolutionFailed"]
-                                    : result.ResolvedAddresses.Count > 0 ? L["Connectivity:AddressResolved"] : L["Connectivity:NoneReported"])
-                            </span>
-                        </div>
-                        @if (result.ResolvedAddresses.Count > 0)
-                        {
-                            <ul class="connectivity-panel__addresses">
-                                @foreach (var address in result.ResolvedAddresses)
-                                {
-                                    <li>@address</li>
-                                }
-                            </ul>
-                        }
-                        else
-                        {
-                            <p class="connectivity-panel__helper">@L["Connectivity:NoneReported"]</p>
-                        }
-                        @if (result.ResolutionError is not null)
-                        {
-                            <dl class="connectivity-panel__facts"><dt>@L["Connectivity:ResolutionError"]</dt><dd>@result.ResolutionError</dd></dl>
-                        }
-                    </section>
-                    @if (result.Ping is { } ping)
-                    {
-                        <section class="connectivity-panel__group">
-                            <div class="connectivity-panel__group-heading">
-                                <h3>@L["Connectivity:PingTitle"]</h3>
-                                <span class="connectivity-panel__stage @(ping.Succeeded ? "connectivity-panel__stage--success" : "connectivity-panel__stage--warning")">@GetStageText(ping.Succeeded)</span>
-                            </div>
-                            <dl class="connectivity-panel__facts">
-                                <dt>@L["Connectivity:ReplyAddress"]</dt><dd>@Available(ping.ReplyAddress)</dd>
-                                <dt>@L["Connectivity:PingStatus"]</dt><dd>@Available(ping.Status)</dd>
-                                <dt>@L["Connectivity:PingLatency"]</dt><dd>@FormatMilliseconds(ping.LatencyMilliseconds)</dd>
-                                <dt>@L["Connectivity:Failure"]</dt><dd>@Reported(ping.FailureMessage)</dd>
-                            </dl>
-                        </section>
-                    }
-                    @if (result.Tcp is { } tcp)
-                    {
-                        <section class="connectivity-panel__group">
-                            <div class="connectivity-panel__group-heading">
-                                <h3>@L["Connectivity:TcpTitle"]</h3>
-                                <span class="connectivity-panel__stage @(tcp.Succeeded ? "connectivity-panel__stage--success" : "connectivity-panel__stage--warning")">@GetStageText(tcp.Succeeded)</span>
-                            </div>
-                            <dl class="connectivity-panel__facts">
-                                <dt>@L["Connectivity:RemoteEndpoint"]</dt><dd>@Available(tcp.RemoteEndpoint)</dd>
-                                <dt>@L["Connectivity:TcpLatency"]</dt><dd>@FormatMilliseconds(tcp.LatencyMilliseconds)</dd>
-                                <dt>@L["Connectivity:Failure"]</dt><dd>@Reported(tcp.FailureMessage)</dd>
-                            </dl>
-                        </section>
-                    }
-                    @if (result.Http is { } http)
-                    {
-                        var httpSkipped = result.Tcp is { Succeeded: false };
-                        <section class="connectivity-panel__group">
-                            <div class="connectivity-panel__group-heading">
-                                <h3>@L["Connectivity:HttpTitle"]</h3>
-                                <span class="connectivity-panel__stage @(httpSkipped ? null : http.Succeeded ? "connectivity-panel__stage--success" : "connectivity-panel__stage--warning")">
-                                    @(httpSkipped ? L["Connectivity:NotAttempted"] : http.Succeeded ? L["Connectivity:HttpResponseReceived"] : L["Connectivity:StageFailed"])
-                                </span>
-                            </div>
-                            <dl class="connectivity-panel__facts">
-                                <dt>@L["Connectivity:Method"]</dt><dd>@http.Method</dd>
-                                <dt>@L["Connectivity:RequestUri"]</dt><dd>@http.RequestUri</dd>
-                                <dt>@L["Connectivity:StatusCode"]</dt><dd>@(http.StatusCode is { } code ? ((int)code).ToString() : L[httpSkipped ? "Connectivity:NotAttempted" : "Connectivity:NotAvailable"].Value)</dd>
-                                <dt>@L["Connectivity:ReasonPhrase"]</dt><dd>@Available(http.ReasonPhrase)</dd>
-                                <dt>@L["Connectivity:ServerHeader"]</dt><dd>@Reported(http.ServerHeader)</dd>
-                                <dt>@L["Connectivity:HttpLatency"]</dt><dd>@(httpSkipped ? L["Connectivity:NotAttempted"].Value : FormatMilliseconds(http.LatencyMilliseconds))</dd>
-                                <dt>@L["Connectivity:Failure"]</dt><dd>@Reported(http.FailureMessage)</dd>
-                            </dl>
-                            @if (http.StatusCode is { } errorStatus && (int)errorStatus >= 400)
-                            {
-                                <p class="connectivity-panel__warning">@L["Connectivity:HttpErrorResponseNote", (int)errorStatus]</p>
-                            }
-                        </section>
-                    }
-                    @if (result.ProbeKind == ConnectivityProbeKind.Https && State.CompletedRequest is { } completedRequest)
-                    {
-                        <section class="connectivity-panel__group">
-                            <h3>@L["Connectivity:TlsRequestOption"]</h3>
-                            <p class="@(completedRequest.AllowInvalidCertificate ? "connectivity-panel__warning" : "connectivity-panel__helper")">
-                                @(completedRequest.AllowInvalidCertificate ? L["Connectivity:CertificateBypassed"] : L["Connectivity:CertificateValidated"])
-                            </p>
-                        </section>
-                    }
-                </div>
+                <MoContentState Compact="true">
+                    <MoIcon Icon="@MoIcons.Network" Size="20px" />
+                    <p>@L[State.ErrorMessage is not null ? "Connectivity:NoCompletedResultHelper" : "Connectivity:NoResultSubtitle"]</p>
+                </MoContentState>
             }
         </section>
+        <aside class="mo-vl-surface ut-trail-surface" aria-labelledby="ut-trail-title">
+            <header class="mo-vl-surface-heading">
+                <span class="mo-vl-tile mo-vl-role--third"><MoIcon Icon="@MoIcons.History" Size="16px" /></span>
+                <div>
+                    <h2 id="ut-trail-title">@L["Trail:Title"]</h2>
+                    <p>@L["Trail:Scope"]</p>
+                </div>
+                <span class="mo-vl-capsule mo-vl-capsule--outline ut-trail-count">@State.Trail.Count</span>
+            </header>
+            <div class="mo-vl-surface-body">
+                <ConnectivityProbeTrail Runs="@State.Trail" LatestRunId="@State.LatestRun?.Id" IsBusy="@State.IsBusy" SelectedRun="@RunId" OnInspect="InspectFromPage" OnLoad="State.LoadDraft" />
+            </div>
+        </aside>
     </div>
-</div>
+</UtilitiesWorkspace>
 
-@code {
-    private readonly CancellationTokenSource _lifetimeCancellation = new();
-    private ElementReference _requestOwner;
-    private ElementReference _evidenceOwner;
-    private ElementReference _resultHeading;
-    private ElementReference _errorHeading;
-    private Task _probeTask = Task.CompletedTask;
-    private Task _revealTask = Task.CompletedTask;
-    private long? _pendingRevealRevision;
-    private bool _pendingErrorFocus;
-    private bool _disposed;
-
-    protected override void OnInitialized() => State.Changed += OnStateChangedAsync;
-
-    private Task OnStateChangedAsync() => _disposed ? Task.CompletedTask : InvokeAsync(() =>
-    {
-        if (!_disposed)
-            StateHasChanged();
-    });
-
-    private Task RunProbeAsync()
-    {
-        if (_disposed || State.IsBusy || !_probeTask.IsCompleted)
-            return Task.CompletedTask;
-        _pendingRevealRevision = null;
-        _probeTask = RunOwnedProbeAsync();
-        return _probeTask;
-    }
-
-    private async Task RunOwnedProbeAsync()
-    {
-        try
-        {
-            var operation = State.RunAsync(_lifetimeCancellation.Token);
-            var revision = State.Revision;
-            var result = await operation;
-            if (!IsCurrent(revision))
-                return;
-            _pendingRevealRevision = revision;
-            _pendingErrorFocus = result.IsFailure();
-        }
-        catch (OperationCanceledException exception) when (_disposed || exception.CancellationToken.IsCancellationRequested)
-        {
-        }
-    }
-
-    private bool IsCurrent(long revision) => !_disposed && !_lifetimeCancellation.IsCancellationRequested && State.Revision == revision;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_pendingRevealRevision is not { } revision || !_revealTask.IsCompleted)
-            return;
-        _pendingRevealRevision = null;
-        _revealTask = RevealCompletionAsync(revision, _pendingErrorFocus);
-        try
-        {
-            await _revealTask;
-        }
-        finally
-        {
-            // A newer completion can render while this reveal is awaiting geometry.
-            // OnAfterRenderAsync does not render again automatically after that await.
-            if (_pendingRevealRevision is { } pendingRevision && IsCurrent(pendingRevision))
-                StateHasChanged();
-        }
-    }
-
-    private async Task RevealCompletionAsync(long revision, bool errorFocus)
-    {
-        if (!IsCurrent(revision))
-            return;
-        try
-        {
-            if (errorFocus)
-            {
-                await _errorHeading.FocusAsync();
-                return;
-            }
-            var requestBounds = await _requestOwner.MudGetBoundingClientRectAsync();
-            if (!IsCurrent(revision))
-                return;
-            var evidenceBounds = await _evidenceOwner.MudGetBoundingClientRectAsync();
-            if (!IsCurrent(revision))
-                return;
-            if (evidenceBounds.Top >= requestBounds.Bottom - 1)
-                await _resultHeading.FocusAsync();
-        }
-        catch (JSDisconnectedException) when (_disposed)
-        {
-        }
-        catch (OperationCanceledException) when (_disposed)
-        {
-        }
-    }
-
-    private void Reset()
-    {
-        _pendingRevealRevision = null;
-        State.Reset();
-    }
-
-    private string FormatMilliseconds(long? value) => value is { } milliseconds ? $"{milliseconds} ms" : L["Connectivity:NotAvailable"].Value;
-    private string Available(string? value) => string.IsNullOrWhiteSpace(value) ? L["Connectivity:NotAvailable"].Value : value;
-    private string Reported(string? value) => string.IsNullOrWhiteSpace(value) ? L["Connectivity:NoneReported"].Value : value;
-    private string GetStageText(bool succeeded) => L[succeeded ? "Connectivity:StageSucceeded" : "Connectivity:StageFailed"].Value;
-    private string GetKindText(ConnectivityProbeKind kind) => kind switch
-    {
-        ConnectivityProbeKind.Ping => L["Connectivity:Kinds:Ping"].Value,
-        ConnectivityProbeKind.Tcp => L["Connectivity:Kinds:Tcp"].Value,
-        ConnectivityProbeKind.Http => L["Connectivity:Kinds:Http"].Value,
-        _ => L["Connectivity:Kinds:Https"].Value
-    };
-    private string GetOutcomeText(ConnectivityProbeResult result) => result.ProbeKind switch
-    {
-        ConnectivityProbeKind.Ping when result.Succeeded => L["Connectivity:EchoReceived"].Value,
-        ConnectivityProbeKind.Tcp when result.Succeeded => L["Connectivity:PortReachable"].Value,
-        _ when result.Succeeded => L["Connectivity:HttpResponseReceived"].Value,
-        _ => L["Connectivity:TransportFailed"].Value
-    };
-    private string GetHintText() => State.ProbeKind switch
-    {
-        ConnectivityProbeKind.Ping => L["Connectivity:HintPing"].Value,
-        ConnectivityProbeKind.Tcp => L["Connectivity:HintTcp"].Value,
-        _ => L["Connectivity:HintHttp"].Value
-    };
-    private string GetResultSummary(ConnectivityProbeResult result)
-    {
-        var unknownError = L["Connectivity:Summary:UnknownError"].Value;
-        return result.ProbeKind switch
-        {
-            ConnectivityProbeKind.Ping when result.Succeeded => L["Connectivity:Summary:PingSucceeded", result.Host,
-                result.Ping?.ReplyAddress ?? result.Host, result.Ping?.LatencyMilliseconds ?? result.TotalDurationMilliseconds].Value,
-            ConnectivityProbeKind.Ping => L["Connectivity:Summary:PingFailed", result.Host,
-                result.Ping?.FailureMessage ?? result.Ping?.Status ?? result.ResolutionError ?? unknownError].Value,
-            ConnectivityProbeKind.Tcp when result.Succeeded => L["Connectivity:Summary:TcpSucceeded", result.Endpoint,
-                result.Tcp?.LatencyMilliseconds ?? result.TotalDurationMilliseconds].Value,
-            ConnectivityProbeKind.Tcp => L["Connectivity:Summary:TcpFailed", result.Endpoint,
-                result.Tcp?.FailureMessage ?? result.ResolutionError ?? unknownError].Value,
-            _ when result.Succeeded => L["Connectivity:Summary:HttpSucceeded", result.Endpoint,
-                result.Http?.StatusCode is { } code ? $"{(int)code} {result.Http.ReasonPhrase}".TrimEnd() : L["Connectivity:Summary:HttpResponse"].Value,
-                result.Http?.LatencyMilliseconds ?? result.TotalDurationMilliseconds].Value,
-            _ => L["Connectivity:Summary:HttpFailed", result.Endpoint,
-                result.Http?.FailureMessage ?? result.Tcp?.FailureMessage ?? result.ResolutionError ?? unknownError].Value
-        };
-    }
-    public async ValueTask DisposeAsync()
-    {
-        if (_disposed)
-            return;
-        _disposed = true;
-        _pendingRevealRevision = null;
-        State.Changed -= OnStateChangedAsync;
-        await _lifetimeCancellation.CancelAsync();
-        try
-        {
-            await Task.WhenAll(_probeTask, _revealTask);
-        }
-        finally
-        {
-            _lifetimeCancellation.Dispose();
-        }
-    }
-}
+<UtilitiesInspectorSheet Sheet="@Sheet" RunId="@RunId" LatestProbe="@State.LatestRun" ProbeTrail="@State.Trail" ProbeBusy="@State.IsBusy" OnDismiss="CloseSheet" OnTabChanged="ReplaceSheet"
+                         OnInspect="InspectFromSheet" OnLoadProbe="LoadFromSheet" OnLatest="InspectLatest" />

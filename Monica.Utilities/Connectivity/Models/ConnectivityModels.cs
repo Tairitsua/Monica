@@ -33,6 +33,8 @@ public enum ConnectivityProbeKind
 /// </summary>
 public sealed record ConnectivityProbeRequest
 {
+    internal const int MINIMUM_TIMEOUT_MILLISECONDS = 250;
+
     /// <summary>
     /// Gets or sets the target host name or IP address to probe.
     /// </summary>
@@ -85,7 +87,7 @@ public sealed record ConnectivityProbeRequest
         var timeout = TimeoutMilliseconds > 0
             ? TimeoutMilliseconds
             : defaultTimeoutMilliseconds;
-        timeout = Math.Clamp(timeout, 250, Math.Max(250, maximumTimeoutMilliseconds));
+        timeout = Math.Clamp(timeout, MINIMUM_TIMEOUT_MILLISECONDS, Math.Max(MINIMUM_TIMEOUT_MILLISECONDS, maximumTimeoutMilliseconds));
 
         var path = ProbeKind is ConnectivityProbeKind.Http or ConnectivityProbeKind.Https
             ? NormalizePath(string.IsNullOrWhiteSpace(Path) ? defaultHttpRequestPath : Path)
@@ -114,6 +116,23 @@ public sealed record ConnectivityProbeRequest
             AllowInvalidCertificate = ProbeKind == ConnectivityProbeKind.Https && AllowInvalidCertificate
         };
     }
+
+    internal string FormatEndpoint() => ProbeKind switch
+    {
+        ConnectivityProbeKind.Ping => Host,
+        ConnectivityProbeKind.Tcp => IPAddress.TryParse(Host, out var address)
+            ? new IPEndPoint(address, Port!.Value).ToString()
+            : $"{Host}:{Port}",
+        _ => BuildHttpUri().ToString()
+    };
+
+    internal Uri BuildHttpUri() => new UriBuilder
+    {
+        Scheme = ProbeKind == ConnectivityProbeKind.Https ? Uri.UriSchemeHttps : Uri.UriSchemeHttp,
+        Host = Host,
+        Port = Port!.Value,
+        Path = Path
+    }.Uri;
 
     private static string NormalizePath(string path)
     {
@@ -200,4 +219,10 @@ public sealed record ConnectivityHttpProbeResult(
     string? ReasonPhrase,
     string? ServerHeader,
     long? LatencyMilliseconds,
-    string? FailureMessage);
+    string? FailureMessage)
+{
+    /// <summary>
+    /// Gets whether the HTTPS connection failed because the requested validation policy rejected the server certificate.
+    /// </summary>
+    public bool CertificateValidationFailed { get; init; }
+}

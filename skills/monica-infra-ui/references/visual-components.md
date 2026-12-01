@@ -58,7 +58,7 @@ The example's localizer, `_open` state and `EvidenceContent` belong to the calle
 
 Use `TabAccessory` with `InsetHeader` and `TabPanels` for source, status, or selection marks that belong next to the native tabs. The accessory sits after the tab choices in the same stationary row and wraps below at narrow widths. Provide marks with their own accessible text. Keep actions that apply to the entire sheet in `HeaderContent` or `FooterContent`.
 
-Use `WrapTabs="true"` with `InsetHeader` for a short tab list that must stay visible at phone width, such as the four DataChannel evidence tabs. The tab bar can grow by a row while retaining native tab selection and keyboard behavior.
+Use `WrapTabs="true"` with `InsetHeader` for a short tab list that must stay visible at phone width, such as the four DataChannel evidence tabs. The tab bar can grow by a row while retaining native tab selection and keyboard behavior. Set `TonalTabs="true"` on an inset sheet without a tab accessory to give its selected tab a compact theme-colored fill. The Utilities inspectors use this treatment.
 
 The title supplies the live accessible name. `Width` defaults to `480px` and is capped at the viewport. `CloseLabel` optionally supplies a contextual localized label. `Dismissible` defaults to true; false disables Close, Escape and backdrop dismissal while the caller completes admitted work. It does not block route retirement or cancel business work. Keep feature composition inside these slots; the shared component owns outer padding, body scrolling and reduced-motion styling. Do not add another overlay, focus trap, Escape handler or scrolling body.
 

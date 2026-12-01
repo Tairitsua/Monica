@@ -85,6 +85,27 @@
     font-weight: 600;
 }
 .mo-side-sheet--inset-header .mo-side-sheet-tabs .mud-tab.mud-disabled { color: var(--mud-palette-text-disabled); }
+
+.mo-side-sheet--inset-header.mo-side-sheet--tonal-tabs .mo-side-sheet-tabs > .mud-tabs-tabbar {
+    padding-block-end: 10px;
+}
+
+.mo-side-sheet--inset-header.mo-side-sheet--tonal-tabs .mo-side-sheet-tabs .mud-tab {
+    min-height: 30px;
+    padding: 3px 11px;
+    border-radius: 6px;
+    font-size: 12.5px;
+}
+
+.mo-side-sheet--inset-header.mo-side-sheet--tonal-tabs .mo-side-sheet-tabs .mud-tab.mud-tab-active {
+    background: color-mix(in srgb, var(--mud-palette-primary) 11%, var(--mud-palette-surface));
+    box-shadow: none;
+}
+
+.mo-side-sheet--inset-header.mo-side-sheet--tonal-tabs .mo-side-sheet-tabs .mud-tab .mud-icon-root {
+    width: 15px;
+    height: 15px;
+}
 .mo-side-sheet--inset-header.mo-side-sheet--wrap-tabs .mud-tabs-tabbar-wrapper { width: 100%; flex-wrap: wrap; transform: none !important; }
 .mo-side-sheet--inset-header.mo-side-sheet--wrap-tabs .mud-tabs-tabbar-content { min-width: 0; width: 100%; }
 .mo-side-sheet--inset-header.mo-side-sheet--wrap-tabs .mud-tabs-scroll-button { display: none; }

@@ -1,38 +1,49 @@
-.utilities-page {
-    display: grid;
-    gap: 24px;
+.utilities-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+    container: utilities / inline-size;
+}
+
+.utilities-workspace ::deep .mo-vl-masthead {
+    --mo-vl-masthead-seal-size: 52px;
+}
+
+.utilities-workspace ::deep .ut-route-dot {
+    width: 6px;
+    height: 6px;
+    margin-inline-start: -3px;
+}
+
+.utilities-workspace ::deep .ut-button {
+    min-width: 0;
+    min-height: 34px;
+    padding-inline: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.utilities-workspace ::deep .ut-button .mud-button-icon-start {
+    margin-inline: 0 6px;
+}
+
+.utilities-workspace ::deep .ut-button .mud-button-icon-start .mud-icon-root {
+    font-size: 15px;
+}
+
+@container utilities (max-width: 560px) {
+    .utilities-workspace ::deep .mo-vl-masthead { --mo-vl-masthead-seal-size: 46px; }
+    .utilities-workspace ::deep .mo-vl-title { font-size: 24px; }
+}
+
+.utilities-workspace ::deep .ut-button.mud-button-outlined {
+    border-color: var(--mud-palette-lines-inputs);
     color: var(--mud-palette-text-primary);
-    font-family: var(--mud-typography-default-family, var(--mo-font-family-body));
 }
 
-.utilities-heading { min-width: 0; }
-.utilities-family {
-    display: block;
-    margin-bottom: 10px;
-    color: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary));
-    font-size: 11px;
-    font-weight: 500;
-    letter-spacing: .1em;
-}
-
-.utilities-heading h1 {
-    margin: 0;
-    font-family: var(--mud-typography-h1-family, var(--mo-font-family-display));
-    font-size: 32px;
-    line-height: 1.15;
-    font-weight: 500;
-    overflow-wrap: anywhere;
-}
-
-.utilities-heading p {
-    margin: 10px 0 0;
-    max-width: 75ch;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 75%, var(--mud-palette-text-primary));
-    font-size: 14px;
-    line-height: 1.55;
-}
-
-@media (max-width: 600px) {
-    .utilities-page { gap: 18px; }
-    .utilities-heading h1 { font-size: 28px; }
+.utilities-workspace ::deep .ut-button.mud-button-outlined:hover:not(:disabled) {
+    background-color: var(--mud-palette-action-default-hover);
 }

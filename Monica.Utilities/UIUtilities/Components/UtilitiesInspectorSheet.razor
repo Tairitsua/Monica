@@ -1,0 +1,241 @@
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@using Microsoft.Extensions.Hosting
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.Utilities.Connectivity.Services
+@using Monica.Utilities.Text.Services
+@inject IStringLocalizer<UtilitiesResource> L
+@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject IHostEnvironment HostEnvironment
+@inject ConnectivityProbeState Probe
+@inject TextTransformState Text
+@inject MoTimeFormatter Time
+
+<MoSideSheet Open="@IsOpen" DismissRequested="OnDismiss" ActiveTabIndex="@ActiveTab"
+             ActiveTabIndexChanged="ChangeTab" Width="540px" Compact="true" InsetHeader="true" WrapTabs="true" TonalTabs="true" FocusCloseOnOpen="true">
+    <TitleContent>
+        <div class="ut-sheet-title">
+            <span class="mo-vl-tile mo-vl-role--primary">
+                <MoIcon Icon="@(IsTextPage ? MoIcons.Code : MoIcons.Network)" Size="16px" />
+            </span>
+            <h2 tabindex="-1" @ref="_heading">@L[IsTextPage ? "Sheet:TextTitle" : "Sheet:ProbeTitle"]</h2>
+            <span class="mo-vl-capsule mo-vl-role--third">@L[IsTextPage ? "Page:Circuit" : "Page:Live"]</span>
+        </div>
+    </TitleContent>
+    <TabPanels>
+        @if (IsTextPage)
+        {
+            <MudTabPanel Text="@L["Sheet:Provenance"]" Icon="@MoIcons.FileSearch">
+                <div class="ut-sheet-section">
+                    <div class="ut-sheet-bar">
+                        <h3>@L["Sheet:Accepted"]</h3>
+                        @if (Text.AcceptedRequest is { } accepted)
+                        {
+                            <MudButton Class="ut-sheet-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft"
+                                       OnClick="() => OnRestoreInput.InvokeAsync((accepted.Input, _heading))">@L["Sheet:LoadInput"]</MudButton>
+                        }
+                    </div>
+                    @if (Text.AcceptedRequest is { } acceptedRequest && Text.LastResult is { } transformation)
+                    {
+                        <dl class="ut-sheet-facts">
+                            <UtilitiesKeyValue Label="@L["Sheet:Operation"]" Value="@TextTransformPanel.OperationName(L, acceptedRequest.Operation)" Monospace="false" />
+                            <UtilitiesKeyValue Label="@L["TextJson:InputLength"]" Value="@L["TextJson:Utf16Units", transformation.InputLength]" />
+                            <UtilitiesKeyValue Label="@L["TextJson:OutputLength"]" Value="@L["TextJson:Utf16Units", transformation.OutputLength]" />
+                            <UtilitiesKeyValue Label="@L["TextJson:DecodePasses"]" Value="@($"{transformation.DecodePasses} / {TextTransformService.MAX_DECODE_PASSES}")" />
+                            <UtilitiesKeyValue Label="@L["TextJson:JsonLayers"]" Value="@($"{transformation.JsonStringLayersRemoved} / {TextTransformService.MAX_JSON_STRING_LAYERS}")" />
+                        </dl>
+                        <pre class="ut-code-box mo-vl-mono" tabindex="0">@acceptedRequest.Input</pre>
+                    }
+                    else
+                    {
+                        <p class="ut-sheet-note">@L["Sheet:NoAccepted"]</p>
+                    }
+
+                    <h3 class="ut-sheet-subheading">@L["Sheet:Attempted"]</h3>
+                    @if (Text.LastAttemptedRequest is { } attempt)
+                    {
+                        <dl class="ut-sheet-facts">
+                            <UtilitiesKeyValue Label="@L["Sheet:Operation"]" Value="@TextTransformPanel.OperationName(L, attempt.Operation)" Monospace="false" />
+                            <UtilitiesKeyValue Label="@L["Connectivity:Failure"]">
+                                <span class="@(Text.ErrorMessage is not null ? "ut-error-ink" : null)">@(Text.ErrorMessage ?? L["Connectivity:NoneReported"].Value)</span>
+                            </UtilitiesKeyValue>
+                        </dl>
+                        @if (attempt != Text.AcceptedRequest)
+                        {
+                            <pre class="ut-code-box mo-vl-mono" tabindex="0">@attempt.Input</pre>
+                        }
+                    }
+                    else
+                    {
+                        <p class="ut-sheet-note">@L["Sheet:NoAttempted"]</p>
+                    }
+                </div>
+            </MudTabPanel>
+        }
+        else
+        {
+            <MudTabPanel Text="@L["Sheet:Evidence"]" Icon="@MoIcons.FileCode">
+                <div class="ut-sheet-section">
+                    @if (!string.IsNullOrEmpty(RunId) && InspectedRun is null)
+                    {
+                        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Sheet:RunMissing"]">
+                            @L["Sheet:RunMissingDetail", RunId]
+                        </MoSemanticCallout>
+                        <div>
+                            <MudButton Class="ut-sheet-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeft"
+                                       OnClick="ShowLatestAsync">@L["Sheet:Latest"]</MudButton>
+                        </div>
+                    }
+                    else if (InspectedRun is { } run)
+                    {
+                        var result = run.Result;
+                        var rawJson = JsonSerializer.Serialize(new { request = run.Request, result }, s_jsonOptions);
+                        <div class="ut-sheet-bar">
+                            <h3>@L["Sheet:RequestSnapshot"]</h3>
+                            <MoCopyButton Label="@L["Copy:Json"]" Value="@rawJson">@L["Copy:Json"]</MoCopyButton>
+                        </div>
+                        <dl class="ut-sheet-facts">
+                            <UtilitiesKeyValue Label="@L["Connectivity:Host"]" Value="@result.Host" Copy="true" />
+                            <UtilitiesKeyValue Label="@L["Connectivity:ProbeType"]" Value="@ConnectivityProbeView.KindName(L, result.ProbeKind)" Monospace="false" />
+                            <UtilitiesKeyValue Label="@L["Connectivity:Port"]" Value="@(result.Port?.ToString() ?? L["Connectivity:NoneReported"].Value)" />
+                            <UtilitiesKeyValue Label="@L["Connectivity:HostEndpoint"]" Value="@result.Endpoint" Copy="true" />
+                            <UtilitiesKeyValue Label="@L["Connectivity:StartedAt"]" Value="@($"{Time.Format(result.StartedAt)} · {Time.FormatZoneLabel(result.StartedAt)}")" />
+                            @if (result.ProbeKind == ConnectivityProbeKind.Https)
+                            {
+                                <UtilitiesKeyValue Label="@L["Connectivity:TlsRequestOption"]">
+                                    <span class="mo-vl-status mo-vl-status--pill @(run.Request.AllowInvalidCertificate ? "mo-vl-role--warning" : "mo-vl-role--success")">
+                                        <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                                        @L[run.Request.AllowInvalidCertificate ? "Connectivity:CertificateBypassed" : "Connectivity:CertificateValidated"]
+                                    </span>
+                                </UtilitiesKeyValue>
+                            }
+                        </dl>
+                        <h3 class="ut-sheet-subheading">@L["Sheet:RawResult"]</h3>
+                        <MoJson Value="@rawJson" Label="@L["Sheet:RawResult"]" ShowToolbar="false" ShowStatus="false"
+                                ShowLineNumbers="false" FormatOnDisplay="false" WrapLines="true" MaxHeight="340px" />
+                    }
+                    else
+                    {
+                        <MoContentState Compact="true">
+                            <MoIcon Icon="@MoIcons.Globe" Size="20px" />
+                            <h3>@L["Connectivity:NoResultTitle"]</h3>
+                            <p>@L["Connectivity:NoResultSubtitle"]</p>
+                        </MoContentState>
+                    }
+                </div>
+            </MudTabPanel>
+            <MudTabPanel Text="@L["Trail:Title"]" Icon="@MoIcons.History" BadgeData="@ProbeTrail.Count" BadgeColor="Color.Default">
+                <div class="ut-sheet-section">
+                    <p class="ut-sheet-note">@L["Trail:Scope"]</p>
+                    <ConnectivityProbeTrail Runs="@ProbeTrail" LatestRunId="@LatestProbe?.Id" IsBusy="@ProbeBusy" SelectedRun="@(InspectedRun?.Id)" OnInspect="InspectRunAsync" OnLoad="OnLoadProbe" />
+                </div>
+            </MudTabPanel>
+        }
+        <MudTabPanel Text="@L["Sheet:Options"]" Icon="@MoIcons.Sliders">
+            <div class="ut-sheet-section">
+                <h3>@L[IsTextPage ? "Sheet:TextLimits" : "Sheet:EffectiveOptions"]</h3>
+                <p class="ut-sheet-note">@L[IsTextPage ? "Sheet:TextOptionsNote" : "Sheet:OptionsNote"]</p>
+                <dl class="ut-sheet-facts">
+                    @if (IsTextPage)
+                    {
+                        <UtilitiesKeyValue Label="@L["Sheet:DecodeLimit"]" Value="@TextTransformService.MAX_DECODE_PASSES.ToString()" />
+                        <UtilitiesKeyValue Label="@L["Sheet:JsonLimit"]" Value="@TextTransformService.MAX_JSON_STRING_LAYERS.ToString()" />
+                    }
+                    else
+                    {
+                        <UtilitiesKeyValue Label="@L["Pipeline:Origin"]" Value="@($"{ShellOptions.Value.GetAppId()} ({HostEnvironment.EnvironmentName})")" />
+                        <UtilitiesKeyValue Label="@L["Sheet:DefaultTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, Probe.DefaultTimeoutMilliseconds)" />
+                        <UtilitiesKeyValue Label="@L["Sheet:MaximumTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, Probe.MaximumTimeoutMilliseconds)" />
+                        <UtilitiesKeyValue Label="@L["Sheet:MinimumTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, ConnectivityProbeRequest.MINIMUM_TIMEOUT_MILLISECONDS)" />
+                        <UtilitiesKeyValue Label="@L["Sheet:DefaultPath"]" Value="@Probe.DefaultHttpPath" />
+                        <UtilitiesKeyValue Label="@L["Connectivity:RedirectPolicy"]" Value="@L["Connectivity:RedirectNotFollowed"]" Monospace="false" />
+                        <UtilitiesKeyValue Label="@L["Sheet:UserAgent"]" Value="@ConnectivityProbeService.PROBE_USER_AGENT" />
+                    }
+                    <UtilitiesKeyValue Label="@L["Sheet:Lifetime"]" Value="@L["Sheet:CircuitLifetime"]" Monospace="false" />
+                </dl>
+                <h3 class="ut-sheet-subheading">@L["Sheet:Rules"]</h3>
+                <ul class="ut-rules-list">
+                    @if (IsTextPage)
+                    {
+                        <li>@L["Sheet:TextRules:Unicode"]</li>
+                        <li>@L["Sheet:TextRules:Limits", TextTransformService.MAX_DECODE_PASSES, TextTransformService.MAX_JSON_STRING_LAYERS]</li>
+                        <li>@L["Sheet:TextRules:DecodeThenFormat"]</li>
+                        <li>@L["TextJson:LengthUnits"]</li>
+                        <li>@L["Sheet:TextRules:Retention"]</li>
+                        <li>@L["Sheet:TextRules:Reuse"]</li>
+                    }
+                    else
+                    {
+                        <li>@L["Sheet:ProbeRules:Origin"]</li>
+                        <li>@L["Connectivity:TimeoutHelper"]</li>
+                        <li>@L["Sheet:ProbeRules:Contact"]</li>
+                        <li>@L["Sheet:ProbeRules:Tls"]</li>
+                        <li>@L["Sheet:ProbeRules:MissingDuration"]</li>
+                        <li>@L["Sheet:ProbeRules:Trail", ConnectivityProbeState.TRAIL_LIMIT]</li>
+                    }
+                </ul>
+            </div>
+        </MudTabPanel>
+    </TabPanels>
+</MoSideSheet>
+
+@code {
+    [Parameter] public bool IsTextPage { get; set; }
+    [Parameter] public string? Sheet { get; set; }
+    [Parameter] public string? RunId { get; set; }
+    [Parameter] public ConnectivityProbeRun? LatestProbe { get; set; }
+    [Parameter] public IReadOnlyList<ConnectivityProbeRun> ProbeTrail { get; set; } = [];
+    [Parameter] public bool ProbeBusy { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnDismiss { get; set; }
+    [Parameter, EditorRequired] public EventCallback<string> OnTabChanged { get; set; }
+    [Parameter] public EventCallback<string> OnInspect { get; set; }
+    [Parameter] public EventCallback<ConnectivityProbeRequest> OnLoadProbe { get; set; }
+    [Parameter] public EventCallback<(string Input, ElementReference DrawerHeading)> OnRestoreInput { get; set; }
+    [Parameter] public EventCallback OnLatest { get; set; }
+
+    private static readonly JsonSerializerOptions s_jsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private ElementReference _heading;
+
+    private async Task ShowLatestAsync()
+    {
+        await _heading.FocusAsync(preventScroll: true);
+        await OnLatest.InvokeAsync();
+    }
+
+    private async Task InspectRunAsync(string id)
+    {
+        await _heading.FocusAsync(preventScroll: true);
+        await OnInspect.InvokeAsync(id);
+    }
+
+    private bool IsOpen => !string.IsNullOrEmpty(Sheet) || (!IsTextPage && !string.IsNullOrEmpty(RunId));
+
+    private ConnectivityProbeRun? InspectedRun => string.IsNullOrEmpty(RunId) ? LatestProbe : ProbeTrail.FirstOrDefault(run => run.Id == RunId);
+
+    private int ActiveTab => Sheet switch
+    {
+        "options" => IsTextPage ? 1 : 2,
+        "history" when !IsTextPage => 1,
+        _ => 0
+    };
+
+    private Task ChangeTab(int index)
+    {
+        if (!IsOpen || index == ActiveTab) return Task.CompletedTask;
+        return OnTabChanged.InvokeAsync((IsTextPage, index) switch
+        {
+            (true, 0) => "provenance",
+            (false, 0) => "evidence",
+            (false, 1) => "history",
+            _ => "options"
+        });
+    }
+}

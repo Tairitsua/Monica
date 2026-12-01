@@ -10,6 +10,9 @@ namespace Monica.Utilities.Text.Services;
 /// </summary>
 public sealed class TextTransformService
 {
+    internal const int MAX_DECODE_PASSES = 5;
+    internal const int MAX_JSON_STRING_LAYERS = 5;
+
     private static readonly JsonSerializerOptions s_prettyJsonOptions = new()
     {
         WriteIndented = true,
@@ -46,7 +49,7 @@ public sealed class TextTransformService
         var decodePasses = 0;
         var current = input;
 
-        while (decodePasses < 5 && ContainsEscapedContent(current))
+        while (decodePasses < MAX_DECODE_PASSES && ContainsEscapedContent(current))
         {
             if (!TryDecodeOnce(current, out var decoded))
             {
@@ -86,7 +89,7 @@ public sealed class TextTransformService
         {
             document = JsonDocument.Parse(currentJson);
 
-            while (stringLayersRemoved < 5
+            while (stringLayersRemoved < MAX_JSON_STRING_LAYERS
                    && document.RootElement.ValueKind == JsonValueKind.String
                    && LooksLikeStructuredJson(document.RootElement.GetString()))
             {
