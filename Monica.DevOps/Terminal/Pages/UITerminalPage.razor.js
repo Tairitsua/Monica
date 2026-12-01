@@ -154,6 +154,7 @@ export function createTerminalScroller(element, receiver) {
             : ["ArrowLeft", "ArrowRight", "Home", "End"];
         if (keys.includes(event.key)) event.preventDefault();
     };
+    const stopWatchingDraft = watchTerminalDraft(page);
     page.addEventListener("keydown", onWorkbenchKeyDown);
     wide.addEventListener("change", publish);
     element.addEventListener("scroll", onScroll, { passive: true });
@@ -176,6 +177,7 @@ export function createTerminalScroller(element, receiver) {
         removal.disconnect();
         resize.disconnect();
         wide.removeEventListener("change", publish);
+        stopWatchingDraft();
         page?.removeEventListener("keydown", onWorkbenchKeyDown);
         element?.removeEventListener("scroll", onScroll);
         element?.removeEventListener("scrollend", onScrollEnd);
@@ -210,4 +212,36 @@ export function createTerminalScroller(element, receiver) {
     removal.observe(document.body, { childList: true, subtree: true });
     update();
     return { update, shutdown };
+}
+
+function watchTerminalDraft(page) {
+    const selector = 'input[data-terminal-keys="draft"]';
+    const edits = new WeakMap();
+
+    const onInput = event => {
+        const input = event.target;
+        if (input instanceof HTMLInputElement && input.matches(selector)) edits.set(input, input.value);
+    };
+
+    const applyReplacement = input => {
+        if (!input?.isConnected || !input.dataset.terminalDraftReplacement) return;
+        const { expectedInput, value } = JSON.parse(input.dataset.terminalDraftReplacement);
+        if (!edits.has(input))
+            edits.set(input, input.value === input.dataset.terminalInitialText ? input.dataset.terminalInitialInput : input.value);
+        const latestInput = edits.get(input);
+        // Preserve edits already made in the browser while the server response was in transit.
+        if (latestInput === expectedInput && input.value !== value) input.value = value;
+    };
+
+    applyReplacement(page.querySelector(selector));
+
+    const observer = new MutationObserver(records => {
+        for (const { target } of records) applyReplacement(target);
+    });
+    observer.observe(page, { subtree: true, attributeFilter: ["data-terminal-draft-replacement"] });
+    page.addEventListener("input", onInput, true);
+    return () => {
+        observer.disconnect();
+        page.removeEventListener("input", onInput, true);
+    };
 }

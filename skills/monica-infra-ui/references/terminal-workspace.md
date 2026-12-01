@@ -40,7 +40,7 @@ Output follows new lines until the reader scrolls upward or jumps to a command t
 
 Create a session with an optional custom name and starting directory. The creation form starts from the selected directory when available. A blank or unavailable directory resolves to the host default. Operators can switch or create sessions while a command runs elsewhere in the partition. Run, clear and draft reuse require the selected session to be idle. Closing a running session requests cancellation for its admitted command. Closing the final visible session through the page creates a replacement.
 
-The draft is shared across selection within one visit. Start freezes the owner, session and trimmed command before awaiting presentation. A rejected start retains the draft. Acceptance clears only the submitted draft generation, so a queued newer edit survives. Commands trim surrounding whitespace and preserve interior text; the module does not promise an unchanged copy of surrounding whitespace.
+The draft is shared across selection within one visit. Native typing and selection stay in the browser while edits synchronize with the visit. History recall, draft reuse and acceptance can replace the input when a newer browser edit has not changed it. Start freezes the owner, session and trimmed command before awaiting presentation. A rejected start retains the draft. Acceptance clears only the submitted draft generation, so a queued newer edit survives. Commands trim surrounding whitespace and preserve interior text; the module does not promise an unchanged copy of surrounding whitespace.
 
 ## Execution and retained evidence
 

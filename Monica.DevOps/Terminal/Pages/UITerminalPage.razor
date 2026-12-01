@@ -244,7 +244,8 @@
                                          IsPrevious="@(active is not null || session.LastExecutionFailure is not null)"
                                          ReuseDisabled="@(!_visit.CanEditDraft)" Details="@(() => OpenSheet("result"))" Reuse="ReuseAsync" />
                     <TerminalCommandComposer @key="(session.Id, typeof(TerminalCommandComposer))" @ref="_composer" Session="session" Environment="environment"
-                                             Draft="@_visit.Draft" DraftChanged="_visit.SetDraft" Disabled="@(!_visit.CanEditDraft)"
+                                             Draft="@_visit.Draft" BrowserDraft="@_visit.BrowserDraft" DraftReplacement="_visit.DraftReplacement"
+                                             DraftChanged="_visit.SetDraft" Recall="_visit.ReplaceDraft" Disabled="@(!_visit.CanEditDraft)"
                                              CanRun="_visit.CanRun" Run="RunAsync" />
                 </div>
                 @if (historyVisible)

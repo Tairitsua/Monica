@@ -50,6 +50,8 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     internal string? SelectedSessionId { get; private set; }
     internal TerminalSessionSnapshot? ActiveSession => Sessions.FirstOrDefault(x => x.Id == SelectedSessionId);
     internal string Draft { get; private set; } = string.Empty;
+    internal string BrowserDraft { get; private set; } = string.Empty;
+    internal (long Revision, string ExpectedInput, string Value)? DraftReplacement { get; private set; }
     internal bool IsInitialized { get; private set; }
     internal bool IsLoading { get; private set; }
     internal bool IsOperationPending { get; private set; }
@@ -73,7 +75,15 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     {
         if (_retired) return;
         Draft = value ?? string.Empty;
+        BrowserDraft = Draft;
         _draftGeneration++;
+    }
+
+    internal void ReplaceDraft(string value)
+    {
+        if (_retired) return;
+        Draft = value;
+        DraftReplacement = (++_draftGeneration, BrowserDraft, value);
     }
 
     internal Task InitializeAsync()
@@ -249,7 +259,7 @@ internal sealed class TerminalVisitController : IAsyncDisposable
             long? focusGeneration = null;
             if (_draftGeneration == generation)
             {
-                SetDraft(string.Empty);
+                ReplaceDraft(string.Empty);
                 focusGeneration = _draftGeneration;
             }
             _ownedCommand = (id, acceptance.CommandId, focusGeneration);
@@ -341,7 +351,7 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     internal Task LoadDraftAsync(string command)
     {
         if (!CanEditDraft) return Task.CompletedTask;
-        SetDraft(command);
+        ReplaceDraft(command);
         RequestFocus();
         return Track(PublishAsync);
     }

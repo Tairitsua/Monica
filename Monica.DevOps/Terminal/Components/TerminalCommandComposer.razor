@@ -1,4 +1,5 @@
 @using System.Collections.Immutable
+@using System.Text.Json
 @using Monica.DevOps.Localization
 @using Monica.DevOps.Terminal.Models
 @using Monica.DevOps.Terminal.State
@@ -11,8 +12,9 @@
                 <span>@TerminalPresentation.Leaf(Session.WorkingDirectory)</span>
                 <b>@(Environment.OperatingSystemFamily == "Windows" ? ">" : "$")</b>
             </span>
-            <input @ref="_input" type="text" class="tm-composer-input mo-vl-mono" value="@Draft"
-                   data-terminal-keys="draft" spellcheck="false" autocomplete="off" disabled="@Disabled"
+            <input @ref="_input" type="text" class="tm-composer-input mo-vl-mono" value="@_initialDraft"
+                   data-terminal-keys="draft" data-terminal-initial-text="@_initialDraft" data-terminal-initial-input="@_initialBrowserDraft"
+                   data-terminal-draft-replacement="@_replacement" spellcheck="false" autocomplete="off" disabled="@Disabled"
                    aria-label="@L["Labels:Command"]" placeholder="@L["Input:Placeholder"]" @oninput="EditAsync" @onkeydown="OnKeyAsync" />
         </div>
         <div class="tm-timeout-pick">
@@ -41,7 +43,10 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool CanRun { get; set; }
     [Parameter] public string Draft { get; set; } = string.Empty;
+    [Parameter] public string BrowserDraft { get; set; } = string.Empty;
+    [Parameter] public (long Revision, string ExpectedInput, string Value)? DraftReplacement { get; set; }
     [Parameter] public EventCallback<string> DraftChanged { get; set; }
+    [Parameter] public EventCallback<string> Recall { get; set; }
     [Parameter] public EventCallback<int> Run { get; set; }
 
     private int[] _presets = [];
@@ -52,6 +57,18 @@
     private ImmutableArray<string> _recallHistory;
     private string? _lastRecall;
     private string _savedDraft = string.Empty;
+    private string _initialDraft = string.Empty;
+    private string _initialBrowserDraft = string.Empty;
+    private long _replacementRevision;
+    private string? _replacement;
+
+    protected override void OnInitialized()
+    {
+        // Once mounted, the input keeps its native value until an explicit draft replacement arrives.
+        _initialDraft = Draft;
+        _initialBrowserDraft = BrowserDraft;
+        _replacementRevision = DraftReplacement?.Revision ?? 0;
+    }
 
     protected override void OnParametersSet()
     {
@@ -63,6 +80,16 @@
                 .Append(Environment.DefaultTimeoutSeconds).Append(Environment.MaxTimeoutSeconds).Distinct().Order().ToArray();
         }
         if (_historyIndex >= 0 && Draft != _lastRecall) ResetRecall();
+        if (DraftReplacement is { } replacement && replacement.Revision != _replacementRevision)
+        {
+            _replacementRevision = replacement.Revision;
+            _replacement = JsonSerializer.Serialize(new
+            {
+                revision = replacement.Revision,
+                expectedInput = replacement.ExpectedInput,
+                value = replacement.Value
+            });
+        }
     }
 
     internal ValueTask FocusAsync() => _input.FocusAsync(preventScroll: true);
@@ -104,7 +131,7 @@
 
         _historyIndex = Math.Clamp(_historyIndex + (args.Key == "ArrowUp" ? 1 : -1), -1, _recallHistory.Length - 1);
         _lastRecall = _historyIndex >= 0 ? _recallHistory[^(1 + _historyIndex)] : _savedDraft;
-        await DraftChanged.InvokeAsync(_lastRecall);
+        await Recall.InvokeAsync(_lastRecall);
     }
 
     private void ResetRecall()
