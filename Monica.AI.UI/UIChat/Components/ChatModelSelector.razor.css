@@ -30,13 +30,10 @@
     min-width: 0;
     width: min(380px, calc(100vw - 36px));
     max-height: calc(100dvh - 72px);
-    padding: 12px;
+    padding: 10px;
     color: var(--mud-palette-text-primary);
     background: var(--mud-palette-surface);
 }
-.model-search { min-width: 0; }
-.model-search ::deep :is(.mud-input-control, .mud-input) { margin: 0; }
-.model-search ::deep input { height: 30px; padding-block: 0; font-size: 12.5px; }
 .model-groups { min-height: 0; max-height: 240px; overflow-y: auto; }
 .model-group + .model-group { margin-top: 10px; }
 .provider-heading { padding: 2px 6px; color: var(--mud-palette-text-secondary); font-size: 11px; font-weight: 600; overflow-wrap: anywhere; }

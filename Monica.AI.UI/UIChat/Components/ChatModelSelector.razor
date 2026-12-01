@@ -6,7 +6,7 @@
 
 <div class="model-selector" title="@FullSelection" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
     <MudMenu @ref="_menu" @bind-Open="_open" Dense="true" Disabled="@Disabled" AriaLabel="@($"{L["Model:Label"]}: {FullSelection}")"
-             AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight">
+             AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight" ListClass="pa-0" PopoverClass="aiw-model-popover">
         <ActivatorContent Context="menu">
             <span @ref="_activatorContent" class="model-trigger @(ModelName is null ? "no-model" : null)" @onclick="@(args => menu.ToggleAsync(args))">
                 <span class="mud-sr-only">@L["Model:Label"] @FullSelection</span>
@@ -18,8 +18,8 @@
         </ActivatorContent>
         <ChildContent>
                         <div class="model-picker" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-                            <div class="model-search" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-                                <MudTextField ClearIcon="@MoIcons.Close" T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["Workbench:SearchModels"]" aria-label="@L["Workbench:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
+                            <div class="aiw-menu-search" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
+                                <MudTextField Class="aiw-search-field" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["Workbench:SearchModels"]" aria-label="@L["Workbench:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
                             </div>
                             <div class="model-groups">
                                 @foreach (var group in MatchingGroups)
