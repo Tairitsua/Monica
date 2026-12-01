@@ -17,7 +17,7 @@
     {
         <dl>
             <dt>@K("providerLabel")</dt><dd>@store.ProviderDisplayName · <code>@store.ProviderKind</code></dd>
-            <dt>@K("runtimeType")</dt><dd><code>@store.RuntimeTypeName</code></dd>
+            <dt>@K("runtimeType")</dt><dd><MoCopyButton Value="@store.RuntimeTypeName" Label="@K("runtimeType")">@store.RuntimeTypeName</MoCopyButton></dd>
             @if (store.VectorStoreSystemName is not null) { <dt>@K("storeSystem")</dt><dd>@store.VectorStoreSystemName</dd> }
             @if (store.VectorStoreName is not null) { <dt>@K("vsCardTitle")</dt><dd>@store.VectorStoreName</dd> }
             <dt>@K("vsPrefix")</dt><dd><MoCopyButton Value="@store.CollectionNamePrefix" Label="@K("copyPrefix")">@store.CollectionNamePrefix</MoCopyButton></dd>
@@ -40,9 +40,11 @@
         <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("evidenceLoadFailed")">@_error</MoSemanticCallout>
     }
 
-    <h3>@K("sheetVectorProbeTitle")</h3>
-    <div><MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Play"
-                    aria-disabled="@(_probing ? "true" : null)" OnClick="ProbeAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton></div>
+    <div class="kr-probe-heading">
+        <h3>@K("sheetVectorProbeTitle")</h3>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Play"
+                    aria-disabled="@(_probing ? "true" : null)" OnClick="ProbeAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
+    </div>
     @if (Workbench.VectorProbe is { } probe)
     {
         <MoSemanticCallout Severity="@(probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error)"

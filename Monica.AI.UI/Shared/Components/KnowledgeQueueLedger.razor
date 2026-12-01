@@ -12,21 +12,21 @@
 <section class="kr-panel">
     <header class="kr-controls kr-panel-pad">
         <div class="kr-inline kr-two-copy">
-            <span class="kr-tile-icon @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@(IsCollection ? MoIcons.FileText : MoIcons.ListVideo)" Size="17px" /></span>
+            <span class="kr-tile-icon @(IsCollection ? MoVisualRole.Primary.ToCssClass() : MoVisualRole.Info.ToCssClass())"><MoIcon Icon="@(IsCollection ? MoIcons.FileText : MoIcons.ListVideo)" Size="17px" /></span>
             <div><h2>@K(IsCollection ? "docsTableTitle" : "queueLedgerTitle")</h2></div>
-            <span class="mo-vl-id-chip">@K("corpusInvCount", Visible.Length, Documents.Count)</span>
+            <span class="kr-visible-count">@K("corpusInvCount", Visible.Length, Documents.Count)</span>
         </div>
         @if (Actions is not null) { <div class="kr-button-row">@Actions</div> }
     </header>
-    <div class="kr-toolbox">
-        <div class="kr-controls">
+    <div class="kr-ledger-controls">
+        <div class="kr-toolbar">
             <div class="kr-button-row" role="group" aria-label="@K("colDocStatus")">
-                <MoFilterChip Label="@K("filterAll")" Count="@Documents.Count" Selected="@(string.IsNullOrEmpty(Status) || Status == "all")" Role="MoVisualRole.Primary" Class="mo-vl-chip--instrument" SelectedChanged="@(() => SetStatus.InvokeAsync(null))" />
-                @foreach (var status in Statuses)
+                <MoFilterChip Label="@K("filterAll")" Count="@Documents.Count" Selected="@(string.IsNullOrEmpty(Status) || Status == "all")" Role="MoVisualRole.Primary" Pill="true" Class="mo-vl-chip--instrument" SelectedChanged="@(() => SetStatus.InvokeAsync(null))" />
+                @foreach (var status in IsCollection ? CollectionStatuses : Statuses)
                 {
                     <MoFilterChip Label="@K($"docStatus.{status}")" Count="@Documents.Count(d => d.Status == status)"
                                   Selected="@string.Equals(Status, status.ToString(), StringComparison.OrdinalIgnoreCase)"
-                                  Role="@Role(status)" ShowDot="true" Class="mo-vl-chip--instrument"
+                                  Role="@Role(status)" ShowDot="true" Pill="true" Class="mo-vl-chip--instrument"
                                   SelectedChanged="@(() => SetStatus.InvokeAsync(status.ToString()))" />
                 }
             </div>
@@ -81,25 +81,24 @@
                 {
                     var collection = Workbench.Snapshot?.Find(doc.KnowledgeBaseId);
                     <tr @key="Key(doc)">
-                        <td data-label="@K("colSelect")">
+                        <td data-label="@K("colSelect")" class="kr-select-cell">
                             <input type="checkbox" aria-label="@doc.Name" disabled="@(!CanSelect(doc))"
                                    checked="@SelectedKeys.Contains(Key(doc))" @onchange="e => ToggleAsync(doc, (bool)e.Value!)" />
                         </td>
-                        <td data-label="@K("colDocName")"><div class="kr-record">
-                            <button type="button" class="mo-vl-link" @onclick='() => Open(doc, "source")'><b>@doc.Name</b></button>
+                        <td data-label="@K("colDocName")" class="kr-main-cell"><div class="kr-record">
+                            <button type="button" class="kr-record-link" @onclick='() => Open(doc, "source")'><b>@doc.Name</b></button>
                             <small class="kr-mono kr-muted">@doc.Id</small>
                         </div></td>
                         <td data-label="@K(IsCollection ? "colDocSource" : "colKb")">
                             @if (IsCollection)
                             {
-                                <div class="kr-record">
-                                    <span><MoValueMark Role="@(doc.SourceKind == "markdown" ? MoVisualRole.Info : MoVisualRole.Third)">@K($"sourceKind.{SourceKind(doc.SourceKind)}")</MoValueMark></span>
-                                    @if (doc.SourceGroupKey is not null) { <small class="kr-mono">@doc.SourceGroupKey</small> }
-                                </div>
+                                <span class="kr-data-tag @(doc.SourceKind == "markdown" ? MoVisualRole.Info.ToCssClass() : MoVisualRole.Third.ToCssClass())">
+                                    @K($"sourceKind.{SourceKind(doc.SourceKind)}")@(doc.SourceGroupKey is not null ? " · " + doc.SourceGroupKey : "")
+                                </span>
                             }
                             else if (collection is not null)
                             {
-                                <div class="kr-record"><a class="mo-vl-link" href="@Collection(collection.Id)">@collection.Collection.Name</a>
+                                <div class="kr-record"><a class="kr-record-link" href="@Collection(collection.Id)">@collection.Collection.Name</a>
                                     <small class="kr-mono kr-muted">@(collection.Collection.EmbeddingModelName ?? "—")</small>
                                 </div>
                             }
@@ -127,28 +126,28 @@
                             }
                             else { <span class="kr-muted">—</span> }
                         </td>
-                        <td data-label="@K("colDocActions")"><div class="kr-button-row">
+                        <td data-label="@K("colDocActions")"><div class="kr-row-actions">
                             @if (IsCollection)
                             {
-                                <button type="button" class="kr-icon-action" title="@K("actPreviewSource")" aria-label="@K("actPreviewSource")" @onclick='() => Open(doc, "source")'><MoIcon Icon="@MoIcons.FileText" Size="16px" /></button>
+                                <button type="button" class="kr-icon-action" title="@K("actPreviewSource")" aria-label="@K("actPreviewSource")" @onclick='() => Open(doc, "source")'><MoIcon Icon="@MoIcons.FileText" Size="15px" /></button>
                             }
-                            <button type="button" class="kr-icon-action" title="@K("actInspectChunks")" aria-label="@K("actInspectChunks")" @onclick='() => Open(doc, "chunks")'><MoIcon Icon="@MoIcons.Split" Size="16px" /></button>
+                            <button type="button" class="kr-icon-action" title="@K("actInspectChunks")" aria-label="@K("actInspectChunks")" @onclick='() => Open(doc, "chunks")'><MoIcon Icon="@MoIcons.Split" Size="15px" /></button>
                             @if (CanSelect(doc))
                             {
-                                <button type="button" class="kr-icon-action" title="@K("actIndexNow")" aria-label="@K("actIndexNow")" disabled="@Busy" @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="16px" /></button>
+                                <button type="button" class="kr-icon-action" title="@K("actIndexNow")" aria-label="@K("actIndexNow")" disabled="@Busy" @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="15px" /></button>
                             }
                             @if (doc.Status == DocumentStatus.Done && collection is not null && !Workbench.IsBatchActive(collection))
                             {
-                                <button type="button" class="kr-icon-action" title="@K("actReindex")" aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="16px" /></button>
+                                <button type="button" class="kr-icon-action" title="@K("actReindex")" aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="15px" /></button>
                             }
                             @if (doc.Status == DocumentStatus.Error)
                             {
-                                <button type="button" class="kr-icon-action kr-danger" title="@K("actViewError")" aria-label="@K("actViewError")" @onclick='() => Open(doc, "error")'><MoIcon Icon="@MoIcons.Warning" Size="16px" /></button>
+                                <button type="button" class="kr-icon-action kr-danger" title="@K("actViewError")" aria-label="@K("actViewError")" @onclick='() => Open(doc, "error")'><MoIcon Icon="@MoIcons.Warning" Size="15px" /></button>
                             }
                             @if (IsCollection)
                             {
                                 <button type="button" class="kr-icon-action kr-danger" title="@K("actDeleteDoc")" aria-label="@K("actDeleteDoc")"
-                                        disabled="@(doc.Status == DocumentStatus.Indexing || collection is not null && Workbench.IsBatchActive(collection))" @onclick="() => Delete.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Delete" Size="16px" /></button>
+                                        disabled="@(doc.Status == DocumentStatus.Indexing || collection is not null && Workbench.IsBatchActive(collection))" @onclick="() => Delete.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
                             }
                         </div></td>
                     </tr>
@@ -178,6 +177,7 @@
     [Parameter] public EventCallback<DocumentQueueItem> Reindex { get; set; }
     [Parameter] public EventCallback<DocumentQueueItem> Delete { get; set; }
 
+    private static readonly DocumentStatus[] CollectionStatuses = [DocumentStatus.Done, DocumentStatus.Indexing, DocumentStatus.Pending, DocumentStatus.Error];
     private static readonly DocumentStatus[] Statuses = [DocumentStatus.Indexing, DocumentStatus.Pending, DocumentStatus.Error, DocumentStatus.Done];
     private DocumentQueueItem[] Visible { get; set; } = [];
     private DocumentQueueItem[] Selected { get; set; } = [];

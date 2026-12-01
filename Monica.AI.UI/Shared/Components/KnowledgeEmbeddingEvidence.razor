@@ -23,42 +23,68 @@
     {
         <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("evidenceLoadFailed")">@_error</MoSemanticCallout>
     }
-    else if (_models is { Count: 0 })
+    else if (_models is { } models)
     {
-        <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Cpu" Size="22px" /><p>@K("noEmbeddingModels")</p></MoContentState>
-    }
-    else if (_models is not null)
-    {
-        @foreach (var model in _models)
+        var missing = Workbench.Snapshot?.Collections
+            .Where(kb => kb.IsBound && models.All(model => !model.ModelKey.Equals(kb.BindingKey, StringComparison.OrdinalIgnoreCase)))
+            .GroupBy(kb => kb.BindingKey, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+        @if (models.Count == 0 && missing.Length == 0)
         {
-            <article class="kr-model-evidence" @key="model.ModelKey">
+            <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Cpu" Size="22px" /><p>@K("noEmbeddingModels")</p></MoContentState>
+        }
+        @foreach (var model in models)
+        {
+            <article class="kr-model-evidence" data-invalid="@(!model.IsProviderValid ? "true" : null)" @key="model.ModelKey">
                 <header>
-                    <div><h3>@model.ModelName</h3><code>@model.ProviderDisplayName · @model.ProviderId</code></div>
+                    <div>
+                        <h3>@model.ModelName</h3>
+                        <small>@model.ProviderDisplayName · <code>@model.ProviderId</code> · <code>@(model.Dimensions is { } dimensions ? $"{dimensions}d" : K("unknownDimensions"))</code></small>
+                    </div>
                     <KnowledgeStatus Role="@(model.IsProviderValid ? MoVisualRole.Success : MoVisualRole.Error)">@K(model.IsProviderValid ? "sheetEmbedValid" : "sheetEmbedInvalid")</KnowledgeStatus>
                 </header>
-                <div class="kr-diagnostic-actions">
-                    <MoValueMark Role="MoVisualRole.Third">@(model.Dimensions is { } dimensions ? $"{dimensions}d" : K("unknownDimensions"))</MoValueMark>
-                    @if (Workbench.ModelProbes.TryGetValue(model.ModelKey, out var probe))
-                    {
-                        <MoValueMark Role="@(probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error)">
-                            @(probe.Succeeded ? Durations.TryGetValue(model.ModelKey, out var elapsed)
-                                ? K("sheetEmbedTestOk", probe.Dimensions ?? 0, Math.Round(elapsed.TotalMilliseconds))
-                                : K("probeDimensions", probe.Dimensions ?? 0) : K("vsStatusFail"))
-                        </MoValueMark>
-                    }
-                    else
-                    {
-                        <small>@K("sheetEmbedNotTested")</small>
-                    }
-                </div>
-                @foreach (var error in model.ConfigurationErrors)
-                { <p class="kr-diagnostic-error">@error</p> }
+                @if (!string.IsNullOrWhiteSpace(model.Description)) { <p class="kr-description">@model.Description</p> }
+                @if (model.ConfigurationErrors.Count > 0)
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Error" Title="@K("sheetEmbedInvalid")">@string.Join(" · ", model.ConfigurationErrors)</MoSemanticCallout>
+                }
                 @if (_errors.TryGetValue(model.ModelKey, out var failure))
                 { <p class="kr-diagnostic-error" role="status">@failure</p> }
-                @if (Workbench.ModelProbes.TryGetValue(model.ModelKey, out var tested))
-                { <small>@Time.Format(tested.TestedAt)</small> }
-                <div><MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Play" Disabled="@(!model.IsProviderValid)" aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"
-                                OnClick="@(() => TestAsync(model))">@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</MudButton></div>
+                <footer class="kr-diagnostic-actions">
+                    <div class="kr-model-probe">
+                        @if (Workbench.ModelProbes.TryGetValue(model.ModelKey, out var probe))
+                        {
+                            <KnowledgeStatus Role="@(probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error)" Pill="false">
+                                @(probe.Succeeded ? Durations.TryGetValue(model.ModelKey, out var elapsed)
+                                    ? K("sheetEmbedTestOk", probe.Dimensions ?? 0, Math.Round(elapsed.TotalMilliseconds))
+                                    : K("probeDimensions", probe.Dimensions ?? 0) : K("vsStatusFail"))
+                            </KnowledgeStatus>
+                            <small>@Time.Format(probe.TestedAt)</small>
+                        }
+                        else
+                        {
+                            <small>@K("sheetEmbedNotTested")</small>
+                        }
+                    </div>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Play" Disabled="@(!model.IsProviderValid)"
+                               aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"
+                               OnClick="@(() => TestAsync(model))">@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</MudButton>
+                </footer>
+            </article>
+        }
+        @foreach (var binding in missing)
+        {
+            var first = binding.First();
+            <article class="kr-model-evidence" data-invalid="true" @key="binding.Key">
+                <header>
+                    <div><h3>@first.Collection.EmbeddingModelName</h3><code>@first.Collection.EmbeddingProviderId</code></div>
+                    <KnowledgeStatus Role="MoVisualRole.Error">@K("sheetEmbedInvalid")</KnowledgeStatus>
+                </header>
+                <div class="kr-binding-links">
+                    @foreach (var collection in binding)
+                    {
+                        <a class="mo-vl-link" href="@KnowledgeRetrievalRoutes.Collection(collection.Id)">@collection.Collection.Name</a>
+                    }
+                </div>
             </article>
         }
     }

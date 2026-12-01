@@ -11,17 +11,23 @@
     @if (ShowJump && _ordered.Length > 0)
     {
         <div class="kr-chunk-jump" aria-label="@K("sheetJumpChunk")">
-            <b>@K("sheetJumpChunk")</b>
-            <div class="kr-chunk-legend">
+            <div class="kr-chunk-jump-heading">
+                <b>@K("sheetJumpChunk")</b>
+                <div class="kr-chunk-legend">
                 <KnowledgeCountMark Label="@K("sheetChunkLegend")" Role="MoVisualRole.Info" />
                 <KnowledgeCountMark Label="@K("sheetOverlapLegend")" Role="MoVisualRole.Warning" />
                 @if (Matched.HasValue) { <KnowledgeCountMark Label="@K("sheetMatchedLegend")" Role="MoVisualRole.Success" /> }
+                </div>
             </div>
-            <div class="kr-chunk-buttons">
+            <div class="kr-chunk-buttons" role="group" aria-label="@K("sheetJumpChunk")">
                 @foreach (var chunk in _ordered)
                 {
-                    <MoFilterChip Label="@($"#{chunk.Index + 1}")" Role="@(Matched == chunk.Index ? MoVisualRole.Success : MoVisualRole.Info)"
-                                  Selected="@(_cursor == chunk.Index)" Class="mo-vl-chip--instrument" SelectedChanged="() => JumpAsync(chunk.Index)" />
+                    <button type="button" class="kr-chunk-button" data-matched="@(Matched == chunk.Index ? "true" : null)"
+                            aria-pressed="@(_cursor == chunk.Index ? "true" : "false")"
+                            title="@K("sheetChunkMeta", chunk.Index + 1, chunk.End - chunk.Start, chunk.Start, chunk.End, chunk.Section ?? "—")"
+                            @onclick="() => JumpAsync(chunk.Index)">
+                        <code>#@(chunk.Index + 1)</code><small>@(chunk.End - chunk.Start)</small>
+                    </button>
                 }
             </div>
         </div>
@@ -33,11 +39,11 @@
         {
             if (active)
             {
-                <mark @ref="_target" class="kr-chunk-mark @role.ToCssClass() is-target @(span.Overlap ? "has-overlap" : null)" @onclick="@(() => SelectSpanAsync(span))">@Text.Substring(span.Start, span.Length)</mark>
+                <mark @ref="_target" class="kr-chunk-mark @role.ToCssClass() is-target @(span.Overlap ? "has-overlap" : null)" @onclick="@(() => SelectSpanAsync(span))">@SegmentContent(span)</mark>
             }
             else
             {
-                <mark class="kr-chunk-mark @role.ToCssClass() @(span.Overlap ? "has-overlap" : null)" @onclick="@(() => SelectSpanAsync(span))">@Text.Substring(span.Start, span.Length)</mark>
+                <mark class="kr-chunk-mark @role.ToCssClass() @(span.Overlap ? "has-overlap" : null)" @onclick="@(() => SelectSpanAsync(span))">@SegmentContent(span)</mark>
             }
         }
         else
@@ -109,13 +115,23 @@
         return FocusChanged.InvokeAsync(index);
     }
 
-    private Task SelectSpanAsync(Segment segment) => FocusChanged.HasDelegate && segment.Chunk is { } index
+    private Task SelectSpanAsync(Segment segment) => (ShowJump || FocusChanged.HasDelegate) && segment.Chunk is { } index
         ? JumpAsync(index) : Task.CompletedTask;
+
+    private RenderFragment SegmentContent(Segment span) => @<text>@if (span.Head is { } head)
+    {
+        var section = head.Section?.Split(" > ").LastOrDefault();
+        <span class="kr-chunk-segment-label" aria-hidden="true">#@(head.Index + 1)@(string.IsNullOrEmpty(section) ? null : $" · {section}")</span>
+    }@if (span.Overlap)
+    {
+        <span class="kr-chunk-segment-label kr-chunk-overlap-label" aria-hidden="true">@K("sheetOverlapLegend")</span>
+    }@Text.Substring(span.Start, span.Length)</text>;
 
     private Segment[] BuildSegments()
     {
         var boundaries = _ordered.SelectMany(c => new[] { new Boundary(c.Start, c.Index, true), new Boundary(c.End, c.Index, false) })
             .GroupBy(boundary => boundary.Position).OrderBy(group => group.Key);
+        var starts = _ordered.DistinctBy(chunk => chunk.Start).ToDictionary(chunk => chunk.Start);
         var active = new HashSet<int>();
         var output = new List<Segment>();
         var start = 0;
@@ -132,9 +148,11 @@
         {
             if (end <= start) return;
             var overlap = active.Count > 1;
+            int? primary = active.Count > 0 ? active.Min() : null;
             MoVisualRole? tone = Matched.HasValue && active.Contains(Matched.Value) ? MoVisualRole.Success
-                : overlap ? MoVisualRole.Warning : active.Count > 0 ? MoVisualRole.Info : null;
-            output.Add(new Segment(start, end - start, tone, overlap, active.Count > 0 ? active.Min() : null));
+                : overlap ? MoVisualRole.Warning
+                : primary is null ? null : primary.Value % 2 == 0 ? MoVisualRole.Info : MoVisualRole.Primary;
+            output.Add(new Segment(start, end - start, tone, overlap, primary, starts.GetValueOrDefault(start)));
             start = end;
         }
     }
@@ -162,6 +180,6 @@
         catch (JSDisconnectedException) { }
     });
 
-    private sealed record Segment(int Start, int Length, MoVisualRole? Role, bool Overlap, int? Chunk);
+    private sealed record Segment(int Start, int Length, MoVisualRole? Role, bool Overlap, int? Chunk, ChunkHighlight? Head);
     private sealed record Boundary(int Position, int Index, bool Starting);
 }

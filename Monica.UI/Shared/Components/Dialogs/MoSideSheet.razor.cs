@@ -28,6 +28,10 @@ public partial class MoSideSheet : IAsyncDisposable
     /// <remarks>The component owns MudTabs and scrolls its panels while preserving native tab associations.</remarks>
     [Parameter] public RenderFragment? TabPanels { get; set; }
 
+    /// <summary>Gets or sets compact evidence marks presented beside the native tab choices.</summary>
+    /// <remarks>Applies to inset sheets with <see cref="TabPanels"/>. The marks wrap below the choices when space runs out.</remarks>
+    [Parameter] public RenderFragment? TabAccessory { get; set; }
+
     /// <summary>Gets or sets the active native tab index. Defaults to zero; used only with TabPanels.</summary>
     [Parameter] public int ActiveTabIndex { get; set; }
 
@@ -112,6 +116,8 @@ public partial class MoSideSheet : IAsyncDisposable
     private IDialogReference? _reference;
     private Task? _retirement;
     private bool _retired, _dismissed, _requestedOpen;
+    private RenderFragment<MudTabs>? NativeTabAccessory => InsetHeader && TabPanels is not null && TabAccessory is { } accessory
+        ? _ => accessory : null;
     private bool IsHosted => DialogInstance is not null && !IsNested;
     private DialogOptions CurrentOptions => Options with
     {

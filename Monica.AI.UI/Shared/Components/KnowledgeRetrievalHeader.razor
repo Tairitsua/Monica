@@ -11,7 +11,7 @@
 @inject MoTimeFormatter Time
 @implements IAsyncDisposable
 
-<MoPageMasthead Title="@Title" Icon="@Current.Icon" Crumb="@K("eyebrow")" HeadingId="kr-page-title">
+<MoPageMasthead Title="@Title" Icon="@Current.Icon" Crumb="@K("eyebrow")" HeadingId="kr-page-title" Class="@(Collection is null ? null : "kr-header--collection")">
     <Meta>
         @if (Workbench.Snapshot?.Store is { } store)
         {

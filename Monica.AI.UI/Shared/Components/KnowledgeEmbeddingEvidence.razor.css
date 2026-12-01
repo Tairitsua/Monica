@@ -1,11 +1,26 @@
-.kr-diagnostic { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
-.kr-diagnostic > p { margin: 0; color: var(--mud-palette-text-secondary); }
+.kr-diagnostic { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
+.kr-diagnostic > p { margin: 0 0 6px; color: var(--mud-palette-text-secondary); }
 .kr-model-evidence {
-    display: grid; gap: 7px; padding: 12px; min-width: 0; border: 1px solid var(--mud-palette-lines-default);
+    display: grid; gap: 10px; padding: 14px 16px; min-width: 0; border: 1px solid var(--mud-palette-lines-default);
     border-radius: 8px; background: var(--mud-palette-background);
 }
 .kr-model-evidence header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 6px 10px; }
-.kr-model-evidence h3 { font-weight: 600; font-size: 14px; margin: 0; }
+.kr-model-evidence[data-invalid=true] {
+    background: color-mix(in srgb,var(--mud-palette-error) 4%,var(--mud-palette-surface));
+    border-color: color-mix(in srgb,var(--mud-palette-error) 26%,var(--mud-palette-lines-default));
+}
+.kr-model-evidence header > div { flex: 1 1 min(190px,100%); min-width: 0; }
+.kr-model-evidence h3 { font: 550 13.5px/1.45 var(--mo-font-family-mono); margin: 0; }
+.kr-model-evidence small { font-size: 12px; }
+.kr-description { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
 .kr-model-evidence :is(code,small) { color: var(--mud-palette-text-secondary); }
-.kr-diagnostic-actions { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; }
+.kr-diagnostic-actions, .kr-model-probe, .kr-binding-links { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; }
+.kr-diagnostic-actions { justify-content: space-between; }
+.kr-diagnostic-actions ::deep .mud-button-root { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+.kr-diagnostic-actions ::deep .mud-button-outlined-default:not(:disabled) {
+    border-color: var(--mud-palette-lines-inputs); background: var(--mud-palette-surface); color: var(--mud-palette-text-primary);
+}
+.kr-diagnostic-actions ::deep .mud-button-outlined-default:hover:not(:disabled) { background: var(--mud-palette-action-default-hover); }
+.kr-diagnostic-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
+.kr-diagnostic-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
 .kr-diagnostic-error { color: color-mix(in srgb,var(--mud-palette-error) 78%,var(--mud-palette-text-primary)); margin: 0; }

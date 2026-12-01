@@ -1,61 +1,54 @@
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.AI.KnowledgeBase.Models
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
 @inject IStringLocalizer<AIResource> L
 
-<div class="knowledge-dialog-owner">
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" ContentClass="pa-0 knowledge-dialog-content" ActionsClass="pa-0" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px;overflow:hidden">
-    <TitleContent><MoDialogHeading Text="@(IsIdReadOnly ? L["RAG:Manage:EditDialog:Title"] : L["RAG:Manage:CreateDialog:Title"])" /></TitleContent>
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
+           Style="width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+    <TitleContent>
+        <KnowledgeOverlayHeading Title="@(IsIdReadOnly ? L["RAG:Manage:EditDialog:Title"] : L["RAG:Manage:CreateDialog:Title"])"
+                                 Icon="@(IsIdReadOnly ? MoIcons.Edit : MoIcons.BookSearch)" Close="Cancel" />
+    </TitleContent>
     <DialogContent>
-        <div class="knowledge-base-fields">
-            <MudTextField T="string"
-                          Value="@Name"
-                          ValueChanged="OnNameChangedAsync"
-                          Label="@L["RAG:Manage:CreateDialog:Name"]"
-                          Placeholder="@L["RAG:Manage:CreateDialog:NamePlaceholder"]"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Immediate="true"
-                          Error="@(!string.IsNullOrWhiteSpace(NameValidationMessage))"
-                          ErrorText="@NameValidationMessage" />
-
-            <MudTextField T="string"
-                          Value="@Id"
-                          ValueChanged="OnIdChangedAsync"
-                          Label="@L["RAG:Manage:CreateDialog:Id"]"
-                          Placeholder="@L["RAG:Manage:CreateDialog:IdPlaceholder"]"
-                          HelperText="@IdHelperText"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Immediate="true"
-                          MaxLength="@KnowledgeBaseIdPolicy.MaxLength"
-                          Disabled="@IsIdReadOnly"
-                          Error="@(!string.IsNullOrWhiteSpace(IdValidationMessage))"
-                          ErrorText="@IdValidationMessage" />
-
-            <MudTextField T="string"
-                          @bind-Value="@Description"
-                          Label="@L["RAG:Manage:CreateDialog:Description"]"
-                          Placeholder="@L["RAG:Manage:CreateDialog:DescPlaceholder"]"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Lines="3" />
-        </div>
+        <form id="@_formId" class="knowledge-base-fields" @onsubmit="Submit" @onsubmit:preventDefault>
+            <div class="knowledge-form-field">
+                <label for="@($"{_formId}-name")">@L["RAG:Manage:CreateDialog:Name"]</label>
+                <input id="@($"{_formId}-name")" class="knowledge-form-input" value="@Name"
+                       placeholder="@L["RAG:Manage:CreateDialog:NamePlaceholder"]" aria-invalid="@(NameValidationMessage is not null ? "true" : null)"
+                       aria-describedby="@(NameValidationMessage is not null ? $"{_formId}-name-message" : null)"
+                       @oninput="e => OnNameChanged((string?)e.Value ?? string.Empty)" />
+                @if (NameValidationMessage is { } nameError)
+                { <p id="@($"{_formId}-name-message")" class="knowledge-form-error">@nameError</p> }
+            </div>
+            <div class="knowledge-form-field">
+                <label for="@($"{_formId}-id")">@L["RAG:Manage:CreateDialog:Id"]</label>
+                <input id="@($"{_formId}-id")" class="knowledge-form-input knowledge-form-id" value="@Id"
+                       placeholder="@L["RAG:Manage:CreateDialog:IdPlaceholder"]" disabled="@IsIdReadOnly" maxlength="@KnowledgeBaseIdPolicy.MaxLength"
+                       autocomplete="off" spellcheck="false" aria-invalid="@(IdValidationMessage is not null ? "true" : null)"
+                       aria-describedby="@($"{_formId}-id-help{(IdValidationMessage is not null ? $" {_formId}-id-message" : "")}")"
+                       @oninput="e => OnIdChanged((string?)e.Value ?? string.Empty)" />
+                <p id="@($"{_formId}-id-help")" class="knowledge-form-help">@IdHelperText</p>
+                @if (IdValidationMessage is { } idError)
+                { <p id="@($"{_formId}-id-message")" class="knowledge-form-error">@idError</p> }
+            </div>
+            <div class="knowledge-form-field">
+                <label for="@($"{_formId}-description")">@L["RAG:Manage:CreateDialog:Description"]</label>
+                <textarea id="@($"{_formId}-description")" class="knowledge-form-input" rows="3" @bind="Description" @bind:event="oninput"
+                          placeholder="@L["RAG:Manage:CreateDialog:DescPlaceholder"]"></textarea>
+            </div>
+        </form>
     </DialogContent>
     <DialogActions>
-        <div class="dialog-actions">
-            <MudButton OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       OnClick="Submit"
-                       Disabled="@(!CanSubmit)">
+        <div class="knowledge-dialog-actions">
+            <MudButton Size="Size.Small" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" ButtonType="ButtonType.Submit" form="@_formId"
+                       StartIcon="@(IsIdReadOnly ? MoIcons.Save : MoIcons.Add)" Disabled="@(!CanSubmit)">
                 @(SubmitText ?? L["Common:Create"].Value)
             </MudButton>
         </div>
     </DialogActions>
 </MudDialog>
-</div>
 
 @code {
     [CascadingParameter]
@@ -71,12 +64,13 @@
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
+    private readonly string _formId = $"knowledge-base-{Guid.NewGuid():N}";
     private bool _initialized;
     private bool _hasManualIdEdit;
 
     private string? NameValidationMessage
         => string.IsNullOrWhiteSpace(Name)
-            ? L["Common:Validation:Required"].Value
+            ? L["RAG:Manage:CreateDialog:NameRequired"].Value
             : null;
 
     private string? IdValidationMessage
@@ -88,19 +82,14 @@
                 return null;
             }
 
-            if (string.IsNullOrWhiteSpace(Id))
+            if (!KnowledgeBaseIdPolicy.IsValid(Id.Trim()))
             {
-                return L["Common:Validation:Required"].Value;
+                return L["RAG:Manage:CreateDialog:IdInvalid"].Value;
             }
 
-            if (ExistingIds?.Contains(Id.Trim(), StringComparer.OrdinalIgnoreCase) == true)
-            {
-                return L["KnowledgeRetrieval:dlgKbIdDup"].Value;
-            }
-
-            return KnowledgeBaseIdPolicy.IsValid(Id.Trim())
-                ? null
-                : L["RAG:Manage:CreateDialog:IdInvalid"].Value;
+            return ExistingIds?.Contains(Id.Trim(), StringComparer.OrdinalIgnoreCase) == true
+                ? L["KnowledgeRetrieval:dlgKbIdDup"].Value
+                : null;
         }
     }
 
@@ -138,22 +127,19 @@
         MudDialog.Cancel();
     }
 
-    private Task OnNameChangedAsync(string value)
+    private void OnNameChanged(string value)
     {
         Name = value;
         if (!IsIdReadOnly && !_hasManualIdEdit)
         {
             Id = KnowledgeBaseIdPolicy.CreateCandidate(value);
         }
-
-        return Task.CompletedTask;
     }
 
-    private Task OnIdChangedAsync(string value)
+    private void OnIdChanged(string value)
     {
         _hasManualIdEdit = true;
         Id = value.ToLowerInvariant();
-        return Task.CompletedTask;
     }
 
     private void Submit()

@@ -4,7 +4,7 @@
 <MudDialog @ref="_dialog" VisibleChanged="OnVisibilityChangedAsync" Options="CurrentOptions"
            DefaultFocus="@(InitialFocusSelector is not null ? DefaultFocus.Element : DismissRequested.HasDelegate ? DefaultFocus.FirstChild : null)" OnBackdropClick="BackdropHandler"
            Gutters="false" TitleClass="pa-0" ContentClass="mo-side-sheet-content" ActionsClass="mo-side-sheet-footer"
-           Class="@($"mo-side-sheet {Class} {(Compact ? "mo-side-sheet--compact" : null)} {(InsetHeader ? "mo-side-sheet--inset-header" : null)} {(WrapTabs ? "mo-side-sheet--wrap-tabs" : null)}")"
+           Class="@($"mo-side-sheet {Class} {(Compact ? "mo-side-sheet--compact" : null)} {(InsetHeader ? "mo-side-sheet--inset-header" : null)} {(WrapTabs ? "mo-side-sheet--wrap-tabs" : null)} {(NativeTabAccessory is not null ? "mo-side-sheet--tab-accessory" : null)}")"
            Style="@($"--mo-side-sheet-width: {Width}; --mo-side-sheet-expanded-width: {ExpandedWidth ?? Width};")"
            AriaLabelledBy="@_headingId">
     <TitleContent>
@@ -28,8 +28,9 @@
         {
             <MudTabs Class="mo-side-sheet-tabs" ActivePanelIndex="ActiveTabIndex" ActivePanelIndexChanged="ActiveTabIndexChanged"
                      Elevation="0" Rounded="false" MinimumTabWidth="0" HideSlider="InsetHeader"
-                     PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-                @TabPanels
+                     PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight"
+                     Header="@NativeTabAccessory" HeaderPosition="TabHeaderPosition.After">
+                <ChildContent>@TabPanels</ChildContent>
             </MudTabs>
         }
         else

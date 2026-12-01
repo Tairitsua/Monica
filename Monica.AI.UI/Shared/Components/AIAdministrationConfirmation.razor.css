@@ -1,2 +1,8 @@
 .ai-confirmation-content { padding: 8px 4px; min-width: 0; }
 .ai-confirmation-content p { margin: 0; font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.ai-confirmation-buttons { display: contents; }
+.ai-confirmation-content.is-compact { padding: 0 22px 2px; }
+.ai-confirmation-content.is-compact p { font-size: 13px; }
+.ai-confirmation-buttons.is-compact { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
+.ai-confirmation-buttons.is-compact ::deep .mud-button-root { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
+@media (max-width: 600px) { .ai-confirmation-content.is-compact, .ai-confirmation-buttons.is-compact { padding-inline: 16px; } }

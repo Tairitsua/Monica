@@ -1,17 +1,31 @@
-.knowledge-dialog-owner { display:contents; }
-.knowledge-dialog-owner ::deep .knowledge-dialog-content { min-height:0; overflow:auto; }
-.document-selection-content { display:flex; flex-direction:column; gap:16px; padding:24px; min-width:0; }
-.source-group { margin:0; font:12px/1.6 var(--mo-font-family-mono); overflow-wrap:anywhere; color:var(--mud-palette-text-secondary); }
-.selection-header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
-.selection-actions { display:flex; flex-wrap:wrap; gap:4px; }
-.document-list { display:flex; flex-direction:column; border-block:1px solid var(--mud-palette-lines-default); }
-.document-item { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding-block:12px; border-bottom:1px solid var(--mud-palette-lines-default); }
-.document-item:last-child { border-bottom:0; }
-.document-info { min-width:0; }
-.document-info ::deep .mud-typography { overflow-wrap:anywhere; line-height:1.6; }
-.document-info ::deep .mud-typography-caption { font:12px/1.6 var(--mo-font-family-mono); }
-@media (max-width:600px) { .document-selection-content { padding:20px; } .document-item { grid-template-columns:auto minmax(0,1fr); } .document-item ::deep .mud-chip { grid-column:2; justify-self:start; margin:0; } }
-
-.dialog-actions { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; width:100%; padding:16px 24px 20px; }
-.dialog-actions ::deep .mud-button-root { min-height:36px; }
-@media (max-width:600px) { .dialog-actions { padding:16px 20px 20px; } }
+.document-selection-content { display: grid; gap: 12px; padding: 0 22px 2px; min-width: 0; }
+.selection-header, .selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.source-search {
+    display: flex; flex: 1 1 150px; gap: 7px; align-items: center; height: 32px; padding: 0 9px; min-width: 0;
+    border: 1px solid var(--mud-palette-lines-inputs); border-radius: 6px; color: var(--mud-palette-text-secondary);
+}
+.source-search:focus-within { outline: 1.5px solid var(--mud-palette-primary); outline-offset: -1px; }
+.source-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mud-palette-text-primary); font: inherit; font-size: 12.5px; }
+.selection-count { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.document-list { overflow: auto; max-height: min(320px,42dvh); border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; }
+.document-item { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 8px 12px; padding: 10px 14px; cursor: pointer; }
+.document-item + .document-item { border-top: 1px solid var(--mud-palette-divider); }
+.document-item:is(:hover,:focus-within) { background: var(--mud-palette-action-default-hover); }
+.document-item input { width: 15px; height: 15px; accent-color: var(--mud-palette-primary); }
+.document-info { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.document-info strong { font-size: 13px; font-weight: 500; }
+.document-info small { font: 11.5px/1.4 var(--mo-font-family-mono); color: var(--mud-palette-text-secondary); }
+.source-added {
+    display: flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px;
+    background: color-mix(in srgb,var(--mud-palette-success) 11%,var(--mud-palette-surface));
+    color: color-mix(in srgb,var(--mud-palette-success) 75%,var(--mud-palette-text-primary)); font-size: 11.5px;
+}
+.dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
+.dialog-actions ::deep .mud-button-root { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
+.dialog-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
+.dialog-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+@media (max-width: 600px) {
+    .document-selection-content, .dialog-actions { padding-inline: 16px; }
+    .document-item { grid-template-columns: auto minmax(0,1fr); }
+    .source-added { grid-column: 2; justify-self: start; }
+}

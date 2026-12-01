@@ -41,6 +41,7 @@
 
 /* The dialog is rendered in the global provider. Keep this skin scoped to AI workspace records. */
 .aiw-record-sheet.mo-side-sheet--inset-header.mo-side-sheet--compact {
+    --mo-side-sheet-gutter: 20px;
     --mo-side-sheet-body-start: 16px;
     --mo-side-sheet-body-end: 26px;
 }
@@ -193,6 +194,7 @@
 
 @media (max-width: 600px) {
     .aiw-record-sheet.mo-side-sheet--inset-header.mo-side-sheet--compact {
+        --mo-side-sheet-gutter: 16px;
         --mo-side-sheet-body-start: 14px;
         --mo-side-sheet-body-end: 22px;
     }

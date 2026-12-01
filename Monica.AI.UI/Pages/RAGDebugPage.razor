@@ -10,7 +10,7 @@
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.2")" Busy="@Refreshing" Refresh="RefreshAsync"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
                              OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence"
-                             SetRaw='raw => SetQuery("raw", raw ? "1" : null)'>
+                             SetRaw="SetEvidenceReadingMode">
     <ChildContent>
         @if (Workbench.Snapshot is { Collections.Count: 0 })
         {
@@ -27,6 +27,7 @@
             var searchable = picked.Count(scope => scope.CanSearch);
             var conflicts = picked.Where(scope => scope.State == Eligibility.DimensionConflict).ToArray();
             var mismatches = picked.Where(scope => scope.State == Eligibility.ModelDiffers).ToArray();
+            var hasHybrid = _results.Any(result => result.ScoreKind == TextSearchScoreKind.HybridRank);
             <section class="kr-sig">
                 <KnowledgeDecision Label="@K(_submitted is null ? "retLabelScope" : "retLabelResults")"
                                    Value="@(_submitted is null ? searchable : _results.Count)"
@@ -53,7 +54,7 @@
                 <div class="kr-band">
                     <header class="kr-section-head">
                         <div><h2>@K("retScopeTitle")</h2><p>@K("retScopeDesc")</p></div>
-                        <div class="kr-button-row">
+                        <div class="kr-button-row kr-scope-tools">
                             <label class="kr-field"><MoIcon Icon="@MoIcons.Search" Size="15px" />
                                 <input type="search" value="@ScopeFilter" placeholder="@K("retScopeFilter")" aria-label="@K("retScopeFilter")"
                                        @oninput="FilterScope" />
@@ -73,7 +74,7 @@
                                     <div class="kr-scope-card-title"><strong>@kb.Collection.Name</strong>
                                         <KnowledgeStatus Role="@ScopeRole(scope.State)">@K($"eligibility.{scope.State}")</KnowledgeStatus>
                                     </div>
-                                    <small class="kr-mono kr-muted">@kb.Id · @K("scopeCounts", kb.Done, kb.Documents.Count, kb.Chunks)</small>
+                                    <span class="kr-scope-meta kr-mono kr-muted"><span>@kb.Id</span><span>@K("scopeCounts", kb.Done, kb.Documents.Count, kb.Chunks)</span></span>
                                     <small class="kr-mono kr-muted">@(kb.Collection.EmbeddingModelName ?? "—") @(Dimensions(kb.Model) is { } value ? $"· {value}d" : "")</small>
                                 </div>
                             </label>
@@ -82,7 +83,36 @@
                     @if (!scopes.Any(s => Matches(ScopeFilter, s.Collection.Id, s.Collection.Collection.Name, s.Collection.Collection.Description)))
                     { <p class="kr-muted">@K("noMatchKb")</p> }
                 </div>
-                <div class="kr-band">
+                <div class="kr-band kr-query-band">
+                    <form class="kr-query" aria-label="@K("retQueryTitle")" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                        <label class="kr-field"><MoIcon Icon="@MoIcons.TextSearch" Size="15px" />
+                            <input type="search" @bind="_query" @bind:event="oninput" placeholder="@K("retQueryPlaceholder")" aria-label="@K("retQueryPlaceholder")" />
+                        </label>
+                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="int" Value="@EffectiveTopK" ValueChanged="SetTopK" aria-label="@K("retTopK")"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                            @foreach (var k in TopKChoices)
+                            { <MudSelectItem T="int" Value="@k">@K("topKOption", k)</MudSelectItem> }
+                        </MudSelect>
+                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="string" Value="@(ModelKey ?? "")" ValueChanged="SetModel" aria-label="@K("retOverride")"
+                                   Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                            <MudSelectItem T="string" Value="@string.Empty">@K("retUseOwnModel")</MudSelectItem>
+                            @foreach (var model in snapshot.Models.Where(m => m.IsProviderValid))
+                            {
+                                <MudSelectItem T="string" Value="@model.ModelKey">@model.ModelName · @model.ProviderDisplayName @(Dimensions(model) is { } value ? $"· {value}d" : "")</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.TextSearch"
+                                   Disabled="@(_searching || picked.Length == 0 || conflicts.Length > 0 || (!string.IsNullOrEmpty(ModelKey) && Override is null))"
+                                   aria-disabled="@(string.IsNullOrWhiteSpace(_query) ? "true" : null)">@K(_searching ? "retSearching" : "retRunSearch")</MudButton>
+                    </form>
+                    <div class="kr-examples"><span class="kr-muted">@K("retPresetsLabel")</span>
+                        @foreach (var sample in SampleQueries)
+                        {
+                            <button class="mo-vl-id-chip kr-example" type="button" disabled="@(_searching || conflicts.Length > 0 || picked.Length == 0)"
+                                    @onclick="@(() => RunSampleAsync(sample))">@K(sample)</button>
+                        }
+                    </div>
+                    <p class="kr-query-note">@K("retOverrideHint") @K("retCoverageNote")</p>
                     @if (conflicts.Length > 0)
                     {
                         <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("retDimBlockTitle")">
@@ -100,56 +130,67 @@
                             @K("retMismatchWarn", string.Join(", ", mismatches.Select(c => c.Collection.Collection.Name)))
                         </MoSemanticCallout>
                     }
-                    <form class="kr-query" aria-label="@K("retQueryTitle")" @onsubmit="SearchAsync" @onsubmit:preventDefault>
-                        <label class="kr-field"><MoIcon Icon="@MoIcons.TextSearch" Size="15px" />
-                            <input type="search" @bind="_query" @bind:event="oninput" placeholder="@K("retQueryPlaceholder")" aria-label="@K("retQueryPlaceholder")" />
-                        </label>
-                        <MudSelect T="int" Value="@EffectiveTopK" ValueChanged="SetTopK" aria-label="@K("retTopK")"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                            @foreach (var k in TopKChoices)
-                            { <MudSelectItem T="int" Value="@k">@K("topKOption", k)</MudSelectItem> }
-                        </MudSelect>
-                        <MudSelect T="string" Value="@(ModelKey ?? "")" ValueChanged="SetModel" aria-label="@K("retOverride")"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                            <MudSelectItem T="string" Value="@string.Empty">@K("retUseOwnModel")</MudSelectItem>
-                            @foreach (var model in snapshot.Models.Where(m => m.IsProviderValid))
-                            {
-                                <MudSelectItem T="string" Value="@model.ModelKey">@model.ModelName · @model.ProviderDisplayName @(Dimensions(model) is { } value ? $"· {value}d" : "")</MudSelectItem>
-                            }
-                        </MudSelect>
-                        <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                                   Disabled="@(_searching || picked.Length == 0 || conflicts.Length > 0 || (!string.IsNullOrEmpty(ModelKey) && Override is null))"
-                                   aria-disabled="@(string.IsNullOrWhiteSpace(_query) ? "true" : null)">@K(_searching ? "retSearching" : "retRunSearch")</MudButton>
-                    </form>
-                    <div class="kr-examples"><span class="kr-muted">@K("retPresetsLabel")</span>
-                        @foreach (var sample in SampleQueries)
-                        {
-                            <button class="mo-vl-id-chip kr-example" type="button" disabled="@(_searching || conflicts.Length > 0 || picked.Length == 0)"
-                                    @onclick="@(() => RunSampleAsync(sample))">@K(sample)</button>
-                        }
-                    </div>
                 </div>
+                @if (!_searching && _searchError is null && _results.Count > 0)
+                {
+                    <div class="kr-band kr-score-band">
+                        <header class="kr-section-head">
+                            <div><h2>@K("retSpectrumTitle")</h2><p>@K(hasHybrid ? "retSpectrumDescHybrid" : "retSpectrumDescVector")</p></div>
+                            @if (hasHybrid)
+                            {
+                                <code class="kr-mono kr-muted">@K("scoreHybrid") · @FormatScore(_results.Where(r => r.ScoreKind == TextSearchScoreKind.HybridRank).Max(r => r.Score))</code>
+                            }
+                            else
+                            {
+                                <div class="kr-score-axis kr-mono kr-muted" aria-hidden="true"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span></div>
+                            }
+                        </header>
+                        <div class="kr-spectrum" data-kr-roving aria-label="@K("retSpectrumTitle")">
+                            @foreach (var (hit, index) in _results.Select((item, i) => (item, i)))
+                            {
+                                var hybrid = hit.ScoreKind == TextSearchScoreKind.HybridRank;
+                                <button type="button" data-kr-item tabindex="@(_activeRank == index ? 0 : -1)" class="kr-score-row @(_activeRank == index ? "is-current" : null)"
+                                        disabled="@(!HasEvidence(hit))" title="@K("rankLabel", index + 1)"
+                                        @onfocus="() => _activeRank = index" @onmouseenter="() => _activeRank = index" @onclick="@(() => InspectHit(hit))">
+                                    <span class="kr-mono kr-muted">#@(index + 1)</span>
+                                    <span class="kr-record kr-score-source">
+                                        <b>@(hit.SourceName ?? hit.SourceLink ?? "—")</b>
+                                        <small class="kr-muted">@(snapshot.Find(hit.KnowledgeBaseId)?.Collection.Name ?? hit.KnowledgeBaseId) · @hit.SectionPath</small>
+                                    </span>
+                                    <span class="kr-score-tracks" aria-hidden="true">
+                                        <span class="kr-score-bar"><i class="@ScoreRole(hit).ToCssClass()" style="@($"width:{ScoreWidth(hit)}")"></i></span>
+                                        @if (hybrid && hit.SimilarityScore is { } similarity)
+                                        { <span class="kr-score-bar kr-companion"><i class="@MoVisualRole.Info.ToCssClass()" style="@($"width:{Percent(similarity)}")"></i></span> }
+                                    </span>
+                                    <span class="kr-score-values kr-mono"><b title="@RawScore(hit.Score)">@FormatScore(hit.Score)</b>
+                                        @if (hybrid && hit.SimilarityScore is { } following)
+                                        { <small title="@RawScore(following)">@FormatScore(following)</small> }
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
             </section>
 
-            @if (_submitted is { } request)
-            {
-                <section class="kr-panel kr-panel-pad">
-                    <header class="kr-section-head"><div><h2>@K("retSubmittedTitle")</h2><p>@request.Query</p></div>
-                        <span class="mo-vl-id-chip">@K("retSubmittedParams", request.TopK, request.ModelLabel,
-                            _results.Count == 0 ? "—" : ScoreLabel(_results[0]))</span>
+            <section class="kr-panel kr-results" aria-live="polite">
+                @if (_submitted is { } request)
+                {
+                    <header class="kr-submitted-band">
+                        <div class="kr-record">
+                            <small class="kr-muted">@K("retSubmittedTitle")</small>
+                            <b class="kr-submitted-query">“@request.Query”</b>
+                            <small class="kr-muted">@K("retSubmittedScope", request.Ids.Length, string.Join(", ", request.Names)) ·
+                                @K("retSubmittedParams", request.TopK, request.ModelLabel, _results.Count == 0 ? "—" : ScoreLabel(_results[0]))</small>
+                        </div>
+                        @if (Drift)
+                        {
+                            <div role="status" title="@K("retDriftAlert")">
+                                <KnowledgeStatus Role="MoVisualRole.Warning">@K("inputsChanged")</KnowledgeStatus>
+                            </div>
+                        }
                     </header>
-                    <p class="kr-muted">@K("retSubmittedScope", request.Ids.Length, string.Join(", ", request.Names))</p>
-                    @if (Drift)
-                    {
-                        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@K("inputsChanged")">@K("retDriftAlert")</MoSemanticCallout>
-                    }
-                </section>
-            }
-
-            <section class="kr-panel kr-panel-pad">
-                <header class="kr-section-head"><div><h2>@K("retSpectrumTitle")</h2>
-                    <p>@K(_results.Any(result => result.ScoreKind == TextSearchScoreKind.HybridRank) ? "retSpectrumDescHybrid" : "retSpectrumDescVector")</p></div>
-                </header>
+                }
                 @if (_searching)
                 {
                     <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@K("retSearching")</p></MoContentState>
@@ -170,59 +211,48 @@
                 }
                 else
                 {
-                    <div class="kr-score-axis kr-mono" aria-hidden="true"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span></div>
-                    <div class="kr-spectrum" data-kr-roving aria-label="@K("retSpectrumTitle")">
+                    <ol class="kr-passages" aria-label="@K("rankedPassages")">
                         @foreach (var (hit, index) in _results.Select((item, i) => (item, i)))
                         {
                             var hybrid = hit.ScoreKind == TextSearchScoreKind.HybridRank;
-                            <button type="button" data-kr-item tabindex="@(index == 0 ? 0 : -1)" class="kr-score-row"
-                                    disabled="@(!HasEvidence(hit))" title="@K("rankLabel", index + 1)" @onclick="@(() => InspectHit(hit))">
-                                <span class="kr-mono kr-muted">#@(index + 1)</span>
-                                <span class="kr-record"><b>@(hit.SourceName ?? hit.SourceLink ?? "—")</b><small class="kr-muted">@hit.KnowledgeBaseId</small></span>
-                                <span class="kr-score-tracks" aria-hidden="true">
-                                    <span class="kr-score-bar"><i class="@ScoreRole(hit).ToCssClass()" style="@($"width:{ScoreWidth(hit)}")"></i></span>
-                                    @if (hybrid && hit.SimilarityScore is { } similarity)
-                                    { <span class="kr-score-bar kr-companion"><i class="@MoVisualRole.Info.ToCssClass()" style="@($"width:{Percent(similarity)}")"></i></span> }
-                                </span>
-                                <span class="kr-score-values kr-mono"><span title="@RawScore(hit.Score)">@FormatScore(hit.Score)</span>
-                                    @if (hybrid) { <small title="@RawScore(hit.SimilarityScore)">@FormatScore(hit.SimilarityScore)</small> }
-                                </span>
-                            </button>
+                            var primaryScore = hybrid ? hit.SimilarityScore ?? hit.Score : hit.Score;
+                            <li class="kr-passage @(_activeRank == index ? "is-current" : null)">
+                                <div class="kr-passage-diag">
+                                    <span class="kr-visible-count">@K("rankLabel", index + 1)</span>
+                                    <div class="kr-score-value">
+                                        <small>@(hybrid && hit.SimilarityScore.HasValue ? K("scoreSimilarity") : ScoreLabel(hit))</small>
+                                        <strong title="@RawScore(primaryScore)">@FormatScore(primaryScore)</strong>
+                                    </div>
+                                    @if (hybrid && hit.SimilarityScore.HasValue)
+                                    {
+                                        <div class="kr-score-value kr-score-secondary">
+                                            <small>@K("scoreHybrid")</small>
+                                            <strong title="@RawScore(hit.Score)">@FormatScore(hit.Score)</strong>
+                                        </div>
+                                    }
+                                </div>
+                                <div class="kr-passage-body">
+                                    <header class="kr-controls">
+                                        <strong>@(hit.SourceName ?? hit.SourceLink ?? "—")</strong>
+                                        @if (HasEvidence(hit))
+                                        {
+                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Split"
+                                                       OnClick="@(() => InspectHit(hit))">@K("viewInDocument")</MudButton>
+                                        }
+                                    </header>
+                                    <div class="kr-inline">
+                                        @if (hit.KnowledgeBaseId is { } id)
+                                        { <a class="kr-outline-tag" href="@Collection(id)">@(snapshot.Find(id)?.Collection.Name ?? id)</a> }
+                                        @if (!string.IsNullOrWhiteSpace(hit.SourceLink)) { <code class="kr-outline-tag">@hit.SourceLink</code> }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(hit.SectionPath)) { <small class="kr-muted">@hit.SectionPath</small> }
+                                    <p>@hit.Text</p>
+                                </div>
+                            </li>
                         }
-                    </div>
+                    </ol>
                 }
             </section>
-
-            @if (!_searching && _searchError is null && _results.Count > 0)
-            {
-                <section class="kr-panel kr-panel-pad">
-                    <header class="kr-section-head"><div><h2>@K("rankedPassages")</h2></div><span class="mo-vl-id-chip">@_results.Count</span></header>
-                    <div class="kr-passages">
-                        @foreach (var (hit, index) in _results.Select((item, i) => (item, i)))
-                        {
-                            <article class="kr-passage">
-                                <header class="kr-controls">
-                                    <div class="kr-inline">
-                                        <MoValueMark Role="MoVisualRole.Primary">@K("rankLabel", index + 1)</MoValueMark>
-                                        <strong>@(hit.SourceName ?? hit.SourceLink ?? "—")</strong>
-                                        @if (hit.KnowledgeBaseId is { } id)
-                                        { <MoValueMark Role="MoVisualRole.Neutral" Href="@Collection(id)">@(snapshot.Find(id)?.Collection.Name ?? id)</MoValueMark> }
-                                    </div>
-                                    <div class="kr-inline">
-                                        <MoValueMark Role="@ScoreRole(hit)"><span title="@RawScore(hit.Score)">@ScoreLabel(hit) @FormatScore(hit.Score)</span></MoValueMark>
-                                        @if (hit.ScoreKind == TextSearchScoreKind.HybridRank && hit.SimilarityScore is { } similarity)
-                                        { <MoValueMark Role="MoVisualRole.Info"><span title="@RawScore(similarity)">@K("scoreSimilarity") @FormatScore(similarity)</span></MoValueMark> }
-                                    </div>
-                                </header>
-                                <div class="kr-mono kr-muted">@hit.SourceLink @hit.SectionPath</div>
-                                <p>@hit.Text</p>
-                                @if (HasEvidence(hit))
-                                { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Split" OnClick="@(() => InspectHit(hit))">@K("viewInDocument")</MudButton> }
-                            </article>
-                        }
-                    </div>
-                </section>
-            }
         }
     </ChildContent>
 </KnowledgeRetrievalWorkspace>

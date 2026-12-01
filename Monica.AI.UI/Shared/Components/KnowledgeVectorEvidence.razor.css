@@ -1,6 +1,15 @@
-.kr-diagnostic { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
-.kr-diagnostic h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.kr-diagnostic { display: grid; min-width: 0; gap: 14px; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
+.kr-diagnostic h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
 .kr-diagnostic p { margin: 0; color: var(--mud-palette-text-secondary); }
-.kr-diagnostic dl { display: grid; grid-template-columns: minmax(85px,.6fr) minmax(0,1.3fr); gap: 7px 12px; margin: 0; padding-block: 10px; border: 1px solid var(--mud-palette-divider); border-inline: 0; }
-.kr-diagnostic dt { color: var(--mud-palette-text-secondary); }
+.kr-diagnostic dl {
+    display: grid; grid-template-columns: minmax(92px,.5fr) minmax(0,1fr); column-gap: 12px;
+    margin: 0; border-block: 1px solid var(--mud-palette-divider);
+}
+.kr-diagnostic :is(dt,dd) { display: flex; flex-wrap: wrap; gap: 4px 7px; align-items: center; padding-block: 7px; min-height: 34px; }
+.kr-diagnostic :is(dt,dd):nth-last-child(n+3) { border-bottom: 1px solid var(--mud-palette-divider); }
+.kr-diagnostic dt { color: var(--mud-palette-text-secondary); font-size: 12px; }
 .kr-diagnostic dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.kr-probe-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px; }
+.kr-probe-heading ::deep .mud-button-root { min-height: 28px; font-size: 12px; }
+.kr-probe-heading ::deep .mud-button-icon-start { margin-inline: 0 6px; }
+.kr-probe-heading ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }

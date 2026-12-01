@@ -1,14 +1,25 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px">
-    <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
-    <DialogContent><div class="ai-confirmation-content"><p>@Description</p></div></DialogContent>
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="@DensityClass" ContentClass="@DensityClass" ActionsClass="@DensityClass"
+           Style="@($"width:min({(Compact ? "480px" : "100vw")},calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px")">
+    <TitleContent>
+        @if (Compact)
+        {
+            <KnowledgeOverlayHeading Title="@Title" Icon="@MoIcons.Warning" Role="MoVisualRole.Error" Close="Cancel" />
+        }
+        else { <MoDialogHeading Text="@Title" /> }
+    </TitleContent>
+    <DialogContent><div class="ai-confirmation-content @(Compact ? "is-compact" : null)"><p>@Description</p></div></DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@ConfirmText</MudButton>
+        <div class="ai-confirmation-buttons @(Compact ? "is-compact" : null)">
+            <MudButton Size="@(Compact ? Size.Small : Size.Medium)" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+            <MudButton Size="@(Compact ? Size.Small : Size.Medium)" Variant="Variant.Filled" Color="Color.Error"
+                       OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@ConfirmText</MudButton>
+        </div>
     </DialogActions>
 </MudDialog>
 
@@ -20,4 +31,10 @@
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
     /// <summary>Gets or sets the localized affirmative action label.</summary>
     [Parameter, EditorRequired] public string ConfirmText { get; set; } = string.Empty;
+
+    /// <summary>Applies compact workbench typography and spacing.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    private string? DensityClass => Compact ? "pa-0" : null;
+    private void Cancel() => Dialog.Cancel();
 }

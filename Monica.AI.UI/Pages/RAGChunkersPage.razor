@@ -11,7 +11,7 @@
 <PageTitle>@K("titles.3")</PageTitle>
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.3")" Busy="@Refreshing" Refresh="RefreshChunkingAsync"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
-                             OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence" SetRaw='raw => SetQuery("raw", raw ? "1" : null)'>
+                             OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence" SetRaw="SetEvidenceReadingMode">
     <ChildContent>
         @if (Workbench.Snapshot is { } snapshot)
         {
@@ -62,7 +62,7 @@
                                                 </div>
                                             </div>
                                             <div class="kr-route-command">
-                                                <MudSelect T="string" Value="@target" ValueChanged="value => SetRouteTarget(route, value)"
+                                                <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="string" Value="@target" ValueChanged="value => SetRouteTarget(route, value)"
                                                            aria-label="@K("routeTargetLabel", route.Extension)" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                            OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" Disabled="@_applying">
                                                     @foreach (var candidate in route.CandidateChunkerIds)
@@ -84,7 +84,7 @@
                                                         @K("chkBlastBody")
                                                         <div class="kr-inline kr-affected">
                                                             @foreach (var id in plan.AffectedKnowledgeBaseIds)
-                                                            { <MoValueMark Href="@Collection(id)" Role="MoVisualRole.Neutral"><code>@id</code></MoValueMark> }
+                                                            { <a class="kr-outline-tag" href="@Collection(id)"><code>@id</code></a> }
                                                         </div>
                                                     }
                                                 </MoSemanticCallout>
@@ -104,9 +104,9 @@
                                     @K("chkUnroutedDesc")
                                     <div class="kr-inline kr-affected">
                                         @foreach (var item in unrouted)
-                                        { <MoValueMark Role="MoVisualRole.Warning"><code>@K("chkUnroutedDocs", item.Extension.Length == 0 ? K("noExtension") : item.Extension, item.DocumentCount)</code></MoValueMark> }
+                                        { <span class="kr-data-tag kr-unrouted-tag @MoVisualRole.Warning.ToCssClass()"><code>@K("chkUnroutedDocs", item.Extension.Length == 0 ? K("noExtension") : item.Extension, item.DocumentCount)</code></span> }
                                         @foreach (var id in unrouted.SelectMany(e => e.KnowledgeBaseIds).Distinct(StringComparer.OrdinalIgnoreCase))
-                                        { <MoValueMark Href="@Collection(id)" Role="MoVisualRole.Neutral"><code>@id</code></MoValueMark> }
+                                        { <a class="kr-outline-tag" href="@Collection(id)"><code>@id</code></a> }
                                     </div>
                                 </MoSemanticCallout>
                             </div>
@@ -128,13 +128,19 @@
                     <div class="kr-lab">
                         <div class="kr-chunk-input">
                             <div class="kr-lab-fields">
-                                <MudSelect T="string" Value="@PrimaryId" ValueChanged="SetPrimary" Label="@K("chkLabChunker")"
-                                           Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(management.Chunkers.Count == 0)"
-                                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                                    @foreach (var chunker in management.Chunkers)
-                                    { <MudSelectItem T="string" Value="@chunker.ChunkerId">@ChunkerTitle(chunker) · @chunker.ChunkerId</MudSelectItem> }
-                                </MudSelect>
-                                <MudTextField T="string" @bind-Value="_documentName" Immediate="true" Label="@K("chkLabDocName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                <div class="kr-lab-field">
+                                    <span id="kr-lab-chunker-label">@K("chkLabChunker")</span>
+                                    <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small"
+                                               T="string" Value="@PrimaryId" ValueChanged="SetPrimary" aria-labelledby="kr-lab-chunker-label"
+                                               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(management.Chunkers.Count == 0)"
+                                               OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                                        @foreach (var chunker in management.Chunkers)
+                                        { <MudSelectItem T="string" Value="@chunker.ChunkerId">@ChunkerTitle(chunker) · @chunker.ChunkerId</MudSelectItem> }
+                                    </MudSelect>
+                                </div>
+                                <label class="kr-lab-field">@K("chkLabDocName")
+                                    <input type="text" @bind="_documentName" @bind:event="oninput" spellcheck="false" />
+                                </label>
                             </div>
                             <div class="kr-inline"><span class="kr-muted">@K("chkLabPreset")</span>
                                 @foreach (var sample in Samples)
@@ -142,7 +148,9 @@
                                     <button type="button" class="mo-vl-id-chip kr-sample" disabled="@_testing" @onclick="@(() => LoadSampleAsync(sample))">@K($"sample.{sample}.label")</button>
                                 }
                             </div>
-                            <MudTextField T="string" @bind-Value="_source" Immediate="true" Lines="11" Label="@K("chkLabContent")" Variant="Variant.Outlined" Class="kr-chunk-input-text" />
+                            <label class="kr-lab-field">@K("chkLabContent")
+                                <textarea rows="11" @bind="_source" @bind:event="oninput" spellcheck="false"></textarea>
+                            </label>
                             <div class="kr-inline">
                                 <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Flask"
                                            Disabled="@(_testing || PrimaryId is null || string.IsNullOrWhiteSpace(_source))" OnClick="AnalyzeAsync">@K("chkLabRun")</MudButton>
@@ -166,7 +174,7 @@
                             }
                             @if (_primary is { } result)
                             {
-                                <h3>@K("chkRulerTitle")</h3>
+                                <h3 class="kr-ruler-accessible-heading">@K("chkRulerTitle")</h3>
                                 <KnowledgeChunkRuler Result="@result" Label="@ChunkerName(management, result.ChunkerId)" FocusedIndex="@FocusIndex" FocusChanged="SetFocus" />
                                 @if (Compare && _secondary is { } comparison)
                                 {
@@ -185,7 +193,7 @@
                 <section class="kr-panel">
                     <header class="kr-panel-pad kr-inline kr-two-copy">
                         <span class="kr-tile-icon @MoVisualRole.Neutral.ToCssClass()"><MoIcon Icon="@MoIcons.Split" Size="17px" /></span>
-                        <div><h2>@K("chkRegistryTitle")</h2></div><span class="mo-vl-id-chip">@management.Chunkers.Count</span>
+                        <div><h2>@K("chkRegistryTitle")</h2></div><span class="kr-visible-count">@management.Chunkers.Count</span>
                     </header>
                     @if (management.Chunkers.Count == 0)
                     {
@@ -200,17 +208,17 @@
                             {
                                 var active = management.Routes.Where(r => r.DefaultChunkerId == chunker.ChunkerId).ToArray();
                                 <tr @key="chunker.ChunkerId">
-                                    <td data-label="@K("colChkName")"><div class="kr-record"><b>@ChunkerTitle(chunker)</b><code class="kr-mono">@chunker.ChunkerId</code></div></td>
+                                    <td data-label="@K("colChkName")" class="kr-main-cell"><div class="kr-record"><b>@ChunkerTitle(chunker)</b><code class="kr-mono">@chunker.ChunkerId</code></div></td>
                                     <td data-label="@K("colChkDesc")">@ChunkerDescription(chunker)</td>
                                     <td data-label="@K("colChkExts")"><div class="kr-inline">
                                          @foreach (var extension in chunker.SupportedExtensions)
-                                         { <MoValueMark Role="MoVisualRole.Third"><code>@extension</code></MoValueMark> }
+                                         { <span class="kr-data-tag @MoVisualRole.Third.ToCssClass()"><code>@extension</code></span> }
                                     </div></td>
                                     <td data-label="@K("colChkPolicy")" class="kr-mono">@PolicyLabel(chunker.WindowPolicy)</td>
                                     <td data-label="@K("colChkRoutes")" class="kr-numeric"><span class="kr-registry-routes">
                                         @if (active.Length == 0) { <span class="kr-muted">0</span> }
                                         @foreach (var route in active)
-                                        { <MoValueMark Role="MoVisualRole.Success"><code>@route.Extension</code></MoValueMark> }
+                                        { <span class="kr-data-tag @MoVisualRole.Success.ToCssClass()"><code>@route.Extension</code></span> }
                                     </span></td>
                                 </tr>
                             }
@@ -220,28 +228,38 @@
             }
         }
         <MoSideSheet Open="@(Inspection == "chunk-test")" DismissRequested="CloseEvidence" InsetHeader="true" FocusCloseOnOpen="true" Compact="true"
-                     Width="640px" Title="@(_primary?.DocumentName ?? K("sheetChunksTitle"))" TabPanels="@TestTabs"
-                     ActiveTabIndex="@(InspectionRaw == "1" ? 1 : 0)" ActiveTabIndexChanged='tab => SetQuery("raw", tab == 1 ? "1" : null)'>
+                     Width="680px" WrapTabs="true" Title="@(_primary?.DocumentName ?? K("sheetChunksTitle"))" TabPanels="@TestTabs"
+                     TabAccessory="@TestMarks" ActiveTabIndex="@(InspectionRaw == "1" ? 1 : 0)"
+                     ActiveTabIndexChanged="@(tab => SetEvidenceReadingMode(tab == 1))">
+            <TitleContent>
+                <KnowledgeOverlayHeading Title="@(_primary?.DocumentName ?? K("sheetChunksTitle"))" Caption="@K("sheetChunksTitle")"
+                                         Role="MoVisualRole.Third" Icon="@MoIcons.Flask" />
+            </TitleContent>
         </MoSideSheet>
     </ChildContent>
 </KnowledgeRetrievalWorkspace>
 
 @code {
+    private RenderFragment TestMarks => @<div class="kr-inline kr-test-marks">
+        @if (_primary is { } result)
+        {
+            <MoValueMark Role="MoVisualRole.Third"><code>@result.ChunkerId</code></MoValueMark>
+            <MoValueMark Role="MoVisualRole.Info">@K("previewBoundaries")</MoValueMark>
+        }
+    </div>;
+
     private RenderFragment TestTabs => @<text>
         <MudTabPanel Text="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">
             @if (_primary is { } result)
             {
-                <div class="kr-test-sheet">
-                    <div><MoValueMark Role="MoVisualRole.Third">@result.ChunkerId</MoValueMark>
-                         <MoValueMark Role="MoVisualRole.Info">@K("previewBoundaries")</MoValueMark>
-                    </div>
+                <KnowledgeReadingDocument DocumentPath="@result.DocumentName" Text="@result.OriginalText" Chunks="@result.Chunks">
                     <KnowledgeChunkReader Text="@result.OriginalText" Chunks="@result.Chunks" Focus="@FocusIndex" ShowJump="true" FocusChanged="SetFocus" />
-                </div>
+                </KnowledgeReadingDocument>
             }
             else { <MoContentState Loading="@_testing" Compact="true"><p>@K(_testing ? "loading" : "chunkingTestEmpty")</p></MoContentState> }
         </MudTabPanel>
         <MudTabPanel Text="@K("sheetRawMode")" Icon="@MoIcons.FileText">
-            @if (_primary is { } result) { <pre class="kr-test-raw">@result.OriginalText</pre> }
+            @if (_primary is { } result) { <KnowledgeReadingDocument DocumentPath="@result.DocumentName" Text="@result.OriginalText" Chunks="@result.Chunks" /> }
         </MudTabPanel>
     </text>;
 }

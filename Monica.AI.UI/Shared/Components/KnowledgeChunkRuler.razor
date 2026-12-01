@@ -2,39 +2,44 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.RAG.Models
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 
 <div class="kr-ruler">
-    <header><strong>@Label</strong><code>@Result.ChunkerId</code></header>
-    <div class="kr-ruler-track" aria-hidden="true">
+    <header class="kr-ruler-header">
+        <strong>@Label</strong><code>@Result.ChunkerId</code>
+        <dl class="kr-ruler-stats">
+            <div><dt>@L["KnowledgeRetrieval:chkMetricChunks"]</dt><dd>@Result.Chunks.Count</dd></div>
+            <div><dt>@L["KnowledgeRetrieval:chkMetricAvg"]</dt><dd>@AverageLength</dd></div>
+            <div><dt>@L["KnowledgeRetrieval:chkMetricMax"]</dt><dd>@MaximumLength</dd></div>
+            <div><dt>@L["KnowledgeRetrieval:chkMetricOverlap"]</dt><dd>@(OverlapLength == 0 ? L["KnowledgeRetrieval:chkNoOverlap"].Value : OverlapLength.ToString())</dd></div>
+            <div><dt>@L["KnowledgeRetrieval:chkMetricHeadings"]</dt><dd>@Result.Chunks.Select(c => c.Section).Where(s => !string.IsNullOrEmpty(s)).Distinct().Count()</dd></div>
+        </dl>
+    </header>
+    <div class="kr-ruler-track" data-kr-roving aria-label="@Label">
         @foreach (var chunk in Result.Chunks)
         {
-            <span class="kr-ruler-span @(FocusedIndex == chunk.Index ? "is-focused" : null) @(FocusChanged.HasDelegate ? "is-action" : null)" style="@SpanStyle(chunk.Start, chunk.End)" title="@ChunkTitle(chunk)" @onclick="@(() => FocusChanged.InvokeAsync(chunk.Index))"></span>
+            var role = chunk.Index % 2 == 0 ? MoVisualRole.Primary : MoVisualRole.Info;
+            var focused = FocusedIndex == chunk.Index;
+            var title = ChunkTitle(chunk);
+            var segment = $"kr-ruler-span {role.ToCssClass()} {(focused ? "is-focused" : "")}";
+            if (FocusChanged.HasDelegate)
+            {
+                <button type="button" data-kr-item tabindex="@(focused ? 0 : -1)" class="@segment" style="@SpanStyle(chunk.Start, chunk.End)"
+                        aria-label="@title" aria-pressed="@(focused ? "true" : "false")" title="@title"
+                        @onclick="() => FocusChanged.InvokeAsync(chunk.Index)">#@(chunk.Index + 1)</button>
+            }
+            else
+            {
+                <span class="@segment" style="@SpanStyle(chunk.Start, chunk.End)" title="@title">#@(chunk.Index + 1)</span>
+            }
         }
         @foreach (var overlap in Overlaps)
         {
             <span class="kr-ruler-overlap" style="@SpanStyle(overlap.Start, overlap.End)" title="@L["KnowledgeRetrieval:sheetOverlapLegend"]"></span>
         }
     </div>
-    <div class="kr-ruler-axis"><span>0</span><span>@(Result.OriginalText.Length / 2)</span><span>@Result.OriginalText.Length</span></div>
-    @if (FocusChanged.HasDelegate)
-    {
-        <div class="kr-ruler-jumps">
-            @foreach (var chunk in Result.Chunks)
-            {
-                <MoFilterChip Label="@($"#{chunk.Index + 1}")" AriaLabel="@ChunkTitle(chunk)" Role="MoVisualRole.Info"
-                              Class="mo-vl-chip--instrument" Selected="@(chunk.Index == FocusedIndex)" SelectedChanged="@(() => FocusChanged.InvokeAsync(chunk.Index))" />
-            }
-        </div>
-    }
-    <dl class="kr-ruler-stats">
-        <div><dt>@L["KnowledgeRetrieval:chkMetricChunks"]</dt><dd>@Result.Chunks.Count</dd></div>
-        <div><dt>@L["KnowledgeRetrieval:chkMetricAvg"]</dt><dd>@AverageLength</dd></div>
-        <div><dt>@L["KnowledgeRetrieval:chkMetricMax"]</dt><dd>@MaximumLength</dd></div>
-        <div><dt>@L["KnowledgeRetrieval:chkMetricOverlap"]</dt><dd>@(OverlapLength == 0 ? L["KnowledgeRetrieval:chkNoOverlap"].Value : OverlapLength.ToString())</dd></div>
-        <div><dt>@L["KnowledgeRetrieval:chkMetricHeadings"]</dt><dd>@Result.Chunks.Select(c => c.Section).Where(s => !string.IsNullOrEmpty(s)).Distinct().Count()</dd></div>
-    </dl>
 </div>
 
 @code {
@@ -48,26 +53,8 @@
     private int MaximumLength => Result.Chunks.Count == 0 ? 0 : Result.Chunks.Max(chunk => chunk.End - chunk.Start);
     private int OverlapLength => Overlaps.Sum(overlap => overlap.End - overlap.Start);
 
-    protected override void OnParametersSet()
-    {
-        var end = 0;
-        var intervals = new List<(int Start, int End)>();
-        foreach (var chunk in Result.Chunks.OrderBy(c => c.Start))
-        {
-            if (chunk.Start < end)
-            {
-                var overlapEnd = Math.Min(chunk.End, end);
-                if (intervals.Count > 0 && intervals[^1].End >= chunk.Start)
-                {
-                    var last = intervals[^1];
-                    intervals[^1] = (last.Start, Math.Max(last.End, overlapEnd));
-                }
-                else intervals.Add((chunk.Start, overlapEnd));
-            }
-            end = Math.Max(end, chunk.End);
-        }
-        Overlaps = intervals;
-    }
+    protected override void OnParametersSet() =>
+        Overlaps = KnowledgeChunkRanges.FindOverlaps(Result.Chunks);
 
     private string SpanStyle(int start, int end) =>
         $"left:{Percent(start)};width:{Percent(end - start)}";
