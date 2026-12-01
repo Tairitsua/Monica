@@ -67,7 +67,7 @@
     else if (State.CurrentVersion is { } latest)
     {
         @if (State.Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
-        <ConfigurationUnifiedVersionCurrentPanel Version="latest" />
+        <ConfigurationUnifiedVersionCurrentPanel Version="latest" RestoreRequested="RollbackAsync" />
                             <ConfigurationUnifiedVersionHistoryPanel Search="@CatalogSearch" Versions="State.Versions" Loading="State.Loading" CurrentVersionLabel="@State.CurrentVersionLabel" LatestVersion="@latest.Version" SelectedVersion="@State.SelectedHistoryVersion" PreviousComparisonVersion="@State.PreviousComparisonVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
 
                     <section class="configuration-versions-comparison" aria-label="@L["Versions:Workbench:Comparison"]">

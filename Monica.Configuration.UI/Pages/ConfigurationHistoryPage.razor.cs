@@ -11,7 +11,7 @@ using MudBlazor;
 namespace Monica.Configuration.UI.Pages;
 
 /// <summary>Owns configuration History reads, cursor scope, and native inspection and rollback dialogs.</summary>
-/// <remarks>Filters are applied only by Search or Refresh. Retirement drains admitted reads and actual native
+/// <remarks>Filter changes are reflected in the URL and the host-zone query. Retirement drains admitted reads and actual native
 /// results, rejects stale visible adoption, and cannot reverse a persisted rollback. Facade reads are tokenless;
 /// retirement waits for their actual completion rather than claiming that cancellation stopped the backend.</remarks>
 public partial class ConfigurationHistoryPage

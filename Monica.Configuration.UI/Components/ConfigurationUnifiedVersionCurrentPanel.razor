@@ -5,6 +5,7 @@
         <span class="configuration-captured-eyebrow"><MoIcon Icon="@MoIcons.Layers" Size="1.25rem" />@L["Versions:Current:Title"]</span>
         <strong class="configuration-captured-number">@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version)</strong>
         <p>@L["Versions:Workbench:LatestHelp"]</p>
+        @if (RestoreRequested.HasDelegate) { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton> }
     </div>
     <div class="configuration-captured-audit">
         <div><span>@L["Versions:Workbench:CapturedAt"]</span><time datetime="@Version.CreatedTime.ToString("O")">@TimeDisplay.Format(Version.CreatedTime)</time></div>
@@ -31,6 +32,8 @@
 </section>
 
 @code {
+    /// <summary>Opens a fresh restore preview for the current snapshot. Omitted for stale evidence.</summary>
+    [Parameter] public EventCallback<ConfigurationUnifiedVersionSummary> RestoreRequested { get; set; }
     /// <summary>Gets or sets the newest returned saved snapshot, not the current effective configuration.</summary>
     [Parameter, EditorRequired] public ConfigurationUnifiedVersionSummary Version { get; set; } = default!;
 }

@@ -474,7 +474,6 @@
     "Workbench": {
       "Records": "Change ledger",
       "Filters": "History filters",
-      "FilterHelp": "Search applies these filters. Path and target affect mutations only; definition and dates also filter groups.",
       "Changes": "Individual changes",
       "Groups": "Saved change groups",
       "LoadedChanges": "{0} records loaded · {1} display rows",
@@ -1026,7 +1025,6 @@
     "Actions": {
       "Refresh": "Refresh",
       "Back": "Back",
-      "Search": "Search",
       "Jump": "Jump",
       "Cancel": "Cancel",
       "Close": "Close",
@@ -1226,7 +1224,8 @@
       "DiffFilterAll": "All diffs",
       "Gap": "Missing {0}",
       "Disabled": "Unified version capture is disabled for this host.",
-      "Finding": "Loaded {0} retained snapshots through {1}. The ruler contains {2} missing version numbers. Each snapshot records the effective values at capture time."
+      "Finding": "Loaded {0} retained snapshots through {1}. The ruler contains {2} missing version numbers. Each snapshot records the effective values at capture time.",
+      "RestorePreview": "Restore preview"
     },
     "State": {
       "AttentionLabel": "Definitions needing attention",
