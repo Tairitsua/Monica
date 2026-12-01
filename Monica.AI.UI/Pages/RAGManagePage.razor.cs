@@ -1,33 +1,44 @@
 using Microsoft.AspNetCore.Components;
-using Monica.AI.UI.UIRAG.State;
+using Monica.AI.KnowledgeBase.Models;
+using Monica.AI.UI.Shared.Support;
+using Monica.UI.Shared.Components.Visual;
+using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes;
 
 namespace Monica.AI.UI.Pages;
 
-public partial class RAGManagePage : IAsyncDisposable
+public partial class RAGManagePage
 {
-    public const string PAGE_URL = "/ai/rag/manage";
+    public const string PAGE_URL = QUEUE;
 
-    [Inject]
-    private RAGManagePageStateFactory StateFactory { get; set; } = null!;
-    public RAGManagePageState PageState { get; private set; } = null!;
-    private bool _retired;
+    /// <summary>Optional collection filter for the host-wide queue.</summary>
+    [SupplyParameterFromQuery(Name = "kb")] public string? KbFilter { get; set; }
 
-    protected override async Task OnInitializedAsync()
+    private bool _probing;
+    private MoVisualRole StoreRole =>
+        Workbench.Snapshot?.Collections.Any(kb => kb.Evidence.VectorStoreUnavailable) == true || Workbench.VectorProbe is { Succeeded: false }
+            ? MoVisualRole.Error
+            : Workbench.VectorProbe is { Succeeded: true } || Workbench.Snapshot?.Collections.Any(kb => kb.VectorState is "Present" or "Missing") == true
+                ? MoVisualRole.Success : MoVisualRole.Neutral;
+    private string StoreStatus => StoreRole == MoVisualRole.Error ? K("vsStatusFail") :
+        Workbench.VectorProbe is { } probe ? K("vsStatusOk", Math.Round(probe.Duration.TotalMilliseconds)) : K("vsStatusIdle");
+
+    private Task ProbeStoreAsync() => RunAsync(async token =>
     {
-        PageState = StateFactory.Create(action => InvokeAsync(action));
-        PageState.StateChanged += OnStateChanged;
-        await PageState.InitializeAsync();
-    }
+        if (_probing) return;
+        _probing = true;
+        try { await Workbench.ProbeVectorAsync(token); }
+        finally { _probing = false; }
+    });
 
-    private Task OnStateChanged() => InvokeAsync(() => { if (!_retired) StateHasChanged(); });
+    private IReadOnlyList<DocumentQueueItem> Queue(IEnumerable<KnowledgeCollectionView> collections) =>
+        collections.Where(kb => string.IsNullOrEmpty(KbFilter) || KbFilter == "all" || kb.Id.Equals(KbFilter, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(kb => kb.Documents).OrderBy(document => document.Status switch
+            {
+                DocumentStatus.Indexing => 0, DocumentStatus.Error => 1, DocumentStatus.Pending => 2, _ => 3
+            }).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToArray();
 
-    public async ValueTask DisposeAsync()
-    {
-        _retired = true;
-        var focusRetirement = _dossierFocus.DisposeAsync().AsTask();
-        if (PageState is null) { await focusRetirement; return; }
-        PageState.StateChanged -= OnStateChanged;
-        var stateRetirement = PageState.DisposeAsync().AsTask();
-        await Task.WhenAll(focusRetirement, stateRetirement);
-    }
+    private void ClearFilters() =>
+        SetQuery(new Dictionary<string, object?> { ["kb"] = null, ["q"] = null, ["status"] = null });
+
+    private string Dimensions(int? value) => value is { } dimensions ? $"{dimensions}d" : K("unknownDimensions");
 }

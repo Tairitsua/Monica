@@ -1,268 +1,177 @@
-using System.Collections.Immutable;
-using Microsoft.AspNetCore.Components.Web;
+using System.Globalization;
+using Microsoft.AspNetCore.Components;
 using Monica.AI.KnowledgeBase.Models;
+using Monica.AI.RAG.Facades;
 using Monica.AI.RAG.Models;
-using Monica.AI.UI.UIRAG.Components;
-using Monica.AI.UI.UIRAG.Support;
+using Monica.AI.UI.Shared.Support;
 using Monica.Core.Results;
-using MudBlazor;
-using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
+using Monica.UI.Shared.Components.Visual;
+using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes;
 
 namespace Monica.AI.UI.Pages;
 
-public partial class RAGDebugPage : IAsyncDisposable
+public partial class RAGDebugPage
 {
-    public const string PAGE_URL = "/ai/rag/debug";
-    private readonly RetrievalWorkbenchLifetime _lifetime = new();
-    private IReadOnlyList<KnowledgeBaseModel> _knowledgeBases = [];
-    private IReadOnlyList<EmbeddingModelOption> _embeddingModels = [];
-    private IReadOnlyList<TextSearchResult> _searchResults = [];
-    private HashSet<string> _selectedKbIds = new(StringComparer.OrdinalIgnoreCase);
-    private bool _scopeOpen;
-    private void ToggleScope() => _scopeOpen = !_scopeOpen;
-    private void CloseScope() => _scopeOpen = false;
-    private string _scopeFilter = string.Empty;
-    private string _searchQuery = string.Empty;
-    private int _topK = 5;
-    private bool _isLoading;
-    private bool _isOpeningViewer;
-    private bool _isSearching;
-    private string _selectedEmbeddingModelKey = string.Empty;
-    private bool _hasExplicitEmbeddingChoice;
-    private string _loadError = string.Empty;
-    private string _modelError = string.Empty;
-    private string _searchErrorMessage = string.Empty;
-    private string _embeddingWarningMessage = string.Empty;
-    private long _searchGeneration;
-    private SearchSnapshot? _submitted;
-    private IEnumerable<KnowledgeBaseModel> VisibleBases => _knowledgeBases.Where(kb =>
-        string.IsNullOrWhiteSpace(_scopeFilter) || kb.Name.Contains(_scopeFilter, StringComparison.OrdinalIgnoreCase)
-        || kb.Id.Contains(_scopeFilter, StringComparison.OrdinalIgnoreCase)
-        || (kb.Description?.Contains(_scopeFilter, StringComparison.OrdinalIgnoreCase) ?? false));
-    private bool InputsChanged => _submitted is not null &&
-        (_submitted.Query != _searchQuery || _submitted.TopK != _topK
-        || _submitted.ModelKey != _selectedEmbeddingModelKey || !_selectedKbIds.SetEquals(_submitted.Ids));
+    public const string PAGE_URL = LAB;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
-    private Task LoadAsync() => _lifetime.RunAsync(async () =>
-    {
-        if (_isLoading) return;
-        _isLoading = true;
-        _loadError = _modelError = string.Empty;
-        var kbResult = await KnowledgeBaseFacade.GetAllAsync();
-        if (_lifetime.Retired) return;
-        var error = kbResult.WithoutData();
-        var kbs = kbResult.Data;
-        if (kbResult.IsFailure() || kbs is null) _loadError = error.Message ?? L["KnowledgeWorkbench:Retrieval:LoadFailed"];
-        else
-        {
-            _knowledgeBases = kbs;
-            _selectedKbIds = kbs.Select(kb => kb.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        }
-        var modelsResult = await EmbeddingService.GetEmbeddingModelsAsync();
-        if (_lifetime.Retired) return;
-        var modelError = modelsResult;
-        var models = modelsResult.Data;
-        if (modelsResult.IsFailure() || models is null) _modelError = modelError.Message ?? L["KnowledgeWorkbench:Retrieval:ModelsFailed"];
-        else _embeddingModels = models;
-        RefreshEmbeddingModelSelection();
-        CheckEmbeddingModelMismatch();
-        _isLoading = false;
-    });
+    [Inject] private RAGSearchFacade Search { get; set; } = null!;
+    [Inject] private EmbeddingModelFacade Embeddings { get; set; } = null!;
 
-    private void SelectAllKBs()
+    /// <summary>Selected knowledge bases, encoded as comma-separated business IDs.</summary>
+    [SupplyParameterFromQuery(Name = "kbs")] public string? ScopeIds { get; set; }
+    /// <summary>Filter for the preflight collection matrix.</summary>
+    [SupplyParameterFromQuery(Name = "scopeq")] public string? ScopeFilter { get; set; }
+    /// <summary>Requested result limit.</summary>
+    [SupplyParameterFromQuery(Name = "top")] public int? TopK { get; set; }
+    /// <summary>Optional provider and model used only for query embeddings.</summary>
+    [SupplyParameterFromQuery(Name = "model")] public string? ModelKey { get; set; }
+
+    private static readonly int[] TopKChoices = [3, 5, 10, 15, 20];
+    private static readonly string[] SampleQueries = ["sampleQueryProcedures", "sampleQueryVectors", "sampleQueryRecovery"];
+    private IReadOnlyList<TextSearchResult> _results = [];
+    private string _query = "";
+    private SearchRequest? _submitted;
+    private string? _searchError;
+    private bool _searching;
+    private int EffectiveTopK => TopK is { } requested && TopKChoices.Contains(requested) ? requested : 5;
+    private EmbeddingModelDiagnosticInfo? Override => Workbench.Snapshot?.Models
+        .FirstOrDefault(m => m.IsProviderValid && string.Equals(m.ModelKey, ModelKey, StringComparison.OrdinalIgnoreCase));
+    private HashSet<string> SelectedIds => (ScopeIds switch
     {
-        _selectedKbIds = _knowledgeBases.Select(kb => kb.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        RefreshEmbeddingModelSelection();
-        CheckEmbeddingModelMismatch();
+        null => Workbench.Snapshot?.Collections.Select(kb => kb.Id) ?? [],
+        "" or "~" => [],
+        _ => ScopeIds.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+    }).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    private bool Drift => _submitted is { } request && (request.TopK != EffectiveTopK
+        || request.Query != _query.Trim() || request.ModelKey != (ModelKey ?? "") || !SelectedIds.SetEquals(request.Ids));
+
+    private void SetTopK(int value) => SetQuery("top", value == 5 ? null : value.ToString(CultureInfo.InvariantCulture));
+    private void SetModel(string value) => SetQuery("model", string.IsNullOrEmpty(value) ? null : value);
+    private void FilterScope(ChangeEventArgs args) => SetQuery("scopeq", string.IsNullOrEmpty((string?)args.Value) ? null : (string?)args.Value);
+    private void SelectScope(IEnumerable<string> ids)
+    {
+        var joined = string.Join(',', ids.Order(StringComparer.OrdinalIgnoreCase));
+        SetQuery("kbs", joined.Length == 0 ? "~" : joined);
     }
-    private void DeselectAllKBs()
+
+    private void SelectAll() => SetQuery("kbs", null);
+    private void ToggleScope(string id)
     {
-        _selectedKbIds = new(StringComparer.OrdinalIgnoreCase);
-        RefreshEmbeddingModelSelection();
-        CheckEmbeddingModelMismatch();
+        var selected = SelectedIds;
+        if (!selected.Add(id)) selected.Remove(id);
+        SelectScope(selected);
     }
-    private void OnKBCheckChanged(string id, bool selected)
+
+    private ScopeEntry[] GetScope(KnowledgeRetrievalSnapshot snapshot)
     {
-        if (selected) _selectedKbIds.Add(id); else _selectedKbIds.Remove(id);
-        RefreshEmbeddingModelSelection();
-        CheckEmbeddingModelMismatch();
+        var selected = SelectedIds;
+        var model = Override;
+        return snapshot.Collections.Select(kb => new ScopeEntry(kb, selected.Contains(kb.Id), Classify(kb, model))).ToArray();
     }
-    private void OnEmbeddingModelChanged(string key)
+
+    private Eligibility Classify(KnowledgeCollectionView kb, EmbeddingModelDiagnosticInfo? model)
     {
-        _hasExplicitEmbeddingChoice = true;
-        _selectedEmbeddingModelKey = key;
-        CheckEmbeddingModelMismatch();
+        if (!kb.IsBound) return Eligibility.LookupOnly;
+        if (!kb.IsProviderValid) return Eligibility.InvalidProvider;
+        if (!kb.Documents.Any(d => d.Status == DocumentStatus.Done && d.ChunkCount > 0)) return Eligibility.Unindexed;
+        if (model is not null && Dimensions(model) is { } requested && Dimensions(kb.Model) is { } existing && requested != existing)
+            return Eligibility.DimensionConflict;
+        if (kb.VectorState is "StoreError" or "Missing" or "Unavailable") return Eligibility.VectorsMissing;
+        return model is not null && !model.ModelKey.Equals(kb.BindingKey, StringComparison.OrdinalIgnoreCase)
+            ? Eligibility.ModelDiffers : Eligibility.Searchable;
     }
-    private void RefreshEmbeddingModelSelection()
+
+    private int? Dimensions(EmbeddingModelDiagnosticInfo? model) => model?.Dimensions is > 0 ? model.Dimensions
+        : model is not null && Workbench.ModelProbes.TryGetValue(model.ModelKey, out var probe) && probe.Succeeded
+            ? probe.Dimensions : null;
+
+    private Task RunSampleAsync(string key)
     {
-        if (_hasExplicitEmbeddingChoice) return;
-        var selected = _knowledgeBases.Where(kb => _selectedKbIds.Contains(kb.Id)).ToArray();
-        var keys = selected.Select(GetKnowledgeBaseModelKey).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        _selectedEmbeddingModelKey = selected.Length > 0 && keys.Length == 1 && HasAvailableEmbeddingModel(keys[0])
-            ? keys[0] : string.Empty;
+        _query = K(key);
+        return SearchAsync();
     }
-    private void CheckEmbeddingModelMismatch()
+
+    private Task SearchAsync() => RunAsync(async token =>
     {
-        var mismatched = _knowledgeBases.Where(kb => _selectedKbIds.Contains(kb.Id) && HasEmbeddingBinding(kb)
-            && !string.Equals(GetKnowledgeBaseModelKey(kb), _selectedEmbeddingModelKey, StringComparison.OrdinalIgnoreCase))
-            .Select(kb => $"{kb.Name}: {GetKnowledgeBaseModelDisplay(kb)}").ToArray();
-        _embeddingWarningMessage = !string.IsNullOrEmpty(_selectedEmbeddingModelKey) && mismatched.Length > 0
-            ? L["RAG:EmbeddingModel:Warning:SearchMismatch", string.Join("; ", mismatched)].Value : string.Empty;
-    }
-    private Task HandleSearch() => _lifetime.RunAsync(async () =>
-    {
-        if (_isLoading || _isSearching || string.IsNullOrWhiteSpace(_searchQuery) || _selectedKbIds.Count == 0) return;
-        var request = new SearchSnapshot(_searchQuery, _selectedKbIds.ToImmutableArray(),
-            _knowledgeBases.Where(kb => _selectedKbIds.Contains(kb.Id)).Select(kb => kb.Name).ToImmutableArray(),
-            _topK, _selectedEmbeddingModelKey,
-            string.IsNullOrEmpty(_selectedEmbeddingModelKey) ? L["KnowledgeWorkbench:Retrieval:UseOwnModel"].Value : GetModelDisplayByKey(_selectedEmbeddingModelKey));
-        var embeddingOverride = BuildSearchEmbeddingOverride();
-        var generation = ++_searchGeneration;
-        _submitted = request;
-        _isSearching = true;
-        _searchResults = [];
-        _searchErrorMessage = string.Empty;
-        StateHasChanged();
+        if (_searching || string.IsNullOrWhiteSpace(_query) || Workbench.Snapshot is not { } snapshot) return;
+        var selected = GetScope(snapshot).Where(s => s.Selected).ToArray();
+        if (selected.Length == 0 || selected.Any(scope => scope.State == Eligibility.DimensionConflict)) return;
+
+        var choice = Override;
+        if (!string.IsNullOrEmpty(ModelKey) && choice is null) return;
+        var request = new SearchRequest(_query.Trim(), selected.Select(s => s.Collection.Id).ToArray(),
+            selected.Select(s => s.Collection.Collection.Name).ToArray(), EffectiveTopK, choice?.ModelKey ?? "",
+            choice?.ModelName ?? K("retUseOwnModel"), selected.Count(s => s.Skipped),
+            selected.Count(s => s.State == Eligibility.VectorsMissing));
+        _searching = true;
+        _searchError = null;
         try
         {
-            var result = await SearchFacade.SearchAsync(request.Query, request.Ids, request.TopK, embeddingOverride, _lifetime.Token);
-            if (_lifetime.Retired || generation != _searchGeneration) return;
-            var error = result.WithoutData();
-            var results = result.Data;
-            if (result.IsFailure() || results is null)
+            if (choice is not null)
             {
-                _searchErrorMessage = error.Message ?? L["KnowledgeWorkbench:Retrieval:SearchFailed"];
-                Snackbar.Add(_searchErrorMessage, Severity.Error);
+                var models = selected.Where(s => !s.Skipped).Select(s => s.Collection.Model!).Append(choice)
+                    .DistinctBy(model => model.ModelKey, StringComparer.OrdinalIgnoreCase).Where(model => Dimensions(model) is null);
+                foreach (var model in models)
+                {
+                    var test = await Embeddings.TestEmbeddingModelConnectionAsync(model.ProviderId, model.ModelName, token);
+                    token.ThrowIfCancellationRequested();
+                    if (test.Data is not { Succeeded: true, Dimensions: > 0 } probe)
+                    {
+                        _searchError = test.Data?.Message ?? test.Message ?? K("unknownDimensions");
+                        return;
+                    }
+                    Workbench.ModelProbes[model.ModelKey] = probe;
+                }
+                if (selected.Any(s => Classify(s.Collection, choice) == Eligibility.DimensionConflict)) return;
             }
-            else _searchResults = results;
+
+            _submitted = request;
+            _results = [];
+            var queryOverride = choice is null ? null : new RAGSearchEmbeddingOverride(choice.ProviderId, choice.ModelName);
+            var response = await Search.SearchAsync(request.Query, request.Ids, request.TopK, queryOverride, token);
+            token.ThrowIfCancellationRequested();
+            if (response.IsSuccess() && response.Data is { } results) _results = results;
+            else _searchError = response.Message ?? K("searchFailed");
         }
-        finally { if (!_lifetime.Retired && generation == _searchGeneration) _isSearching = false; }
+        finally { _searching = false; }
     });
-    private Task HandleSearchKeyDown(KeyboardEventArgs e) => e.Key == "Enter" ? HandleSearch() : Task.CompletedTask;
-    private string GetResultBaseName(TextSearchResult result) => _knowledgeBases.FirstOrDefault(kb =>
-        string.Equals(kb.Id, result.KnowledgeBaseId, StringComparison.OrdinalIgnoreCase))?.Name
-        ?? result.KnowledgeBaseId ?? L["RAG:Search:Result:MissingKnowledgeBase"].Value;
 
-    private Task ShowChunkViewer(TextSearchResult result) => _lifetime.RunAsync(async () =>
+    private static bool HasEvidence(TextSearchResult hit) => !string.IsNullOrEmpty(hit.KnowledgeBaseId) && !string.IsNullOrEmpty(hit.DocumentId);
+    private void InspectHit(TextSearchResult hit)
     {
-        if (_isOpeningViewer) return;
-        _isOpeningViewer = true;
-        try
-        {
-        var baseId = result.KnowledgeBaseId;
-        var documentId = result.DocumentId;
-        var chunkIndex = result.ChunkIndex;
-        if (string.IsNullOrWhiteSpace(documentId)) { Snackbar.Add(L["RAG:Search:Result:MissingDocumentId"], Severity.Warning); return; }
-        if (string.IsNullOrWhiteSpace(baseId)) { Snackbar.Add(L["RAG:Search:Result:MissingKnowledgeBase"], Severity.Warning); return; }
-        var sourceName = result.SourceName ?? L["RAG:Search:Result:UnknownSource"].Value;
-        var statusText = L["RAG:ChunkViewer:SourceKnowledgeBase", GetResultBaseName(result)].Value;
-        var chunksResult = await IndexingFacade.GetDocumentChunksAsync(baseId, documentId);
-        if (_lifetime.Retired) return;
-        var error = chunksResult.WithoutData();
-        var view = chunksResult.Data;
-        if (chunksResult.IsFailure() || view is null) { Snackbar.Add(error.Message ?? L["Common:Error"], Severity.Error); return; }
-        var parameters = new DialogParameters
-        {
-            { nameof(ChunkViewerDialog.DocumentName), sourceName },
-            { nameof(ChunkViewerDialog.DocumentPath), view.DocumentPath },
-            { nameof(ChunkViewerDialog.OriginalText), view.OriginalText },
-            { nameof(ChunkViewerDialog.Chunks), view.Chunks },
-            { nameof(ChunkViewerDialog.MatchedChunkIndex), chunkIndex },
-            { nameof(ChunkViewerDialog.StatusText), statusText },
-            { nameof(ChunkViewerDialog.SourceKind), view.SourceKind },
-            { nameof(ChunkViewerDialog.SourceGroupKey), view.SourceGroupKey }
-        };
-        var dialog = await DialogService.ShowAsync<ChunkViewerDialog>(L["RAG:ChunkViewer:Title"].Value, parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true });
-        _lifetime.OwnDialog(dialog);
-        }
-        finally { _isOpeningViewer = false; }
-    });
-    public ValueTask DisposeAsync() => _lifetime.DisposeAsync();
-    private sealed record SearchSnapshot(string Query, ImmutableArray<string> Ids, ImmutableArray<string> Names, int TopK, string ModelKey, string ModelDisplay);
-
-    private static bool HasEmbeddingBinding(KnowledgeBaseModel kb)
-        => !string.IsNullOrWhiteSpace(kb.EmbeddingProviderId)
-           && !string.IsNullOrWhiteSpace(kb.EmbeddingModelName);
-
-    private static string GetKnowledgeBaseModelKey(KnowledgeBaseModel kb)
-    {
-        if (!HasEmbeddingBinding(kb))
-        {
-            return string.Empty;
-        }
-
-        return EmbeddingModelOption.ToModelKey(kb.EmbeddingProviderId!, kb.EmbeddingModelName!);
+        if (HasEvidence(hit)) OpenEvidence(Inspect("chunks", hit.KnowledgeBaseId!, hit.DocumentId), hit.ChunkIndex);
     }
 
-    private string GetKnowledgeBaseModelDisplay(KnowledgeBaseModel kb)
+    private static string RawScore(double? value) => value?.ToString("G17", CultureInfo.InvariantCulture) ?? "—";
+    private static string FormatScore(double? value) => value?.ToString("0.0000", CultureInfo.InvariantCulture) ?? "—";
+    private static string Percent(double value) => (Math.Clamp(value, 0, 1) * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+    private string ScoreWidth(TextSearchResult hit)
     {
-        if (!HasEmbeddingBinding(kb))
-        {
-            return string.Empty;
-        }
-
-        var providerLabel = _embeddingModels
-            .FirstOrDefault(m => string.Equals(m.ProviderId, kb.EmbeddingProviderId, StringComparison.OrdinalIgnoreCase))
-            ?.ProviderDisplayName ?? GetProviderDisplayLabel(kb.EmbeddingProviderId, kb.EmbeddingModelName);
-
-        return $"{kb.EmbeddingModelName} ({providerLabel})";
+        if (hit.Score is not { } score) return "0%";
+        if (hit.ScoreKind == TextSearchScoreKind.VectorSimilarity) return Percent(score);
+        var strongest = _results.Where(r => r.ScoreKind == TextSearchScoreKind.HybridRank).Max(r => r.Score) ?? 0;
+        return Percent(strongest > 0 ? score / strongest : 0);
     }
 
-    private bool HasAvailableEmbeddingModel(string modelKey)
-        => _embeddingModels.Any(m =>
-            string.Equals(m.ModelKey, modelKey, StringComparison.OrdinalIgnoreCase));
+    private static MoVisualRole ScoreRole(TextSearchResult hit) => hit.ScoreKind == TextSearchScoreKind.HybridRank ? MoVisualRole.Third : MoVisualRole.Info;
+    private string ScoreLabel(TextSearchResult hit) => K(hit.ScoreKind == TextSearchScoreKind.HybridRank ? "scoreHybrid" : "scoreSimilarity");
 
-    private string GetModelDisplayByKey(string modelKey)
+    private static MoVisualRole ScopeRole(Eligibility value) => value switch
     {
-        var model = _embeddingModels.FirstOrDefault(m =>
-            string.Equals(m.ModelKey, modelKey, StringComparison.OrdinalIgnoreCase));
-        if (model is not null)
-        {
-            return $"{model.ModelName} ({model.ProviderDisplayName})";
-        }
+        Eligibility.Searchable => MoVisualRole.Success,
+        Eligibility.VectorsMissing or Eligibility.ModelDiffers => MoVisualRole.Warning,
+        Eligibility.InvalidProvider or Eligibility.DimensionConflict => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
+    };
 
-        if (!EmbeddingModelOption.TryParseModelKey(modelKey, out var providerId, out var modelName))
-        {
-            return modelKey;
-        }
+    private enum Eligibility { Searchable, VectorsMissing, InvalidProvider, DimensionConflict, ModelDiffers, LookupOnly, Unindexed }
 
-        return $"{modelName} ({GetProviderDisplayLabel(providerId, modelName)})";
+    private sealed record ScopeEntry(KnowledgeCollectionView Collection, bool Selected, Eligibility State)
+    {
+        internal bool CanSearch => State is Eligibility.Searchable or Eligibility.ModelDiffers;
+        internal bool Skipped => State is Eligibility.LookupOnly or Eligibility.InvalidProvider or Eligibility.Unindexed;
     }
 
-    private string GetProviderDisplayLabel(string? providerId, string? modelName = null)
-    {
-        if (string.IsNullOrWhiteSpace(providerId))
-        {
-            return string.Empty;
-        }
-
-        var model = _embeddingModels.FirstOrDefault(m =>
-            string.Equals(m.ProviderId, providerId, StringComparison.OrdinalIgnoreCase)
-            && (string.IsNullOrWhiteSpace(modelName)
-                || string.Equals(m.ModelName, modelName, StringComparison.OrdinalIgnoreCase)));
-        if (model is not null)
-        {
-            return model.ProviderDisplayName;
-        }
-
-        var provider = ProviderFactory.GetProviderInfo(providerId);
-        if (provider is not null)
-        {
-            return provider.DisplayName;
-        }
-
-        return providerId.Trim();
-    }
-
-    private RAGSearchEmbeddingOverride? BuildSearchEmbeddingOverride()
-    {
-        if (!EmbeddingModelOption.TryParseModelKey(_selectedEmbeddingModelKey, out var providerId, out var modelName))
-        {
-            return null;
-        }
-
-        return new RAGSearchEmbeddingOverride(providerId, modelName);
-    }
+    private sealed record SearchRequest(string Query, string[] Ids, string[] Names,
+        int TopK, string ModelKey, string ModelLabel, int Skipped, int Missing);
 }

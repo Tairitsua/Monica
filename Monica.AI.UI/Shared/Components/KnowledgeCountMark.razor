@@ -1,0 +1,14 @@
+@using Monica.UI.Shared.Components.Visual
+
+<span class="kr-reason @(Zero ? "is-zero" : null) @Role.ToCssClass()">
+    <span aria-hidden="true" class="mo-vl-swatch @Role.ToCssClass() @(Sample ? "kr-hatch" : null)"></span>@Label
+    @if (Count is { } count) { <b>@count</b> }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public MoVisualRole Role { get; set; }
+    [Parameter] public int? Count { get; set; }
+    [Parameter] public bool Sample { get; set; }
+    private bool Zero => Count == 0;
+}

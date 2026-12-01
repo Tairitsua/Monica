@@ -3,7 +3,7 @@ export function scrollToMatchedChunk(root) {
         return false;
     }
 
-    const scrollRoot = root.querySelector(".chunk-viewer-dialog-body");
+    const scrollRoot = root.closest(".mo-side-sheet-body");
     const target = scrollRoot?.querySelector("[data-rag-chunk-target='true']");
     if (!scrollRoot || !target) {
         return false;

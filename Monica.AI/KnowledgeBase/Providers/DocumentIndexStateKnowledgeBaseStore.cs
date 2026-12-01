@@ -39,6 +39,7 @@ internal sealed class DocumentIndexStateKnowledgeBaseStore(
                 Name = state.DocumentName,
                 Status = state.Status,
                 ChunkCount = state.ChunkCount,
+                ChunkerId = state.ChunkerId,
                 Progress = state.Progress,
                 IndexedAt = state.IndexedAt,
                 ErrorMessage = state.ErrorMessage,

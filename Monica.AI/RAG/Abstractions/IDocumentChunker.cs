@@ -1,3 +1,5 @@
+using Monica.AI.RAG.Models;
+
 namespace Monica.AI.RAG.Abstractions;
 
 /// <summary>
@@ -21,6 +23,9 @@ public interface IDocumentChunker
     string? Description { get; }
 
     IReadOnlyList<string> SupportedExtensions { get; }
+
+    /// <summary>Effective character-window and heading policy when the strategy exposes it.</summary>
+    ChunkerWindowPolicy? WindowPolicy => null;
 
     IReadOnlyList<DocumentChunk> ChunkDocument(
         string content, string documentPath, string documentTitle);

@@ -40,6 +40,7 @@ internal sealed class ChunkerRegistry(
                 ChunkerId = c.ChunkerId,
                 DisplayName = c.DisplayName,
                 Description = c.Description,
+                WindowPolicy = c.WindowPolicy,
                 SupportedExtensions = c.SupportedExtensions
                     .Select(NormalizeExtension)
                     .Distinct(StringComparer.OrdinalIgnoreCase)

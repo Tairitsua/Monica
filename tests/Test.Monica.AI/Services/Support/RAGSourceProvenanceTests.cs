@@ -280,6 +280,91 @@ public sealed class RAGSourceProvenanceTests
         }
     }
 
+    [Fact]
+    public async Task GetCollectionReadinessAsync_WhenInventoryContainsDifferentStates_ShouldRetainVectorEvidence()
+    {
+        using var files = new FileChatStorageFixture();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog());
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        var documents = scope.Resolve<KnowledgeDocumentFacade>();
+        (await documents.UploadDocumentAsync("source", DOCUMENT_ID, UPLOADED_CONTENT)).Status.Should().Be(ResultStatus.Ok);
+        (await documents.UploadDocumentAsync("source", "unrouted.pdf", "Recorded source")).Status.Should().Be(ResultStatus.Ok);
+        await IndexAsync(scope, batch: false);
+
+        var result = await scope.Resolve<RAGIndexingFacade>().GetCollectionReadinessAsync(ct: scope.CancellationToken);
+
+        result.Status.Should().Be(ResultStatus.Ok);
+        result.Message.Should().BeNull();
+        var reading = result.Data!.Should().ContainSingle().Which;
+        reading.Collection.Id.Should().Be("source");
+        reading.Documents.Should().ContainSingle(item => item.Status == DocumentStatus.Done)
+            .Which.ChunkerId.Should().Be("markdown-production");
+        reading.Documents.Should().ContainSingle(item => item.Status == DocumentStatus.Pending)
+            .Which.Id.Should().Be("unrouted.pdf");
+        reading.Validation.Should().BeEquivalentTo(new
+        {
+            WasValidated = true, HasValidVectors = true, IndexedDocumentCount = 1
+        });
+        reading.BatchActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SearchAsync_WhenUnindexedBoundCollectionUsesDifferentDimensions_ShouldSkipIt()
+    {
+        using var files = new FileChatStorageFixture();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog());
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        (await scope.Resolve<KnowledgeDocumentFacade>().UploadDocumentAsync("source", DOCUMENT_ID, UPLOADED_CONTENT))
+            .Status.Should().Be(ResultStatus.Ok);
+        var search = scope.Resolve<RAGSearchFacade>();
+        var embeddingOverride = new RAGSearchEmbeddingOverride("comparison", "comparison-embeddings");
+
+        var skipped = await search.SearchAsync("source content", ["source"],
+            embeddingOverride: embeddingOverride, ct: scope.CancellationToken);
+
+        skipped.Status.Should().Be(ResultStatus.Ok);
+        skipped.Message.Should().BeNull();
+        skipped.Data.Should().NotBeNull().And.BeEmpty();
+
+        await IndexAsync(scope, batch: false);
+        var incompatible = await search.SearchAsync("source content", ["source"],
+            embeddingOverride: embeddingOverride, ct: scope.CancellationToken);
+        incompatible.IsFailure().Should().BeTrue();
+        incompatible.Message.Should().Contain("dimensions");
+        incompatible.Data.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetManagementStateAsync_WhenInventoryContainsUnroutedExtension_ShouldReportItsScopeAndLivePolicy()
+    {
+        using var files = new FileChatStorageFixture();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog());
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        (await scope.Resolve<KnowledgeDocumentFacade>().UploadDocumentAsync("source", "runbook.PDF", "Recorded source"))
+            .Status.Should().Be(ResultStatus.Ok);
+
+        var result = await scope.Resolve<ChunkerFacade>().GetManagementStateAsync();
+
+        result.Status.Should().Be(ResultStatus.Ok);
+        result.Message.Should().BeNull();
+        result.Data.Should().NotBeNull();
+        var management = result.Data!;
+        var extension = management.Extensions.Should().ContainSingle().Which;
+        extension.Extension.Should().Be(".pdf");
+        extension.DocumentCount.Should().Be(1);
+        extension.IndexedCount.Should().Be(0);
+        extension.KnowledgeBaseIds.Should().ContainSingle().Which.Should().Be("source");
+        management.Routes.Should().NotContain(route => route.Extension == extension.Extension);
+        management.Chunkers.Should().ContainSingle(chunker => chunker.ChunkerId == "markdown-production")
+            .Which.WindowPolicy.Should().BeEquivalentTo(new
+            {
+                TargetCharacters = 1300, FirstHeadingLevel = 1, LastHeadingLevel = 6
+            });
+    }
+
     private static Task<MonicaTestApplication> CreateApplicationAsync(FileChatStorageFixture files, IMarkdownDocumentCatalog catalog)
         => new SourceTestApplicationFactory(files.Options.Value.StorageRootPath).CreateAsync(
             seams => seams.With<IMarkdownDocumentCatalog>(catalog), TestContext.Current.CancellationToken);
@@ -413,7 +498,9 @@ public sealed class RAGSourceProvenanceTests
                 options.UploadedDocumentSourceRootPath = Path.Combine(root, "rag", "sources");
             });
             builder.AddRAG(options => options.ChunkerRoutingStoreFilePath = Path.Combine(root, "rag", "routes.json"))
-                .UseVectorStoreInMemoryProvider().AddFakeEmbeddingsModel();
+                .UseVectorStoreInMemoryProvider().AddFakeEmbeddingsModel()
+                .AddFakeEmbeddingsModel(128, "comparison", "comparison-embeddings")
+                .Configure(options => options.ProductionChunkerTargetChars = 1300);
         }
 
         protected override void ConfigureServices(IServiceCollection services)

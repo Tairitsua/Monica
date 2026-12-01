@@ -1,8 +1,0 @@
-.knowledge-family-header { min-width: 0; margin-bottom: 20px; }
-.knowledge-family-header header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 4px 0 16px; }
-.knowledge-family-heading { min-width: 0; }
-.eyebrow { display: block; margin-bottom: 8px; color: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary)); font-size: 11px; font-weight: 600; letter-spacing: .1em; }
-h1 { margin: 0; font-family: var(--mud-typography-h1-family); color: var(--mud-palette-text-primary); font-size: 31px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-p { margin: 8px 0 0; color: var(--mud-palette-text-secondary); font-size: 14px; line-height: 1.6; }
-.knowledge-family-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
-@media (max-width: 600px) { .knowledge-family-header header { align-items: flex-start; flex-direction: column; gap: 16px; } h1 { font-size: 27px; } }

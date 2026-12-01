@@ -1,0 +1,13 @@
+.kr-chunk-reader { min-width: 0; display: grid; gap: 10px; }
+.kr-chunk-jump, .kr-chunk-stream {
+    margin: 0; padding: 12px; min-width: 0; border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 7px; background: var(--mud-palette-background);
+}
+.kr-chunk-jump { display: grid; gap: 7px; }
+.kr-chunk-legend, .kr-chunk-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.kr-chunk-legend ::deep .kr-reason { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mud-palette-text-secondary); }
+.kr-chunk-stream { font: 12px/1.65 var(--mo-font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mud-palette-text-primary); }
+.kr-chunk-mark { background: color-mix(in srgb, var(--mo-vl-role) 14%, var(--mud-palette-surface)); color: var(--mud-palette-text-primary); box-decoration-break: clone; }
+.kr-chunk-mark.is-target { outline: 1px solid var(--mo-vl-role); scroll-margin: 14px; }
+.kr-chunk-mark.has-overlap { text-decoration: underline; text-decoration-color: var(--mud-palette-warning); text-underline-offset: 3px; }
+.kr-chunk-caption { font: 11px/1.5 var(--mo-font-family-mono); overflow-wrap: anywhere; }

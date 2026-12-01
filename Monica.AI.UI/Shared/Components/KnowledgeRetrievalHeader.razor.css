@@ -1,0 +1,6 @@
+.kr-header-probe { border: 0; padding: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.kr-header-probe:hover { opacity: .85; }
+.kr-header-captured { display: grid; text-align: end; gap: 1px; }
+.kr-header-captured small { font-size: 10px; color: var(--mud-palette-text-secondary); }
+.kr-header-captured time { font: 600 11px/1.4 var(--mo-font-family-mono); }
+.kr-header-separator { color: var(--mud-palette-text-secondary); padding-inline: 2px; }

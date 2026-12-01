@@ -84,7 +84,8 @@ internal sealed class BatchIndexCoordinator(
                 kbId,
                 maxConcurrency);
 
-            if (!operationRegistry.TryStart(kbId, out var requestedOperation))
+            var normalizedConcurrency = Math.Clamp(maxConcurrency, 1, 20);
+            if (!operationRegistry.TryStart(kbId, normalizedConcurrency, out var requestedOperation))
             {
                 return RAGBatchIndexExecutionResult.Failed("Batch indexing is already running.");
             }
@@ -113,7 +114,6 @@ internal sealed class BatchIndexCoordinator(
 
             await vectorStoreService.EnsureIndexingReadyAsync(kbId, effectiveToken);
 
-            var normalizedConcurrency = Math.Clamp(maxConcurrency, 1, 20);
             using var semaphore = new SemaphoreSlim(normalizedConcurrency, normalizedConcurrency);
 
             var tasks = pendingDocs.Select(async doc =>

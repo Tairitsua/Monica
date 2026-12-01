@@ -1,0 +1,18 @@
+@using Monica.UI.Shared.Components.Visual
+
+<div class="kr-decision">
+    <div>
+        <p class="kr-display-label">@Label</p>
+        <MoDisplayValue Compact="true" Value="@Value.ToString()" Unit="@Unit" />
+        @if (Reasons is not null) { <div class="kr-reasons">@Reasons</div> }
+    </div>
+    @if (Finding is not null) { <div class="kr-finding">@Finding</div> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public int Value { get; set; }
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public RenderFragment? Reasons { get; set; }
+    [Parameter] public RenderFragment? Finding { get; set; }
+}

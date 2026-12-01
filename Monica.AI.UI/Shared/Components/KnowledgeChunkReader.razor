@@ -1,0 +1,167 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.RAG.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="kr-chunk-reader">
+    @if (ShowJump && _ordered.Length > 0)
+    {
+        <div class="kr-chunk-jump" aria-label="@K("sheetJumpChunk")">
+            <b>@K("sheetJumpChunk")</b>
+            <div class="kr-chunk-legend">
+                <KnowledgeCountMark Label="@K("sheetChunkLegend")" Role="MoVisualRole.Info" />
+                <KnowledgeCountMark Label="@K("sheetOverlapLegend")" Role="MoVisualRole.Warning" />
+                @if (Matched.HasValue) { <KnowledgeCountMark Label="@K("sheetMatchedLegend")" Role="MoVisualRole.Success" /> }
+            </div>
+            <div class="kr-chunk-buttons">
+                @foreach (var chunk in _ordered)
+                {
+                    <MoFilterChip Label="@($"#{chunk.Index + 1}")" Role="@(Matched == chunk.Index ? MoVisualRole.Success : MoVisualRole.Info)"
+                                  Selected="@(_cursor == chunk.Index)" Class="mo-vl-chip--instrument" SelectedChanged="() => JumpAsync(chunk.Index)" />
+                }
+            </div>
+        </div>
+    }
+    <pre class="kr-chunk-stream" aria-label="@K("sheetBoundaryMode")">@foreach (var span in _segments)
+    {
+        var active = span.Start == _anchor;
+        if (span.Role is { } role)
+        {
+            if (active)
+            {
+                <mark @ref="_target" class="kr-chunk-mark @role.ToCssClass() is-target @(span.Overlap ? "has-overlap" : null)" @onclick="@(() => SelectSpanAsync(span))">@Text.Substring(span.Start, span.Length)</mark>
+            }
+            else
+            {
+                <mark class="kr-chunk-mark @role.ToCssClass() @(span.Overlap ? "has-overlap" : null)" @onclick="@(() => SelectSpanAsync(span))">@Text.Substring(span.Start, span.Length)</mark>
+            }
+        }
+        else
+        {
+            <text>@Text.Substring(span.Start, span.Length)</text>
+        }
+    }</pre>
+    @if (_ordered.FirstOrDefault(chunk => chunk.Index == _cursor) is { } selected)
+    {
+        <div class="kr-chunk-caption" aria-live="polite">
+            <MoValueMark Role="@(selected.Index == Matched ? MoVisualRole.Success : MoVisualRole.Info)">
+                @K("sheetChunkMeta", selected.Index + 1, selected.End - selected.Start, selected.Start, selected.End, selected.Section ?? "—")
+            </MoValueMark>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<ChunkHighlight> Chunks { get; set; } = [];
+    [Parameter] public int? Focus { get; set; }
+    [Parameter] public int? Matched { get; set; }
+    [Parameter] public bool ShowJump { get; set; }
+    [Parameter] public bool RevealMatched { get; set; }
+    [Parameter] public EventCallback<int> FocusChanged { get; set; }
+
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private IJSObjectReference? _module;
+    private Task<IJSObjectReference>? _loadModule;
+    private IReadOnlyList<ChunkHighlight>? _previous;
+    private string? _previousText;
+    private int? _previousMatched, _previousFocus, _cursor;
+    private ChunkHighlight[] _ordered = [];
+    private Segment[] _segments = [];
+    private int _anchor = -1;
+    private bool _reveal;
+    private ElementReference _target;
+
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_previous, Chunks) || _previousText != Text || _previousMatched != Matched)
+        {
+            _previous = Chunks;
+            _previousText = Text;
+            _previousMatched = Matched;
+            _ordered = Chunks.Where(c => c.Start >= 0 && c.Start < c.End && c.End <= Text.Length).OrderBy(c => c.Index).ToArray();
+            _segments = BuildSegments();
+            SetCursor(Focus ?? Matched ?? _ordered.FirstOrDefault()?.Index, RevealMatched && Matched.HasValue);
+        }
+        else if (Focus != _previousFocus && Focus is { } value)
+        {
+            SetCursor(value, reveal: true);
+        }
+        _previousFocus = Focus;
+    }
+
+    private void SetCursor(int? value, bool reveal)
+    {
+        _cursor = value;
+        _anchor = _ordered.FirstOrDefault(c => c.Index == value)?.Start ?? -1;
+        _reveal = reveal && _anchor >= 0;
+    }
+
+    private Task JumpAsync(int index)
+    {
+        SetCursor(index, reveal: true);
+        return FocusChanged.InvokeAsync(index);
+    }
+
+    private Task SelectSpanAsync(Segment segment) => FocusChanged.HasDelegate && segment.Chunk is { } index
+        ? JumpAsync(index) : Task.CompletedTask;
+
+    private Segment[] BuildSegments()
+    {
+        var boundaries = _ordered.SelectMany(c => new[] { new Boundary(c.Start, c.Index, true), new Boundary(c.End, c.Index, false) })
+            .GroupBy(boundary => boundary.Position).OrderBy(group => group.Key);
+        var active = new HashSet<int>();
+        var output = new List<Segment>();
+        var start = 0;
+        foreach (var boundary in boundaries)
+        {
+            Append(boundary.Key);
+            foreach (var marker in boundary.Where(item => !item.Starting)) active.Remove(marker.Index);
+            foreach (var marker in boundary.Where(item => item.Starting)) active.Add(marker.Index);
+        }
+        Append(Text.Length);
+        return output.ToArray();
+
+        void Append(int end)
+        {
+            if (end <= start) return;
+            var overlap = active.Count > 1;
+            MoVisualRole? tone = Matched.HasValue && active.Contains(Matched.Value) ? MoVisualRole.Success
+                : overlap ? MoVisualRole.Warning : active.Count > 0 ? MoVisualRole.Info : null;
+            output.Add(new Segment(start, end - start, tone, overlap, active.Count > 0 ? active.Min() : null));
+            start = end;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_reveal || _lifetime.IsRetired) return;
+        _reveal = false;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                _module = await (_loadModule ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/knowledge-retrieval.js").AsTask());
+                if (!token.IsCancellationRequested) await _module.InvokeVoidAsync("reveal", token, _target);
+            });
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync(async () =>
+    {
+        if (_module is null) return;
+        try { await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    });
+
+    private sealed record Segment(int Start, int Length, MoVisualRole? Role, bool Overlap, int? Chunk);
+    private sealed record Boundary(int Position, int Index, bool Starting);
+}

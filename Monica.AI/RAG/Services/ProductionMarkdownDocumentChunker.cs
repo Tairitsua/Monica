@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.AI.RAG.Abstractions;
+using Monica.AI.RAG.Models;
 
 namespace Monica.AI.RAG.Services;
 
@@ -21,7 +22,28 @@ internal sealed partial class ProductionMarkdownDocumentChunker(
     public string? Description =>
         "Heading-aware semantic chunker with paragraph windows and configurable overlap.";
 
+    public ChunkerWindowPolicy WindowPolicy
+    {
+        get
+        {
+            var (target, maximum, minimum, overlap) = GetEffectiveWindow();
+            return new(maximum, overlap, target, minimum, FirstHeadingLevel: 1, LastHeadingLevel: 6);
+        }
+    }
+
     public IReadOnlyList<string> SupportedExtensions => [".md", ".markdown"];
+
+    private (int Target, int Maximum, int Minimum, int Overlap) GetEffectiveWindow()
+    {
+        var maxChunkChars = Math.Max(_options.ProductionChunkerMaxChars, 300);
+        var targetChunkChars = Math.Clamp(
+            _options.ProductionChunkerTargetChars,
+            _options.ProductionChunkerMinChars,
+            maxChunkChars);
+        var minChunkChars = Math.Max(50, Math.Min(_options.ProductionChunkerMinChars, targetChunkChars));
+        var overlapChars = Math.Max(0, Math.Min(_options.ProductionChunkerOverlapChars, targetChunkChars / 2));
+        return (targetChunkChars, maxChunkChars, minChunkChars, overlapChars);
+    }
 
     public IReadOnlyList<DocumentChunk> ChunkDocument(
         string content,
@@ -33,13 +55,7 @@ internal sealed partial class ProductionMarkdownDocumentChunker(
             return [];
         }
 
-        var maxChunkChars = Math.Max(_options.ProductionChunkerMaxChars, 300);
-        var targetChunkChars = Math.Clamp(
-            _options.ProductionChunkerTargetChars,
-            _options.ProductionChunkerMinChars,
-            maxChunkChars);
-        var minChunkChars = Math.Max(50, Math.Min(_options.ProductionChunkerMinChars, targetChunkChars));
-        var overlapChars = Math.Max(0, Math.Min(_options.ProductionChunkerOverlapChars, targetChunkChars / 2));
+        var (targetChunkChars, maxChunkChars, minChunkChars, overlapChars) = GetEffectiveWindow();
 
         var chunks = new List<DocumentChunk>();
         var chunkIndex = 0;

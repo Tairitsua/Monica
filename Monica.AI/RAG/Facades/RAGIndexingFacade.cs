@@ -12,20 +12,40 @@ namespace Monica.AI.RAG.Facades;
 public sealed class RAGIndexingFacade
 {
     private readonly RAGDocumentService documentService;
+    private readonly RAGReadinessService readiness;
     private readonly BatchIndexCoordinator batchCoordinator;
     private readonly ChunkViewCoordinator chunkViewCoordinator;
     private readonly ILogger<RAGIndexingFacade> logger;
 
     internal RAGIndexingFacade(
         RAGDocumentService documentService,
+        RAGReadinessService readiness,
         BatchIndexCoordinator batchCoordinator,
         ChunkViewCoordinator chunkViewCoordinator,
         ILogger<RAGIndexingFacade> logger)
     {
         this.documentService = documentService;
+        this.readiness = readiness;
         this.batchCoordinator = batchCoordinator;
         this.chunkViewCoordinator = chunkViewCoordinator;
         this.logger = logger;
+    }
+
+    /// <summary>Captures host-wide knowledge-base inventories and active batch status.</summary>
+    /// <param name="validateVectors">Also check the first and last vectors of indexed documents. Provider failures
+    /// are retained per collection and do not discard an otherwise available inventory.</param>
+    /// <param name="ct">Cancels the inventory capture and any in-flight validation.</param>
+    /// <returns>A failed result when the document inventory could not be captured.</returns>
+    public async Task<Result<IReadOnlyList<RAGCollectionReadiness>>> GetCollectionReadinessAsync(
+        bool validateVectors = true, CancellationToken ct = default)
+    {
+        try { return Result.Success(await readiness.CaptureAsync(validateVectors, ct)); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to capture RAG collection readiness.");
+            return Result.Failure<IReadOnlyList<RAGCollectionReadiness>>(ex.GetMessageRecursively());
+        }
     }
 
     /// <summary>Adds markdown documents to the indexing queue.</summary>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Pages;
+using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.UIKnowledgeBase.State;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -64,6 +65,7 @@ public sealed class ModuleKnowledgeBaseUI : MonicaModule<ModuleKnowledgeBaseUIOp
     public override void ConfigureServices(ModuleContext<ModuleKnowledgeBaseUIOption> context)
     {
         context.Services.AddScoped<KnowledgeBaseManagePageStateFactory>();
+        context.Services.AddScoped<KnowledgeRetrievalState>();
     }
 }
 

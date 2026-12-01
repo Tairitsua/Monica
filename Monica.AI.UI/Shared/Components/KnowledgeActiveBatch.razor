@@ -1,0 +1,30 @@
+@using Monica.Core.Results
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+@inject KnowledgeRetrievalState Workbench
+
+@if (Collection.Evidence.BatchConcurrency is { } concurrency)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["KnowledgeRetrieval:activeBatchBanner", Collection.Collection.Name, Collection.Indexing, concurrency]">
+        <div class="kr-button-row">
+            <MudButton Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined" StartIcon="@MoIcons.StopCircle" OnClick="@(() => Cancel.InvokeAsync(Collection.Id))">@L["KnowledgeRetrieval:cancelBatch"]</MudButton>
+            @if (LinkCollection)
+            {
+                <MudButton Size="Size.Small" Href="@KnowledgeRetrievalRoutes.Collection(Collection.Id)">@L["KnowledgeRetrieval:openWorkspace"]</MudButton>
+            }
+        </div>
+    </MoSemanticCallout>
+}
+else if (Workbench.BatchOutcome(Collection.Id) is { } outcome && outcome.IsFailure())
+{
+    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["KnowledgeRetrieval:batchEnded", Collection.Collection.Name]">@outcome.Message</MoSemanticCallout>
+}
+
+@code {
+    [Parameter, EditorRequired] public KnowledgeCollectionView Collection { get; set; } = null!;
+    [Parameter] public bool LinkCollection { get; set; }
+    [Parameter] public EventCallback<string> Cancel { get; set; }
+}

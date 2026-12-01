@@ -1,94 +1,247 @@
+@using Monica.Core.Results
 @attribute [Route(PAGE_URL)]
-@using Microsoft.Extensions.Localization
-@using Monica.AI.UI.Shared.Components
-@using Monica.AI.UI.Localization
-@using Monica.AI.RAG.Facades
+@inherits KnowledgeRetrievalPageBase
 @using Monica.AI.RAG.Models
-@using Monica.Core.Results;
-@inject IStringLocalizer<AIResource> L
-@inject ChunkerFacade ChunkerService
-@inject ISnackbar Snackbar
-@inject IDialogService DialogService
+@using Monica.AI.UI.Shared.Components
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
+@using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes
 
-<PageTitle>@L["KnowledgeWorkbench:Chunking:Title"]</PageTitle>
-<div class="rag-chunkers-page">
-    <KnowledgeRagHeader Title="@L["KnowledgeWorkbench:Chunking:Title"]" Description="@L["KnowledgeWorkbench:Chunking:Description"]" CurrentRoute="@PAGE_URL">
-        <Actions><MudButton @ref="_refreshButton" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Refresh" OnClick="LoadStateAsync" aria-disabled="@((_isLoading || _isTesting || MutationBusy) ? "true" : "false")">@L["ProviderManage:Refresh"]</MudButton></Actions>
-    </KnowledgeRagHeader>
-    @if (_isLoading) { <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /> @L["KnowledgeWorkbench:Chunking:Loading"]</MoContentState> }
-    else if (!string.IsNullOrWhiteSpace(_loadError)) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_loadError <MudButton OnClick="LoadStateAsync">@L["KnowledgeWorkbench:Retrieval:Retry"]</MudButton></MudAlert> }
-    else
-    {
-        <div class="chunking-workspaces">
-            <section class="routing-panel">
-                <h2>@L["KnowledgeWorkbench:Chunking:RoutingTitle"]</h2>
-                <p class="section-description">@L["KnowledgeWorkbench:Chunking:RoutingHint"]</p>
-                <div class="route-list">
-                    @foreach (var route in _routes)
-                    {
-                        <article class="route-editor" @key="route.Extension">
-                            <div class="route-identity"><code class="extension-key">@route.Extension</code><div><span>@L["RAG:Chunker:Current"]</span><strong>@ChunkerName(route.CurrentChunkerId)</strong><code>@route.CurrentChunkerId</code></div></div>
-                            <div class="route-controls">
-                                <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" @ref="route.TargetControl" Value="@route.SelectedChunkerId" ValueChanged="@((string target) => OnRouteTargetChangedAsync(route, target))" Label="@L["RAG:Chunker:Target"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@MutationBusy">
-                                    @foreach (var candidate in route.CandidateChunkerIds) { <MudSelectItem T="string" Value="@candidate">@ChunkerName(candidate) · @candidate</MudSelectItem> }
-                                </MudSelect>
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyRouteChangeAsync(route))" Disabled="@(!route.IsApplying && (route.IsPreviewing || !Changed(route)))" aria-disabled="@(MutationBusy ? "true" : "false")">@(route.IsApplying ? L["KnowledgeWorkbench:Chunking:Applying"] : L["RAG:Chunker:Apply"])</MudButton>
-                            </div>
-                            @if (Changed(route))
-                            {
-                                <div class="route-impact" aria-live="polite">
-                                    @if (route.IsPreviewing) { <div class="inline-loading"><MudProgressCircular Indeterminate="true" Size="Size.Small" /> @L["KnowledgeWorkbench:Chunking:CheckingImpact"]</div> }
-                                    else if (!string.IsNullOrWhiteSpace(route.Error)) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@route.Error</MudAlert><MudButton Size="Size.Small" Disabled="@MutationBusy" OnClick="@(() => RetryPreviewAsync(route))">@L["KnowledgeWorkbench:Chunking:RetryPreview"]</MudButton> }
-                                    else if (route.Preview is { } preview)
-                                    {
-                                        @if (preview.AffectedDocumentCount > 0)
+<PageTitle>@K("titles.3")</PageTitle>
+<KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.3")" Busy="@Refreshing" Refresh="RefreshChunkingAsync"
+                             Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
+                             OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence" SetRaw='raw => SetQuery("raw", raw ? "1" : null)'>
+    <ChildContent>
+        @if (Workbench.Snapshot is { } snapshot)
+        {
+            @if (snapshot.ChunkingError is { } error)
+            {
+                <MoSemanticCallout Severity="@(snapshot.Chunking is null ? MoVisualRole.Error : MoVisualRole.Warning)"
+                                   Title="@K(snapshot.Chunking is null ? "chunkingLoadFailed" : "staleTitle")">@error</MoSemanticCallout>
+            }
+            @if (snapshot.Chunking is { } management)
+            {
+                var unrouted = snapshot.Unrouted.ToArray();
+                <section class="kr-sig">
+                    <KnowledgeDecision Label="@K("chkLabel")" Value="@management.Routes.Count" Unit="@K("chkUnit", management.Chunkers.Count)">
+                        <Reasons>
+                            @foreach (var route in management.Routes)
+                            { <KnowledgeCountMark Label="@route.Extension" Role="MoVisualRole.Third" /> }
+                            <KnowledgeCountMark Label="@K("unroutedExtensions")" Count="@unrouted.Length" Role="MoVisualRole.Warning" />
+                        </Reasons>
+                        <Finding>
+                            <p><MoValueMark Role="MoVisualRole.Third">@management.Routes.Count</MoValueMark> @K("routeFinding", management.Extensions.Where(e => management.Routes.Any(r => r.Extension == e.Extension)).Sum(e => e.IndexedCount))
+                                @if (unrouted.Length > 0)
+                                {
+                                    <MoValueMark Role="MoVisualRole.Warning">@K("unroutedDocumentFinding", unrouted.Sum(e => e.DocumentCount))</MoValueMark>
+                                }
+                            </p>
+                        </Finding>
+                    </KnowledgeDecision>
+                    <div class="kr-band">
+                        <header class="kr-section-head"><div><h2>@K("chkRouteTitle")</h2><p>@K("chkRouteDesc")</p></div></header>
+                        @if (management.Routes.Count == 0)
+                        {
+                            <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Split" Size="23px" /><p>@K("noChunkerRoutes")</p></MoContentState>
+                        }
+                        else
+                        {
+                            <div class="kr-route-list">
+                                @foreach (var route in management.Routes)
+                                {
+                                    var target = TargetFor(route);
+                                    var dirty = target != route.DefaultChunkerId;
+                                    var preview = _previews.GetValueOrDefault(route.Extension);
+                                    <article @key="route.Extension" class="kr-route-card" data-draft="@(dirty ? "true" : "false")">
+                                        <div class="kr-route-main">
+                                            <div class="kr-route-identity">
+                                                <span class="kr-route-extension @MoVisualRole.Third.ToCssClass()"><code>@route.Extension</code></span>
+                                                <div class="kr-record"><small class="kr-muted">@K("chkCurrent")</small><b>@ChunkerName(management, route.DefaultChunkerId)</b>
+                                                     <small class="kr-mono kr-muted">@route.DefaultChunkerId · @K("chkIndexedUsing", management.Extensions.FirstOrDefault(e => e.Extension == route.Extension)?.IndexedCount ?? 0)</small>
+                                                </div>
+                                            </div>
+                                            <div class="kr-route-command">
+                                                <MudSelect T="string" Value="@target" ValueChanged="value => SetRouteTarget(route, value)"
+                                                           aria-label="@K("routeTargetLabel", route.Extension)" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" Disabled="@_applying">
+                                                    @foreach (var candidate in route.CandidateChunkerIds)
+                                                    { <MudSelectItem T="string" Value="@candidate">@ChunkerName(management, candidate) · @candidate</MudSelectItem> }
+                                                </MudSelect>
+                                                <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Check"
+                                                           Disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)"
+                                                           OnClick="@(() => ApplyRouteAsync(route, target))">@K("chkApply")</MudButton>
+                                            </div>
+                                        </div>
+                                        @if (dirty)
                                         {
-                                            <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">@L["KnowledgeWorkbench:Chunking:ImpactCount", preview.AffectedDocumentCount]</MudAlert>
-                                            <p>@L["KnowledgeWorkbench:Chunking:AffectedBases"]</p><div class="affected-bases">@foreach (var id in preview.AffectedKnowledgeBaseIds) { <code>@id</code> }</div>
+                                            @if (preview?.Data is { } plan && plan.TargetChunkerId == target)
+                                            {
+                                                <MoSemanticCallout Severity="@(plan.AffectedDocumentCount == 0 ? MoVisualRole.Info : MoVisualRole.Warning)"
+                                                                   Title="@(plan.AffectedDocumentCount > 0 ? K("chkBlastTitle", plan.AffectedDocumentCount, plan.AffectedKnowledgeBaseIds.Count) : K("chkBlastZero"))">
+                                                    @if (plan.AffectedDocumentCount > 0)
+                                                    {
+                                                        @K("chkBlastBody")
+                                                        <div class="kr-inline kr-affected">
+                                                            @foreach (var id in plan.AffectedKnowledgeBaseIds)
+                                                            { <MoValueMark Href="@Collection(id)" Role="MoVisualRole.Neutral"><code>@id</code></MoValueMark> }
+                                                        </div>
+                                                    }
+                                                </MoSemanticCallout>
+                                            }
+                                            else if (preview is not null && preview.IsFailure())
+                                            { <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("routePreviewFailed")">@preview.Message</MoSemanticCallout> }
+                                            else { <p class="kr-muted" role="status">@K("loading")</p> }
                                         }
-                                        else { <p class="zero-impact">@L["KnowledgeWorkbench:Chunking:ZeroImpact"]</p> }
-                                    }
-                                    else { <p>@L["KnowledgeWorkbench:Chunking:ImpactNotChecked"]</p><MudButton Size="Size.Small" Disabled="@MutationBusy" OnClick="@(() => RetryPreviewAsync(route))">@L["KnowledgeWorkbench:Chunking:RetryPreview"]</MudButton> }
-                                </div>
-                            }
-                        </article>
-                    }
-                    @if (_routes.Count == 0) { <MoContentState Compact="true">@L["KnowledgeWorkbench:Chunking:NoRoutes"]</MoContentState> }
-                </div>
-            </section>
-            <section class="test-panel">
-                <h2>@L["RAG:Chunker:TestTitle"]</h2><p class="section-description">@L["KnowledgeWorkbench:Chunking:TestHint"]</p>
-                <div class="test-form">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" @bind-Value="_testChunkerId" Label="@L["RAG:Chunker:TestChunker"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(_chunkers.Count == 0)">
-                        @foreach (var chunker in _chunkers) { <MudSelectItem T="string" Value="@chunker.ChunkerId">@chunker.DisplayName · @chunker.ChunkerId</MudSelectItem> }
-                    </MudSelect>
-                    <MudTextField T="string" @bind-Value="_testDocumentName" Immediate="true" Label="@L["RAG:Chunker:TestDocument"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudTextField T="string" @bind-Value="_testContent" Immediate="true" Label="@L["RAG:Chunker:TestContent"]" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="10" />
-                    <div class="test-actions"><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Flask" Disabled="@(_isTesting || string.IsNullOrWhiteSpace(_testChunkerId))" OnClick="RunChunkerTestAsync">@(_isTesting ? L["KnowledgeWorkbench:Chunking:Testing"] : L["RAG:Chunker:RunTest"])</MudButton></div>
-                </div>
-                @if (_isTesting) { <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /> @L["KnowledgeWorkbench:Chunking:Testing"]</MoContentState> }
-                else if (!string.IsNullOrWhiteSpace(_testError)) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_testError</MudAlert> }
-                else if (_testResult is { } test)
-                {
-                    <div class="test-result"><strong>@L["RAG:Chunker:TestChunkCount", test.Chunks.Count]</strong><p>@test.DocumentName · @ChunkerName(test.ChunkerId)</p><code>@test.ChunkerId</code>
-                        @if (TestInputsChanged) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["KnowledgeWorkbench:Chunking:TestChanged"]</MudAlert> }
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" OnClick="ShowTestChunkPreviewAsync">@L["KnowledgeWorkbench:Chunking:InspectBoundaries"]</MudButton>
+                                    </article>
+                                }
+                            </div>
+                        }
+                        @if (unrouted.Length > 0)
+                        {
+                            <div class="kr-unrouted">
+                                <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@K("chkUnroutedTitle")">
+                                    @K("chkUnroutedDesc")
+                                    <div class="kr-inline kr-affected">
+                                        @foreach (var item in unrouted)
+                                        { <MoValueMark Role="MoVisualRole.Warning"><code>@K("chkUnroutedDocs", item.Extension.Length == 0 ? K("noExtension") : item.Extension, item.DocumentCount)</code></MoValueMark> }
+                                        @foreach (var id in unrouted.SelectMany(e => e.KnowledgeBaseIds).Distinct(StringComparer.OrdinalIgnoreCase))
+                                        { <MoValueMark Href="@Collection(id)" Role="MoVisualRole.Neutral"><code>@id</code></MoValueMark> }
+                                    </div>
+                                </MoSemanticCallout>
+                            </div>
+                        }
                     </div>
-                }
-            </section>
-        </div>
-        <section class="registry-panel"><h2>@L["RAG:Chunker:Registered"]</h2>
-            <div class="registry-table-owner">
-                <MudTable T="ChunkerDescriptor" Items="@_chunkers" Dense="true" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.Xs" Class="registry-table">
-                    <HeaderContent><MudTh>@L["RAG:Chunker:Name"]</MudTh><MudTh>@L["RAG:Chunker:Description"]</MudTh><MudTh>@L["RAG:Chunker:Extensions"]</MudTh></HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="@L["RAG:Chunker:Name"]"><div class="registry-name"><strong>@context.DisplayName</strong><code>@context.ChunkerId</code></div></MudTd>
-                        <MudTd DataLabel="@L["RAG:Chunker:Description"]">@context.Description</MudTd>
-                        <MudTd DataLabel="@L["RAG:Chunker:Extensions"]"><div class="registry-extensions">@foreach (var extension in context.SupportedExtensions) { <code>@extension</code> }</div></MudTd>
-                    </RowTemplate>
-                    <NoRecordsContent><MoContentState Compact="true">@L["KnowledgeWorkbench:Chunking:NoChunkers"]</MoContentState></NoRecordsContent>
-                </MudTable>
-            </div>
-        </section>
-    }
-</div>
+                </section>
+
+                <section class="kr-panel">
+                    <header class="kr-controls kr-panel-pad">
+                        <div class="kr-inline kr-two-copy">
+                            <span class="kr-tile-icon @MoVisualRole.Third.ToCssClass()"><MoIcon Icon="@MoIcons.Flask" Size="17px" /></span>
+                            <div><h2>@K("chkLabTitle")</h2><p>@K("chkLabDesc")</p></div>
+                        </div>
+                        <div class="kr-button-row">
+                            <label class="kr-inline"><input type="checkbox" checked="@Compare" @onchange="ToggleCompare" /> @K("chkLabCompare")</label>
+                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Maximize" Disabled="@(_primary is null)" OnClick='() => OpenEvidence("chunk-test")'>@K("chkLabOpenSheet")</MudButton>
+                        </div>
+                    </header>
+                    <div class="kr-lab">
+                        <div class="kr-chunk-input">
+                            <div class="kr-lab-fields">
+                                <MudSelect T="string" Value="@PrimaryId" ValueChanged="SetPrimary" Label="@K("chkLabChunker")"
+                                           Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(management.Chunkers.Count == 0)"
+                                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                                    @foreach (var chunker in management.Chunkers)
+                                    { <MudSelectItem T="string" Value="@chunker.ChunkerId">@ChunkerTitle(chunker) · @chunker.ChunkerId</MudSelectItem> }
+                                </MudSelect>
+                                <MudTextField T="string" @bind-Value="_documentName" Immediate="true" Label="@K("chkLabDocName")" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            </div>
+                            <div class="kr-inline"><span class="kr-muted">@K("chkLabPreset")</span>
+                                @foreach (var sample in Samples)
+                                {
+                                    <button type="button" class="mo-vl-id-chip kr-sample" disabled="@_testing" @onclick="@(() => LoadSampleAsync(sample))">@K($"sample.{sample}.label")</button>
+                                }
+                            </div>
+                            <MudTextField T="string" @bind-Value="_source" Immediate="true" Lines="11" Label="@K("chkLabContent")" Variant="Variant.Outlined" Class="kr-chunk-input-text" />
+                            <div class="kr-inline">
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Flask"
+                                           Disabled="@(_testing || PrimaryId is null || string.IsNullOrWhiteSpace(_source))" OnClick="AnalyzeAsync">@K("chkLabRun")</MudButton>
+                                @if (TestDrift)
+                                { <KnowledgeStatus Role="MoVisualRole.Warning">@K("chkLabDrift")</KnowledgeStatus> }
+                            </div>
+                        </div>
+                        <div class="kr-chunk-output">
+                            <div class="kr-inline">
+                                <KnowledgeCountMark Role="MoVisualRole.Info" Label="@K("chkRulerLegendChunk")" />
+                                <KnowledgeCountMark Role="MoVisualRole.Warning" Label="@K("chkRulerLegendOverlap")" />
+                                <KnowledgeCountMark Role="MoVisualRole.Primary" Label="@K("chkRulerLegendSelected")" />
+                            </div>
+                            @if (_testing)
+                            {
+                                <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@K("loading")</p></MoContentState>
+                            }
+                            @if (_testError is { } testError)
+                            {
+                                <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("chunkingTestFailed")">@testError</MoSemanticCallout>
+                            }
+                            @if (_primary is { } result)
+                            {
+                                <h3>@K("chkRulerTitle")</h3>
+                                <KnowledgeChunkRuler Result="@result" Label="@ChunkerName(management, result.ChunkerId)" FocusedIndex="@FocusIndex" FocusChanged="SetFocus" />
+                                @if (Compare && _secondary is { } comparison)
+                                {
+                                    <KnowledgeChunkRuler Result="@comparison" Label="@ChunkerName(management, comparison.ChunkerId)" />
+                                }
+                                @if (result.Chunks.Count > 0)
+                                { <KnowledgeChunkReader Text="@result.OriginalText" Chunks="@result.Chunks" Focus="@FocusIndex" FocusChanged="SetFocus" /> }
+                                else { <MoContentState Compact="true"><p>@K("noChunks")</p></MoContentState> }
+                            }
+                            else if (!_testing && _testError is null)
+                            { <MoContentState Compact="true"><p>@K("chunkingTestEmpty")</p></MoContentState> }
+                        </div>
+                    </div>
+                </section>
+
+                <section class="kr-panel">
+                    <header class="kr-panel-pad kr-inline kr-two-copy">
+                        <span class="kr-tile-icon @MoVisualRole.Neutral.ToCssClass()"><MoIcon Icon="@MoIcons.Split" Size="17px" /></span>
+                        <div><h2>@K("chkRegistryTitle")</h2></div><span class="mo-vl-id-chip">@management.Chunkers.Count</span>
+                    </header>
+                    @if (management.Chunkers.Count == 0)
+                    {
+                        <MoContentState Compact="true"><p>@K("noChunkers")</p></MoContentState>
+                    }
+                    else
+                    {
+                        <table class="kr-table"><thead><tr>
+                            @foreach (var column in Columns) { <th scope="col" class="@(column == "colChkRoutes" ? "kr-numeric" : null)">@K(column)</th> }
+                        </tr></thead><tbody>
+                            @foreach (var chunker in management.Chunkers)
+                            {
+                                var active = management.Routes.Where(r => r.DefaultChunkerId == chunker.ChunkerId).ToArray();
+                                <tr @key="chunker.ChunkerId">
+                                    <td data-label="@K("colChkName")"><div class="kr-record"><b>@ChunkerTitle(chunker)</b><code class="kr-mono">@chunker.ChunkerId</code></div></td>
+                                    <td data-label="@K("colChkDesc")">@ChunkerDescription(chunker)</td>
+                                    <td data-label="@K("colChkExts")"><div class="kr-inline">
+                                         @foreach (var extension in chunker.SupportedExtensions)
+                                         { <MoValueMark Role="MoVisualRole.Third"><code>@extension</code></MoValueMark> }
+                                    </div></td>
+                                    <td data-label="@K("colChkPolicy")" class="kr-mono">@PolicyLabel(chunker.WindowPolicy)</td>
+                                    <td data-label="@K("colChkRoutes")" class="kr-numeric"><span class="kr-registry-routes">
+                                        @if (active.Length == 0) { <span class="kr-muted">0</span> }
+                                        @foreach (var route in active)
+                                        { <MoValueMark Role="MoVisualRole.Success"><code>@route.Extension</code></MoValueMark> }
+                                    </span></td>
+                                </tr>
+                            }
+                        </tbody></table>
+                    }
+                </section>
+            }
+        }
+        <MoSideSheet Open="@(Inspection == "chunk-test")" DismissRequested="CloseEvidence" InsetHeader="true" FocusCloseOnOpen="true" Compact="true"
+                     Width="640px" Title="@(_primary?.DocumentName ?? K("sheetChunksTitle"))" TabPanels="@TestTabs"
+                     ActiveTabIndex="@(InspectionRaw == "1" ? 1 : 0)" ActiveTabIndexChanged='tab => SetQuery("raw", tab == 1 ? "1" : null)'>
+        </MoSideSheet>
+    </ChildContent>
+</KnowledgeRetrievalWorkspace>
+
+@code {
+    private RenderFragment TestTabs => @<text>
+        <MudTabPanel Text="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">
+            @if (_primary is { } result)
+            {
+                <div class="kr-test-sheet">
+                    <div><MoValueMark Role="MoVisualRole.Third">@result.ChunkerId</MoValueMark>
+                         <MoValueMark Role="MoVisualRole.Info">@K("previewBoundaries")</MoValueMark>
+                    </div>
+                    <KnowledgeChunkReader Text="@result.OriginalText" Chunks="@result.Chunks" Focus="@FocusIndex" ShowJump="true" FocusChanged="SetFocus" />
+                </div>
+            }
+            else { <MoContentState Loading="@_testing" Compact="true"><p>@K(_testing ? "loading" : "chunkingTestEmpty")</p></MoContentState> }
+        </MudTabPanel>
+        <MudTabPanel Text="@K("sheetRawMode")" Icon="@MoIcons.FileText">
+            @if (_primary is { } result) { <pre class="kr-test-raw">@result.OriginalText</pre> }
+        </MudTabPanel>
+    </text>;
+}

@@ -1,0 +1,90 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.RAG.Facades
+@using Monica.AI.RAG.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<AIResource> L
+@inject KnowledgeRetrievalState Workbench
+@inject RAGVectorStoreFacade Vectors
+@inject MoTimeFormatter Time
+@implements IAsyncDisposable
+
+<div class="kr-diagnostic">
+    <p>@K("sheetVectorSubtitle")</p>
+    @if (_details is { } store)
+    {
+        <dl>
+            <dt>@K("providerLabel")</dt><dd>@store.ProviderDisplayName · <code>@store.ProviderKind</code></dd>
+            <dt>@K("runtimeType")</dt><dd><code>@store.RuntimeTypeName</code></dd>
+            @if (store.VectorStoreSystemName is not null) { <dt>@K("storeSystem")</dt><dd>@store.VectorStoreSystemName</dd> }
+            @if (store.VectorStoreName is not null) { <dt>@K("vsCardTitle")</dt><dd>@store.VectorStoreName</dd> }
+            <dt>@K("vsPrefix")</dt><dd><MoCopyButton Value="@store.CollectionNamePrefix" Label="@K("copyPrefix")">@store.CollectionNamePrefix</MoCopyButton></dd>
+        </dl>
+        @if (store.ConfigurationEntries.Count > 0)
+        {
+            <h3>@K("sheetVectorConfig")</h3>
+            <dl>
+                @foreach (var entry in store.ConfigurationEntries)
+                {
+                    <dt>@SettingLabel(entry.Key)</dt><dd><code>@entry.Value</code>
+                    @if (entry.IsSensitive) { <MoValueMark Role="MoVisualRole.Warning">@K("sheetVectorSensitive")</MoValueMark> }
+                    </dd>
+                }
+            </dl>
+        }
+    }
+    else
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("evidenceLoadFailed")">@_error</MoSemanticCallout>
+    }
+
+    <h3>@K("sheetVectorProbeTitle")</h3>
+    <div><MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Play"
+                    aria-disabled="@(_probing ? "true" : null)" OnClick="ProbeAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton></div>
+    @if (Workbench.VectorProbe is { } probe)
+    {
+        <MoSemanticCallout Severity="@(probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error)"
+                           Title="@(probe.Succeeded ? K("vsStatusOk", Math.Round(probe.Duration.TotalMilliseconds)) : K("vsStatusFail"))">
+            @if (probe.Succeeded)
+            {
+                <p><code>@probe.ProbeCollectionName</code> · @K(probe.ProbeCollectionExists == true ? "probeExists" : "probeAbsent")</p>
+            }
+            else { <p>@probe.Message</p> }
+            <p>@Time.Format(probe.TestedAt)</p>
+        </MoSemanticCallout>
+    }
+    else if (!_probing) { <p>@K("sheetVectorNotTested")</p> }
+</div>
+
+@code {
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private VectorStoreDiagnosticInfo? _details;
+    private string? _error;
+    private bool _probing;
+
+    protected override void OnInitialized()
+    {
+        var result = Vectors.GetDiagnostics();
+        _details = result.Data;
+        _error = result.Message;
+    }
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+    private string SettingLabel(string key)
+    {
+        var label = L[$"RAG:VectorDiagnostics:ConfigurationLabels:{key}"];
+        return label.ResourceNotFound ? key : label.Value;
+    }
+
+    private async Task ProbeAsync()
+    {
+        if (_probing || _lifetime.IsRetired) return;
+        _probing = true;
+        try { await _lifetime.RunAsync(Workbench.ProbeVectorAsync); }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        finally { _probing = false; }
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

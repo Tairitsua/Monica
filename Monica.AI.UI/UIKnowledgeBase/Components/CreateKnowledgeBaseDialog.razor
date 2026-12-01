@@ -66,6 +66,7 @@
     [Parameter] public string? InitialDescription { get; set; }
     [Parameter] public string? SubmitText { get; set; }
     [Parameter] public bool IsIdReadOnly { get; set; }
+    [Parameter] public IReadOnlyCollection<string>? ExistingIds { get; set; }
 
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
@@ -92,7 +93,12 @@
                 return L["Common:Validation:Required"].Value;
             }
 
-            return KnowledgeBaseIdPolicy.IsValid(Id)
+            if (ExistingIds?.Contains(Id.Trim(), StringComparer.OrdinalIgnoreCase) == true)
+            {
+                return L["KnowledgeRetrieval:dlgKbIdDup"].Value;
+            }
+
+            return KnowledgeBaseIdPolicy.IsValid(Id.Trim())
                 ? null
                 : L["RAG:Manage:CreateDialog:IdInvalid"].Value;
         }
@@ -146,7 +152,7 @@
     private Task OnIdChangedAsync(string value)
     {
         _hasManualIdEdit = true;
-        Id = KnowledgeBaseIdPolicy.CreateCandidate(value);
+        Id = value.ToLowerInvariant();
         return Task.CompletedTask;
     }
 
@@ -159,7 +165,7 @@
 
         MudDialog.Close(DialogResult.Ok(new KnowledgeBaseDialogResult
         {
-            Id = Id,
+            Id = Id.Trim(),
             Name = Name.Trim(),
             Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim()
         }));

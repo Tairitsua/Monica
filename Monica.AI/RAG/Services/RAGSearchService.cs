@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.VectorData;
 using Monica.AI.KnowledgeBase.Abstractions;
+using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Models;
 using Monica.Modules;
 
@@ -47,7 +48,14 @@ internal sealed partial class RAGSearchService(
         foreach (var knowledgeBaseId in knowledgeBaseIds.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var knowledgeBase = await knowledgeBaseStore.GetKnowledgeBaseAsync(knowledgeBaseId, ct);
-            if (knowledgeBase is null)
+            if (knowledgeBase is null || string.IsNullOrWhiteSpace(knowledgeBase.EmbeddingProviderId)
+                || string.IsNullOrWhiteSpace(knowledgeBase.EmbeddingModelName))
+            {
+                continue;
+            }
+
+            var inventory = await knowledgeBaseStore.GetDocumentInventoryAsync(knowledgeBaseId, ct);
+            if (!inventory.Any(static document => document.Status == DocumentStatus.Done && document.ChunkCount > 0))
             {
                 continue;
             }
@@ -57,7 +65,7 @@ internal sealed partial class RAGSearchService(
             {
                 binding = await embeddingBindingResolver.ResolveAsync(knowledgeBase, ct);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(
                     ex,

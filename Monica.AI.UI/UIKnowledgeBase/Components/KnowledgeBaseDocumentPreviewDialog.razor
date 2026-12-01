@@ -5,10 +5,8 @@
 @using Monica.UI.Shared.Components.Markdown
 @inject IStringLocalizer<AIResource> L
 
-<div class="knowledge-dialog-owner">
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" ContentClass="pa-0 knowledge-dialog-content" ActionsClass="pa-0" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px;overflow:hidden">
-    <TitleContent><MoDialogHeading Text="@L["KnowledgeBase:Documents:Preview:Title"]" /></TitleContent>
-    <DialogContent>
+<MoSideSheet Title="@DocumentName" Width="640px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
         <div class="kb-document-preview-root">
             <div class="kb-document-preview-header">
                 <div class="kb-document-preview-title-block">
@@ -48,20 +46,11 @@
                 }
             </div>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <div class="dialog-actions">
-            <MudButton Variant="Variant.Text" OnClick="Close">
-                @L["Common:Actions:Close"]
-            </MudButton>
-        </div>
-    </DialogActions>
-</MudDialog>
-</div>
+        </ChildContent>
+</MoSideSheet>
 
 @code {
-    [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+
 
     [Parameter]
     public string DocumentName { get; set; } = string.Empty;
@@ -80,8 +69,6 @@
 
     private bool UseMarkdownRendering =>
         string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase);
-
-    private void Close() => MudDialog.Close();
 
     private string GetSourceDisplay()
         => string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase)
