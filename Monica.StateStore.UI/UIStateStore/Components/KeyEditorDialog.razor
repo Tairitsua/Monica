@@ -1,6 +1,7 @@
 @using Monica.UI.Shared.Components.Json
 @using Monica.StateStore.UI.Services
 @using Monica.StateStore.UI.Models
+@using Monica.StateStore.Abstractions
 @using Monica.Core.Results;
 @using Monica.StateStore.Models
 @using Monica.UI.Shared.Components.Dialogs
@@ -33,7 +34,7 @@
 
                 @if (!ReadOnly)
                 {
-                    <MudNumericField @bind-Value="ttlSeconds"
+                    <MudNumericField T="int?" @bind-Value="ttlSeconds" Immediate="true"
                                      HideSpinButtons="true"
                                      Disabled="isSaving"
                                      UserAttributes="structuredInputAttributes"
@@ -65,7 +66,8 @@
 
             @if (!ReadOnly || string.IsNullOrWhiteSpace(originalKey.Error) || originalKey.RawValue is not null)
             {
-                <MoJson @bind-Value="editedValue" ReadOnly="@ReadOnly" AllowPlainText="@ReadOnly" Disabled="@isSaving" Label="@L["KeyEditor:Labels:JsonValue"]" />
+                <MoJson @bind-Value="editedValue" ReadOnly="@ReadOnly" AllowPlainText="@ReadOnly" Disabled="@isSaving" ValidationChanged="OnValidationChanged" Label="@L["KeyEditor:Labels:JsonValue"]" />
+                @if (!ReadOnly) { <p class="key-dialog-hint">@L[Provider?.ProviderType switch { EStateStoreProviderType.Dapr => "Evidence:TtlDaprHint", EStateStoreProviderType.Memory => "Evidence:TtlMemoryHint", _ => "Evidence:TtlEditHint" }]</p> }
                 <p class="key-dialog-hint">@L["KeyEditor:Labels:JsonHelperText"]</p>
             }
             @if (errorMessage != null)
@@ -82,7 +84,7 @@
                 <MudButton Color="Color.Primary"
                            Variant="Variant.Filled"
                            OnClick="SaveAsync"
-                           Disabled="isSaving">
+                           Disabled="@(!CanSave)">
                     @if (isSaving)
                     {
                         <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
@@ -104,6 +106,8 @@
     /// Originating provider service identity, captured when the dialog initializes. Null selects the default provider.
     /// </summary>
     [Parameter] public string? ServiceKey { get; set; }
+    /// <summary>Supplies the active provider's TTL guidance.</summary>
+    [Parameter] public StateStoreProviderInfo? Provider { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public EventCallback<StateStoreKeyInfo> OnSaved { get; set; }
 
@@ -118,7 +122,8 @@
     private StateStoreKeyInfo originalKey = null!;
     private string? dialogServiceKey;
     private string editedValue = "";
-    private int ttlSeconds = 0;
+    private int? ttlSeconds, _initialTtl;
+    private bool _validJson;
     private bool isSaving = false;
     private bool isDisposed;
     private string? errorMessage;
@@ -127,6 +132,9 @@
     private TaskCompletionSource? saveCompletion;
     private Task? retirementTask;
 
+    private bool CanSave => !IsRetired && !isSaving && !ReadOnly && _validJson && ttlSeconds is not < 0
+        && (editedValue != (originalKey.RawValue ?? string.Empty) || ttlSeconds != _initialTtl);
+    private void OnValidationChanged(MoJsonValidation validation) => _validJson = validation.IsValid;
     private bool IsRetired => isDisposed || lifetimeToken.IsCancellationRequested;
 
     protected override void OnInitialized()
@@ -147,10 +155,11 @@
         editedValue = originalKey.RawValue ?? "";
         ttlSeconds = originalKey.TTLStatus switch
         {
-            EStateStoreKeyTtlStatus.Expiring when originalKey.TTL.HasValue => (int)Math.Ceiling(originalKey.TTL.Value.TotalSeconds),
-            EStateStoreKeyTtlStatus.Permanent => 0,
-            _ => ttlSeconds
+            EStateStoreKeyTtlStatus.Expiring when originalKey.TTL.HasValue => (int)Math.Min(int.MaxValue, Math.Ceiling(originalKey.TTL.Value.TotalSeconds)),
+            EStateStoreKeyTtlStatus.Permanent when Provider?.ProviderType == EStateStoreProviderType.Redis => 0,
+            _ => null
         };
+        _initialTtl = ttlSeconds;
     }
 
     private string GetTtlText()
@@ -167,7 +176,7 @@
 
     private async Task SaveAsync()
     {
-        if (IsRetired || isSaving || ReadOnly)
+        if (!CanSave)
         {
             return;
         }
@@ -177,7 +186,7 @@
             Key = originalKey.Key,
             Value = editedValue,
             ETag = originalKey.ETag,
-            TTL = ttlSeconds > 0 ? TimeSpan.FromSeconds(ttlSeconds) : null
+            TTL = ttlSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null
         };
         var serviceKey = dialogServiceKey;
         var onSaved = OnSaved;
@@ -211,7 +220,7 @@
                 StateStoreKeyInfo savedKey;
                 var refreshError = refreshedKey.WithoutData();
                 var loadedKey = refreshedKey.Data;
-                if (refreshedKey.IsFailure() || loadedKey is null)
+                if (refreshedKey.IsFailure() || loadedKey is not { Error: null })
                 {
                     // The write succeeded, but the submitted draft is not fresh provider metadata.
                     savedKey = new StateStoreKeyInfo
@@ -222,7 +231,8 @@
                         ETag = null,
                         TTL = null,
                         TTLStatus = EStateStoreKeyTtlStatus.Unknown,
-                        Error = refreshError.Message ?? "The saved key could not be reloaded."
+                        IsUnverifiedWrite = true,
+                        Error = loadedKey?.Error ?? refreshError.Message ?? L["Evidence:UnverifiedBody"]
                     };
                 }
                 else

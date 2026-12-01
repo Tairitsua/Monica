@@ -13,7 +13,9 @@ using Monica.StateStore.UI.Models;
 using Monica.StateStore.UI.Services.Browser;
 using Monica.Core.Results;
 using Monica.StateStore.Abstractions;
+using Monica.StateStore.Models;
 using Monica.StateStore.UI.Localization;
+using Monica.StateStore.UI.Support;
 
 namespace Monica.StateStore.UI.Services;
 
@@ -26,7 +28,8 @@ public class StateStoreUIService(
     IOptions<ModuleStateStoreOption> stateStoreOption,
     IEnumerable<IStateStoreBrowserApi> browserApis,
     IStringLocalizer<StateStoreResource> localizer,
-    ILogger<StateStoreUIService> logger)
+    ILogger<StateStoreUIService> logger,
+    IOptions<ModuleStateStoreUIOption> browserOptions)
 {
     private readonly IReadOnlyList<IStateStoreBrowserApi> _browserApis = browserApis.ToList();
     private IReadOnlyList<ModuleRuntimeSnapshot>? _providerSnapshots;
@@ -36,17 +39,33 @@ public class StateStoreUIService(
 
     #region Provider Discovery
 
+    /// <summary>Returns the successfully resolved state store registrations.</summary>
     public Result<List<StateStoreProviderInfo>> GetRegisteredProviders()
+    {
+        var result = GetProviderSnapshot();
+        return result.Data is { } snapshot
+            ? Result.Success(snapshot.Providers.ToList())
+            : Result.FromFailure<List<StateStoreProviderInfo>>(result);
+    }
+
+    /// <summary>Captures state store registration evidence without probing backend health.</summary>
+    public Result<StateStoreProviderSnapshot> GetProviderSnapshot()
     {
         try
         {
             var providers = new List<StateStoreProviderInfo>();
             var keyedServiceKeys = application.Modules.GetKeyedServiceKeys(typeof(ModuleStateStore));
 
-            var defaultProvider = serviceProvider.GetService<IStateStore>();
-            if (defaultProvider != null)
+            var failed = 0;
+            try
             {
-                providers.Add(CreateProviderInfo(null, defaultProvider));
+                if (serviceProvider.GetService<IStateStore>() is { } defaultProvider)
+                    providers.Add(CreateProviderInfo(null, defaultProvider));
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                logger.LogWarning(ex, "Failed to resolve the unkeyed state store provider.");
             }
 
             foreach (var key in keyedServiceKeys)
@@ -54,26 +73,27 @@ public class StateStoreUIService(
                 try
                 {
                     var keyedProvider = serviceProvider.GetKeyedService<IStateStore>(key);
-                    if (keyedProvider != null)
-                    {
-                        providers.Add(CreateProviderInfo(key, keyedProvider));
-                    }
+                    if (keyedProvider is not null) providers.Add(CreateProviderInfo(key, keyedProvider));
+                    else failed++;
                 }
                 catch (Exception ex)
                 {
+                    failed++;
                     logger.LogWarning(ex, "Failed to resolve keyed state store provider: {Key}", key);
                 }
             }
 
-            return Result.Success(providers
-                .OrderByDescending(provider => provider.IsDefaultStateStore)
-                .ThenBy(provider => provider.ServiceKey ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-                .ToList());
+            if (failed > 0 && providers.Count == 0)
+                return Result.Failure<StateStoreProviderSnapshot>(localizer["Service:Errors:ProviderList"]);
+
+            var ordered = providers.OrderByDescending(provider => provider.IsDefaultStateStore)
+                .ThenBy(provider => provider.ServiceKey ?? string.Empty, StringComparer.OrdinalIgnoreCase).ToArray();
+            return Result.Success(new StateStoreProviderSnapshot(ordered, failed, DateTimeOffset.UtcNow));
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get registered state store providers.");
-            return Result.Failure<List<StateStoreProviderInfo>>(BuildDetailedErrorMessage("Service:Errors:ProviderList", ex));
+            return Result.Failure<StateStoreProviderSnapshot>(localizer["Service:Errors:ProviderList"]);
         }
     }
 
@@ -124,6 +144,12 @@ public class StateStoreUIService(
             IsDistributed = provider is IDistributedStateStore,
             IsDefaultStateStore = isDefaultStateStore,
             ImplementationType = provider.GetType().Name,
+            Target = (provider as IStateStoreTargetMetadata)?.GetTarget(),
+            ProfileResolution = providerSnapshot is null ? null : serviceKey is null
+                ? ModuleOptionProfileResolution.Default
+                : providerSnapshot.HasOptionProfile(serviceKey)
+                    ? ModuleOptionProfileResolution.Named
+                    : ModuleOptionProfileResolution.DefaultFallback,
             OptionDiagnosticsTarget = providerSnapshot is null
                 ? null
                 : new ModuleOptionDiagnosticsTarget(
@@ -221,7 +247,17 @@ public class StateStoreUIService(
         {
             var (providerType, _, _) = GetProviderMetadata(provider);
             var browserApi = GetBrowserApi(providerType, provider);
-            return Result.Success(await browserApi.BrowseAsync(provider, request, cancellationToken));
+            var result = await browserApi.BrowseAsync(provider, request, cancellationToken);
+            foreach (var item in result.Items)
+            {
+                LocalizeReadFailure(item);
+            }
+
+            return Result.Success(result);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -247,7 +283,13 @@ public class StateStoreUIService(
         {
             var (providerType, _, _) = GetProviderMetadata(provider);
             var browserApi = GetBrowserApi(providerType, provider);
-            return Result.Success(await browserApi.LoadKeyAsync(provider, key, cancellationToken));
+            var item = await browserApi.LoadKeyAsync(provider, key, cancellationToken);
+            LocalizeReadFailure(item);
+            return Result.Success(item);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (KeyNotFoundException)
         {
@@ -297,6 +339,8 @@ public class StateStoreUIService(
 
         var provider = providerResult.Data
             ?? throw new InvalidOperationException("The state store provider was missing from a successful result.");
+        if (!CanMutate(provider, EStateStoreBrowserFeatures.Update))
+            return Result.Failure(localizer["Evidence:WriteBlocked"]);
         try
         {
             var value = ParseRequestValue(request);
@@ -342,6 +386,8 @@ public class StateStoreUIService(
 
         var provider = providerResult.Data
             ?? throw new InvalidOperationException("The state store provider was missing from a successful result.");
+        if (!CanMutate(provider, EStateStoreBrowserFeatures.Create))
+            return Result.Failure<StateStoreKeyInfo>(localizer["Evidence:WriteBlocked"]);
         try
         {
             var value = ParseRequestValue(request);
@@ -358,7 +404,7 @@ public class StateStoreUIService(
 
             var createdKey = await GetKeyAsync(serviceKey, request.Key, cancellationToken);
             var loadedKey = createdKey.Data;
-            if (createdKey.IsSuccess() && loadedKey is not null)
+            if (createdKey.IsSuccess() && loadedKey is { Error: null })
             {
                 return Result.Success(loadedKey);
             }
@@ -368,7 +414,8 @@ public class StateStoreUIService(
                 Key = request.Key,
                 RawValue = request.Value,
                 IsValueLoaded = true,
-                Error = createdKey.Message ?? localizer["Service:Errors:KeyLoad"]
+                IsUnverifiedWrite = true,
+                Error = loadedKey?.Error ?? createdKey.Message ?? localizer["Service:Errors:KeyLoad"]
             });
         }
         catch (Exception ex)
@@ -392,8 +439,21 @@ public class StateStoreUIService(
 
         var provider = providerResult.Data
             ?? throw new InvalidOperationException("The state store provider was missing from a successful result.");
+        if (!CanMutate(provider, EStateStoreBrowserFeatures.Delete))
+            return Result.Failure(localizer["Evidence:WriteBlocked"]);
         try
         {
+            if (etag is null && provider is IStateStoreDiagnosticKeyReader diagnostics)
+            {
+                var read = await diagnostics.ReadDiagnosticKeyAsync(key, cancellationToken);
+                if (read.Outcome == StateStoreDiagnosticKeyOutcome.Incompatible)
+                    return Result.Failure(localizer["Evidence:ForeignDelete"]);
+                if (read.Outcome == StateStoreDiagnosticKeyOutcome.Missing)
+                    return Result.Success().WithMessage(localizer["Service:Success:KeyDeleted"]);
+                if (string.IsNullOrEmpty(read.ETag)) return Result.Failure(localizer["Evidence:DeleteWithoutToken"]);
+                etag = read.ETag;
+            }
+
             if (!string.IsNullOrEmpty(etag))
             {
                 var success = await provider.TryDeleteStateWithETagAsync(key, etag, cancellationToken);
@@ -429,9 +489,29 @@ public class StateStoreUIService(
 
         var provider = providerResult.Data
             ?? throw new InvalidOperationException("The state store provider was missing from a successful result.");
+        if (!CanMutate(provider, EStateStoreBrowserFeatures.BulkDelete))
+            return Result.Failure(localizer["Evidence:WriteBlocked"]);
         try
         {
-            await provider.DeleteBulkStateAsync(keys, cancellationToken);
+            if (provider is IStateStoreDiagnosticKeyReader diagnostics)
+            {
+                var reads = await Task.WhenAll(keys.Select(key => diagnostics.ReadDiagnosticKeyAsync(key, cancellationToken)));
+                if (reads.Any(read => read.Outcome == StateStoreDiagnosticKeyOutcome.Incompatible))
+                    return Result.Failure(localizer["Evidence:ForeignDelete"]);
+
+                if (reads.Any(read => read.Outcome == StateStoreDiagnosticKeyOutcome.Found && string.IsNullOrEmpty(read.ETag)))
+                    return Result.Failure(localizer["Evidence:DeleteWithoutToken"]);
+
+                var outcomes = await Task.WhenAll(keys.Zip(reads)
+                    .Where(pair => pair.Second.Outcome == StateStoreDiagnosticKeyOutcome.Found)
+                    .Select(pair => provider.TryDeleteStateWithETagAsync(pair.First, pair.Second.ETag!, cancellationToken)));
+                if (outcomes.Any(success => !success))
+                    return Result.Failure(localizer["Evidence:BulkConflict"]);
+            }
+            else
+            {
+                await provider.DeleteBulkStateAsync(keys, cancellationToken);
+            }
             return Result.Success().WithMessage(localizer["Service:Success:KeysDeleted", keys.Count]);
         }
         catch (Exception ex)
@@ -442,6 +522,23 @@ public class StateStoreUIService(
     }
 
     #endregion
+
+    private bool CanMutate(IStateStore provider, EStateStoreBrowserFeatures feature)
+    {
+        if (StateStoreInventory.IsBlocked(feature, browserOptions.Value)) return false;
+        var (type, _, _) = GetProviderMetadata(provider);
+        return GetBrowserApi(type, provider).GetFeatures(provider).HasFlag(feature);
+    }
+
+    private void LocalizeReadFailure(StateStoreKeyInfo item)
+    {
+        item.Error = item.ReadFailure switch
+        {
+            StateStoreDiagnosticKeyOutcome.Incompatible => localizer["Evidence:IncompatibleKey"],
+            StateStoreDiagnosticKeyOutcome.Missing => localizer["Evidence:MissingKey"],
+            _ => item.Error
+        };
+    }
 
     private string BuildDetailedErrorMessage(string operationKey, Exception ex)
     {
@@ -454,7 +551,7 @@ public class StateStoreUIService(
         {
             return System.Text.Json.JsonSerializer.Deserialize<object>(request.Value);
         }
-        catch
+        catch (System.Text.Json.JsonException)
         {
             return request.Value;
         }

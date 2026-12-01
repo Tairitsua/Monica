@@ -1,131 +1,345 @@
-@using Monica.UI.Shared.Components.States
-@using Monica.UI.Shared.Components.Dialogs
-@using Monica.Modules
+@using Monica.StateStore.Models
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.UI.Services
 @using Monica.StateStore.UI.Support
-@using Monica.StateStore.Models
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
 @inject StateStoreUIService StateStoreService
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IStringLocalizer<StateStoreResource> L
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @implements IAsyncDisposable
-@implements IDisposable
 
-<div class="state-browser-workspace" @ref="_workspace" data-visit="@_visit" data-provider-generation="@_providerGeneration" data-result-generation="@_resultGeneration" data-selection-generation="@_selectionGeneration" data-selected-key="@selectedKey?.Key" data-picker-open="@(_pickerOpen ? "true" : "false")" data-detail-open="@(_showDetail && selectedKey is not null ? "true" : "false")" data-expanded="@(_expanded ? "true" : "false")" data-focus-version="@_focusVersion" aria-busy="@(isSearching ? "true" : "false")">
-    <header class="workspace-identity">
-        <div class="workspace-identity__copy">@HeaderContent</div>
-        @if (CanCreateSelectedProviderKeys())
+@if (selectedProvider is { } provider)
+{
+    var visible = VisibleKeys;
+    var readOnly = !Options.AllowKeyCreation && !Options.AllowKeyEditing && !Options.AllowKeyDeletion;
+    <div class="ss-browser" @ref="_workspace" data-visit="@_visit" data-focus-version="@_focusVersion"
+         data-provider-generation="@_providerGeneration" data-result-generation="@_resultGeneration"
+         data-selection-generation="@_selectionGeneration" data-selected-key="@selectedKey?.Key"
+         data-detail-open="@(_showDetail ? "true" : "false")">
+        @if (!string.IsNullOrEmpty(Route.Provider) && !Inventory.Providers.Any(item => item.UniqueId == Route.Provider))
         {
-            <MudButton Class="create-key" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Add" OnClick="OpenCreateKeyDialog">@L["KeyExplorer:Actions:Create"]</MudButton>
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:UnknownProvider"]">
+                <p>@L["Evidence:UnknownProviderBody"]</p>
+                <button type="button" class="ss-inline-btn" @onclick="() => SelectProviderIdentity(provider.UniqueId)">@L["Evidence:UseCurrentProvider"]</button>
+            </MoSemanticCallout>
         }
-    </header>
-    @NavigationContent
-    <section class="workspace-commands">
-        <div class="provider-context">
-            @if (selectedProvider is { } provider)
-            {
-                <StateStoreProviderSelector Provider="provider" Providers="Providers" OnSelected="SelectProviderIdentity" />
-                <a class="provider-info" href="@StateStoreUi.Providers(provider.UniqueId)" aria-label="@L["ProviderCard:Actions:ViewDetails"]" title="@L["ProviderCard:Actions:ViewDetails"]"><MoIcon Icon="@MoIcons.Info" Size="1.1rem" /></a>
-            }
-        </div>
-        <div class="query-context">
-            <div class="mode-switch" role="group" aria-label="@L["KeyExplorer:Labels:SearchMode"]">
-                <button type="button" disabled="@(selectedProvider?.SupportsKeyScanning != true)" aria-pressed="@(IsSearchMode(EStateStoreKeySearchMode.PatternScan) ? "true" : "false")" @onclick="() => SetSearchMode(EStateStoreKeySearchMode.PatternScan)">@L["KeyExplorer:Labels:PatternSearchMode"]</button>
-                <button type="button" disabled="@(selectedProvider?.SupportsExactLookup != true)" aria-pressed="@(IsSearchMode(EStateStoreKeySearchMode.ExactKey) ? "true" : "false")" @onclick="() => SetSearchMode(EStateStoreKeySearchMode.ExactKey)">@L["KeyExplorer:Labels:ExactLookupMode"]</button>
-            </div>
-            <label class="query-input"><MoIcon Icon="@MoIcons.Search" Size="1.1rem" /><input value="@searchQuery" @oninput="args => ChangeQuery(args.Value?.ToString() ?? string.Empty)" @onkeydown="OnSearchKeyDown" aria-label="@GetSearchLabel()" placeholder="@GetSearchPlaceholder()" disabled="@(selectedProvider is null)" spellcheck="false" autocomplete="off" /></label>
-            <MudButton Class="query-submit" Color="Color.Primary" Variant="Variant.Text" Disabled="@(!CanSearch())" OnClick="SearchKeysAsync">@GetSearchActionText()</MudButton>
-        </div>
-    </section>
-    <div class="accepted-context" data-provider="@_acceptedProvider?.UniqueId" data-query="@browseResult?.Query" data-mode="@browseResult?.AppliedMode">
-        @if (browseResult is not null)
+        @if (readOnly)
         {
-            <span>@L["KeyExplorer:Labels:CompletedQuery"] <code>@browseResult.Query</code> · @GetSearchModeText(browseResult.AppliedMode) · @L["KeyExplorer:Labels:ShownMatched", keys.Count, browseResult.TotalCount]</span>
-            @if (searchQuery.Trim() != browseResult.Query || searchMode != browseResult.AppliedMode) { <span class="draft-hint">@L["Workbench:QueryChanged"]</span> }
-            @if (browseResult.HasMore) { <span>@L["KeyExplorer:Messages:ShowingFirst", keys.Count]</span> }
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:ReadOnlyTitle"]">@L["Evidence:ReadOnlyBody"]</MoSemanticCallout>
         }
-        else { <span>@(string.IsNullOrEmpty(GetWorkspaceSupportMessage()) ? GetSearchModeDescription() : GetWorkspaceSupportMessage())</span> }
-    </div>
-    @if (isSearching)
-    {
-        <section class="workspace-state"><MoContentState Loading="true"><MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" /><p>@GetSearchActionText()</p></MoContentState></section>
-    }
-    else if (!string.IsNullOrWhiteSpace(browseError))
-    {
-        <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@browseError</MudAlert>
-    }
-    else if (!hasBrowsed || selectedProvider is null)
-    {
-        <section class="workspace-state"><MoContentState><MoIcon Icon="@MoIcons.Search" Size="2rem" /><h2>@L[selectedProvider is null ? "KeyExplorer:Workspace:NoProviderTitle" : "KeyExplorer:Workspace:ReadyTitle"]</h2><p>@L[selectedProvider is null ? "KeyExplorer:Workspace:NoProviderSubtitle" : "KeyExplorer:Workspace:ReadySubtitle"]</p></MoContentState></section>
-    }
-    else if (keys.Count == 0)
-    {
-        <section class="workspace-state"><MoContentState><MoIcon Icon="@MoIcons.Search" Size="2rem" /><h2>@L[browseResult?.IsMissing == true ? "KeyExplorer:Messages:MissingKeyTitle" : "KeyExplorer:Messages:NoKeysFound"]</h2><p>@(browseResult?.IsMissing == true ? L["KeyExplorer:Messages:MissingKeyDescription", browseResult.Query] : L["KeyExplorer:Messages:NoKeysFoundHint"])</p></MoContentState></section>
-    }
-    else
-    {
-        <div class="workspace-master-detail">
-            <section class="inventory">
-                <header class="inventory-heading" id="@(_visit + "-inventory")" tabindex="-1"><h2>@L["KeyExplorer:Labels:Keys"] <span>@keys.Count</span></h2><div class="view-toggle" role="group" aria-label="@L["Workbench:ResultViews"]"><button type="button" aria-label="@L["Workbench:ListView"]" title="@L["Workbench:ListView"]" aria-pressed="@(!_treeView ? "true" : "false")" @onclick="() => _treeView = false"><MoIcon Icon="@MoIcons.List" Size="1.1rem" /></button><button type="button" aria-label="@L["Workbench:TreeView"]" title="@L["Workbench:TreeView"]" aria-pressed="@(_treeView ? "true" : "false")" @onclick="() => _treeView = true"><MoIcon Icon="@MoIcons.Workflow" Size="1.1rem" /></button></div></header>
-                @if (CanShowRowSelection() && selectedKeyNames.Count > 0) { <div class="bulk-actions"><span>@L["KeyExplorer:Labels:SelectedCount", selectedKeyNames.Count]</span><MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" Disabled="@_isMutating" OnClick="DeleteSelectedKeysAsync">@L["KeyExplorer:Actions:DeleteSelected", selectedKeyNames.Count]</MudButton></div> }
-                <div class="list-column-heading">@if (CanShowRowSelection()) { <input type="checkbox" class="select-all" checked="@(selectedKeyNames.Count == keys.Count)" data-mixed="@(selectedKeyNames.Count > 0 && selectedKeyNames.Count < keys.Count ? "true" : "false")" @onchange="args => ToggleAllSelection(args.Value is true)" aria-label="@L["Workbench:SelectAll"]" /> }<span>@L["Workbench:KeyName"]</span><span>@L[_treeView ? "Workbench:Namespace" : "Workbench:InspectHint"]</span></div>
-                <div class="inventory-body" id="@(_visit + "-list")"><div class="results-list">
-                    @if (_treeView)
-                    {
-                        <p class="tree-note">@L["Workbench:TreeNote"]</p>
-                        var groupIndex = 0;
-                        @foreach (var group in keys.GroupBy(item => StateStoreUi.SplitKey(item.Key).Prefix))
+        <section class="mo-vl-surface ss-cmd-surface" aria-label="@L["KeyExplorer:Labels:ProviderScope"]">
+            <div class="ss-cmd-top">
+                <div class="ss-provider-bar">
+                    <StateStoreProviderSelector Provider="provider" Providers="Inventory.Providers" OnSelected="SelectProviderIdentity" Inventory="Inventory" />
+                    <button type="button" class="ss-prov-info-btn ss-outline" title="@L["Evidence:ProviderOptions"]" aria-label="@L["Evidence:ProviderOptions"]"
+                            @onclick="() => OpenProviderOptions(provider)"><MoIcon Icon="@MoIcons.Sliders" Size="17px" /></button>
+                </div>
+                <form class="ss-query-bar" @onsubmit="SearchKeysAsync" @onsubmit:preventDefault>
+                    <div class="ss-seg ss-mode-seg" role="group" aria-label="@L["Evidence:SearchMode"]">
+                        <button type="button" disabled="@(!provider.SupportsKeyScanning)" aria-pressed="@Bool(IsSearchMode(EStateStoreKeySearchMode.PatternScan))"
+                                @onclick="SetPatternScan">@L["KeyExplorer:Labels:PatternSearchMode"]</button>
+                        <button type="button" disabled="@(!provider.SupportsExactLookup)" aria-pressed="@Bool(IsSearchMode(EStateStoreKeySearchMode.ExactKey))"
+                                @onclick="SetExactLookup">@L["KeyExplorer:Labels:ExactLookupMode"]</button>
+                    </div>
+                    <label class="ss-query-input">
+                        <MoIcon Icon="@MoIcons.Search" Size="15px" />
+                        <input class="mo-vl-mono" value="@searchQuery" @oninput="OnDraftInput" aria-label="@GetSearchLabel()" placeholder="@GetSearchPlaceholder()"
+                               autocomplete="off" spellcheck="false" />
+                        @if (IsSearchMode(EStateStoreKeySearchMode.PatternScan))
                         {
-                            <details class="key-group" open="@(groupIndex++ == 0)" @key="group.Key"><summary><MoIcon Icon="@MoIcons.ChevronRight" Size="1rem" /><MoIcon Icon="@MoIcons.Folder" Size="1.1rem" /><code>@(string.IsNullOrEmpty(group.Key) ? L["Workbench:Ungrouped"] : group.Key)</code><span>@group.Count()</span></summary>@foreach (var item in group) { @KeyRow(item) }</details>
+                            <span class="ss-limit-tag mo-vl-mono">@L["Evidence:Limit", Options.MaxKeysPerPage]</span>
                         }
-                    }
-                    else { @foreach (var item in keys) { @KeyRow(item) } }
-                </div></div>
-                <footer class="inventory-footer"><span>@L["KeyExplorer:Labels:ShownMatched", keys.Count, browseResult!.TotalCount]</span><span>@L["Workbench:ReadMarker"]</span></footer>
-            </section>
-            <div class="pane-resizer" role="separator" tabindex="0" aria-label="@L["Workbench:ResizeList"]" aria-orientation="vertical" aria-valuemin="30" aria-valuemax="65" aria-valuenow="43"></div>
-            @if (selectedKey is { } key)
-            {
-                <section class="inspector">
-                    <header class="inspector-heading" id="@(_visit + "-detail")">
-                        <div class="inspector-topline"><button class="back-to-keys" type="button" @onclick="BackToKeysAsync"><MoIcon Icon="@MoIcons.ArrowLeft" Size="1rem" />@L["KeyExplorer:Actions:BackToKeys"]</button><span class="mobile-provider" title="@GetProviderCaption(selectedProvider!)">@L.GetProviderDisplayName(selectedProvider!)</span><span class="inspector-label">@L["KeyExplorer:Detail:SelectedKeyLabel"]</span>@if (key.RawValue is not null) { <span class="format-badge">@GetValueFormat()</span> }<MudIconButton Class="copy-key" Icon="@MoIcons.Copy" Size="Size.Small" OnClick="CopyKeyAsync" aria-label="@L["Workbench:CopyKey"]" /><MudIconButton Class="expand-detail" Icon="@MoIcons.Maximize" Size="Size.Small" OnClick="() => _expanded = !_expanded" aria-label="@L[_expanded ? "Workbench:CollapseDetail" : "Workbench:ExpandDetail"]" /></div>
-                        <div class="key-identity"><span class="key-icon"><MoIcon Icon="@MoIcons.Key" Size="1.25rem" /></span><div><p>@StateStoreUi.SplitKey(key.Key).Prefix</p><h2 tabindex="-1">@StateStoreUi.SplitKey(key.Key).Name</h2></div></div>
-                    </header>
-                    <div class="inspector-scroll">
-                        <dl class="key-facts"><div><dt>@L["Workbench:TtlSnapshot"]</dt><dd class="ttl">@GetTtlText(key)</dd></div><div><dt>@L["KeyExplorer:Detail:Labels:ETag"]</dt><dd><code>@(string.IsNullOrEmpty(key.ETag) ? L["KeyExplorer:Detail:NotSupplied"] : key.ETag)</code></dd></div><div><dt>@L["Workbench:TextSize"]</dt><dd>@(key.RawValue is null ? L["KeyExplorer:Detail:NotSupplied"] : L["Workbench:ByteSize", System.Text.Encoding.UTF8.GetByteCount(key.RawValue)])</dd></div></dl>
-                        @if (loadingKeyName == key.Key) { <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["KeyExplorer:Statuses:Loading"]</p></MoContentState> }
-                        else
+                    </label>
+                    <button type="submit" class="@(DraftDiffers ? "ss-filled" : "ss-soft") ss-query-submit" disabled="@(!CanSearch())">
+                        <MoIcon Icon="@(IsSearchMode(EStateStoreKeySearchMode.PatternScan) ? MoIcons.ScanSearch : MoIcons.Search)" Size="15px" />@GetSearchActionText()
+                    </button>
+                </form>
+            </div>
+            <div class="ss-cmd-foot">
+                @if (provider.SupportsKeyScanning)
+                {
+                    <div class="ss-quick-row"><span class="ss-quick-label">@L["Evidence:QuickPatterns"]</span>
+                        @foreach (var pattern in QuickPatterns)
                         {
-                            @if (!string.IsNullOrWhiteSpace(key.Error)) { <div class="value-error"><MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@(key.RawValue is null ? key.Error : L["KeyExplorer:Messages:ValueRefreshFailed", key.Error])</MudAlert><MudButton OnClick="ReloadSelectedKeyAsync">@L["KeyValuePreview:Actions:LoadValue"]</MudButton>@if (key.RawValue is not null) { <p>@L["KeyExplorer:Messages:PreviewRetainedTitle"]</p> }</div> }
-                            @if (key.RawValue is not null) { <StateStoreValueViewer Value="@key.RawValue" Identity="@key.Key" OnCopy="CopyValueAsync" /> }
-                            else if (selectedProvider?.SupportsValuePreview != true) { <MoContentState Compact="true"><p>@L["KeyExplorer:Messages:ValuePreviewUnavailable"]</p></MoContentState> }
-                            else if (string.IsNullOrWhiteSpace(key.Error)) { <MoContentState Compact="true"><p>@L[key.IsValueLoaded ? "KeyValuePreview:Labels:Empty" : "KeyExplorer:Statuses:SelectToInspect"]</p></MoContentState> }
+                            <button type="button" class="mo-vl-capsule mo-vl-mono ss-quick-chip @(browseResult?.Query == pattern ? "mo-vl-role--primary" : "mo-vl-capsule--outline")"
+                                    @onclick="() => DrillAsync(pattern)">@pattern</button>
                         }
                     </div>
-                    <footer class="inspector-actions"><span>@GetProviderCaption(selectedProvider!)</span><div>
-                        @if (CanViewKeys()) { <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="ReloadSelectedKeyAsync">@L["Workbench:RefreshValue"]</MudButton> }
-                        @if (CanEditSelectedProviderKeys()) { <MudButton Class="edit-key" Variant="Variant.Text" Color="Color.Primary" StartIcon="@MoIcons.Edit" Disabled="@_isMutating" OnClick="() => EditKeyAsync(key)">@L["KeyExplorer:Actions:Edit"]</MudButton> }
-                        @if (CanViewKeys() && selectedProvider?.SupportsValuePreview != true) { <MudButton OnClick="() => ViewKeyAsync(key)">@L["KeyExplorer:Actions:View"]</MudButton> }
-                        @if (CanDeleteSelectedProviderKey()) { <MudIconButton Icon="@MoIcons.Delete" Color="Color.Error" Size="Size.Small" Disabled="@_isMutating" OnClick="() => DeleteKeyAsync(key)" aria-label="@L["KeyExplorer:Actions:Delete"]" /> }
-                    </div></footer>
+                }
+                else
+                {
+                    <span class="ss-exact-notice"><MoIcon Icon="@MoIcons.Key" Size="14px" />@L["KeyExplorer:Messages:ExactOnlyProvider"]</span>
+                }
+                @if (DraftDiffers)
+                {
+                    <div class="ss-draft-notice" role="status">
+                        <MoIcon Icon="@MoIcons.Warning" Size="14px" />@L["Evidence:DraftChanged"]
+                        <button type="button" class="ss-inline-btn" disabled="@(!CanSearch())" @onclick="SearchKeysAsync">@L["Evidence:RunUpdated"]</button>
+                        <button type="button" class="ss-inline-btn" @onclick="ResetDraft">@L["Evidence:ResetDraft"]</button>
+                    </div>
+                }
+            </div>
+        </section>
+
+        @if (browseError is not null)
+        {
+            <MoSemanticCallout Severity="@(browseResult is null ? MoVisualRole.Error : MoVisualRole.Warning)"
+                              Title="@L[browseResult is null ? "Evidence:SearchFailed" : "Evidence:SearchStale"]">
+                <p>@browseError</p>
+                <button type="button" class="ss-inline-btn" @onclick="RetrySearchAsync">@L["Dashboard:Actions:Retry"]</button>
+            </MoSemanticCallout>
+        }
+        @if (isSearching && browseResult is not null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Info" aria-label="@L["Evidence:QueryLoading"]" />
+        }
+        @if (browseResult is null && (isSearching || browseError is null))
+        {
+            <section class="mo-vl-surface ss-ready-surface">
+                <MoContentState Loading="@isSearching">
+                    @if (isSearching)
+                    {
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                        <h2>@L["Evidence:QueryLoading"]</h2>
+                    }
+                    else
+                    {
+                        <span class="mo-vl-tile @StateStoreInventory.Role(provider).ToCssClass()"><MoIcon Icon="@MoIcons.Search" Size="18px" /></span>
+                        <h2>@L["Evidence:Ready"]</h2>
+                        <p>@L[provider.SupportsKeyScanning ? "Evidence:ReadyScan" : "Evidence:ReadyExact"]</p>
+                        @if (provider.SupportsKeyScanning)
+                        { <button type="button" class="ss-filled" @onclick="() => DrillAsync(Options.DefaultScanPattern)">@L["Evidence:RunInitial"]</button> }
+                    }
+                </MoContentState>
+            </section>
+        }
+        @if (browseResult is { } accepted)
+        {
+            <StateStoreCoverage Result="accepted" Namespace="@Route.Namespace" NamespaceChanged="SelectNamespace" ScanPrefix="DrillAsync" />
+            @if (keys.Count == 0)
+            {
+                <section class="mo-vl-surface ss-ready-surface">
+                    <MoContentState>
+                        <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.SearchOff" Size="18px" /></span>
+                        <h2>@L[accepted.IsMissing ? "Evidence:ExactMissing" : "Evidence:NoKeys"]</h2>
+                        <p>@L[accepted.IsMissing ? "Evidence:ExactMissingBody" : "Evidence:NoKeysBody", accepted.Query]</p>
+                        <div class="ss-ready-actions">
+                            @if (accepted.IsMissing && CanCreateSelectedProviderKeys())
+                            { <button type="button" class="ss-filled" @onclick="() => OpenCreateAsync(accepted.Query)"><MoIcon Icon="@MoIcons.Add" Size="15px" />@L["Evidence:CreateMissing"]</button> }
+                            @if (provider.SupportsKeyScanning)
+                            { <button type="button" class="ss-outline" @onclick="() => DrillAsync(Options.DefaultScanPattern)">@L["Evidence:RunInitial"]</button> }
+                        </div>
+                    </MoContentState>
                 </section>
             }
-        </div>
-        <p class="results-note">@L["Workbench:ResultScope"]</p>
-    }
-</div>
+            else
+            {
+                <div class="ss-workbench @(_expanded ? "is-expanded" : null) @(_showDetail ? "is-mobile-detail" : null)">
+                    <section class="mo-vl-surface ss-inventory" aria-label="@L["Evidence:Keys"]">
+                        <header class="ss-inv-head">
+                            <div class="ss-inv-title"><h2 tabindex="-1">@L["Evidence:Keys"]</h2><span class="ss-count">@(visible.Count == keys.Count ? $"{keys.Count}" : $"{visible.Count} / {keys.Count}")</span></div>
+                            <div class="ss-seg ss-view-seg" role="group" aria-label="@L["Workbench:ResultViews"]">
+                                <button type="button" title="@L["Workbench:ListView"]" aria-label="@L["Workbench:ListView"]" aria-pressed="@Bool(!_treeView)" @onclick="ShowList"><MoIcon Icon="@MoIcons.List" Size="15px" /></button>
+                                <button type="button" title="@L["Workbench:TreeView"]" aria-label="@L["Workbench:TreeView"]" aria-pressed="@Bool(_treeView)" @onclick="ShowTree"><MoIcon Icon="@MoIcons.ListTree" Size="15px" /></button>
+                            </div>
+                        </header>
+                        <div class="ss-inv-filter-row">
+                            <label class="ss-local-filter">
+                                <MoIcon Icon="@MoIcons.Filter" Size="14px" />
+                                <input type="search" value="@Route.Filter" @oninput="SetLocalFilter" aria-label="@L["Evidence:LocalFilter"]" placeholder="@L["Evidence:LocalFilter"]" />
+                            </label>
+                        </div>
+                        @if (CanShowRowSelection() && selectedKeyNames.Count != 0)
+                        {
+                            <div class="ss-bulk-bar" role="region" aria-label="@L["Evidence:SelectedCount", selectedKeyNames.Count]">
+                                <span class="mo-vl-mono">@L["Evidence:SelectedCount", selectedKeyNames.Count]</span>
+                                <div class="ss-bulk-btns">
+                                    <button type="button" class="ss-inline-btn" @onclick="ClearChecked">@L["Evidence:Clear"]</button>
+                                    <button type="button" class="ss-soft mo-vl-role--error" disabled="@_isMutating" @onclick="DeleteSelectedKeysAsync">
+                                        <MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["Evidence:DeleteSelected", selectedKeyNames.Count]
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                        <div class="ss-inv-cols">
+                            @if (CanShowRowSelection())
+                            {
+                                <input type="checkbox" class="ss-check select-all" aria-label="@L["Workbench:SelectAll"]"
+                                       data-mixed="@Bool(visible.Any(key => selectedKeyNames.Contains(key.Key)) && !AllVisibleSelected)"
+                                       checked="@AllVisibleSelected" disabled="@(visible.Count == 0)" @onchange="CheckVisible" />
+                            }
+                            <span>@L["Workbench:KeyName"]</span><span class="ss-inv-cols-end">@L["Evidence:KeySnapshot"]</span>
+                        </div>
+                        <div class="ss-inv-scroll">
+                            @if (visible.Count == 0)
+                            {
+                                <p class="ss-inv-nomatch">@L["Evidence:NoLocalMatch"]</p>
+                            }
+                            else if (_treeView)
+                            {
+                                <div class="ss-tree">
+                                    <p class="ss-tree-note">@L["Workbench:TreeNote"]</p>
+                                    @{ var first = true; }
+                                    @foreach (var group in visible.GroupBy(item => StateStoreUi.SplitKey(item.Key).Prefix))
+                                    {
+                                        <details class="ss-tree-group" @key="group.Key" open="@(first || group.Any(key => key.Key == selectedKey?.Key))">
+                                            <summary><MoIcon Icon="@MoIcons.Folder" Size="15px" /><code class="mo-vl-mono">@(group.Key.Length == 0 ? L["Workbench:Ungrouped"].Value : group.Key)</code><span class="ss-count">@group.Count()</span></summary>
+                                            <div class="ss-tree-children">@foreach (var key in group) { @KeyRow(key) }</div>
+                                        </details>
+                                        first = false;
+                                    }
+                                </div>
+                            }
+                            else { @foreach (var key in visible) { @KeyRow(key) } }
+                        </div>
+                        <footer class="ss-inv-foot"><span class="mo-vl-mono">@L["Evidence:ShownMatched", keys.Count, accepted.TotalCount]</span><span>@L["Workbench:ReadMarker"]</span></footer>
+                    </section>
+
+                    <div class="ss-resizer pane-resizer" role="separator" tabindex="0" aria-orientation="vertical"
+                         aria-label="@L["Workbench:ResizeList"]" aria-valuemin="30" aria-valuemax="65" aria-valuenow="39"><i></i></div>
+
+                    <section class="mo-vl-surface ss-detail" aria-label="@L["Evidence:SelectedKey"]">
+                        @if (MissingSelection)
+                        {
+                            <header class="ss-detail-head">
+                                <button type="button" class="ss-outline ss-back-btn" @onclick="BackToKeysAsync">@L["Evidence:BackToKeys"]</button>
+                            </header>
+                            <MoContentState>
+                                <h2>@L["Evidence:KeyOutsideWindow"]</h2><code class="mo-vl-mono ss-detail-scope">@Route.Key</code>
+                                @if (provider.SupportsExactLookup) { <button type="button" class="ss-filled" @onclick="LookupSelectionAsync">@L["KeyExplorer:Labels:ExactLookupMode"]</button> }
+                            </MoContentState>
+                        }
+                        else if (selectedKey is { } item)
+                        {
+                            var parts = StateStoreUi.SplitKey(item.Key);
+                            <header class="ss-detail-head">
+                                <div class="ss-detail-top">
+                                    <button type="button" class="ss-outline ss-back-btn" @onclick="BackToKeysAsync"><MoIcon Icon="@MoIcons.ArrowLeft" Size="14px" />@L["Evidence:BackToKeys"]</button>
+                                    <span class="ss-detail-eyebrow">@L["Evidence:SelectedKey"]</span>
+                                    <div class="ss-detail-top-actions">
+                                        <MoCopyButton Value="@item.Key" Label="@L["Workbench:CopyKey"]">@L["Workbench:CopyKey"]</MoCopyButton>
+                                        <button class="ss-outline ss-expand-btn" type="button" aria-pressed="@Bool(_expanded)"
+                                                aria-label="@L[_expanded ? "Workbench:CollapseDetail" : "Workbench:ExpandDetail"]" @onclick="ToggleExpanded">
+                                            <MoIcon Icon="@(_expanded ? MoIcons.Minimize : MoIcons.Maximize)" Size="14px" />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="ss-key-id-line">
+                                    <span class="mo-vl-tile mo-vl-role--primary ss-key-tile"><MoIcon Icon="@MoIcons.Key" Size="15px" /></span>
+                                    <div class="ss-key-id-text">
+                                        @if (parts.Prefix.Length != 0) { <span class="ss-key-id-prefix mo-vl-mono">@parts.Prefix@(":")</span> }
+                                        <h2 class="mo-vl-mono" tabindex="-1">@parts.Name</h2>
+                                    </div>
+                                </div>
+                            </header>
+                            <dl class="ss-key-facts">
+                                <div><dt>@L["Workbench:TtlSnapshot"]</dt><dd class="mo-vl-mono ss-ttl-val @TtlRole(item).ToCssClass()">@GetTtlText(item)</dd></div>
+                                <div><dt>@L["Evidence:ETag"]</dt><dd class="mo-vl-mono">@(item.ETag ?? L["Evidence:NotSupplied"].Value)</dd></div>
+                                <div><dt>@L["Evidence:PayloadSize"]</dt><dd class="mo-vl-mono">@(item.RawValue is { } raw ? FormatBytes(raw) : L["Evidence:NotSupplied"].Value)</dd></div>
+                            </dl>
+                            <div class="ss-detail-body">
+                                @if (loadingKeyName == item.Key)
+                                {
+                                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["KeyExplorer:Statuses:Loading"]</MoContentState>
+                                }
+                                @if (item.Error is not null)
+                                {
+                                    var retained = item.RawValue is not null;
+                                    <MoSemanticCallout Severity="@(retained ? MoVisualRole.Warning : MoVisualRole.Error)"
+                                                      Title="@L[item.IsUnverifiedWrite ? "Evidence:Unverified" : retained ? "Evidence:ValueStale" : "Evidence:ReadFailed"]">
+                                        <p>@(item.IsUnverifiedWrite ? L["Evidence:UnverifiedBody"].Value : item.Error)</p>
+                                        @if (item.ReadFailure == StateStoreDiagnosticKeyOutcome.Incompatible)
+                                        {
+                                            <p>@L["Evidence:ForeignKeyBody"]</p>
+                                        }
+                                        <div class="ss-err-actions">
+                                            <button type="button" class="ss-outline" @onclick="ReloadSelectedKeyAsync">@L["Evidence:ReloadKey"]</button>
+                                            @if (item.ReadFailure == StateStoreDiagnosticKeyOutcome.Incompatible)
+                                            { <button type="button" class="ss-soft mo-vl-role--warning" @onclick="() => OpenProviderOptions(provider)">@L["Evidence:ProviderOptions"]</button> }
+                                        </div>
+                                    </MoSemanticCallout>
+                                }
+                                @if (item.RawValue is { } value)
+                                {
+                                    <StateStoreValueViewer Value="@value" Identity="@item.Key" />
+                                }
+                                else if (item.Error is null && loadingKeyName != item.Key)
+                                {
+                                    <MoContentState Compact="true">@L[item.IsValueLoaded ? "KeyValuePreview:Labels:Empty" : "Workbench:InspectHint"]</MoContentState>
+                                }
+                            </div>
+                            <footer class="ss-detail-foot">
+                                <span class="ss-detail-scope mo-vl-mono">@L.GetProviderDisplayName(provider) · @accepted.Query</span>
+                                <div class="ss-detail-actions">
+                                    <button class="ss-outline" type="button" disabled="@(loadingKeyName == item.Key)" @onclick="ReloadSelectedKeyAsync"><MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Evidence:ReloadKey"]</button>
+                                    @if (CanEditSelectedProviderKeys() && item.Error is null)
+                                    { <button class="ss-soft" type="button" disabled="@(loadingKeyName == item.Key)" @onclick="() => EditKeyAsync(item)"><MoIcon Icon="@MoIcons.Edit" Size="14px" />@L["KeyExplorer:Actions:Edit"]</button> }
+                                    else if (!CanEditSelectedProviderKeys() && item.RawValue is not null)
+                                    { <button class="ss-outline" type="button" @onclick="OpenValueSheet"><MoIcon Icon="@MoIcons.Eye" Size="14px" />@L["KeyExplorer:Actions:View"]</button> }
+                                    @if (CanDeleteSelectedProviderKey() && item.Error is null)
+                                    { <button class="ss-soft mo-vl-role--error" type="button" disabled="@(_isMutating || !item.IsValueLoaded)" @onclick="() => DeleteKeyAsync(item)"><MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["KeyExplorer:Actions:Delete"]</button> }
+                                </div>
+                            </footer>
+                        }
+                    </section>
+                </div>
+            }
+        }
+    </div>
+}
+<StateStoreProviderEvidence Inventory="Inventory" Identity="@Route.Inspect" Tab="@Route.Tab"
+                            DismissRequested="CloseProviderOptions" TabChanged="ChangeProviderTab" Inspect="OpenSibling" />
+
+@if (_viewValue && selectedKey is { RawValue: { } viewed } viewKey)
+{
+    <MoSideSheet Open="true" Width="560px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true" DismissRequested="CloseValueSheet"
+                 Title="@L["KeyExplorer:Dialogs:ViewKeyTitle"]">
+        <ChildContent><code class="mo-vl-mono ss-detail-scope">@viewKey.Key</code><StateStoreValueViewer Value="@viewed" Identity="@viewKey.Key" /></ChildContent>
+    </MoSideSheet>
+}
+<MudDialog Visible="@(_confirmation is not null)" VisibleChanged="OnConfirmationVisibilityChanged"
+           Options="@_confirmationOptions" DefaultFocus="DefaultFocus.FirstChild">
+    <TitleContent>@_confirmation?.Title</TitleContent>
+    <DialogContent>
+        @if (_confirmation is { } confirmation)
+        {
+            <p>@confirmation.Message</p><p class="mo-vl-mono">@confirmation.Provider</p>
+            <ul class="ss-delete-list">@foreach (var key in confirmation.Keys) { <li><code class="mo-vl-mono">@key</code></li> }</ul>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => CompleteConfirmation(false)">@L["KeyExplorer:Dialogs:DeleteKeyCancel"]</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="() => CompleteConfirmation(true)">@_confirmation?.ConfirmLabel</MudButton>
+    </DialogActions>
+</MudDialog>
 
 @code {
-    private RenderFragment KeyRow(StateStoreKeyInfo item) => @<div class="@GetResultRowClass(item)" @key="item.Key">
-        @if (CanShowRowSelection()) { <input type="checkbox" checked="@selectedKeyNames.Contains(item.Key)" @onchange="args => ToggleKeySelection(item, args.Value is true)" aria-label="@L["KeyExplorer:Labels:SelectKey", item.Key]" /> }
-        <button class="result-select" type="button" aria-pressed="@(selectedKey?.Key == item.Key ? "true" : "false")" title="@item.Key" data-key="@item.Key" @onclick="() => SelectKeyManualAsync(item)"><span class="result-copy"><code class="result-prefix">@StateStoreUi.SplitKey(item.Key).Prefix</code><code class="result-key">@StateStoreUi.SplitKey(item.Key).Name</code></span>@if (item.IsValueLoaded) { <span class="read-mark" data-error="@(!string.IsNullOrEmpty(item.Error) ? "true" : null)" title="@GetResultStatusText(item)"></span> }<MoIcon Icon="@MoIcons.ChevronRight" Size=".9rem" /></button>
+    private RenderFragment KeyRow(StateStoreKeyInfo item) => @<div class="ss-key-row @(selectedKey?.Key == item.Key ? "is-selected" : null) @(item.Error is not null ? "has-error" : null)" @key="item.Key">
+        @if (CanShowRowSelection())
+        {
+            <input type="checkbox" class="ss-check" aria-label="@L["Evidence:SelectKey", item.Key]"
+                   disabled="@(item.ReadFailure is not null)" checked="@selectedKeyNames.Contains(item.Key)" @onchange="args => ToggleKeySelection(item, args.Value is true)" />
+        }
+        <button type="button" class="ss-key-btn" data-key="@item.Key" title="@item.Key"
+                aria-pressed="@Bool(selectedKey?.Key == item.Key)" @onclick="() => SelectKeyManual(item)">
+            <span class="ss-key-copy">
+                @{ var parts = StateStoreUi.SplitKey(item.Key); }
+                @if (parts.Prefix.Length != 0) { <code class="ss-key-prefix mo-vl-mono">@parts.Prefix</code> }
+                <code class="ss-key-leaf mo-vl-mono">@parts.Name</code>
+            </span>
+            <span class="ss-key-meta">
+                @if (item.Error is not null)
+                { <span class="ss-read-pill @(item.IsUnverifiedWrite ? "mo-vl-role--warning" : "mo-vl-role--error")"><i class="ss-read-dot" aria-hidden="true"></i>@L[item.IsUnverifiedWrite ? "Evidence:Unverified" : "KeyExplorer:Statuses:LoadFailed"]</span> }
+                else if (item.IsValueLoaded)
+                { <span class="ss-read-pill mo-vl-role--info"><i class="ss-read-dot" aria-hidden="true"></i><span class="mo-vl-mono">@GetTtlText(item)</span>@if (item.RawValue is { } raw) { <span class="ss-read-bytes mo-vl-mono">@FormatBytes(raw)</span> }</span> }
+                else
+                { <span class="ss-read-unread" aria-hidden="true"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span> }
+            </span>
+        </button>
     </div>;
 }
-
-<MudDialog Visible="@(_confirmation is not null)" VisibleChanged="OnConfirmationVisibilityChanged" Options="@_confirmationOptions" ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent><MoDialogHeading Text="@(_confirmation?.Title ?? string.Empty)" /></TitleContent>
-    <DialogContent><div class="confirmation-content"><p>@_confirmation?.Message</p><code class="confirmation-provider">@_confirmation?.Provider</code></div></DialogContent>
-    <DialogActions><div class="confirmation-actions"><MudButton OnClick="() => CompleteConfirmation(false)">@L["KeyExplorer:Dialogs:DeleteKeyCancel"]</MudButton><MudButton Color="Color.Error" OnClick="() => CompleteConfirmation(true)">@_confirmation?.ConfirmLabel</MudButton></div></DialogActions>
-</MudDialog>

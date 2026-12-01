@@ -29,12 +29,52 @@ public class RedisStateStore(
     IConnectionMultiplexer connection,
     IOptions<ModuleRedisStateStoreOption> options,
     IJsonSerializerOptionsProvider serializerOptionsProvider,
-    ILogger<RedisStateStore> logger) : DistributedStateStoreBase(logger), IStateStoreKeyTtlReader
+    ILogger<RedisStateStore> logger) : DistributedStateStoreBase(logger), IStateStoreKeyTtlReader,
+    IStateStoreTargetMetadata, IStateStoreDiagnosticKeyReader
 {
     private readonly IConnectionMultiplexer _connection = connection;
     private readonly ModuleRedisStateStoreOption _option = options.Value;
     private readonly IDatabase _database = connection.GetDatabase(options.Value.DatabaseIndex);
     private readonly JsonSerializerOptions _serializerOptions = serializerOptionsProvider.SerializerOptions;
+
+    /// <inheritdoc />
+    public StateStoreTarget GetTarget()
+    {
+        var configuration = _option.Connection;
+        var endpoints = configuration is null
+            ? _connection.GetEndPoints(configuredOnly: true).Select(endpoint => endpoint.ToString()!)
+            : configuration.AdditionalEndpoints.Prepend($"{configuration.Host}:{configuration.Port}");
+        var endpointSummary = string.Join(", ", endpoints.Select(endpoint => endpoint.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal));
+        if (_option.ConnectionType == Connection.ERedisConnectionType.Sentinel && configuration is not null)
+        {
+            endpointSummary = $"{endpointSummary} ({configuration.ServiceName})";
+        }
+
+        return new StateStoreTarget(_option.ConnectionType.ToString(), endpointSummary, _database.Database, _option.KeyPrefix);
+    }
+
+    /// <inheritdoc />
+    public async Task<StateStoreDiagnosticKey> ReadDiagnosticKeyAsync(
+        string key, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await _database.ScriptEvaluateAsync(RedisLuaScripts.ReadDiagnosticKey, [GetRedisKey(key)])
+            .WaitAsync(cancellationToken);
+        var values = (RedisResult[])result!;
+        var outcome = (StateStoreDiagnosticKeyOutcome)(int)values[0];
+        if (outcome != StateStoreDiagnosticKeyOutcome.Found)
+        {
+            return new StateStoreDiagnosticKey(outcome);
+        }
+
+        var remaining = (long)values[3];
+        return new StateStoreDiagnosticKey(outcome, (string?)values[1], (string?)values[2],
+            remaining >= 0
+                ? StateStoreKeyTtlSnapshot.FromRemaining(TimeSpan.FromMilliseconds(remaining))
+                : StateStoreKeyTtlSnapshot.Permanent);
+    }
 
     /// <summary>
     /// Get the final Redis key with optional KeyPrefix configuration

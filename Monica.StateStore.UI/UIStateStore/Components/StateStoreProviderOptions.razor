@@ -4,7 +4,8 @@
 @using Monica.Core.Results
 @using Monica.StateStore.UI.Models
 @using Monica.UI.Shell.Support
-@using Monica.UI.UIModuleSystem.Components
+@using Monica.UI.Shared.Components.Visual
+@using Monica.StateStore.UI.Support
 @using Monica.UI.Shared.Components.States
 @inject IServiceProvider Services
 @inject OperationalPageAccessEvaluator Access
@@ -28,9 +29,17 @@
     {
         @if (diagnostics.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback)
         {
-            <MudAlert Severity="Severity.Info" Dense="true" Icon="@MoIcons.Info">@L["ProviderDetail:Messages:ConfigurationDefaultProfileFallback", diagnostics.RequestedProfileName ?? Provider.ServiceKey ?? string.Empty]</MudAlert>
+            <MudAlert Severity="Severity.Warning" Dense="true" Icon="@MoIcons.Warning">@L["ProviderDetail:Messages:ConfigurationDefaultProfileFallback", diagnostics.RequestedProfileName ?? Provider.ServiceKey ?? string.Empty]</MudAlert>
         }
-        <ModuleOptionDiagnosticsPanel Diagnostics="diagnostics" />
+        <div class="ss-option-meta">
+            <code class="mo-vl-mono">@diagnostics.OptionTypeName</code>
+            <span class="mo-vl-capsule @StateStoreInventory.ProfileRole(Provider, true).ToCssClass()">@L[StateStoreInventory.ProfileLabel(Provider, true)]</span>
+        </div>
+        @if (diagnostics.IsTruncated)
+        {
+            <span class="mo-vl-capsule mo-vl-role--warning">@L["Evidence:OptionTruncated"]</span>
+        }
+        <div class="ss-option-tree"><StateStoreOptionEntries Entries="diagnostics.Entries" /></div>
     }
     else
     {
@@ -67,9 +76,26 @@
         if (facade is null) { _failed = true; return; }
         var result = facade.GetModuleOptions(target.ModuleKey, target.ProfileSelector);
         var diagnostics = result.Data;
-        if (result.IsFailure()) _failed = true;
-        else _diagnostics = diagnostics;
+        if (result.IsFailure() || diagnostics is null) _failed = true;
+        else
+        {
+            _diagnostics = diagnostics with
+            {
+                ExposureMode = ModuleOptionDiagnosticsExposureMode.Redacted,
+                ContainsRevealedSensitiveValues = false,
+                Entries = [..diagnostics.Entries.Select(Mask)]
+            };
+        }
     }
+
+    private static ModuleOptionDiagnosticEntry Mask(ModuleOptionDiagnosticEntry entry) =>
+        entry.IsSensitive ? entry with
+        {
+            Kind = ModuleOptionDiagnosticValueKind.Presence,
+            IsPresent = entry.IsPresent ?? !entry.IsNull,
+            Value = null,
+            Children = []
+        } : entry with { Children = [..entry.Children.Select(Mask)] };
 
     public void Dispose() { _disposed = true; _version++; }
 }

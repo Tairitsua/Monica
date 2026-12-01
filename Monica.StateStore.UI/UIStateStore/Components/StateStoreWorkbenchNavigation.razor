@@ -3,7 +3,7 @@
 @inject IStringLocalizer<StateStoreResource> L
 
 <div class="state-workbench-navigation"><MoWorkbenchNavigation Label="@L["Workbench:Navigation"]">
-    <a href="@StateStoreUi.Providers(ProviderIdentity)" aria-current="@(IsProvidersPage ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.125rem" /><span>@L["Workbench:Providers"]</span>@if (ProviderCount is { } count) { <span class="nav-count" aria-hidden="true">@count</span> }</a>
+    <a href="@StateStoreUi.Providers(ProviderIdentity)" aria-current="@(IsProvidersPage ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.125rem" /><span>@L["Workbench:Providers"]</span>@if (ProviderCount is { } count) { <span class="nav-count @(HasRisk ? "is-alert" : null)" aria-hidden="true">@count</span> }</a>
     <a href="@StateStoreUi.Browser(ProviderIdentity)" aria-current="@(!IsProvidersPage ? "page" : null)"><MoIcon Icon="@MoIcons.Code" Size="1.125rem" /><span>@L["Workbench:Browser"]</span></a>
 </MoWorkbenchNavigation></div>
 
@@ -14,4 +14,6 @@
     [Parameter] public string? ProviderIdentity { get; set; }
     /// <summary>Gets or sets the actual registration count shown in navigation; null omits the badge.</summary>
     [Parameter] public int? ProviderCount { get; set; }
+    /// <summary>Gets or sets whether the provider count should call attention to shared keyspace risk.</summary>
+    [Parameter] public bool HasRisk { get; set; }
 }

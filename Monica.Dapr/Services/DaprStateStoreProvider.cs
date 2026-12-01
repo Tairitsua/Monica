@@ -7,6 +7,7 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Modules;
 using Monica.Dapr.Services.Support;
 using Monica.StateStore.Abstractions;
+using Monica.StateStore.Models;
 using Monica.StateStore.Queries;
 
 namespace Monica.Dapr.Services;
@@ -18,7 +19,7 @@ internal sealed class DaprStateStoreProvider(
     DaprClient dapr,
     ILogger<DaprStateStoreProvider> logger,
     IOptions<ModuleDaprStateStoreOption> options,
-    IJsonSerializerOptionsProvider serializerOptionsProvider) : DistributedStateStoreBase(logger)
+    IJsonSerializerOptionsProvider serializerOptionsProvider) : DistributedStateStoreBase(logger), IStateStoreTargetMetadata
 {
     /// <summary>
     /// Configuration options
@@ -29,6 +30,8 @@ internal sealed class DaprStateStoreProvider(
     /// State store name
     /// </summary>
     private string StateStoreName => Option.StateStoreName;
+
+    public StateStoreTarget GetTarget() => new(null, StateStoreName);
 
     public override async Task<Dictionary<string, T?>> QueryStateAsync<T>(Func<QueryBuilder<T>, IFinishedQueryBuilder<T>> query, CancellationToken cancellationToken = default) where T : class
     {

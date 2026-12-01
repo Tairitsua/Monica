@@ -1,0 +1,121 @@
+@using Monica.Core.Results
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Services
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
+@inject StateStoreUIService Service
+@inject IJSRuntime JS
+@inject IStringLocalizer<StateStoreResource> L
+@implements IAsyncDisposable
+
+<div class="ss-page" @ref="_root">
+    @Header(this)
+    @if (_error is not null)
+    {
+        <MoSemanticCallout Severity="@(Snapshot is null ? MoVisualRole.Error : MoVisualRole.Warning)"
+                          Title="@L[Snapshot is null ? "Evidence:DiscoveryFailed" : "Evidence:Stale"]">
+            <span>@_error</span>
+            <button type="button" class="ss-inline-btn" @onclick="RefreshAsync">@L["Dashboard:Actions:Retry"]</button>
+        </MoSemanticCallout>
+    }
+    @if (Snapshot?.FailedRegistrations > 0)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:PartialTitle"]">@L["Evidence:Partial", Snapshot.FailedRegistrations]</MoSemanticCallout>
+    }
+    @if (Snapshot is null && _error is null)
+    {
+        <MoContentState Loading="true">
+            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            <p>@L["Evidence:Discovering"]</p>
+        </MoContentState>
+    }
+    else if (Snapshot is not null && Inventory.Providers.Count == 0)
+    {
+        <section class="mo-vl-surface ss-empty">
+            <MoContentState>
+                <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Database" Size="18px" /></span>
+                <h2>@L["Dashboard:Messages:NoProviders"]</h2>
+                <p>@L["Dashboard:Messages:NoProvidersDescription"]</p>
+                <MudButton Variant="Variant.Outlined" OnClick="RefreshAsync" Disabled="@_loading">@L["KeyExplorer:Actions:RefreshProviders"]</MudButton>
+            </MoContentState>
+        </section>
+    }
+    else if (Snapshot is not null)
+    {
+        @ChildContent(this)
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment<StateStoreWorkspace> Header { get; set; } = null!;
+    [Parameter, EditorRequired] public RenderFragment<StateStoreWorkspace> ChildContent { get; set; } = null!;
+    internal StateStoreProviderSnapshot? Snapshot { get; private set; }
+    internal StateStoreInventory Inventory { get; private set; } = new([]);
+    internal bool IsLoading => _loading;
+    private string? _error;
+    private bool _loading;
+    private bool _disposed;
+    private ElementReference _root;
+    private Task? _refresh, _connection;
+    private IJSObjectReference? _script;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return Task.CompletedTask;
+        _connection = ConnectNavigationAsync();
+        return Task.WhenAll(_connection, RefreshAsync());
+    }
+
+    private async Task ConnectNavigationAsync()
+    {
+        try
+        {
+            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.StateStore.UI/UIStateStore/state-workspace.js");
+            if (!_disposed) await _script.InvokeVoidAsync("connectNavigation", _root);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    internal Task RefreshAsync()
+    {
+        if (_disposed) return Task.CompletedTask;
+        if (_loading) return _refresh ?? Task.CompletedTask;
+        _loading = true;
+        StateHasChanged();
+        return _refresh = RefreshCoreAsync();
+    }
+
+    private async Task RefreshCoreAsync()
+    {
+        try
+        {
+            var result = await Task.Run(Service.GetProviderSnapshot);
+            if (_disposed) return;
+            if (result.IsFailure() || result.Data is not { } snapshot)
+            {
+                _error = L["Evidence:DiscoveryFailedBody"];
+                return;
+            }
+
+            Snapshot = snapshot;
+            Inventory = new(snapshot.Providers);
+            _error = null;
+        }
+        finally
+        {
+            _loading = false;
+            if (!_disposed) StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_refresh is not null) await _refresh;
+        if (_connection is not null) await _connection;
+        if (_script is null) return;
+        try { await _script.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+}

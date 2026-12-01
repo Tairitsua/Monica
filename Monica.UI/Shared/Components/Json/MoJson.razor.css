@@ -42,6 +42,7 @@
 .is-invalid {color:var(--mud-palette-error);}
 .json-copy-feedback {color:var(--mud-palette-text-secondary);}
 .is-disabled .json-editor-stack {opacity:.6;}
+.mo-json ::deep .json-match { background: color-mix(in srgb, var(--mud-palette-warning) 30%, var(--mud-palette-surface)); color: var(--mud-palette-text-primary); border-radius: 2px; }
 .mo-json ::deep .json-token-key {color:color-mix(in srgb,var(--mud-palette-primary) 72%,var(--mud-palette-text-primary));}
 .mo-json ::deep .json-token-string {color:color-mix(in srgb,var(--mud-palette-success) 68%,var(--mud-palette-text-primary));}
 .mo-json ::deep .json-token-number {color:color-mix(in srgb,var(--mud-palette-warning) 70%,var(--mud-palette-text-primary));}

@@ -1,0 +1,41 @@
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@using Microsoft.Extensions.Hosting
+@inject IOptions<ModuleShellUIOption> Shell
+@inject IHostEnvironment Environment
+@inject MoTimeFormatter Time
+@inject IStringLocalizer<StateStoreResource> L
+
+<MoPageMasthead Class="ss-mh" Icon="@(Providers ? MoIcons.Database : MoIcons.Key)"
+                Title="@L[Providers ? "Workbench:Providers" : "Workbench:Browser"]" Crumb="@L["Navigation:Category"]">
+    <Meta>
+        <p class="ss-mh-sub">@L[Providers ? "Evidence:ProvidersSubtitle" : "Evidence:BrowserSubtitle"]</p>
+        <div class="ss-mh-meta">
+            <span class="mo-vl-capsule mo-vl-role--warning"><i class="ss-swatch" aria-hidden="true"></i>@Shell.Value.GetAppName() · @Environment.EnvironmentName</span>
+            <span class="mo-vl-capsule mo-vl-capsule--outline" title="@L["Workbench:RegistrationNotHealth"]">@L["Evidence:RegistrationOnly"]</span>
+            <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@Time.FormatZoneLabel(Workspace.Snapshot?.CapturedAt)</span>
+        </div>
+    </Meta>
+    <Actions>
+        @if (Workspace.Snapshot?.CapturedAt is { } capturedAt)
+        {
+            <div class="ss-mh-stamp"><span>@L["Evidence:Snapshot"]</span><time class="mo-vl-mono" datetime="@capturedAt.ToString("O")">@Time.FormatTime(capturedAt)</time></div>
+        }
+        <MudButton Variant="Variant.Outlined" Class="ss-action" StartIcon="@MoIcons.Refresh" OnClick="Workspace.RefreshAsync"
+                   Disabled="@Workspace.IsLoading">@L["KeyExplorer:Actions:RefreshProviders"]</MudButton>
+        @PrimaryAction
+    </Actions>
+</MoPageMasthead>
+<StateStoreWorkbenchNavigation IsProvidersPage="Providers" ProviderIdentity="@ProviderIdentity"
+                               ProviderCount="@Workspace.Snapshot?.Providers.Count"
+                               HasRisk="@Workspace.Inventory.Providers.Any(Workspace.Inventory.HasOverlap)" />
+
+@code {
+    [Parameter, EditorRequired] public StateStoreWorkspace Workspace { get; set; } = null!;
+    [Parameter] public bool Providers { get; set; }
+    [Parameter] public string? ProviderIdentity { get; set; }
+    [Parameter] public RenderFragment? PrimaryAction { get; set; }
+}

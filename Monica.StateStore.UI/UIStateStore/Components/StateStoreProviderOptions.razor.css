@@ -1,0 +1,8 @@
+.provider-options { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ss-option-meta {
+    display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; border-radius: 8px; background: var(--mud-palette-background-gray); font-size: 12px;
+}
+.ss-option-meta code { min-width: 0; overflow-wrap: anywhere; }
+.ss-option-tree { border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; overflow: hidden; }
+.ss-option-tree ::deep .ss-option-row:last-child { border-bottom: 0; }

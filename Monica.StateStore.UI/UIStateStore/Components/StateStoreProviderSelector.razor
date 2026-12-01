@@ -1,12 +1,11 @@
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<StateStoreResource> L
 
 <HeadContent><link rel="stylesheet" href="_content/Monica.StateStore.UI/UIStateStore/provider-selector.css" /></HeadContent>
-<div class="provider-picker" data-open="@(_open ? "true" : "false")">
-    @if (Providers.Count > 1)
-    {
-        <MudSelect T="string" Class="provider-select" Value="@Provider.UniqueId" ValueChanged="OnSelected"
+<div class="provider-picker @StateStoreInventory.Role(Provider).ToCssClass()" data-open="@(_open ? "true" : "false")">
+    <MudSelect T="string" Class="provider-select" Value="@Provider.UniqueId" ValueChanged="OnSelected"
                    @bind-Open="_open" Variant="Variant.Text" Underline="false" Margin="Margin.None"
                    RelativeWidth="DropdownWidth.Ignore" PopoverClass="state-store-provider-popover" ListClass="state-store-provider-options"
                    MaxHeight="420" SelectionOnEnter="true" aria-label="@L["KeyExplorer:Labels:ProviderScope"]"
@@ -16,12 +15,7 @@
             {
                 <MudSelectItem T="string" Value="@item.UniqueId">@ProviderContent(item)</MudSelectItem>
             }
-        </MudSelect>
-    }
-    else
-    {
-        <div class="provider-static">@ProviderContent(Provider)</div>
-    }
+    </MudSelect>
 </div>
 
 @code {
@@ -29,6 +23,7 @@
     [Parameter, EditorRequired] public StateStoreProviderInfo Provider { get; set; } = null!;
     /// <summary>Gets or sets registrations available for switching; a single registration has no menu.</summary>
     [Parameter] public IReadOnlyList<StateStoreProviderInfo> Providers { get; set; } = [];
+    [Parameter, EditorRequired] public StateStoreInventory Inventory { get; set; } = null!;
     /// <summary>Gets or sets the callback that commits an exact, opaque registration identity.</summary>
     [Parameter] public EventCallback<string> OnSelected { get; set; }
     private bool _open;
@@ -42,7 +37,11 @@
 
     private RenderFragment ProviderContent(StateStoreProviderInfo provider) => @<span class="provider-option" data-tone="@StateStoreUi.Tone(provider)">
         <span class="provider-symbol"><MoIcon Icon="@StateStoreUi.Icon(provider)" Size="1.25rem" /></span>
-        <span class="provider-caption"><strong>@L.GetProviderDisplayName(provider)</strong><small class="provider-description">@L.GetProviderTypeText(provider.ProviderType) · @L[provider.IsDistributed ? "ProviderDetail:Labels:Distributed" : "ProviderDetail:Labels:LocalMemory"]</small></span>
+        <span class="provider-caption"><strong>@L.GetProviderDisplayName(provider)</strong><small class="provider-description">@L.GetProviderTypeText(provider.ProviderType)
+            @if (provider.Target?.DatabaseIndex is { } db) { <span> · @L["Evidence:Db", db]</span> }
+            @if (provider.Target is { DatabaseIndex: null, Endpoint: var endpoint }) { <span> · @endpoint</span> }
+            @if (provider.Target?.KeyPrefix is { Length: > 0 } prefix) { <span> · @prefix</span> }</small></span>
+        @if (Inventory.HasOverlap(provider)) { <span class="provider-risk-mark" title="@L["Evidence:UnprefixedRisk"]"><MoIcon Icon="@MoIcons.Warning" Size="14px" /></span> }
         @if (provider.UniqueId == Provider.UniqueId) { <span class="provider-selection-mark"><MoIcon Icon="@MoIcons.Check" Size="1.125rem" /></span> }
     </span>;
 }

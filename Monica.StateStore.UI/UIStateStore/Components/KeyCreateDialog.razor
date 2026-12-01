@@ -1,6 +1,7 @@
 @using Monica.UI.Shared.Components.Json
 @using Monica.StateStore.UI.Services
 @using Monica.StateStore.UI.Models
+@using Monica.StateStore.Abstractions
 @using Monica.Core.Results;
 @using Monica.UI.Shared.Components.Dialogs
 @inject StateStoreUIService StateStoreService
@@ -20,6 +21,7 @@
     <DialogContent>
         <div class="key-dialog-body">
             <MudTextField @bind-Value="keyName"
+                          Immediate="true"
                           Disabled="isSaving"
                           Label="@L["KeyCreate:Labels:KeyName"]"
                           Variant="Variant.Outlined"
@@ -29,7 +31,8 @@
                           UserAttributes="structuredInputAttributes"
                           Placeholder="@L["KeyCreate:Placeholders:KeyNameExample"]" />
 
-            <MudNumericField @bind-Value="ttlSeconds"
+            <MudNumericField T="int?" @bind-Value="ttlSeconds"
+                             Immediate="true"
                              HideSpinButtons="true"
                              Disabled="isSaving"
                              UserAttributes="structuredInputAttributes"
@@ -39,7 +42,8 @@
                              Adornment="Adornment.End"
                              AdornmentText="@L["KeyCreate:Labels:TTLUnit"]" />
 
-            <MoJson @bind-Value="jsonValue" ReadOnly="false" Disabled="@isSaving" Label="@L["KeyCreate:Labels:JsonValue"]" />
+            <p class="key-dialog-hint">@L[Provider?.ProviderType switch { EStateStoreProviderType.Dapr => "Evidence:TtlDaprHint", EStateStoreProviderType.Memory => "Evidence:TtlMemoryHint", _ => "Evidence:TtlCreateHint" }]</p>
+            <MoJson @bind-Value="jsonValue" ReadOnly="false" Disabled="@isSaving" ValidationChanged="OnValidationChanged" Label="@L["KeyCreate:Labels:JsonValue"]" />
             <p class="key-dialog-hint">@L["KeyCreate:Labels:JsonHelperText"]</p>
 
 
@@ -55,7 +59,7 @@
             <MudButton Color="Color.Primary"
                        Variant="Variant.Filled"
                        OnClick="CreateAsync"
-                       Disabled="@(isSaving || string.IsNullOrWhiteSpace(keyName))">
+                       Disabled="@(!CanCreate)">
                 @if (isSaving)
                 {
                     <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
@@ -72,6 +76,10 @@
     /// Originating provider service identity, captured when the dialog initializes. Null selects the default provider.
     /// </summary>
     [Parameter] public string? ServiceKey { get; set; }
+    /// <summary>Optionally pre-fills the exact missing key that opened the dialog.</summary>
+    [Parameter] public string? InitialKey { get; set; }
+    /// <summary>Supplies the active provider's TTL guidance.</summary>
+    [Parameter] public StateStoreProviderInfo? Provider { get; set; }
     [Parameter] public EventCallback<StateStoreKeyInfo> OnCreated { get; set; }
 
     /// <summary>
@@ -85,7 +93,8 @@
     private string keyName = "";
     private string? dialogServiceKey;
     private string jsonValue = "{}";
-    private int ttlSeconds = 0;
+    private int? ttlSeconds;
+    private bool _validJson = true;
     private bool isSaving = false;
     private bool isDisposed;
     private string? errorMessage;
@@ -94,18 +103,21 @@
     private TaskCompletionSource? saveCompletion;
     private Task? retirementTask;
 
+    private bool CanCreate => !IsRetired && !isSaving && _validJson && ttlSeconds is not < 0 && !string.IsNullOrWhiteSpace(keyName);
+    private void OnValidationChanged(MoJsonValidation result) => _validJson = result.IsValid;
     private bool IsRetired => isDisposed || lifetimeToken.IsCancellationRequested;
 
     protected override void OnInitialized()
     {
         dialogServiceKey = ServiceKey;
+        keyName = InitialKey ?? string.Empty;
         lifetimeCancellation = CancellationTokenSource.CreateLinkedTokenSource(ScopeCancellationToken);
         lifetimeToken = lifetimeCancellation.Token;
     }
 
     private async Task CreateAsync()
     {
-        if (IsRetired || isSaving)
+        if (!CanCreate)
         {
             return;
         }
@@ -120,7 +132,7 @@
         {
             Key = keyName,
             Value = jsonValue,
-            TTL = ttlSeconds > 0 ? TimeSpan.FromSeconds(ttlSeconds) : null
+            TTL = ttlSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null
         };
         var serviceKey = dialogServiceKey;
         var onCreated = OnCreated;

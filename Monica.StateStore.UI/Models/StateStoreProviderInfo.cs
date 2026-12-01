@@ -1,4 +1,5 @@
 using Monica.StateStore.Abstractions;
+using Monica.StateStore.Models;
 using Monica.Core.Modularity.Diagnostics.Models;
 
 namespace Monica.StateStore.UI.Models;
@@ -53,6 +54,12 @@ public class StateStoreProviderInfo
     /// a known StateStore provider module.
     /// </summary>
     public ModuleOptionDiagnosticsTarget? OptionDiagnosticsTarget { get; init; }
+
+    /// <summary>Gets the credential-free configured destination, if provided by the implementation.</summary>
+    public StateStoreTarget? Target { get; init; }
+
+    /// <summary>Gets the way the provider's module options resolve, without inspecting option values.</summary>
+    public ModuleOptionProfileResolution? ProfileResolution { get; init; }
 
     /// <summary>Gets whether this provider has a dedicated module-option diagnostics source.</summary>
     public bool HasOptionDiagnostics => OptionDiagnosticsTarget is not null;
