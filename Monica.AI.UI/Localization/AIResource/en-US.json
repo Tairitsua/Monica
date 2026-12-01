@@ -159,8 +159,6 @@
     "Delete": "Delete",
     "Confirm": "Confirm",
     "Close": "Close",
-    "Yes": "Yes",
-    "No": "No",
     "Validation": {
       "Required": "This field is required"
     },
@@ -191,16 +189,10 @@
       "Warning": {
         "Title": "Embedding Model Mismatch",
         "CurrentModel": "Current model: {0}",
-        "KBModel": "KB model: {0}",
-        "SearchMismatch": "The following knowledge bases use different embedding models: {0}. Search results may be inaccurate."
+        "KBModel": "KB model: {0}"
       }
     },
     "RagSupport": {
-      "DisabledStatus": "RAG indexing is not enabled for this knowledge base.",
-      "Enable": "Enable RAG",
-      "Remove": "Remove RAG",
-      "Enabling": "Enabling...",
-      "Removing": "Removing...",
       "Enabled": "RAG support enabled.",
       "Removed": "RAG support removed. Reset {0} document(s) and cleared {1} indexed chunk(s).",
       "ForceRemoved": "RAG support force removed. Reset {0} document(s). Stale vector data may remain in the vector store.",
@@ -225,51 +217,10 @@
       }
     },
     "EmbeddingDiagnostics": {
-      "Open": "Embedding Info",
-      "Title": "Embedding Diagnostics",
-      "Subtitle": "Review configured embedding models, provider status, dimensions, and live connection results.",
-      "Loading": "Loading embedding models...",
-      "Test": "Test",
-      "Testing": "Testing...",
-      "Column": {
-        "Model": "Model",
-        "Provider": "Provider",
-        "Dimensions": "Dimensions",
-        "Status": "Status",
-        "Connection": "Connection",
-        "Actions": "Actions"
-      },
-      "Status": {
-        "Available": "Available",
-        "Invalid": "Invalid"
-      },
-      "Connection": {
-        "NotTested": "Not tested",
-        "Success": "Connected · {0}d"
-      }
+      "Title": "Embedding Diagnostics"
     },
     "VectorDiagnostics": {
-      "Open": "Vector Store",
-      "Title": "Vector Store Diagnostics",
-      "Subtitle": "Review the configured vector store, connection details, metadata, and live connectivity.",
-      "Loading": "Loading vector store diagnostics...",
-      "Configuration": "Configuration",
-      "NoConfiguration": "No provider-specific configuration is available for this vector store.",
-      "Sensitive": "Sensitive",
-      "Test": "Test Connection",
-      "Testing": "Testing...",
-      "Field": {
-        "Provider": "Provider",
-        "RuntimeType": "Runtime type",
-        "SystemName": "System name",
-        "StoreName": "Store name",
-        "CollectionPrefix": "Collection prefix"
-      },
-      "Connection": {
-        "Title": "Connection Test",
-        "NotTested": "Connection has not been tested.",
-        "Success": "Connected in {0:N0} ms. Probe collection exists: {1}."
-      }
+      "Title": "Vector Store Diagnostics"
     },
     "KnowledgeBase": {
       "Title": "Knowledge Bases",
@@ -347,7 +298,6 @@
     "ChunkViewer": {
       "Title": "Document Chunks",
       "Indexed": "Indexed {0}",
-      "SourceKnowledgeBase": "From knowledge base {0}",
       "PendingIndexing": "Pending indexing",
       "NoContent": "No original text or chunks available",
       "ChunkNumber": "Chunk #{0}",
@@ -357,9 +307,6 @@
     },
     "Debug": {
       "KBSidebar": {
-        "Title": "Knowledge Bases",
-        "SelectAll": "Select All",
-        "DeselectAll": "Deselect All",
         "Stats": "{0} docs · {1} chunks"
       }
     },
@@ -369,11 +316,6 @@
       "FileTooLarge": "File is too large (max 10MB)"
     },
     "Search": {
-      "Placeholder": "Enter your search query...",
-      "QueryLabel": "Search Query",
-      "TopK": "Top-K",
-      "Go": "Search",
-      "Searching": "Searching...",
       "Score": {
         "SimilarityLabel": "Similarity",
         "HybridRankLabel": "Hybrid rank"
@@ -381,28 +323,8 @@
       "Result": {
         "UnknownSource": "Unknown",
         "ViewInDocument": "View in document",
-        "MissingDocumentId": "The selected result does not include a document identifier.",
         "MissingKnowledgeBase": "The selected result does not include an originating knowledge base."
       }
-    },
-    "Chunker": {
-      "Registered": "Registered Chunkers",
-      "Name": "Name",
-      "Extensions": "Extensions",
-      "Description": "Description",
-      "Current": "Current",
-      "Target": "Target",
-      "Apply": "Apply",
-      "ConfirmTitle": "Apply Routing Change",
-      "ConfirmMessage": "This change will mark {0} indexed documents as pending reindex. Continue?",
-      "TestTitle": "Chunker Test",
-      "TestChunker": "Chunker",
-      "TestDocument": "Document Name",
-      "TestContent": "Sample Content",
-      "RunTest": "Run Test",
-      "TestChunkCount": "{0} chunks",
-      "PreviewTitle": "Chunk Preview",
-      "PreviewStatus": "Preview by {0}"
     }
   },
   "KnowledgeBase": {
@@ -441,9 +363,6 @@
     "Manage": {
       "DeleteConfirm": "Delete knowledge base '{0}' and all of its documents?"
     }
-  },
-  "ProviderManage": {
-    "Refresh": "Refresh"
   },
   "Capabilities": {
     "Refresh": "Refresh",
@@ -927,24 +846,11 @@
     "ChangeProvider": "Choose a provider"
   },
   "KnowledgeWorkbench": {
-    "Title": "KNOWLEDGE & RETRIEVAL",
-    "Navigation": "Knowledge workspace",
-    "Knowledge": "Knowledge bases",
-    "Indexing": "Indexing",
-    "KnowledgeDescription": "Organize source documents and inspect their recorded indexing state.",
-    "IndexingDescription": "Bind embedding models, index source documents, and inspect vector evidence.",
     "Collections": "Collections",
     "SearchCollections": "Find a knowledge base",
-    "Collection": "COLLECTION",
-    "CollectionActions": "Collection actions",
     "DocumentCount": "{0} source documents",
-    "RecordedChunks": "{0} recorded chunks",
     "ModelBound": "Embedding model bound",
     "NoCollectionsMatch": "No knowledge bases match this filter.",
-    "ChooseCollection": "Your source library",
-    "ChooseCollectionHint": "Choose a knowledge base to manage its source documents.",
-    "ChooseIndexCollection": "Choose what to index",
-    "ChooseIndexCollectionHint": "Choose a knowledge base to inspect its embedding binding and document queue.",
     "DocumentActions": "Document actions",
     "SearchDocuments": "Find a source document",
     "AllDocuments": "All documents",
@@ -956,21 +862,6 @@
     "AddSources": "Add source documents",
     "ImportHint": "New documents enter the pending inventory. Start indexing from the indexing workspace.",
     "UploadHint": "One document · up to 10 MiB · content is read as text",
-    "ManageSources": "Manage sources",
-    "EmbeddingBinding": "Embedding binding",
-    "ChangingModelHint": "Changing the binding removes the existing index and marks documents pending. Indexing must be started again.",
-    "BindingActions": "Binding actions",
-    "VectorEvidence": "Vector evidence",
-    "Vectors": {
-      "Checking": "Checking representative stored vectors…",
-      "NoIndex": "No persisted index metadata",
-      "Unavailable": "Vector validation unavailable",
-      "Present": "Representative vectors present",
-      "Missing": "Representative vectors missing",
-      "Scope": "{0} indexed documents · {1} recorded chunks",
-      "SampleNote": "Validation checks the first and last recorded chunk of each indexed document. It is not a full vector census."
-    },
-    "QueueAllReindex": "Mark all documents pending",
     "RemovePendingSources": "Remove unfinished source documents",
     "SelectedDocuments": "{0} selected",
     "SelectEligible": "Select all pending and failed",
@@ -980,71 +871,10 @@
     "SelectDocument": "Select {0}",
     "NoQueueDocuments": "No source documents in this knowledge base. Add sources from the knowledge-base workspace.",
     "Retrieval": {
-      "Title": "Retrieval lab",
-      "Description": "Run a query across requested knowledge bases and inspect the returned passages.",
-      "Ask": "Ask the collection",
-      "SourcesSelected": "Sources · {0} selected",
-      "SelectedCount": "{0} knowledge bases selected",
-      "FilterSources": "Find sources",
-      "Unbound": "No embedding binding",
-      "NoScopeMatch": "No sources match this filter.",
-      "Done": "Done",
-      "QueryOverride": "Query embedding override",
-      "UseOwnModel": "Use each knowledge base’s model",
-      "UnknownDimensions": "Unknown",
-      "OverrideHint": "This choice applies to this query only; it does not change knowledge-base bindings.",
-      "CoverageHint": "Unavailable or unindexed sources may be absent from returned results. Requested scope is not a coverage report.",
-      "Loading": "Loading sources and embedding choices…",
-      "LoadFailed": "Could not load knowledge bases.",
-      "ModelsFailed": "Could not load embedding choices.",
-      "SearchFailed": "Search failed.",
-      "Retry": "Retry",
-      "NoSources": "No knowledge bases yet",
-      "NoSourcesHint": "Create a knowledge base, add source documents, and index them before exploring retrieval.",
-      "OpenSources": "Open knowledge bases",
-      "SubmittedRequest": "Submitted request",
-      "RequestedScope": "Requested {0} knowledge bases: {1}",
-      "RequestSettings": "Top K: {0} · Embedding: {1}",
-      "InputsChanged": "Inputs changed — run again to update these results.",
-      "ReturnedCount": "{0} chunks returned",
-      "NoChunks": "No chunks returned",
-      "NoChunksHint": "Check the requested scope and indexing, or try a different query. An empty result does not prove that every selected source was searched.",
-      "InitialTitle": "Explore returned evidence",
-      "InitialHint": "Choose sources, enter a query, then inspect returned passages in their source documents.",
       "Rank": "Result {0}",
       "ScoreMissing": "Not supplied",
       "ViewSource": "View {0} in document"
     },
-    "Chunking": {
-      "Title": "Chunking",
-      "Description": "Choose extension routes and test chunk boundaries before indexing.",
-      "RoutingTitle": "Extension routing",
-      "RoutingHint": "Changing a route removes affected indexed vectors across knowledge bases and marks those documents pending. It does not reindex them automatically.",
-      "Loading": "Loading chunkers and routes…",
-      "LoadFailed": "Could not load chunker configuration.",
-      "Applying": "Applying…",
-      "ApplyFailed": "Could not apply this route.",
-      "ApplyOutcome": "Route applied. {0} documents marked pending; indexing has not started.",
-      "CheckingImpact": "Checking affected indexed documents…",
-      "ImpactCount": "{0} indexed documents will be marked pending.",
-      "AffectedBases": "Affected knowledge-base IDs",
-      "ZeroImpact": "No indexed documents affected.",
-      "ImpactNotChecked": "Impact has not been checked for this target.",
-      "PreviewFailed": "Could not check the route impact.",
-      "PreviewChanged": "The preview does not match this route target. Check again.",
-      "RetryPreview": "Check impact again",
-      "NoRoutes": "No extension routes are registered.",
-      "TestHint": "Test supplied text without saving content or changing routes. Empty text may return zero chunks.",
-      "Testing": "Running test…",
-      "TestFailed": "Chunker test failed.",
-      "TestChanged": "Test inputs changed — run again. This preview still shows the submitted text and settings.",
-      "InspectBoundaries": "Inspect chunk boundaries",
-      "NoChunkers": "No chunkers are registered."
-    },
-    "FirstCollection": "Create your first knowledge base",
-    "FirstCollectionHint": "Collect source documents first. Embedding models and indexing can be configured when you need retrieval.",
-    "FirstIndexSources": "Start with source documents",
-    "FirstIndexSourcesHint": "Create a knowledge base and add source documents before configuring an embedding model or indexing.",
     "IndexNeedsBinding": "Bind an embedding model before starting indexing.",
     "IndexNoEligible": "No pending or failed documents to index.",
     "IndexNeedsSelection": "Select pending or failed documents to start a batch."

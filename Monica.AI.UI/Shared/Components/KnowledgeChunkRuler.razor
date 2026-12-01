@@ -1,0 +1,78 @@
+@using System.Globalization
+@using Microsoft.Extensions.Localization
+@using Monica.AI.RAG.Models
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+<div class="kr-ruler">
+    <header><strong>@Label</strong><code>@Result.ChunkerId</code></header>
+    <div class="kr-ruler-track" aria-hidden="true">
+        @foreach (var chunk in Result.Chunks)
+        {
+            <span class="kr-ruler-span @(FocusedIndex == chunk.Index ? "is-focused" : null) @(FocusChanged.HasDelegate ? "is-action" : null)" style="@SpanStyle(chunk.Start, chunk.End)" title="@ChunkTitle(chunk)" @onclick="@(() => FocusChanged.InvokeAsync(chunk.Index))"></span>
+        }
+        @foreach (var overlap in Overlaps)
+        {
+            <span class="kr-ruler-overlap" style="@SpanStyle(overlap.Start, overlap.End)" title="@L["KnowledgeRetrieval:sheetOverlapLegend"]"></span>
+        }
+    </div>
+    <div class="kr-ruler-axis"><span>0</span><span>@(Result.OriginalText.Length / 2)</span><span>@Result.OriginalText.Length</span></div>
+    @if (FocusChanged.HasDelegate)
+    {
+        <div class="kr-ruler-jumps">
+            @foreach (var chunk in Result.Chunks)
+            {
+                <MoFilterChip Label="@($"#{chunk.Index + 1}")" AriaLabel="@ChunkTitle(chunk)" Role="MoVisualRole.Info"
+                              Class="mo-vl-chip--instrument" Selected="@(chunk.Index == FocusedIndex)" SelectedChanged="@(() => FocusChanged.InvokeAsync(chunk.Index))" />
+            }
+        </div>
+    }
+    <dl class="kr-ruler-stats">
+        <div><dt>@L["KnowledgeRetrieval:chkMetricChunks"]</dt><dd>@Result.Chunks.Count</dd></div>
+        <div><dt>@L["KnowledgeRetrieval:chkMetricAvg"]</dt><dd>@AverageLength</dd></div>
+        <div><dt>@L["KnowledgeRetrieval:chkMetricMax"]</dt><dd>@MaximumLength</dd></div>
+        <div><dt>@L["KnowledgeRetrieval:chkMetricOverlap"]</dt><dd>@(OverlapLength == 0 ? L["KnowledgeRetrieval:chkNoOverlap"].Value : OverlapLength.ToString())</dd></div>
+        <div><dt>@L["KnowledgeRetrieval:chkMetricHeadings"]</dt><dd>@Result.Chunks.Select(c => c.Section).Where(s => !string.IsNullOrEmpty(s)).Distinct().Count()</dd></div>
+    </dl>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ChunkerTestResult Result { get; set; } = null!;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public int? FocusedIndex { get; set; }
+    [Parameter] public EventCallback<int> FocusChanged { get; set; }
+
+    private IReadOnlyList<(int Start,int End)> Overlaps { get; set; } = [];
+    private int AverageLength => Result.Chunks.Count == 0 ? 0 : (int)Math.Round(Result.Chunks.Average(chunk => chunk.End - chunk.Start));
+    private int MaximumLength => Result.Chunks.Count == 0 ? 0 : Result.Chunks.Max(chunk => chunk.End - chunk.Start);
+    private int OverlapLength => Overlaps.Sum(overlap => overlap.End - overlap.Start);
+
+    protected override void OnParametersSet()
+    {
+        var end = 0;
+        var intervals = new List<(int Start, int End)>();
+        foreach (var chunk in Result.Chunks.OrderBy(c => c.Start))
+        {
+            if (chunk.Start < end)
+            {
+                var overlapEnd = Math.Min(chunk.End, end);
+                if (intervals.Count > 0 && intervals[^1].End >= chunk.Start)
+                {
+                    var last = intervals[^1];
+                    intervals[^1] = (last.Start, Math.Max(last.End, overlapEnd));
+                }
+                else intervals.Add((chunk.Start, overlapEnd));
+            }
+            end = Math.Max(end, chunk.End);
+        }
+        Overlaps = intervals;
+    }
+
+    private string SpanStyle(int start, int end) =>
+        $"left:{Percent(start)};width:{Percent(end - start)}";
+    private string Percent(int size) =>
+        (100d * size / Math.Max(1, Result.OriginalText.Length)).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+    private string ChunkTitle(ChunkHighlight chunk) =>
+        L["KnowledgeRetrieval:sheetChunkMeta", chunk.Index + 1, chunk.End - chunk.Start, chunk.Start, chunk.End, chunk.Section ?? "—"];
+}

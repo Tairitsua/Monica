@@ -159,8 +159,6 @@
     "Delete": "删除",
     "Confirm": "确认",
     "Close": "关闭",
-    "Yes": "是",
-    "No": "否",
     "Validation": {
       "Required": "此字段为必填项"
     },
@@ -184,8 +182,7 @@
       "Warning": {
         "Title": "嵌入模型不匹配",
         "CurrentModel": "当前模型：{0}",
-        "KBModel": "知识库模型：{0}",
-        "SearchMismatch": "以下知识库使用不同的嵌入模型：{0}。搜索结果可能不准确。"
+        "KBModel": "知识库模型：{0}"
       },
       "NotConfigured": "当前AI提供商未配置嵌入模型。",
       "ReindexRequired": "嵌入模型已切换且当前索引已清除。请重新索引此知识库中的所有文档。",
@@ -196,11 +193,6 @@
       }
     },
     "RagSupport": {
-      "DisabledStatus": "当前知识库未启用 RAG 索引。",
-      "Enable": "启用 RAG",
-      "Remove": "移除 RAG",
-      "Enabling": "启用中...",
-      "Removing": "移除中...",
       "Enabled": "已启用 RAG 支持。",
       "Removed": "已移除 RAG 支持。已重置 {0} 个文档并清除 {1} 个已索引分块。",
       "ForceRemoved": "已强制移除 RAG 支持。已重置 {0} 个文档。向量库中可能仍存在过期向量数据。",
@@ -225,51 +217,10 @@
       }
     },
     "EmbeddingDiagnostics": {
-      "Open": "嵌入信息",
-      "Title": "嵌入诊断",
-      "Subtitle": "查看当前已配置的嵌入模型、Provider 状态、维度以及实时连接结果。",
-      "Loading": "正在加载嵌入模型...",
-      "Test": "测试",
-      "Testing": "测试中...",
-      "Column": {
-        "Model": "模型",
-        "Provider": "Provider",
-        "Dimensions": "维度",
-        "Status": "状态",
-        "Connection": "连接",
-        "Actions": "操作"
-      },
-      "Status": {
-        "Available": "可用",
-        "Invalid": "无效"
-      },
-      "Connection": {
-        "NotTested": "未测试",
-        "Success": "已连接 · {0}维"
-      }
+      "Title": "嵌入诊断"
     },
     "VectorDiagnostics": {
-      "Open": "向量库",
-      "Title": "向量库诊断",
-      "Subtitle": "查看当前配置的向量库、连接信息、元数据以及实时连接状态。",
-      "Loading": "正在加载向量库诊断...",
-      "Configuration": "配置",
-      "NoConfiguration": "当前向量库没有可展示的 Provider 专属配置。",
-      "Sensitive": "敏感",
-      "Test": "测试连接",
-      "Testing": "测试中...",
-      "Field": {
-        "Provider": "Provider",
-        "RuntimeType": "运行时类型",
-        "SystemName": "系统名称",
-        "StoreName": "存储名称",
-        "CollectionPrefix": "集合前缀"
-      },
-      "Connection": {
-        "Title": "连接测试",
-        "NotTested": "尚未测试连接。",
-        "Success": "已连接，耗时 {0:N0} ms。探测集合是否存在：{1}。"
-      }
+      "Title": "向量库诊断"
     },
     "KnowledgeBase": {
       "Title": "知识库",
@@ -347,7 +298,6 @@
     "ChunkViewer": {
       "Title": "文档分块",
       "Indexed": "已索引于 {0}",
-      "SourceKnowledgeBase": "来自知识库 {0}",
       "PendingIndexing": "待索引",
       "NoContent": "无原始文本或分块",
       "ChunkNumber": "分块 #{0}",
@@ -357,9 +307,6 @@
     },
     "Debug": {
       "KBSidebar": {
-        "Title": "知识库",
-        "SelectAll": "全选",
-        "DeselectAll": "取消全选",
         "Stats": "{0} 个文档 · {1} 个分块"
       }
     },
@@ -369,11 +316,6 @@
       "FileTooLarge": "文件过大（最大 10MB）"
     },
     "Search": {
-      "Placeholder": "输入搜索查询...",
-      "QueryLabel": "搜索查询",
-      "TopK": "Top-K",
-      "Go": "搜索",
-      "Searching": "搜索中...",
       "Score": {
         "SimilarityLabel": "相似度",
         "HybridRankLabel": "混合排序"
@@ -381,28 +323,8 @@
       "Result": {
         "UnknownSource": "未知来源",
         "ViewInDocument": "在文档中查看",
-        "MissingDocumentId": "所选结果不包含文档标识。",
         "MissingKnowledgeBase": "所选结果不包含来源知识库。"
       }
-    },
-    "Chunker": {
-      "Registered": "已注册分块器",
-      "Name": "名称",
-      "Extensions": "扩展名",
-      "Description": "描述",
-      "Current": "当前",
-      "Target": "目标",
-      "Apply": "应用",
-      "ConfirmTitle": "应用路由变更",
-      "ConfirmMessage": "此变更会将 {0} 个已索引文档标记为待重建索引，是否继续？",
-      "TestTitle": "分块器测试",
-      "TestChunker": "分块器",
-      "TestDocument": "文档名",
-      "TestContent": "测试内容",
-      "RunTest": "执行测试",
-      "TestChunkCount": "{0} 个分块",
-      "PreviewTitle": "分块预览",
-      "PreviewStatus": "由 {0} 预览"
     }
   },
   "KnowledgeBase": {
@@ -441,9 +363,6 @@
     "Manage": {
       "DeleteConfirm": "确定删除知识库 '{0}' 及其全部文档吗？"
     }
-  },
-  "ProviderManage": {
-    "Refresh": "刷新"
   },
   "Capabilities": {
     "Refresh": "刷新",
@@ -927,24 +846,11 @@
     "ChangeProvider": "选择提供者"
   },
   "KnowledgeWorkbench": {
-    "Title": "知识与检索",
-    "Navigation": "知识工作区",
-    "Knowledge": "知识库",
-    "Indexing": "索引",
-    "KnowledgeDescription": "管理来源文档，并查看其已记录的索引状态。",
-    "IndexingDescription": "绑定嵌入模型、为来源文档建立索引，并检查向量证据。",
     "Collections": "知识库",
     "SearchCollections": "查找知识库",
-    "Collection": "知识库",
-    "CollectionActions": "知识库操作",
     "DocumentCount": "{0} 个来源文档",
-    "RecordedChunks": "{0} 个已记录文本块",
     "ModelBound": "已绑定嵌入模型",
     "NoCollectionsMatch": "没有符合筛选条件的知识库。",
-    "ChooseCollection": "来源文档库",
-    "ChooseCollectionHint": "选择知识库以管理其来源文档。",
-    "ChooseIndexCollection": "选择索引来源",
-    "ChooseIndexCollectionHint": "选择知识库以检查其嵌入模型绑定和文档队列。",
     "DocumentActions": "文档操作",
     "SearchDocuments": "查找来源文档",
     "AllDocuments": "全部文档",
@@ -956,21 +862,6 @@
     "AddSources": "添加来源文档",
     "ImportHint": "新文档会进入待处理目录，请在索引工作区开始索引。",
     "UploadHint": "每次一个文档 · 最大 10 MiB · 内容按文本读取",
-    "ManageSources": "管理来源",
-    "EmbeddingBinding": "嵌入模型绑定",
-    "ChangingModelHint": "更改绑定会移除现有索引，并将文档标记为待处理，需要重新开始索引。",
-    "BindingActions": "绑定操作",
-    "VectorEvidence": "向量证据",
-    "Vectors": {
-      "Checking": "正在检查代表性存储向量…",
-      "NoIndex": "暂无持久化索引元数据",
-      "Unavailable": "向量校验不可用",
-      "Present": "代表性向量已存在",
-      "Missing": "代表性向量缺失",
-      "Scope": "{0} 个已索引文档 · {1} 个已记录文本块",
-      "SampleNote": "校验会检查每个已索引文档的首个和末个已记录文本块，不代表所有向量的完整检查。"
-    },
-    "QueueAllReindex": "将全部文档标记为待处理",
     "RemovePendingSources": "移除未完成的来源文档",
     "SelectedDocuments": "已选 {0} 个",
     "SelectEligible": "选择全部待处理和失败文档",
@@ -980,71 +871,10 @@
     "SelectDocument": "选择 {0}",
     "NoQueueDocuments": "此知识库暂无来源文档，请从知识库工作区添加来源。",
     "Retrieval": {
-      "Title": "检索实验室",
-      "Description": "在所选知识库中运行查询，并检查返回的文本片段。",
-      "Ask": "查询知识库",
-      "SourcesSelected": "来源 · 已选 {0} 个",
-      "SelectedCount": "已选择 {0} 个知识库",
-      "FilterSources": "查找来源",
-      "Unbound": "未绑定嵌入模型",
-      "NoScopeMatch": "没有符合筛选条件的来源。",
-      "Done": "完成",
-      "QueryOverride": "查询嵌入模型覆盖",
-      "UseOwnModel": "使用各知识库自己的模型",
-      "UnknownDimensions": "未知",
-      "OverrideHint": "此选择仅用于当前查询，不会更改知识库的模型绑定。",
-      "CoverageHint": "返回结果可能不包含不可用或尚未索引的来源。请求范围不代表实际检索覆盖情况。",
-      "Loading": "正在加载来源和嵌入模型选项…",
-      "LoadFailed": "无法加载知识库。",
-      "ModelsFailed": "无法加载嵌入模型选项。",
-      "SearchFailed": "检索失败。",
-      "Retry": "重试",
-      "NoSources": "尚无知识库",
-      "NoSourcesHint": "创建知识库、添加来源文档并建立索引后，即可探索检索结果。",
-      "OpenSources": "打开知识库",
-      "SubmittedRequest": "已提交的请求",
-      "RequestedScope": "请求范围为 {0} 个知识库：{1}",
-      "RequestSettings": "Top K：{0} · 嵌入模型：{1}",
-      "InputsChanged": "输入已更改，请重新运行以更新这些结果。",
-      "ReturnedCount": "返回了 {0} 个文本块",
-      "NoChunks": "未返回文本块",
-      "NoChunksHint": "请检查请求范围和索引状态，或尝试其他查询。结果为空并不代表所有所选来源都已完成检索。",
-      "InitialTitle": "探索检索证据",
-      "InitialHint": "选择来源、输入查询，再从来源文档中检查返回的文本片段。",
       "Rank": "结果 {0}",
       "ScoreMissing": "未提供",
       "ViewSource": "在文档中查看 {0}"
     },
-    "Chunking": {
-      "Title": "分块",
-      "Description": "选择扩展名路由，并在建立索引前测试分块边界。",
-      "RoutingTitle": "扩展名路由",
-      "RoutingHint": "更改路由会移除各知识库中受影响的已索引向量，并将这些文档标记为待处理，不会自动重新建立索引。",
-      "Loading": "正在加载分块器和路由…",
-      "LoadFailed": "无法加载分块器配置。",
-      "Applying": "正在应用…",
-      "ApplyFailed": "无法应用此路由。",
-      "ApplyOutcome": "路由已应用，{0} 个文档已标记为待处理，索引尚未开始。",
-      "CheckingImpact": "正在检查受影响的已索引文档…",
-      "ImpactCount": "将有 {0} 个已索引文档被标记为待处理。",
-      "AffectedBases": "受影响的知识库 ID",
-      "ZeroImpact": "没有受影响的已索引文档。",
-      "ImpactNotChecked": "尚未检查此目标的影响范围。",
-      "PreviewFailed": "无法检查路由影响范围。",
-      "PreviewChanged": "预览与此路由目标不匹配，请重新检查。",
-      "RetryPreview": "重新检查影响范围",
-      "NoRoutes": "尚未注册扩展名路由。",
-      "TestHint": "使用输入文本进行测试，不会保存内容或更改路由。空文本可能返回零个文本块。",
-      "Testing": "正在运行测试…",
-      "TestFailed": "分块器测试失败。",
-      "TestChanged": "测试输入已更改，请重新运行。此预览仍显示已提交的文本和设置。",
-      "InspectBoundaries": "检查分块边界",
-      "NoChunkers": "尚未注册分块器。"
-    },
-    "FirstCollection": "创建第一个知识库",
-    "FirstCollectionHint": "先收集来源文档，需要检索时再配置嵌入模型并建立索引。",
-    "FirstIndexSources": "从来源文档开始",
-    "FirstIndexSourcesHint": "先创建知识库并添加来源文档，再配置嵌入模型和索引。",
     "IndexNeedsBinding": "开始索引前请先绑定嵌入模型。",
     "IndexNoEligible": "没有可索引的待处理或失败文档。",
     "IndexNeedsSelection": "选择待处理或失败文档以开始批量索引。"
