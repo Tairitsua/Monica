@@ -31,7 +31,8 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
 
     public ConfigurationVersionsPageState(ConfigurationFacade facade, ISnackbar snackbar,
         IStringLocalizer<ConfigurationUIResource> localizer)
-        : this(() => facade.GetUnifiedVersionsAsync(limit: 200), facade.CompareUnifiedVersionsAsync,
+        : this(() => facade.HasManagedStore ? facade.GetUnifiedVersionsAsync(limit: 200)
+            : Task.FromResult(Result.Success<IReadOnlyList<ConfigurationUnifiedVersionSummary>>([])), facade.CompareUnifiedVersionsAsync,
             message => snackbar.Add(message, Severity.Error), localizer) { }
 
     internal ConfigurationVersionsPageState(

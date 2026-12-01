@@ -1,4 +1,6 @@
 @using Monica.UI.Shared.Components.Navigation
+@implements IAsyncDisposable
+@inject ConfigurationFacade Facade
 @inject ConfigurationStateStore Drafts
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -10,6 +12,12 @@
     <a href="@ConfigurationUiRoutes.STORAGE_ROUTE" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STORAGE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
     <a href="@ConfigurationUiRoutes.DEBUG_ROUTE" aria-current="@(ActiveRoute == ConfigurationUiRoutes.DEBUG_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
 </MoWorkbenchNavigation>
+@if (Facade.MaintenanceReadOnlyReason is not null)
+{
+    <div role="status" class="cfg-mode-note mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Lock" Size="18px" />
+        <div><strong>@L["Console:Manual"]</strong><p>@L["Console:ManualNote"]</p></div></div>
+}
+@if (_metadata is not null) { <ConfigurationMetadataStoreDiagnosticAlert Diagnostic="@_metadata" /> }
 
 @if (!string.IsNullOrWhiteSpace(InspectDefinition))
 {
@@ -17,6 +25,30 @@
 }
 
 @code {
+    /// <summary>The accepted observation that triggers a new metadata availability check on diagnostic routes.</summary>
+    [Parameter] public DateTimeOffset? ObservedAt { get; set; }
+    private readonly ConfigurationOperationLifetime _lifetime = new();
+    private ConfigurationMetadataStoreDiagnostic? _metadata;
+    private DateTimeOffset? _checkedAt;
+    private bool _started;
+    private long _generation;
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (!Facade.HasManagedStore || ActiveRoute is ConfigurationUiRoutes.STATE_ROUTE or ConfigurationUiRoutes.HISTORY_ROUTE ||
+            (_started && ObservedAt == _checkedAt)) return Task.CompletedTask;
+        _checkedAt = ObservedAt;
+        _started = true;
+        var generation = ++_generation;
+        return _lifetime.RunAsync(async token =>
+        {
+            var result = await Facade.GetDefinitionCatalogAsync();
+            if (!token.IsCancellationRequested && generation == _generation) _metadata = result.Data?.StoreDiagnostic;
+        });
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+
     [SupplyParameterFromQuery(Name = "inspectDef")] private string? InspectDefinition { get; set; }
     [SupplyParameterFromQuery(Name = "inspectPath")] private string? InspectPath { get; set; }
     /// <summary>Gets or sets the selected Configuration workspace route.</summary>

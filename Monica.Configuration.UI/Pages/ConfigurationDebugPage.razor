@@ -11,7 +11,7 @@
     <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]">
         <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_debugObservedAtUtc" />
     @if ((_state?.Read.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
         <Finding>@if (_hasLoadedDebugView) {

@@ -275,6 +275,16 @@ public partial class ConfigurationHistoryPage
     {
         try
         {
+            if (!Facade.HasManagedStore)
+            {
+                _queries.TryApply(query, () =>
+                {
+                    _hasLoadedHistory = _hasLoadedGroups = true;
+                    _loadedHistoryRequest = query.History;
+                    _loadedGroupRequest = query.Groups;
+                });
+                return;
+            }
             await LoadHistoryPageCoreAsync(query.History, append: false, owner, query);
             if (CanAdopt(owner, query)) await LoadGroupPageCoreAsync(query.Groups, append: false, owner, query);
         }

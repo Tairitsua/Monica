@@ -11,7 +11,7 @@
     <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]">
         <Actions><MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
     </ConfigurationPageHeader>
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_sourceInventoriesObservedAtUtc" />
     @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
     <section class="configuration-source-workspace">

@@ -755,7 +755,7 @@
     "Unmanaged": "Unmanaged",
     "Effective": "Effective",
     "Runtime": {
-      "Title": "Runtime configuration sources",
+      "Title": "Runtime Configuration Sources",
       "Subtitle": "Providers are ordered by priority. Supplied values remain inspectable even when a higher source or container barrier prevents them from being effective."
     },
     "Inventory": {
@@ -1281,6 +1281,7 @@
       "Prior": "Vs prior revision",
       "Live": "Vs current effective"
     },
-    "Stale": "Refresh failed. Showing the last accepted evidence from {0}."
+    "Stale": "Refresh failed. Showing the last accepted evidence from {0}.",
+    "ManualNote": "Inspection is available. The host restricts configuration maintenance and snapshot deletion in manual mode."
   }
 }

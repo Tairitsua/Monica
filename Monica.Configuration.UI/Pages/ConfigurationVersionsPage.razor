@@ -14,7 +14,9 @@
             <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@State.Loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
         </Actions>
     </ConfigurationPageHeader>
-    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@State.ObservedAt" />
+    @if (!State.HasLoadedVersions || State.HasVersions)
+    {
     <ConfigurationSignature Label="@L["Console:Versions:ScopeLabel"]" Value="@(State.HasLoadedVersions ? State.Versions.Count.ToString() : State.StaleVersions.Count > 0 ? State.StaleVersions.Count.ToString() : "—")" Unit="@L["Console:Versions:PostureUnit"]">
         <Finding>@if (State.CurrentVersion is { } current)
         {
@@ -43,6 +45,7 @@
             </div>
         </ChildContent>
     </ConfigurationSignature>
+    }
     @if (State.Loading && !State.HasLoadedVersions)
     {
         <section class="configuration-versions-empty" aria-busy="true"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /><p>@L["Common:States:Loading"]</p></section>
