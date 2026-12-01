@@ -1,4 +1,5 @@
 using Monica.Configuration.Models;
+using Monica.Configuration.UI.Support;
 
 namespace Monica.Configuration.UI.Pages;
 
@@ -17,8 +18,32 @@ public partial class ConfigurationHistoryPage
     private string TargetButtonClass(string target) =>
         $"configuration-history-target configuration-history-target--{target}{(_targetFilter == target ? " is-selected" : string.Empty)}";
 
-    private static string MutationClass(ConfigurationMutationKind kind) =>
-        kind == ConfigurationMutationKind.Remove ? "configuration-history-kind--remove" : "configuration-history-kind--set";
+    private readonly HashSet<string> ExpandedHistory = new(StringComparer.Ordinal);
+    private IEnumerable<ConfigurationHistoryDisplayRow> VisibleHistory
+    {
+        get
+        {
+            foreach (var row in _displayHistory)
+            {
+                yield return row;
+                if (!row.IsCollapsed || !ExpandedHistory.Contains(row.Id)) continue;
+                foreach (var detail in row.Rows.Skip(1))
+                    yield return new(detail.HistoryId, detail.LogicalPath, [detail], false);
+            }
+        }
+    }
+
+    private void ToggleExpanded(string id)
+    {
+        if (!ExpandedHistory.Add(id)) ExpandedHistory.Remove(id);
+    }
+
+    private string AuditValue(ConfigurationValueHistory row, ConfigurationStoredValue? value)
+    {
+        if (value is null) return "—";
+        return ConfigurationHistoryValuePrivacy.IsSensitive(row, _definitionDetails, Visibility.ShowSensitiveValues)
+            ? L["State:Value:Sensitive"].Value : value.Json;
+    }
 
     private static string HistoryTargetClass(IReadOnlyList<ConfigurationValueHistory> rows) =>
         rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)

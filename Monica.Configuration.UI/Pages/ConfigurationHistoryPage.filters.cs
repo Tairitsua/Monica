@@ -10,7 +10,9 @@ public partial class ConfigurationHistoryPage
     [SupplyParameterFromQuery(Name = "target")] private string? Target { get; set; }
     [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
     [SupplyParameterFromQuery(Name = "to")] private string? To { get; set; }
-    [SupplyParameterFromQuery(Name = "tab")] private string? Ledger { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] private string? PreviousLedger { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] private string? View { get; set; }
+    private string? Ledger => View ?? PreviousLedger;
     [SupplyParameterFromQuery(Name = "selected")] private string[]? SelectedIds { get; set; }
     private HashSet<string> Selection => new(SelectedIds ?? [], StringComparer.OrdinalIgnoreCase);
     private ConfigurationValueHistory[] SelectedRecords => _history.Where(r => Selection.Contains(r.HistoryId)).ToArray();
@@ -43,7 +45,7 @@ public partial class ConfigurationHistoryPage
         return Task.CompletedTask;
     }
 
-    private void SelectLedger(int tab) => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("tab", tab == 1 ? "groups" : null), replace: true);
+    private void SelectLedger(int tab) => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?> { ["view"] = tab == 1 ? "groups" : null, ["tab"] = null }), replace: true);
 
     private void ToggleRow(ConfigurationHistoryDisplayRow row)
     {

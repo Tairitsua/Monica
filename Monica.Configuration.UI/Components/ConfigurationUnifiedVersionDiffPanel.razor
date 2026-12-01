@@ -37,11 +37,11 @@
             }
 
             <div class="cfg-diff-filters">
-                <button type="button" aria-pressed="@(ChangeFilter is null)" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
+                <button type="button" aria-pressed="@(ActiveFilter is null)" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
                 @foreach (var kind in prepared.Rows.Select(r => r.ChangeKind).Distinct())
-                { <button type="button" aria-pressed="@(ChangeFilter == kind.ToString())" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
+                { <button type="button" aria-pressed="@(ActiveFilter == kind.ToString())" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
             </div>
-            @foreach (var row in prepared.Rows.Where(r => ChangeFilter is null || r.ChangeKind.ToString() == ChangeFilter))
+            @foreach (var row in prepared.Rows.Where(r => ActiveFilter is null || r.ChangeKind.ToString() == ActiveFilter))
             {
                 <section class="configuration-unified-version-diff-definition" @key="row.DefinitionKey">
                     <MudStack Spacing="2">
@@ -89,8 +89,15 @@
         ContextLines = 4,
         MaxCharacterDiffLength = 20000
     };
-    [SupplyParameterFromQuery(Name = "changes")] private string? ChangeFilter { get; set; }
-    private void SetFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("changes", filter), replace: true);
+    [Parameter] public string? ChangeFilter { get; set; }
+    [Parameter] public EventCallback<string?> ChangeFilterChanged { get; set; }
+    private string? _localFilter;
+    private string? ActiveFilter => ChangeFilterChanged.HasDelegate ? ChangeFilter : _localFilter;
+    private Task SetFilter(string? filter)
+    {
+        _localFilter = filter;
+        return ChangeFilterChanged.InvokeAsync(filter);
+    }
     private PreparationSession? _session;
     private ConfigurationUnifiedVersionComparison? _lastComparison;
     private DisplayLabels? _lastLabels;

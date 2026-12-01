@@ -19,6 +19,8 @@ public partial class ConfigurationVersionsPage
     private ConfigurationVersionsPageState State = default!;
     private long? _originVersion;
     private long? _targetVersion;
+    [SupplyParameterFromQuery(Name = "q")] private string? CatalogSearch { get; set; }
+    [SupplyParameterFromQuery(Name = "changes")] private string? ChangeFilter { get; set; }
     [SupplyParameterFromQuery(Name = "origin")] private long? RouteOrigin { get; set; }
     [SupplyParameterFromQuery(Name = "target")] private long? RouteTarget { get; set; }
     private readonly Dictionary<long, ElementReference> _ticks = [];

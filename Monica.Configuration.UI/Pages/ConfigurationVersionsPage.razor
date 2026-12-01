@@ -17,9 +17,9 @@
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
     <ConfigurationSignature Label="@L["Console:Versions:ScopeLabel"]" Value="@(State.HasLoadedVersions ? State.Versions.Count.ToString() : State.StaleVersions.Count > 0 ? State.StaleVersions.Count.ToString() : "—")" Unit="@L["Console:Versions:PostureUnit"]">
         <Finding>@if (State.CurrentVersion is { } current)
-        { <MoValueMark Role="MoVisualRole.Primary">@L["Console:Versions:LatestBadge"] v@(current.Version)</MoValueMark>
-            <span> · </span><MoValueMark Role="@(Gaps > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral)">@L["Console:Versions:Gaps", Gaps]</MoValueMark>
-            <span> · @L["Versions:Workbench:LatestHelp"]</span>
+        {
+            @MoRichFinding.Compose(L["Console:Versions:Finding"], ConfigurationSignature.Mark(State.Versions.Count, MoVisualRole.Neutral),
+                ConfigurationSignature.Mark($"v{current.Version}", MoVisualRole.Success), ConfigurationSignature.Mark(Gaps, Gaps > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral))
         }</Finding>
         <ChildContent>
             <div class="cfg-ruler-wrap"><div class="cfg-ruler-head"><strong class="cfg-ruler-title">@L["Console:Versions:TimelineTitle"]</strong></div>
@@ -65,7 +65,7 @@
     {
         @if (State.Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
         <ConfigurationUnifiedVersionCurrentPanel Version="latest" />
-                            <ConfigurationUnifiedVersionHistoryPanel Versions="State.Versions" Loading="State.Loading" CurrentVersionLabel="@State.CurrentVersionLabel" LatestVersion="@latest.Version" SelectedVersion="@State.SelectedHistoryVersion" PreviousComparisonVersion="@State.PreviousComparisonVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
+                            <ConfigurationUnifiedVersionHistoryPanel Search="@CatalogSearch" Versions="State.Versions" Loading="State.Loading" CurrentVersionLabel="@State.CurrentVersionLabel" LatestVersion="@latest.Version" SelectedVersion="@State.SelectedHistoryVersion" PreviousComparisonVersion="@State.PreviousComparisonVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
 
                     <section class="configuration-versions-comparison" aria-label="@L["Versions:Workbench:Comparison"]">
                         <header><span class="configuration-versions-eyebrow">@L["Versions:Workbench:SavedEvidence"]</span><h2>@L["Versions:Workbench:Comparison"]</h2><p>@L["Versions:Workbench:ComparisonHelp"]</p></header>
@@ -78,7 +78,7 @@
                             </MudSelect></div>
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.ArrowLeftRight" Disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" OnClick="SwapAsync">@L["Console:Versions:SwapPair"]</MudButton>
                         </div>
-                        <ConfigurationUnifiedVersionComparisonPanel Title="@State.ComparisonTitle" Subtitle="@L["Versions:Workbench:PairHelp"]" HasSelection="@(State.OriginVersion is not null && State.TargetVersion is not null)" Loading="@State.ComparisonLoading" ErrorText="@State.ComparisonError" Comparison="@State.SelectedComparison" />
+                        <ConfigurationUnifiedVersionComparisonPanel ChangeFilter="@ChangeFilter" Title="@State.ComparisonTitle" Subtitle="@L["Versions:Workbench:PairHelp"]" HasSelection="@(State.OriginVersion is not null && State.TargetVersion is not null)" Loading="@State.ComparisonLoading" ErrorText="@State.ComparisonError" Comparison="@State.SelectedComparison" />
                     </section>
 
     }

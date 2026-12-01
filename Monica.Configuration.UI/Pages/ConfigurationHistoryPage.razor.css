@@ -34,11 +34,7 @@
 .configuration-history-table { min-width: 0; }
 .configuration-history-table ::deep .mud-table, .configuration-history-table ::deep .mud-table-container { width: 100%; min-width: 0; border-radius: 0; }
 .configuration-history-table ::deep .mud-table-root { table-layout: fixed; }
-.configuration-history-column-identity { width: 34%; }
-.configuration-history-column-source { width: 22%; }
-.configuration-history-column-audit { width: 34%; }
-.configuration-history-column-actions { width: 10%; }
-.configuration-history-table ::deep .mud-table-cell { padding: 20px 24px; vertical-align: top; overflow-wrap: anywhere; }
+.configuration-history-table ::deep .mud-table-cell { padding: 12px 10px; vertical-align: top; overflow-wrap: anywhere; }
 .configuration-history-table ::deep .mud-table-head .mud-table-cell { padding-block: 12px; background: color-mix(in srgb, var(--mud-palette-text-primary) 3%, var(--mud-palette-surface)); color: var(--configuration-history-muted); font-size: 11px; font-weight: 500; }
 .configuration-history-table ::deep .mud-tooltip-root { max-width: 100%; min-width: 0; }
 .configuration-history-identity, .configuration-history-source, .configuration-history-audit, .configuration-history-group-definitions { display: grid; align-content: start; justify-items: start; gap: 7px; min-width: 0; max-width: 100%; }
@@ -64,8 +60,6 @@
 .configuration-history-source .configuration-history-badge--partial { color: color-mix(in srgb, var(--mud-palette-warning) 45%, var(--mud-palette-text-primary)); background: color-mix(in srgb, var(--mud-palette-warning) 9%, var(--mud-palette-surface)); }
 .configuration-history-source .configuration-history-badge--rollback { color: color-mix(in srgb, var(--mud-palette-info) 45%, var(--mud-palette-text-primary)); background: color-mix(in srgb, var(--mud-palette-info) 8%, var(--mud-palette-surface)); }
 .configuration-history-status-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
-.configuration-history-kind--set { color: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary)); }
-.configuration-history-kind--remove { color: color-mix(in srgb, var(--mud-palette-warning) 45%, var(--mud-palette-text-primary)); }
 .configuration-history-row-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .configuration-history-results-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 18px 28px; border-top: 1px solid var(--mud-palette-lines-default); background: var(--mud-palette-surface); }
 
@@ -83,3 +77,11 @@
 .cfg-history-presets button[aria-pressed=true] { border-color:var(--mud-palette-primary); color:var(--mud-palette-primary); }
 .cfg-batch { padding:8px 18px; background:var(--mud-palette-warning-hover); }
 .cfg-history-check { display:inline-flex; accent-color:var(--mud-palette-primary); } .cfg-history-check input { width:16px;height:16px; }
+
+.cfg-audit-time, .cfg-audit-path, .cfg-value-preview { font: 12px/1.5 var(--mo-font-family-mono,monospace); overflow-wrap:anywhere; }
+.cfg-audit-path, .cfg-collapse-chip { cursor:pointer; text-align:start; color:var(--mud-palette-text-primary); }
+.cfg-audit-path:hover { text-decoration:underline; }
+.cfg-collapse-chip { background:color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface)); border-radius:var(--mo-card-border-radius,12px); padding:2px 6px; font-size:11px; }
+.cfg-value-preview { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.cfg-value-preview del { color:var(--mo-color-state-error-soft-text); }
+.cfg-value-preview ins { color:var(--mo-color-state-success-soft-text); text-decoration:none; }

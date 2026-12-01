@@ -17,7 +17,7 @@
         <span>@L["Versions:Workbench:Loaded", Versions.Count]</span>
     </div>
     <div class="configuration-version-ledger-filter">
-        <MudTextField ClearIcon="@MoIcons.Close" T="string" @ref="_filterField" Value="@_search" ValueChanged="SetSearch" Label="@L["Versions:Workbench:Filter"]" aria-label="@L["Versions:Workbench:Filter"]" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
+        <MudTextField ClearIcon="@MoIcons.Close" T="string" @ref="_filterField" Value="@Search" ValueChanged="SetSearch" Label="@L["Versions:Workbench:Filter"]" aria-label="@L["Versions:Workbench:Filter"]" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
         <span>@L["Versions:Workbench:Matched", VisibleVersions.Count, Versions.Count]</span>
     </div>
     <div class="configuration-version-table">
@@ -84,14 +84,14 @@
 
     private static readonly int[] PageSizes = [10, 20, 50];
     private readonly ConfigurationOperationLifetime _lifetime = new();
-    [SupplyParameterFromQuery(Name = "q")] private string? _search { get; set; }
+    [Parameter] public string? Search { get; set; }
     private void SetSearch(string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
     private MudTextField<string>? _filterField;
     private long? _deletingVersion;
     private bool DeleteBusy => _deletingVersion is not null;
-    private IReadOnlyList<ConfigurationUnifiedVersionSummary> VisibleVersions => string.IsNullOrWhiteSpace(_search)
+    private IReadOnlyList<ConfigurationUnifiedVersionSummary> VisibleVersions => string.IsNullOrWhiteSpace(Search)
         ? Versions
-        : Versions.Where(version => Matches(version, _search.Trim())).ToArray();
+        : Versions.Where(version => Matches(version, Search.Trim())).ToArray();
 
     private static bool Matches(ConfigurationUnifiedVersionSummary version, string query) =>
         ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version).Contains(query, StringComparison.OrdinalIgnoreCase)
