@@ -115,7 +115,9 @@
                                     </section>
                                 }
                             </div>
-                            <ConfigurationHistoryDiffPreview Rows="@selected.Rows" ViewMode="EDiffViewMode.Unified" />
+                            <div class="cfg-baseline"><button type="button" aria-pressed="@(!_live)" @onclick="() => _live = false">@L["Console:Diff:Prior"]</button>
+                                <button type="button" aria-pressed="@_live" @onclick="() => _live = true">@L["Console:Diff:Live"]</button></div>
+                            <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" ViewMode="EDiffViewMode.Unified" />
                         </section>
                     }
                 </div>
@@ -168,6 +170,7 @@
     private string? _title;
     private bool _allowRollback;
     private bool _rollbackOpening;
+    private bool _live;
     private string? _loadError;
     private readonly List<ConfigurationValueHistory> _loadedRows = [];
     private readonly List<HistoryTimelineEntry> _entries = [];
@@ -236,6 +239,17 @@
                 orderedRows.Max(row => row.Version),
                 Color.Primary,
                 MoIcons.Folder));
+        }
+
+        if (_group is null && _focusPath is null && _pagingRequest?.DefinitionKey is not null)
+        {
+            foreach (var group in orderedRows.Where(r => !string.IsNullOrWhiteSpace(r.MutationGroupId)).GroupBy(r => r.MutationGroupId!))
+            {
+                var first = group.First();
+                _entries.Add(new HistoryTimelineEntry("group/" + group.Key, first.Reason ?? group.Key, group.Key, first.ModifiedTime,
+                    group.ToArray(), first.MutationKind, first.Version, Color.Primary, MoIcons.Folder));
+            }
+            orderedRows = orderedRows.Where(r => string.IsNullOrWhiteSpace(r.MutationGroupId)).ToArray();
         }
 
         foreach (var displayRow in ConfigurationHistoryDisplayGrouper.Collapse(orderedRows))
@@ -480,6 +494,23 @@
             {
                 try
                 {
+                    if (selected.Id.StartsWith("group/", StringComparison.Ordinal))
+                    {
+                        var key = selected.Id["group/".Length..];
+                        var metadata = await Facade.GetMutationGroupAsync(key);
+                        var history = await Facade.GetGroupHistoryAsync(key);
+                        if (_operations.IsRetired) return;
+                        if (metadata.IsFailure() || metadata.Data is null || history.IsFailure() || history.Data is not { Count: > 0 } all)
+                        {
+                            Snackbar.Add(L["Common:Errors:LoadFailed"], Severity.Error);
+                            return;
+                        }
+                        if (!all.All(CanRollbackRow)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
+                        parameters = new DialogParameters<RollbackConfirmationDialog>();
+                        parameters.Add(dialog => dialog.Group, metadata.Data);
+                        parameters.Add(dialog => dialog.GroupRows, all);
+                        title = L["Rollback:GroupTitle"];
+                    }
                     var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<RollbackConfirmationDialog>(title, parameters,
                         new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true, CloseButton = true }));
                     if (!_operations.IsRetired && result is { Canceled: false, Data: ConfigurationHistoryRollbackDialogResult rollback })

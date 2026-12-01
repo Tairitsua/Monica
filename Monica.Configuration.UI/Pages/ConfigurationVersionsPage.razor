@@ -1,55 +1,85 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
+@inject NavigationManager Navigation
+@inject Microsoft.Extensions.Options.IOptions<Monica.Modules.ModuleConfigurationOption> ModuleOptions
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <PageTitle>@L["Pages:ConfigurationVersions:Title"]</PageTitle>
 <div class="configuration-versions-page" aria-busy="@(State.Loading ? "true" : "false")">
-    <ConfigurationPageHeader Title="@L["Pages:ConfigurationVersions:Title"]" Subtitle="@L["Versions:Subtitle"]">
+    <ConfigurationPageHeader Icon="@MoIcons.Restore" ObservedAt="@State.ObservedAt" Title="@L["Pages:ConfigurationVersions:Title"]" Subtitle="@L["Versions:Subtitle"]">
         <Actions>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@State.Loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Refresh" Disabled="@State.Loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
         </Actions>
     </ConfigurationPageHeader>
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
+    <ConfigurationSignature Label="@L["Console:Versions:ScopeLabel"]" Value="@(State.HasLoadedVersions ? State.Versions.Count.ToString() : State.StaleVersions.Count > 0 ? State.StaleVersions.Count.ToString() : "—")" Unit="@L["Console:Versions:PostureUnit"]">
+        <Finding>@if (State.CurrentVersion is { } current)
+        { <MoValueMark Role="MoVisualRole.Primary">@L["Console:Versions:LatestBadge"] v@(current.Version)</MoValueMark>
+            <span> · </span><MoValueMark Role="@(Gaps > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral)">@L["Console:Versions:Gaps", Gaps]</MoValueMark>
+            <span> · @L["Versions:Workbench:LatestHelp"]</span>
+        }</Finding>
+        <ChildContent>
+            <div class="cfg-ruler-wrap"><div class="cfg-ruler-head"><strong class="cfg-ruler-title">@L["Console:Versions:TimelineTitle"]</strong></div>
+                <div class="cfg-ruler-track">
+                    @{ long? previous = null; }
+                    @foreach (var snapshot in State.Versions.Reverse())
+                    {
+                        if (previous is { } prev && snapshot.Version > prev + 1)
+                        { <div class="cfg-ruler-gap"><span>@L["Console:Versions:Gap", GapLabel(prev + 1, snapshot.Version - 1)]</span></div> }
+                        previous = snapshot.Version;
+                        <button type="button" @key="snapshot.Version" @ref="_ticks[snapshot.Version]" class="cfg-ruler-node @(snapshot.Version == _originVersion ? "is-origin" : null) @(snapshot.Version == _targetVersion ? "is-target" : null)" @onclick="() => SelectOriginAsync(snapshot.Version)" @onkeydown="e => RulerKeyAsync(e, snapshot.Version)">
+                            <b class="cfg-ruler-ver">v@(snapshot.Version)</b><small>@TimeDisplay.Format(snapshot.CreatedTime)</small>
+                            <span class="cfg-ruler-tags">
+                                @if (snapshot.Version == State.CurrentVersion?.Version) { <MoValueMark Role="MoVisualRole.Success">@L["Console:Versions:LatestBadge"]</MoValueMark> }
+                                @if (snapshot.Version == _originVersion) { <MoValueMark Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</MoValueMark> }
+                                @if (snapshot.Version == _targetVersion) { <MoValueMark Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</MoValueMark> }
+                            </span>
+                        </button>
+                    }
+                </div><small>@L["Console:Versions:PostureNote"]</small>
+            </div>
+        </ChildContent>
+    </ConfigurationSignature>
     @if (State.Loading && !State.HasLoadedVersions)
     {
         <section class="configuration-versions-empty" aria-busy="true"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /><p>@L["Common:States:Loading"]</p></section>
     }
     else if (State.HasLoadFailure)
     {
+        @if (State.ObservedAt is { } captured && State.StaleVersions.FirstOrDefault() is { } stale)
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(captured)]</MudAlert>
+            <ConfigurationUnifiedVersionCurrentPanel Version="stale" />
+            <div class="cfg-ruler-wrap">@foreach (var snapshot in State.StaleVersions) { <div><b>@SnapshotOption(snapshot)</b> · @snapshot.Reason</div> }</div>
+        }
         <section class="configuration-versions-empty"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@State.ErrorText</MudAlert></section>
     }
     else if (State.HasLoadedVersions && !State.HasVersions)
     {
-        <section class="configuration-versions-empty"><MoIcon Icon="@MoIcons.Layers" Size="1.5rem" /><h2>@L["Versions:Empty"]</h2><p>@L["Versions:Workbench:EmptyHelp"]</p></section>
+        <section class="configuration-versions-empty"><MoIcon Icon="@MoIcons.Layers" Size="1.5rem" /><h2>@L["Versions:Empty"]</h2><p>@L[ModuleOptions.Value.UnifiedVersionControl.Enabled ? "Versions:Workbench:EmptyHelp" : "Console:Versions:Disabled"]</p></section>
     }
     else if (State.CurrentVersion is { } latest)
     {
         @if (State.Loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
         <ConfigurationUnifiedVersionCurrentPanel Version="latest" />
-        <div class="configuration-versions-tabs">
-            <MudTabs PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-ActivePanelIndex="_selectedTab" MinimumTabWidth="120px" Elevation="0" Rounded="false" KeepPanelsAlive="false">
-                <MudTabPanel Text="@L["Versions:List:Title"]" Icon="@MoIcons.Layers">
-                    <ConfigurationUnifiedVersionHistoryPanel Versions="State.Versions" Loading="State.Loading" CurrentVersionLabel="@State.CurrentVersionLabel" LatestVersion="@latest.Version" SelectedVersion="@State.SelectedHistoryVersion" PreviousComparisonVersion="@State.PreviousComparisonVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
-                </MudTabPanel>
-                <MudTabPanel Text="@L["Versions:Workbench:Comparison"]" Icon="@MoIcons.ArrowLeftRight">
+                            <ConfigurationUnifiedVersionHistoryPanel Versions="State.Versions" Loading="State.Loading" CurrentVersionLabel="@State.CurrentVersionLabel" LatestVersion="@latest.Version" SelectedVersion="@State.SelectedHistoryVersion" PreviousComparisonVersion="@State.PreviousComparisonVersion" OnVersionSelected="SelectSnapshotAsync" OnComparePrevious="ComparePreviousAsync" OnRollback="RollbackAsync" OnDeleted="ReloadAsync" />
+
                     <section class="configuration-versions-comparison" aria-label="@L["Versions:Workbench:Comparison"]">
                         <header><span class="configuration-versions-eyebrow">@L["Versions:Workbench:SavedEvidence"]</span><h2>@L["Versions:Workbench:Comparison"]</h2><p>@L["Versions:Workbench:ComparisonHelp"]</p></header>
                         <div class="configuration-versions-pair">
-                            <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" @bind-Value="_originVersion" Label="@L["Versions:Diff:Origin"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@State.ComparisonLoading">
+                            <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" Value="@_originVersion" ValueChanged="ChangeOriginAsync" Label="@L["Versions:Diff:Origin"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@State.ComparisonLoading">
                                 @foreach (var snapshot in State.Versions) { <MudSelectItem T="long?" Value="@((long?)snapshot.Version)">@SnapshotOption(snapshot)</MudSelectItem> }
                             </MudSelect></div>
-                            <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" @bind-Value="_targetVersion" Label="@L["Versions:Diff:Target"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@State.ComparisonLoading">
+                            <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" Value="@_targetVersion" ValueChanged="ChangeTargetAsync" Label="@L["Versions:Diff:Target"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@State.ComparisonLoading">
                                 @foreach (var snapshot in State.Versions) { <MudSelectItem T="long?" Value="@((long?)snapshot.Version)">@SnapshotOption(snapshot)</MudSelectItem> }
                             </MudSelect></div>
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.ArrowLeftRight" Disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" OnClick="CompareAsync">@L["Versions:Workbench:Compare"]</MudButton>
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.ArrowLeftRight" Disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" OnClick="SwapAsync">@L["Console:Versions:SwapPair"]</MudButton>
                         </div>
                         <ConfigurationUnifiedVersionComparisonPanel Title="@State.ComparisonTitle" Subtitle="@L["Versions:Workbench:PairHelp"]" HasSelection="@(State.OriginVersion is not null && State.TargetVersion is not null)" Loading="@State.ComparisonLoading" ErrorText="@State.ComparisonError" Comparison="@State.SelectedComparison" />
                     </section>
-                </MudTabPanel>
-            </MudTabs>
-        </div>
+
     }
 </div>

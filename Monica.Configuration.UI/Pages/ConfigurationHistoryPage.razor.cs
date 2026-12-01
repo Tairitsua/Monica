@@ -50,10 +50,11 @@ public partial class ConfigurationHistoryPage
     private readonly object _retirementGate = new();
     private readonly ConfigurationHistoryQuerySession _queries = new();
     private ConfigurationHistoryQuerySession.Query? _activeQuery;
-    private (string? DefinitionKey, string? Path)? _routeIdentity;
+    private (string? DefinitionKey, string? Path, string? Target, string? From, string? To)? _routeIdentity;
     private TaskCompletionSource? _retirement;
     private ConfigurationOperationLifetime? _dialogAdmission;
     private bool _disposed;
+    private DateTimeOffset? _historyObservedAt;
     private bool _hasLoadedHistory;
     private bool _hasLoadedGroups;
     private string? _historyLoadError;
@@ -71,13 +72,14 @@ public partial class ConfigurationHistoryPage
 
     protected override async Task OnParametersSetAsync()
     {
+        _selectedTab = Ledger == "groups" ? 1 : 0;
         ConfigurationOperationLifetime? previous;
         ConfigurationOperationLifetime owner;
         lock (_retirementGate)
         {
-            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath)) return;
+            if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To)) return;
             previous = _routeIdentity is null ? null : _operations;
-            _routeIdentity = (RouteDefinitionKey, RoutePath);
+            _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To);
             owner = previous is null ? _operations : new ConfigurationOperationLifetime();
             _operations = owner;
             _routeOwners.Add(owner);
@@ -86,6 +88,9 @@ public partial class ConfigurationHistoryPage
         ClearQueryEvidence();
         _definitionKey = RouteDefinitionKey;
         _pathText = RoutePath ?? string.Empty;
+        _targetFilter = Target is TARGET_FILTER_EXTERNAL or TARGET_FILTER_MONICA ? Target : TARGET_FILTER_ALL;
+        _fromDate = ReadDate(From);
+        _toDate = ReadDate(To);
         _loading = true;
         if (previous is not null) await previous.RetireAsync();
         if (_disposed || owner.IsRetired || !ReferenceEquals(owner, _operations)) return;
@@ -194,10 +199,11 @@ public partial class ConfigurationHistoryPage
     private ConfigurationHistoryQuerySession.Query? BeginQuery()
     {
         _queries.Invalidate();
-        ClearQueryEvidence();
         try
         {
             var requests = CreateRequests(_definitionKey, _pathText, _targetFilter, _fromDate, _toDate, TimeDisplay.TimeZone);
+            if (!Equals(_loadedHistoryRequest, requests.History) || !Equals(_loadedGroupRequest, requests.Groups)) ClearQueryEvidence();
+            _historyLoadError = _groupLoadError = null;
             if (requests.History.LogicalPath is { } path) _pathText = path.ToCanonicalString();
             var query = _queries.Begin(requests.History, requests.Groups);
             _activeQuery = query;
@@ -208,6 +214,7 @@ public partial class ConfigurationHistoryPage
         }
         catch (Exception exception)
         {
+            ClearQueryEvidence();
             var message = exception switch
             {
                 ConfigurationCalendarRangeException { Error: ConfigurationCalendarRangeError.Reversed } => L["History:Filters:ReversedDates"],
@@ -286,7 +293,7 @@ public partial class ConfigurationHistoryPage
             _queries.TryApply(query, () =>
             {
                 _historyLoadError = error.Message ?? L["Common:Errors:LoadFailed"].Value;
-                if (!append) { _history.Clear(); _displayHistory = []; _hasLoadedHistory = false; _historyHasMore = false; _historyNextCursor = null; }
+                if (!append) { _historyHasMore = false; _historyNextCursor = null; }
             });
             Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
             return;
@@ -299,6 +306,7 @@ public partial class ConfigurationHistoryPage
             _displayHistory = ConfigurationHistoryDisplayGrouper.Collapse(_history);
             _historyHasMore = page.HasMore;
             _historyNextCursor = page.NextCursor;
+            _historyObservedAt = DateTimeOffset.UtcNow;
             _hasLoadedHistory = true;
             _historyLoadError = null;
             _loadedHistoryRequest = query.History;
@@ -318,7 +326,7 @@ public partial class ConfigurationHistoryPage
             _queries.TryApply(query, () =>
             {
                 _groupLoadError = error.Message ?? L["Common:Errors:LoadFailed"].Value;
-                if (!append) { _groups.Clear(); _hasLoadedGroups = false; _groupsHaveMore = false; _groupsNextCursor = null; }
+                if (!append) { _groupsHaveMore = false; _groupsNextCursor = null; }
             });
             Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
             return;
@@ -357,12 +365,14 @@ public partial class ConfigurationHistoryPage
         finally { if (CanAdopt(owner, query)) _loadingMoreGroups = false; }
     });
 
-    private Task RollbackHistoryAsync(ConfigurationHistoryDisplayRow history) => RunDialogAsync(async (owner, token) =>
+    private Task RollbackHistoryAsync(ConfigurationHistoryDisplayRow history) => RollbackRowsAsync(history.Rows.ToArray());
+
+    private Task RollbackRowsAsync(ConfigurationValueHistory[] rows) => RunDialogAsync(async (owner, token) =>
     {
-        var rows = history.Rows.ToArray();
+        if (rows.Length == 0) return;
         if (!rows.All(CanRollbackRow)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
         var parameters = new DialogParameters<RollbackConfirmationDialog>();
-        if (rows.Length == 1) parameters.Add(dialog => dialog.HistoryRow, history.Representative);
+        if (rows.Length == 1) parameters.Add(dialog => dialog.HistoryRow, rows[0]);
         parameters.Add(dialog => dialog.GroupRows, rows);
         var title = rows.Length == 1 ? L["Rollback:SingleTitle"] : L["Rollback:SelectionTitle"];
         var result = await owner.ShowDialogAsync(() => DialogService.ShowAsync<RollbackConfirmationDialog>(title, parameters, EditorOptions));
@@ -447,7 +457,7 @@ public partial class ConfigurationHistoryPage
 
     private void NavigateToDefinition(string definitionKey, LogicalPath? path)
     {
-        NavigationManager.NavigateTo(ConfigurationUiRoutes.State(definitionKey, path));
+        NavigationManager.NavigateTo(NavigationManager.Inspect(definitionKey, path?.ToCanonicalString()));
     }
 
     private async Task EnsureDefinitionDetailsCoreAsync(IEnumerable<string> definitionKeys,

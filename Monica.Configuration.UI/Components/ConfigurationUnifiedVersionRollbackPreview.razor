@@ -124,7 +124,7 @@
                                     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["State:Value:HiddenChangedNotice"]</MudAlert>
                                 }
                                 <p class="unified-version-rollback-direction">@L["Versions:Rollback:Fields:DiffDirection"]</p>
-                                <div class="unified-version-rollback-diff"><DiffViewer OriginText="@row.CurrentText" NewText="@row.TargetText" Options="@_diffOptions" ViewMode="EDiffViewMode.Split" /></div>
+                                <div class="unified-version-rollback-diff"><ConfigurationJsonDiff OriginText="@row.CurrentText" NewText="@row.TargetText" Options="@_diffOptions" ViewMode="EDiffViewMode.Split" /></div>
                             </div>
                         </ChildContent>
                     </MudExpansionPanel>

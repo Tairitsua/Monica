@@ -1,0 +1,99 @@
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@using Monica.UI.UIDiffHighlight.Models
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<div class="cfg-json-diff">
+    @if (_changes.Count > 0)
+    {
+        <div class="cfg-diff-switch"><button type="button" aria-pressed="@(!_json)" @onclick="() => _json = false">@L["Console:Diff:Structured"] (@_changes.Count)</button>
+            <button type="button" aria-pressed="@_json" @onclick="ShowDocument">@L["Console:Diff:Json"]</button></div>
+    }
+    @if (!_json && _changes.Count > 0)
+    {
+        <div class="cfg-diff-list">
+            @foreach (var change in _changes)
+            {
+                <button type="button" @key="change.Path" class="cfg-diff-row" @onclick="() => ShowHunk(change)">
+                    <code>@change.Path</code>
+                    <span class="cfg-old"><small>@L["Console:Diff:Before"]</small>@(change.Before ?? L["Console:Diff:Absent"])</span>
+                    <span class="cfg-new"><small>@L["Console:Diff:After"]</small>@(change.After ?? L["Console:Diff:Absent"])</span>
+                    <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                </button>
+            }
+        </div>
+    }
+    else
+    {
+        @if (_active is { } hunk)
+        { <div class="cfg-hunk"><code>@hunk.Path</code><button type="button" @onclick="ShowDocument">@L["Console:Diff:Full"]</button></div> }
+        <DiffViewer OriginText="@(_active is null ? _origin : _active.Before ?? string.Empty)" NewText="@(_active is null ? _target : _active.After ?? string.Empty)" Options="@Options" ViewMode="@ViewMode" />
+    }
+</div>
+
+@code {
+    /// <summary>Display-safe original and target documents. The caller owns schema-aware redaction.</summary>
+    [Parameter, EditorRequired] public string OriginText { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string NewText { get; set; } = string.Empty;
+    [Parameter] public DiffHighlightOptions? Options { get; set; }
+    [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Split;
+    private sealed record Change(string Path, string? Before, string? After);
+    private static readonly JsonSerializerOptions Format = new(JsonSerializerOptions.Default) { WriteIndented = true };
+    private readonly List<Change> _changes = [];
+    private (string, string)? _input;
+    private string _origin = string.Empty, _target = string.Empty;
+    private bool _json = true;
+    private Change? _active;
+
+    protected override void OnParametersSet()
+    {
+        if (_input == (OriginText, NewText)) return;
+        _input = (OriginText, NewText);
+        _active = null;
+        _changes.Clear();
+        _origin = OriginText; _target = NewText;
+        try
+        {
+            var before = Read(OriginText);
+            var after = Read(NewText);
+            _origin = before.Exists ? Render(before.Value) : string.Empty;
+            _target = after.Exists ? Render(after.Value) : string.Empty;
+            Compare("$", before, after);
+        }
+        catch (JsonException) { _json = true; }
+    }
+
+    private static (bool Exists, JsonNode? Value) Read(string value) =>
+        string.IsNullOrWhiteSpace(value) ? (false, null) : (true, Sort(JsonNode.Parse(value)));
+    private static JsonNode? Sort(JsonNode? value) => value switch
+    {
+        JsonObject obj => new JsonObject(obj.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p =>
+            new KeyValuePair<string, JsonNode?>(p.Key, Sort(p.Value)))),
+        JsonArray array => new JsonArray(array.Select(Sort).ToArray()),
+        _ => value?.DeepClone()
+    };
+    private static string Render(JsonNode? value) => value?.ToJsonString(Format) ?? "null";
+
+    private void Compare(string path, (bool Exists, JsonNode? Value) before, (bool Exists, JsonNode? Value) after)
+    {
+        if (before.Exists == after.Exists && JsonNode.DeepEquals(before.Value, after.Value)) return;
+        if (before.Value is JsonObject a && after.Value is JsonObject b)
+        {
+            foreach (var name in a.Select(p => p.Key).Union(b.Select(p => p.Key), StringComparer.Ordinal).Order(StringComparer.Ordinal))
+            {
+                var had = a.TryGetPropertyValue(name, out var old);
+                var has = b.TryGetPropertyValue(name, out var current);
+                Compare(path + "/" + name.Replace("~", "~0").Replace("/", "~1"), (had, old), (has, current));
+            }
+        }
+        else if (before.Value is JsonArray left && after.Value is JsonArray right)
+        {
+            for (var i = 0; i < Math.Max(left.Count, right.Count); i++)
+                Compare($"{path}/{i}", (i < left.Count, i < left.Count ? left[i] : null), (i < right.Count, i < right.Count ? right[i] : null));
+        }
+        else _changes.Add(new(path, before.Exists ? Render(before.Value) : null, after.Exists ? Render(after.Value) : null));
+    }
+
+    private void ShowHunk(Change change) { _active = change; _json = true; }
+    private void ShowDocument() { _active = null; _json = true; }
+}

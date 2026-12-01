@@ -1,3 +1,4 @@
+@inject NavigationManager Navigation
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-definition-scope">
@@ -20,7 +21,7 @@
                 }
                 else
                 {
-                    <span>@DefinitionLabel(key)</span>
+                    <a href="@Navigation.Inspect(key)">@DefinitionLabel(key)</a>
                 }
             }
         </div>
@@ -44,7 +45,7 @@
                                 }
                                 else
                                 {
-                                    <strong>@DefinitionLabel(key)</strong>
+                                    <a href="@Navigation.Inspect(key)">@DefinitionLabel(key)</a>
                                 }
                                 <code>@key</code>
                             </li>

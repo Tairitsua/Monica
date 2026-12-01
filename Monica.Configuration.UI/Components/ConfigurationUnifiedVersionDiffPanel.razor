@@ -1,3 +1,4 @@
+@inject NavigationManager Navigation
 @inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
 @inject ConfigurationFacade Facade
@@ -35,7 +36,12 @@
                 </MudStack>
             }
 
-            @foreach (var row in prepared.Rows)
+            <div class="cfg-diff-filters">
+                <button type="button" aria-pressed="@(ChangeFilter is null)" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
+                @foreach (var kind in prepared.Rows.Select(r => r.ChangeKind).Distinct())
+                { <button type="button" aria-pressed="@(ChangeFilter == kind.ToString())" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
+            </div>
+            @foreach (var row in prepared.Rows.Where(r => ChangeFilter is null || r.ChangeKind.ToString() == ChangeFilter))
             {
                 <section class="configuration-unified-version-diff-definition" @key="row.DefinitionKey">
                     <MudStack Spacing="2">
@@ -44,7 +50,7 @@
                                 <MudChip T="string" Size="Size.Small" Color="@ChangeColor(row.ChangeKind)" Variant="Variant.Outlined">
                                     @ChangeKindText(row.ChangeKind)
                                 </MudChip>
-                                <MudText Typo="Typo.subtitle2">@row.DisplayName</MudText>
+                                <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName</a>
                                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="configuration-unified-version-diff-key">@row.DefinitionKey</MudChip>
                             </MudStack>
                             <MudText Typo="Typo.caption">
@@ -65,7 +71,7 @@
                             </MudAlert>
                         }
 
-                        <DiffViewer OriginText="@row.OriginText"
+                        <ConfigurationJsonDiff OriginText="@row.OriginText"
                                     NewText="@row.TargetText"
                                     Options="@_diffOptions"
                                     ViewMode="EDiffViewMode.Split" />
@@ -83,6 +89,8 @@
         ContextLines = 4,
         MaxCharacterDiffLength = 20000
     };
+    [SupplyParameterFromQuery(Name = "changes")] private string? ChangeFilter { get; set; }
+    private void SetFilter(string? filter) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("changes", filter), replace: true);
     private PreparationSession? _session;
     private ConfigurationUnifiedVersionComparison? _lastComparison;
     private DisplayLabels? _lastLabels;

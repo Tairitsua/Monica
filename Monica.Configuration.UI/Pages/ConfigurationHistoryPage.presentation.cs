@@ -8,7 +8,11 @@ public partial class ConfigurationHistoryPage
 
     private void NavigateToGroupDefinition(string definitionKey) => NavigateToDefinition(definitionKey, null);
 
-    private void SelectTarget(string target) => _targetFilter = target;
+    private Task SelectTarget(string target)
+    {
+        _targetFilter = target;
+        return ApplyScopeAsync();
+    }
 
     private string TargetButtonClass(string target) =>
         $"configuration-history-target configuration-history-target--{target}{(_targetFilter == target ? " is-selected" : string.Empty)}";

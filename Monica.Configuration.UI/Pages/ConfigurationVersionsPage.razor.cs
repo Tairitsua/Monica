@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
@@ -17,7 +19,46 @@ public partial class ConfigurationVersionsPage
     private ConfigurationVersionsPageState State = default!;
     private long? _originVersion;
     private long? _targetVersion;
-    private int _selectedTab;
+    [SupplyParameterFromQuery(Name = "origin")] private long? RouteOrigin { get; set; }
+    [SupplyParameterFromQuery(Name = "target")] private long? RouteTarget { get; set; }
+    private readonly Dictionary<long, ElementReference> _ticks = [];
+    private long Gaps => State.Versions.Count == 0 ? 0 : State.Versions[0].Version - State.Versions[^1].Version + 1 - State.Versions.Count;
+    private static string GapLabel(long first, long last) => first == last ? $"v{first}" : $"v{first}–v{last}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!State.HasVersions || RouteOrigin is null && RouteTarget is null) return;
+        var origin = RouteOrigin ?? State.OriginVersion;
+        var target = RouteTarget ?? State.TargetVersion;
+        if (origin is { } a && target is { } b && (State.OriginVersion != a || State.TargetVersion != b) &&
+            State.Versions.Any(s => s.Version == a) && State.Versions.Any(s => s.Version == b))
+        {
+            await State.SelectComparisonAsync(a, b);
+            _operations.TryApply(SynchronizePair);
+        }
+    }
+
+    private Task ChangeOriginAsync(long? version) => version is { } value ? SelectOriginAsync(value) : Task.CompletedTask;
+    private Task SelectOriginAsync(long version) { _originVersion = version; return CompareAsync(); }
+    private Task ChangeTargetAsync(long? version) { _targetVersion = version; return CompareAsync(); }
+    private Task SwapAsync() { (_originVersion, _targetVersion) = (_targetVersion, _originVersion); return CompareAsync(); }
+
+    private async Task RulerKeyAsync(KeyboardEventArgs args, long version)
+    {
+        var offset = args.Key switch { "ArrowLeft" => -1, "ArrowRight" => 1, _ => 0 };
+        if (offset == 0) return;
+        var versions = State.Versions.Reverse().Select(v => v.Version).ToArray();
+        var next = versions[Math.Clamp(Array.IndexOf(versions, version) + offset, 0, versions.Length - 1)];
+        await SelectOriginAsync(next);
+        if (_ticks.TryGetValue(next, out var tick)) await tick.FocusAsync();
+    }
+
+    private void StorePair()
+    {
+        SynchronizePair();
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+            { ["origin"] = _originVersion, ["target"] = _targetVersion }), replace: true);
+    }
     private bool _dialogOpen;
 
     protected override async Task OnInitializedAsync()
@@ -49,23 +90,21 @@ public partial class ConfigurationVersionsPage
     private async Task SelectSnapshotAsync(long version)
     {
         if (_operations.IsRetired) return;
-        _selectedTab = 1;
-        try { await State.SelectVersionAsync(version); _operations.TryApply(SynchronizePair); }
+        try { await State.SelectVersionAsync(version); _operations.TryApply(StorePair); }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }
 
     private async Task ComparePreviousAsync(ConfigurationUnifiedVersionSummary snapshot)
     {
         if (_operations.IsRetired) return;
-        _selectedTab = 1;
-        try { await State.CompareWithPreviousAsync(snapshot); _operations.TryApply(SynchronizePair); }
+        try { await State.CompareWithPreviousAsync(snapshot); _operations.TryApply(StorePair); }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }
 
     private async Task CompareAsync()
     {
         if (_operations.IsRetired || _originVersion is not { } origin || _targetVersion is not { } target) return;
-        try { await State.SelectComparisonAsync(origin, target); }
+        try { await State.SelectComparisonAsync(origin, target); _operations.TryApply(StorePair); }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }
 

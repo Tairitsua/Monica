@@ -1,0 +1,8 @@
+.cfg-json-diff { min-width:0; container-type:inline-size; } .cfg-diff-switch,.cfg-hunk { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-block:8px; }
+.cfg-diff-switch button,.cfg-hunk button { border:1px solid var(--mud-palette-divider); border-radius:var(--mo-radius-control); padding:4px 10px; }
+.cfg-diff-switch button[aria-pressed=true] { color:var(--mud-palette-primary); background:var(--mud-palette-primary-hover); }
+.cfg-diff-list { display:grid; } .cfg-diff-row { display:grid; text-align:left; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto; align-items:start; gap:6px; padding:8px; border-bottom:1px solid var(--mud-palette-divider); overflow-wrap:anywhere; }
+.cfg-diff-row span {white-space:pre-wrap;} .cfg-diff-row small {display:block;color:var(--mud-palette-text-secondary);}
+.cfg-old {color:var(--mud-palette-error);} .cfg-new {color:var(--mud-palette-success);}
+.cfg-json-diff ::deep .diff-result__heading,.cfg-json-diff ::deep .diff-result__provenance {display:none;}
+@container (max-width:500px) { .cfg-diff-row {grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .cfg-diff-row code {grid-column:1/-1;} .cfg-diff-row ::deep svg {display:none;} }

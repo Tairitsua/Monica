@@ -1,4 +1,4 @@
-.configuration-versions-page { --configuration-versions-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); display: grid; gap: 24px; width: 100%; min-width: 0; padding: clamp(20px, 3vw, 36px); color: var(--mud-palette-text-primary); }
+.configuration-versions-page { --configuration-versions-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); display: grid; gap: 20px; width: 100%; min-width: 0; padding: clamp(16px, 2.25vw, 32px); color: var(--mud-palette-text-primary); }
 .configuration-versions-eyebrow { display: block; margin-bottom: 10px; color: color-mix(in srgb, var(--mud-palette-primary) 60%, var(--mud-palette-text-primary)); font-size: 11px; font-weight: 600; letter-spacing: .09em; }
 .configuration-versions-comparison header p { margin: 12px 0 0; color: var(--configuration-versions-muted); line-height: 1.6; }
 .configuration-versions-tabs, .configuration-versions-comparison { min-width: 0; }
@@ -16,3 +16,67 @@
 .configuration-versions-empty h2, .configuration-versions-empty p { margin: 0; }
 .configuration-versions-empty p { color: var(--configuration-versions-muted); line-height: 1.7; }
 @media (max-width: 800px) { .configuration-versions-page { padding: 20px; gap: 20px; } .configuration-versions-pair { grid-template-columns: minmax(0, 1fr); padding: 20px; } .configuration-versions-pair ::deep .mud-button-root { justify-self: start; } .configuration-versions-comparison header { padding: 20px 20px 0; } }
+
+.cfg-ruler-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 28px 18px;
+    box-shadow: inset 0 1px 0 var(--mud-palette-divider);
+}
+.cfg-ruler-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cfg-ruler-title { color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 600; }
+.cfg-ruler-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+}
+.cfg-ruler-node {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 112px;
+    flex: 1 1 112px;
+    padding: 9px 12px;
+    border: 0;
+    border-radius: var(--mo-radius-tile);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--mo-duration-fast) var(--mo-ease), box-shadow var(--mo-duration-fast) var(--mo-ease);
+}
+.cfg-ruler-node:hover { box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs); }
+.cfg-ruler-node.is-origin {
+    background: color-mix(in srgb, var(--mud-palette-info) 9%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mud-palette-info) 52%, transparent);
+}
+.cfg-ruler-node.is-target {
+    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mud-palette-primary) 52%, transparent);
+}
+.cfg-ruler-ver { font-size: 14px; font-weight: 650; }
+.cfg-ruler-node small { color: var(--mud-palette-text-secondary); font-size: 11px; }
+.cfg-ruler-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; min-height: 20px; }
+.cfg-cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.cfg-cell-stack small { color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.45; }
+.cfg-seg-nowrap button { white-space: nowrap; }
+
+.cfg-ruler-gap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96px;
+    padding: 8px 10px;
+    border-radius: var(--mo-radius-tile);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-secondary);
+    font-size: 11px;
+}
+
+.cfg-ruler-gap { background:var(--mo-pattern-unobserved); }
+.cfg-ruler-wrap > small { font-size:12px;color:var(--mud-palette-text-secondary); }
+@container (max-width:540px) { .cfg-ruler-wrap { padding:14px; } .cfg-ruler-node { min-width:90px; } }

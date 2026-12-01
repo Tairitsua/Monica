@@ -34,6 +34,10 @@ public sealed record ConfigurationEffectiveValue
     /// </summary>
     public string? DisplayValue { get; init; }
 
+    /// <summary>Typed effective snapshot for JSON comparison. Missing and undisclosed values return null.
+    /// A present JSON null retains its stored representation.</summary>
+    public ConfigurationStoredValue? SnapshotValue { get; init; }
+
     /// <summary>
     /// Gets whether the value is sensitive.
     /// </summary>

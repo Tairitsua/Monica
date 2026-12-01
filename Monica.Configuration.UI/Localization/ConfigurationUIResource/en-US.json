@@ -130,9 +130,6 @@
     "RuntimeValidation": {
       "ValidSummary": "No runtime validation issues were found.",
       "InvalidSummary": "{0} runtime validation issues across {1} definitions.",
-      "WarningTitle": "Runtime configuration requires attention",
-      "WarningMessage": "{0} validation issues affect {1} configuration definitions. The service is running, but affected features may fail until the configuration is corrected.",
-      "ViewIssues": "View issues",
       "Unavailable": "Runtime validation diagnostics are unavailable.",
       "DefinitionIssueCount": "Runtime validation issues for this definition",
       "CurrentValue": "Current value",
@@ -143,14 +140,12 @@
       "MissingValue": "<missing>",
       "SourceChainUnavailable": "Source-chain diagnostics are unavailable for this issue.",
       "JumpFailed": "Failed to jump to the runtime validation issue.",
-      "OpenDetails": "View runtime validation status",
       "Actions": {
         "SourceChain": "View source chain"
       }
     },
     "ReloadStatus": {
       "Title": "Reload status",
-      "OpenDetails": "View reload status",
       "Unavailable": "Reload status is unavailable.",
       "NoManagedDefinitions": "This service has no local Managed configuration to reload. Startup configuration changes require a restart.",
       "ProviderInactive": "The Monica runtime configuration provider is not active.",
@@ -477,10 +472,7 @@
       "MutationGroup": "Mutation group"
     },
     "Workbench": {
-      "Evidence": "PERSISTED CHANGE EVIDENCE",
       "Records": "Change ledger",
-      "EvidenceHelp": "Follow what changed, where it was written, and the audit context that connects each change to its saved group.",
-      "Scope": "Persisted records · current host",
       "Filters": "History filters",
       "FilterHelp": "Search applies these filters. Path and target affect mutations only; definition and dates also filter groups.",
       "Changes": "Individual changes",
@@ -682,25 +674,16 @@
       "Comparison": "Comparison",
       "SavedEvidence": "SAVED SNAPSHOT COMPARISON",
       "ComparisonHelp": "Choose two retained snapshots and compare their captured effective values. Origin and target order controls the direction.",
-      "Compare": "Compare snapshots",
       "PairHelp": "This compares saved values only. Definitions and sensitivity are checked against the currently loaded schemas."
     }
   },
   "Debug": {
     "Policy": {
-      "Title": "Application debug mode",
-      "Description": "Application:DebugMode controls detailed client errors, API diagnostics and expression logs for registered capabilities. Authorization, sensitive-value reveal and autonomous work remain independent. Change deployment inputs and restart the host to apply this policy.",
-      "Actual": "Running value",
-      "ActualSource": "Startup source",
-      "Candidate": "Deployment candidate",
-      "CandidateSource": "Candidate source",
       "Enabled": "Enabled",
       "Disabled": "Disabled",
       "Unavailable": "Unavailable",
       "SourceCode": "Host code",
-      "SourceDefault": "Default (disabled)",
-      "InvalidCandidate": "The candidate is invalid or unavailable. Supply a boolean consistent with explicit host code; the running value is unchanged.",
-      "RestartRequired": "The deployment candidate differs from the running value. Restart is required."
+      "SourceDefault": "Default (disabled)"
     },
     "Subtitle": "View the current Microsoft configuration debug output.",
     "SearchPlaceholder": "Search debug view",
@@ -711,14 +694,8 @@
     "RevealSensitiveAria": "Reveal sensitive configuration value for {0}",
     "HideSensitiveAria": "Hide sensitive configuration value for {0}",
     "Workbench": {
-      "Scope": "Raw host configuration with provider provenance. Credential-like masking does not cover every sensitive value.",
-      "FullVisibilityScope": "Raw host configuration with provider provenance. Full value display is enabled for this host.",
       "FullVisibilitySearchLabel": "Search raw debug text",
       "FullVisibilitySearchHelp": "Search includes all displayed configuration values.",
-      "LoadedLines": "Loaded lines",
-      "SensitiveLines": "Credential-like lines",
-      "MatchingLines": "Matching lines",
-      "AcceptedAt": "Accepted at",
       "SearchLabel": "Search safe debug text",
       "SearchHelp": "Hidden credential values are excluded from search. Revealing a line does not change that search boundary.",
       "NoMatches": "No debug lines match this search."
@@ -750,8 +727,6 @@
     },
     "Workbench": {
       "AcceptedAt": "Accepted at",
-      "SourceCount": "{0} runtime sources",
-      "OverviewHelp": "Registration describes capabilities. Recorded operations describe their last reported outcome.",
       "Supported": "Supported",
       "NotSupported": "Not supported",
       "StoreKey": "Store key",
@@ -1142,7 +1117,6 @@
     "UnpersistedDescription": "This process uses a validated temporary value because no managed document exists. It has no stored version. Its deployed owner must publish and initialize the document before it can be edited here."
   },
   "Workbench": {
-    "Eyebrow": "MONICA / CONFIGURATION",
     "Navigation": "Configuration workspace",
     "State": "Values",
     "History": "Change history",
@@ -1194,7 +1168,8 @@
       "ManagedEffective": "Managed effective",
       "UnmanagedEffective": "Unmanaged effective",
       "Shadowed": "Overridden",
-      "Supplies": "highest-priority provider"
+      "Supplies": "highest-priority provider",
+      "Barrier": "Container barrier at {0} · {1}"
     },
     "Storage": {
       "ScopeLabel": "Registered storage backends (consolidated by StoreKey)",
@@ -1250,6 +1225,60 @@
       "Gaps": "{0} missing version numbers",
       "Gap": "Missing {0}",
       "Disabled": "Unified version capture is disabled for this host."
-    }
+    },
+    "State": {
+      "AttentionLabel": "Definitions needing attention",
+      "ActiveManagedLabel": "Active definitions",
+      "OfRegistered": "/ {0} registered definitions",
+      "Validation": "Validation issues",
+      "Faults": "Metadata faults",
+      "Drift": "Reload drift",
+      "Restart": "Startup restart pending",
+      "Drafts": "Staged drafts",
+      "Dock": "Dock review",
+      "StartupBaseline": "frozen Startup baselines",
+      "GateSourceVal": "Effective source validation",
+      "GateOptionsVal": "Observed default options",
+      "GateReload": "Runtime reload sync",
+      "GateValid": "Valid",
+      "GateSchemaOnly": "Schema-only",
+      "GateObservedOk": "All observed valid",
+      "GateReloadCurrent": "Current with store",
+      "GateReloadNone": "No local managed defs",
+      "IssueCount": "{0} issue(s)",
+      "Unobserved": "{0} unobserved",
+      "DriftCount": "{0} drifted",
+      "Resolved": "Resolved in preview",
+      "Original": "Original",
+      "RegexTester": "Test a sample",
+      "SampleText": "Sample text",
+      "NoMatch": "No match",
+      "RegexInvalid": "Invalid pattern",
+      "Timeout": "Match timed out",
+      "Group": "Capture group",
+      "Paste": "Paste multiple",
+      "PasteList": "Comma- or newline-separated values",
+      "PasteDict": "Comma- or newline-separated key=value pairs",
+      "Duplicate": "Duplicate entry: {0}",
+      "PasteError": "Expected key=value: {0}",
+      "MatchValues": "Match values",
+      "Continuous": "Continuous",
+      "Single": "Single focus",
+      "Modified": "Modified",
+      "Issues": "Issues",
+      "All": "All"
+    },
+    "Crumb": "Platform / Configuration",
+    "Diff": {
+      "Structured": "Changed paths",
+      "Json": "JSON diff",
+      "Full": "Full document",
+      "Before": "Before",
+      "After": "After",
+      "Absent": "Absent",
+      "Prior": "Vs prior revision",
+      "Live": "Vs current effective"
+    },
+    "Stale": "Refresh failed. Showing the last accepted evidence from {0}."
   }
 }

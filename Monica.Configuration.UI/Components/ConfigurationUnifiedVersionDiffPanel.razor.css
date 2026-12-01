@@ -58,3 +58,6 @@
     color: color-mix(in srgb, var(--mud-palette-warning) 40%, var(--mud-palette-text-primary));
     background: color-mix(in srgb, var(--mud-palette-warning) 9%, var(--mud-palette-surface));
 }
+
+.cfg-diff-filters { display:flex; flex-wrap:wrap; gap:6px; } .cfg-diff-filters button { border-radius:20px; padding:4px 10px; border:1px solid var(--mud-palette-divider); }
+.cfg-diff-filters button[aria-pressed=true] { background:var(--mud-palette-primary-hover); color:var(--mud-palette-primary); }

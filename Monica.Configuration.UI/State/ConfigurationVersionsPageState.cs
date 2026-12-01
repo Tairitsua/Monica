@@ -53,6 +53,9 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
     /// until the newest request succeeds or fails; an accepted failure clears the list and this flag.
     /// </summary>
     public bool HasLoadedVersions { get; private set; }
+    internal DateTimeOffset? ObservedAt { get; private set; }
+
+    internal IReadOnlyList<ConfigurationUnifiedVersionSummary> StaleVersions { get; private set; } = [];
     public bool HasLoadFailure => ErrorText is not null;
     public string? ErrorText { get; private set; }
     public string? ComparisonError { get; private set; }
@@ -122,11 +125,14 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
             if (result.IsFailure() || versions is null)
             {
                 failure = ErrorText = string.IsNullOrWhiteSpace(error.Message) ? _loadFailedText : error.Message;
+                if (_versions.Count > 0) StaleVersions = _versions;
                 _versions = [];
                 HasLoadedVersions = false;
                 ResetSelection();
                 return;
             }
+            StaleVersions = [];
+            ObservedAt = DateTimeOffset.UtcNow;
             _versions = Array.AsReadOnly(versions.OrderByDescending(static version => version.Version).ToArray());
             HasLoadedVersions = true;
             if (CurrentVersion is not { } current) { ResetSelection(); return; }
