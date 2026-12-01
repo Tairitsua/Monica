@@ -41,15 +41,15 @@
                     <span class="mo-vl-capsule mo-vl-role--neutral">@VisibleEntries.Count / @Entries.Count</span></div>
                 <div class="aiw-inv-controls">
                     <label class="aiw-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
-                        <input type="search" value="@Query" @onchange="OnSearch" placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
+                        <input type="search" value="@Query" @oninput="OnSearch" placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
                     </label>
                     @if (IsSkill)
                     {
-                        <select value="@(Source ?? "")" @onchange="OnSource" aria-label="@L["Capabilities:Administration:SourceFilter"]">
-                            <option value="">@L["Capabilities:Administration:AllSources"]</option>
-                            <option value="CodeDefined">@L["Capabilities:Administration:CodeDefined"]</option>
-                            <option value="ExternalFile">@L["Capabilities:Skill:External"]</option>
-                        </select>
+                        <div class="capability-source-filter" role="group" aria-label="@L["Capabilities:Administration:SourceFilter"]">
+                            @SourceMode(null, "Capabilities:Administration:AllSources")
+                            @SourceMode("CodeDefined", "Capabilities:Administration:CodeDefined")
+                            @SourceMode("ExternalFile", "Capabilities:Skill:External")
+                        </div>
                     }
                 </div>
             </div>
@@ -110,6 +110,7 @@
     {
         var items = info.Skills;
         var ready = items.Count(IsReady);
+        var passCatalog = items.Count(entry => entry.IsCatalogEnabled);
         var passEntry = items.Count(entry => entry.IsCatalogEnabled && entry.IsEntryEnabled);
         var blockedCount = items.Count(entry => Standing(entry) == "blocked");
         var firstBlocked = items.FirstOrDefault(entry => Standing(entry) == "blocked");
@@ -155,9 +156,9 @@
             <div class="aiw-funnel">
                 <div class="aiw-funnel-head"><h2 class="aiw-section-title">@L["Workspace:AccessPipeline"]</h2><p>@L["Workspace:AccessPipelineScope"]</p></div>
                 <div class="aiw-funnel-track">
-                    @GateStage(L["Capabilities:Administration:CatalogGate"], info.AreSkillsEnabled ? items.Count : 0, items.Count, info.AreSkillsEnabled ? MoVisualRole.Primary : MoVisualRole.Warning, null)
+                    @GateStage(L["Capabilities:Administration:CatalogGate"], passCatalog, items.Count, info.AreSkillsEnabled ? MoVisualRole.Primary : MoVisualRole.Warning, null)
                     <i class="aiw-funnel-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></i>
-                    @GateStage(L["Capabilities:Administration:EntrySetting"], passEntry, items.Count, passEntry < items.Count ? MoVisualRole.Neutral : MoVisualRole.Info, "disabled")
+                    @GateStage(L["Capabilities:Administration:EntrySetting"], passEntry, items.Count, passEntry < passCatalog ? MoVisualRole.Neutral : MoVisualRole.Info, "disabled")
                     <i class="aiw-funnel-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></i>
                     @GateStage(L["Workspace:ImplementationModules"], ready, items.Count, blockedCount > 0 ? MoVisualRole.Warning : MoVisualRole.Success, "blocked")
                     <i class="aiw-funnel-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></i>
@@ -280,8 +281,8 @@
         <table class="aiw-table">
             <thead><tr>
                 <th scope="col">@L["Administration:Skills"]</th><th scope="col">@L["Capabilities:Administration:SourceFilter"]</th>
-                <th scope="col">@L["Workspace:AccessGates"]</th><th scope="col">@L["Capabilities:Administration:EffectiveAvailability"]</th>
-                <th scope="col">@L["Capabilities:Tools"]</th><th scope="col">@L["Workspace:ExposedAsMcp"]</th><th scope="col">@L["Capabilities:Administration:EntrySetting"]</th>
+                <th scope="col">@L["Workspace:AccessGates"]</th>
+                <th scope="col">@L["Workspace:ToolsAndResources"]</th><th scope="col">@L["Workspace:ExposedAsMcp"]</th><th scope="col">@L["Capabilities:Administration:EntrySetting"]</th>
             </tr></thead>
             <tbody>
                 @foreach (var entry in VisibleEntries)
@@ -291,7 +292,7 @@
                         <td>@Identity(entry)</td>
                         <td data-label="@L["Capabilities:Administration:SourceFilter"]"><div>
                             <span class="mo-vl-badge @(entry.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span>
-                            @if (entry.SourcePath is { } source) { <code class="aiw-sub-code">@source</code> }
+                            <code class="aiw-sub-code">@(entry.RequiredModules.Count > 0 ? string.Join(", ", entry.RequiredModules) : L["Capabilities:Administration:NoRequiredModules"].Value)</code>
                         </div></td>
                         <td data-label="@L["Workspace:AccessGates"]"><div class="aiw-gate-triplet">
                             @MiniGate("Workspace:CatalogCode", L["Capabilities:Administration:CatalogGate"], entry.IsCatalogEnabled, MoVisualRole.Primary)
@@ -299,10 +300,11 @@
                             @MiniGate("Workspace:EntryCode", L["Capabilities:Administration:EntrySetting"], entry.IsEntryEnabled, MoVisualRole.Neutral)
                             <i class="aiw-gate-sep">·</i>
                             @MiniGate("Workspace:ImplementationCode", L["Workspace:ImplementationModules"], IsSkillImplementationReady(entry), MoVisualRole.Warning)
-                        </div></td>
-                        <td data-label="@L["Capabilities:Administration:EffectiveAvailability"]"><div>@Status(entry)
+                            @Status(entry)
+                        </div>
+                        <div>
                             @if (FormatDisabledReason(L, entry) is { } reason) { <span class="aiw-sub-reason">@reason</span> }</div></td>
-                        <td data-label="@L["Capabilities:Tools"]"><div><code>@entry.Tools.Count(tool => tool.IsEnabled) / @entry.Tools.Count</code>
+                        <td data-label="@L["Workspace:ToolsAndResources"]"><div><code>@entry.Tools.Count</code>
                             @if (entry.Resources.Count > 0) { <span class="aiw-sub-meta">@L["Workspace:ResourceCount", entry.Resources.Count]</span> }
                         </div></td>
                         <td data-label="@L["Workspace:ExposedAsMcp"]"><div class="aiw-mcp-expose-cell">
@@ -316,7 +318,7 @@
                             else { <span>—</span> }
                         </div></td>
                         <td data-label="@L["Capabilities:Administration:EntrySetting"]"><AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled" ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
-                            Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" /></td>
+                            Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" /><a class="aiw-inline-link" href="@InspectHref(entry)">@L["Workspace:Inspect"] <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /></a></td>
                     </tr>
                 }
             </tbody>
@@ -326,10 +328,9 @@
     private RenderFragment McpInventory() => @<div class="aiw-table-wrap">
         <table class="aiw-table">
             <thead><tr>
-                <th scope="col">@L["Workspace:McpEntry"]</th><th scope="col">@L["Capabilities:Administration:SourceFilter"]</th>
-                <th scope="col">@L["Capabilities:Administration:Transport"]</th><th scope="col">@L["Capabilities:Mcp:Endpoint"]</th>
-                <th scope="col">@L["Workspace:AgentAccess"]</th><th scope="col">@L["Capabilities:Tools"]</th>
-                <th scope="col">@L["Capabilities:Administration:CheckTitle"]</th><th scope="col">@L["Workspace:Actions"]</th>
+                <th scope="col">@L["Workspace:EntryTransport"]</th><th scope="col">@L["Workspace:McpDirection"]</th>
+                <th scope="col">@L["Workspace:AgentAccess"]</th><th scope="col">@L["Capabilities:Mcp:Endpoint"]</th>
+                <th scope="col">@L["Workspace:ToolsAndProbe"]</th><th scope="col">@L["Workspace:Actions"]</th>
             </tr></thead>
             <tbody>
                 @foreach (var entry in VisibleEntries)
@@ -337,21 +338,27 @@
                     var probe = _state.Probe(entry.Key);
                     var endpoint = entry.McpExternalProfile?.Endpoint ?? entry.McpDisplayUrl ?? entry.McpEndpointPath;
                     <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
-                        <td>@Identity(entry)</td>
-                        <td data-label="@L["Capabilities:Administration:SourceFilter"]"><span class="mo-vl-badge @(entry.McpSourceKind == McpCatalogSourceKind.ExternalClient ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span></td>
-                        <td data-label="@L["Capabilities:Administration:Transport"]"><code class="mo-vl-badge mo-vl-role--neutral">@Transport(entry)</code></td>
-                        <td data-label="@L["Capabilities:Mcp:Endpoint"]"><code class="aiw-endpoint-code" title="@endpoint">@(endpoint ?? "—")</code></td>
+                        <td>@Identity(entry, showTransport: true)</td>
+                        <td data-label="@L["Workspace:McpDirection"]">
+                            <span class="mo-vl-badge @(entry.McpSourceKind == McpCatalogSourceKind.ExternalClient ? "mo-vl-role--info" : "mo-vl-role--third")">@L[DirectionKey(entry)]</span>
+                            <span class="aiw-sub-meta">@L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"]</span>
+                        </td>
                         <td data-label="@L["Workspace:AgentAccess"]"><div>@Status(entry)
-                            @if (entry.IsBuiltInEnabled) { <AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled" ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))" Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" /> }
                             @if (FormatDisabledReason(L, entry) is { } reason && !IsHostServed(entry)) { <span class="aiw-sub-reason">@reason</span> }</div></td>
-                        <td data-label="@L["Capabilities:Tools"]"><code>@entry.Tools.Count</code></td>
-                        <td data-label="@L["Capabilities:Administration:CheckTitle"]"><div class="aiw-probe-cell">
+                        <td data-label="@L["Capabilities:Mcp:Endpoint"]">
+                            <code class="aiw-endpoint-code" title="@endpoint">@(endpoint ?? "—")</code>
+                            @if (entry.McpExternalProfile is { } external) { <small class="aiw-sub-meta">@L["Capabilities:Mcp:Headers", external.Headers.Count]</small> }
+                        </td>
+                        <td data-label="@L["Workspace:ToolsAndProbe"]"><div class="aiw-probe-cell">
+                            <code>@L["Workspace:ToolTotal", entry.Tools.Count]</code>
                             @if (probe?.Result is { } result)
                             {
-                                <a href="@InspectHref(entry, "connection")" class="@(result.Success ? "aiw-probe-ok" : "aiw-probe-err")">@L[result.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"]</a>
+                                <a href="@InspectHref(entry, "connection")" class="@(result.Success ? "aiw-probe-ok" : "aiw-probe-err")">
+                                    @L[result.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"] · @L["Capabilities:Administration:Duration", result.Duration.TotalMilliseconds.ToString("0")]
+                                </a>
                                 <time datetime="@result.TestedAt.ToString("O")">@UiTime.Format(result.TestedAt)</time>
                             }
-                            else if (probe?.Error is not null) { <a class="aiw-probe-err" href="@InspectHref(entry, "connection")">@L["Workspace:ProbeFailed"]</a> }
+                            else if (probe?.Error is not null || !string.IsNullOrEmpty(entry.DiscoveryError)) { <a class="aiw-probe-err" href="@InspectHref(entry, "connection")">@L["Workspace:ProbeFailed"]</a> }
                             else { <span class="aiw-sub-meta">@L["Workspace:NotProbed"]</span> }
                         </div></td>
                         <td data-label="@L["Workspace:Actions"]" class="aiw-col-act">@McpActions(entry, false, true)</td>
@@ -364,7 +371,7 @@
     private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<div class="capability-actions">
         @if (includeProbe)
         {
-            <MudIconButton Icon="@MoIcons.Pulse" Size="Size.Small" Disabled="@Busy" aria-label="@L["Workspace:Probe"]" title="@L["Workspace:Probe"]" OnClick="@(() => TestAndShowAsync(entry))" />
+            <MudButton Class="mcp-probe-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
         }
         @if (CanCopyMcpConfig(entry))
         {
@@ -389,14 +396,18 @@
         expanded ? @<MudButton Size="Size.Small" Color="@color" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
             : @<MudIconButton Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
 
-    private RenderFragment Identity(AgentCapabilityEntryInfo entry) => @<div>
+    private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div>
         <a class="aiw-row-link" href="@InspectHref(entry)"><MoIcon Icon="@(entry.Kind == AgentCapabilityKind.Skill ? MoIcons.Puzzle : MoIcons.Workflow)" Size="15px" /><strong>@entry.Title</strong></a>
         @if (entry.Title != entry.Name) { <code class="aiw-sub-code">@entry.Name</code> }
+        @if (showTransport) { <code class="mo-vl-badge mo-vl-role--neutral">@Transport(entry)</code> }
         <p class="aiw-row-desc">@entry.Description</p>
     </div>;
 
     private RenderFragment Status(AgentCapabilityEntryInfo entry) =>
         @<span class="aiw-status-text @Role(entry).ToCssClass()"><i class="mo-vl-swatch"></i>@L[StatusKey(entry)]</span>;
+
+    private RenderFragment SourceMode(string? value, string label) => @<a href="@Route(("source", value))"
+        aria-pressed="@(Same(value, Source) ? "true" : "false")">@L[label]</a>;
 
     private RenderFragment Filter(string key, string? value, string label, int count, MoVisualRole role) => @<a class="aiw-chip @role.ToCssClass() @(count == 0 ? "is-zero" : null)"
         aria-pressed="@(Same(value, key == "avail" ? Availability : Source) ? "true" : "false")" href="@Route((key, value))">

@@ -57,7 +57,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private string PageTitleText => L[IsSkill ? "Administration:Skills" : "Administration:Mcp"];
     private string PageSubtitleText => L[IsSkill ? "Workspace:SkillScope" : "Workspace:McpScope"];
     private bool HasFilters => !string.IsNullOrWhiteSpace(Query) || Source is not null || Availability is not null;
-    private int InspectorTab => Tab switch { "tools" => 1, "resources" or "connection" => 2, _ => 0 };
+    private int InspectorTab => Tab switch { "tools" => 1, "resources" when Inspected?.Kind == AgentCapabilityKind.Skill => 2, _ => 0 };
     private IReadOnlyList<AgentCapabilityEntryInfo> Entries => IsSkill ? _state.Management?.Skills ?? [] : _state.Management?.McpEntries ?? [];
     private AgentCapabilityEntryInfo? Inspected => _state.Management?.Entries.FirstOrDefault(entry => Same(entry.Key, Inspect));
     private IReadOnlyList<AgentCapabilityEntryInfo> VisibleEntries => Entries.Where(entry =>
@@ -74,8 +74,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     }
 
     private Task RefreshAsync() => _state.RefreshAsync();
-    private void OnSearch(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("q", Normalize(args.Value))));
-    private void OnSource(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("source", Normalize(args.Value))));
+    private void OnSearch(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
     private void DismissInspection() => NavigationManager.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
     private void SetInspectorTab(int tab) => NavigationManager.NavigateTo(Route(("tab", tab switch
     {

@@ -23,11 +23,12 @@ public partial class ProviderManagePage
     [SupplyParameterFromQuery(Name = "q")] private string? Query { get; set; }
     [SupplyParameterFromQuery(Name = "kind")] private string? Kind { get; set; }
     [SupplyParameterFromQuery(Name = "inspect")] private string? Inspect { get; set; }
-    [SupplyParameterFromQuery(Name = "tab")] private string? Tab { get; set; }
 
     private ProviderAdministrationState State = null!;
     private AIAdministrationDialogSession _dialogs = null!;
-    private IReadOnlyList<AIProviderSettings> Providers => State.Snapshot.Providers;
+    private IReadOnlyList<AIProviderSettings> Providers => State.Snapshot.Providers
+        .OrderBy(provider => Role(provider) switch { MoVisualRole.Success => 0, MoVisualRole.Error => 1, _ => 2 })
+        .ThenByDescending(provider => provider.Configuration.IsDefault).ToArray();
     private AIProviderSettings? Focused => Providers.FirstOrDefault(item => Same(item.Configuration.ProviderId, ProviderId));
     private AIProviderInfo? DefaultProvider => Chat.GetDefaultProvider();
     private bool IsModelInspection => Inspect?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
@@ -36,7 +37,6 @@ public partial class ProviderManagePage
         : Providers.FirstOrDefault(provider => Same(Inspect, ProviderKey(provider)));
     private AIModelConfiguration? InspectedModel => IsModelInspection
         ? InspectedProvider?.Configuration.Models.FirstOrDefault(model => Same(Inspect, ModelKey(InspectedProvider!, model))) : null;
-    private int InspectorTab => Tab switch { "details" => 1, "probe" => 2, _ => 0 };
     private IReadOnlyList<ModelRow> ModelRows => Providers.SelectMany(provider => provider.Configuration.Models.Select(model => new ModelRow(provider, model))).ToArray();
     private IReadOnlyList<ModelRow> VisibleModels => ModelRows.Where(row =>
         (Focused is null || row.Provider == Focused)
@@ -52,10 +52,8 @@ public partial class ProviderManagePage
     }
 
     private Task RefreshAsync() => State.RefreshAsync();
-    private void OnSearch(ChangeEventArgs args) => Navigation.NavigateTo(Route(("q", Normalize(args.Value))));
-    private void OnKind(ChangeEventArgs args) => Navigation.NavigateTo(Route(("kind", Normalize(args.Value))));
+    private void OnSearch(ChangeEventArgs args) => Navigation.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
     private void DismissInspection() => Navigation.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
-    private void SetInspectorTab(int value) => Navigation.NavigateTo(Route(("tab", value switch { 1 => "details", 2 => "probe", _ => null })), replace: true);
     private string Route(params (string Key, object? Value)[] values) => Navigation.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
     private string FocusHref(AIProviderSettings provider) => Route(("provider", provider.Configuration.ProviderId));
     private string InspectHref(AIProviderSettings provider, AIModelConfiguration? model = null) => Route(
@@ -139,7 +137,7 @@ public partial class ProviderManagePage
         if (model is not null && !await _dialogs.ConfirmAsync(L["Workspace:TestUsesTokens"], L["Workspace:InferenceConfirm", model.ModelName], L["Workspace:TestUsesTokens"])) return;
         await State.TestAsync(capture, model);
         if (!State.IsRetired && model is not null)
-            Navigation.NavigateTo(Route(("inspect", ModelKey(provider, model)), ("tab", "probe")));
+            Navigation.NavigateTo(Route(("inspect", ModelKey(provider, model)), ("tab", null)));
     }
 
     private Task ToggleProviderAsync(AIProviderSettings provider) => SaveSettingsAsync(provider, provider.Configuration with { Enabled = !provider.Configuration.Enabled });

@@ -1,23 +1,27 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.Configuration.Models
+@using Monica.AI.Facades
 @using Monica.AI.UI.Localization
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<AIResource> L
 @inject MoTimeFormatter UiTime
+@inject ChatFacade Chat
 
 <header class="ai-administration-header">
+    <div class="ai-administration-identity">
     <span class="ai-administration-seal"><MoIcon Icon="@Icon" Size="24px" /></span>
     <div class="ai-administration-heading">
         <span class="ai-administration-eyebrow">@L["Workspace:Eyebrow"]</span>
         <h1 tabindex="-1" data-aiw-focus-home>@Title</h1>
         <p>@Description</p>
         <div class="ai-administration-meta">
-            <span class="mo-vl-status mo-vl-status--pill @(Environment.EnvironmentName == "Production" ? "mo-vl-role--warning" : "mo-vl-role--info")"><i class="mo-vl-swatch"></i>@Environment.ApplicationName · @Environment.EnvironmentName</span>
+            <span class="mo-vl-status mo-vl-status--pill @HostRole"><i class="mo-vl-swatch"></i>@Environment.ApplicationName · @Environment.EnvironmentName</span>
             @if (Revision is { } revision)
             {
                 <code>@L[ProviderSnapshot is null ? "Workspace:CapabilityRevision" : "Workspace:Revision", revision]</code>
             }
         </div>
+    </div>
     </div>
     <div class="ai-administration-actions">
         @if (CapturedAt is { } capturedAt)
@@ -48,6 +52,17 @@
     [Parameter] public DateTimeOffset? CapturedAt { get; set; }
     /// <summary>Actions for the active route.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
+
+    private string HostRole
+    {
+        get
+        {
+            var runtimeProviders = Chat.GetProviders();
+            if (!runtimeProviders.Any(provider => provider.IsValid)) return "mo-vl-role--error";
+            return (ProviderSnapshot?.Providers.Any(provider => provider.ValidationErrors.Count > 0)
+                    ?? runtimeProviders.Any(provider => !provider.IsValid)) ? "mo-vl-role--warning" : "mo-vl-role--success";
+        }
+    }
 
     private long? Revision => ProviderSnapshot?.Revision ?? CapabilitySnapshot?.Revision;
     private string Icon => Current switch

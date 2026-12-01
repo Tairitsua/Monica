@@ -1,8 +1,11 @@
 .capability-filter-group, .capability-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .capability-actions ::deep button { white-space: normal; }
-.aiw-inv-controls select { background: var(--mud-palette-surface); color: inherit; padding: 6px 8px; border: 1px solid var(--mud-palette-lines-inputs); border-radius: 6px; font: inherit; font-size: 12px; }
+.capability-source-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--mud-palette-divider); border-radius: 7px; background: var(--mud-palette-background-gray); }
+.capability-source-filter a { padding: 3px 9px; border-radius: 5px; color: var(--mud-palette-text-secondary); font-size: 12px; text-decoration: none; }
+.capability-source-filter a[aria-pressed=true] { background: var(--mud-palette-surface); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); color: var(--mud-palette-text-primary); }
+.capability-actions ::deep .mcp-probe-button { min-width: 0; height: 28px; padding-inline: 8px; border-radius: 7px; }
 .aiw-funnel-stage, .aiw-bridge-node { text-decoration: none; }
-.aiw-gate-triplet { display: inline-flex; align-items: center; gap: 4px; }
+.aiw-gate-triplet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .aiw-path-skills { overflow-wrap: anywhere; }
 .aiw-table .aiw-endpoint-code { max-width: min(17vw,180px); }
 @media (max-width: 700px) {

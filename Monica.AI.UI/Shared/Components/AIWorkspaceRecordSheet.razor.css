@@ -1,5 +1,7 @@
-.aiw-sheet-title { min-width: 0; overflow-wrap: anywhere; }
+.aiw-sheet-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.aiw-sheet-icon { flex: none; width: 30px; height: 30px; border-radius: 8px; }
+.aiw-sheet-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .aiw-sheet-title > span { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
-.aiw-sheet-title h2 { margin: 3px 0; font-size: 22px; line-height: 1.2; letter-spacing: -.025em; }
-.aiw-sheet-title > div { color: var(--mud-palette-text-secondary); font-size: 12px; }
-.aiw-sheet-content { display: grid; gap: 14px; min-width: 0; }
+.aiw-sheet-title h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -.015em; }
+.aiw-sheet-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.aiw-sheet-content { display: grid; gap: 16px; min-width: 0; }

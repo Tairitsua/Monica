@@ -1,19 +1,16 @@
-.capability-evidence-toolbar, .capability-evidence-intro, .capability-tool > header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-.capability-evidence-toolbar { justify-content: flex-start; }
-.capability-evidence { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
-.capability-evidence p { color: var(--mud-palette-text-secondary); font-size: 13px; }
-.capability-evidence h3 { font-size: 14px; margin: 0; }
-.capability-evidence-facts { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
-.capability-evidence-facts > div, .capability-tool, .capability-schema { padding: 9px 11px; border: 1px solid var(--mud-palette-divider); border-radius: 8px; min-width: 0; }
-.capability-evidence-facts dt { color: var(--mud-palette-text-secondary); font-size: 11px; }
-.capability-evidence-facts dd { margin: 3px 0 0; font-size: 12px; }
+.capability-evidence-toolbar, .capability-tool > header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.capability-tool > header { justify-content: space-between; }
+.capability-evidence { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.capability-evidence-section { display: grid; gap: 8px; justify-items: start; }
+.capability-evidence p { color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.6; }
+.capability-evidence-section h3 { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.capability-gates { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.capability-evidence-facts { width: 100%; margin: 0; }
+.capability-evidence-facts > div { display: grid; grid-template-columns: minmax(96px, 25%) minmax(0,1fr); align-items: start; gap: 10px; padding-block: 8px; border-bottom: 1px solid var(--mud-palette-divider); }
+.capability-evidence-facts > div:last-child { border: 0; }
+.capability-evidence-facts dt { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.capability-evidence-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+.capability-tool, .capability-schema { padding: 9px 11px; border: 1px solid var(--mud-palette-divider); border-radius: 8px; min-width: 0; }
 .capability-tool { display: grid; gap: 8px; }
 .capability-schema summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
 .capability-schema pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
-@media (max-width: 440px) { .capability-evidence-facts { grid-template-columns: minmax(0,1fr); } }

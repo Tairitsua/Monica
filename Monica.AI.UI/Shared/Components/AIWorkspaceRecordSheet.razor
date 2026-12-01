@@ -1,15 +1,22 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 
 <MoSideSheet Open="true" Width="520px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true" DismissRequested="Dismissed"
              ActiveTabIndex="Tab" ActiveTabIndexChanged="TabChanged" TabPanels="TabPanels">
     <TitleContent>
-        <div class="aiw-sheet-title">
-            <span>@Kind</span>
-            <h2>@Title</h2>
-            <div>@Subtitle</div>
+        <div class="aiw-sheet-identity">
+            @if (!string.IsNullOrWhiteSpace(Icon))
+            {
+                <span class="aiw-sheet-icon mo-vl-tile @Role.ToCssClass()" aria-hidden="true"><MoIcon Icon="@Icon" Size="15px" /></span>
+            }
+            <div class="aiw-sheet-title">
+                @if (Kind is not null) { <span>@Kind</span> }
+                <h2>@Title</h2>
+                @if (Subtitle is not null) { <div class="aiw-sheet-flags">@Subtitle</div> }
+            </div>
         </div>
     </TitleContent>
     <HeaderContent>@Actions</HeaderContent>
@@ -19,6 +26,8 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public string? Kind { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
     [Parameter] public RenderFragment? Subtitle { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }

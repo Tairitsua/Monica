@@ -12,6 +12,13 @@ internal static class AgentCapabilityPresentation
     internal static bool IsSkillImplementationReady(AgentCapabilityEntryInfo entry) => entry.IsBuiltInEnabled
         && entry.DisabledReason is null or SkillCapabilityMessageCode.DisabledReason.CatalogDisabled or SkillCapabilityMessageCode.DisabledReason.EntryDisabled;
 
+    internal static string DirectionKey(AgentCapabilityEntryInfo entry) => entry.McpSourceKind switch
+    {
+        McpCatalogSourceKind.ExternalClient => "Workspace:McpInbound",
+        McpCatalogSourceKind.LocalServer when IsReady(entry) => "Workspace:McpDual",
+        _ => "Workspace:McpOutbound"
+    };
+
     internal static bool IsHostServed(AgentCapabilityEntryInfo entry) => entry.McpHostExposureActive == true;
 
     internal static bool IsExposurePending(AgentCapabilityEntryInfo skill, IReadOnlyList<AgentCapabilityEntryInfo> mcp) =>
