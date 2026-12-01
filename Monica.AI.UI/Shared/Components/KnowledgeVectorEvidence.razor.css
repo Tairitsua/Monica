@@ -1,0 +1,6 @@
+.kr-diagnostic { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
+.kr-diagnostic h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.kr-diagnostic p { margin: 0; color: var(--mud-palette-text-secondary); }
+.kr-diagnostic dl { display: grid; grid-template-columns: minmax(85px,.6fr) minmax(0,1.3fr); gap: 7px 12px; margin: 0; padding-block: 10px; border: 1px solid var(--mud-palette-divider); border-inline: 0; }
+.kr-diagnostic dt { color: var(--mud-palette-text-secondary); }
+.kr-diagnostic dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }

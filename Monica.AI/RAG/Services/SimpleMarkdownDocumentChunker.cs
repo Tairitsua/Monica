@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Monica.AI.RAG.Abstractions;
+using Monica.AI.RAG.Models;
 
 namespace Monica.AI.RAG.Services;
 
@@ -17,6 +18,8 @@ internal partial class SimpleMarkdownDocumentChunker : IDocumentChunker
 
     public string? Description =>
         "Heading + paragraph splitter intended for quick validation and small documents.";
+
+    public ChunkerWindowPolicy WindowPolicy => new(MaxChunkChars, 0, FirstHeadingLevel: 2, LastHeadingLevel: 3);
 
     public IReadOnlyList<string> SupportedExtensions => [".md", ".markdown"];
 

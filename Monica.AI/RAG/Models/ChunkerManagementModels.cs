@@ -2,6 +2,25 @@ using Monica.AI.KnowledgeBase.Models;
 
 namespace Monica.AI.RAG.Models;
 
+/// <summary>Effective character windows and accepted Markdown heading levels for a chunker.</summary>
+/// <param name="MaximumCharacters">Maximum window length in UTF-16 characters.</param>
+/// <param name="OverlapCharacters">Configured maximum overlap between adjacent windows.</param>
+/// <param name="TargetCharacters">Preferred window length, when the chunker uses one.</param>
+/// <param name="MinimumCharacters">Preferred minimum window length, when the chunker uses one.</param>
+/// <param name="FirstHeadingLevel">The shallowest supported Markdown heading level, if applicable.</param>
+/// <param name="LastHeadingLevel">The deepest supported Markdown heading level, if applicable.</param>
+public sealed record ChunkerWindowPolicy(
+    int MaximumCharacters, int OverlapCharacters, int? TargetCharacters = null,
+    int? MinimumCharacters = null, int? FirstHeadingLevel = null, int? LastHeadingLevel = null);
+
+/// <summary>Recorded source and indexed-document counts for a normalized extension across all collections.</summary>
+/// <param name="Extension">Lowercase extension including the leading dot, or empty for sources with no extension.</param>
+/// <param name="DocumentCount">Number of recorded source documents with the extension.</param>
+/// <param name="IndexedCount">Number of those sources whose state is Done.</param>
+/// <param name="KnowledgeBaseIds">Business IDs of the collections containing the sources.</param>
+public sealed record ChunkerExtensionInventory(
+    string Extension, int DocumentCount, int IndexedCount, IReadOnlyList<string> KnowledgeBaseIds);
+
 /// <summary>
 /// Chunker metadata for management UI.
 /// </summary>
@@ -14,6 +33,9 @@ public sealed class ChunkerDescriptor
     public string? Description { get; init; }
 
     public required IReadOnlyList<string> SupportedExtensions { get; init; }
+
+    /// <summary>Effective window policy when supplied by the registered chunker.</summary>
+    public ChunkerWindowPolicy? WindowPolicy { get; init; }
 }
 
 /// <summary>
@@ -36,6 +58,9 @@ public sealed class ChunkerManagementState
     public required IReadOnlyList<ChunkerDescriptor> Chunkers { get; init; }
 
     public required IReadOnlyList<ChunkerRouteDescriptor> Routes { get; init; }
+
+    /// <summary>Extension census from recorded sources, including extensions without a route.</summary>
+    public IReadOnlyList<ChunkerExtensionInventory> Extensions { get; init; } = [];
 }
 
 /// <summary>

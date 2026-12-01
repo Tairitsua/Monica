@@ -15,9 +15,9 @@ internal sealed class RAGBatchIndexOperationRegistry
     internal bool TryGet(string knowledgeBaseId, out RAGBatchIndexOperation? operation)
         => _operations.TryGetValue(knowledgeBaseId, out operation);
 
-    internal bool TryStart(string knowledgeBaseId, out RAGBatchIndexOperation operation)
+    internal bool TryStart(string knowledgeBaseId, int maxConcurrency, out RAGBatchIndexOperation operation)
     {
-        operation = new RAGBatchIndexOperation(knowledgeBaseId);
+        operation = new RAGBatchIndexOperation(knowledgeBaseId, maxConcurrency);
         if (_operations.TryAdd(knowledgeBaseId, operation))
         {
             return true;

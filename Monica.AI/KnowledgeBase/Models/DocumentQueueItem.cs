@@ -25,6 +25,9 @@ public sealed class DocumentQueueItem
     /// </summary>
     public int ChunkCount { get; set; }
 
+    /// <summary>Chunker recorded by the last completed indexing operation, when known.</summary>
+    public string? ChunkerId { get; init; }
+
     /// <summary>
     /// Indexing progress percentage (0-100) when Status is Indexing.
     /// </summary>

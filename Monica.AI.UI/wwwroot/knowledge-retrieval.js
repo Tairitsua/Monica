@@ -1,0 +1,66 @@
+const workspaceFocus = new WeakMap();
+
+export function bindRoving(root) {
+    const state = { last: null, opener: null, generation: 0 };
+    workspaceFocus.set(root, state);
+    root.addEventListener("focusin", event => { state.last = event.target; });
+    root.addEventListener("keydown", event => {
+        const active = event.target.closest("[data-kr-item]");
+        const group = active?.closest("[data-kr-roving]");
+        if (!group) return;
+
+        if (event.key === " " && active.dataset.krQuick) {
+            const alternate = document.getElementById(active.dataset.krQuick);
+            if (!alternate) return;
+            event.preventDefault();
+            alternate.click();
+            return;
+        }
+
+        const directions = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+        if (!(event.key in directions) && event.key !== "Home" && event.key !== "End") return;
+        const rows = [...group.querySelectorAll("[data-kr-item]")].filter(row => !row.disabled);
+        const index = rows.indexOf(active);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? rows.length - 1
+            : Math.max(0, Math.min(rows.length - 1, index + directions[event.key]));
+        if (!rows[next]) return;
+        event.preventDefault();
+        rows.forEach((row, i) => row.tabIndex = i === next ? 0 : -1);
+        rows[next].focus();
+    });
+}
+
+export function reveal(element) {
+    element?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+export function trackEvidenceFocus(root, open) {
+    const state = workspaceFocus.get(root);
+    if (!state) return;
+    const generation = ++state.generation;
+    if (open) {
+        state.opener = root.contains(document.activeElement) ? document.activeElement : state.last;
+        return;
+    }
+
+    const started = performance.now();
+    const restore = () => {
+        if (!root.isConnected || generation !== state.generation) return;
+        if (document.querySelector(".mo-side-sheet")) {
+            if (performance.now() - started < 1000) requestAnimationFrame(restore);
+            return;
+        }
+
+        const opener = state.opener;
+        state.opener = null;
+        if (root.contains(opener) && opener.getClientRects().length && !opener.disabled) {
+            opener.focus({ preventScroll: true });
+        } else {
+            const heading = root.querySelector("h1");
+            if (!heading) return;
+            heading.tabIndex = -1;
+            heading.focus({ preventScroll: true });
+        }
+    };
+    requestAnimationFrame(restore);
+}

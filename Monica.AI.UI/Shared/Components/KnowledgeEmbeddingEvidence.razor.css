@@ -1,0 +1,11 @@
+.kr-diagnostic { display: grid; min-width: 0; gap: 12px; overflow-wrap: anywhere; }
+.kr-diagnostic > p { margin: 0; color: var(--mud-palette-text-secondary); }
+.kr-model-evidence {
+    display: grid; gap: 7px; padding: 12px; min-width: 0; border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px; background: var(--mud-palette-background);
+}
+.kr-model-evidence header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 6px 10px; }
+.kr-model-evidence h3 { font-weight: 600; font-size: 14px; margin: 0; }
+.kr-model-evidence :is(code,small) { color: var(--mud-palette-text-secondary); }
+.kr-diagnostic-actions { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; }
+.kr-diagnostic-error { color: color-mix(in srgb,var(--mud-palette-error) 78%,var(--mud-palette-text-primary)); margin: 0; }

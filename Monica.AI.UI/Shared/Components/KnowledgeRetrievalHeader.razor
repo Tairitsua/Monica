@@ -1,0 +1,126 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Navigation
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@using Monica.UI.Shell.Support
+@inject IStringLocalizer<AIResource> L
+@inject PageAccessEvaluator PageAccess
+@inject KnowledgeRetrievalState Workbench
+@inject MoTimeFormatter Time
+@implements IAsyncDisposable
+
+<MoPageMasthead Title="@Title" Icon="@Current.Icon" Crumb="@K("eyebrow")" HeadingId="kr-page-title">
+    <Meta>
+        @if (Workbench.Snapshot?.Store is { } store)
+        {
+            <button class="kr-header-probe" type="button" @onclick='() => OpenEvidence.InvokeAsync("vector-store")'>
+                <KnowledgeStatus Role="@StoreRole" Live="@(StoreRole == MoVisualRole.Success)">
+                    @store.ProviderDisplayName · @(StoreRole == MoVisualRole.Error ? K("vsStatusFail") :
+                        store.VectorStoreName ?? K(StoreRole == MoVisualRole.Success ? "vectorsObserved" : "vsStatusIdle"))
+                </KnowledgeStatus>
+            </button>
+        }
+        <span class="mo-vl-id-chip">@K("tz") · @Time.FormatZoneLabel(Workbench.Snapshot?.CapturedAt ?? DateTimeOffset.UtcNow)</span>
+        @if (Selected is { } item)
+        {
+            <MoCopyButton Value="@item.Id" Label="@K("copyCollectionId", item.Id)">@item.Id</MoCopyButton>
+            @if (Workbench.Snapshot?.Store is { } vectorStore)
+            {
+                <span class="mo-vl-id-chip">@K("colCollectionChip", vectorStore.CollectionNamePrefix + item.Id)</span>
+            }
+        }
+    </Meta>
+    <Actions>
+        @if (Workbench.Snapshot is { } snapshot)
+        {
+            <span class="kr-header-captured"><small>@K("captured")</small><time datetime="@snapshot.CapturedAt.ToString("O")">@Time.FormatTime(snapshot.CapturedAt)</time></span>
+        }
+        @if (Collection is not null) { @Actions }
+        <MudButton Variant="@(Actions is null || Collection is not null ? Variant.Filled : Variant.Outlined)"
+                   Color="@(Actions is null || Collection is not null ? Color.Primary : Color.Default)" Size="Size.Small" StartIcon="@MoIcons.Refresh"
+                   Disabled="@Busy" OnClick="@Refresh">@K("refresh")</MudButton>
+        @if (Collection is null) { @Actions }
+    </Actions>
+</MoPageMasthead>
+<MoWorkbenchNavigation Compact="true" Class="kr-header-nav" Label="@K("navLabel")">
+    @foreach (var route in Routes.Where(route => _allowed.Contains(route.Url)))
+    {
+        var count = GetCount(route.Index);
+        <a href="@route.Url" aria-current="@(Collection is null && CurrentRoute == route.Url ? "page" : null)">
+            <MoIcon Icon="@route.NavIcon" Size="15px" />@K($"nav.{route.Index}")
+            @if (count.Value > 0)
+            {
+                <span class="kr-header-count mo-vl-badge @count.Role.ToCssClass()">@count.Value</span>
+            }
+        </a>
+    }
+    @if (Selected is { } selected)
+    {
+        <span class="kr-header-separator" aria-hidden="true">/</span>
+        <a href="@KnowledgeRetrievalRoutes.Collection(selected.Id)" aria-current="page"><MoIcon Icon="@MoIcons.FolderOpen" Size="15px" />@selected.Collection.Name</a>
+    }
+</MoWorkbenchNavigation>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string CurrentRoute { get; set; } = "";
+    [Parameter] public string? Collection { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback Refresh { get; set; }
+    [Parameter] public EventCallback<string> OpenEvidence { get; set; }
+
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private HashSet<string> _allowed = [];
+    private KnowledgeCollectionView? Selected => Workbench.Snapshot?.Find(Collection);
+    private (int Index, string Url, string NavIcon, string Icon) Current => Routes.Single(route => route.Url == CurrentRoute);
+    private static readonly (int Index, string Url, string NavIcon, string Icon)[] Routes =
+    [
+        (0, KnowledgeRetrievalRoutes.CORPUS, MoIcons.Library, MoIcons.BookSearch),
+        (1, KnowledgeRetrievalRoutes.QUEUE, MoIcons.ListVideo, MoIcons.Database),
+        (2, KnowledgeRetrievalRoutes.LAB, MoIcons.TextSearch, MoIcons.TextSearch),
+        (3, KnowledgeRetrievalRoutes.CHUNKERS, MoIcons.Split, MoIcons.Split)
+    ];
+    private MoVisualRole StoreRole => Workbench.VectorProbe is { } probe
+        ? probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error
+        : Workbench.Snapshot?.Collections.Any(kb => kb.Evidence.VectorStoreUnavailable) == true ? MoVisualRole.Error
+        : Workbench.Snapshot?.Collections.Any(kb => kb.VectorState is "Present" or "Missing") == true
+            ? MoVisualRole.Success : MoVisualRole.Neutral;
+
+    private (int Value, MoVisualRole Role) GetCount(int route)
+    {
+        if (Workbench.Snapshot is not { } snapshot) return default;
+        var bound = snapshot.Collections.Where(kb => kb.IsBound);
+        return route switch
+        {
+            0 when snapshot.Collections.Any(kb => kb.Standing == "attention")
+                => (snapshot.Collections.Count(kb => kb.Standing == "attention"), MoVisualRole.Error),
+            0 => (snapshot.Collections.Count, MoVisualRole.Neutral),
+            1 => (bound.Sum(kb => kb.NeedWork), bound.Any(kb => kb.Errors > 0) ? MoVisualRole.Error
+                : bound.Any(kb => kb.Indexing > 0) ? MoVisualRole.Info : MoVisualRole.Warning),
+            3 => (snapshot.Unrouted.Count(), MoVisualRole.Warning),
+            _ => default
+        };
+    }
+
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                var allowed = new HashSet<string>();
+                foreach (var route in Routes)
+                    if (await PageAccess.IsAuthorizedAsync(route.Url, token)) allowed.Add(route.Url);
+                _lifetime.TryApply(() => _allowed = allowed);
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

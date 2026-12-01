@@ -62,6 +62,7 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
         var services = context.Services;
         services.TryAddSingleton<ITokenCountProvider, EstimatedUtf8TokenCountProvider>();
         services.AddSingleton<RAGIndexingActivity>();
+        services.AddSingleton<RAGReadinessService>();
         services.AddSingleton<RAGDocumentService>();
         services.AddSingleton<RAGDocumentIndexingService>();
         services.AddSingleton<RAGVectorStoreService>();
@@ -83,6 +84,7 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
             sp.GetRequiredService<ILogger<RAGSearchFacade>>()));
         services.AddScoped(sp => new RAGIndexingFacade(
             sp.GetRequiredService<RAGDocumentService>(),
+            sp.GetRequiredService<RAGReadinessService>(),
             sp.GetRequiredService<BatchIndexCoordinator>(),
             sp.GetRequiredService<ChunkViewCoordinator>(),
             sp.GetRequiredService<ILogger<RAGIndexingFacade>>()));

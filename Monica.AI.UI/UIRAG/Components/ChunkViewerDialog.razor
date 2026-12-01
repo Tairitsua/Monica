@@ -10,10 +10,10 @@
 @inject IStringLocalizer<AIResource> L
 @inject IJSRuntime JSRuntime
 
-<div class="chunk-viewer-dialog" @ref="_viewerRoot">
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" ContentClass="chunk-viewer-dialog-body pa-0" ActionsClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px;overflow:hidden">
-    <TitleContent><MoDialogHeading Text="@L["KnowledgeDialogs:ChunkTitle", DocumentName]" /></TitleContent>
-    <DialogContent>
+<MoSideSheet Title="@L["KnowledgeDialogs:ChunkTitle", DocumentName]" Width="640px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
+        <div class="chunk-viewer-dialog" @ref="_viewerRoot">
+
         <div class="chunk-viewer-root">
             <div class="chunk-viewer-context">
                 <div class="chunk-viewer-provenance">
@@ -45,14 +45,13 @@
                 }
             </div>
         </div>
-    </DialogContent>
-    <DialogActions><div class="chunk-viewer-actions"><MudButton OnClick="Close">@L["Common:Close"]</MudButton></div></DialogActions>
-</MudDialog>
-</div>
+
+        </div>
+    </ChildContent>
+</MoSideSheet>
 
 @code {
-    [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+
 
     /// <summary>The source document display name used by the native dialog heading.</summary>
     [Parameter]
@@ -133,8 +132,6 @@
             : string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Uploaded, StringComparison.OrdinalIgnoreCase)
                 ? L["KnowledgeBase:Documents:Source:Uploaded"].Value
                 : L["KnowledgeBase:Documents:Source:Unknown"].Value;
-
-    private void Close() => MudDialog.Close();
 
     private string BuildScrollSignature()
     {

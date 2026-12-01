@@ -1,0 +1,12 @@
+@using Monica.UI.Shared.Components.Visual
+
+<span class="mo-vl-status @(Pill ? "mo-vl-status--pill" : null) @(Live ? "mo-vl-status--live" : null) @Role.ToCssClass()">
+    <span class="mo-vl-status-dot" aria-hidden="true"></span>@ChildContent
+</span>
+
+@code {
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
+    [Parameter] public bool Pill { get; set; } = true;
+    [Parameter] public bool Live { get; set; }
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

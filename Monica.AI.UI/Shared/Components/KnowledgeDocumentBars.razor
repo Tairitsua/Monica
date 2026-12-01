@@ -1,0 +1,36 @@
+@using System.Globalization
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.AI.KnowledgeBase.Models
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+<div class="kr-track" role="img" aria-label="@Description" title="@Description">
+    @if (Collection.Documents.Count > 0)
+    {
+        <span class="kr-track-population @(!Collection.IsBound ? "kr-hatch" : null)"
+              style="@($"width:{Percent(Collection.Documents.Count, Math.Max(Maximum, Collection.Documents.Count))}")">
+            @if (Collection.IsBound)
+            {
+                @foreach (var (status, count) in Counts.Where(x => x.Count > 0))
+                {
+                    <i class="@KnowledgeRetrievalRoutes.Role(status).ToCssClass()" style="@($"flex:{count}")"></i>
+                }
+            }
+        </span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public KnowledgeCollectionView Collection { get; set; } = null!;
+    [Parameter] public int Maximum { get; set; }
+    private (DocumentStatus Status, int Count)[] Counts =>
+        [(DocumentStatus.Done, Collection.Done), (DocumentStatus.Indexing, Collection.Indexing),
+         (DocumentStatus.Pending, Collection.Pending), (DocumentStatus.Error, Collection.Errors)];
+    private string Description => Collection.IsBound
+        ? string.Join(" · ", Counts.Select(c => $"{L[$"KnowledgeRetrieval:docStatus.{c.Status}"]} {c.Count}"))
+        : L["KnowledgeRetrieval:pipelineLegend.lookup"].Value;
+    private static string Percent(int value, int maximum) =>
+        (100d * value / maximum).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+}

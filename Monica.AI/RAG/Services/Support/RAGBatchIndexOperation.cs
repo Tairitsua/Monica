@@ -5,7 +5,7 @@ namespace Monica.AI.RAG.Services.Support;
 /// <summary>
 /// Owns cancellation, progress, and terminal state for one knowledge-base batch indexing run.
 /// </summary>
-internal sealed class RAGBatchIndexOperation(string knowledgeBaseId) : IDisposable
+internal sealed class RAGBatchIndexOperation(string knowledgeBaseId, int maxConcurrency) : IDisposable
 {
     private readonly object _syncRoot = new();
     private readonly CancellationTokenSource _cancellation = new();
@@ -13,6 +13,9 @@ internal sealed class RAGBatchIndexOperation(string knowledgeBaseId) : IDisposab
 
     /// <summary>Knowledge base being indexed.</summary>
     public string KnowledgeBaseId { get; } = knowledgeBaseId;
+
+    /// <summary>Effective concurrent document limit for this batch.</summary>
+    public int MaxConcurrency { get; } = maxConcurrency;
 
     /// <summary>Cancellation token owned by this operation.</summary>
     public CancellationToken CancellationToken => _cancellation.Token;

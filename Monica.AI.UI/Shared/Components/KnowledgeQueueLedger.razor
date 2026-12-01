@@ -1,0 +1,213 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.KnowledgeBase.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes
+@inject IStringLocalizer<AIResource> L
+@inject KnowledgeRetrievalState Workbench
+@inject MoTimeFormatter Time
+
+<section class="kr-panel">
+    <header class="kr-controls kr-panel-pad">
+        <div class="kr-inline kr-two-copy">
+            <span class="kr-tile-icon @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@(IsCollection ? MoIcons.FileText : MoIcons.ListVideo)" Size="17px" /></span>
+            <div><h2>@K(IsCollection ? "docsTableTitle" : "queueLedgerTitle")</h2></div>
+            <span class="mo-vl-id-chip">@K("corpusInvCount", Visible.Length, Documents.Count)</span>
+        </div>
+        @if (Actions is not null) { <div class="kr-button-row">@Actions</div> }
+    </header>
+    <div class="kr-toolbox">
+        <div class="kr-controls">
+            <div class="kr-button-row" role="group" aria-label="@K("colDocStatus")">
+                <MoFilterChip Label="@K("filterAll")" Count="@Documents.Count" Selected="@(string.IsNullOrEmpty(Status) || Status == "all")" Role="MoVisualRole.Primary" Class="mo-vl-chip--instrument" SelectedChanged="@(() => SetStatus.InvokeAsync(null))" />
+                @foreach (var status in Statuses)
+                {
+                    <MoFilterChip Label="@K($"docStatus.{status}")" Count="@Documents.Count(d => d.Status == status)"
+                                  Selected="@string.Equals(Status, status.ToString(), StringComparison.OrdinalIgnoreCase)"
+                                  Role="@Role(status)" ShowDot="true" Class="mo-vl-chip--instrument"
+                                  SelectedChanged="@(() => SetStatus.InvokeAsync(status.ToString()))" />
+                }
+            </div>
+            <label class="kr-field kr-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
+                <input type="search" value="@Filter" placeholder="@K("searchDocsPlaceholder")" aria-label="@K("searchDocsPlaceholder")"
+                       @oninput="e => SetFilter.InvokeAsync((string?)e.Value)" />
+            </label>
+        </div>
+        <div class="kr-batch-bar">
+            <div class="kr-button-row">
+                <b>@K("selectedCount", Selected.Length)</b>
+                <MudButton Size="Size.Small" Disabled="@(!Visible.Any(CanSelect))" OnClick="SelectEligibleAsync">@K("selectEligible")</MudButton>
+                <MudButton Size="Size.Small" Disabled="@(Selected.Length == 0)" OnClick="@(() => SetSelection.InvokeAsync([]))">@K("clearSelection")</MudButton>
+                @if (HiddenCount > 0) { <MoValueMark Role="MoVisualRole.Warning">@K("hiddenSelected", HiddenCount)</MoValueMark> }
+                @if (Selected.Select(d => d.KnowledgeBaseId).Distinct().Count() is > 1 and var targetCount)
+                {
+                    <span class="kr-muted">@K("idxBatchMultiKbNote", targetCount)</span>
+                }
+            </div>
+            <div class="kr-button-row">
+                <label class="kr-concurrency">@K("concurrencyLabel")
+                    <input type="number" min="1" max="10" value="@Concurrency" @onchange="ChangeConcurrencyAsync" />
+                </label>
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
+                           Disabled="@(Busy || Selected.Length == 0)" OnClick="@(() => StartBatches.InvokeAsync(Selected))">@K("indexSelected")</MudButton>
+            </div>
+        </div>
+    </div>
+    @if (Visible.Length == 0)
+    {
+        <MoContentState Compact="true">
+            <MoIcon Icon="@MoIcons.FileText" Size="24px" />
+            <h3>@K(Documents.Count == 0 ? "emptyDocsTitle" : "noMatchDocs")</h3>
+            @if (Documents.Count == 0) { <p>@K(IsCollection ? "emptyDocsDesc" : "noRagDocuments")</p> }
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@ClearFilters">@K("clearFilters")</MudButton>
+        </MoContentState>
+    }
+    else
+    {
+        <table class="kr-table">
+            <thead><tr>
+                <th scope="col" aria-label="@K("colSelect")"></th>
+                <th scope="col">@K("colDocName")</th>
+                <th scope="col">@K(IsCollection ? "colDocSource" : "colKb")</th>
+                <th scope="col">@K("colDocStatus")</th>
+                <th scope="col">@K("colDocChunks")</th>
+                <th scope="col">@K("colDocIndexedAt")</th>
+                <th scope="col">@K("colDocActions")</th>
+            </tr></thead>
+            <tbody>
+                @foreach (var doc in Visible)
+                {
+                    var collection = Workbench.Snapshot?.Find(doc.KnowledgeBaseId);
+                    <tr @key="Key(doc)">
+                        <td data-label="@K("colSelect")">
+                            <input type="checkbox" aria-label="@doc.Name" disabled="@(!CanSelect(doc))"
+                                   checked="@SelectedKeys.Contains(Key(doc))" @onchange="e => ToggleAsync(doc, (bool)e.Value!)" />
+                        </td>
+                        <td data-label="@K("colDocName")"><div class="kr-record">
+                            <button type="button" class="mo-vl-link" @onclick='() => Open(doc, "source")'><b>@doc.Name</b></button>
+                            <small class="kr-mono kr-muted">@doc.Id</small>
+                        </div></td>
+                        <td data-label="@K(IsCollection ? "colDocSource" : "colKb")">
+                            @if (IsCollection)
+                            {
+                                <div class="kr-record">
+                                    <span><MoValueMark Role="@(doc.SourceKind == "markdown" ? MoVisualRole.Info : MoVisualRole.Third)">@K($"sourceKind.{SourceKind(doc.SourceKind)}")</MoValueMark></span>
+                                    @if (doc.SourceGroupKey is not null) { <small class="kr-mono">@doc.SourceGroupKey</small> }
+                                </div>
+                            }
+                            else if (collection is not null)
+                            {
+                                <div class="kr-record"><a class="mo-vl-link" href="@Collection(collection.Id)">@collection.Collection.Name</a>
+                                    <small class="kr-mono kr-muted">@(collection.Collection.EmbeddingModelName ?? "—")</small>
+                                </div>
+                            }
+                        </td>
+                        <td data-label="@K("colDocStatus")">
+                            <div class="kr-record">
+                                <span><KnowledgeStatus Role="@Role(doc.Status)" Live="@(doc.Status == DocumentStatus.Indexing)">@K($"docStatus.{doc.Status}")</KnowledgeStatus></span>
+                                @if (doc.Status == DocumentStatus.Indexing)
+                                {
+                                    <div class="kr-inline kr-muted"><progress max="100" value="@Math.Clamp(doc.Progress, 0, 100)" aria-label="@K("docStatus.Indexing")"></progress><span class="kr-mono">@doc.Progress%</span></div>
+                                }
+                                @if (doc.Status == DocumentStatus.Error && !string.IsNullOrEmpty(doc.ErrorMessage))
+                                {
+                                    <button type="button" class="kr-error-snippet" @onclick='() => Open(doc, "error")'>@Clip(doc.ErrorMessage)</button>
+                                }
+                            </div>
+                        </td>
+                        <td data-label="@K("colDocChunks")"><div class="kr-record"><b class="kr-mono">@doc.ChunkCount</b>
+                            @if (doc.ChunkerId is not null) { <small class="kr-mono kr-muted">@doc.ChunkerId</small> }
+                        </div></td>
+                        <td data-label="@K("colDocIndexedAt")">
+                            @if (doc.IndexedAt is { } timestamp)
+                            {
+                                <time class="kr-mono kr-muted" datetime="@timestamp.ToString("O")">@Time.Format(timestamp)</time>
+                            }
+                            else { <span class="kr-muted">—</span> }
+                        </td>
+                        <td data-label="@K("colDocActions")"><div class="kr-button-row">
+                            @if (IsCollection)
+                            {
+                                <button type="button" class="kr-icon-action" title="@K("actPreviewSource")" aria-label="@K("actPreviewSource")" @onclick='() => Open(doc, "source")'><MoIcon Icon="@MoIcons.FileText" Size="16px" /></button>
+                            }
+                            <button type="button" class="kr-icon-action" title="@K("actInspectChunks")" aria-label="@K("actInspectChunks")" @onclick='() => Open(doc, "chunks")'><MoIcon Icon="@MoIcons.Split" Size="16px" /></button>
+                            @if (CanSelect(doc))
+                            {
+                                <button type="button" class="kr-icon-action" title="@K("actIndexNow")" aria-label="@K("actIndexNow")" disabled="@Busy" @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="16px" /></button>
+                            }
+                            @if (doc.Status == DocumentStatus.Done && collection is not null && !Workbench.IsBatchActive(collection))
+                            {
+                                <button type="button" class="kr-icon-action" title="@K("actReindex")" aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="16px" /></button>
+                            }
+                            @if (doc.Status == DocumentStatus.Error)
+                            {
+                                <button type="button" class="kr-icon-action kr-danger" title="@K("actViewError")" aria-label="@K("actViewError")" @onclick='() => Open(doc, "error")'><MoIcon Icon="@MoIcons.Warning" Size="16px" /></button>
+                            }
+                            @if (IsCollection)
+                            {
+                                <button type="button" class="kr-icon-action kr-danger" title="@K("actDeleteDoc")" aria-label="@K("actDeleteDoc")"
+                                        disabled="@(doc.Status == DocumentStatus.Indexing || collection is not null && Workbench.IsBatchActive(collection))" @onclick="() => Delete.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Delete" Size="16px" /></button>
+                            }
+                        </div></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DocumentQueueItem> Documents { get; set; } = [];
+    [Parameter] public bool IsCollection { get; set; }
+    [Parameter] public string? Filter { get; set; }
+    [Parameter] public string? Status { get; set; }
+    [Parameter] public string[]? Selection { get; set; }
+    [Parameter] public int Concurrency { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public EventCallback<string?> SetFilter { get; set; }
+    [Parameter] public EventCallback<string?> SetStatus { get; set; }
+    [Parameter] public EventCallback<string[]> SetSelection { get; set; }
+    [Parameter] public EventCallback<int> SetConcurrency { get; set; }
+    [Parameter] public EventCallback ClearFilters { get; set; }
+    [Parameter] public EventCallback<string> OpenEvidence { get; set; }
+    [Parameter] public EventCallback<IReadOnlyList<DocumentQueueItem>> StartBatches { get; set; }
+    [Parameter] public EventCallback<DocumentQueueItem> StartOne { get; set; }
+    [Parameter] public EventCallback<DocumentQueueItem> Reindex { get; set; }
+    [Parameter] public EventCallback<DocumentQueueItem> Delete { get; set; }
+
+    private static readonly DocumentStatus[] Statuses = [DocumentStatus.Indexing, DocumentStatus.Pending, DocumentStatus.Error, DocumentStatus.Done];
+    private DocumentQueueItem[] Visible { get; set; } = [];
+    private DocumentQueueItem[] Selected { get; set; } = [];
+    private HashSet<string> SelectedKeys { get; set; } = [];
+    private int HiddenCount => Selected.Length - Visible.Count(doc => SelectedKeys.Contains(Key(doc)));
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+    private static string Clip(string message) => message.Length > 68 ? message[..68] + "…" : message;
+    private static string SourceKind(string? kind) => kind is "markdown" or "uploaded" ? kind : "unknown";
+    private static string Key(DocumentQueueItem item) => $"{item.KnowledgeBaseId}::{item.Id}";
+    private bool CanSelect(DocumentQueueItem document) => document.Status is DocumentStatus.Pending or DocumentStatus.Error
+        && Workbench.Snapshot?.Find(document.KnowledgeBaseId) is { IsProviderValid: true } kb && !Workbench.IsBatchActive(kb);
+
+    protected override void OnParametersSet()
+    {
+        Visible = Documents.Where(doc => (!Enum.TryParse<DocumentStatus>(Status, true, out var wanted) || doc.Status == wanted)
+            && Matches(Filter, doc.Name, doc.Id, doc.ChunkerId)).ToArray();
+        var requested = (Selection ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var scope = IsCollection ? Documents : Workbench.Snapshot!.Collections.Where(kb => kb.IsBound).SelectMany(kb => kb.Documents);
+        Selected = scope.Where(doc => requested.Contains(Key(doc)) && CanSelect(doc)).ToArray();
+        SelectedKeys = Selected.Select(Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private Task ToggleAsync(DocumentQueueItem document, bool value)
+    {
+        if (value) SelectedKeys.Add(Key(document)); else SelectedKeys.Remove(Key(document));
+        return SetSelection.InvokeAsync(SelectedKeys.ToArray());
+    }
+
+    private Task SelectEligibleAsync() => SetSelection.InvokeAsync(SelectedKeys.Union(Visible.Where(CanSelect).Select(Key)).ToArray());
+    private Task Open(DocumentQueueItem document, string kind) => OpenEvidence.InvokeAsync(Inspect(kind, document.KnowledgeBaseId, document.Id));
+    private Task ChangeConcurrencyAsync(ChangeEventArgs args)
+        => SetConcurrency.InvokeAsync(int.TryParse(args.Value?.ToString(), out var value) ? Math.Clamp(value, 1, 10) : Concurrency);
+}

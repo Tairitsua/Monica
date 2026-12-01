@@ -1,0 +1,113 @@
+@using System.Diagnostics
+@using Microsoft.Extensions.Localization
+@using Monica.AI.RAG.Facades
+@using Monica.AI.RAG.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.Core.Results
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<AIResource> L
+@inject KnowledgeRetrievalState Workbench
+@inject EmbeddingModelFacade Embeddings
+@inject MoTimeFormatter Time
+@implements IAsyncDisposable
+
+<div class="kr-diagnostic">
+    <p>@K("sheetEmbedSubtitle")</p>
+    @if (_models is null && _error is null)
+    {
+        <MoContentState Loading="true" Compact="true"><MudProgressCircular Size="Size.Small" Indeterminate="true" /><p>@K("loading")</p></MoContentState>
+    }
+    else if (_error is not null)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Error" Title="@K("evidenceLoadFailed")">@_error</MoSemanticCallout>
+    }
+    else if (_models is { Count: 0 })
+    {
+        <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Cpu" Size="22px" /><p>@K("noEmbeddingModels")</p></MoContentState>
+    }
+    else if (_models is not null)
+    {
+        @foreach (var model in _models)
+        {
+            <article class="kr-model-evidence" @key="model.ModelKey">
+                <header>
+                    <div><h3>@model.ModelName</h3><code>@model.ProviderDisplayName · @model.ProviderId</code></div>
+                    <KnowledgeStatus Role="@(model.IsProviderValid ? MoVisualRole.Success : MoVisualRole.Error)">@K(model.IsProviderValid ? "sheetEmbedValid" : "sheetEmbedInvalid")</KnowledgeStatus>
+                </header>
+                <div class="kr-diagnostic-actions">
+                    <MoValueMark Role="MoVisualRole.Third">@(model.Dimensions is { } dimensions ? $"{dimensions}d" : K("unknownDimensions"))</MoValueMark>
+                    @if (Workbench.ModelProbes.TryGetValue(model.ModelKey, out var probe))
+                    {
+                        <MoValueMark Role="@(probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error)">
+                            @(probe.Succeeded ? Durations.TryGetValue(model.ModelKey, out var elapsed)
+                                ? K("sheetEmbedTestOk", probe.Dimensions ?? 0, Math.Round(elapsed.TotalMilliseconds))
+                                : K("probeDimensions", probe.Dimensions ?? 0) : K("vsStatusFail"))
+                        </MoValueMark>
+                    }
+                    else
+                    {
+                        <small>@K("sheetEmbedNotTested")</small>
+                    }
+                </div>
+                @foreach (var error in model.ConfigurationErrors)
+                { <p class="kr-diagnostic-error">@error</p> }
+                @if (_errors.TryGetValue(model.ModelKey, out var failure))
+                { <p class="kr-diagnostic-error" role="status">@failure</p> }
+                @if (Workbench.ModelProbes.TryGetValue(model.ModelKey, out var tested))
+                { <small>@Time.Format(tested.TestedAt)</small> }
+                <div><MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Play" Disabled="@(!model.IsProviderValid)" aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"
+                                OnClick="@(() => TestAsync(model))">@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</MudButton></div>
+            </article>
+        }
+    }
+</div>
+
+@code {
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly Dictionary<string, string> _errors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TimeSpan> Durations = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _running = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<EmbeddingModelDiagnosticInfo>? _models;
+    private string? _error;
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                var result = await Embeddings.GetEmbeddingModelDiagnosticsAsync();
+                token.ThrowIfCancellationRequested();
+                _models = result.Data;
+                _error = result.IsFailure() ? result.Message ?? K("evidenceLoadFailed") : null;
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+    }
+
+    private async Task TestAsync(EmbeddingModelDiagnosticInfo model)
+    {
+        if (_lifetime.IsRetired || !_running.Add(model.ModelKey)) return;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                var start = Stopwatch.GetTimestamp();
+                var result = await Embeddings.TestEmbeddingModelConnectionAsync(model.ProviderId, model.ModelName, token);
+                token.ThrowIfCancellationRequested();
+                Durations[model.ModelKey] = Stopwatch.GetElapsedTime(start);
+                _errors.Remove(model.ModelKey);
+                if (result.Data is { } probe) Workbench.ModelProbes[model.ModelKey] = probe;
+                if (result.IsFailure() || result.Data is { Succeeded: false })
+                    _errors[model.ModelKey] = result.Data?.Message ?? result.Message ?? K("failedOperation");
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        finally { _running.Remove(model.ModelKey); }
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

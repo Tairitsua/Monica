@@ -1,0 +1,108 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.KnowledgeBase.Models
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<AIResource> L
+@inject KnowledgeRetrievalState Workbench
+@inject MoTimeFormatter Time
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="kr-page" @ref="_root">
+    <KnowledgeRetrievalHeader Title="@Title" CurrentRoute="@Route" Collection="@Collection"
+                        Actions="@Actions" Refresh="@Refresh" Busy="@Busy" OpenEvidence="@OpenEvidence" />
+    @if (Workbench.CaptureError is { } error && Workbench.Snapshot is { } previous)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@K("staleTitle")">
+            @K("staleNote", Time.FormatTime(previous.CapturedAt))
+            <small class="kr-error-detail">@error</small>
+        </MoSemanticCallout>
+    }
+    @if (Workbench.Snapshot is null)
+    {
+        <section class="kr-sig">
+            <MoContentState Loading="@(Workbench.CaptureError is null || Busy)">
+                @if (Workbench.CaptureError is { } failure && !Busy)
+                {
+                    <MoIcon Icon="@MoIcons.Error" Size="24px" />
+                    <h2>@K("loadFailed")</h2><p>@failure</p>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="@Refresh">@K("refresh")</MudButton>
+                }
+                else
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <p>@K("loading")</p>
+                }
+            </MoContentState>
+        </section>
+    }
+    else
+    {
+        @ChildContent
+    }
+    @if (Inspection != "chunk-test")
+    {
+        <KnowledgeRetrievalEvidence Key="@Inspection" MatchedChunk="@InspectionChunk" Raw="@(InspectionRaw == "1")"
+                                   Close="@CloseEvidence" SetRaw="@SetRaw" StartIndexing="@StartIndexing" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Route { get; set; } = "";
+    [Parameter] public string? Collection { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string? Inspection { get; set; }
+    [Parameter] public int? InspectionChunk { get; set; }
+    [Parameter] public string? InspectionRaw { get; set; }
+    [Parameter] public EventCallback<string> OpenEvidence { get; set; }
+    [Parameter] public EventCallback CloseEvidence { get; set; }
+    [Parameter] public EventCallback Refresh { get; set; }
+    [Parameter] public EventCallback<bool> SetRaw { get; set; }
+    [Parameter] public EventCallback<DocumentQueueItem> StartIndexing { get; set; }
+
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private Task<IJSObjectReference>? _attachment;
+    private bool _evidenceOpen;
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var open = !string.IsNullOrEmpty(Inspection);
+        var evidenceChanged = _evidenceOpen != open;
+        _evidenceOpen = open;
+        if (!firstRender && !evidenceChanged) return;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                var module = await (_attachment ??= AttachAsync());
+                if (token.IsCancellationRequested || open != _evidenceOpen) return;
+                if (evidenceChanged) await module.InvokeVoidAsync("trackEvidenceFocus", token, _root, open);
+            });
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+    }
+
+    private async Task<IJSObjectReference> AttachAsync()
+    {
+        var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/knowledge-retrieval.js");
+        _module = module;
+        if (!_lifetime.Token.IsCancellationRequested) await module.InvokeVoidAsync("bindRoving", _lifetime.Token, _root);
+        return module;
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync(async () =>
+    {
+        if (_module is null) return;
+        try { await _module.DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    });
+}

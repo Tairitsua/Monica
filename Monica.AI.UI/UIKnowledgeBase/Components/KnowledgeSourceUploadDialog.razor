@@ -1,0 +1,80 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+@inject KnowledgeRetrievalState Workbench
+@implements IAsyncDisposable
+
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+    <TitleContent><MoDialogHeading Text="@K("dlgUploadTitle")" /></TitleContent>
+    <DialogContent>
+        <MudStack Spacing="3">
+            <p>@K("uploadLimitHint")</p>
+            <MudFileUpload T="IBrowserFile" Accept=".md,.markdown,.txt,.pdf" MaximumFileCount="1" FilesChanged="ReadFileAsync">
+                <CustomContent Context="upload">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Upload" Disabled="@_reading" OnClick="upload.OpenFilePickerAsync">@K("chooseFile")</MudButton>
+                </CustomContent>
+            </MudFileUpload>
+            <MudTextField T="string" @bind-Value="_fileName" Immediate="true" Label="@K("dlgUploadFileName")" Variant="Variant.Outlined" />
+            <MudTextField T="string" @bind-Value="_content" Immediate="true" Label="@K("dlgUploadContent")" Variant="Variant.Outlined" Lines="8" />
+            @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+            @if (HasSupportedName && Workbench.Snapshot?.Chunking is { } routing
+                && !routing.Routes.Any(route => string.Equals(route.Extension, Extension, StringComparison.OrdinalIgnoreCase)))
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@K("unroutedUploadWarn", Extension)">
+                    @K("bindingLookupHint")
+                </MoSemanticCallout>
+            }
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">@K("dlgCancel")</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanSubmit)" OnClick="Submit">@K("dlgUploadSubmit")</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    private const int MAX_BYTES = 10 * 1024 * 1024;
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private bool _reading;
+    private string _fileName = "", _content = "";
+    private string? _error;
+    private string Extension => Path.GetExtension(_fileName.Trim()).ToLowerInvariant();
+    private bool HasSupportedName => Extension is ".md" or ".markdown" or ".txt" or ".pdf";
+    private bool CanSubmit => !_reading && HasSupportedName && !string.IsNullOrWhiteSpace(_content)
+        && System.Text.Encoding.UTF8.GetByteCount(_content) <= MAX_BYTES;
+    private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
+
+    private async Task ReadFileAsync(IBrowserFile file)
+    {
+        if (_reading || _lifetime.IsRetired) return;
+        _reading = true;
+        _error = null;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                using var input = file.OpenReadStream(MAX_BYTES, token);
+                using var reader = new StreamReader(input);
+                var content = await reader.ReadToEndAsync(token);
+                _lifetime.TryApply(() => { _fileName = file.Name; _content = content; });
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        catch (IOException ex) when (!_lifetime.IsRetired)
+        {
+            _error = file.Size > MAX_BYTES ? K("uploadLimitHint") : ex.Message;
+        }
+        finally { _reading = false; }
+    }
+
+    private void Submit()
+    {
+        if (CanSubmit) Dialog.Close(DialogResult.Ok(new KnowledgeSourceUpload(_fileName.Trim(), _content)));
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

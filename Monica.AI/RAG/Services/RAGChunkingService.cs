@@ -76,8 +76,27 @@ internal sealed class RAGChunkingService(
     }
 
     /// <summary>Returns chunker registrations and routing state.</summary>
-    public Task<ChunkerManagementState> GetManagementStateAsync(CancellationToken ct = default)
-        => chunkerRegistry.GetManagementStateAsync(ct);
+    public async Task<ChunkerManagementState> GetManagementStateAsync(CancellationToken ct = default)
+    {
+        var registrations = chunkerRegistry.GetManagementStateAsync(ct);
+        var documents = indexStateStore.GetAllDocumentStatesAsync(ct);
+        await Task.WhenAll(registrations, documents);
+
+        var extensions = documents.Result
+            .GroupBy(static state => Path.GetExtension(state.DocumentPath).ToLowerInvariant())
+            .OrderBy(static group => group.Key, StringComparer.Ordinal)
+            .Select(static group => new ChunkerExtensionInventory(group.Key, group.Count(),
+                group.Count(static state => state.Status == DocumentStatus.Done), group
+                    .Select(static state => state.KnowledgeBaseId).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Order(StringComparer.OrdinalIgnoreCase).ToArray()))
+            .ToArray();
+        return new ChunkerManagementState
+        {
+            Chunkers = registrations.Result.Chunkers,
+            Routes = registrations.Result.Routes,
+            Extensions = extensions
+        };
+    }
 
     /// <summary>Previews the documents affected by a routing change.</summary>
     public async Task<ChunkerRoutingChangePreview> PreviewRoutingChangeAsync(
