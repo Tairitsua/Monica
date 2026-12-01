@@ -1,0 +1,59 @@
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<StateStoreResource> L
+
+<MudDialog DefaultFocus="@(FocusFirstField ? DefaultFocus.FirstChild : DefaultFocus.Element)" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
+           AriaLabelledBy="@_titleId"
+           Style="width: min(760px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px);">
+    <TitleContent>
+        <header class="key-dialog-heading">
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@Icon" Size="16px" /></span>
+            <div class="key-dialog-title">
+                <h2 id="@_titleId">@Title</h2>
+                <p>@Description</p>
+            </div>
+            <button type="button" class="key-dialog-close" aria-label="@L["Evidence:Close"]" @onclick="Cancel">
+                <MoIcon Icon="@MoIcons.Close" Size="16px" />
+            </button>
+        </header>
+    </TitleContent>
+    <DialogContent>
+        <form id="@_formId" class="key-dialog-body" @onsubmit="Submit" @onsubmit:preventDefault>
+            <div class="key-dialog-provider">
+                <span>@L["KeyEditor:Labels:TargetProvider"]</span>
+                @if (Provider is { } provider)
+                {
+                    <span class="mo-vl-capsule mo-vl-mono @StateStoreInventory.Role(provider).ToCssClass()">
+                        <MoIcon Icon="@StateStoreUi.Icon(provider)" Size="13px" />
+                        @L.GetProviderDisplayName(provider) · @L.GetProviderTypeText(provider.ProviderType)
+                    </span>
+                }
+                else
+                {
+                    <code class="mo-vl-capsule mo-vl-mono mo-vl-role--neutral">@(ServiceKey ?? L["KeyExplorer:Labels:DefaultProvider"].Value)</code>
+                }
+            </div>
+            @ChildContent
+        </form>
+    </DialogContent>
+    <DialogActions>
+        <div class="key-dialog-actions">@Actions(_formId)</div>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Description { get; set; } = "";
+    [Parameter, EditorRequired] public string Icon { get; set; } = "";
+    [Parameter] public StateStoreProviderInfo? Provider { get; set; }
+    [Parameter] public bool FocusFirstField { get; set; }
+    [Parameter] public string? ServiceKey { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<string> Actions { get; set; } = default!;
+    [Parameter] public EventCallback Submit { get; set; }
+    [Parameter] public EventCallback Cancel { get; set; }
+
+    private readonly string _titleId = $"ss-key-dialog-{Guid.NewGuid():N}";
+    private readonly string _formId = $"ss-key-form-{Guid.NewGuid():N}";
+}

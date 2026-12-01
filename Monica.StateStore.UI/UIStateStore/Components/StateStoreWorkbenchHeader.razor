@@ -14,7 +14,7 @@
     <Meta>
         <p class="ss-mh-sub">@L[Providers ? "Evidence:ProvidersSubtitle" : "Evidence:BrowserSubtitle"]</p>
         <div class="ss-mh-meta">
-            <span class="mo-vl-capsule mo-vl-role--warning"><i class="ss-swatch" aria-hidden="true"></i>@Shell.Value.GetAppName() · @Environment.EnvironmentName</span>
+            <span class="mo-vl-capsule mo-vl-role--warning"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i>@Shell.Value.GetAppName() · @Environment.EnvironmentName</span>
             <span class="mo-vl-capsule mo-vl-capsule--outline" title="@L["Workbench:RegistrationNotHealth"]">@L["Evidence:RegistrationOnly"]</span>
             <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@Time.FormatZoneLabel(Workspace.Snapshot?.CapturedAt)</span>
         </div>

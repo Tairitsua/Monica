@@ -1,17 +1,17 @@
-export function bindSheet(invoker, focusCloseOnOpen) {
+export function bindSheet(invoker, initialFocusSelector) {
     const dialog = invoker?.closest('[role="dialog"]');
     if (!dialog) return;
 
-    if (focusCloseOnOpen) {
+    if (initialFocusSelector) {
         // The native trap saves the opener before focusing its fallback element.
         const trap = invoker.closest(".mud-focus-trap");
-        const focusClose = target => {
+        const moveInitialFocus = target => {
             if (target?.parentElement === trap && target.tabIndex === -1) {
-                dialog.querySelector(".mo-side-sheet-close:not([disabled])")?.focus({ preventScroll: true });
+                dialog.querySelector(initialFocusSelector)?.focus({ preventScroll: true });
             }
         };
-        if (trap?.contains(document.activeElement)) focusClose(document.activeElement);
-        else trap?.addEventListener("focusin", event => focusClose(event.target), { once: true });
+        if (trap?.contains(document.activeElement)) moveInitialFocus(document.activeElement);
+        else trap?.addEventListener("focusin", event => moveInitialFocus(event.target), { once: true });
     }
 
     dialog.addEventListener("keyup", event => {

@@ -362,7 +362,7 @@ public partial class StateStoreKeyExplorer
     });
     private async Task ShowOwnedAsync<T>(Scope scope, DialogParameters<T> parameters, string title) where T : IComponent
     {
-        var dialog = await DialogService.ShowAsync<T>(title, parameters, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Large });
+        var dialog = await DialogService.ShowAsync<T>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true });
         var ownedComponent = dialog.Dialog as IAsyncDisposable;
         _dialogs.Add(dialog);
         try

@@ -51,7 +51,10 @@ public class RedisStateStore(
             endpointSummary = $"{endpointSummary} ({configuration.ServiceName})";
         }
 
-        return new StateStoreTarget(_option.ConnectionType.ToString(), endpointSummary, _database.Database, _option.KeyPrefix);
+        return new StateStoreTarget(_option.ConnectionType.ToString(), endpointSummary, _database.Database, _option.KeyPrefix)
+        {
+            DefaultTTL = _option.DefaultTTL ?? TimeSpan.Zero
+        };
     }
 
     /// <inheritdoc />

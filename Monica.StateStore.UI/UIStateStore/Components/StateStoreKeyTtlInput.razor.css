@@ -1,0 +1,19 @@
+.key-ttl-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.key-ttl-field label { color: var(--mud-palette-text-primary); font-size: 12.5px; font-weight: 600; }
+.key-ttl-field input {
+    width: 100%;
+    min-height: 37px;
+    padding: 8px 11px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 6px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font-size: 13px;
+}
+.key-ttl-field input:focus-visible {
+    outline: none;
+    border-color: var(--mud-palette-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--mud-palette-primary) 20%, transparent);
+}
+.key-ttl-field p { margin: 0; color: var(--mud-palette-text-secondary); font-size: 11.5px; line-height: 1.45; }
+.key-ttl-field .key-ttl-error { color: var(--mud-palette-error); }

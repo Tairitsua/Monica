@@ -34,13 +34,19 @@
                     </div>
                     <span class="ss-target-sub mo-vl-mono" title="@representative.Target?.Endpoint">@(representative.Target?.Endpoint
                         ?? (representative.ProviderType == EStateStoreProviderType.Memory ? L["Evidence:MemoryScope"].Value : L["Evidence:UnknownTarget"].Value))</span>
+                    @if (risk)
+                    {
+                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--warning">
+                            <span class="mo-vl-status-dot" aria-hidden="true"></span>@L[unprefixed ? "Evidence:UnprefixedRisk" : "Evidence:PrefixRisk"]
+                        </span>
+                    }
                 </header>
                 <div class="ss-target-chambers">
                     @foreach (var provider in target.Providers)
                     {
                         var nodeRole = Inventory.HasOverlap(provider) ? MoVisualRole.Warning : StateStoreInventory.Role(provider);
                         <button type="button" class="ss-topo-node @nodeRole.ToCssClass() @(SelectedId == provider.UniqueId ? "is-selected" : null) @(Inventory.HasOverlap(provider) ? "is-unprefixed" : null)"
-                                tabindex="@(index++ == 0 ? 0 : -1)" data-ss-roving-item
+                                tabindex="@(index++ == 0 ? 0 : -1)" aria-pressed="@(SelectedId == provider.UniqueId ? "true" : "false")" data-ss-roving-item
                                 @onfocus="() => _focused = provider" @onmouseover="() => _focused = provider" @onmouseleave="() => _focused = null"
                                 @onclick="() => Inspect.InvokeAsync(provider)">
                             <span class="ss-topo-node-top">
@@ -50,14 +56,14 @@
                                 <StateStoreIsolationMark Inventory="Inventory" Provider="provider" />
                             </span>
                             <span class="ss-topo-node-scope">
-                                <span class="ss-topo-prefix mo-vl-mono"><MoIcon Icon="@(Inventory.HasOverlap(provider) ? MoIcons.Warning : MoIcons.Key)" Size="13px" />@StateStoreInventory.PrefixLabel(provider, L)</span>
+                                <span class="ss-topo-prefix mo-vl-mono"><MoIcon Icon="@(Inventory.HasOverlap(provider) ? MoIcons.Warning : MoIcons.Key)" Size="13px" />@(provider.ProviderType == EStateStoreProviderType.Redis ? StateStoreInventory.PrefixLabel(provider, L) : StateStoreInventory.RegistryBoundary(provider, L))</span>
                                 <span class="ss-topo-caps">@L[provider.SupportsKeyScanning ? "Workbench:ScanAndExact" : "Workbench:ExactOnly"]</span>
                             </span>
                         </button>
                     }
-                    @if (unprefixed)
+                    @if (risk)
                     {
-                        <div class="ss-topo-foreign"><MoIcon Icon="@MoIcons.Warning" Size="14px" />@L["Evidence:ForeignScope"]</div>
+                        <div class="ss-topo-foreign"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@L[unprefixed ? "Evidence:ForeignScope" : "Evidence:SharedPrefixBody"]</div>
                     }
                 </div>
             </section>
@@ -79,5 +85,5 @@
     [Parameter] public EventCallback<StateStoreProviderInfo> Inspect { get; set; }
     private StateStoreProviderInfo? _focused;
 
-    private RenderFragment Legend(MoVisualRole role, string key) => @<span class="@role.ToCssClass()"><i class="ss-swatch" aria-hidden="true"></i>@L[key]</span>;
+    private RenderFragment Legend(MoVisualRole role, string key) => @<span class="@role.ToCssClass()"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i>@L[key]</span>;
 }

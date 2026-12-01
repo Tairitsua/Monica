@@ -82,7 +82,6 @@
       "TTLUnavailable": "当前 Provider 不支持读取",
       "TTLUnknown": "未知",
       "Labels": {
-        "Provider": "Provider",
         "TTL": "TTL"
       }
     },
@@ -137,40 +136,43 @@
   "KeyEditor": {
     "Labels": {
       "KeyName": "Key 名称",
-      "ETag": "ETag",
-      "TTL": "TTL (秒, 0 表示永久)",
-      "TTLUnit": "秒",
-      "JsonValue": "值",
-      "JsonHelperText": "JSON 会被解析；其他输入按文本存储。"
+      "ETag": "当前 ETag",
+      "TTL": "TTL（秒，留空沿用提供者默认，0 表示永久）",
+      "JsonValue": "存储值（JSON 或纯文本）",
+      "JsonHelperText": "有效 JSON 将按宿主契约解析存储。其余文本按原始字符串写入。",
+      "TargetProvider": "目标存储提供者",
+      "MemoryTtl": "TTL（秒，留空永久保留，0 表示立即过期）",
+      "InvalidTtl": "请输入 0 至 2,147,483,647 之间的整数，或留空。",
+      "RedisTtlHint": "Redis 提示：留空沿用提供者默认值，填 0 表示永久保存，正整数按毫秒精度原子写入过期时间。",
+      "RedisDefaultHint": "Redis 提示：留空使用提供者的默认 TTL（{0}）。填 0 表示永久保存。",
+      "PlainText": "非 JSON 格式，按纯文本字符串存储",
+      "ValidJson": "JSON 语法有效",
+      "NoChanges": "尚未修改值或 TTL"
     },
     "Actions": {
       "Cancel": "取消",
-      "Save": "保存",
-      "Close": "关闭"
+      "Save": "保存更改",
+      "Close": "关闭",
+      "FormatJson": "格式化 JSON"
     },
-    "Messages": {}
+    "Dialogs": {
+      "Description": "携带当前 ETag 执行乐观并发更新（TrySaveStateWithETagAsync）。"
+    }
   },
   "KeyCreate": {
     "Dialogs": {
-      "Title": "新建 Key"
+      "Title": "新建 Key",
+      "Description": "使用 TrySaveStateIfNotExistsAsync 写入。若 Key 已存在将拒绝覆盖。"
     },
     "Labels": {
-      "KeyName": "Key 名称",
-      "KeyNameRequired": "请输入 Key 名称",
-      "TTL": "TTL (秒, 0 表示永久)",
-      "TTLUnit": "秒",
-      "JsonValue": "值",
-      "JsonHelperText": "JSON 会被解析；其他输入按文本存储。"
+      "KeyName": "Key 名称"
     },
     "Placeholders": {
       "KeyNameExample": "例如: user:123, session:abc"
     },
     "Actions": {
       "Cancel": "取消",
-      "Create": "创建"
-    },
-    "Messages": {
-      "KeyNameRequired": "请输入 Key 名称"
+      "Create": "创建 Key"
     }
   },
   "KeyValuePreview": {
@@ -218,7 +220,7 @@
     "SwitchDataContext": "切换数据上下文",
     "SearchProviders": "搜索提供者",
     "NoProviderMatches": "没有匹配的提供者",
-    "RegistryNote": "注册信息来自应用。这里查看配置与能力；进入数据浏览器后操作 Key。",
+    "RegistryNote": "注册信息来自应用依赖注入容器。这里提供配置和能力信息，实时连接健康需单独确认。打开数据浏览器会保留当前提供者。",
     "RegistrationNotHealth": "注册信息不代表连接健康状态。",
     "DefaultRegistration": "默认 IStateStore",
     "ScanAndExact": "扫描 + 精确查询",
@@ -252,10 +254,9 @@
     "All": "全部",
     "ArraySummary": "数组 · {0} 项",
     "BackToKeys": "返回 Key 列表",
-    "BrowseKeys": "浏览 Key",
+    "BrowseKeys": "浏览数据",
     "BrowserSubtitle": "在选定存储中按通配模式扫描或精确查找，按需读取值、ETag 和 TTL 快照，并安全修改记录。",
     "CalmFinding": "配置的目标中未发现键空间重叠或默认配置回退。",
-    "CapabilityHint": "能力由提供者决定。写入操作还须获得宿主策略允许。",
     "Clear": "清除",
     "ClearFilters": "清除筛选",
     "ClearNamespace": "清除命名空间筛选",
@@ -274,7 +275,6 @@
     "DiscoveryFailed": "无法加载存储注册",
     "DiscoveryFailedBody": "宿主未能解析状态存储注册，请尝试刷新快照。",
     "DraftChanged": "草稿与当前显示的结果不一致。",
-    "Endpoint": "端点或组件",
     "ETag": "ETag（乐观锁）",
     "ExactCount": "{0} 个仅支持精确查找",
     "ExactFinding": "仅支持精确查找，无法读取 TTL 快照。",
@@ -293,12 +293,12 @@
     "FindCount": "当前载荷内有 {0} 处匹配",
     "FindValue": "在载荷中查找…",
     "ForeignKeyBody": "Redis 找到了物理 Key，但该 Key 不含可读取的 Monica 状态哈希及其 data 和 version 字段。无前缀扫描可能包含其他应用的 Key，请核对提供者的数据库和 Key 前缀。",
-    "ForeignScope": "无前缀扫描可能返回此数据库中其他应用的 Key。",
+    "ForeignScope": "同库可见非 StateStore 键（例如 monica:lease:*）。",
     "Formatted": "格式化 JSON",
     "HostBlocked": "宿主已禁用",
     "IncompatibleKey": "此 Key 的 Redis 存储结构与 Monica 不兼容。",
-    "Inspect": "检查",
-    "Isolated": "键空间已划分",
+    "Inspect": "检查选项",
+    "Isolated": "独立隔离",
     "IsolatedCount": "{0} 个已划分的键空间",
     "IsolationCol": "隔离状态",
     "IsolationUnknown": "隔离状态未核实",
@@ -309,7 +309,7 @@
     "Lines": "{0} 行",
     "LocalFilter": "在当前显示窗口内筛选…",
     "MatchesUnit": "个匹配项",
-    "Memory": "内存",
+    "Memory": "内存缓存",
     "MemoryCount": "{0} 个本地内存存储",
     "MemoryLegend": "内存存储（进程内）",
     "MemoryScope": "宿主进程内存",
@@ -326,7 +326,7 @@
     "ObjectSummary": "对象 · {0} 个字段",
     "OpenBrowser": "打开数据浏览器",
     "OptionsCol": "模块选项",
-    "CapabilitiesTab": "能力",
+    "CapabilitiesTab": "能力矩阵",
     "OptionConfigured": "已配置",
     "OptionUnset": "未配置",
     "OptionNull": "空值",
@@ -336,7 +336,7 @@
     "OptionTruncated": "部分嵌套值超出了诊断显示上限。",
     "OverlapCount": "{0} 个共享键空间重叠风险",
     "OverlapFinding": "在 DB {0} 上未设置 KeyPrefix，扫描可能返回同库其他提供者和应用的 Key。",
-    "OverviewTab": "概览",
+    "OverviewTab": "概览与隔离",
     "PartialTitle": "部分注册项不可用",
     "Partial": "有 {0} 项注册未能解析，当前仅显示可用的提供者。",
     "PayloadSize": "载荷大小",
@@ -348,18 +348,17 @@
     "PipLabel": "{0} · {1}",
     "PipScan": "扫描",
     "PipTtl": "TTL",
-    "PipView": "查看",
+    "PipView": "预览",
     "PlainText": "纯文本",
-    "PrefixBoundary": "Key 前缀",
     "PrefixFinding": "在 DB {0} 上的前缀与其他注册项重叠。",
     "PrefixRisk": "前缀重叠",
-    "ProfileDefault": "默认",
+    "ProfileDefault": "默认档案",
     "ProfileDenied": "无权访问",
-    "ProfileExplicit": "显式配置",
-    "ProfileFallback": "回退到默认配置",
+    "ProfileExplicit": "命名档案",
+    "ProfileFallback": "回退默认档案",
     "ProfileShared": "共享基础设施",
-    "ProviderCol": "提供者",
-    "ProviderEvidence": "提供者证据",
+    "ProviderCol": "注册标识",
+    "ProviderEvidence": "存储提供者详情",
     "ProviderOptions": "检查提供者选项",
     "ProvidersSubtitle": "检查已注册的 StateStore 后端、键空间隔离、浏览器能力和只读模块选项。",
     "QueryLoading": "正在读取提供者…",
@@ -377,10 +376,10 @@
     "RedisTarget": "Redis {0} · DB {1}",
     "RegisteredStores": "个已注册存储",
     "RegistrationOnly": "DI 注册 · 连接状态未核实",
-    "RegistryTitle": "提供者能力与隔离",
+    "RegistryTitle": "提供者能力与隔离对照表",
     "ReloadKey": "重新加载 Key",
     "ResetDraft": "还原草稿",
-    "Risk": "重叠或回退",
+    "Risk": "存在风险",
     "RiskLegend": "未隔离或共享库重叠",
     "RunInitial": "扫描默认模式",
     "RunUpdated": "执行更新后的查询",
@@ -395,21 +394,19 @@
     "SharedDbBody": "此提供者在共享数据库中未设置 KeyPrefix，扫描可能返回同库其他提供者或应用的记录。",
     "SharedPrefixBody": "此配置目标上至少有一个其他注册项使用相同或嵌套的前缀。",
     "ShownMatched": "已显示 {0} 项 · 共匹配 {1} 项",
-    "SiblingProviders": "同一目标上的其他提供者",
     "Snapshot": "快照时间",
     "SpectrumIdle": "选择命名空间可筛选此窗口，也可细化通配模式。",
     "SpectrumReadout": "{0} · {1} 个 Key（占当前窗口的 {2}）",
     "SpectrumTitle": "已显示窗口的命名空间分布（前两段）",
     "Stale": "注册刷新失败，当前显示上次捕获的快照。",
     "Supported": "支持",
-    "TargetCol": "后端目标",
+    "TargetCol": "后端目标与键前缀",
     "Topology": "后端目标与键空间隔离",
     "TopologyHint": "按配置的后端和数据库分组，选择提供者可查看其前缀、选项和能力。",
     "TopologyReadout": "聚焦或悬停在提供者上可查看其配置的键空间。",
     "TruncatedFinding": "当前窗口最多显示 {1} 个匹配 Key 中的 {0} 项（{2}）。可缩小模式范围查看该命名空间中的更多记录。",
-    "TtlCreateHint": "留空使用提供者的默认值。对于 Redis，输入 0 可永久保留。",
     "TtlMemoryHint": "留空永久保留。填写的时长从保存时开始计算，填写 0 会使 Key 立即过期。",
-    "TtlDaprHint": "Dapr 通过状态组件应用 TTL，无法返回可读取的 TTL 快照。",
+    "TtlDaprHint": "Dapr 提示：留空沿用组件默认值，填 0 发送 ttlInSeconds = -1（永久）。Dapr 不支持读回剩余 TTL。",
     "TtlDays": "{0} 天 {1} 时 {2} 分",
     "TtlEditHint": "输入秒数可设置新的过期时间，输入 0 可永久保留，留空使用提供者默认值。",
     "TtlHours": "{0} 时 {1} 分",
@@ -418,7 +415,7 @@
     "UnknownProvider": "提供者不可用",
     "UnknownProviderBody": "当前宿主快照中找不到此注册标识。",
     "UnknownTarget": "目标未报告",
-    "UnprefixedRisk": "无前缀的共享库",
+    "UnprefixedRisk": "共享库无前缀",
     "Unshown": "{0} 项未显示（无服务端游标）",
     "UnshownTail": "未显示部分 · {1} 项窗口外还有 {0} 个 Key",
     "Unsupported": "不支持",
@@ -438,6 +435,37 @@
       "Normal": "单机",
       "Sentinel": "哨兵",
       "Cluster": "集群"
+    },
+    "Sheet": {
+      "DiBinding": "DI 解析绑定",
+      "DefaultBinding": "非键控默认 IStateStore",
+      "KeyedBinding": "键控服务 [FromKeyedServices(\"{0}\")]",
+      "PhysicalTarget": "物理目标",
+      "Database": "Redis DB",
+      "KeyPrefix": "KeyPrefix 命名空间",
+      "DefaultTtl": "DefaultTTL 策略",
+      "Isolation": "隔离判定",
+      "Permanent": "永久（未指定默认 TTL）",
+      "BackendDefault": "Dapr 状态组件默认策略",
+      "Siblings": "同库共存的注册",
+      "Serialization": "序列化契约",
+      "SerializationBody": "所有类型化值共享当前宿主的 JSON 序列化契约。修改宿主序列化选项可能影响既有状态兼容性。",
+      "Fallback": "服务键“{0}”没有独立命名配置，使用提供者模块的共享默认配置。",
+      "CopyFact": "复制{0}",
+      "BrowserCapabilities": "工作台浏览器能力 (EStateStoreBrowserFeatures)",
+      "ProviderCapabilities": "底层 Provider 能力 (EStateStoreCapabilities)",
+      "ValuePreview": "值预览",
+      "TtlSnapshot": "TTL 读取 (IStateStoreKeyTtlReader)",
+      "DeleteKey": "删除 Key",
+      "KeyScanning": "Key 扫描 (ScanKeysAsync)",
+      "RawStringRetrieval": "原始文本读取 (GetRawStateAsync)",
+      "QueryState": "结构化查询 (QueryStateAsync)",
+      "BulkOperations": "批量读写删除 (BulkOperations)"
+    },
+    "Registry": {
+      "OptionProfile": "模块选项档案",
+      "SharedMemory": "进程内共享 IMemoryCache",
+      "SearchHint": "筛选服务键、类型、前缀或实现类…"
     }
   }
 }

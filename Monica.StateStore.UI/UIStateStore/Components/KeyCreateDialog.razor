@@ -1,74 +1,45 @@
-@using Monica.UI.Shared.Components.Json
 @using Monica.StateStore.UI.Services
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.Abstractions
-@using Monica.Core.Results;
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.Core.Results
 @inject StateStoreUIService StateStoreService
 @inject IStringLocalizer<StateStoreResource> L
 @implements IAsyncDisposable
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent>
-        <div class="key-dialog-heading">
-            <MoDialogHeading Text="@L["KeyCreate:Dialogs:Title"]" />
-            <p class="key-dialog-provider">
-                <span>@L["KeyExplorer:Detail:Labels:Provider"]</span>
-                <code>@(dialogServiceKey ?? L["KeyExplorer:Labels:DefaultProvider"])</code>
-            </p>
+<StateStoreKeyDialog Title="@L["KeyCreate:Dialogs:Title"]" Description="@L["KeyCreate:Dialogs:Description"]"
+                     Icon="@MoIcons.Add" FocusFirstField="true" Provider="@Provider" ServiceKey="@dialogServiceKey" Submit="CreateAsync" Cancel="Cancel">
+    <ChildContent>
+        <div class="key-create-fields">
+            <div class="key-create-name">
+                <label for="@_keyInputId">@L["KeyCreate:Labels:KeyName"]</label>
+                <input id="@_keyInputId" type="text" class="mo-vl-mono" required spellcheck="false" autocomplete="off"
+                       disabled="@isSaving" placeholder="@L["KeyCreate:Placeholders:KeyNameExample"]"
+                       @bind:get="keyName" @bind:set="ChangeKey" @bind:event="oninput" />
+            </div>
+            <StateStoreKeyTtlInput Provider="@Provider" Disabled="@isSaving" Value="@ttl" ValueChanged="ChangeTtl" />
         </div>
-    </TitleContent>
-    <DialogContent>
-        <div class="key-dialog-body">
-            <MudTextField @bind-Value="keyName"
-                          Immediate="true"
-                          Disabled="isSaving"
-                          Label="@L["KeyCreate:Labels:KeyName"]"
-                          Variant="Variant.Outlined"
-                          Required="true"
-                          RequiredError="@L["KeyCreate:Labels:KeyNameRequired"]"
-                          Class="key-dialog__diagnostic-input"
-                          UserAttributes="structuredInputAttributes"
-                          Placeholder="@L["KeyCreate:Placeholders:KeyNameExample"]" />
+        <StateStoreKeyValueInput Value="@draftValue" ValueChanged="ChangeValue" Disabled="@isSaving" Rows="10" />
 
-            <MudNumericField T="int?" @bind-Value="ttlSeconds"
-                             Immediate="true"
-                             HideSpinButtons="true"
-                             Disabled="isSaving"
-                             UserAttributes="structuredInputAttributes"
-                             Label="@L["KeyCreate:Labels:TTL"]"
-                             Variant="Variant.Outlined"
-                             Min="0"
-                             Adornment="Adornment.End"
-                             AdornmentText="@L["KeyCreate:Labels:TTLUnit"]" />
-
-            <p class="key-dialog-hint">@L[Provider?.ProviderType switch { EStateStoreProviderType.Dapr => "Evidence:TtlDaprHint", EStateStoreProviderType.Memory => "Evidence:TtlMemoryHint", _ => "Evidence:TtlCreateHint" }]</p>
-            <MoJson @bind-Value="jsonValue" ReadOnly="false" Disabled="@isSaving" ValidationChanged="OnValidationChanged" Label="@L["KeyCreate:Labels:JsonValue"]" />
-            <p class="key-dialog-hint">@L["KeyCreate:Labels:JsonHelperText"]</p>
-
-
-            @if (errorMessage != null)
+        @if (errorMessage is not null)
+        {
+            <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@errorMessage</MudAlert>
+        }
+    </ChildContent>
+    <Actions Context="formId">
+        <button type="button" class="key-dialog-button" @onclick="Cancel">@L["KeyCreate:Actions:Cancel"]</button>
+        <button type="submit" form="@formId" class="key-dialog-button key-dialog-button--primary" disabled="@(!CanCreate)">
+            @if (isSaving)
             {
-                <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@errorMessage</MudAlert>
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
             }
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <div class="key-dialog-actions">
-            <MudButton OnClick="Cancel">@L["KeyCreate:Actions:Cancel"]</MudButton>
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       OnClick="CreateAsync"
-                       Disabled="@(!CanCreate)">
-                @if (isSaving)
-                {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                }
-                @L["KeyCreate:Actions:Create"]
-            </MudButton>
-        </div>
-    </DialogActions>
-</MudDialog>
+            else
+            {
+                <MoIcon Icon="@MoIcons.Add" Size="15px" />
+            }
+            @L["KeyCreate:Actions:Create"]
+        </button>
+    </Actions>
+</StateStoreKeyDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
@@ -89,12 +60,11 @@
     /// </summary>
     [Parameter] public CancellationToken ScopeCancellationToken { get; set; }
 
-    private readonly Dictionary<string, object> structuredInputAttributes = new() { ["spellcheck"] = "false" };
+    private readonly string _keyInputId = $"ss-create-key-{Guid.NewGuid():N}";
     private string keyName = "";
     private string? dialogServiceKey;
-    private string jsonValue = "{}";
-    private int? ttlSeconds;
-    private bool _validJson = true;
+    private string draftValue = "{\n  \n}";
+    private string ttl = "";
     private bool isSaving = false;
     private bool isDisposed;
     private string? errorMessage;
@@ -103,35 +73,48 @@
     private TaskCompletionSource? saveCompletion;
     private Task? retirementTask;
 
-    private bool CanCreate => !IsRetired && !isSaving && _validJson && ttlSeconds is not < 0 && !string.IsNullOrWhiteSpace(keyName);
-    private void OnValidationChanged(MoJsonValidation result) => _validJson = result.IsValid;
+    private bool CanCreate => !IsRetired && !isSaving && !string.IsNullOrWhiteSpace(keyName)
+        && StateStoreKeyTtlInput.TryReadSeconds(ttl, out _);
+
+    private void ChangeKey(string? value)
+    {
+        keyName = value ?? "";
+        errorMessage = null;
+    }
+
+    private void ChangeTtl(string value)
+    {
+        ttl = value;
+        errorMessage = null;
+    }
+
+    private void ChangeValue(string value)
+    {
+        draftValue = value;
+        errorMessage = null;
+    }
     private bool IsRetired => isDisposed || lifetimeToken.IsCancellationRequested;
 
     protected override void OnInitialized()
     {
         dialogServiceKey = ServiceKey;
         keyName = InitialKey ?? string.Empty;
+        if (Provider?.ProviderType == EStateStoreProviderType.Redis && Provider.Target?.DefaultTTL == TimeSpan.Zero) ttl = "0";
         lifetimeCancellation = CancellationTokenSource.CreateLinkedTokenSource(ScopeCancellationToken);
         lifetimeToken = lifetimeCancellation.Token;
     }
 
     private async Task CreateAsync()
     {
-        if (!CanCreate)
+        if (!CanCreate || !StateStoreKeyTtlInput.TryReadSeconds(ttl, out var ttlSeconds))
         {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(keyName))
-        {
-            errorMessage = L["KeyCreate:Messages:KeyNameRequired"];
             return;
         }
 
         var request = new StateStoreKeyUpdateRequest
         {
             Key = keyName,
-            Value = jsonValue,
+            Value = draftValue,
             TTL = ttlSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null
         };
         var serviceKey = dialogServiceKey;

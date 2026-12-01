@@ -95,13 +95,13 @@
                             var count = matches.Count(provider => MatchesType(provider, filter.Id, inventory));
                             <button type="button" class="ss-fchip @filter.Role.ToCssClass() @(count == 0 ? "is-zero-chip" : null)"
                                     aria-pressed="@Pressed(ActiveFilter == filter.Id)" @onclick="() => ChangeFilter(filter.Id)">
-                                <i class="ss-swatch" aria-hidden="true"></i>@L[filter.Label]<b>@count</b>
+                                <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><span>@L[filter.Label]</span><b>@count</b>
                             </button>
                         }
                     </div>
                     <label class="ss-search-box">
                         <MoIcon Icon="@MoIcons.Search" Size="14px" />
-                        <input type="search" aria-label="@L["Workbench:SearchProviders"]" placeholder="@L["Workbench:SearchProviders"]"
+                        <input type="search" aria-label="@L["Workbench:SearchProviders"]" placeholder="@L["Evidence:Registry:SearchHint"]"
                                value="@Query" @oninput="Search" />
                     </label>
                 </div>
@@ -124,7 +124,7 @@
                             <th scope="col">@L["Evidence:TargetCol"]</th>
                             <th scope="col">@L["Evidence:IsolationCol"]</th>
                             <th scope="col">@L["Workbench:BrowserCapabilities"]</th>
-                            <th scope="col">@L["Evidence:OptionsCol"]</th>
+                            <th scope="col">@L["Evidence:Registry:OptionProfile"]</th>
                             <th scope="col" class="is-num">@L["Evidence:ActionsCol"]</th>
                         </tr></thead>
                         <tbody>
@@ -148,10 +148,10 @@
                                     <td data-label="@L["Evidence:TargetCol"]">
                                         <div class="ss-target-cell">
                                             <span class="ss-target-main mo-vl-mono">@StateStoreInventory.TargetLabel(provider, L)</span>
-                                            <span class="ss-target-prefix mo-vl-mono @(inventory.HasOverlap(provider) ? "is-warn" : null)">@StateStoreInventory.PrefixLabel(provider, L)</span>
+                                            <span class="ss-target-prefix mo-vl-mono @(inventory.HasOverlap(provider) ? "is-warn" : null)">@StateStoreInventory.RegistryBoundary(provider, L)</span>
                                         </div>
                                     </td>
-                                    <td data-label="@L["Evidence:IsolationCol"]"><StateStoreIsolationMark Inventory="inventory" Provider="provider" /></td>
+                                    <td data-label="@L["Evidence:IsolationCol"]"><StateStoreIsolationMark Inventory="inventory" Provider="provider" AsStatus="true" /></td>
                                     <td data-label="@L["Workbench:BrowserCapabilities"]">
                                         <div class="ss-cap-matrix" role="group" aria-label="@L["Workbench:BrowserCapabilities"]">
                                             @foreach (var feature in StateStoreInventory.Features)
@@ -163,15 +163,15 @@
                                             }
                                         </div>
                                     </td>
-                                    <td data-label="@L["Evidence:OptionsCol"]">
+                                    <td data-label="@L["Evidence:Registry:OptionProfile"]">
                                         <button type="button" class="ss-opt-link" @onclick='() => Open(provider, "options")'>
-                                            <span class="mo-vl-capsule @StateStoreInventory.ProfileRole(provider, _mayInspectOptions).ToCssClass()">@L[StateStoreInventory.ProfileLabel(provider, _mayInspectOptions)]</span>
+                                            <span class="mo-vl-capsule @StateStoreInventory.ProfileRole(provider, _mayInspectOptions).ToCssClass() @(!provider.HasOptionDiagnostics ? "mo-vl-capsule--outline" : null)">@L[StateStoreInventory.ProfileLabel(provider, _mayInspectOptions)]</span>
                                         </button>
                                     </td>
                                     <td class="is-num" data-label="@L["Evidence:ActionsCol"]">
                                         <div class="ss-row-actions">
-                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Search" Class="ss-action" OnClick="@(() => Open(provider, "options"))">@L["Evidence:Inspect"]</MudButton>
-                                            <a class="mo-vl-soft-action mo-vl-role--primary" href="@StateStoreUi.Browser(provider.UniqueId)"><MoIcon Icon="@MoIcons.Code" Size="14px" />@L["Evidence:BrowseKeys"]</a>
+                                            <button type="button" class="ss-reg-action ss-reg-action--outline" @onclick='() => Open(provider, "options")'><MoIcon Icon="@MoIcons.Sliders" Size="15px" />@L["Evidence:Inspect"]</button>
+                                            <a class="ss-reg-action ss-reg-action--soft mo-vl-role--primary" href="@StateStoreUi.Browser(provider.UniqueId)"><MoIcon Icon="@MoIcons.Code" Size="15px" />@L["Evidence:BrowseKeys"]</a>
                                         </div>
                                     </td>
                                 </tr>
@@ -195,16 +195,17 @@
     [SupplyParameterFromQuery(Name = "type")] public string? Filter { get; set; }
     [SupplyParameterFromQuery(Name = "inspect")] public string? Inspect { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
-    private string ActiveFilter => Filter ?? "all";
+    private string ActiveFilter => Filters.Any(filter => filter.Id == Filter) ? Filter! : "all";
     private bool _mayInspectOptions;
 
     private static readonly (string Id, string Label, MoVisualRole Role)[] Filters =
     [
-        ("all", "Evidence:All", MoVisualRole.Neutral),
+        ("all", "Evidence:All", MoVisualRole.Primary),
         ("redis", "Evidence:Redis", MoVisualRole.Primary),
         ("memory", "Evidence:Memory", MoVisualRole.Info),
         ("dapr", "Evidence:Dapr", MoVisualRole.Third),
-        ("risk", "Evidence:Risk", MoVisualRole.Warning)
+        ("risk", "Evidence:Risk", MoVisualRole.Warning),
+        ("exact", "Workbench:ExactOnly", MoVisualRole.Third)
     ];
 
     protected override async Task OnInitializedAsync() => _mayInspectOptions = await Access.IsAuthorizedAsync();
@@ -219,6 +220,7 @@
         "memory" => provider.ProviderType == EStateStoreProviderType.Memory,
         "dapr" => provider.ProviderType == EStateStoreProviderType.Dapr,
         "risk" => inventory.HasOverlap(provider) || IsFallback(provider),
+        "exact" => !provider.SupportsKeyScanning && provider.SupportsExactLookup,
         _ => true
     };
 
@@ -226,8 +228,8 @@
     private static string Availability(bool supported, bool blocked) => !supported ? "Evidence:Unsupported" : blocked ? "Evidence:HostBlocked" : "Evidence:Supported";
     private static string Pressed(bool pressed) => pressed ? "true" : "false";
 
-    private RenderFragment Reason(int count, string key, MoVisualRole role) => @<span class="@(count == 0 ? "is-zero" : null)">
-        <i class="ss-swatch @role.ToCssClass()" aria-hidden="true"></i><b>@L[key, count]</b>
+    private RenderFragment Reason(int count, string key, MoVisualRole role) => @<span class="@role.ToCssClass() @(count == 0 ? "is-zero" : null)">
+        <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><b>@L[key, count]</b>
     </span>;
 
     private void Navigate(bool replace, params (string Key, object? Value)[] values) =>
@@ -238,7 +240,8 @@
     private void ChangeFilter(string filter) => Navigate(true, ("type", filter == "all" ? null : filter));
     private void Clear() => Navigate(true, ("type", null), ("q", null));
     private void OpenOverview(StateStoreProviderInfo provider) => Open(provider);
-    private void Open(StateStoreProviderInfo provider, string? tab = null) => Navigate(false, ("inspect", provider.UniqueId), ("tab", tab));
+    private void Open(StateStoreProviderInfo provider, string? tab = null) =>
+        Navigate(false, ("provider", provider.UniqueId), ("inspect", provider.UniqueId), ("tab", tab));
     private void Close() => Navigate(true, ("inspect", null), ("tab", null));
     private void ChangeTab(string? tab) => Navigate(true, ("tab", tab));
 }

@@ -82,7 +82,6 @@
       "TTLUnavailable": "This provider cannot read TTL",
       "TTLUnknown": "Unknown",
       "Labels": {
-        "Provider": "Provider",
         "TTL": "TTL"
       }
     },
@@ -137,40 +136,43 @@
   "KeyEditor": {
     "Labels": {
       "KeyName": "Key Name",
-      "ETag": "ETag",
-      "TTL": "TTL (seconds, 0 for permanent)",
-      "TTLUnit": "seconds",
-      "JsonValue": "Value",
-      "JsonHelperText": "JSON is parsed; other input is stored as text."
+      "ETag": "Captured ETag",
+      "TTL": "TTL (seconds, blank for provider default, 0 for permanent)",
+      "JsonValue": "Value (JSON or plain text)",
+      "JsonHelperText": "Valid JSON is parsed under the host contract. Other input is stored as plain text.",
+      "TargetProvider": "Target store provider",
+      "MemoryTtl": "TTL (seconds, blank for permanent, 0 for immediate expiry)",
+      "InvalidTtl": "Enter a whole number from 0 to 2,147,483,647, or leave the field blank.",
+      "RedisTtlHint": "Redis note. Leave blank for the provider default, enter 0 to store permanently, or enter a positive duration for atomic expiry.",
+      "RedisDefaultHint": "Redis note. The provider default is {0} when left blank. Enter 0 to store permanently.",
+      "PlainText": "Non-JSON input is stored as plain text",
+      "ValidJson": "Valid JSON syntax",
+      "NoChanges": "No changes to save"
     },
     "Actions": {
       "Cancel": "Cancel",
-      "Save": "Save",
-      "Close": "Close"
+      "Save": "Save changes",
+      "Close": "Close",
+      "FormatJson": "Format JSON"
     },
-    "Messages": {}
+    "Dialogs": {
+      "Description": "Saves with optimistic concurrency (TrySaveStateWithETagAsync) using the captured ETag."
+    }
   },
   "KeyCreate": {
     "Dialogs": {
-      "Title": "Create key"
+      "Title": "Create key",
+      "Description": "Uses TrySaveStateIfNotExistsAsync and fails if the key already exists."
     },
     "Labels": {
-      "KeyName": "Key Name",
-      "KeyNameRequired": "Please enter Key name",
-      "TTL": "TTL (seconds, 0 for permanent)",
-      "TTLUnit": "seconds",
-      "JsonValue": "Value",
-      "JsonHelperText": "JSON is parsed; other input is stored as text."
+      "KeyName": "Key Name"
     },
     "Placeholders": {
       "KeyNameExample": "e.g., user:123, session:abc"
     },
     "Actions": {
       "Cancel": "Cancel",
-      "Create": "Create"
-    },
-    "Messages": {
-      "KeyNameRequired": "Please enter Key name"
+      "Create": "Create key"
     }
   },
   "KeyValuePreview": {
@@ -218,11 +220,11 @@
     "SwitchDataContext": "Switch data context",
     "SearchProviders": "Search providers",
     "NoProviderMatches": "No matching providers",
-    "RegistryNote": "Registrations come from the application. Inspect capabilities here and operate on keys in the data browser.",
+    "RegistryNote": "Registrations come from application DI metadata. Use backend health checks to confirm connectivity. Opening the data browser carries the chosen store context.",
     "RegistrationNotHealth": "Registration information does not establish connection health.",
     "DefaultRegistration": "Default IStateStore",
     "ScanAndExact": "Scan + exact lookup",
-    "ExactOnly": "Exact lookup only",
+    "ExactOnly": "Exact only",
     "BrowseData": "Browse data",
     "BrowserCapabilities": "Browser capabilities",
     "BulkDelete": "Bulk delete",
@@ -252,10 +254,9 @@
     "All": "All",
     "ArraySummary": "Array · {0} items",
     "BackToKeys": "Back to keys",
-    "BrowseKeys": "Browse keys",
+    "BrowseKeys": "Browse data",
     "BrowserSubtitle": "Scan by glob pattern or look up exact keys in a selected store, read payloads, ETags and TTL snapshots on demand, and mutate safely.",
     "CalmFinding": "No shared keyspace overlap or default-profile fallback was detected in the configured targets. ",
-    "CapabilityHint": "Capabilities describe the provider. Write operations also require the host to allow them.",
     "Clear": "Clear",
     "ClearFilters": "Clear filters",
     "ClearNamespace": "Clear namespace",
@@ -274,7 +275,6 @@
     "DiscoveryFailed": "Could not load registrations",
     "DiscoveryFailedBody": "The host could not resolve the state store registrations. Try refreshing the snapshot.",
     "DraftChanged": "Draft differs from displayed results.",
-    "Endpoint": "Endpoint / component",
     "ETag": "ETag (optimistic lock)",
     "ExactCount": "{0} exact-lookup only",
     "ExactFinding": "supports exact lookup only, without a readable TTL snapshot.",
@@ -293,12 +293,12 @@
     "FindCount": "{0} matches within the displayed payload",
     "FindValue": "Find in payload…",
     "ForeignKeyBody": "Redis found the physical key, but it lacks a readable Monica state hash with data and version fields. An unprefixed scan can expose other applications’ keys. Check the provider’s database and key prefix.",
-    "ForeignScope": "An unprefixed scan can return other keys in this database.",
+    "ForeignScope": "Foreign non-StateStore keys can appear on the same database, for example monica:lease:*.",
     "Formatted": "Formatted JSON",
     "HostBlocked": "Host blocked",
     "IncompatibleKey": "The key uses an incompatible Redis representation.",
     "Inspect": "Inspect",
-    "Isolated": "Scoped keyspace",
+    "Isolated": "Isolated",
     "IsolatedCount": "{0} scoped keyspaces",
     "IsolationCol": "Isolation",
     "IsolationUnknown": "Isolation unverified",
@@ -348,18 +348,17 @@
     "PipLabel": "{0} · {1}",
     "PipScan": "Scan",
     "PipTtl": "TTL",
-    "PipView": "Value",
+    "PipView": "Preview",
     "PlainText": "Plain text",
-    "PrefixBoundary": "Key prefix",
     "PrefixFinding": "has a prefix that overlaps another registration on DB {0}.",
     "PrefixRisk": "Overlapping prefixes",
-    "ProfileDefault": "Default",
+    "ProfileDefault": "Default profile",
     "ProfileDenied": "Access denied",
-    "ProfileExplicit": "Explicit",
+    "ProfileExplicit": "Named profile",
     "ProfileFallback": "Default fallback",
     "ProfileShared": "Shared infrastructure",
-    "ProviderCol": "Provider",
-    "ProviderEvidence": "Provider evidence",
+    "ProviderCol": "Registration",
+    "ProviderEvidence": "Storage provider dossier",
     "ProviderOptions": "Inspect provider options",
     "ProvidersSubtitle": "Inspect registered StateStore backends, keyspace isolation, browser capabilities, and read-only module options.",
     "QueryLoading": "Reading the provider…",
@@ -377,10 +376,10 @@
     "RedisTarget": "Redis {0} · DB {1}",
     "RegisteredStores": "registered stores",
     "RegistrationOnly": "DI registrations · connectivity unverified",
-    "RegistryTitle": "Provider capabilities & isolation",
+    "RegistryTitle": "Provider capability & isolation matrix",
     "ReloadKey": "Reload key",
     "ResetDraft": "Reset draft",
-    "Risk": "Overlap / fallback",
+    "Risk": "Overlap / fallback risk",
     "RiskLegend": "Unisolated / shared-DB overlap",
     "RunInitial": "Scan the default pattern",
     "RunUpdated": "Run updated query",
@@ -395,21 +394,19 @@
     "SharedDbBody": "This provider has no KeyPrefix on a shared database. Scans can return records owned by sibling providers or other applications.",
     "SharedPrefixBody": "At least one other registration on this configured target uses an equal or nested prefix.",
     "ShownMatched": "{0} shown / {1} matched",
-    "SiblingProviders": "Other providers on this target",
     "Snapshot": "Snapshot",
     "SpectrumIdle": "Choose a namespace to filter this window or refine the glob pattern.",
     "SpectrumReadout": "{0} · {1} keys ({2} of this window)",
     "SpectrumTitle": "Namespace distribution in shown window (first two segments)",
     "Stale": "Registration refresh failed. Showing the last captured snapshot.",
     "Supported": "Supported",
-    "TargetCol": "Backend target",
+    "TargetCol": "Backend target & KeyPrefix",
     "Topology": "Backend targets & keyspace isolation",
     "TopologyHint": "Grouped by configured backend and database. Select a provider to inspect its prefix, options and capabilities.",
     "TopologyReadout": "Focus or hover over a provider to read its configured keyspace.",
     "TruncatedFinding": "Window capped at {0} of {1} matching keys ({2} shown). Narrow the pattern to see more of the namespace.",
-    "TtlCreateHint": "Leave blank to use the provider default. For Redis, enter 0 for a permanent entry.",
     "TtlMemoryHint": "Leave blank for a permanent entry. A supplied duration starts when the value is saved. Entering 0 expires the key immediately.",
-    "TtlDaprHint": "Dapr applies TTL through its state component and does not return a readable TTL snapshot.",
+    "TtlDaprHint": "Dapr note. Leave blank for the component default or enter 0 to send ttlInSeconds = -1 for permanent storage. Dapr cannot read back the remaining TTL.",
     "TtlDays": "{0}d {1}h {2}m",
     "TtlEditHint": "Enter seconds to set a new expiry, or 0 for a permanent entry. A blank value uses the provider default.",
     "TtlHours": "{0}h {1}m",
@@ -438,6 +435,37 @@
       "Normal": "Standalone",
       "Sentinel": "Sentinel",
       "Cluster": "Cluster"
+    },
+    "Sheet": {
+      "DiBinding": "DI binding",
+      "DefaultBinding": "Unkeyed default IStateStore",
+      "KeyedBinding": "Keyed [FromKeyedServices(\"{0}\")]",
+      "PhysicalTarget": "Backend target",
+      "Database": "Redis DB",
+      "KeyPrefix": "KeyPrefix namespace",
+      "DefaultTtl": "DefaultTTL policy",
+      "Isolation": "Isolation verdict",
+      "Permanent": "Permanent (no default TTL)",
+      "BackendDefault": "Dapr state component default",
+      "Siblings": "Co-located registrations on same DB",
+      "Serialization": "Serialization contract",
+      "SerializationBody": "Typed values use the host's JSON serialization contract. Changes to the host's JSON options can affect persisted state compatibility.",
+      "Fallback": "Service key \"{0}\" has no named option profile and uses the provider module’s shared default.",
+      "CopyFact": "Copy {0}",
+      "BrowserCapabilities": "Browser workspace features (EStateStoreBrowserFeatures)",
+      "ProviderCapabilities": "Low-level capabilities (EStateStoreCapabilities)",
+      "ValuePreview": "Value preview",
+      "TtlSnapshot": "TTL snapshot (IStateStoreKeyTtlReader)",
+      "DeleteKey": "Delete key",
+      "KeyScanning": "Key scanning (ScanKeysAsync)",
+      "RawStringRetrieval": "Raw text retrieval (GetRawStateAsync)",
+      "QueryState": "Structured query (QueryStateAsync)",
+      "BulkOperations": "Bulk operations (BulkOperations)"
+    },
+    "Registry": {
+      "OptionProfile": "Option profile",
+      "SharedMemory": "Process-local shared IMemoryCache",
+      "SearchHint": "Filter service key, type, prefix, or implementation…"
     }
   }
 }

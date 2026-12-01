@@ -85,6 +85,16 @@ public sealed class StateStoreInventory(IReadOnlyList<StateStoreProviderInfo> pr
             ? string.IsNullOrEmpty(target.KeyPrefix) ? l["Evidence:NoPrefix"] : target.KeyPrefix + ":*"
             : l["Evidence:NoPrefixBoundary"];
 
+    internal static string RegistryBoundary(StateStoreProviderInfo provider, IStringLocalizer<StateStoreResource> l) =>
+        provider.ProviderType switch
+        {
+            EStateStoreProviderType.Memory => l["Evidence:Registry:SharedMemory"],
+            EStateStoreProviderType.Dapr => provider.Target?.Endpoint ?? l["Evidence:NotSupplied"].Value,
+            EStateStoreProviderType.Redis when provider.Target is { } target =>
+                string.IsNullOrEmpty(target.KeyPrefix) ? l["Evidence:NoPrefix"].Value : target.KeyPrefix,
+            _ => l["Evidence:NotSupplied"]
+        };
+
     internal static string ProfileLabel(StateStoreProviderInfo provider, bool mayInspectOptions) =>
         !provider.HasOptionDiagnostics ? "Evidence:ProfileShared" : !mayInspectOptions ? "Evidence:ProfileDenied" :
         provider.ProfileResolution switch
@@ -95,9 +105,9 @@ public sealed class StateStoreInventory(IReadOnlyList<StateStoreProviderInfo> pr
         };
 
     internal static MoVisualRole ProfileRole(StateStoreProviderInfo provider, bool mayInspectOptions) =>
-        provider.HasOptionDiagnostics && !mayInspectOptions
-        || provider.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback ? MoVisualRole.Warning
-        : provider.ProfileResolution == ModuleOptionProfileResolution.Named ? MoVisualRole.Success : MoVisualRole.Neutral;
+        !provider.HasOptionDiagnostics ? MoVisualRole.Neutral
+        : !mayInspectOptions || provider.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback ? MoVisualRole.Warning
+        : MoVisualRole.Info;
 
     internal static bool Supports(StateStoreProviderInfo provider, EStateStoreBrowserFeatures feature) =>
         provider.BrowserFeatures.HasFlag(feature);
@@ -114,12 +124,12 @@ public sealed class StateStoreInventory(IReadOnlyList<StateStoreProviderInfo> pr
     [
         (EStateStoreBrowserFeatures.ExactLookup, "KeyExplorer:Labels:ExactLookupMode", "Evidence:PipExact"),
         (EStateStoreBrowserFeatures.PatternSearch, "KeyExplorer:Labels:PatternSearchMode", "Evidence:PipScan"),
-        (EStateStoreBrowserFeatures.ValuePreview, "KeyExplorer:Labels:ValuePreview", "Evidence:PipView"),
+        (EStateStoreBrowserFeatures.ValuePreview, "Evidence:Sheet:ValuePreview", "Evidence:PipView"),
+        (EStateStoreBrowserFeatures.TimeToLive, "Evidence:Sheet:TtlSnapshot", "Evidence:PipTtl"),
         (EStateStoreBrowserFeatures.Create, "KeyExplorer:Actions:Create", "Evidence:PipCreate"),
-        (EStateStoreBrowserFeatures.Update, "KeyExplorer:Actions:Edit", "Evidence:PipEdit"),
-        (EStateStoreBrowserFeatures.Delete, "KeyExplorer:Actions:Delete", "Evidence:PipDelete"),
-        (EStateStoreBrowserFeatures.BulkDelete, "Workbench:BulkDelete", "Evidence:PipBulk"),
-        (EStateStoreBrowserFeatures.TimeToLive, "KeyExplorer:Detail:Labels:TTL", "Evidence:PipTtl")
+        (EStateStoreBrowserFeatures.Update, "KeyExplorer:Dialogs:EditKeyTitle", "Evidence:PipEdit"),
+        (EStateStoreBrowserFeatures.Delete, "Evidence:Sheet:DeleteKey", "Evidence:PipDelete"),
+        (EStateStoreBrowserFeatures.BulkDelete, "Workbench:BulkDelete", "Evidence:PipBulk")
     ];
 
     private static (EStateStoreProviderType, string?, string?, int?, string?) TargetIdentity(StateStoreProviderInfo provider) =>

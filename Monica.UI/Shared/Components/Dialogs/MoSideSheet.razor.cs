@@ -63,6 +63,10 @@ public partial class MoSideSheet : IAsyncDisposable
     /// <remarks>Only applies when <see cref="InsetHeader"/> and <see cref="TabPanels"/> are supplied.</remarks>
     [Parameter] public bool WrapTabs { get; set; }
 
+    /// <summary>Gets or sets whether to place boxed tabs and the footer on muted surface bands.</summary>
+    /// <remarks>Only applies when <see cref="InsetHeader"/> and <see cref="TabPanels"/> are supplied. Defaults to false.</remarks>
+    [Parameter] public bool BoxedTabs { get; set; }
+
     /// <summary>Gets or sets whether Close, Escape, and backdrop dismissal are enabled. Defaults to true.</summary>
     /// <remarks>Disabling dismissal does not prevent route retirement or disposal of owned business work.</remarks>
     [Parameter] public bool Dismissible { get; set; } = true;
@@ -72,6 +76,10 @@ public partial class MoSideSheet : IAsyncDisposable
     /// to MudBlazor. This is useful for URL-addressable evidence sheets with no primary command.
     /// </summary>
     [Parameter] public bool FocusCloseOnOpen { get; set; }
+
+    /// <summary>Focuses the stationary title on opening so keyboard users can read evidence from the top.</summary>
+    /// <remarks>Defaults to false. Takes precedence over <see cref="FocusCloseOnOpen"/> when enabled.</remarks>
+    [Parameter] public bool FocusTitleOnOpen { get; set; }
 
     /// <summary>Gets or sets a contextual Close label; omission uses the shared localized Close text.</summary>
     [Parameter] public string? CloseLabel { get; set; }
@@ -101,10 +109,14 @@ public partial class MoSideSheet : IAsyncDisposable
     private Task? _retirement;
     private bool _retired, _dismissed, _requestedOpen;
     private bool IsHosted => DialogInstance is not null && !IsNested;
+    private bool UsesBoxedTabs => InsetHeader && BoxedTabs && TabPanels is not null;
+    private string? InitialFocusSelector => FocusTitleOnOpen ? ".mo-side-sheet-identity"
+        : FocusCloseOnOpen && Dismissible ? ".mo-side-sheet-close:not([disabled])" : null;
     private DialogOptions CurrentOptions => Options with
     {
         CloseOnEscapeKey = Dismissible && !DismissRequested.HasDelegate,
         BackdropClick = Dismissible,
+        BackgroundClass = UsesBoxedTabs ? "mo-side-sheet-backdrop mo-side-sheet-backdrop--boxed-tabs" : Options.BackgroundClass,
         CloseOnNavigation = DismissRequested.HasDelegate ? false : Options.CloseOnNavigation
     };
 

@@ -75,10 +75,10 @@
                             tabindex="@(index++ == 0 ? 0 : -1)" data-ss-roving-item
                             @onfocus="() => _reading = item.Prefix" @onmouseover="() => _reading = item.Prefix" @onmouseleave="() => _reading = null"
                             @onclick="() => NamespaceChanged.InvokeAsync(Namespace == item.Prefix ? null : item.Prefix)">
-                        <i class="ss-swatch" aria-hidden="true"></i><span class="mo-vl-mono">@Label(item.Prefix)</span><b>@item.Count</b>
+                        <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><span class="mo-vl-mono">@Label(item.Prefix)</span><b>@item.Count</b>
                     </button>
                 }
-                @if (Result.HasMore) { <span class="ss-ns-tail-note"><i class="ss-swatch ss-hatch" aria-hidden="true"></i>@L["Evidence:UnshownTail", Number(remaining), shown]</span> }
+                @if (Result.HasMore) { <span class="ss-ns-tail-note"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument ss-hatch" aria-hidden="true"></i>@L["Evidence:UnshownTail", Number(remaining), shown]</span> }
             </div>
             <div class="ss-spectrum-readout" aria-live="polite"><MoIcon Icon="@MoIcons.Crosshair" Size="13px" /><span>@(active is null ? L["Evidence:SpectrumIdle"].Value : Readout(active, shown))</span></div>
         </div>

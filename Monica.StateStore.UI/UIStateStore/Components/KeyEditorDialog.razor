@@ -1,100 +1,89 @@
+@using System.Globalization
 @using Monica.UI.Shared.Components.Json
 @using Monica.StateStore.UI.Services
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.Abstractions
-@using Monica.Core.Results;
+@using Monica.Core.Results
 @using Monica.StateStore.Models
-@using Monica.UI.Shared.Components.Dialogs
 @inject StateStoreUIService StateStoreService
 @inject IStringLocalizer<StateStoreResource> L
 @implements IAsyncDisposable
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent>
-        <div class="key-dialog-heading">
-            <MoDialogHeading Text="@(ReadOnly ? L["KeyExplorer:Dialogs:ViewKeyTitle"] : L["KeyExplorer:Dialogs:EditKeyTitle"])" />
-            <p class="key-dialog-provider">
-                <span>@L["KeyExplorer:Detail:Labels:Provider"]</span>
-                <code>@(dialogServiceKey ?? L["KeyExplorer:Labels:DefaultProvider"])</code>
-            </p>
-        </div>
-    </TitleContent>
-    <DialogContent>
-        <div class="key-dialog-body">
-            <dl class="key-dialog-identity">
+<StateStoreKeyDialog Title="@(ReadOnly ? L["KeyExplorer:Dialogs:ViewKeyTitle"] : L["KeyExplorer:Dialogs:EditKeyTitle"])"
+                     Description="@(ReadOnly ? originalKey.Key : L["KeyEditor:Dialogs:Description"].Value)"
+                     Icon="@(ReadOnly ? MoIcons.Eye : MoIcons.Edit)"
+                     Provider="@Provider" ServiceKey="@dialogServiceKey" Submit="SaveAsync" Cancel="Cancel">
+    <ChildContent>
+        <dl class="key-dialog-identity">
+            <div class="key-dialog-key">
                 <dt>@L["KeyEditor:Labels:KeyName"]</dt>
-                <dd>@originalKey.Key</dd>
-            </dl>
-
+                <dd class="mo-vl-mono">@originalKey.Key</dd>
+            </div>
             <div class="key-dialog-metadata">
-                <dl class="key-dialog-fact">
+                <div>
                     <dt>@L["KeyEditor:Labels:ETag"]</dt>
-                    <dd>@(string.IsNullOrEmpty(originalKey.ETag) ? L["KeyExplorer:Detail:NoETag"] : originalKey.ETag)</dd>
-                </dl>
-
-                @if (!ReadOnly)
+                    <dd class="mo-vl-mono">@(string.IsNullOrEmpty(originalKey.ETag) ? L["KeyExplorer:Detail:NoETag"].Value : originalKey.ETag)</dd>
+                </div>
+                @if (ReadOnly)
                 {
-                    <MudNumericField T="int?" @bind-Value="ttlSeconds" Immediate="true"
-                                     HideSpinButtons="true"
-                                     Disabled="isSaving"
-                                     UserAttributes="structuredInputAttributes"
-                                     Label="@L["KeyEditor:Labels:TTL"]"
-                                     Variant="Variant.Outlined"
-                                     Min="0"
-                                     Adornment="Adornment.End"
-                                     AdornmentText="@L["KeyEditor:Labels:TTLUnit"]" />
+                    <div>
+                        <dt>@L["KeyExplorer:Detail:Labels:TTL"]</dt>
+                        <dd class="mo-vl-mono">@GetTtlText()</dd>
+                    </div>
+                }
+            </div>
+        </dl>
+
+        @if (!ReadOnly)
+        {
+            <StateStoreKeyTtlInput Provider="@Provider" Disabled="@isSaving" Value="@ttl" ValueChanged="ChangeTtl" />
+        }
+        else if (!string.IsNullOrWhiteSpace(originalKey.Error))
+        {
+            <MudAlert Severity="@(originalKey.RawValue is null ? Severity.Error : Severity.Warning)" Icon="@(originalKey.RawValue is null ? MoIcons.Error : MoIcons.Warning)">
+                @(originalKey.RawValue is null ? originalKey.Error : L["KeyExplorer:Messages:ValueRefreshFailed", originalKey.Error])
+            </MudAlert>
+            @if (originalKey.RawValue is not null)
+            {
+                <p>@L["KeyExplorer:Messages:PreviewRetainedTitle"]</p>
+            }
+        }
+
+        @if (!ReadOnly || string.IsNullOrWhiteSpace(originalKey.Error) || originalKey.RawValue is not null)
+        {
+            <StateStoreKeyValueInput Value="@editedValue" ValueChanged="ChangeValue" ReadOnly="@ReadOnly" Disabled="@isSaving" />
+        }
+        @if (errorMessage is not null)
+        {
+            <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@errorMessage</MudAlert>
+        }
+    </ChildContent>
+    <Actions Context="formId">
+        @if (ReadOnly)
+        {
+            <button type="button" class="key-dialog-button key-dialog-button--primary" @onclick="Cancel">@L["KeyEditor:Actions:Close"]</button>
+        }
+        else
+        {
+            @if (!IsDirty)
+            {
+                <span class="key-dialog-dirty-note" role="status">@L["KeyEditor:Labels:NoChanges"]</span>
+            }
+            <button type="button" class="key-dialog-button" @onclick="Cancel">@L["KeyEditor:Actions:Cancel"]</button>
+            <button type="submit" form="@formId" class="key-dialog-button key-dialog-button--primary" disabled="@(!CanSave)">
+                @if (isSaving)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
                 }
                 else
                 {
-                    <dl class="key-dialog-fact">
-                        <dt>@L["KeyExplorer:Detail:Labels:TTL"]</dt>
-                        <dd>@GetTtlText()</dd>
-                    </dl>
+                    <MoIcon Icon="@MoIcons.Save" Size="15px" />
                 }
-            </div>
-
-            @if (ReadOnly && !string.IsNullOrWhiteSpace(originalKey.Error))
-            {
-                <MudAlert Severity="@(originalKey.RawValue is null ? Severity.Error : Severity.Warning)" Icon="@(originalKey.RawValue is null ? MoIcons.Error : MoIcons.Warning)">
-                    @(originalKey.RawValue is null ? originalKey.Error : L["KeyExplorer:Messages:ValueRefreshFailed", originalKey.Error])
-                </MudAlert>
-                @if (originalKey.RawValue is not null)
-                {
-                    <p>@L["KeyExplorer:Messages:PreviewRetainedTitle"]</p>
-                }
-            }
-
-            @if (!ReadOnly || string.IsNullOrWhiteSpace(originalKey.Error) || originalKey.RawValue is not null)
-            {
-                <MoJson @bind-Value="editedValue" ReadOnly="@ReadOnly" AllowPlainText="@ReadOnly" Disabled="@isSaving" ValidationChanged="OnValidationChanged" Label="@L["KeyEditor:Labels:JsonValue"]" />
-                @if (!ReadOnly) { <p class="key-dialog-hint">@L[Provider?.ProviderType switch { EStateStoreProviderType.Dapr => "Evidence:TtlDaprHint", EStateStoreProviderType.Memory => "Evidence:TtlMemoryHint", _ => "Evidence:TtlEditHint" }]</p> }
-                <p class="key-dialog-hint">@L["KeyEditor:Labels:JsonHelperText"]</p>
-            }
-            @if (errorMessage != null)
-            {
-                <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@errorMessage</MudAlert>
-            }
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <div class="key-dialog-actions">
-            <MudButton Class="@(ReadOnly ? "state-dialog-primary-text" : null)" Color="@(ReadOnly ? Color.Primary : Color.Default)" OnClick="Cancel">@(ReadOnly ? L["KeyEditor:Actions:Close"] : L["KeyEditor:Actions:Cancel"])</MudButton>
-            @if (!ReadOnly)
-            {
-                <MudButton Color="Color.Primary"
-                           Variant="Variant.Filled"
-                           OnClick="SaveAsync"
-                           Disabled="@(!CanSave)">
-                    @if (isSaving)
-                    {
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
-                    }
-                    @L["KeyEditor:Actions:Save"]
-                </MudButton>
-            }
-        </div>
-    </DialogActions>
-</MudDialog>
+                @L["KeyEditor:Actions:Save"]
+            </button>
+        }
+    </Actions>
+</StateStoreKeyDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
@@ -118,12 +107,12 @@
     /// </summary>
     [Parameter] public CancellationToken ScopeCancellationToken { get; set; }
 
-    private readonly Dictionary<string, object> structuredInputAttributes = new() { ["spellcheck"] = "false" };
     private StateStoreKeyInfo originalKey = null!;
     private string? dialogServiceKey;
     private string editedValue = "";
-    private int? ttlSeconds, _initialTtl;
-    private bool _validJson;
+    private string initialValue = "";
+    private string ttl = "";
+    private int? initialTtl;
     private bool isSaving = false;
     private bool isDisposed;
     private string? errorMessage;
@@ -132,9 +121,21 @@
     private TaskCompletionSource? saveCompletion;
     private Task? retirementTask;
 
-    private bool CanSave => !IsRetired && !isSaving && !ReadOnly && _validJson && ttlSeconds is not < 0
-        && (editedValue != (originalKey.RawValue ?? string.Empty) || ttlSeconds != _initialTtl);
-    private void OnValidationChanged(MoJsonValidation validation) => _validJson = validation.IsValid;
+    private bool IsDirty => editedValue != initialValue
+        || !StateStoreKeyTtlInput.TryReadSeconds(ttl, out var seconds) || seconds != initialTtl;
+    private bool CanSave => !IsRetired && !isSaving && !ReadOnly && IsDirty && StateStoreKeyTtlInput.TryReadSeconds(ttl, out _);
+
+    private void ChangeTtl(string value)
+    {
+        ttl = value;
+        errorMessage = null;
+    }
+
+    private void ChangeValue(string value)
+    {
+        editedValue = value;
+        errorMessage = null;
+    }
     private bool IsRetired => isDisposed || lifetimeToken.IsCancellationRequested;
 
     protected override void OnInitialized()
@@ -152,14 +153,15 @@
             TTLStatus = KeyInfo.TTLStatus,
             Error = KeyInfo.Error
         };
-        editedValue = originalKey.RawValue ?? "";
-        ttlSeconds = originalKey.TTLStatus switch
+        editedValue = initialValue = MoJson.TryFormat(originalKey.RawValue, out var formatted)
+            ? formatted : originalKey.RawValue ?? "";
+        initialTtl = originalKey.TTLStatus switch
         {
             EStateStoreKeyTtlStatus.Expiring when originalKey.TTL.HasValue => (int)Math.Min(int.MaxValue, Math.Ceiling(originalKey.TTL.Value.TotalSeconds)),
             EStateStoreKeyTtlStatus.Permanent when Provider?.ProviderType == EStateStoreProviderType.Redis => 0,
             _ => null
         };
-        _initialTtl = ttlSeconds;
+        ttl = initialTtl?.ToString(CultureInfo.InvariantCulture) ?? "";
     }
 
     private string GetTtlText()
@@ -176,7 +178,7 @@
 
     private async Task SaveAsync()
     {
-        if (!CanSave)
+        if (!CanSave || !StateStoreKeyTtlInput.TryReadSeconds(ttl, out var ttlSeconds))
         {
             return;
         }
@@ -184,7 +186,7 @@
         var request = new StateStoreKeyUpdateRequest
         {
             Key = originalKey.Key,
-            Value = editedValue,
+            Value = editedValue == initialValue ? originalKey.RawValue ?? "" : editedValue,
             ETag = originalKey.ETag,
             TTL = ttlSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null
         };

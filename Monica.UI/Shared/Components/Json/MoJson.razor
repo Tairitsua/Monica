@@ -72,6 +72,17 @@
 </div>
 
 @code {
+    /// <summary>Formats strict JSON for an external editor while preserving number literals and duplicate properties.</summary>
+    /// <param name="source">The editor's input. Null, empty, and non-JSON input return false.</param>
+    /// <param name="formatted">The indented JSON when the input is valid, or an empty string otherwise.</param>
+    /// <returns>Whether the source is valid JSON.</returns>
+    public static bool TryFormat(string? source, out string formatted)
+    {
+        var presentation = JsonTextPresentation.Create(source);
+        formatted = presentation.Validation.IsValid ? presentation.Formatted : string.Empty;
+        return presentation.Validation.IsValid;
+    }
+
     /// <summary>Gets or sets the untrusted source, rendered as encoded text. Formatting a preview never changes this value.</summary>
     [Parameter] public string? Value { get; set; }
     /// <summary>Publishes every native input edit and explicit format/minify action, including invalid and empty drafts.</summary>
