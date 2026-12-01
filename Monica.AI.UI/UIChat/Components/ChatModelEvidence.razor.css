@@ -1,0 +1,8 @@
+.chat-model-evidence { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
+.chat-model-evidence > div { padding: 9px; border: 1px solid var(--mud-palette-divider); border-radius: 8px; }
+.chat-model-evidence dt { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.chat-model-evidence dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+.chat-probe-evidence { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; overflow-wrap: anywhere; }
+.chat-probe-evidence p { flex-basis: 100%; }
+.chat-probe-evidence :is(time, span) { font-size: 12px; }

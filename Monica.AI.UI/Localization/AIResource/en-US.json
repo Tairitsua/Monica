@@ -6,9 +6,7 @@
     "AIProviderManage": {
       "Title": "AI Provider Management"
     },
-    "AICapabilities": {
-      "Title": "AI Capabilities"
-    },
+    "AICapabilities": {},
     "AISkills": {
       "Title": "Skills"
     },
@@ -33,7 +31,7 @@
     "CloseHistory": "Close conversation history",
     "NewChat": "New chat",
     "ToggleHistory": "Open conversation history",
-    "RecentSessions": "Conversations",
+    "RecentSessions": "Recent",
     "NoConversations": "Your conversations start here",
     "JustNow": "now",
     "MinutesAgo": "{0}m",
@@ -76,7 +74,7 @@
       }
     },
     "Input": {
-      "Placeholder": "Send a message...",
+      "Placeholder": "Send a message. Use / or $ to reference Skills and MCP.",
       "Send": "Send message",
       "Stop": "Stop generating"
     },
@@ -718,12 +716,7 @@
     "ContextCapacitySource": "Capacity source",
     "ContextConversationSource": "Conversation override",
     "ContextModelSource": "Model configuration",
-    "ContextDefaultSource": "Default fallback (256K)",
-    "ProviderSettings": "Providers and models",
-    "ExpandAll": "Expand all",
-    "FoldAll": "Fold all",
-    "BackToLedger": "Back to trajectory",
-    "ChangedSystemPrompt": "System prompt changed"
+    "ContextDefaultSource": "Default fallback (256K)"
   },
   "Settings": {
     "AddProvider": "Add provider",
@@ -1007,7 +1000,7 @@
     "ReadyChatModels": "Ready chat models",
     "ChatModelScope": "{0} on enabled providers · {1} configured",
     "EmbeddingModels": "Embedding models",
-    "EmbeddingDimensions": "{0} dimensions",
+    "EmbeddingDimensions": "Configured dimensions · {0}",
     "DefaultChatRoute": "Default chat route",
     "Fallback256": "256K planning fallback",
     "FallbackScope": "Chat models with unverified context window",
@@ -1063,6 +1056,7 @@
     "Unsupported": "Unsupported",
     "Unverified": "Unverified",
     "UnverifiedCount": "{0} unverified",
+    "EmbeddingDimensions": "{0} dimensions",
     "CapacityNotation": "Capacity scale: 8K to 1M tokens. Capability pips: solid for confirmed, hollow for unverified, struck through for unsupported.",
     "CapacityReadout": "{0} · {1} · {2}",
     "SkillScope": "Control agent skill availability through the three-gate access chain, monitor external file skill roots, and manage Skill-to-MCP exposure.",
@@ -1142,6 +1136,46 @@
     "Probe": "Probe",
     "NotProbed": "Not yet probed",
     "Duration": "Duration",
-    "InvalidConfig": "Invalid config"
+    "ChatNoReadyModels": "No chat models are ready",
+    "ChatNoReadyHelp": "Enable a provider with a valid chat model before sending a message.",
+    "ChatOpenProviders": "Open Providers & Models",
+    "ReadingWidth": "Reading width",
+    "ReadingWidthValue": "{0} px",
+    "CompactWidth": "Compact",
+    "BalancedWidth": "Balanced",
+    "WideWidth": "Wide",
+    "DefaultWidth": "Reset to default",
+    "SystemPromptHelp": "Used for the next new turn. A blank prompt inherits the provider setting.",
+    "NoConversation": "Create a conversation to edit its prompt and context settings.",
+    "InspectRecord": "Inspect record",
+    "LocateTrajectory": "Locate in trajectory",
+    "ModelEvidence": "Model evidence",
+    "FilterConversations": "Filter conversations…",
+    "ModelRunSequence": "Sequence",
+    "ModelRunDuration": "Duration",
+    "ToggleTurns": "Turns",
+    "ToggleCalls": "Calls",
+    "SystemUpdate": "System update",
+    "SystemTools": "Tools ({0})",
+    "SystemDiff": "Diff",
+    "SystemPrompt": "System prompt",
+    "ToolOrderChanged": "Tool order changed",
+    "ToolChanges": "Tool changes",
+    "PromptChanges": "Prompt changes",
+    "CachePrefixTitle": "KV prefix-cache invalidation",
+    "CachePrefixAdvice": "The system prompt or tool definitions changed at this request. The changed prefix can reduce reuse of cached tokens.",
+    "CacheObservation": "Observed cache hit share · before {0} · changed call {1} · later {2}",
+    "NoCapturedTools": "No tool definitions were recorded.",
+    "AddedTool": "Added",
+    "RemovedTool": "Removed",
+    "ChangedTool": "Changed",
+    "ResizeInspector": "Resize record inspector",
+    "UnknownRecord": "This record is absent from the current conversation.",
+    "ComposerRemove": "Remove reference",
+    "ComposerInspect": "Inspect reference",
+    "ConversationSearchEmpty": "No conversations match this filter.",
+    "InvalidConfig": "Invalid config",
+    "ChatSelectionUnavailable": "This conversation’s model is unavailable.",
+    "ChatSelectAlternative": "Select an available model to continue."
   }
 }

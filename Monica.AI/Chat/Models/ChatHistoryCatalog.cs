@@ -57,6 +57,10 @@ public sealed record ChatSessionSummary
     /// <summary>Read-only settings needed to continue the conversation.</summary>
     public required ChatSessionSettings Settings { get; init; }
 
+    /// <summary>Last persisted estimate of usable context occupancy. Null means unrecorded.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? ContextOccupancy { get; init; }
+
     /// <summary>Revision assigned to the persisted session snapshot.</summary>
     public long Revision { get; init; }
 }

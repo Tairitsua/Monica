@@ -33,6 +33,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
         disposed = true;
         removalObserver.disconnect();
         editor.removeEventListener("input", handleInput);
+        editor.removeEventListener("click", handleTokenClick);
         editor.removeEventListener("keydown", handleKeyDown);
         editor.removeEventListener("compositionstart", handleCompositionStart);
         editor.removeEventListener("compositionend", handleCompositionEnd);
@@ -101,6 +102,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
     };
 
     const handleKeyDown = event => {
+        if (event.target.matches('button[data-reference-action]')) { event.stopPropagation(); return; }
         if (!canEdit()) {
             event.preventDefault();
             event.stopPropagation();
@@ -162,7 +164,31 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
         insertPlainText(text);
     };
 
+    const handleTokenClick = event => {
+        const button = event.target.closest("button[data-reference-action]");
+        const badge = button?.closest("[data-token]");
+        if (!badge || !editor.contains(badge) || !matchesRenderedOrigin(sessionId, sessionGeneration) || disposed) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (button.dataset.referenceAction === "inspect" && dotNetRef) {
+            const call = dotNetRef.invokeMethodAsync("HandleReferenceInspection", badge.dataset.token, sessionId, sessionGeneration);
+            pendingCallbacks.add(call);
+            call.catch(() => {}).finally(() => pendingCallbacks.delete(call));
+        } else if (button.dataset.referenceAction === "remove" && canEdit()) {
+            const caret = document.createRange();
+            caret.setStartBefore(badge);
+            caret.collapse(true);
+            badge.remove();
+            editor.focus({ preventScroll: true });
+            const selection = window.getSelection();
+            selection?.removeAllRanges();
+            selection?.addRange(caret);
+            notifyInput();
+        }
+    };
+
     editor.addEventListener("input", handleInput);
+    editor.addEventListener("click", handleTokenClick);
     editor.addEventListener("keydown", handleKeyDown);
     editor.addEventListener("compositionstart", handleCompositionStart);
     editor.addEventListener("compositionend", handleCompositionEnd);
@@ -251,15 +277,26 @@ function createReferenceTokenNode(segment, referenceIcons) {
     badge.contentEditable = "false";
     badge.dataset.token = segment.token;
 
+    const inspect = document.createElement("button");
+    inspect.type = "button";
+    inspect.className = "composer-reference-open";
+    inspect.dataset.referenceAction = "inspect";
+    inspect.setAttribute("aria-label", `${referenceIcons.inspectLabel}: ${segment.text}`);
     const icon = createReferenceIconNode(referenceIcons?.[segment.kind]);
-    if (icon !== null) {
-        badge.appendChild(icon);
-    }
-
+    if (icon !== null) inspect.appendChild(icon);
     const label = document.createElement("span");
     label.className = "composer-reference-token-label";
     label.textContent = `${segment.kind}:${segment.text}`;
-    badge.appendChild(label);
+    inspect.appendChild(label);
+    badge.appendChild(inspect);
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "composer-reference-remove";
+    remove.dataset.referenceAction = "remove";
+    remove.setAttribute("aria-label", `${referenceIcons.removeLabel}: ${segment.text}`);
+    remove.textContent = "×";
+    badge.appendChild(remove);
 
     return badge;
 }

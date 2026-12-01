@@ -2,6 +2,17 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
 using Monica.AI.Chat.Models;
+using Monica.AI.AgentCapabilities.Models;
+using Monica.AI.Configuration.Facades;
+using Monica.AI.Configuration.Models;
+using Monica.AI.Facades;
+using Monica.AI.Mcp.Facades;
+using Monica.AI.Mcp.Models;
+using Monica.AI.UI.Shared.Support;
+using Monica.AI.UI.UIAgentCapabilities.State;
+using Monica.AI.UI.UIChat.Components;
+using Monica.Core.Results;
+using Monica.UI.Shell.Support;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.State;
 using Monica.AI.UI.UIChat.Support;
@@ -16,6 +27,50 @@ public partial class ChatPage : IAsyncDisposable
     [Inject] public required ChatPageStateFactory StateFactory { get; set; }
     [Inject] public required IStringLocalizer<AIResource> L { get; set; }
     [Inject] private IJSRuntime JS { get; set; } = null!;
+    [Inject] private PageAccessEvaluator PageAccess { get; set; } = null!;
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+    [Inject] private AIConfigurationFacade Configuration { get; set; } = null!;
+    [Inject] private AgentCapabilityFacade Capabilities { get; set; } = null!;
+    [Inject] private McpFacade Mcp { get; set; } = null!;
+    [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
+    [SupplyParameterFromQuery(Name = "q")] private string? SessionFilter { get; set; }
+    [SupplyParameterFromQuery(Name = "session")] private string? SessionInUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] private string? ViewInUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "step")] private string? StepInUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "inspect")] private string? InspectInUrl { get; set; }
+    [SupplyParameterFromQuery(Name = "timeline")] private string? TimelineMode { get; set; }
+    [SupplyParameterFromQuery(Name = "turns")] private string? TurnMode { get; set; }
+    [SupplyParameterFromQuery(Name = "calls")] private string? CallMode { get; set; }
+    [SupplyParameterFromQuery(Name = "trajectoryQ")] private string? TrajectoryQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] private string? TabInUrl { get; set; }
+
+    private readonly AIAdministrationOperationLifetime _inspectionLifetime = new();
+    private AgentCapabilityAdministrationState _capabilityState = null!;
+    private ChatContainer? _chatBody;
+    private AIConfigurationSnapshot? _providerSnapshot;
+    private string? _inspectionError;
+    private string? _lastSessionUrl;
+    private string? _lastInspectUrl;
+    private bool _loadingEvidence;
+    private bool _canManageProviders;
+    private Task<bool>? _capabilityRefresh;
+    private long _readinessVersion;
+    private bool IsTrajectory => ViewInUrl == "trajectory";
+    private bool IsModelEvidence => InspectInUrl?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
+    private int EvidenceTab => TabInUrl switch { "tools" => 1, "resources" or "connection" => 2, _ => 0 };
+    private ChatExecutionStep? StepEvidence => PageState.CurrentSession?.ExecutionSteps.FirstOrDefault(step => $"step:{step.Id}" == StepInUrl);
+    private AgentCapabilityEntryInfo? CapabilityEvidence => _capabilityState.Management?.Entries.FirstOrDefault(entry =>
+        string.Equals(entry.Key, InspectInUrl, StringComparison.OrdinalIgnoreCase));
+
+    private AgentCapabilityEntryInfo? RelatedCapability(AgentCapabilityEntryInfo? entry) => entry?.Kind switch
+    {
+        AgentCapabilityKind.Skill when entry.SkillMcpServerName is { } server => _capabilityState.Management?.McpEntries.FirstOrDefault(item =>
+            item.McpSourceKind == McpCatalogSourceKind.SkillServer && string.Equals(item.Name, server, StringComparison.OrdinalIgnoreCase)),
+        AgentCapabilityKind.Mcp when entry.McpSourceKind == McpCatalogSourceKind.SkillServer => _capabilityState.Management?.Skills.FirstOrDefault(item =>
+            string.Equals(item.SkillMcpServerName, entry.Name, StringComparison.OrdinalIgnoreCase)),
+        _ => null
+    };
+
     private ChatPageState PageState { get; set; } = null!;
     private bool _sessionDrawerOpen;
     private bool _compactHistory = true;
@@ -24,17 +79,18 @@ public partial class ChatPage : IAsyncDisposable
     private ChatLayoutInteropSession? _layoutSession;
     private ElementReference _shellElement;
     private ElementReference _mainElement;
-    private bool _trajectory;
     private bool _archiveOpen;
     private bool _disposed;
     private Task _renderTask = Task.CompletedTask;
 
     protected override async Task OnInitializedAsync()
     {
+        _capabilityState = new(Capabilities, Mcp, L, Observations);
         PageState = StateFactory.Create();
         PageState.SetDialogDispatcher(action => InvokeAsync(action));
         PageState.StateChanged += OnStateChanged;
         await PageState.InitializeAsync();
+        if (!_disposed) _canManageProviders = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, _inspectionLifetime.Token);
     }
     private void OnStateChanged()
     {
@@ -46,13 +102,14 @@ public partial class ChatPage : IAsyncDisposable
         {
             _layoutSession = new ChatLayoutInteropSession(JS, OnLayoutChangedAsync);
             await _layoutSession.InitializeAsync(_shellElement, _mainElement);
+            if (!_disposed && SessionInUrl is null && PageState.CurrentSessionId is { } current) Replace(("session", current));
         }
     }
 
     private Task OnLayoutChangedAsync(ChatWorkbenchLayout layout) => InvokeAsync(() =>
     {
         if (_disposed) return;
-        var compact = layout.OwnerWidth < 1180;
+        var compact = layout.OwnerWidth <= 900;
         if (!_layout.IsObserved || compact != _compactHistory)
         {
             if (_layout.IsObserved && !_compactHistory) _wideHistoryOpen = _sessionDrawerOpen;
@@ -80,18 +137,105 @@ public partial class ChatPage : IAsyncDisposable
     {
         var previousSession = PageState.CurrentSessionId;
         await PageState.CreateNewSessionAsync();
-        if (_compactHistory && PageState.CurrentSessionId is { } current && current != previousSession) CloseSessionDrawer();
+        if (PageState.CurrentSessionId is not { } current || current == previousSession) return;
+        Navigate(("session", current), ("step", null), ("inspect", null), ("tab", null));
+        if (_compactHistory) CloseSessionDrawer();
     }
 
     private async Task SelectSessionAsync(string sessionId)
     {
         await PageState.SelectSessionAsync(sessionId);
-        if (_compactHistory && PageState.CurrentSessionId == sessionId) CloseSessionDrawer();
+        if (PageState.CurrentSessionId != sessionId) return;
+        Navigate(("session", sessionId), ("step", null), ("inspect", null), ("tab", null));
+        if (_compactHistory) CloseSessionDrawer();
     }
-    private void InspectStep(ChatExecutionStep step)
+    protected override async Task OnParametersSetAsync()
     {
-        PageState.Inspect(step);
-        _trajectory = true;
+        if (_disposed) return;
+        if (_lastSessionUrl != SessionInUrl)
+        {
+            _lastSessionUrl = SessionInUrl;
+            if (SessionInUrl is { } requested && requested != PageState.CurrentSessionId && PageState.Sessions.Any(item => item.SessionId == requested))
+                await PageState.SelectSessionAsync(requested);
+        }
+        if (!string.IsNullOrWhiteSpace(InspectInUrl) && InspectInUrl != _lastInspectUrl)
+        {
+            _lastInspectUrl = InspectInUrl;
+            await LoadEvidenceAsync();
+        }
+        else if (string.IsNullOrWhiteSpace(InspectInUrl)) _lastInspectUrl = null;
+    }
+
+    private async Task LoadEvidenceAsync()
+    {
+        var marker = InspectInUrl;
+        var modelEvidence = IsModelEvidence;
+        _loadingEvidence = true;
+        _inspectionError = null;
+        try
+        {
+            var route = modelEvidence ? ProviderManagePage.PAGE_URL
+                : marker?.StartsWith("skill:", StringComparison.OrdinalIgnoreCase) == true ? AgentCapabilityManagePage.PAGE_URL
+                : McpCapabilityManagePage.PAGE_URL;
+            if (!await PageAccess.IsAuthorizedAsync(route, _inspectionLifetime.Token))
+            {
+                if (!_disposed && marker == InspectInUrl) _inspectionError = L["Workspace:RecordMissing"];
+                return;
+            }
+            if (modelEvidence)
+            {
+                await _inspectionLifetime.RunAsync(async token =>
+                {
+                    var result = await Configuration.GetAsync(token);
+                    if (_disposed || marker != InspectInUrl) return;
+                    if (result.IsSuccess()) _providerSnapshot = result.Data;
+                    else _inspectionError = result.Message ?? L["Error:Generic"].Value;
+                });
+            }
+            else if (_capabilityState.Management is null)
+            {
+                if (_capabilityRefresh is not { IsCompleted: false }) _capabilityRefresh = _capabilityState.RefreshAsync();
+                await _capabilityRefresh;
+                if (!_disposed && marker == InspectInUrl) _inspectionError = _capabilityState.Error;
+            }
+        }
+        catch (OperationCanceledException) when (_disposed) { }
+        finally { if (!_disposed && marker == InspectInUrl) _loadingEvidence = false; }
+    }
+
+    private void ChangeSessionFilter(string value) => Replace(("q", string.IsNullOrWhiteSpace(value) ? null : value));
+    private void UpdateView(bool trajectory) => Navigate(("view", trajectory ? "trajectory" : null));
+    private void InspectStep(ChatExecutionStep step) => Navigate(("step", $"step:{step.Id}"), ("inspect", null), ("tab", null));
+    private void SelectTrajectoryRecord(string? id) => Navigate(("step", id));
+    private void InspectReference(string key) => Navigate(("inspect", key), ("step", null), ("tab", null));
+    private void InspectModel((string Provider, string Model) model) => InspectReference($"model:{model.Provider}::{model.Model}");
+    private void LocateInTrajectory() => Navigate(("view", "trajectory"));
+    private void DismissEvidence() => Replace(("inspect", null), ("step", null), ("tab", null));
+    private void SetEvidenceTab(int value) => Replace(("tab", value switch
+    {
+        1 => "tools",
+        2 => CapabilityEvidence?.Kind == AgentCapabilityKind.Skill ? "resources" : "connection",
+        _ => null
+    }));
+    private Task OpenSettingsAsync() => _chatBody?.OpenSettingsAsync() ?? Task.CompletedTask;
+
+    private void Navigate(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values));
+    private void Replace(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values), replace: true);
+    private string Route((string Key, object? Value)[] values) => Navigation.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
+
+    private Task SetChatEntryAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetEntryEnabledAsync(entry, enabled));
+    private Task SetChatExposureAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetSkillMcpServerEnabledAsync(entry, enabled));
+    private async Task RunCapabilityCommandAsync(Func<Task<string?>> change)
+    {
+        if (_disposed || _capabilityState.IsBusy || await change() is not null) return;
+        await PageState.RefreshCapabilityCandidatesAsync();
+        if (!_disposed) _readinessVersion++;
+    }
+
+    private async Task ProbeChatMcpAsync(AgentCapabilityEntryInfo entry)
+    {
+        await _capabilityState.TestMcpAsync(entry);
+        if (!_disposed && _capabilityState.Probe(entry.Key) is not null) SetEvidenceTab(2);
     }
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -105,7 +249,7 @@ public partial class ChatPage : IAsyncDisposable
         }
         finally
         {
-            try { await PageState.DisposeAsync(); }
+            try { await Task.WhenAll(PageState.DisposeAsync().AsTask(), _capabilityState.DisposeAsync().AsTask(), _inspectionLifetime.RetireAsync().AsTask()); }
             finally { await _renderTask; }
         }
     }

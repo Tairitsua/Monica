@@ -2,11 +2,12 @@
 @using Monica.AI.Chat.Facades
 @using Monica.AI.UI.Localization
 @using Monica.Core.Results
+@using Monica.UI.Shared.Components.Dialogs
 @implements IAsyncDisposable
 @inject ChatAttachmentFacade AttachmentFacade
 @inject IStringLocalizer<AIResource> L
-<MudDialog ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
-    <DialogContent>
+<MoSideSheet Title="@Attachment.FileName" Width="520px" FocusCloseOnOpen="true">
+    <ChildContent>
         <div class="attachment-preview">
             @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
             else if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert> }
@@ -15,11 +16,9 @@
             <MudText Typo="Typo.caption">@Attachment.MediaType · @($"{Attachment.Size:N0}") @L["Workbench:Bytes"]</MudText>
             @if (Attachment.Kind == ChatAttachmentKind.Document) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Workbench:DocumentDelivery"]</MudAlert> }
         </div>
-    </DialogContent>
-    <DialogActions><MudButton OnClick="@(() => Dialog.Close())">@L["Common:Actions:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+</MoSideSheet>
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public required ChatAttachmentReference Attachment { get; set; }
     [Parameter, EditorRequired] public required string SessionId { get; set; }
     private readonly CancellationTokenSource _lifetime = new();

@@ -158,9 +158,23 @@ public sealed partial class ChatPageState
         }
         ct.ThrowIfCancellationRequested();
         if (approval is null || _disposed) return;
-        var resultDialog = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer["Chat:Approval:Title"],
-            new DialogParameters { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
-            new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseOnEscapeKey = false }, ct);
+        PendingExternalApproval = approval;
+        NotifyStateChanged();
+        DialogResult? resultDialog;
+        try
+        {
+            resultDialog = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer["Chat:Approval:Title"],
+                new DialogParameters { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
+                new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseOnEscapeKey = false }, ct);
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                PendingExternalApproval = null;
+                NotifyStateChanged();
+            }
+        }
         ct.ThrowIfCancellationRequested();
         if (_disposed) return;
         if (resultDialog is not { Canceled: false })

@@ -6,9 +6,7 @@
     "AIProviderManage": {
       "Title": "AI Provider 管理"
     },
-    "AICapabilities": {
-      "Title": "AI 能力"
-    },
+    "AICapabilities": {},
     "AISkills": {
       "Title": "技能"
     },
@@ -33,7 +31,7 @@
     "CloseHistory": "关闭会话历史",
     "NewChat": "新对话",
     "ToggleHistory": "打开对话历史",
-    "RecentSessions": "会话",
+    "RecentSessions": "最近",
     "NoConversations": "从这里开始对话",
     "JustNow": "刚刚",
     "MinutesAgo": "{0}分",
@@ -76,7 +74,7 @@
       }
     },
     "Input": {
-      "Placeholder": "发送消息...",
+      "Placeholder": "输入消息。用 / 或 $ 引用技能和 MCP。",
       "Send": "发送消息",
       "Stop": "停止生成"
     },
@@ -718,12 +716,7 @@
     "ContextCapacitySource": "容量来源",
     "ContextConversationSource": "会话覆盖值",
     "ContextModelSource": "模型配置",
-    "ContextDefaultSource": "默认回退值（256K）",
-    "ProviderSettings": "提供方与模型",
-    "ExpandAll": "全部展开",
-    "FoldAll": "全部折叠",
-    "BackToLedger": "返回轨迹",
-    "ChangedSystemPrompt": "系统提示词已变更"
+    "ContextDefaultSource": "默认回退值（256K）"
   },
   "Settings": {
     "AddProvider": "添加提供方",
@@ -1007,7 +1000,7 @@
     "ReadyChatModels": "可用对话模型",
     "ChatModelScope": "启用中的提供方有 {0} 个 · 共配置 {1} 个",
     "EmbeddingModels": "嵌入模型",
-    "EmbeddingDimensions": "{0} 维",
+    "EmbeddingDimensions": "已配置维度 · {0}",
     "DefaultChatRoute": "默认对话路由",
     "Fallback256": "256K 容量回退",
     "FallbackScope": "上下文窗口待确认的对话模型",
@@ -1063,6 +1056,7 @@
     "Unsupported": "不支持",
     "Unverified": "待确认",
     "UnverifiedCount": "{0} 项待确认",
+    "EmbeddingDimensions": "{0} 维",
     "CapacityNotation": "容量刻度为 8K 到 1M 个令牌。能力标记：实心为已确认，空心为待确认，删除线为不支持。",
     "CapacityReadout": "{0} · {1} · {2}",
     "SkillScope": "通过三道访问门控管理智能体技能，监控外部文件技能根目录，并管理技能的 MCP 暴露。",
@@ -1142,6 +1136,46 @@
     "Probe": "探测",
     "NotProbed": "尚未探测",
     "Duration": "耗时",
-    "InvalidConfig": "配置无效"
+    "ChatNoReadyModels": "暂无可用的对话模型",
+    "ChatNoReadyHelp": "发送消息前，需启用一个配置有效对话模型的提供方。",
+    "ChatOpenProviders": "前往提供方与模型",
+    "ReadingWidth": "阅读宽度",
+    "ReadingWidthValue": "{0} 像素",
+    "CompactWidth": "紧凑",
+    "BalancedWidth": "均衡",
+    "WideWidth": "宽阔",
+    "DefaultWidth": "恢复默认宽度",
+    "SystemPromptHelp": "用于下一轮请求。留空时继承提供方设置。",
+    "NoConversation": "创建对话后可以编辑系统提示词和上下文设置。",
+    "InspectRecord": "查看记录",
+    "LocateTrajectory": "在轨迹中定位",
+    "ModelEvidence": "模型证据",
+    "FilterConversations": "筛选对话…",
+    "ModelRunSequence": "顺序",
+    "ModelRunDuration": "时长",
+    "ToggleTurns": "轮次",
+    "ToggleCalls": "调用",
+    "SystemUpdate": "系统更新",
+    "SystemTools": "工具（{0}）",
+    "SystemDiff": "差异",
+    "SystemPrompt": "系统提示词",
+    "ToolOrderChanged": "工具顺序已变更",
+    "ToolChanges": "工具变更",
+    "PromptChanges": "提示词变更",
+    "CachePrefixTitle": "KV 前缀缓存失效",
+    "CachePrefixAdvice": "本次请求变更了系统提示词或工具定义。前缀变更可能减少缓存令牌的复用。",
+    "CacheObservation": "实测缓存命中占比 · 变更前 {0} · 变更时 {1} · 后续 {2}",
+    "NoCapturedTools": "没有记录到工具定义。",
+    "AddedTool": "新增",
+    "RemovedTool": "移除",
+    "ChangedTool": "已修改",
+    "ResizeInspector": "调整记录详情宽度",
+    "UnknownRecord": "当前对话中没有这条记录。",
+    "ComposerRemove": "移除引用",
+    "ComposerInspect": "查看引用",
+    "ConversationSearchEmpty": "没有符合筛选条件的对话。",
+    "InvalidConfig": "配置无效",
+    "ChatSelectionUnavailable": "当前对话的模型不可用。",
+    "ChatSelectAlternative": "请选择可用模型后继续。"
   }
 }

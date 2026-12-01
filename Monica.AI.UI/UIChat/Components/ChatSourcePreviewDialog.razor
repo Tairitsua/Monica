@@ -3,13 +3,14 @@
 @using Monica.Markdown.Abstractions
 @using Monica.Markdown.Models
 @using Monica.UI.Shared.Components.Markdown
+@using Monica.UI.Shared.Components.Dialogs
 @using Monica.AI.UI.Shared.Support
 @implements IAsyncDisposable
 @inject IServiceProvider ServiceProvider
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
-    <DialogContent>
+<MoSideSheet Title="@L["Chat:SourcePreview:Title"]" Width="600px" FocusCloseOnOpen="true">
+    <ChildContent>
         <div class="chat-source-preview-root">
             @if (_isLoading)
             {
@@ -45,18 +46,10 @@
                 </div>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Close">
-            @L["Common:Actions:Close"]
-        </MudButton>
-    </DialogActions>
-</MudDialog>
+    </ChildContent>
+</MoSideSheet>
 
 @code {
-    [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
-
     [Parameter, EditorRequired]
     public required string SourcePath { get; set; }
 
@@ -132,7 +125,6 @@
         }
     }
 
-    private void Close() => MudDialog.Close();
 
     private string GetDocumentTitle()
         => _document?.Title is { Length: > 0 } title

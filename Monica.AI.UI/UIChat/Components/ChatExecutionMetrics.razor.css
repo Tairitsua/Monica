@@ -1,3 +1,6 @@
 .execution-metrics { display: flex; align-items: center; flex-wrap: wrap; column-gap: 14px; row-gap: 4px; color: var(--mud-palette-text-secondary); font-size: .72rem; font-variant-numeric: tabular-nums; }
 .execution-metrics span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .execution-metrics ::deep :is(.mud-icon-root, .mo-icon) { width: 14px; height: 14px; }
+
+.model-evidence { cursor:pointer; font-family:inherit; }
+.model-evidence:hover { text-decoration:underline; }

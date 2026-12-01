@@ -9,7 +9,10 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
 {
     internal const string MODULE_PATH = "./_content/Monica.AI.UI/UIChat/Components/ChatContainer.razor.js";
     internal const string STORAGE_KEY = "ai:chat:reading-width";
-    internal const int DEFAULT_WIDTH = 960;
+    internal const int DEFAULT_WIDTH = 880;
+    internal const int MIN_WIDTH = 560;
+    internal const int MAX_WIDTH = 1480;
+    internal int CurrentWidth { get; private set; } = DEFAULT_WIDTH;
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
     private DotNetObjectReference<ChatReadingWidthSession>? _callback;
@@ -29,8 +32,9 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
             // Imports create owned resources, so always observe them even when disposal starts meanwhile.
             _module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
             if (_disposed) return;
+            CurrentWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
             _callback = DotNetObjectReference.Create(this);
-            _controller = await _module.InvokeAsync<IJSObjectReference>("createReadingWidth", root, _callback, Math.Clamp(width, 560, 1600));
+            _controller = await _module.InvokeAsync<IJSObjectReference>("createReadingWidth", root, _callback, CurrentWidth);
         }
         catch (JSDisconnectedException) { }
     }
@@ -41,6 +45,14 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
     {
         if (_disposed) return Task.CompletedTask;
         return _save = storage.SetAsync(STORAGE_KEY, Math.Clamp(width, 560, 1600));
+    }
+
+    internal async Task ApplyPreferredAsync(int width)
+    {
+        if (_disposed || _controller is null) return;
+        try { await _controller.InvokeVoidAsync("setPreferred", Math.Clamp(width, MIN_WIDTH, MAX_WIDTH)); }
+        catch (JSDisconnectedException) { return; }
+        await CommitWidthAsync(width);
     }
 
     public ValueTask DisposeAsync() => new(_disposal ??= DisposeCoreAsync());

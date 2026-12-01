@@ -9,7 +9,7 @@ export function createReadingWidth(root, callback, initialWidth) {
 
     const bounds = () => {
         const gutter = parseFloat(getComputedStyle(root).getPropertyValue('--mo-chat-reading-gutter')) || 36;
-        const max = Math.min(1600, Math.max(0, root.clientWidth - gutter * 2));
+        const max = Math.min(1480, Math.max(0, root.clientWidth - gutter * 2));
         return { min: Math.min(560, max), max };
     };
     const clamp = value => {
@@ -28,7 +28,7 @@ export function createReadingWidth(root, callback, initialWidth) {
         }
     };
     const commit = value => {
-        preferredWidth = Math.max(560, Math.min(1600, Math.round(value)));
+        preferredWidth = Math.max(560, Math.min(1480, Math.round(value)));
         apply(preferredWidth);
         const saved = preferredWidth;
         pending = pending.then(() => disposed ? undefined : callback.invokeMethodAsync('CommitWidthAsync', saved)).catch(() => {});
@@ -85,13 +85,13 @@ export function createReadingWidth(root, callback, initialWidth) {
         }, { signal: events.signal });
         handle.addEventListener('pointercancel', cancelDrag, { signal: events.signal });
         handle.addEventListener('lostpointercapture', cancelDrag, { signal: events.signal });
-        handle.addEventListener('dblclick', () => commit(960), { signal: events.signal });
+        handle.addEventListener('dblclick', () => commit(880), { signal: events.signal });
         handle.addEventListener('keydown', event => {
             const step = event.shiftKey ? 128 : 32;
             let next;
             if (event.key === 'ArrowLeft') next = clamp(preferredWidth) - step * direction;
             else if (event.key === 'ArrowRight') next = clamp(preferredWidth) + step * direction;
-            else if (event.key === 'Home' || event.key === 'Enter') next = 960;
+            else if (event.key === 'Home' || event.key === 'Enter') next = 880;
             else if (event.key === 'End') next = limits.max;
             else return;
             event.preventDefault();
@@ -122,5 +122,13 @@ export function createReadingWidth(root, callback, initialWidth) {
         return pending;
     }
     apply(preferredWidth);
-    return { shutdown };
+    return {
+        shutdown,
+        setPreferred(width) {
+            if (disposed) return;
+            cancelDrag();
+            preferredWidth = width;
+            apply(preferredWidth);
+        }
+    };
 }

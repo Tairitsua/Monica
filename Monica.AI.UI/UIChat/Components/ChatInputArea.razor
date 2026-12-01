@@ -51,7 +51,7 @@
                                     <span class="candidate-description">@candidate.candidate.Description</span>
                                 </span>
                                 <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
-                                    @candidate.candidate.Kind
+                                    @L[candidate.candidate.Kind == AgentCapabilityKind.Skill ? "Administration:Skills" : "Administration:Mcp"]
                                 </MudChip>
                             </button>
                         }
@@ -81,7 +81,7 @@
                 }
                 else
                 {
-                    <MudIconButton Class="composer-send" Icon="@MoIcons.ArrowUp" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null)" OnClick="HandleSend" aria-label="@L["Chat:Input:Send"]" />
+                    <MudButton Class="composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend">@L["Chat:Input:Send"]</MudButton>
                 }
             </div>
         </div>
@@ -97,6 +97,7 @@
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public bool IsSending { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool CanSend { get; set; } = true;
     [Parameter] public string? ModelName { get; set; }
     [Parameter] public bool ShowProviderInfo { get; set; } = true;
     [Parameter] public LLMModelInfo? CurrentModel { get; set; }
@@ -122,6 +123,7 @@
     private bool DocumentIncompatible => Attachments.Any(item => item.Kind == ChatAttachmentKind.Document && !item.HasExtractedText) && CurrentModel?.SupportsDocuments != true;
     private bool ImageIncompatible => Attachments.Any(item => item.Kind == ChatAttachmentKind.Image) && CurrentModel?.SupportsImage != true;
     [Parameter] public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates { get; set; } = [];
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
     [Parameter] public EventCallback<ChatSendRequest> OnSend { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback<(string ProviderId, string ModelName)> OnModelChanged { get; set; }
@@ -152,10 +154,12 @@
     private bool ShowReferencePicker => _referencePickerOpen && !EditorDisabled;
     private bool EditorDisabled => IsSending || Disabled || _draftSynchronizationPending;
     private string EditorContentEditable => EditorDisabled ? "false" : "true";
-    private static readonly IReadOnlyDictionary<string, string> REFERENCE_ICONS = new Dictionary<string, string>
+    private IReadOnlyDictionary<string, string> ReferenceUi => new Dictionary<string, string>
     {
         ["skills"] = MoIcons.Sparkle,
-        ["mcp"] = MoIcons.Workflow
+        ["mcp"] = MoIcons.Workflow,
+        ["inspectLabel"] = L["Workspace:ComposerInspect"],
+        ["removeLabel"] = L["Workspace:ComposerRemove"]
     };
     private IReadOnlyList<AgentCapabilityReferenceCandidate> FilteredCapabilityCandidates =>
         CapabilityCandidates
@@ -205,7 +209,7 @@
                 _inputTopRef,
                 InputText,
                 _placeholderText,
-                REFERENCE_ICONS,
+                ReferenceUi,
                 SessionId,
                 _draftGeneration);
         }
@@ -300,6 +304,14 @@
         {
             await HandleSend();
         }
+    }
+
+    [JSInvokable]
+    public Task HandleReferenceInspection(string token, string? sessionId, long sessionGeneration)
+    {
+        if (_disposed || _draftSessionId != sessionId || _draftGeneration != sessionGeneration) return Task.CompletedTask;
+        var reference = AgentCapabilityReferenceTokenSyntax.Parse(token).FirstOrDefault(segment => segment.IsReference);
+        return reference?.Kind is { } kind ? OnInspectReference.InvokeAsync(AgentCapabilityKey.Create(kind, reference.Text)) : Task.CompletedTask;
     }
 
     [JSInvokable]

@@ -1,0 +1,10 @@
+.conversation-settings { display: grid; gap: 16px; }
+.conversation-settings section { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--mud-palette-divider); border-radius: 9px; }
+.conversation-settings h3 { margin: 0; font-size: 14px; }
+.conversation-settings p { color: var(--mud-palette-text-secondary); font-size: 13px; }
+.width-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.width-slider { display: flex; align-items: center; gap: 10px; }
+.width-slider input { flex: 1; min-width: 0; accent-color: var(--mud-palette-primary); }
+.width-slider output { font-family: var(--mo-font-family-mono, monospace); color: var(--mud-palette-text-secondary); }
+.conversation-context-fields { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 650px) { .conversation-context-fields { grid-template-columns: minmax(0,1fr); } }

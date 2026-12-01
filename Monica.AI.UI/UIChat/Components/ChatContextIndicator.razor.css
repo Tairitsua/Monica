@@ -11,3 +11,5 @@
 .context-advanced summary { cursor: pointer; font-size: .875rem; font-weight: 600; margin-bottom: 12px; }
 .context-advanced ::deep .mud-input-control { margin-bottom: 12px; }
 @media(max-width: 600px) { .context-details { padding: 16px; } }
+
+.context-visual ::deep .context-ring { width:30px; min-width:30px; height:5px; border-radius: 5px; }

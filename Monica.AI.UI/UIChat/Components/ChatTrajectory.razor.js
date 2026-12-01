@@ -4,6 +4,38 @@ export function initialize(root, ledger, timeline) {
     let disposed = false;
     let follow = false;
     let frame = null;
+    const events = new AbortController();
+    let resizing = null;
+    const options = { signal: events.signal };
+    const width = () => parseFloat(getComputedStyle(root).getPropertyValue("--trajectory-dock-width")) || 440;
+    const applyWidth = value => root.style.setProperty("--trajectory-dock-width",
+        `${Math.round(Math.max(280, Math.min(Math.max(280, root.clientWidth - 290), value)))}px`);
+    root.addEventListener("pointerdown", event => {
+        const handle = event.target.closest("[data-dock-resize]");
+        if (!handle || event.button !== 0) return;
+        resizing = { pointer: event.pointerId, x: event.clientX, width: width() };
+        handle.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    }, options);
+    root.addEventListener("pointermove", event => {
+        if (event.pointerId === resizing?.pointer) applyWidth(resizing.width + resizing.x - event.clientX);
+    }, options);
+    root.addEventListener("lostpointercapture", () => { resizing = null; }, options);
+    root.addEventListener("pointercancel", () => { resizing = null; }, options);
+    root.addEventListener("keydown", event => {
+        if (resizing && event.key === "Escape") {
+            applyWidth(resizing.width);
+            resizing = null;
+            event.stopPropagation();
+            return;
+        }
+        if (!event.target.matches("[data-dock-resize]")) return;
+        if (event.key === "ArrowLeft") applyWidth(width() + 24);
+        else if (event.key === "ArrowRight") applyWidth(width() - 24);
+        else if (event.key === "Home") applyWidth(440);
+        else return;
+        event.preventDefault();
+    }, options);
     const schedule = () => {
         if (disposed || !follow || frame !== null) return;
         frame = requestAnimationFrame(() => {
@@ -29,6 +61,7 @@ export function initialize(root, ledger, timeline) {
     function shutdown() {
         if (disposed) return;
         disposed = true;
+        events.abort();
         if (frame !== null) cancelAnimationFrame(frame);
         frame = null;
         changes.disconnect(); size.disconnect(); removal.disconnect();

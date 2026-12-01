@@ -45,6 +45,7 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAI>();
+        module.Require<ModuleDiffHighlight>();
         module.Require<ModuleKnowledgeBase>();
         module.Require<ModuleSkillSystem>();
         module.Require<ModuleMcp>();

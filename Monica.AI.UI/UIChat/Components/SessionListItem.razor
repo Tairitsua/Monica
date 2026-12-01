@@ -12,6 +12,12 @@
     <MudButton @ref="_selectButton" Variant="Variant.Text" Color="Color.Default" Class="session-select" Disabled="@Disabled"
                aria-current="@(Selected ? "true" : "false")" title="@Session.Title" OnClick="@OnSelect">
         <span class="session-title">@Session.Title</span>
+        <span class="session-model"><code>@(Session.Settings.ModelName ?? "—")</code>
+            @if (Session.ContextOccupancy is >= .75 and var ratio)
+            {
+                <span class="mo-vl-badge @(ratio >= .9 ? "mo-vl-role--error" : "mo-vl-role--warning")" title="@L["Workbench:Context"]">@ratio.ToString("P0")</span>
+            }
+        </span>
     </MudButton>
     <span class="session-tail">
         <time class="session-time" datetime="@Session.UpdatedAt.ToString("O")" title="@UiTime.Format(Session.UpdatedAt)">@GetTimeDisplay()</time>
