@@ -11,15 +11,15 @@
 else
 {
     <div class="configuration-patch-diff">
-        <DiffViewer OriginText="@BuildSnapshot(useOriginal: true)"
-                    NewText="@BuildSnapshot(useOriginal: false)"
+        <ConfigurationJsonDiff OriginText="@_before"
+                    NewText="@_after"
                     Options="@DiffOptions"
                     ViewMode="@(Expanded ? EDiffViewMode.Split : EDiffViewMode.Unified)" />
         <div class="configuration-patch-paths">
             @foreach (var change in OrderedChanges)
         {
                 <MudChip T="string" Size="Size.Small" Color="@PatchColor(change.MutationKind)" Variant="Variant.Outlined">
-                    @change.MutationKind&nbsp;@change.LogicalPath.ToCanonicalString()
+                    @L[$"Mutation:Kinds:{change.MutationKind}"]&nbsp;@change.LogicalPath.ToCanonicalString()
                 </MudChip>
         }
         </div>
@@ -40,28 +40,26 @@ else
     private IEnumerable<PendingChange> OrderedChanges =>
         Changes.OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.Ordinal);
 
-    private string BuildSnapshot(bool useOriginal)
+    [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
+    private string _before = "{}";
+    private string _after = "{}";
+
+    protected override void OnParametersSet()
     {
-        var snapshot = new JsonObject();
+        var before = new JsonObject();
+        var after = new JsonObject();
         foreach (var change in OrderedChanges)
         {
-            snapshot[change.LogicalPath.ToCanonicalString()] = BuildSnapshotValue(change, useOriginal);
+            var path = change.LogicalPath.ToCanonicalString();
+            var schema = ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(Definition.Root, change.LogicalPath);
+            var pair = ConfigurationJsonDisplayFormatter.Compare(change.OriginalValue?.Json,
+                change.MutationKind == ConfigurationMutationKind.Remove ? null : change.NewValue.Json,
+                change.IsSensitive && schema?.IsSensitive != true ? null : schema, L, Visibility.ShowSensitiveValues);
+            if (change.OriginalValue is not null) before[path] = JsonNode.Parse(pair.OriginText);
+            if (change.MutationKind != ConfigurationMutationKind.Remove) after[path] = JsonNode.Parse(pair.TargetText);
         }
-
-        return snapshot.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
-    }
-
-    private JsonNode? BuildSnapshotValue(PendingChange change, bool useOriginal)
-    {
-        if (Visibility.ShouldMask(change.IsSensitive))
-        {
-            return JsonValue.Create(L["State:Value:Sensitive"].Value);
-        }
-
-        var value = useOriginal ? change.OriginalValue : change.NewValue;
-        return string.IsNullOrWhiteSpace(value?.Json)
-            ? null
-            : JsonNode.Parse(value.Json);
+        _before = before.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
+        _after = after.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
     }
 
     private static Color PatchColor(ConfigurationMutationKind kind)

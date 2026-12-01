@@ -1,12 +1,14 @@
+@inject NavigationManager Navigation
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-definition-list-shell">
     <section class="configuration-definition-list">
         <div class="configuration-catalog-heading"><h2>@L["Workbench:Catalog"]</h2><span>@L["Workbench:DefinitionCount", Definitions.Count]</span></div>
+        @Actions
         <div class="configuration-definition-list-content">
             <div class="configuration-definition-list-toolbar">
-                <div class="configuration-definition-list-search">
+                <div class="configuration-definition-list-search" @onkeydown="ClearSearchOnEscape">
                     <MudTextField T="string"
                                   Value="@SearchText"
                                   ValueChanged="OnSearchChanged"
@@ -17,40 +19,14 @@
                                   Adornment="Adornment.Start"
                                   AdornmentIcon="@MoIcons.Search" />
                 </div>
-                <div class="configuration-definition-list-lifecycle-filter">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="ConfigurationDefinitionLifecycleFilter"
-                               Value="@LifecycleFilter"
-                               ValueChanged="OnLifecycleFilterChanged"
-                               ToStringFunc="LifecycleFilterText"
-                               Label="@L["State:Definitions:LifecycleFilter:Label"]"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense">
-                        <MudSelectItem T="ConfigurationDefinitionLifecycleFilter" Value="@ConfigurationDefinitionLifecycleFilter.Active">
-                            @L["State:Definitions:LifecycleFilter:Active"]
-                        </MudSelectItem>
-                        <MudSelectItem T="ConfigurationDefinitionLifecycleFilter" Value="@ConfigurationDefinitionLifecycleFilter.Retired">
-                            @L["State:Definitions:LifecycleFilter:Retired"]
-                        </MudSelectItem>
-                        <MudSelectItem T="ConfigurationDefinitionLifecycleFilter" Value="@ConfigurationDefinitionLifecycleFilter.All">
-                            @L["State:Definitions:LifecycleFilter:All"]
-                        </MudSelectItem>
-                    </MudSelect>
+                <button type="button" class="cfg-match-values" aria-pressed="@(MatchValues == true)" @onclick="ToggleMatchValues">@L["Console:State:MatchValues"]</button>
+                <div class="cfg-group-controls" aria-label="@L["State:Definitions:GroupModeLabel"]">
+                    @foreach (var mode in Enum.GetValues<ConfigurationDefinitionGroupMode>())
+                    { <button type="button" aria-pressed="@(_groupMode == mode)" @onclick="() => OnGroupModeChanged(mode)">@GroupModeText(mode)</button> }
                 </div>
-                <div class="configuration-definition-list-group-filter">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="ConfigurationDefinitionGroupMode"
-                               Value="@_groupMode"
-                               ValueChanged="OnGroupModeChanged"
-                               ToStringFunc="GroupModeText"
-                               Label="@L["State:Definitions:GroupModeLabel"]"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense">
-                        <MudSelectItem T="ConfigurationDefinitionGroupMode" Value="@ConfigurationDefinitionGroupMode.FromProject">
-                            @L["State:Definitions:GroupModeProject"]
-                        </MudSelectItem>
-                        <MudSelectItem T="ConfigurationDefinitionGroupMode" Value="@ConfigurationDefinitionGroupMode.Category">
-                            @L["State:Definitions:GroupModeCategory"]
-                        </MudSelectItem>
-                    </MudSelect>
+                <div class="cfg-lifecycle" aria-label="@L["State:Definitions:LifecycleFilter:Label"]">
+                    @foreach (var filter in Enum.GetValues<ConfigurationDefinitionLifecycleFilter>())
+                    { <button type="button" aria-pressed="@(LifecycleFilter == filter)" @onclick="() => OnLifecycleFilterChanged(filter)">@LifecycleFilterText(filter) <b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b></button> }
                 </div>
             </div>
 
@@ -82,6 +58,7 @@
                                     var matches = GetNodeMatches(definition);
                                     var pendingCount = GetPendingCount(definition);
                                     var runtimeIssueCount = GetRuntimeValidationCount(definition);
+                                    <div tabindex="-1" @ref="_catalogEntries[definition.DefinitionKey]" @onkeydown="e => MoveDefinition(e, definition)">
                                     <MudListItem T="ConfigurationDefinitionSummary"
                                                  Value="@definition"
                                                  Icon="@DefinitionIcon(definition)"
@@ -150,6 +127,7 @@
                                             </MudText>
                                         </MudStack>
                                     </MudListItem>
+                                    </div>
                                             @if (matches.Count > 0)
                                             {
                                                 <div class="configuration-node-match-list">
@@ -195,9 +173,13 @@
 </div>
 
 @code {
+    [Parameter] public RenderFragment? Actions { get; set; }
     private const int MAX_VISIBLE_NODE_MATCHES = 4;
 
-    private ConfigurationDefinitionGroupMode _groupMode = ConfigurationDefinitionGroupMode.FromProject;
+    [SupplyParameterFromQuery(Name = "group")] private string? Group { get; set; }
+    [SupplyParameterFromQuery(Name = "values")] private bool? MatchValues { get; set; }
+    private ConfigurationDefinitionGroupMode _groupMode => Group == "category" ? ConfigurationDefinitionGroupMode.Category : ConfigurationDefinitionGroupMode.FromProject;
+    private void ToggleMatchValues() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("values", MatchValues == true ? null : (bool?)true), replace: true);
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
     [Parameter] public ConfigurationDefinitionSummary? SelectedDefinition { get; set; }
     [Parameter] public EventCallback<ConfigurationDefinitionSummary> SelectedDefinitionChanged { get; set; }
@@ -220,6 +202,26 @@
     [Parameter] public bool CanSaveGroup { get; set; } = true;
     [Parameter] public EventCallback SaveGroup { get; set; }
     [Parameter] public EventCallback UndoAll { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _catalogEntries = new(StringComparer.OrdinalIgnoreCase);
+
+    private Task ClearSearchOnEscape(KeyboardEventArgs e) =>
+        e.Key == "Escape" ? SearchTextChanged.InvokeAsync(string.Empty) : Task.CompletedTask;
+
+    private async Task MoveDefinition(KeyboardEventArgs e, ConfigurationDefinitionSummary current)
+    {
+        if (e.Key is not ("ArrowUp" or "ArrowDown" or "Home" or "End")) return;
+        var visible = GroupedDefinitions.SelectMany(group => group.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase))
+            .Where(d => d.CanManage).ToList();
+        var index = visible.FindIndex(d => d.DefinitionKey == current.DefinitionKey);
+        if (index < 0) return;
+        var next = visible[e.Key switch
+        {
+            "Home" => 0, "End" => visible.Count - 1, "ArrowUp" => Math.Max(index - 1, 0), _ => Math.Min(index + 1, visible.Count - 1)
+        }];
+        if (_catalogEntries.TryGetValue(next.DefinitionKey, out var entry)) await entry.FocusAsync();
+        await SelectedDefinitionChanged.InvokeAsync(next);
+    }
 
     private IEnumerable<ConfigurationDefinitionSummary> FilteredDefinitions =>
         Definitions
@@ -289,7 +291,7 @@
 
     private void OnGroupModeChanged(ConfigurationDefinitionGroupMode groupMode)
     {
-        _groupMode = groupMode;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("group", groupMode == ConfigurationDefinitionGroupMode.Category ? "category" : null), replace: true);
     }
 
     private bool IsDefinitionMatch(ConfigurationDefinitionSummary definition)

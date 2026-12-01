@@ -10,7 +10,9 @@
     <TitleContent><MoDialogHeading Text="@L["Workbench:Review"]" /></TitleContent>
     <DialogContent>
         <p class="configuration-save-group-intro">@L["Workbench:SaveHelp"]</p>
-        <div class="configuration-save-group-dialog-body">
+        <div class="cfg-review-phone-tabs">@foreach (var tab in new[] { "AuditDetails", "ChangeReview", "Validation" })
+        { <button type="button" aria-pressed="@(_phoneTab == tab)" @onclick="() => _phoneTab = tab">@L["Workbench:" + tab]</button> }</div>
+        <div class="configuration-save-group-dialog-body" data-phone="@_phoneTab">
             <section class="configuration-save-group-form" aria-label="@L["Workbench:AuditDetails"]">
                 <h3>@L["Workbench:AuditDetails"]</h3>
                 <MudStack Spacing="3">
@@ -56,6 +58,7 @@
                                                 JumpIssueRequested="JumpToIssue"
                                                 JumpChangeRequested="JumpToChange"
                                                 UndoRequested="UndoReviewAsync" />
+                <div class="cfg-review-validation">
                 @if (_previewing)
                 {
                     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:PreviewPending"]</MudAlert>
@@ -70,6 +73,7 @@
                 {
                     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:PreviewRequired"]</MudAlert>
                 }
+                </div>
             </section>
 
             @if (_saving)
@@ -94,6 +98,7 @@
 </MudDialog>
 
 @code {
+    private string _phoneTab = "ChangeReview";
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> ValidationIssues { get; set; } = [];
@@ -239,7 +244,7 @@
         _previewing = true;
         try
         {
-            var commandResult = await BuildCommandsAsync(_review.Changes);
+            var commandResult = await ConfigurationReviewCommands.BuildCommandsAsync(Facade, _review.Changes, L["Dialogs:SaveGroup:MissingSourceTarget"]);
             if (_disposed || generation != _previewGeneration)
             {
                 return;
@@ -325,61 +330,7 @@
         return result is { Canceled: false } && result.Data is true;
     }
 
-    private async Task<Result<IReadOnlyList<ConfigurationMutationCommand>>> BuildCommandsAsync(
-        IReadOnlyList<PendingChange> changes)
-    {
-        var revisions = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        var commands = new List<ConfigurationMutationCommand>(changes.Count);
-        foreach (var change in changes)
-        {
-            ConfigurationMutationTarget target;
-            if (change.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
-            {
-                if (string.IsNullOrWhiteSpace(change.SourceKey))
-                {
-                    return Result.Failure<IReadOnlyList<ConfigurationMutationCommand>>(L["Dialogs:SaveGroup:MissingSourceTarget"].Value);
-                }
 
-                if (!revisions.TryGetValue(change.SourceKey, out var revision))
-                {
-                    var revisionResult = await Facade.GetSourceRevisionAsync(change.SourceKey);
-                    revision = revisionResult.Data;
-                    if (revisionResult.IsFailure())
-                    {
-                        return Result.FromFailure<IReadOnlyList<ConfigurationMutationCommand>>(revisionResult);
-                    }
-
-                    revisions[change.SourceKey] = revision;
-                }
-
-                target = new ConfigurationExternalSourceMutationTarget
-                {
-                    SourceKey = change.SourceKey,
-                    ExpectedRevision = revision
-                };
-            }
-            else
-            {
-                target = new ConfigurationEffectiveStoreMutationTarget
-                {
-                    ExpectedVersion = change.ExpectedValueVersion
-                };
-            }
-
-            commands.Add(new ConfigurationMutationCommand
-            {
-                RequestId = change.RequestId,
-                DefinitionKey = change.DefinitionKey,
-                LogicalPath = change.LogicalPath,
-                MutationKind = change.MutationKind,
-                Value = change.NewValue,
-                ExpectedSchemaVersion = change.ExpectedSchemaVersion,
-                Target = target
-            });
-        }
-
-        return Result.Success<IReadOnlyList<ConfigurationMutationCommand>>(commands);
-    }
 
     private void Cancel()
     {

@@ -10,7 +10,7 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<section class="@RowShellClass" aria-busy="@(_openingDialog ? "true" : "false")">
+<section @ref="_row" tabindex="-1" class="@RowShellClass" aria-busy="@(_openingDialog ? "true" : "false")">
     <div class="configuration-value-row">
         <header class="configuration-value-identity">
             <div class="configuration-value-name"><h4>@DisplayName</h4>
@@ -50,7 +50,7 @@
             }
             else if (Node.IsScalarCollection())
             {
-                <ConfigurationScalarCollectionEditor Node="@Node" EffectiveValue="@EffectiveValue" PendingChange="@PendingChange" ScopedPendingChanges="@ScopedPendingChanges" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalarCollection" />
+                <ConfigurationScalarCollectionEditor FocusPath="@HighlightedPath" Issues="@FieldIssues" Node="@Node" EffectiveValue="@EffectiveValue" PendingChange="@PendingChange" ScopedPendingChanges="@ScopedPendingChanges" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalarCollection" />
             }
             else
             {
@@ -107,7 +107,25 @@
 
     private PendingChange? PendingChange => StateStore.Get(Definition.DefinitionKey, Node.RelativePath);
 
-    private ConfigurationValidationIssue? ValidationIssue => StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath);
+    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
+    private IReadOnlyList<ConfigurationValidationIssue> FieldIssues => Issues.Where(i => i.DefinitionKey == Definition.DefinitionKey &&
+        (IsPathPrefix(Node.RelativePath, i.LogicalPath) || i.LogicalPaths.Any(p => IsPathPrefix(Node.RelativePath, p)))).ToArray();
+    private ConfigurationValidationIssue? ValidationIssue => StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath) ?? FieldIssues.FirstOrDefault();
+    private ElementReference _row;
+    private LogicalPath? _revealed;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var path = HighlightedPath;
+        if (path is null) { _revealed = null; return; }
+        if (_operations.IsRetired || !IsHighlighted || Equals(_revealed, path)) return;
+        _revealed = path;
+        if (IsComplexNode && path.Depth > Node.RelativePath.Depth && !IsCurrentSourceReadOnly) await EditComplexValue();
+        else if (!Node.IsScalarCollection() || path.Depth == Node.RelativePath.Depth)
+        {
+            try { await _row.FocusAsync(); }
+            catch (Microsoft.JSInterop.JSDisconnectedException) { }
+        }
+    }
 
     private IReadOnlyList<PendingChange> ScopedPendingChanges => StateStore.GetScope(Definition.DefinitionKey, Node.RelativePath);
 
@@ -129,7 +147,7 @@
     private bool IsHighlighted =>
         HighlightedPath is not null
         && (Node.RelativePath.Equals(HighlightedPath)
-            || Node.IsScalarCollection() && IsPathPrefix(Node.RelativePath, HighlightedPath));
+            || (Node.IsScalarCollection() || IsComplexNode) && IsPathPrefix(Node.RelativePath, HighlightedPath));
 
     private bool ScalarEditorShowsInlineError => Node.ValueKind == ConfigurationValueKind.TimeSpan;
 
@@ -391,6 +409,8 @@
         var parameters = new DialogParameters<ComplexValueEditorDialog>();
         parameters.Add(dialog => dialog.Definition, context.Definition);
         parameters.Add(dialog => dialog.Node, context.Node);
+        parameters.Add(dialog => dialog.FocusPath, HighlightedPath);
+        parameters.Add(dialog => dialog.Issues, FieldIssues);
         parameters.Add(dialog => dialog.EffectiveValue, effectiveValue);
         parameters.Add(dialog => dialog.PendingChanges, context.PendingChanges);
         var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters, EditorOptions));

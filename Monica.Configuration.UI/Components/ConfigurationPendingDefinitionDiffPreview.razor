@@ -135,7 +135,7 @@ else
                                 }
                                 else if (group.HasPreview)
                                 {
-                                    <DiffViewer OriginText="@group.OriginJson"
+                                    <ConfigurationJsonDiff OriginText="@group.OriginJson"
                                                 NewText="@group.TargetJson"
                                                 Options="@DiffOptions"
                                                 ViewMode="EDiffViewMode.Split" />
@@ -328,8 +328,9 @@ else
             var originJson = await LoadOriginJsonAsync(group.DefinitionKey);
             var targetJson = ApplyChanges(definition, originJson, group.Changes);
 
-            group.OriginJson = FormatForDisplay(originJson, definition);
-            group.TargetJson = FormatForDisplay(targetJson, definition);
+            var display = ConfigurationJsonDisplayFormatter.Compare(originJson, targetJson, definition.Root, L, Visibility.ShowSensitiveValues);
+            group.OriginJson = display.OriginText;
+            group.TargetJson = display.TargetText;
             group.HasPreview = true;
         }
         catch (Exception ex)
@@ -394,11 +395,6 @@ else
         }
 
         return targetJson;
-    }
-
-    private string FormatForDisplay(string json, ConfigurationDefinition definition)
-    {
-        return ConfigurationJsonDisplayFormatter.Format(json, definition.Root, L["State:Value:Sensitive"].Value, Visibility.ShowSensitiveValues);
     }
 
     private static Color PatchColor(ConfigurationMutationKind kind)

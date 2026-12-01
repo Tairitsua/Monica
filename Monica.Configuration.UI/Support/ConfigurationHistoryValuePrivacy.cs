@@ -15,10 +15,16 @@ internal static class ConfigurationHistoryValuePrivacy
         if (showSensitiveValues) return false;
         if (!definitions.TryGetValue(row.DefinitionKey, out var definition)) return true;
 
+        var node = ResolveDisclosureSchema(definition.Root, row.LogicalPath);
+        return node is null || ContainsSensitiveNode(node);
+    }
+
+    internal static ConfigurationNodeDefinition? ResolveDisclosureSchema(ConfigurationNodeDefinition root, LogicalPath path)
+    {
         // Preserve ConfigurationSchemaNavigator's ancestor semantics without broadening its internal core API.
-        var current = definition.Root;
-        if (current.IsSensitive) return true;
-        foreach (var segment in row.LogicalPath.Segments)
+        var current = root;
+        if (current.IsSensitive) return current;
+        foreach (var segment in path.Segments)
         {
             current = segment switch
             {
@@ -28,10 +34,10 @@ internal static class ConfigurationHistoryValuePrivacy
                 ListItemKeySegment or ListIndexSegment => current.ListTemplate?.ItemTemplate,
                 _ => null
             };
-            if (current is null || current.IsSensitive) return true;
+            if (current is null || current.IsSensitive) return current;
         }
 
-        return ContainsSensitiveNode(current);
+        return current;
     }
 
     private static bool ContainsSensitiveNode(ConfigurationNodeDefinition node) =>

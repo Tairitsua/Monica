@@ -1,27 +1,14 @@
+@using Monica.Configuration.UI.Pages
 @inject ConfigurationFacade Facade
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<span class="configuration-reload-status-anchor">
-    <ConfigurationStatusIconButton Icon="@StatusIcon"
-                                   Color="@StatusColor"
-                                   Count="@DriftCount"
-                                   ShowCount="@(DriftCount > 0)"
-                                   Disabled="@_loading"
-                                   Tooltip="@StatusTooltip"
-                                   AriaLabel="@L["State:ReloadStatus:OpenDetails"].Value"
-                                   OnClick="TogglePopover" />
-
-    <MudPopover Open="@_popoverOpen"
-                AnchorOrigin="Origin.BottomLeft"
-                TransformOrigin="Origin.TopLeft"
-                OverflowBehavior="OverflowBehavior.FlipAlways"
-                Class="configuration-reload-status-popover"
-                Style="width: min(44rem, calc(100vw - 48px)); box-sizing: border-box;"
-                Paper="false">
-        <div class="configuration-reload-status-popover-content">
-        <MudPaper Elevation="6" Class="pa-3">
+@inject NavigationManager Navigation
+<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@ConfigurationStatePage.VisualRole(StatusColor)" OnClick="TogglePopover" />
+@if (_popoverOpen)
+{
+    <MoSideSheet Open="true" OpenChanged="SheetChanged" Title="@L["State:ReloadStatus:Title"]" Width="760px" FocusCloseOnOpen="true"><ChildContent>
             <MudStack Spacing="2">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
@@ -158,17 +145,14 @@
                     </MudButton>
                 </MudStack>
             </MudStack>
-        </MudPaper>
-        </div>
-    </MudPopover>
-    <MudOverlay Visible="@_popoverOpen"
-                AutoClose="true"
-                OnClosed="ClosePopover"
-                LockScroll="false"
-                Modal="false" />
-</span>
+    </ChildContent></MoSideSheet>
+}
 
 @code {
+    [SupplyParameterFromQuery(Name = "sheet")] private string? RouteSheet { get; set; }
+    [Parameter] public EventCallback<ConfigurationReloadStatusReport?> ReportChanged { get; set; }
+    protected override void OnParametersSet() => _popoverOpen = RouteSheet == "reload";
+    private void SheetChanged(bool open) { if (!open) ClosePopover(); }
     [Parameter] public EventCallback Reloaded { get; set; }
 
     private ConfigurationReloadStatusReport? _report;
@@ -227,6 +211,8 @@
                     ? L["State:ReloadStatus:CurrentSummary"].Value
                     : L["State:ReloadStatus:DriftSummary", DriftCount].Value;
 
+    private string GateSummary => _report is null ? L["Validation:Unavailable"] : !HasManagedStore ? L["Console:State:GateReloadNone"] :
+        DriftCount > 0 ? L["Console:State:DriftCount", DriftCount] : _report.IsCurrent ? L["Console:State:GateReloadCurrent"] : StatusSummary;
     private string StatusTooltip => $"{L["State:ReloadStatus:Title"]}: {StatusSummary}";
 
     protected override async Task OnInitializedAsync()
@@ -254,13 +240,15 @@
         finally
         {
             _loading = false;
+            await ReportChanged.InvokeAsync(_report);
         }
     }
 
     public async Task OpenAsync(ConfigurationReloadStatusReport report)
     {
         _report = report;
-        _popoverOpen = true;
+        ToggleSheet(true);
+        await ReportChanged.InvokeAsync(report);
         await InvokeAsync(StateHasChanged);
     }
 
@@ -330,12 +318,18 @@
 
     private void TogglePopover()
     {
-        _popoverOpen = !_popoverOpen;
+        ToggleSheet(!_popoverOpen);
     }
 
     private void ClosePopover()
     {
-        _popoverOpen = false;
+        ToggleSheet(false);
+    }
+
+    private void ToggleSheet(bool open)
+    {
+        _popoverOpen = open;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sheet", open ? "reload" : null), replace: true);
     }
 
     private string FormatVersion(long? version)

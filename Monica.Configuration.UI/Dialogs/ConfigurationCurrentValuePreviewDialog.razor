@@ -23,7 +23,7 @@
             @if (ScopedPendingChanges.Count == 0)
             {
                 <div class="configuration-current-value-json">
-                    <MoJson Value="@PendingDisplayJson" />
+                    <MoJson Value="@DisplayPair.TargetText" />
                 </div>
             }
             else
@@ -35,8 +35,8 @@
                                 <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Dialogs:CurrentValue:PendingDiffDirection"]</MudText>
                                 <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@ScopedPendingChanges.Count</MudChip>
                             </MudStack>
-                            <DiffViewer OriginText="@OriginalDisplayJson"
-                                        NewText="@PendingDisplayJson"
+                            <ConfigurationJsonDiff OriginText="@DisplayPair.OriginText"
+                                        NewText="@DisplayPair.TargetText"
                                         Options="@DiffOptions"
                                         ViewMode="EDiffViewMode.Split" />
                         </MudStack>
@@ -82,18 +82,14 @@
         .OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    private string OriginalDisplayJson => BuildDisplayJson([]);
+    private ConfigurationUnifiedVersionJsonDisplayPair DisplayPair { get; set; } = default!;
 
-    private string PendingDisplayJson => BuildDisplayJson(ScopedPendingChanges);
-
-    private string BuildDisplayJson(IReadOnlyList<PendingChange> pendingChanges)
+    protected override void OnParametersSet()
     {
-        var node = ConfigurationPendingValueDocumentBuilder.Build(
-            Node,
-            Definition.DefinitionKey,
-            EffectiveValue?.DisplayValue,
-            pendingChanges);
-        return ConfigurationJsonDisplayFormatter.Format(node, Node, L["State:Value:Sensitive"], Visibility.ShowSensitiveValues);
+        string Document(IReadOnlyList<PendingChange> changes) => ConfigurationPendingValueDocumentBuilder.Build(
+            Node, Definition.DefinitionKey, EffectiveValue?.DisplayValue, changes).ToJsonString();
+        var schema = ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(Definition.Root, Node.RelativePath);
+        DisplayPair = ConfigurationJsonDisplayFormatter.Compare(Document([]), Document(ScopedPendingChanges), schema, L, Visibility.ShowSensitiveValues);
     }
 
     private void Close()

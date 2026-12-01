@@ -18,6 +18,21 @@ export function scrollElementIntoView(elementId) {
         return;
     }
 
+    const scroller = element.closest("[data-cfg-scroll]");
+    if (scroller && !scroller.dataset.scrollSpy) {
+        scroller.dataset.scrollSpy = "true";
+        const updateRail = () => {
+            const top = scroller.getBoundingClientRect().top;
+            const cards = [...scroller.querySelectorAll("[data-cfg-entry]")];
+            const active = cards.find(card => card.getBoundingClientRect().bottom > top + 8);
+            if (!active) return;
+            for (const anchor of scroller.closest(".mud-dialog")?.querySelectorAll("[data-cfg-anchor]") ?? []) {
+                anchor.setAttribute("aria-current", String(anchor.dataset.cfgAnchor === active.dataset.cfgEntry));
+            }
+        };
+        scroller.addEventListener("scroll", updateRail, { passive: true });
+        updateRail();
+    }
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
     element.scrollIntoView({
         behavior: prefersReducedMotion ? "auto" : "smooth",

@@ -1,5 +1,5 @@
-.cfg-signature { min-width: 0; border: 1px solid var(--mud-palette-divider); border-radius: var(--mo-radius-surface); background: var(--mud-palette-surface); overflow: hidden; container-type: inline-size; }
-.cfg-decision { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); align-items: start; gap: 18px 32px; padding: 22px 24px; }
+.cfg-signature { min-width: 0; border: 1px solid var(--mud-palette-divider); border-radius: var(--mo-radius-card); background: var(--mud-palette-surface); overflow: hidden; container-type: inline-size; }
+.cfg-decision { display: grid; grid-template-columns: minmax(260px,44%) minmax(0,1fr); align-items: start; gap: 18px 36px; padding: 24px 28px 20px; }
 .cfg-metric > p { margin: 0 0 9px; color: var(--mud-palette-text-secondary); font-size: 13px; }
 .cfg-finding { font-size: 14px; line-height: 1.75; max-width: 72ch; overflow-wrap: anywhere; }
 @container (max-width: 880px) { .cfg-decision { grid-template-columns: minmax(0, 1fr); gap: 14px; } }

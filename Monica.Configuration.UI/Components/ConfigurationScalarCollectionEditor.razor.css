@@ -174,3 +174,7 @@
         pointer-events: auto;
     }
 }
+
+.cfg-collection-paste {margin-top:5px;font-size:12px;} .cfg-collection-paste summary {cursor:pointer;color:var(--mud-palette-primary);} .cfg-collection-paste label {display:grid;gap:3px;} .cfg-collection-paste textarea {border:1px solid var(--mud-palette-lines-inputs);border-radius:var(--mo-radius-control);padding:5px;} .cfg-collection-paste p {color:var(--mud-palette-error);}
+
+[data-invalid=true] {box-shadow:inset 0 0 0 1px var(--mud-palette-error);} [tabindex="-1"]:focus-visible {outline:2px solid var(--mud-palette-primary);}

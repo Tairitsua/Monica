@@ -248,3 +248,8 @@
     border-radius: 4px;
     font-size: 12px;
 }
+
+.cfg-complex-modes {display:flex; flex-wrap:wrap; gap:6px;align-items:center;} .cfg-complex-modes button,.cfg-complex-modes select {padding:4px 9px;border:1px solid var(--mud-palette-divider);border-radius:var(--mo-radius-control);}
+.cfg-complex-modes button[aria-pressed=true], [data-cfg-anchor][aria-current=true] {background:var(--mud-palette-primary-hover);color:var(--mud-palette-primary);}
+.cfg-complex-modes select {display:none;} .configuration-field[data-focus=true] {outline:2px solid var(--mud-palette-primary);}
+@media(max-width:720px){.cfg-complex-modes select{display:block;max-width:100%;}}

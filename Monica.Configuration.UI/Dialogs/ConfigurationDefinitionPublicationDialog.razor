@@ -255,7 +255,7 @@
                                         <div>
                                             <MudText Typo="Typo.subtitle2">@L["DefinitionPublication:RevisionHistory:SchemaDiff"]</MudText>
                                             <div class="configuration-definition-publication-diff">
-                                                <DiffViewer OriginText="@FormatJson(_selectedHistory.PreviousSchemaJson)"
+                                                <ConfigurationJsonDiff OriginText="@FormatJson(_selectedHistory.PreviousSchemaJson)"
                                                             NewText="@FormatJson(_selectedHistory.NewSchemaJson)"
                                                             Options="@_diffOptions"
                                                             ViewMode="EDiffViewMode.Unified" />

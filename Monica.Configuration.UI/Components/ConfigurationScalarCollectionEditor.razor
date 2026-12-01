@@ -19,7 +19,8 @@
                     {
                         var itemId = item.Id;
                         var itemIndex = _listItems.IndexOf(item);
-                        <div class="@ListItemClass(item)" @key="item.Id">
+                        var itemPath = Node.RelativePath.Append(new ListIndexSegment(itemIndex));
+                        <div class="@ListItemClass(item)" tabindex="-1" @ref="_chips[itemPath]" data-invalid="@HasItemIssue(itemPath)" @key="item.Id">
                             <MudChip T="int"
                                      Value="@item.Id"
                                      Color="@ListChipColor(item)"
@@ -141,7 +142,8 @@
                     @foreach (var item in _dictionaryItems)
                     {
                         var itemId = item.Id;
-                        <div class="@DictionaryRowClass(item)" @key="item.Id">
+                        var itemPath = Node.RelativePath.Append(new DictionaryKeySegment(item.Key));
+                        <div class="@DictionaryRowClass(item)" tabindex="-1" @ref="_chips[itemPath]" data-invalid="@HasItemIssue(itemPath)" @key="item.Id">
                             <MudTextField T="string"
                                           Value="@item.Key"
                                           ValueChanged="@((string? value) => OnDictionaryKeyChanged(itemId, value))"
@@ -257,6 +259,15 @@
             }
         </MudStack>
     }
+    @if (!Disabled)
+    {
+        <details class="cfg-collection-paste"><summary>@L["Console:State:Paste"]</summary>
+            <label>@L[Node.IsScalarList() ? "Console:State:PasteList" : "Console:State:PasteDict"]<textarea @bind="_pasteText"></textarea></label>
+            @if (_pasteError is not null) { <p role="alert">@_pasteError</p> }
+            <MudButton Size="Size.Small" OnClick="ApplyPasteAsync">@L["Console:State:Paste"]</MudButton>
+        </details>
+    }
+
 </div>
 
 @code {
@@ -268,10 +279,65 @@
     [Parameter] public ConfigurationValidationIssue? ValidationIssue { get; set; }
     [Parameter] public EventCallback<ConfigurationScalarCollectionEditResult> ValueChanged { get; set; }
 
+    [Parameter] public LogicalPath? FocusPath { get; set; }
+    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
+    private readonly Dictionary<LogicalPath, ElementReference> _chips = [];
+    private LogicalPath? _focused;
+    private bool HasItemIssue(LogicalPath path) => Issues.Any(i => i.LogicalPath.Equals(path) || i.LogicalPaths.Contains(path));
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Equals(_focused, FocusPath)) return;
+        _focused = FocusPath;
+        if (FocusPath is { } path && _chips.TryGetValue(path, out var element))
+        {
+            try { await element.FocusAsync(); }
+            catch (Microsoft.JSInterop.JSDisconnectedException) { }
+        }
+    }
+
     private readonly List<ScalarListItem> _listItems = [];
     private readonly List<ScalarDictionaryItem> _dictionaryItems = [];
     private int _nextItemId = 1;
     private int? _editingListItemId;
+    private string _pasteText = string.Empty;
+    private string? _pasteError;
+    private async Task ApplyPasteAsync()
+    {
+        _pasteError = null;
+        var tokens = _pasteText.Split([',', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0) return;
+        if (Node.IsScalarList())
+        {
+            var added = new List<string>();
+            foreach (var item in tokens)
+            {
+                if (ValidateListDraft(item) is { Length: > 0 } error) { _pasteError = error; return; }
+                var value = ConfigurationScalarValueCodec.NormalizeDisplayValue(ListItemNode, item);
+                if (!Node.ListTemplate!.AllowDuplicateItems && added.Contains(value)) { _pasteError = L["Console:State:Duplicate", value]; return; }
+                added.Add(value);
+            }
+            foreach (var value in added) _listItems.Add(new ScalarListItem(_nextItemId++, value));
+            await EmitListAsync();
+        }
+        else
+        {
+            var added = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in tokens)
+            {
+                var equals = item.IndexOf('=');
+                if (equals < 1) { _pasteError = L["Console:State:PasteError", item]; return; }
+                var key = item[..equals].Trim();
+                var value = item[(equals + 1)..].Trim();
+                var error = ValidateDictionaryKey(key, null) ?? ValidateDictionaryValue(value);
+                if (!string.IsNullOrEmpty(error)) { _pasteError = error; return; }
+                if (!added.TryAdd(key, ConfigurationScalarValueCodec.NormalizeDisplayValue(DictionaryValueNode, value))) { _pasteError = L["Console:State:Duplicate", key]; return; }
+            }
+            foreach (var (key, value) in added) _dictionaryItems.Add(new ScalarDictionaryItem(_nextItemId++, key, value));
+            await EmitDictionaryAsync();
+        }
+        _pasteText = string.Empty;
+    }
+
     private string _listDraftValue = string.Empty;
     private string? _listDraftError;
     private string _newDictionaryKey = string.Empty;

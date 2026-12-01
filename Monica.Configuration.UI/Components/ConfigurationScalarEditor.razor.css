@@ -170,3 +170,5 @@
         width: 100%;
     }
 }
+
+.cfg-original {font-size:12px;color:var(--mud-palette-text-secondary);overflow-wrap:anywhere;}

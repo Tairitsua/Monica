@@ -1,0 +1,38 @@
+@using System.Text.RegularExpressions
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<details class="cfg-regex-test"><summary>@L["Console:State:RegexTester"]</summary>
+    <label>@L["Console:State:SampleText"]<input type="text" value="@_sample" @oninput="SetSample" /></label>
+    @if (_sample.Length > 0)
+    {
+        <div aria-live="polite">@if (_status is not null) { <span>@L[_status]</span> }
+            @foreach (var group in _groups) { <span class="cfg-capture" title="@L["Console:State:Group"]"><b>@group.Name</b> <code>@group.Value</code></span> }
+        </div>
+    }
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Pattern { get; set; } = string.Empty;
+    private string _sample = string.Empty;
+    private string? _status;
+    private readonly List<(string Name, string Value)> _groups = [];
+
+    protected override void OnParametersSet() => Evaluate();
+    private void SetSample(ChangeEventArgs e) { _sample = e.Value?.ToString() ?? string.Empty; Evaluate(); }
+    private void Evaluate()
+    {
+        _groups.Clear();
+        _status = null;
+        if (_sample.Length == 0) return;
+        try
+        {
+            var regex = new Regex(Pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+            var match = regex.Match(_sample);
+            if (!match.Success) { _status = "Console:State:NoMatch"; return; }
+            foreach (var name in regex.GetGroupNames())
+                foreach (Capture capture in match.Groups[name].Captures) _groups.Add((name, capture.Value));
+        }
+        catch (ArgumentException) { _status = "Console:State:RegexInvalid"; }
+        catch (RegexMatchTimeoutException) { _status = "Console:State:Timeout"; }
+    }
+}

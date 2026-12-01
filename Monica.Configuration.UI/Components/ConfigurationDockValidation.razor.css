@@ -1,0 +1,3 @@
+.cfg-dock-validation { display:grid;gap:8px; }
+.cfg-dock-validation button { text-align:left; color:var(--mud-palette-error); padding:6px; overflow-wrap:anywhere; }
+.cfg-dock-validation button[data-resolved=true] { color:var(--mud-palette-text-secondary); } button[data-resolved=true] span {text-decoration:line-through;} button small {display:block;color:var(--mud-palette-success);}

@@ -52,6 +52,18 @@
 
                 @if (_mode == EditorMode.Visual)
                 {
+                    <div class="cfg-complex-modes">
+                        @foreach (var filter in new[] { ("All", "Console:State:All"), ("Modified", "Console:State:Modified"), ("Issues", "Console:State:Issues") })
+                        { <button type="button" aria-pressed="@(_entryFilter == filter.Item1)" @onclick="() => ApplyEntryFilter(filter.Item1)">@L[filter.Item2]</button> }
+                        <button type="button" aria-pressed="@(!_singleFocus)" @onclick="() => _singleFocus = false">@L["Console:State:Continuous"]</button>
+                        <button type="button" aria-pressed="@_singleFocus" @onclick="() => _singleFocus = true">@L["Console:State:Single"]</button>
+                        <select aria-label="@CollectionKindLabel" value="@_selectedEntryKey" @onchange="e => SelectEntry(e.Value?.ToString() ?? string.Empty)">
+                            @foreach (var entry in FilteredEntries) { <option value="@entry.SelectionKey">@entry.Title</option> }
+                        </select>
+                    </div>
+                }
+                @if (_mode == EditorMode.Visual)
+                {
                     <div class="configuration-collection-grid-shell">
                         <div class="configuration-collection-grid">
                             <section class="configuration-collection-column configuration-collection-rail">
@@ -92,15 +104,15 @@
                                     </MudButton>
 
                                     <div class="configuration-entry-list">
-                                        @if (CurrentEntries.Count == 0)
+                                        @if (FilteredEntries.Count == 0)
                                         {
                                             <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Dialogs:ComplexEditor:EmptyCollection"]</MudAlert>
                                         }
                                         else
                                         {
-                                            @foreach (var entry in CurrentEntries)
+                                            @foreach (var entry in FilteredEntries)
                                             {
-                                                <MudButton aria-label="@entry.Title" Variant="Variant.Text"
+                                                <MudButton data-cfg-anchor="@entry.SelectionKey" aria-label="@entry.Title" Variant="Variant.Text"
                                                            Color="Color.Default"
                                                            aria-pressed="@(entry.IsSelected ? "true" : "false")"
                                                            Class="@(entry.IsSelected ? "configuration-entry-button configuration-entry-button-selected" : "configuration-entry-button")"
@@ -124,18 +136,18 @@
                             <section class="configuration-collection-column configuration-collection-fields">
                                 <div class="configuration-collection-panel-shell">
                                     <MudPaper Outlined="true" Square="true" Elevation="0" Class="configuration-collection-panel">
-                                @if (CurrentEntries.Count == 0)
+                                @if (FilteredEntries.Count == 0)
                                 {
                                     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["Dialogs:ComplexEditor:SelectEntry"]</MudAlert>
                                 }
                                 else
                                 {
-                                    <div class="configuration-entry-editor-scroll">
-                                        @foreach (var entry in CurrentEntries)
+                                    <div class="configuration-entry-editor-scroll" data-cfg-scroll="true">
+                                        @foreach (var entry in DisplayEntries)
                                         {
                                             var valueSchema = ValueSchemaFor(entry);
                                             <div id="@EntryElementId(entry.SelectionKey)"
-                                                 class="@EntryEditorClass(entry)"
+                                                 data-cfg-entry="@entry.SelectionKey" class="@EntryEditorClass(entry)"
                                                  @key="entry.SelectionKey">
                                                 <MudStack Spacing="3">
                                                     <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
@@ -171,7 +183,7 @@
                                                         {
                                                             var fieldPath = FieldPath(field, entry.Path, valueSchema);
                                                             var validationIssue = ValidationIssueFor(field, fieldPath);
-                                                            <div class="configuration-field">
+                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true)">
                                                                 <MudStack Spacing="1" @key="fieldPath.ToCanonicalString()">
                                                                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                                                                         <MudText Typo="Typo.caption">@DisplayName(field)</MudText>
@@ -188,7 +200,7 @@
                                                                     </MudStack>
                                                                     <ConfigurationScalarEditor Node="@ScalarEditorNode(field, fieldPath)"
                                                                                                EffectiveValue="@ScalarEditorEffectiveValue(field, fieldPath)"
-                                                                                               IsModified="@IsFieldModified(fieldPath)"
+                                                                                               OriginalText="@OriginalField(fieldPath, field)" IsModified="@IsFieldModified(fieldPath)"
                                                                                                ValidationIssue="@validationIssue"
                                                                                                ValueChanged="result => OnScalarFieldChanged(field, entry.Path, valueSchema, result)" />
                                                                     @if (validationIssue is not null && !ScalarEditorShowsInlineError(field))
@@ -261,7 +273,7 @@
                                                                         {
                                                                             var fieldPath = FieldPath(field, objectSection.Path, objectSection.Node);
                                                                             var validationIssue = ValidationIssueFor(field, fieldPath);
-                                                                            <div class="configuration-field">
+                                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true)">
                                                                                 <MudStack Spacing="1" @key="fieldPath.ToCanonicalString()">
                                                                                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
                                                                                         <MudText Typo="Typo.caption">@DisplayName(field)</MudText>
@@ -278,7 +290,7 @@
                                                                                     </MudStack>
                                                                                     <ConfigurationScalarEditor Node="@ScalarEditorNode(field, fieldPath)"
                                                                                                                EffectiveValue="@ScalarEditorEffectiveValue(field, fieldPath)"
-                                                                                                               IsModified="@IsFieldModified(fieldPath)"
+                                                                                                               OriginalText="@OriginalField(fieldPath, field)" IsModified="@IsFieldModified(fieldPath)"
                                                                                                                ValidationIssue="@validationIssue"
                                                                                                                ValueChanged="result => OnScalarFieldChanged(field, objectSection.Path, objectSection.Node, result)" />
                                                                                     @if (validationIssue is not null && !ScalarEditorShowsInlineError(field))
@@ -361,7 +373,7 @@
                                         <MudText Typo="Typo.subtitle2">@L["Dialogs:ComplexEditor:PatchPreview"]</MudText>
                                         <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@_changes.Count</MudChip>
                                     </MudStack>
-                                    <ConfigurationPendingPatchPreview Changes="@_changes" />
+                                    <ConfigurationPendingPatchPreview Definition="@Definition" Changes="@_changes" />
                                 </MudStack>
                                     </MudPaper>
                                 </div>
@@ -374,7 +386,7 @@
                     <MudPaper Outlined="true" Square="true" Elevation="0" Class="configuration-patch-panel">
                         <MudStack Spacing="2">
                             <MudText Typo="Typo.subtitle2">@L["Dialogs:ComplexEditor:PatchPreview"]</MudText>
-                            <ConfigurationPendingPatchPreview Changes="@_changes" Expanded="true" />
+                            <ConfigurationPendingPatchPreview Definition="@Definition" Changes="@_changes" Expanded="true" />
                         </MudStack>
                     </MudPaper>
                 }

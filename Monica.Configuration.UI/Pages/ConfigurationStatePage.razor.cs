@@ -35,6 +35,8 @@ public partial class ConfigurationStatePage
     private ConfigurationNodeDefinition? _selectedNode;
     private string _searchText = string.Empty;
     private ConfigurationDefinitionLifecycleFilter _lifecycleFilter = ConfigurationDefinitionLifecycleFilter.Active;
+    private DateTimeOffset? _catalogObservedAt;
+    private string? _catalogReadFailure;
     private bool _loadingDefinitions = true;
     private bool _loadingDefinition;
     private int _pendingCount;
@@ -77,7 +79,7 @@ public partial class ConfigurationStatePage
     private bool CanInspectSelectedDefinitionSources =>
         _selectedDefinition?.Origin == ConfigurationDefinitionOrigin.LocalScan;
 
-    private bool CanMutateSelectedDefinition => _selectedSummary?.CanMutate is true;
+    private bool CanMutateSelectedDefinition => _definitionCatalogHealthy && _selectedSummary?.CanMutate is true;
 
     private bool IsSelectedDefinitionRetired =>
         _selectedSummary?.LifecycleState == ConfigurationDefinitionLifecycleState.Retired;
@@ -276,6 +278,16 @@ public partial class ConfigurationStatePage
 
     protected override async Task OnParametersSetAsync()
     {
+        _runtimeValidationPopoverOpen = Sheet is "validation" or "options";
+        _validationPanelIndex = Sheet == "options" ? OPTIONS_VALIDATION_PANEL : SOURCE_VALIDATION_PANEL;
+        _searchText = Search ?? string.Empty;
+        if (_loadedValueMode != (MatchValues == true))
+        {
+            _loadedValueMode = MatchValues == true;
+            if (_loadedValueMode && _definitions.Count > 0 && !string.IsNullOrWhiteSpace(_searchText))
+                await RunOwnedAsync((owner, token) => EnsureDefinitionDetailsAsyncCore(owner, token));
+        }
+        _lifecycleFilter = Enum.TryParse<ConfigurationDefinitionLifecycleFilter>(Lifecycle, out var filter) ? filter : ConfigurationDefinitionLifecycleFilter.Active;
         ConfigurationOperationLifetime? previous;
         ConfigurationOperationLifetime route;
         lock (_retirementGate)
@@ -291,7 +303,6 @@ public partial class ConfigurationStatePage
         ClearSelectedDefinition();
         _loadingDefinitions = true;
         _definitionCatalogHealthy = false;
-        CloseRuntimeValidationPopover();
         if (previous is not null) await previous.RetireAsync();
         if (route.IsRetired || _disposed || !ReferenceEquals(route, _routeLifetime)) return;
         ReadRouteTarget();
@@ -369,6 +380,8 @@ public partial class ConfigurationStatePage
         if (result.IsFailure() || catalog is null)
         {
             Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+            _catalogReadFailure = error.Message ?? L["Common:Errors:LoadFailed"];
+            if (_catalogObservedAt.HasValue) { _loadingDefinitions = false; return; }
             _definitions.Clear();
             _metadataStoreDiagnostic = null;
             _runtimeValidationReport = null;
@@ -384,21 +397,30 @@ public partial class ConfigurationStatePage
 
         _definitions.Clear();
         _definitions.AddRange(catalog.Definitions);
+        _catalogReadFailure = null;
+        _catalogObservedAt = DateTimeOffset.UtcNow;
         _metadataStoreDiagnostic = catalog.StoreDiagnostic;
         _definitionCatalogHealthy = catalog.IsHealthy;
         _definitionDetails.Clear();
+        _searchValues.Clear();
+        var startup = await Task.WhenAll(catalog.Definitions.Where(d => d.Kind == ConfigurationKind.Startup && d.CanManage)
+            .Select(async d => (d.DefinitionKey, (await Facade.GetDefinitionStateAsync(d.DefinitionKey)).Data?.StartupCandidate)));
+        if (route.IsRetired || generation != _catalogGeneration) return;
+        _restartKeys = startup.Where(d => d.StartupCandidate?.RequiresRestart == true).Select(d => d.DefinitionKey).ToArray();
         ClearSelectedDefinition();
         await LoadRuntimeValidationReportAsyncCore(route, token);
         if (route.IsRetired || generation != _catalogGeneration) return;
+        if (!string.IsNullOrWhiteSpace(_searchText)) await EnsureDefinitionDetailsAsyncCore(route, token);
         _loadingDefinitions = false;
 
+        _selectionNotice = null;
         var requestedSummary = ResolveRequestedDefinitionSummary();
         if (!string.IsNullOrWhiteSpace(_requestedDefinitionKey) && requestedSummary is null)
         {
             var message = _metadataStoreDiagnostic is null
                 ? L["State:Definitions:RequestedDefinitionNotFound", _requestedDefinitionKey]
                 : L["State:Definitions:RequestedDefinitionUnresolved", _requestedDefinitionKey];
-            Snackbar.Add(message, Severity.Warning);
+            _selectionNotice = message.Value;
             ClearRequestedRouteTarget();
             return;
         }
@@ -530,22 +552,12 @@ public partial class ConfigurationStatePage
         }
     }
 
-    private void ToggleRuntimeValidationPopover(int panelIndex)
-    {
-        var closeCurrentPanel = _runtimeValidationPopoverOpen && _validationPanelIndex == panelIndex;
-        _validationPanelIndex = panelIndex;
-        _runtimeValidationPopoverOpen = !closeCurrentPanel;
-    }
-
-    private void OpenRuntimeValidationPopover()
-    {
-        _validationPanelIndex = SOURCE_VALIDATION_PANEL;
-        _runtimeValidationPopoverOpen = true;
-    }
-
+    private void OpenGate(int panelIndex) => SetQuery("sheet", panelIndex == OPTIONS_VALIDATION_PANEL ? "options" : "validation");
+    private void CloseGate(bool open) { if (!open) CloseRuntimeValidationPopover(); }
     private void CloseRuntimeValidationPopover()
     {
         _runtimeValidationPopoverOpen = false;
+        if (Sheet is "validation" or "options") SetQuery("sheet", null);
     }
 
     private static ConfigurationValidationIssue ToUiValidationIssue(ConfigurationRuntimeValidationIssue issue)
@@ -612,8 +624,12 @@ public partial class ConfigurationStatePage
             }));
     }
 
-    private Task SelectDefinitionAsync(ConfigurationDefinitionSummary summary) =>
-        RunOwnedAsync((route, token) => SelectDefinitionAsyncCore(summary, route, token));
+    private Task SelectDefinitionAsync(ConfigurationDefinitionSummary summary)
+    {
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+            { ["definitionKey"] = summary.DefinitionKey, ["path"] = null }));
+        return Task.CompletedTask;
+    }
 
     private async Task SelectDefinitionAsyncCore(ConfigurationDefinitionSummary summary, ConfigurationOperationLifetime route, CancellationToken token)
     {
@@ -847,7 +863,9 @@ public partial class ConfigurationStatePage
             {
                 definition.DefinitionKey,
                 Matches = EnumerateNodes(definition.Root)
-                    .Where(node => node.RelativePath.Depth > 0 && IsNodeSearchMatch(node))
+                    .Where(node => node.RelativePath.Depth > 0 && (IsNodeSearchMatch(node) ||
+                        MatchValues == true && _searchValues.TryGetValue(definition.DefinitionKey, out var values) &&
+                        values.Any(v => !v.IsSensitive && v.LogicalPath.Equals(node.RelativePath) && ContainsAnySearchTerm(v.DisplayValue))))
                     .Select(node => new ConfigurationNodeSearchMatch
                     {
                         DefinitionKey = definition.DefinitionKey,
@@ -946,6 +964,12 @@ public partial class ConfigurationStatePage
     {
         _selectedNode = node;
         _highlightedPath = null;
+        if (_selectedSummary is { } summary)
+        {
+            var url = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
+                { ["definitionKey"] = summary.DefinitionKey, ["path"] = node?.RelativePath.ToCanonicalString() });
+            if (url != NavigationManager.Uri) NavigationManager.NavigateTo(url, replace: true);
+        }
         return Task.CompletedTask;
     }
 
@@ -955,6 +979,7 @@ public partial class ConfigurationStatePage
     private async Task OnSearchChangedCore(string searchText, ConfigurationOperationLifetime route, CancellationToken token)
     {
         _searchText = searchText;
+        SetQuery("q", string.IsNullOrWhiteSpace(searchText) ? null : searchText);
         if (!string.IsNullOrWhiteSpace(searchText))
         {
             await EnsureDefinitionDetailsAsyncCore(route, token);
@@ -967,6 +992,7 @@ public partial class ConfigurationStatePage
     private async Task OnLifecycleFilterChangedAsyncCore(ConfigurationDefinitionLifecycleFilter lifecycleFilter, ConfigurationOperationLifetime route, CancellationToken token)
     {
         _lifecycleFilter = lifecycleFilter;
+        SetQuery("lifecycle", lifecycleFilter == ConfigurationDefinitionLifecycleFilter.Active ? null : lifecycleFilter.ToString());
         if (!string.IsNullOrWhiteSpace(_searchText))
         {
             await EnsureDefinitionDetailsAsyncCore(route, token);
@@ -999,9 +1025,18 @@ public partial class ConfigurationStatePage
         var filter = _lifecycleFilter;
         foreach (var summary in _definitions.ToArray())
         {
-            if (!summary.CanManage
-                || !filter.Includes(summary.LifecycleState)
-                || _definitionDetails.ContainsKey(summary.DefinitionKey))
+            if (!summary.CanManage || !filter.Includes(summary.LifecycleState)) continue;
+            if (MatchValues == true && !_searchValues.ContainsKey(summary.DefinitionKey))
+            {
+                var state = await Facade.GetDefinitionStateAsync(summary.DefinitionKey);
+                if (route.IsRetired || generation != _catalogGeneration || filter != _lifecycleFilter) return;
+                if (state.Data is { } snapshot)
+                {
+                    _searchValues[summary.DefinitionKey] = snapshot.EffectiveValues;
+                    _definitionDetails[summary.DefinitionKey] = snapshot.Definition;
+                }
+            }
+            if (_definitionDetails.ContainsKey(summary.DefinitionKey))
             {
                 continue;
             }
@@ -1263,8 +1298,7 @@ public partial class ConfigurationStatePage
         }
     }
 
-    private Task OpenSelectedDefinitionHistoryAsync() =>
-        RunOwnedAsync((route, token) => OpenSelectedDefinitionHistoryAsyncCore(route, token));
+    private void OpenSelectedDefinitionHistory() => OpenDefinitionSheet("history");
 
     private async Task OpenSelectedDefinitionHistoryAsyncCore(ConfigurationOperationLifetime route, CancellationToken token)
     {
@@ -1318,8 +1352,8 @@ public partial class ConfigurationStatePage
         }
     }
 
-    private Task OpenSelectedDefinitionPublicationAsync(ConfigurationDefinitionPublicationTab initialTab) =>
-        RunOwnedAsync((route, token) => OpenSelectedDefinitionPublicationAsyncCore(initialTab, route, token));
+    private void OpenSelectedDefinitionPublication(ConfigurationDefinitionPublicationTab initialTab) =>
+        OpenDefinitionSheet(initialTab == ConfigurationDefinitionPublicationTab.ReloadContributors ? "contributors" : "publication");
 
     private async Task OpenSelectedDefinitionPublicationAsyncCore(ConfigurationDefinitionPublicationTab initialTab, ConfigurationOperationLifetime route, CancellationToken token)
     {
@@ -1421,8 +1455,7 @@ public partial class ConfigurationStatePage
         await LoadDefinitionsAsyncCore(route, token);
     }
 
-    private Task OpenDefinitionSourcesAsync() =>
-        RunOwnedAsync((route, token) => OpenDefinitionSourcesAsyncCore(route, token));
+    private void OpenDefinitionSources() => OpenDefinitionSheet("sources");
 
     private async Task OpenDefinitionSourcesAsyncCore(ConfigurationOperationLifetime route, CancellationToken token)
     {
@@ -1755,10 +1788,10 @@ public partial class ConfigurationStatePage
 
         await SelectDefinitionAsyncCore(summary, route, token);
         if (route.IsRetired || !string.Equals(_selectedDefinition?.DefinitionKey, definitionKey, StringComparison.OrdinalIgnoreCase)) return;
-        if (!JumpToCurrentDefinitionPath(path))
-        {
-            ShowJumpFailure(failureMessage);
-        }
+        if (!JumpToCurrentDefinitionPath(path)) { ShowJumpFailure(failureMessage); return; }
+        var next = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?> {
+            ["definitionKey"] = definitionKey, ["path"] = path.Depth == 0 ? null : path.ToCanonicalString(), ["sheet"] = null });
+        if (next != NavigationManager.Uri) NavigationManager.NavigateTo(next, replace: true);
     }
 
     private bool JumpToCurrentDefinitionPath(LogicalPath path)
@@ -1769,14 +1802,16 @@ public partial class ConfigurationStatePage
             return false;
         }
 
-        var target = ResolveNodeByPathOrNearestAncestor(root, path);
+        var dynamicIndex = path.Segments.TakeWhile(segment => segment is PropertySegment).Count();
+        var containerPath = dynamicIndex < path.Depth ? new LogicalPath(path.Segments.Take(dynamicIndex).ToArray()) : path;
+        var target = ResolveNodeByPathOrNearestAncestor(root, containerPath);
         if (target is null)
         {
             return false;
         }
 
         _selectedNode = ResolveDisplaySectionForTarget(root, target) ?? root;
-        _highlightedPath = target.RelativePath;
+        _highlightedPath = path;
         return true;
     }
 

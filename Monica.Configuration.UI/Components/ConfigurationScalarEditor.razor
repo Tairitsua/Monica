@@ -155,6 +155,8 @@
                 }
             </div>
         }
+        @if (Node.IsRegexPatternText && CanShowRegexPreview)
+        { <ConfigurationRegexTester @key="Node.RelativePath" Pattern="@_textValue" /> }
         @if (!string.IsNullOrWhiteSpace(Node.EditorHint))
         {
             <div class="configuration-editor-hint">
@@ -167,9 +169,12 @@
             </div>
         }
     }
+    @if (IsModified && (OriginalText ?? PendingChange?.OriginalDisplayValue) is { } original)
+    { <small class="cfg-original">@L["Console:State:Original"] <del>@(Visibility.ShouldMask(Node.IsSensitive) ? L["State:Value:Sensitive"] : original)</del></small> }
 </div>
 
 @code {
+    [Parameter] public string? OriginalText { get; set; }
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }
     [Parameter] public bool IsModified { get; set; }

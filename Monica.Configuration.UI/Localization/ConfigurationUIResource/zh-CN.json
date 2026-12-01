@@ -481,7 +481,6 @@
       "LoadedGroups": "已加载 {0} 个修改组",
       "EmptyHelp": "当前查询范围内没有持久化记录。可调整筛选，或在保存配置修改后返回查看。",
       "Configuration": "修改配置",
-      "Audit": "时间与审计上下文",
       "MutationCount": "{0} 条成功修改",
       "Root": "完整定义",
       "UnknownOperator": "未记录操作人",
@@ -549,8 +548,7 @@
       "Empty": "未捕获配置定义。",
       "ViewAll": "查看完整定义清单",
       "Search": "查找定义",
-      "NoMatches": "没有匹配的定义。",
-      "FullIdentity": "完整定义标识"
+      "NoMatches": "没有匹配的定义。"
     },
     "Actions": {
       "ComparePrevious": "与前一个保留快照比较",
@@ -1168,8 +1166,9 @@
       "ManagedEffective": "受管生效",
       "UnmanagedEffective": "非受管生效",
       "Shadowed": "被覆盖",
-      "Supplies": "优先级最高的提供程序",
-      "Barrier": "容器屏障 {0} · {1}"
+      "Barrier": "容器屏障 {0} · {1}",
+      "Finding": "宿主共有 {0} 个配置提供程序，优先级最高的是 {1}。当前生效的键包含 {2} 个受管键和 {3} 个非受管键，另有 {4} 项被覆盖。",
+      "MaskedStore": "其中 Monica 存储有 {0} 项被更高优先级的来源覆盖。"
     },
     "Storage": {
       "ScopeLabel": "已注册存储后端（按 StoreKey 归并）",
@@ -1178,8 +1177,8 @@
       "TopologyTitle": "配置职责 → 存储后端归属映射",
       "OverviewAccepted": "注册概览接收于",
       "OpsAccepted": "操作状态接收于",
-      "RoleCount": "项已注册存储职责",
-      "FailedCount": "项最近操作失败"
+      "Finding": "{0} 个存储承担 {1} 项配置职责。变更通知状态为{2}。",
+      "Failures": "其中 {0} 个存储的最近一次操作失败。"
     },
     "Debug": {
       "ScopeLabel": "原始宿主配置调试视图",
@@ -1194,9 +1193,10 @@
       "ProviderStripTitle": "按提供程序分布（点击筛选调试流）",
       "FilterAllProviders": "全部提供程序",
       "FilterSensitiveOnly": "仅疑似凭据",
-      "SensitiveLines": "疑似凭据行",
       "MatchingLines": "匹配行",
-      "CopySafe": "复制当前安全输出"
+      "CopySafe": "复制当前安全输出",
+      "VisibleFinding": "已从 {1} 个提供程序加载 {0} 行。宿主允许显示其中 {2} 行可能含有凭据的内容。",
+      "MaskedFinding": "已从 {1} 个提供程序加载 {0} 行，其中 {2} 行可能含有凭据，已遮蔽。"
     },
     "History": {
       "ScopeLabel": "当前查询范围内的持久化变更",
@@ -1207,10 +1207,12 @@
       "Today": "今天",
       "Week": "最近 7 天",
       "Month": "最近 30 天",
-      "Groups": "个已保存修改组",
       "Batch": "回滚已选 {0} 项",
       "Select": "选择 {0} 的变更",
-      "More": "可继续加载记录"
+      "More": "可继续加载记录",
+      "RevisionAudit": "版本与审计上下文",
+      "Finding": "已加载 {0} 条变更，涉及 {1} 个保存组。其中 {2} 条写入 Monica，{3} 条写入外部来源。最活跃的定义是 {4}。",
+      "EmptyFinding": "当前筛选范围内没有已持久化的变更。"
     },
     "Versions": {
       "ScopeLabel": "已加载保留快照（上限 200）",
@@ -1222,13 +1224,12 @@
       "TargetBadge": "目标",
       "SwapPair": "交换方向",
       "DiffFilterAll": "全部变化",
-      "Gaps": "{0} 个版本号空缺",
       "Gap": "缺少 {0}",
-      "Disabled": "当前宿主未启用统一版本捕获。"
+      "Disabled": "当前宿主未启用统一版本捕获。",
+      "Finding": "已加载 {0} 个保留快照，最新版本为 {1}。时间尺中共有 {2} 个缺失版本号。每个快照记录捕获时的生效值。"
     },
     "State": {
       "AttentionLabel": "需关注的配置定义",
-      "ActiveManagedLabel": "有效配置定义",
       "OfRegistered": "/ {0} 个已注册定义",
       "Validation": "验证异常",
       "Faults": "元数据异常",
@@ -1236,7 +1237,6 @@
       "Restart": "启动候选待重启",
       "Drafts": "暂存修改",
       "Dock": "固定审阅面板",
-      "StartupBaseline": "个冻结启动基线",
       "GateSourceVal": "生效来源验证",
       "GateOptionsVal": "最近观测默认选项",
       "GateReload": "运行时 Reload 同步",
@@ -1266,7 +1266,9 @@
       "Single": "单项聚焦",
       "Modified": "已修改",
       "Issues": "有异常",
-      "All": "全部"
+      "All": "全部",
+      "ReasonFinding": "{0} 需要关注{1}，共有 {2} 个定义受影响。",
+      "CalmFinding": "目录共有 {0} 个有效定义，其中包含 {1} 个冻结的启动基线。"
     },
     "Crumb": "平台 / 配置管理",
     "Diff": {

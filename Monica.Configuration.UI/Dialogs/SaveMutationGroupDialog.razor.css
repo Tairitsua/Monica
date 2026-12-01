@@ -8,3 +8,11 @@
 .configuration-save-group-preview ::deep .mud-table-cell { white-space: normal; overflow-wrap: anywhere; }
 .configuration-save-group-preview ::deep .mud-tabs { min-width: 0; }
 @media (max-width: 850px) { .configuration-save-group-dialog-body { grid-template-columns: minmax(0, 1fr); } .configuration-save-group-form { padding: 0 0 24px; border-right: 0; border-bottom: 1px solid var(--mud-palette-lines-default); } }
+
+.cfg-review-phone-tabs {display:none;}
+@media (max-width:600px) {
+ .cfg-review-phone-tabs {display:flex;gap:4px;flex-wrap:wrap;} .cfg-review-phone-tabs button {padding:6px 9px;border-radius:var(--mo-radius-control);}
+ .cfg-review-phone-tabs button[aria-pressed=true] {background:var(--mud-palette-primary-hover);color:var(--mud-palette-primary);}
+ [data-phone=AuditDetails] .configuration-save-group-preview,[data-phone=ChangeReview] .configuration-save-group-form,[data-phone=Validation] .configuration-save-group-form,[data-phone=ChangeReview] .cfg-review-validation {display:none;}
+ [data-phone=Validation] .configuration-save-group-preview ::deep .configuration-pending-review-tabs,[data-phone=Validation] .configuration-save-group-preview>h3{display:none;}
+}

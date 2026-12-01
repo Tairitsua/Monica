@@ -1,0 +1,12 @@
+<button type="button" class="cfg-gate" aria-label="@($"{Label} · {Summary}")" @onclick="OnClick">
+    <span class="cfg-gate-label"><MoIcon Icon="@Icon" Size="16px" />@Label</span>
+    <span class="cfg-gate-val"><span class="cfg-verdict @Role.ToCssClass()"><i></i>@Summary</span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Summary { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter] public MoVisualRole Role { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+}

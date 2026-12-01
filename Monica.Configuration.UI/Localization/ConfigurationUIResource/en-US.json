@@ -481,7 +481,6 @@
       "LoadedGroups": "{0} groups loaded",
       "EmptyHelp": "There are no persisted records in this query. Review the filters or return after saving a configuration change.",
       "Configuration": "Changed configuration",
-      "Audit": "Time & audit context",
       "MutationCount": "{0} successful mutations",
       "Root": "Entire definition",
       "UnknownOperator": "Operator not recorded",
@@ -549,8 +548,7 @@
       "Empty": "No definitions were captured.",
       "ViewAll": "View complete definition list",
       "Search": "Find a definition",
-      "NoMatches": "No matching definitions.",
-      "FullIdentity": "Full definition identity"
+      "NoMatches": "No matching definitions."
     },
     "Actions": {
       "ComparePrevious": "Compare with preceding retained snapshot",
@@ -1168,8 +1166,9 @@
       "ManagedEffective": "Managed effective",
       "UnmanagedEffective": "Unmanaged effective",
       "Shadowed": "Overridden",
-      "Supplies": "highest-priority provider",
-      "Barrier": "Container barrier at {0} · {1}"
+      "Barrier": "Container barrier at {0} · {1}",
+      "Finding": "{0} providers contribute to this host. {1} has highest precedence. The effective configuration contains {2} managed and {3} unmanaged keys, with {4} shadowed entries.",
+      "MaskedStore": " Higher-priority providers override {0} Monica store entries."
     },
     "Storage": {
       "ScopeLabel": "Registered storage backends (consolidated by StoreKey)",
@@ -1178,8 +1177,8 @@
       "TopologyTitle": "Configuration Role → Store Backend Ownership",
       "OverviewAccepted": "Overview accepted at",
       "OpsAccepted": "Operations accepted at",
-      "RoleCount": "registered store roles",
-      "FailedCount": "failed latest operations"
+      "Finding": "{0} stores own {1} configuration roles. Change notifications are {2}.",
+      "Failures": " The latest recorded operation failed on {0} stores."
     },
     "Debug": {
       "ScopeLabel": "Raw host configuration debug output",
@@ -1194,9 +1193,10 @@
       "ProviderStripTitle": "Distribution by provider (click to filter debug stream)",
       "FilterAllProviders": "All providers",
       "FilterSensitiveOnly": "Credential-like only",
-      "SensitiveLines": "Credential-like",
       "MatchingLines": "Matching lines",
-      "CopySafe": "Copy safe output"
+      "CopySafe": "Copy safe output",
+      "VisibleFinding": "Loaded {0} lines across {1} providers. The host permits disclosure of the {2} credential-like lines.",
+      "MaskedFinding": "Loaded {0} lines across {1} providers. {2} credential-like lines are masked."
     },
     "History": {
       "ScopeLabel": "Persisted mutations in current query",
@@ -1207,10 +1207,12 @@
       "Today": "Today",
       "Week": "Last 7 days",
       "Month": "Last 30 days",
-      "Groups": "saved mutation groups",
       "Batch": "Roll back {0} selected",
       "Select": "Select change for {0}",
-      "More": "More records are available"
+      "More": "More records are available",
+      "RevisionAudit": "Revision & audit context",
+      "Finding": "Loaded {0} mutations across {1} saved groups. {2} wrote to Monica and {3} to external sources. The most active definition is {4}.",
+      "EmptyFinding": "No persisted mutations match the active query."
     },
     "Versions": {
       "ScopeLabel": "Loaded retained snapshots (200 max)",
@@ -1222,13 +1224,12 @@
       "TargetBadge": "Target",
       "SwapPair": "Swap direction",
       "DiffFilterAll": "All diffs",
-      "Gaps": "{0} missing version numbers",
       "Gap": "Missing {0}",
-      "Disabled": "Unified version capture is disabled for this host."
+      "Disabled": "Unified version capture is disabled for this host.",
+      "Finding": "Loaded {0} retained snapshots through {1}. The ruler contains {2} missing version numbers. Each snapshot records the effective values at capture time."
     },
     "State": {
       "AttentionLabel": "Definitions needing attention",
-      "ActiveManagedLabel": "Active definitions",
       "OfRegistered": "/ {0} registered definitions",
       "Validation": "Validation issues",
       "Faults": "Metadata faults",
@@ -1236,7 +1237,6 @@
       "Restart": "Startup restart pending",
       "Drafts": "Staged drafts",
       "Dock": "Dock review",
-      "StartupBaseline": "frozen Startup baselines",
       "GateSourceVal": "Effective source validation",
       "GateOptionsVal": "Observed default options",
       "GateReload": "Runtime reload sync",
@@ -1266,7 +1266,9 @@
       "Single": "Single focus",
       "Modified": "Modified",
       "Issues": "Issues",
-      "All": "All"
+      "All": "All",
+      "ReasonFinding": "{0} needs attention for {1} ({2} affected definitions). ",
+      "CalmFinding": "The catalog contains {0} active definitions, including {1} frozen Startup baselines."
     },
     "Crumb": "Platform / Configuration",
     "Diff": {

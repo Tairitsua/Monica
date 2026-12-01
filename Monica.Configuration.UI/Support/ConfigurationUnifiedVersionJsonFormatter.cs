@@ -16,6 +16,13 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         string hiddenOriginChangeLabel,
         string hiddenTargetChangeLabel,
         bool showSensitiveValues = false)
+        => FormatNodeComparison(originJson, targetJson, definition?.Root, sensitiveLabel, hiddenLabel,
+            hiddenOriginChangeLabel, hiddenTargetChangeLabel, showSensitiveValues);
+
+    internal static ConfigurationUnifiedVersionJsonDisplayPair FormatNodeComparison(
+        string? originJson, string? targetJson, ConfigurationNodeDefinition? schema,
+        string sensitiveLabel, string hiddenLabel, string hiddenOriginChangeLabel, string hiddenTargetChangeLabel,
+        bool showSensitiveValues)
     {
         var origin = Parse(originJson);
         var target = Parse(targetJson);
@@ -27,7 +34,7 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
             return new(Display(origin), Display(target), false);
         }
 
-        if (definition is null || !origin.IsValid || !target.IsValid)
+        if (schema is null || !origin.IsValid || !target.IsValid)
         {
             return FormatFullyHiddenComparison(
                 origin,
@@ -43,7 +50,7 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                 origin.Node,
                 target.Node,
                 target.Exists,
-                definition.Root,
+                schema,
                 sensitiveLabel,
                 hiddenLabel,
                 hiddenOriginChangeLabel,
@@ -54,7 +61,7 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                 target.Node,
                 origin.Node,
                 origin.Exists,
-                definition.Root,
+                schema,
                 sensitiveLabel,
                 hiddenLabel,
                 hiddenTargetChangeLabel,

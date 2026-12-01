@@ -32,6 +32,23 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     /// <summary>Gets captured staged changes to preserve when constructing the local collection draft.</summary>
     [Parameter] public IReadOnlyList<PendingChange> PendingChanges { get; set; } = [];
 
+    [Parameter] public LogicalPath? FocusPath { get; set; }
+    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
+    private string _entryFilter = "All";
+    private bool _singleFocus;
+    private IReadOnlyList<CollectionEntry> FilteredEntries => CurrentEntries.Where(e => _entryFilter switch
+    {
+        "Modified" => _changes.Any(c => IsPrefix(e.Path, c.LogicalPath) || IsPrefix(c.LogicalPath, e.Path)),
+        "Issues" => Issues.Any(i => IsPrefix(e.Path, i.LogicalPath) || i.LogicalPaths.Any(p => IsPrefix(e.Path, p))) ||
+            _validationErrors.Keys.Any(k => IsPrefix(e.Path, LogicalPath.Parse(k))), _ => true
+    }).ToArray();
+    private IEnumerable<CollectionEntry> DisplayEntries => _singleFocus ? FilteredEntries.Where(e => e.IsSelected).Take(1) : FilteredEntries;
+    private void ApplyEntryFilter(string filter)
+    {
+        _entryFilter = filter;
+        if (!FilteredEntries.Any(e => e.IsSelected)) _selectedEntryKey = FilteredEntries.FirstOrDefault()?.SelectionKey;
+    }
+
     private readonly ConfigurationOperationLifetime _operations = new();
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
@@ -111,6 +128,19 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
             .OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.Ordinal));
         _startedWithScopedPendingChanges = _changes.Count > 0;
         SelectFirstEntry();
+        RevealInitialPath();
+    }
+
+    private void RevealInitialPath()
+    {
+        if (FocusPath is not { } target || !IsPrefix(_focusPath, target)) return;
+        while (CurrentEntries.FirstOrDefault(e => IsPrefix(e.Path, target)) is { } entry)
+        {
+            SelectEntry(entry.SelectionKey);
+            var next = NestedCollectionsFor(entry).FirstOrDefault(c => IsPrefix(entry.Path.Append(new PropertySegment(c.Name)), target));
+            if (next is null) return;
+            OpenNestedCollection(entry, next);
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -183,7 +213,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         return valueSchema.NodeKind == ConfigurationNodeKind.Scalar
             ? []
             : valueSchema.Children
-                .Where(child => child.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List)
+                .Where(child => child.NodeKind is ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List)
                 .Where(child => !child.IsScalarCollection())
                 .ToArray();
     }
@@ -272,6 +302,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         var focusValue = ReadNode(_focusPath);
         return _focusNode.NodeKind switch
         {
+            ConfigurationNodeKind.Object => [new CollectionEntry(_focusNode.Name, DisplayName(_focusNode), _focusPath.ToCanonicalString(), _focusPath, _focusNode.Name == _selectedEntryKey)],
             ConfigurationNodeKind.Dictionary when focusValue is JsonObject jsonObject => jsonObject
                 .Select(pair => BuildDictionaryEntry(pair.Key, pair.Value))
                 .OrderBy(entry => entry.Title, StringComparer.OrdinalIgnoreCase)
@@ -322,7 +353,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _pendingScrollEntryKey = _selectedEntryKey;
         _newEntryKey = string.Empty;
         _newEntryError = null;
-        _validationErrors.Clear();
     }
 
     private void AddEntry()
@@ -473,7 +503,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _navigationStack.Add(new FocusFrame(_focusNode, _focusPath, _selectedEntryKey));
         _focusNode = child;
         _focusPath = entry.Path.Append(new PropertySegment(child.Name));
-        EnsureCollectionExists(_focusPath, child);
+        if (child.NodeKind != ConfigurationNodeKind.Object) EnsureCollectionExists(_focusPath, child);
         SelectFirstEntry();
     }
 
@@ -490,7 +520,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _focusNode = frame.Node;
         _focusPath = frame.Path;
         _selectedEntryKey = frame.SelectedEntryKey;
-        _validationErrors.Clear();
     }
 
     private static LogicalPath FieldPath(
@@ -777,13 +806,16 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
                 IsSensitive = IsSensitiveNode(field),
                 ValidationRules = ValidationRulesFor(field)
             }
-            : null;
+            : Issues.FirstOrDefault(i => i.LogicalPath.Equals(path) || i.LogicalPaths.Contains(path));
     }
 
     private static bool ScalarEditorShowsInlineError(ConfigurationNodeDefinition field)
     {
         return field.ValueKind == ConfigurationValueKind.TimeSpan;
     }
+
+    private string? OriginalField(LogicalPath path, ConfigurationNodeDefinition node) =>
+        IsSensitiveNode(node) ? null : ReadOriginalNode(path)?.ToString();
 
     private bool IsFieldModified(LogicalPath path)
     {
