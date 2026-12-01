@@ -6,7 +6,7 @@
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
     <TitleContent>
         <div class="model-dialog-heading">
             <MoDialogHeading Text="@(Model is null ? L["Settings:AddModel"] : L["Settings:EditModel"])" />
@@ -28,7 +28,7 @@
                 <MudTextField Disabled="@Busy" T="string" @ref="_nameField" @bind-Value="_name" Label="@L["Settings:ModelId"]" Required="true" RequiredError="@L["Common:Validation:Required"]" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
                 <div class="form-grid">
                     <MudTextField Disabled="@Busy" T="string" @bind-Value="_display" Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@Busy" T="AIModelKind" @bind-Value="_kind" Label="@L["Settings:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@Busy" T="AIModelKind" @bind-Value="_kind" Label="@L["Settings:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
                         <MudSelectItem T="AIModelKind" Value="@AIModelKind.Chat">@L["Workbench:Chat"]</MudSelectItem>
                         <MudSelectItem T="AIModelKind" Value="@AIModelKind.Embedding">@L["Settings:Embedding"]</MudSelectItem>
                     </MudSelect>

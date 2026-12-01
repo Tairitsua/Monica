@@ -1,0 +1,4 @@
+.metadata-facts > div { align-items: start; }
+.metadata-facts .provider-name { font-family: inherit; }
+.metadata-facts a { color: var(--mud-palette-primary); }
+.metadata-levels { display: flex; flex-wrap: wrap; gap: 6px; }

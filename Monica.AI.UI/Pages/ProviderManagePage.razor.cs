@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Monica.AI.Chat.Models;
 using Monica.AI.Configuration.Models;
@@ -170,7 +169,6 @@ public partial class ProviderManagePage
     private static bool UsesFallback(AIModelConfiguration model) => model.Kind == AIModelKind.Chat && model.ContextWindow is null;
     private static string DisplayName(AIProviderConfiguration provider) => string.IsNullOrWhiteSpace(provider.DisplayName) ? provider.ProviderId : provider.DisplayName;
     private string Source(AIProviderSettings provider) => L[provider.IsCodeDefined ? provider.HasOverride ? "Settings:CodeOverride" : "Settings:CodeDefaults" : "Settings:Persisted"];
-    private string KindLabel(AIModelConfiguration model) => L[model.Kind == AIModelKind.Chat ? "Workspace:ChatKind" : "Settings:Embedding"];
     private string ProviderStatus(AIProviderSettings provider) => L[provider.ValidationErrors.Count > 0 ? "Administration:InvalidConfiguration" : IsReady(provider) ? "Workspace:Ready" : "Administration:ConfigOff"];
     private static MoVisualRole Role(AIProviderSettings provider) => provider.ValidationErrors.Count > 0 ? MoVisualRole.Error : IsReady(provider) ? MoVisualRole.Success : MoVisualRole.Neutral;
 
@@ -182,13 +180,7 @@ public partial class ProviderManagePage
             : $"{context} / {CompactTokens(model.MaxOutputTokens)}";
     }
 
-    private static string CompactTokens(int? count) => count switch
-    {
-        null => "—",
-        >= 1048576 and var value when value % 1048576 == 0 => $"{value / 1048576}M",
-        >= 1024 and var value when value % 1024 == 0 => $"{value / 1024}K",
-        _ => count.Value.ToString("N0", CultureInfo.CurrentCulture)
-    };
+    private static string CompactTokens(int? count) => WorkspaceModelMetadata.CompactTokens(count);
 
     private static string CapacityStyle(AIModelConfiguration model)
     {

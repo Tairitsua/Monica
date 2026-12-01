@@ -49,10 +49,10 @@ else if (Display == Presentation.Inventory)
 }
 else if (Model.Kind == AIModelKind.Chat)
 {
-    <section class="aiw-model-detail">
-        <h3>@L["Workspace:CapabilitiesColumn"]</h3>
+    <section class="aiw-model-detail record-section">
+        <h3>@L["Workspace:EvidenceCapabilities"]</h3>
         <div class="aiw-cap-grid">
-            @foreach (var flag in Flags)
+            @foreach (var flag in Flags.Prepend(new ModelFlag(string.Empty, "Workspace:TextCapability", true)))
             {
                 <div class="aiw-cap-cell @flag.Role.ToCssClass()">
                     <strong>@L[flag.LabelKey]</strong>

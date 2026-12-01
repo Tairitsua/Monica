@@ -25,7 +25,7 @@
     @if (Busy) { <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Capabilities:Administration:Loading"]" /> }
     @if (_state.Error is { } error)
     {
-        <MudAlert Severity="@(_state.IsStale ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined">@error
+        <MudAlert Icon="@(_state.IsStale ? MoIcons.Warning : MoIcons.Error)" Severity="@(_state.IsStale ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined">@error
             @if (_state.IsStale) { <span>@L["Capabilities:Administration:PreviousData"]</span> }
             <MudButton OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
         </MudAlert>
@@ -393,7 +393,8 @@
     </div>;
 
     private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, Color color = Color.Default) =>
-        expanded ? @<MudButton Size="Size.Small" Color="@color" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
+        expanded ? @<MudButton Size="Size.Small" Color="@color" Variant="@(color == Color.Error ? Variant.Text : Variant.Outlined)"
+                             Class="@(color == Color.Error ? "record-danger-button" : null)" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
             : @<MudIconButton Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
 
     private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div>
@@ -437,6 +438,6 @@
     private RenderFragment MiniGate(string code, string label, bool active, MoVisualRole role) =>
         @<span class="aiw-mini-gate @(active ? "is-on" : "is-off") @role.ToCssClass()" title="@L["Workspace:PipLabel", label, L[active ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]]">@L[code]</span>;
 
-    private static RenderFragment Issues(IReadOnlyList<string> issues) => @<MudAlert Severity="Severity.Warning" Dense="true">
+    private static RenderFragment Issues(IReadOnlyList<string> issues) => @<MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
         <ul class="aiw-err-list">@foreach (var issue in issues) { <li>@issue</li> }</ul></MudAlert>;
 }

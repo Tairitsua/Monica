@@ -3,7 +3,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
     <TitleContent>
         <div class="prompt-dialog-heading">
             <MoDialogHeading Text="@L["Provider:Settings:SystemPrompt"]" />

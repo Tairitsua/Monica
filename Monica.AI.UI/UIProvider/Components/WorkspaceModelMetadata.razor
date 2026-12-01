@@ -1,0 +1,91 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Configuration.Models
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+@if (!string.IsNullOrWhiteSpace(Model.Description))
+{
+    <p class="record-description">@Model.Description</p>
+}
+<section class="record-section">
+    <h3>@L["Workspace:ModelEvidence"]</h3>
+    <dl class="record-facts metadata-facts">
+        <div><dt>@L["Settings:ModelId"]</dt>
+            <dd><code>@Model.ModelName</code><MoCopyButton Label="@L["Workspace:CopyRecordValue", L["Settings:ModelId"].Value]" Value="@Model.ModelName" /></dd>
+        </div>
+        <div><dt>@L["Settings:Provider"]</dt>
+            <dd class="provider-name">
+                @if (ProviderHref is not null) { <a href="@ProviderHref">@(Provider.DisplayName ?? Provider.ProviderId)</a> }
+                else { <span>@(Provider.DisplayName ?? Provider.ProviderId)</span> }
+                <code>(@Provider.ProviderId)</code>
+            </dd>
+        </div>
+        <div><dt>@L["Settings:ModelKind"]</dt><dd><span class="mo-vl-capsule @KindRole(Model).ToCssClass()">@L[KindKey(Model)]</span></dd></div>
+        <div><dt>@L["Workbench:ContextCapacity"]</dt>
+            <dd>
+                @if (Model.ContextWindow is { } context)
+                {
+                    <code>@FormatTokens(context)</code>
+                }
+                else if (Model.Kind == AIModelKind.Chat)
+                {
+                    <code>@CompactTokens(ChatContextCapacity.DefaultTokens)</code>
+                    <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:UnverifiedLimits"]</span>
+                }
+                else { <span class="record-muted">@L["Workspace:Unverified"]</span> }
+            </dd>
+        </div>
+        @if (Model.Kind == AIModelKind.Chat)
+        {
+            <div><dt>@L["Settings:MaxOutput"]</dt><dd><code>@FormatTokens(Model.MaxOutputTokens)</code></dd></div>
+        }
+        else
+        {
+            <div><dt>@L["Settings:EmbeddingDimensions"]</dt>
+                <dd><code>@(Model.EmbeddingDimensions is { } dimensions ? L["Workspace:EmbeddingDimensions", dimensions].Value : "—")</code></dd>
+            </div>
+        }
+    </dl>
+</section>
+<WorkspaceModelCapabilities Model="@Model" Display="WorkspaceModelCapabilities.Presentation.Evidence" />
+@if (Model.ReasoningLevels.Count > 0)
+{
+    <section class="record-section">
+        <h3>@L["Workbench:Effort"]</h3>
+        <div class="metadata-levels">
+            @foreach (var level in Model.ReasoningLevels)
+            {
+                <span class="mo-vl-capsule @(level.Id == Model.DefaultReasoningLevel ? "mo-vl-role--primary" : "mo-vl-capsule--outline")">
+                    @(level.DisplayName ?? level.Id) @if (level.BudgetTokens is { } budget) { <span title="@L["Workspace:ReasoningBudget", budget]">(@CompactTokens(budget))</span> }
+                </span>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Model reported by the captured provider configuration.</summary>
+    [Parameter, EditorRequired] public AIModelConfiguration Model { get; set; } = default!;
+    /// <summary>Provider that owns the model and its exact route identifier.</summary>
+    [Parameter, EditorRequired] public AIProviderConfiguration Provider { get; set; } = default!;
+    /// <summary>Optional link to the provider evidence when hosted in provider administration.</summary>
+    [Parameter] public string? ProviderHref { get; set; }
+
+    internal static string KindKey(AIModelConfiguration model) => model.Kind == AIModelKind.Chat ? "Workspace:ChatKind" : "Settings:Embedding";
+    internal static MoVisualRole KindRole(AIModelConfiguration model) => model.Kind == AIModelKind.Chat ? MoVisualRole.Info : MoVisualRole.Third;
+
+    internal static string CompactTokens(int? count) => count switch
+    {
+        null => "—",
+        >= 1048576 and var value when value % 1048576 == 0 => $"{value / 1048576}M",
+        >= 1024 and var value when value % 1024 == 0 => $"{value / 1024}K",
+        _ => count.Value.ToString("N0")
+    };
+
+    private static string FormatTokens(int? count)
+    {
+        var compact = CompactTokens(count);
+        return compact.EndsWith('K') || compact.EndsWith('M') ? $"{compact} ({count:N0})" : compact;
+    }
+}

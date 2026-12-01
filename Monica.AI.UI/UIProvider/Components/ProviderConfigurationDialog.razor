@@ -9,7 +9,7 @@
 @inject IDialogService DialogService
 @implements IAsyncDisposable
 
-<MudDialog Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
     <TitleContent>
         <div class="provider-dialog-heading">
             <MoDialogHeading Text="@(Provider is null ? L["Settings:AddProvider"] : L["Settings:EditProvider"])" />
@@ -26,7 +26,7 @@
                         <MudTextField T="string" @ref="_idField" @bind-Value="_id" Immediate="true" Label="@L["Settings:ProviderId"]" Required="true" RequiredError="@L["Common:Validation:Required"]" Disabled="@(Provider is not null || _saving || _editingModel)" Variant="Variant.Outlined" />
                         <MudTextField Disabled="@(_saving || _editingModel)" T="string" @bind-Value="_name" Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" />
                     </div>
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="EAIProviderType" @bind-Value="_type" Label="@L["Settings:Protocol"]" Variant="Variant.Outlined">
+                    <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="EAIProviderType" @bind-Value="_type" Label="@L["Settings:Protocol"]" Variant="Variant.Outlined">
                         <MudSelectItem T="EAIProviderType" Value="@EAIProviderType.OpenAI">OpenAI</MudSelectItem>
                         <MudSelectItem T="EAIProviderType" Value="@EAIProviderType.Anthropic">Anthropic</MudSelectItem>
                     </MudSelect>
@@ -42,11 +42,11 @@
                     @if (_type == EAIProviderType.OpenAI)
                     {
                         <div class="form-grid">
-                            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="OpenAIProviderApiMode" @bind-Value="_apiMode" Label="@L["Settings:ApiMode"]" Variant="Variant.Outlined">
+                            <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="OpenAIProviderApiMode" @bind-Value="_apiMode" Label="@L["Settings:ApiMode"]" Variant="Variant.Outlined">
                                 <MudSelectItem T="OpenAIProviderApiMode" Value="@OpenAIProviderApiMode.Chat">Chat Completions</MudSelectItem>
                                 <MudSelectItem T="OpenAIProviderApiMode" Value="@OpenAIProviderApiMode.Responses">Responses</MudSelectItem>
                             </MudSelect>
-                            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="OpenAIProtocolProfile" @bind-Value="_profile" Label="@L["Settings:ProtocolProfile"]" HelperText="@L["Settings:ProtocolProfileHelp"]" Variant="Variant.Outlined">
+                            <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@(_saving || _editingModel)" T="OpenAIProtocolProfile" @bind-Value="_profile" Label="@L["Settings:ProtocolProfile"]" HelperText="@L["Settings:ProtocolProfileHelp"]" Variant="Variant.Outlined">
                                 <MudSelectItem T="OpenAIProtocolProfile" Value="@OpenAIProtocolProfile.Auto">@L["Settings:ProfileAuto"]</MudSelectItem>
                                 <MudSelectItem T="OpenAIProtocolProfile" Value="@OpenAIProtocolProfile.Standard">@L["Settings:ProfileStandard"]</MudSelectItem>
                                 <MudSelectItem T="OpenAIProtocolProfile" Value="@OpenAIProtocolProfile.DeepSeek">DeepSeek</MudSelectItem>
@@ -110,7 +110,7 @@
                 </div>
                 @if (_models.Count > 0)
                 {
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_defaultModel" Label="@L["Settings:DefaultChatModel"]" Disabled="@(_saving || _discovering || _editingModel)" Clearable="true" Variant="Variant.Outlined">
+                    <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_defaultModel" Label="@L["Settings:DefaultChatModel"]" Disabled="@(_saving || _discovering || _editingModel)" Clearable="true" Variant="Variant.Outlined">
                         @foreach (var model in _models.Where(model => model.Kind == AIModelKind.Chat)) { <MudSelectItem T="string" Value="@model.ModelName">@model.ModelName</MudSelectItem> }
                     </MudSelect>
                 }

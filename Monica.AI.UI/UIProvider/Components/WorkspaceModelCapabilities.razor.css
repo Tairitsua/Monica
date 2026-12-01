@@ -27,7 +27,6 @@
 .aiw-tri-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .aiw-tri-inline .is-no { text-decoration: line-through; }
 .aiw-model-detail { display: grid; gap: 8px; }
-.aiw-model-detail h3 { font-size: 13px; font-weight: 650; }
 .aiw-cap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .aiw-cap-cell {
     display: grid;

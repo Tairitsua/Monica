@@ -8,7 +8,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
     <TitleContent>
         <div class="external-mcp-heading">
             <MoDialogHeading Text="@(IsEdit ? L["Capabilities:Mcp:Dialog:EditTitle"] : L["Capabilities:Mcp:Dialog:AddTitle"])" />
@@ -54,7 +54,7 @@
                               ErrorText="@EndpointValidationMessage" />
 
                 <div class="connection-grid">
-                        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@_isSaving" T="HttpTransportMode"
+                        <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@_isSaving" T="HttpTransportMode"
                                    @bind-Value="@TransportMode"
                                    Label="@L["Capabilities:Mcp:Dialog:TransportMode"]"
                                    Variant="Variant.Outlined"

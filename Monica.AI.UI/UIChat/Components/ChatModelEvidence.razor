@@ -16,8 +16,8 @@
 
 @if (Item is { } match)
 {
-    <AIWorkspaceRecordSheet Title="@(match.Model.DisplayName ?? match.Model.ModelName)" Kind="@L["Workspace:ModelEvidence"]" Icon="@MoIcons.Bot" Role="MoVisualRole.Info" Dismissed="Dismissed">
-        <Subtitle><span class="mo-vl-capsule mo-vl-role--info">@(match.Provider.Configuration.DisplayName ?? match.Provider.Configuration.ProviderId)</span></Subtitle>
+    <AIWorkspaceRecordSheet Title="@(match.Model.DisplayName ?? match.Model.ModelName)" Kind="@L["Workspace:ModelEvidence"]" Icon="@(match.Model.Kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Database)" Role="@WorkspaceModelMetadata.KindRole(match.Model)" Dismissed="Dismissed">
+        <Subtitle><span class="mo-vl-capsule @WorkspaceModelMetadata.KindRole(match.Model).ToCssClass()">@L[WorkspaceModelMetadata.KindKey(match.Model)]</span></Subtitle>
         <ChildContent>
             <div class="chat-probe-evidence">
                 @if (match.Model.Kind == AIModelKind.Chat)
@@ -29,22 +29,14 @@
                 <MudButton Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
                            Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
             </div>
-            @if (!string.IsNullOrWhiteSpace(match.Model.Description)) { <p>@match.Model.Description</p> }
-            <dl class="chat-model-evidence">
-                <div><dt>@L["Settings:Provider"]</dt><dd>@match.Provider.Configuration.ProviderType</dd></div>
-                <div><dt>@L["Workbench:ContextCapacity"]</dt><dd>@(match.Model.ContextWindow?.ToString("N0") ?? L["Workspace:Fallback256"].Value)</dd></div>
-                <div><dt>@L["Workbench:OutputBudget"]</dt><dd>@(match.Model.MaxOutputTokens?.ToString("N0") ?? L["Workspace:Unverified"].Value)</dd></div>
-                <div><dt>@L["Workbench:Reasoning"]</dt><dd>@(match.Model.DefaultReasoningLevel ?? "—")</dd></div>
-            </dl>
-            <WorkspaceModelCapabilities Model="@match.Model" Display="WorkspaceModelCapabilities.Presentation.Evidence" />
+            <WorkspaceModelMetadata Model="@match.Model" Provider="@match.Provider.Configuration" />
             @if (Probe(match) is { } probe)
             {
-                <div class="chat-probe-evidence" role="status">
-                    <span class="mo-vl-capsule @(probe.Success ? "mo-vl-role--success" : "mo-vl-role--error")">@L[probe.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"]</span>
-                    <time datetime="@probe.TestedAt.ToString("O")">@UiTime.Format(probe.TestedAt)</time>
-                    <span>@L["Capabilities:Administration:Duration", probe.Duration.TotalMilliseconds.ToString("0")]</span>
-                    @if (probe.Error is not null) { <p>@probe.Error</p> }
-                </div>
+                <MoSemanticCallout Class="record-callout" Severity="@(probe.Success ? MoVisualRole.Success : MoVisualRole.Error)" Title="@L["Workspace:ProviderProbeInference"]">
+                    @(probe.Error ?? L[probe.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"].Value) ·
+                    @L["Capabilities:Administration:Duration", probe.Duration.TotalMilliseconds.ToString("0")] ·
+                    <time class="record-mono" datetime="@probe.TestedAt.ToString("O")">@UiTime.Format(probe.TestedAt)</time>
+                </MoSemanticCallout>
             }
         </ChildContent>
     </AIWorkspaceRecordSheet>

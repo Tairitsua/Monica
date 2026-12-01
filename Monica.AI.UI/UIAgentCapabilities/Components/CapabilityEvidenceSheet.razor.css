@@ -1,16 +1,54 @@
 .capability-evidence-toolbar, .capability-tool > header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .capability-tool > header { justify-content: space-between; }
 .capability-evidence { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
-.capability-evidence-section { display: grid; gap: 8px; justify-items: start; }
-.capability-evidence p { color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.6; }
+.capability-evidence-section { display: grid; gap: 9px; }
+.capability-evidence p { margin: 0; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.6; }
 .capability-evidence-section h3 { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
-.capability-gates { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.capability-toggle-row, .capability-gates { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.capability-toggle-row { justify-content: space-between; gap: 10px; }
+.capability-gates { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.capability-gates .mo-vl-capsule { min-height: 23px; padding: 2px 8px; font-size: 11.5px; }
 .capability-evidence-facts { width: 100%; margin: 0; }
-.capability-evidence-facts > div { display: grid; grid-template-columns: minmax(96px, 25%) minmax(0,1fr); align-items: start; gap: 10px; padding-block: 8px; border-bottom: 1px solid var(--mud-palette-divider); }
+.capability-evidence-facts > div { display: grid; grid-template-columns: minmax(92px, 24%) minmax(0, 1fr); align-items: start; gap: 12px; min-height: 38px; padding-block: 8px; border-bottom: 1px solid var(--mud-palette-divider); }
 .capability-evidence-facts > div:last-child { border: 0; }
-.capability-evidence-facts dt { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.capability-evidence-facts dt { color: var(--mud-palette-text-secondary); font-size: 12.5px; }
 .capability-evidence-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
-.capability-tool, .capability-schema { padding: 9px 11px; border: 1px solid var(--mud-palette-divider); border-radius: 8px; min-width: 0; }
-.capability-tool { display: grid; gap: 8px; }
-.capability-schema summary { cursor: pointer; font-size: 12.5px; font-weight: 600; }
-.capability-schema pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+.capability-tool {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 13px;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 8px;
+    background: var(--mud-palette-background);
+}
+.capability-tool h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.capability-tool p { font-size: 12.5px; line-height: 1.5; }
+.capability-tool .empty-parameters { font-size: 11.5px; }
+.capability-parameters { display: grid; gap: 0; margin: 0; }
+.capability-parameters > div { display: grid; gap: 3px; padding: 6px 0; border-top: 1px dashed var(--mud-palette-divider); }
+.capability-parameters dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; }
+.capability-parameters dd { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.capability-parameters .parameter-type { color: var(--mud-palette-text-secondary); }
+.capability-parameters .mo-vl-badge { font-size: 10.5px; }
+.capability-schema { padding-top: 5px; border-top: 1px solid var(--mud-palette-divider); min-width: 0; }
+.capability-schema summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    border-radius: 6px;
+    padding: 5px 8px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    list-style: none;
+    cursor: pointer;
+}
+.capability-schema summary::-webkit-details-marker { display: none; }
+.capability-schema summary:hover { background: var(--mud-palette-action-default-hover); }
+.capability-schema summary:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.capability-schema .schema-chevron { display: inline-flex; }
+.capability-schema[open] .schema-chevron { transform: rotate(180deg); }
+.capability-schema-content { display: grid; justify-items: end; gap: 6px; padding-top: 7px; }
+.capability-schema-content .record-code { width: 100%; }
