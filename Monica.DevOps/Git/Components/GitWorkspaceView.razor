@@ -1,0 +1,108 @@
+@implements IAsyncDisposable
+
+<PageTitle>@Heading</PageTitle>
+<div class="mo-workbench-container git-workbench-container">
+    <div class="mo-page-shell mo-page-shell--workbench git-workspace" aria-labelledby="git-workspace-heading" aria-busy="@(Workspace.IsLoading ? "true" : "false")">
+        <GitWorkspaceHeader Kind="Kind" Heading="@Heading" Workspace="Workspace" Model="Model" Text="Text"
+                            Refresh="RefreshAsync" SyncAll="() => ConfirmAsync(GitCommandKind.SyncAll, null)" />
+
+        @if (Kind == GitWorkspacePageKind.Repositories && Workspace.RepositoryFailure is { } repositoryFailure)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning"
+                Title="@Text.T(Workspace.RepositoriesObservedAt.HasValue ? "GitWorkbench:StaleRepoTitle" : "GitWorkbench:RepositoryUnavailable")">
+                @if (Workspace.RepositoriesObservedAt is { } time)
+                {
+                    @Text.T("GitWorkbench:StaleRepoBody", Clock.Format(time), Text.Safe(repositoryFailure.Detail))
+                }
+                else
+                {
+                    @Text.Display(repositoryFailure.Detail)
+                }
+            </MoSemanticCallout>
+        }
+        @if (Kind != GitWorkspacePageKind.Credentials && Workspace.HistoryFailure is { } historyFailure)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@Text.T(Workspace.History is null ? "GitWorkbench:HistoryUnavailable" : "GitWorkbench:HistoryStale")">
+                @if (Workspace.History is { } history)
+                {
+                    @Text.T("GitWorkbench:StaleRepoBody", Clock.Format(history.ObservedAtUtc), Text.Safe(historyFailure.Detail))
+                }
+                else
+                {
+                    @Text.Display(historyFailure.Detail)
+                }
+            </MoSemanticCallout>
+        }
+        @if (Workspace.MetadataFailure is { } metadataFailure)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@Text.T("GitWorkbench:StaleMetaTitle")">
+                @if (Kind == GitWorkspacePageKind.Credentials && Workspace.MetadataObservedAt is { } time)
+                {
+                    @Text.T("GitWorkbench:StaleMetaPrevious", Clock.Format(time), Text.Safe(metadataFailure.Detail))
+                }
+                else
+                {
+                    @Text.T(Kind == GitWorkspacePageKind.Credentials ? "GitWorkbench:MetadataUnavailable" : "GitWorkbench:StaleMetaBody", Text.Safe(metadataFailure.Detail))
+                }
+            </MoSemanticCallout>
+        }
+        @if (Kind == GitWorkspacePageKind.Credentials && Workspace.ReferencesFailure is { } referencesFailure)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@Text.T("GitWorkbench:ReferencesUnavailable")">
+                @if (Workspace.ReferencesObservedAt is { } time)
+                {
+                    @Text.T("GitWorkbench:StaleRepoBody", Clock.Format(time), Text.Safe(referencesFailure.Detail))
+                }
+                else
+                {
+                    @Text.Display(referencesFailure.Detail)
+                }
+            </MoSemanticCallout>
+        }
+        @if (Kind == GitWorkspacePageKind.Repositories && !Workspace.ManualSyncEnabled)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Info" Title="@Text.T("GitWorkbench:ManualDisabledTitle")">
+                @Text.T("GitWorkbench:ManualDisabledBody")
+            </MoSemanticCallout>
+        }
+
+        @if (!HasObservation)
+        {
+            <div class="mo-vl-surface git-panel">
+                <MoContentState Loading="@(Workspace.IsLoading || !HasFailure)">
+                    @if (Workspace.IsLoading || !HasFailure)
+                    {
+                        <MudProgressCircular Size="Size.Medium" Color="Color.Primary" Indeterminate="true" />
+                        <h2>@Text.T($"GitWorkbench:Loading{Kind}")</h2>
+                    }
+                    else
+                    {
+                        <MoIcon Icon="@MoIcons.Warning" Size="28px" />
+                        <h2>@Text.T("GitWorkbench:NoAcceptedObservation")</h2>
+                        <MudButton Variant="Variant.Outlined" OnClick="RefreshAsync">@Text.T("GitWorkbench:Refresh")</MudButton>
+                    }
+                </MoContentState>
+            </div>
+        }
+        else
+        {
+            @switch (Kind)
+            {
+                case GitWorkspacePageKind.Repositories:
+                    <GitRepositoriesView Workspace="Workspace" Model="Model" Text="Text" Route="Route" Command="ConfirmAsync" />
+                    break;
+                case GitWorkspacePageKind.History:
+                    <GitSyncHistoryView Workspace="Workspace" Model="Model" Text="Text" Route="Route" />
+                    break;
+                case GitWorkspacePageKind.Credentials:
+                    <GitCredentialsView Workspace="Workspace" Model="Model" Text="Text" Route="Route" />
+                    break;
+            }
+        }
+    </div>
+</div>
+
+<GitEvidenceSheet Workspace="Workspace" Model="Model" Text="Text" Route="Route"
+                  RepoDetail="RepositoryDetail" LoadingRepo="@_loadingDetail" RepositoryError="@_detailError"
+                  DetailHistory="_detailHistory" DetailHistoryError="@_detailHistoryError"
+                  Close="CloseEvidence" Command="ConfirmAsync" />

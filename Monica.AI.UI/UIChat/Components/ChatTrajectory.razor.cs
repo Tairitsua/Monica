@@ -18,9 +18,20 @@ public partial class ChatTrajectory
     /// <summary>Optional execution step selected from the chat view.</summary>
     [Parameter] public ChatExecutionStep? SelectedStep { get; set; }
 
-    private const int LedgerRowHeight = 48;
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+    [Parameter] public string? SelectedRecord { get; set; }
+    [Parameter] public EventCallback<string?> SelectedRecordChanged { get; set; }
+    [Parameter] public string? TimelineMode { get; set; }
+    [Parameter] public string? TurnMode { get; set; }
+    [Parameter] public string? CallMode { get; set; }
+    [Parameter] public string? SearchInUrl { get; set; }
+    private bool IsDuration => TimelineMode == "duration";
+    private bool HideCalls => CallMode == "folded";
+    private bool Docked => Layout is { IsObserved: true, MainWidth: >= 700 };
+    private bool _priorDuration;
+    private string? _previousTurnMode;
+    private const int LedgerRowHeight = 34;
     [CascadingParameter] private ChatWorkbenchLayout? Layout { get; set; }
-    private bool _timelineDefaultInitialized, _timelineInitiallyOpen;
     private string? _restoreFocusId;
 
     private readonly TrajectoryViewport _viewport = new();
@@ -44,19 +55,32 @@ public partial class ChatTrajectory
         _projection = ChatTrajectoryProjection.Create(Session, _now);
         if (_lastSessionId != Session.SessionId)
         {
-            _lastSessionId = Session.SessionId; _selectedId = null; _folded.Clear(); _viewport.Reset(); _query = string.Empty; _timelineDefaultInitialized = false;
+            _lastSessionId = Session.SessionId;
+            _lastSelectedId = _selectedId = null;
+            _folded.Clear();
+            _viewport.Reset();
+            _previousTurnMode = null;
         }
-        if (!_timelineDefaultInitialized && Layout is { IsObserved: true } layout)
+        if (_priorDuration != IsDuration) { _viewport.Reset(); _priorDuration = IsDuration; }
+        _viewport.UpdateExtent(IsDuration ? _projection.ExtentSeconds : _projection.Records.Count);
+        _query = SearchInUrl ?? "";
+        if (_previousTurnMode != TurnMode)
         {
-            _timelineInitiallyOpen = layout.MainWidth > 700 && layout.Height > 600;
-            _timelineDefaultInitialized = true;
+            _previousTurnMode = TurnMode;
+            _folded.Clear();
+            if (TurnMode == "folded") foreach (var group in _projection.Groups) _folded.Add(group.Id);
         }
-        _viewport.UpdateExtent(_projection.ExtentSeconds);
-        if (SelectedStep?.Id != _lastSelectedId)
+        var requested = SelectedRecord ?? (SelectedStep is { } step ? $"step:{step.Id}" : null);
+        if (SelectedRecordChanged.HasDelegate || requested != _lastSelectedId)
         {
-            _lastSelectedId = SelectedStep?.Id;
-            _selectedId = SelectedStep is { } step ? $"step:{step.Id}" : null;
-            if (Selected is { } selected) { if (selected.GroupId is { } group) _folded.Remove(group); FocusRecord(selected); }
+            var changed = requested != _lastSelectedId;
+            _lastSelectedId = requested;
+            _selectedId = requested;
+            if (changed && Selected is { } selected)
+            {
+                if (selected.GroupId is { } group) _folded.Remove(group);
+                FocusRecord(selected);
+            }
         }
         RebuildRows();
         RebuildTimeline();
@@ -79,16 +103,18 @@ public partial class ChatTrajectory
         }
     }
 
-    private void Search(string value) { _query = value ?? string.Empty; RebuildRows(); }
+    private void Search(string value) => SetQuery("trajectoryQ", string.IsNullOrWhiteSpace(value) ? null : value, replace: true);
+    private void ChangeMode(bool duration) => SetQuery("timeline", duration ? "duration" : null);
+    private void ToggleCalls() => SetQuery("calls", HideCalls ? null : "folded");
+    private void SetQuery(string name, string? value, bool replace = false) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter(name, value), replace: replace);
+    private string AxisLabel(int index) => IsDuration ? $"{_viewport.Start + _viewport.Width * index / 4:0.#} s"
+        : $"#{Math.Max(1, Math.Ceiling(_viewport.Start + _viewport.Width * index / 4))}";
+    private Task DismissOnEscape(KeyboardEventArgs args) => args.Key == "Escape" ? ClearSelectionAsync() : Task.CompletedTask;
     private void ToggleTurn(string id) { if (!_folded.Add(id)) _folded.Remove(id); RebuildRows(); }
-    private void ToggleAll()
-    {
-        if (_folded.Count > 0) _folded.Clear();
-        else foreach (var group in _projection.Groups) _folded.Add(group.Id);
-        RebuildRows();
-    }
-    private void RebuildRows() => _rows = _projection.Rows(_query, _folded);
-    private void RebuildTimeline() => _marks = TrajectoryTimelineProjection.Create(_projection, _viewport, _now);
+    private void ToggleAll() => SetQuery("turns", TurnMode == "folded" ? null : "folded");
+    private void RebuildRows() => _rows = _projection.Rows(_query, _folded, HideCalls);
+    private void RebuildTimeline() => _marks = TrajectoryTimelineProjection.Create(_projection, _viewport, _now, !IsDuration);
     private void ChangeViewport(Action change) { change(); RebuildTimeline(); }
     private Task ClearSelectionAsync()
     {
@@ -101,7 +127,7 @@ public partial class ChatTrajectory
             if (row >= 0) _revealRow = row;
             else _restoreFocusId = null;
         }
-        return Task.CompletedTask;
+        return SelectedRecordChanged.InvokeAsync(null);
     }
 
     private Task SelectRecordAsync(TrajectoryRecord record)
@@ -109,7 +135,7 @@ public partial class ChatTrajectory
         _selectedId = record.Id;
         FocusRecord(record);
         RebuildTimeline();
-        return Task.CompletedTask;
+        return SelectedRecordChanged.InvokeAsync(record.Id);
     }
 
     private async Task SelectMarkAsync(TrajectoryTimelineMark mark)
@@ -130,6 +156,13 @@ public partial class ChatTrajectory
 
     private void FocusRecord(TrajectoryRecord record)
     {
+        if (!IsDuration)
+        {
+            var index = _projection.Records.ToList().FindIndex(item => item.Id == record.Id);
+            if (index >= 0 && (index < _viewport.Start || index + 1 > _viewport.End))
+                _viewport.Focus(Math.Max(0, index - 1), index + 2);
+            return;
+        }
         if (_projection.Origin is not { } origin || record.StartedAt is not { } time) return;
         var start = (time - origin).TotalSeconds;
         var end = ((ChatTrajectoryProjection.End(record, _now) ?? time) - origin).TotalSeconds;

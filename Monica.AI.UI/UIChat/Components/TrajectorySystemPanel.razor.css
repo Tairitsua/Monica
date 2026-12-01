@@ -1,0 +1,12 @@
+.system-evidence { display: flex; flex-direction: column; min-width: 0; }
+.system-evidence-tab { display: grid; gap: 12px; padding: 12px; min-width: 0; }
+.system-evidence-tab h3 { margin: 8px 0 5px; font-size: 13px; }
+.system-evidence-tab p { font-size: 12.5px; overflow-wrap: anywhere; }
+.system-evidence-tab pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; }
+.system-tool, .system-diff-lines { padding: 8px; border: 1px solid var(--mud-palette-divider); border-radius: 8px; }
+.system-tool summary { cursor: pointer; font-size: 12px; }
+.system-tool-change { display: flex; align-items: center; gap: 8px; margin-block: 3px; overflow-wrap: anywhere; }
+.system-diff-lines code { display: block; padding: 2px 5px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.change-deleted { background: color-mix(in srgb, var(--mud-palette-error) 12%, transparent); color: color-mix(in srgb,var(--mud-palette-error) 75%,var(--mud-palette-text-primary)); }
+.change-added { background: color-mix(in srgb, var(--mud-palette-success) 12%, transparent); color: color-mix(in srgb,var(--mud-palette-success) 75%,var(--mud-palette-text-primary)); }
+.change-unchanged { color: var(--mud-palette-text-secondary); }

@@ -1,0 +1,98 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.UIChat.Support
+@using Monica.UI.Shared.Components.Json
+@using Monica.UI.UIDiffHighlight.Abstractions
+@using Monica.UI.UIDiffHighlight.Models
+@inject IStringLocalizer<AIResource> L
+@inject IDiffHighlight Diff
+
+<div class="system-evidence">
+    <MudTabs Elevation="0" Rounded="false">
+        @if (Evidence.Previous is { } oldFrame)
+        {
+            <MudTabPanel Text="@L["Workspace:SystemDiff"]">
+                <div class="system-evidence-tab">
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">
+                        <strong>@L["Workspace:CachePrefixTitle"]</strong><p>@L["Workspace:CachePrefixAdvice"]</p>
+                        @if (Evidence.BeforeCache.HasValue || Evidence.ChangedCache.HasValue || Evidence.LaterCache.HasValue)
+                        {
+                            <p>@L["Workspace:CacheObservation", Ratio(Evidence.BeforeCache), Ratio(Evidence.ChangedCache), Ratio(Evidence.LaterCache)]</p>
+                        }
+                    </MudAlert>
+                    @if (ToolChanges.Count > 0 || ToolOrderChanged)
+                    {
+                        <section><h3>@L["Workspace:ToolChanges"]</h3>
+                            @foreach (var change in ToolChanges)
+                            {
+                                <div class="system-tool-change"><span class="mo-vl-capsule @change.Role">@L[change.Label]</span><code>@change.Name</code></div>
+                            }
+                            @if (ToolOrderChanged) { <p>@L["Workspace:ToolOrderChanged"]</p> }
+                        </section>
+                    }
+                    @if (oldFrame.Prompt != Evidence.Current.Prompt)
+                    {
+                        <section><h3>@L["Workspace:PromptChanges"]</h3>
+                            <div class="system-diff-lines">
+                                @foreach (var line in _promptDiff)
+                                {
+                                    @if (line.Type is EDiffLineType.Deleted or EDiffLineType.Modified) { <code class="change-deleted">− @line.OldContent</code> }
+                                    @if (line.Type is EDiffLineType.Added or EDiffLineType.Modified) { <code class="change-added">+ @line.NewContent</code> }
+                                    @if (line.Type == EDiffLineType.Unchanged) { <code class="change-unchanged">  @line.NewContent</code> }
+                                }
+                            </div>
+                        </section>
+                    }
+                </div>
+            </MudTabPanel>
+        }
+        <MudTabPanel Text="@L["Workspace:SystemPrompt"]">
+            <div class="system-evidence-tab"><pre>@(Evidence.Current.Prompt ?? L["Workbench:NoRecordedContent"].Value)</pre></div>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Workspace:SystemTools", Evidence.Current.Tools.Count]">
+            <div class="system-evidence-tab">
+                @if (Evidence.Current.Tools.Count == 0) { <MoContentState Compact="true">@L["Workspace:NoCapturedTools"]</MoContentState> }
+                @foreach (var tool in Evidence.Current.Tools)
+                {
+                    <details class="system-tool">
+                        <summary><code>@tool.Name</code></summary>
+                        @if (!string.IsNullOrWhiteSpace(tool.Description)) { <p>@tool.Description</p> }
+                        @if (tool.Parameters is { } schema) { <MoJson Value="@schema.GetRawText()" ShowLineNumbers="false" /> }
+                    </details>
+                }
+            </div>
+        </MudTabPanel>
+    </MudTabs>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TrajectorySystemEvidence Evidence { get; set; } = default!;
+    private IReadOnlyList<DiffLine> _promptDiff = [];
+    private (string? Old, string? New) _promptIdentity;
+    private IReadOnlyList<SystemToolChange> ToolChanges { get; set; } = [];
+    private bool ToolOrderChanged;
+
+    protected override void OnParametersSet()
+    {
+        if (Evidence.Previous is not { } previous) return;
+        if (_promptIdentity != (previous.Prompt, Evidence.Current.Prompt))
+        {
+            _promptIdentity = (previous.Prompt, Evidence.Current.Prompt);
+            _promptDiff = previous.Prompt == Evidence.Current.Prompt ? [] : Diff.Highlight(previous.Prompt ?? "", Evidence.Current.Prompt ?? "",
+                new DiffHighlightOptions { OutputFormat = EDiffOutputFormat.PlainText }).Lines;
+        }
+        var current = Evidence.Current.Tools;
+        var oldTools = previous.Tools.ToLookup(tool => tool.Name);
+        var newTools = current.ToLookup(tool => tool.Name);
+        ToolChanges = oldTools.Where(group => !newTools.Contains(group.Key))
+            .Select(group => new SystemToolChange(group.Key, "Workspace:RemovedTool", "mo-vl-role--error"))
+            .Concat(newTools.Where(group => !oldTools.Contains(group.Key))
+                .Select(group => new SystemToolChange(group.Key, "Workspace:AddedTool", "mo-vl-role--success")))
+            .Concat(newTools.Where(group => oldTools.Contains(group.Key) && !group.All(tool => oldTools[group.Key].Any(old => TrajectorySystemFrame.SameTool(old, tool))))
+                .Select(group => new SystemToolChange(group.Key, "Workspace:ChangedTool", "mo-vl-role--warning"))).ToArray();
+        ToolOrderChanged = ToolChanges.Count == 0 && !previous.Tools.Select(tool => tool.Name).SequenceEqual(current.Select(tool => tool.Name));
+    }
+
+    private static string Ratio(double? ratio) => ratio?.ToString("P0") ?? "—";
+    private sealed record SystemToolChange(string Name, string Label, string Role);
+}

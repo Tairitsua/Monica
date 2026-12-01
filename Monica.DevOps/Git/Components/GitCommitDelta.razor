@@ -1,0 +1,27 @@
+<span class="git-commit-delta mo-vl-mono" title="@FullDelta">
+    @if (Entry.Outcome == GitHistoryOutcome.UpToDate || Entry.PreviousCommit is not null && Entry.PreviousCommit == Entry.CurrentCommit)
+    {
+        <small>@Text.T("GitWorkbench:HistUnchanged")</small> @GitWorkspaceText.ShortCommit(Text.Safe(Entry.CurrentCommit))
+    }
+    else if (Entry.PreviousCommit is not null || Entry.CurrentCommit is not null)
+    {
+        <span>@GitWorkspaceText.ShortCommit(Text.Safe(Entry.PreviousCommit)) <span aria-hidden="true">→</span>
+            <b>@GitWorkspaceText.ShortCommit(Text.Safe(Entry.CurrentCommit))</b></span>
+        @if (Entry.PreviousCommit is null && Entry.Outcome == GitHistoryOutcome.Updated)
+        {
+            <small>@Text.T("GitWorkbench:HistInitialClone")</small>
+        }
+    }
+    else
+    {
+        <span>—</span>
+    }
+</span>
+
+@code {
+    /// <summary>The record carrying the observed previous and current commits.</summary>
+    [Parameter, EditorRequired] public GitSyncHistoryEntry Entry { get; set; } = default!;
+    /// <summary>The localizer and redaction boundary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    private string FullDelta => Text.Display(Entry.PreviousCommit) + " → " + Text.Display(Entry.CurrentCommit);
+}

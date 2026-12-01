@@ -63,7 +63,7 @@
                 await dialogs.ShowAsync<ChatAttachmentPreviewDialog>(attachment.FileName,
                     new() { [nameof(ChatAttachmentPreviewDialog.Attachment)] = attachment,
                         [nameof(ChatAttachmentPreviewDialog.SessionId)] = originSession },
-                    new() { FullWidth = true, MaxWidth = MaxWidth.Large, CloseButton = true });
+                    new() { FullWidth = true, MaxWidth = MaxWidth.False, Position = DialogPosition.CenterRight, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" });
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }

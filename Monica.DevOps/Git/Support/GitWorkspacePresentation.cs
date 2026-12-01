@@ -43,14 +43,16 @@ public static class GitWorkspacePresentation
         ?? localizer["GitDashboard:States:None"];
 
     /// <summary>Formats the reported byte count as IEC units and retains the exact unrounded count.</summary>
-    public static string FormatBytes(long bytes)
+    public static string FormatBytes(long bytes) => FormatBytes(bytes, showExact: true, "0.##");
+
+    internal static string FormatBytes(long bytes, bool showExact, string unitFormat)
     {
         string[] units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
         double size = bytes;
         var index = 0;
         while (size >= 1024 && index < units.Length - 1) { size /= 1024; index++; }
-        return index == 0 ? $"{bytes.ToString("N0", CultureInfo.CurrentCulture)} B"
-            : $"{size.ToString("0.##", CultureInfo.CurrentCulture)} {units[index]} ({bytes.ToString("N0", CultureInfo.CurrentCulture)} B)";
+        var value = size.ToString(index == 0 ? "N0" : unitFormat, CultureInfo.CurrentCulture) + " " + units[index];
+        return showExact && index > 0 ? $"{value} ({bytes:N0} B)" : value;
     }
 
     /// <summary>Formats the current stage and its optional stage percentage, never an overall percentage.</summary>

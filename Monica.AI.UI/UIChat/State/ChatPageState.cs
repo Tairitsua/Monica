@@ -110,6 +110,7 @@ public sealed partial class ChatPageState(
     public List<string> SelectedKnowledgeBaseIds { get; private set; } = [];
     /// <summary>Skill and MCP reference completion candidates.</summary>
     public IReadOnlyList<AgentCapabilityReferenceCandidate> CapabilityCandidates { get; private set; } = [];
+    internal ChatApprovalRequestEvent? PendingExternalApproval { get; private set; }
     /// <summary>Step selected for the shared trajectory inspector.</summary>
     public ChatExecutionStep? InspectedStep { get; private set; }
     private AIProviderInfo? CurrentProvider => ChatProviderResolver.FindProvider(Providers, CurrentProviderId);

@@ -21,4 +21,10 @@ public partial class GitOperationConfirmDialog
 }
 
 /// <summary>Frozen presentation metadata whose strings are redacted before native dialog publication.</summary>
-public sealed record GitOperationConfirmTarget(string Id, string Path, string? ConfiguredBranch, string? ResolvedBranch, bool IsDirty, bool IsAvailable, string Remote);
+public sealed record GitOperationConfirmTarget(string Id, string Path, string? ConfiguredBranch, string? ResolvedBranch, bool IsDirty, bool IsAvailable, string Remote)
+{
+    /// <summary>Gets the actual accepted state at command admission.</summary>
+    public Monica.DevOps.Git.Models.GitRepositorySyncState State { get; init; }
+    /// <summary>Gets whether the accepted state carries failure evidence.</summary>
+    public bool HasError { get; init; }
+}

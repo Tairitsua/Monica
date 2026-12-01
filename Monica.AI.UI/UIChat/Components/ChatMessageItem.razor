@@ -22,23 +22,24 @@
     }
     else
     {
+        @if (!IsUser) { <span class="assistant-avatar mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Bot" Size="16px" /></span> }
         <div class="message-content">
+            @if (Message.Parts.Any(part => part.Attachment is not null))
+            {
+                <ChatAttachments Attachments="@Message.Parts.Where(part => part.Attachment is not null).Select(part => part.Attachment!).ToArray()" SessionId="@SessionId" />
+            }
             @if (!IsUser)
             {
                 <ChatExecutionProcess Steps="@Steps" Running="@Running" FinalAnswerStepId="@FinalAnswerStepId" EnableMarkdown="@EnableMarkdown" OnInspect="@OnInspect" />
             }
             @if (IsUser)
             {
-                <div class="user-text"><AgentCapabilityReferenceText Text="@DisplayContent" /></div>
+                <div class="user-text"><AgentCapabilityReferenceText Text="@DisplayContent" OnInspect="OnInspectReference" /></div>
             }
             else if (!string.IsNullOrEmpty(DisplayContent))
             {
-                @if (EnableMarkdown) { <MoMarkdown Value="@DisplayContent" EnableMermaid="true" Props="@_assistantMarkdownProps" /> }
-                else { <div class="plain-text">@DisplayContent</div> }
-            }
-            @if (Message.Parts.Any(part => part.Attachment is not null))
-            {
-                <ChatAttachments Attachments="@Message.Parts.Where(part => part.Attachment is not null).Select(part => part.Attachment!).ToArray()" SessionId="@SessionId" />
+                @if (EnableMarkdown) { <MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(DisplayContent)" EnableMermaid="true" Props="@_assistantMarkdownProps" /> }
+                else { <div class="plain-text"><AgentCapabilityReferenceText Text="@DisplayContent" OnInspect="OnInspectReference" /></div> }
             }
             @if (Running && string.IsNullOrEmpty(DisplayContent) && Steps.Count == 0)
             {
@@ -50,7 +51,7 @@
                 {
                     <MudText Typo="Typo.caption" Color="@ChatExecutionPresentation.StatusColor(Status.Value)">@ChatExecutionPresentation.Status(Status.Value, L)</MudText>
                 }
-                @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" /> }
+                @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
                 <div class="message-actions">
                     <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" OnClick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]" />
                     @if (IsUser) { <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@Disabled" OnClick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]" /> }
@@ -70,6 +71,8 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public string? SessionId { get; set; }
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     private ChatExecutionStep? FinalRequest => Steps.LastOrDefault(step => step.Request is { Output.Count: > 0 });
     private string? FinalAnswerStepId => FinalRequest?.Request?.Output.Any(part => part.Kind == ChatContentKind.ToolCall) == false ? FinalRequest.Id : null;
     private string DisplayContent => IsUser || Steps.Count == 0 ? Message.Content
@@ -190,6 +193,11 @@
     private async Task HandleMarkdownLinkClickAsync(object? parameter)
     {
         if (_operations.IsRetired || _openingLink || parameter is not string targetUrl || string.IsNullOrWhiteSpace(targetUrl)) return;
+        if (ChatMarkdownCapabilityLinks.Read(targetUrl) is { } capability)
+        {
+            await OnInspectReference.InvokeAsync(capability);
+            return;
+        }
         _openingLink = true;
         var generation = _generation;
         var dialogs = _dialogs;
@@ -209,7 +217,7 @@
                     {
                         await dialogs.ShowAsync<ChatSourcePreviewDialog>(L["Chat:SourcePreview:Title"],
                             new() { [nameof(ChatSourcePreviewDialog.SourcePath)] = sourcePath },
-                            new() { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Large });
+                            new() { FullWidth = true, MaxWidth = MaxWidth.False, Position = DialogPosition.CenterRight, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" });
                         return;
                     }
                     if (CanPublish(generation)) NavigationManager.NavigateTo(targetUrl);

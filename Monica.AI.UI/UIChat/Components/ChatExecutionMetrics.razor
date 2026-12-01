@@ -4,6 +4,10 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="execution-metrics" aria-label="@L["Workbench:Metrics"]">
+    @if (Requests.LastOrDefault(request => !request.IsCompaction) is { ModelName: { } model } recent)
+    {
+        <button type="button" data-aiw-opener class="mo-vl-badge mo-vl-role--neutral model-evidence" title="@L["Workspace:ModelEvidence"]" @onclick="@(() => OnInspectModel.InvokeAsync((recent.ProviderId, model)))">@model</button>
+    }
     <span title="@L["Workbench:Elapsed"]"><MoIcon Icon="@MoIcons.Clock" Size="1.25rem" />@ChatExecutionPresentation.Duration(Elapsed)</span>
     <span title="@L["Workbench:FirstToken"]">@L["Workbench:FirstTokenShort"] @ChatExecutionPresentation.Duration(FirstToken)</span>
     <span title="@L["Workbench:InputTokens"]">↓ @ChatExecutionPresentation.Tokens(Input)</span>
@@ -18,6 +22,7 @@
 
 @code {
     [Parameter] public IReadOnlyList<ChatExecutionStep> Steps { get; set; } = [];
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     private IReadOnlyList<ChatModelRequest> Requests { get; set; } = [];
     private TokenUsage Usage { get; set; } = new();
     protected override void OnParametersSet()

@@ -1,0 +1,196 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Mcp.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
+@using Monica.AI.UI.UIAgentCapabilities.State
+@using Monica.UI.Shared.Components.Json
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<AIResource> L
+@inject MoTimeFormatter UiTime
+
+@if (Entry is not { } entry)
+{
+    <AIWorkspaceRecordSheet Title="@L["Workspace:RecordMissing"]" Dismissed="Dismissed">
+        <MoContentState Compact="true">@InspectKey</MoContentState>
+    </AIWorkspaceRecordSheet>
+}
+else
+{
+    <AIWorkspaceRecordSheet Title="@entry.Title" Kind="@L[entry.Kind == AgentCapabilityKind.Skill ? "Administration:Skills" : "Administration:Mcp"]"
+                            Dismissed="Dismissed" Tab="@Tab" TabChanged="TabChanged">
+        <Subtitle>
+            <span class="mo-vl-capsule @AgentCapabilityPresentation.Role(entry).ToCssClass()">@L[AgentCapabilityPresentation.StatusKey(entry)]</span>
+            <span>@L[AgentCapabilityPresentation.SourceKey(entry)] · @L["Workspace:ToolTotal", entry.Tools.Count]</span>
+        </Subtitle>
+        <Actions>
+            <div class="capability-evidence-toolbar">
+                @if (entry.Kind == AgentCapabilityKind.Mcp && OnProbe.HasDelegate)
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => OnProbe.InvokeAsync(entry))">@L["Workspace:Probe"]</MudButton>
+                }
+                @Commands
+                @if (Related is { } related)
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Link" OnClick="@(() => RelatedSelected.InvokeAsync(related.Key))">@L[related.Kind == AgentCapabilityKind.Mcp ? "Workspace:InspectMcp" : "Workspace:InspectSkill"]</MudButton>
+                }
+                @if (JumpHref is not null)
+                {
+                    <MudButton Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight" Href="@JumpHref">@L[entry.Kind == AgentCapabilityKind.Skill ? "Workspace:OpenSkills" : "Workspace:OpenMcp"]</MudButton>
+                }
+            </div>
+        </Actions>
+        <TabPanels>
+            <MudTabPanel Text="@L["Workspace:Overview"]">
+                <div class="capability-evidence">
+                    <div class="capability-evidence-intro">
+                        @if (!string.IsNullOrWhiteSpace(entry.Description)) { <p>@entry.Description</p> }
+                        @if (OnEntryChanged.HasDelegate)
+                        {
+                            <MudSwitch T="bool" Value="@entry.IsEntryEnabled" ValueChanged="OnEntryChanged" Disabled="@Busy" Color="Color.Primary" Label="@L["Capabilities:Administration:EntryEnabled"]" />
+                        }
+                    </div>
+                    @if (AgentCapabilityPresentation.FormatDisabledReason(L, entry) is { } reason)
+                    {
+                        <MudAlert Severity="@(AgentCapabilityPresentation.IsHostServed(entry) ? Severity.Info : string.IsNullOrWhiteSpace(entry.DiscoveryError) ? Severity.Warning : Severity.Error)" Dense="true">@reason</MudAlert>
+                    }
+                    <h3>@L["Capabilities:Administration:AgentAccess"]</h3>
+                    <dl class="capability-evidence-facts">
+                        @Fact(L["Capabilities:Administration:CatalogGate"], ToggleText(entry.IsCatalogEnabled))
+                        @Fact(L["Capabilities:Administration:EntrySetting"], ToggleText(entry.IsEntryEnabled))
+                        @Fact(L["Capabilities:Administration:ImplementationGate"], ToggleText(entry.Kind == AgentCapabilityKind.Skill ? AgentCapabilityPresentation.IsSkillImplementationReady(entry) : entry.IsBuiltInEnabled))
+                        @Fact(L["Capabilities:Administration:EffectiveAvailability"], L[AgentCapabilityPresentation.StatusKey(entry)])
+                    </dl>
+                    <h3>@L["Capabilities:Administration:Registration"]</h3>
+                    <dl class="capability-evidence-facts">
+                        @Fact(L["Capabilities:Administration:SourceFilter"], L[AgentCapabilityPresentation.SourceKey(entry)])
+                        @if (entry.ImplementationType is { } implementation) { @Fact(L["Capabilities:Administration:ImplementationType"], implementation) }
+                        @Fact(L["Capabilities:Administration:RequiredModules"], entry.RequiredModules.Count == 0 ? L["Capabilities:Administration:NoRequiredModules"].Value : string.Join(", ", entry.RequiredModules))
+                        @if (entry.SourcePath is { } source) { @Fact(L["Capabilities:Skill:SourcePath"], source) }
+                    </dl>
+                    @if (entry.CanExposeAsMcpServer && OnExposureChanged.HasDelegate)
+                    {
+                        <div class="capability-evidence-intro">
+                            <h3>@L["Capabilities:Skill:McpServerTitle"]</h3>
+                            <MudSwitch T="bool" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="OnExposureChanged" Disabled="@Busy" Color="Color.Primary" Label="@L["Capabilities:Skill:McpServerToggle"]" />
+                        </div>
+                        <p>@L["Capabilities:Skill:McpServerDescription", entry.SkillMcpServerName ?? entry.Name]</p>
+                        @if (ExposurePending) { <MudAlert Severity="Severity.Warning" Dense="true">@L["Capabilities:Skill:McpServerRestartHint"]</MudAlert> }
+                    }
+                </div>
+            </MudTabPanel>
+            <MudTabPanel Text="@L["Capabilities:Sections:Tools"]">
+                <div class="capability-evidence">
+                    @if (entry.DiscoveryError is { } failure)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true">@AgentCapabilityPresentation.Sanitize(entry, failure)</MudAlert>
+                    }
+                    else if (entry.Tools.Count == 0)
+                    {
+                        <MoContentState Compact="true">@L["Capabilities:NoTools"]</MoContentState>
+                    }
+                    @foreach (var tool in entry.Tools)
+                    {
+                        <section class="capability-tool" @key="tool.Name">
+                            <header><h3><code>@tool.Name</code></h3>
+                                <span class="mo-vl-capsule @(tool.IsEnabled ? "mo-vl-role--success" : "mo-vl-role--neutral")">@L[tool.IsEnabled ? "Capabilities:Administration:ToolAvailable" : "Capabilities:Administration:ToolUnavailable"]</span>
+                            </header>
+                            <p>@tool.Description</p>
+                            @if (tool.Parameters.Count > 0)
+                            {
+                                <dl class="capability-evidence-facts">
+                                    @foreach (var parameter in tool.Parameters)
+                                    {
+                                        <div><dt><code>@parameter.Name · @parameter.Type</code> · @L[parameter.IsRequired ? "Capabilities:Administration:ParameterRequired" : "Capabilities:Administration:ParameterOptional"]</dt>
+                                            <dd>@parameter.Description @if (parameter.DefaultValue is not null) { <code>@L["Capabilities:Administration:ParameterDefault"] @parameter.DefaultValue</code> }</dd>
+                                        </div>
+                                    }
+                                </dl>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(tool.ParametersSchemaJson))
+                            {
+                                <details class="capability-schema"><summary>@L["Capabilities:Tool:Schema"]</summary><MoJson Value="@tool.ParametersSchemaJson" ShowLineNumbers="false" /></details>
+                            }
+                        </section>
+                    }
+                </div>
+            </MudTabPanel>
+            @if (entry.Kind == AgentCapabilityKind.Skill)
+            {
+                <MudTabPanel Text="@L["Capabilities:Sections:Resources"]">
+                    <div class="capability-evidence">
+                        @if (!string.IsNullOrWhiteSpace(entry.Content))
+                        {
+                            <details open class="capability-schema"><summary>@L["Capabilities:Content"]</summary><pre>@entry.Content</pre></details>
+                        }
+                        @if (entry.Resources.Count > 0)
+                        {
+                            <dl class="capability-evidence-facts">
+                                @foreach (var resource in entry.Resources) { @Fact(resource.Name, resource.Description) }
+                            </dl>
+                        }
+                        @if (entry.Resources.Count == 0 && string.IsNullOrWhiteSpace(entry.Content))
+                        {
+                            <MoContentState Compact="true">@L["Workspace:NoResources"]</MoContentState>
+                        }
+                    </div>
+                </MudTabPanel>
+            }
+            else
+            {
+                <MudTabPanel Text="@L["Capabilities:Administration:Connection"]">
+                    <div class="capability-evidence">
+                        <dl class="capability-evidence-facts">
+                            @Fact(L["Capabilities:Administration:Transport"], entry.McpExternalProfile?.TransportMode.ToString() ?? entry.McpTransportKind?.ToString() ?? "—")
+                            @Fact(L["Capabilities:Administration:ProfileOwnership"], L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"])
+                            @if ((entry.McpExternalProfile?.Endpoint ?? entry.McpDisplayUrl ?? entry.McpEndpointPath) is { } endpoint)
+                            {
+                                @Fact(L["Capabilities:Mcp:Endpoint"], endpoint)
+                            }
+                            @if (entry.McpExternalProfile is { } external)
+                            {
+                                @Fact(L["Capabilities:Mcp:Dialog:Headers"], L["Capabilities:Mcp:Headers", external.Headers.Count])
+                                @Fact(L["Capabilities:Administration:AgentToolExposure"], ToggleText(external.IsAgentToolEnabled))
+                            }
+                        </dl>
+                        <h3>@L["Capabilities:Administration:CheckTitle"]</h3>
+                        @if (ProbeResult is { } check)
+                        {
+                            <MudAlert Severity="@(check.Success ? Severity.Success : Severity.Error)" Dense="true">@AgentCapabilityPresentation.Connectivity(L, check)</MudAlert>
+                            <dl class="capability-evidence-facts">
+                                @Fact(L["Capabilities:Administration:TestedAt"], UiTime.Format(check.TestedAt))
+                                @Fact(L["Workspace:Duration"], L["Capabilities:Administration:Duration", check.Duration.TotalMilliseconds.ToString("0")])
+                                @Fact(L["Capabilities:Tools"], L["Capabilities:Administration:ToolCount", check.ToolCount])
+                            </dl>
+                            @if (check.ToolNames is { Count: > 0 }) { <p><code>@string.Join(", ", check.ToolNames)</code></p> }
+                        }
+                        else if (ProbeError is { } error) { <MudAlert Severity="Severity.Error" Dense="true">@error</MudAlert> }
+                        else { <p>@L["Capabilities:Administration:NoCheck"]</p> }
+                    </div>
+                </MudTabPanel>
+            }
+        </TabPanels>
+    </AIWorkspaceRecordSheet>
+}
+
+@code {
+    [Parameter, EditorRequired] public string InspectKey { get; set; } = string.Empty;
+    [Parameter] public AgentCapabilityEntryInfo? Entry { get; set; }
+    [Parameter] public AgentCapabilityEntryInfo? Related { get; set; }
+    [Parameter] public string? JumpHref { get; set; }
+    [Parameter] public bool ExposurePending { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int Tab { get; set; }
+    [Parameter] public EventCallback<int> TabChanged { get; set; }
+    [Parameter] public EventCallback Dismissed { get; set; }
+    [Parameter] public EventCallback<string> RelatedSelected { get; set; }
+    [Parameter] public EventCallback<bool> OnEntryChanged { get; set; }
+    [Parameter] public EventCallback<bool> OnExposureChanged { get; set; }
+    [Parameter] public EventCallback<AgentCapabilityEntryInfo> OnProbe { get; set; }
+    [Parameter] public RenderFragment? Commands { get; set; }
+    [Parameter] public McpConnectivityTestResult? ProbeResult { get; set; }
+    [Parameter] public string? ProbeError { get; set; }
+
+    private string ToggleText(bool value) => L[value ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"];
+    private static RenderFragment Fact(string name, string? value) => @<div><dt>@name</dt><dd>@value</dd></div>;
+}

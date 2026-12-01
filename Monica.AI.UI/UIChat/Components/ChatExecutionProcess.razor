@@ -21,7 +21,7 @@
                     <div class="process-step" @key="step.Id">
                         <div class="step-heading">
                             <MoIcon Icon="@ChatExecutionPresentation.Icon(step.Kind)" Size="1.25rem" Style="@ChatExecutionPresentation.StatusIconStyle(step.Status)" />
-                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => OnInspect.InvokeAsync(step))">@ChatExecutionPresentation.Title(step, L)</MudButton>
+                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@ChatExecutionPresentation.Title(step, L)</MudButton>
                             <span>@ChatExecutionPresentation.Status(step.Status, L)</span>
                             <time>@ChatExecutionPresentation.Duration(step.Duration)</time>
                         </div>

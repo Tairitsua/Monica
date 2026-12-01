@@ -1,0 +1,102 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Configuration.Facades
+@using Monica.AI.Configuration.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
+@using Monica.AI.UI.Shared.Support
+@using Monica.AI.UI.UIProvider.State
+@using Monica.UI.Shared.Services
+@implements IAsyncDisposable
+@inject AIConfigurationFacade Configuration
+@inject AIWorkspaceProbeJournal Journal
+@inject IDialogService DialogService
+@inject MoTimeFormatter UiTime
+@inject IStringLocalizer<AIResource> L
+
+@if (Item is { } match)
+{
+    <AIWorkspaceRecordSheet Title="@match.Model.ModelName" Kind="@L["Workspace:ModelEvidence"]" Dismissed="Dismissed">
+        <Subtitle><span class="mo-vl-capsule mo-vl-role--info">@(match.Provider.Configuration.DisplayName ?? match.Provider.Configuration.ProviderId)</span></Subtitle>
+        <Actions>
+            @if (match.Model.Kind == AIModelKind.Chat)
+            {
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
+                           Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
+                           OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
+            }
+            <MudButton Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
+                       Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
+        </Actions>
+        <ChildContent>
+            @if (!string.IsNullOrWhiteSpace(match.Model.Description)) { <p>@match.Model.Description</p> }
+            <dl class="chat-model-evidence">
+                <div><dt>@L["Settings:Provider"]</dt><dd>@match.Provider.Configuration.ProviderType</dd></div>
+                <div><dt>@L["Workbench:ContextCapacity"]</dt><dd>@(match.Model.ContextWindow?.ToString("N0") ?? L["Workspace:Fallback256"].Value)</dd></div>
+                <div><dt>@L["Workbench:OutputBudget"]</dt><dd>@(match.Model.MaxOutputTokens?.ToString("N0") ?? L["Workspace:Unverified"].Value)</dd></div>
+                <div><dt>@L["Workbench:Reasoning"]</dt><dd>@(match.Model.DefaultReasoningLevel ?? "—")</dd></div>
+            </dl>
+            <WorkspaceModelCapabilities Model="@match.Model" Display="WorkspaceModelCapabilities.Presentation.Evidence" />
+            @if (Probe(match) is { } probe)
+            {
+                <div class="chat-probe-evidence" role="status">
+                    <span class="mo-vl-capsule @(probe.Success ? "mo-vl-role--success" : "mo-vl-role--error")">@L[probe.Success ? "Workspace:ProbePassed" : "Workspace:ProbeFailed"]</span>
+                    <time datetime="@probe.TestedAt.ToString("O")">@UiTime.Format(probe.TestedAt)</time>
+                    <span>@L["Capabilities:Administration:Duration", probe.Duration.TotalMilliseconds.ToString("0")]</span>
+                    @if (probe.Error is not null) { <p>@probe.Error</p> }
+                </div>
+            }
+        </ChildContent>
+    </AIWorkspaceRecordSheet>
+}
+else
+{
+    <AIWorkspaceRecordSheet Title="@L["Workspace:RecordMissing"]" Dismissed="Dismissed">
+        <MoContentState Compact="true">@InspectKey</MoContentState>
+    </AIWorkspaceRecordSheet>
+}
+
+@code {
+    [Parameter, EditorRequired] public string InspectKey { get; set; } = string.Empty;
+    [Parameter] public AIConfigurationSnapshot? Snapshot { get; set; }
+    [Parameter] public EventCallback Dismissed { get; set; }
+    private ModelEntry? Item => Snapshot?.Providers.SelectMany(provider => provider.Configuration.Models.Select(model => new ModelEntry(provider, model)))
+        .FirstOrDefault(item => string.Equals(InspectKey, $"model:{item.Provider.Configuration.ProviderId}::{item.Model.ModelName}", StringComparison.OrdinalIgnoreCase));
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private AIAdministrationDialogSession _confirmation = null!;
+    private bool _busy;
+
+    protected override void OnInitialized() => _confirmation = new(DialogService, action => InvokeAsync(action));
+
+    private ProviderProbeOutcome? Probe(ModelEntry entry) => Snapshot is { } snapshot
+        ? Journal.Providers.GetValueOrDefault((snapshot.Revision, entry.Provider.Configuration.ProviderId, entry.Model.ModelName))
+        : null;
+
+    private async Task TestAsync(ModelEntry entry)
+    {
+        if (_busy || _lifetime.IsRetired || Snapshot is not { } snapshot) return;
+        _busy = true;
+        try
+        {
+            var name = entry.Model.ModelName;
+            var label = L["Workspace:TestUsesTokens"].Value;
+            if (!await _confirmation.ConfirmAsync(label, L["Workspace:InferenceConfirm", name], label) || _lifetime.IsRetired) return;
+            await _lifetime.RunAsync(async ct =>
+            {
+                var provider = entry.Provider.Configuration.ProviderId;
+                var evidence = await ProviderProbeOutcome.ObserveAsync(Configuration, provider, name, L["Error:Generic"], ct);
+                _lifetime.TryApply(() => Journal.Providers[(snapshot.Revision, provider, name)] = evidence);
+            });
+        }
+        catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        finally { if (!_lifetime.IsRetired) _busy = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        var retireProbe = _lifetime.RetireAsync();
+        await _confirmation.DisposeAsync();
+        await retireProbe;
+    }
+
+    private sealed record ModelEntry(AIProviderSettings Provider, AIModelConfiguration Model);
+}

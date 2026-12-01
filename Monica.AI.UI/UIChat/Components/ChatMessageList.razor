@@ -25,12 +25,12 @@
             @foreach (var turn in Session.Turns)
             {
                 <section class="conversation-turn" @key="turn.Id">
-                    <ChatMessageItem Message="@turn.UserMessage" SessionId="@Session.SessionId" Disabled="@IsSending" OnEdit="@OnEditMessage" />
+                    <ChatMessageItem Message="@turn.UserMessage" SessionId="@Session.SessionId" Disabled="@IsSending" OnEdit="@OnEditMessage" OnInspectReference="OnInspectReference" />
                     @if (turn.AssistantMessage is { } assistant)
                     {
                         <ChatMessageItem Message="@assistant" SessionId="@Session.SessionId" EnableMarkdown="@EnableMarkdown"
                                          Steps="@turn.Steps" Status="@turn.Status" Running="@(turn.Status is ChatExecutionStatus.Running or ChatExecutionStatus.AwaitingApproval)"
-                                         Disabled="@IsSending" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" />
+                                         Disabled="@IsSending" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
                     }
                     @foreach (var error in turn.ErrorMessages)
                     {
@@ -49,6 +49,8 @@
     [Parameter] public bool IsSending { get; set; }
     [Parameter] public bool EnableMarkdown { get; set; } = true;
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
     [Parameter] public bool EnableAutoScroll { get; set; } = true;
     [Parameter] public EventCallback<(AIChatMessage Message, string NewContent)> OnEditMessage { get; set; }
     [Parameter] public EventCallback<AIChatMessage> OnRetryMessage { get; set; }

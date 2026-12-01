@@ -1,0 +1,22 @@
+<div class="git-search mo-vl-search-clearable">
+    <MoIcon Icon="@MoIcons.Search" Size="16px" />
+    <input type="search" aria-label="@Label" placeholder="@Label" value="@Value"
+           @oninput="e => Changed.InvokeAsync(e.Value?.ToString())" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="mo-vl-search-clear" title="@ClearLabel" aria-label="@ClearLabel" @onclick="() => Changed.InvokeAsync(null)">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>The search field's placeholder and accessible name.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>The current search value from the URL.</summary>
+    [Parameter] public string? Value { get; set; }
+    /// <summary>The localized action clearing the search value.</summary>
+    [Parameter, EditorRequired] public string ClearLabel { get; set; } = "";
+    /// <summary>Publishes changes immediately to the owning route.</summary>
+    [Parameter, EditorRequired] public EventCallback<string?> Changed { get; set; }
+}

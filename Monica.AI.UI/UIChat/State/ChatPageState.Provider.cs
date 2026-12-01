@@ -1,5 +1,6 @@
 using Monica.AI.Models;
 using Monica.AI.UI.UIChat.Support;
+using Monica.AI.UI.UIChat.Components;
 using Monica.AI.UI.UIProvider.Components;
 using Monica.Core.Results;
 using MudBlazor;
@@ -52,6 +53,29 @@ public sealed partial class ChatPageState
         if (_disposed || CurrentSession != session || session.Settings != capturedSettings || session.PersistenceRevision != capturedRevision || result is not { Canceled: false }) return false;
         return await SaveSettingsCoreAsync(session, capturedSettings with { SystemPrompt = result.Data as string });
     });
+
+    internal async Task<int?> OpenConversationSettingsAsync(int readingWidth)
+    {
+        int? selectedWidth = null;
+        await RunCommandAsync(async () =>
+        {
+            var session = CurrentSession;
+            var settings = session?.Settings;
+            var revision = session?.PersistenceRevision;
+            var result = await ShowDialogAsync<ConversationSettingsDialog>(localizer["Workbench:ConversationSettings"], new()
+            {
+                [nameof(ConversationSettingsDialog.Settings)] = settings,
+                [nameof(ConversationSettingsDialog.Width)] = readingWidth
+            }, new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }, _lifetime.Token);
+            if (_disposed || CurrentSession != session || session?.Settings != settings || session?.PersistenceRevision != revision
+                || result is not { Canceled: false, Data: ConversationSettingsEdit edit }) return false;
+            if (session is not null && edit.Settings is not null && edit.Settings != settings
+                && !await SaveSettingsCoreAsync(session, edit.Settings)) return false;
+            selectedWidth = edit.ReadingWidth;
+            return true;
+        });
+        return selectedWidth;
+    }
 
     private async Task<bool> SaveSettingsCoreAsync(ChatSession session, ChatSessionSettings settings)
     {

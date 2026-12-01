@@ -1,0 +1,9 @@
+<div class="aiw-page">
+    <AIWorkspaceRecordFocus Record="@Inspection" />
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string? Inspection { get; set; }
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

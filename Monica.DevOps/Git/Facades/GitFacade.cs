@@ -52,6 +52,31 @@ public sealed class GitFacade(
         }
     }
 
+    /// <summary>Gets configured sync triggers, independent of working-copy availability.</summary>
+    public IReadOnlyList<GitSyncTrigger> EnabledSyncTriggers => _option.EnabledSyncTriggers.Order().ToArray();
+
+    /// <summary>Reads bounded in-memory Git activity independently of disk and credential availability.</summary>
+    public Task<Result<GitSyncHistorySnapshot>> GetSyncHistoryAsync(CancellationToken cancellationToken = default) =>
+        ReadEvidenceAsync(() => repositoryService.GetSyncHistoryAsync(cancellationToken), "runtime history");
+
+    /// <summary>Reads repository credential references and cached status without disk or resolver work.</summary>
+    public Task<Result<IReadOnlyList<GitRepositoryReference>>> GetRepositoryReferencesAsync(CancellationToken cancellationToken = default) =>
+        ReadEvidenceAsync(() => repositoryService.GetRepositoryReferencesAsync(cancellationToken), "repository references");
+
+    private async Task<Result<T>> ReadEvidenceAsync<T>(Func<Task<T>> read, string evidenceName)
+    {
+        try
+        {
+            return Result.Success(await read());
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception exception)
+        {
+            logger.LogError("Failed to load Git {Evidence}: {ErrorType}", evidenceName, exception.GetType().Name);
+            return Result.Failure<T>(exception.Message);
+        }
+    }
+
     /// <summary>
     /// Gets safe credential metadata.
     /// </summary>

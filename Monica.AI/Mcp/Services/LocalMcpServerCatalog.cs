@@ -16,6 +16,7 @@ namespace Monica.AI.Mcp.Services;
 internal sealed class LocalMcpServerCatalog
 {
     private readonly Lazy<IReadOnlyList<LocalMcpServerEntry>> _entries;
+    private AgentCapabilityState? _startupExposure;
 
     internal LocalMcpServerCatalog(
         IEnumerable<MonicaMcpServer> localServers,
@@ -68,6 +69,8 @@ internal sealed class LocalMcpServerCatalog
         ArgumentNullException.ThrowIfNull(serverOptions);
         ArgumentNullException.ThrowIfNull(state);
 
+        // The same startup snapshot also gates skill tools exposed over HTTP.
+        Interlocked.CompareExchange(ref _startupExposure, state, null);
         var entries = Entries
             .Where(entry => entry.TransportKind == McpServerTransportKind.Stdio && entry.IsStartupEnabled(state))
             .ToList();
@@ -101,7 +104,8 @@ internal sealed class LocalMcpServerCatalog
     internal IReadOnlyList<McpCatalogEntryInfo> GetEntries(AgentCapabilityState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return Entries.Select(entry => entry.ToInfo(state)).ToList();
+        var startup = Volatile.Read(ref _startupExposure);
+        return Entries.Select(entry => entry.ToInfo(state, startup is null ? null : entry.IsStartupEnabled(startup))).ToList();
     }
 
     internal LocalMcpServerEntry? Find(string name)

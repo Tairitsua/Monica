@@ -26,18 +26,33 @@
             <MudButton Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
         </MudAlert>
     }
+    @if (!HasReadyModel || !ReadySelection)
+    {
+        <div class="chat-readiness-block">
+            <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Error" Variant="Variant.Outlined">
+                <strong>@L[HasReadyModel ? "Workspace:ChatSelectionUnavailable" : "Workspace:ChatNoReadyModels"]</strong> @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
+                @if (CanManageProviders) { <MudButton Size="Size.Small" Href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@L["Workspace:ChatOpenProviders"]</MudButton> }
+            </MudAlert>
+        </div>
+    }
     <ChatErrorDisplay ErrorMessage="@State.ErrorMessage" OnDismissed="@State.DismissError" />
     @if (ShowTrajectory && State.CurrentSession is { } session)
     {
-        <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" />
+        <ChatTrajectory Session="@session" SelectedStep="@State.InspectedStep" SelectedRecord="@TrajectorySelection" SelectedRecordChanged="TrajectorySelectionChanged" TimelineMode="@TimelineMode" TurnMode="@TurnMode" CallMode="@CallMode" SearchInUrl="@TrajectoryQuery" />
     }
     else
     {
         <ChatMessageList Session="@State.CurrentSession" EnableMarkdown="@State.EnableMarkdown"
                          EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending"
-                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" />
+                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
     }
-    <ChatInputArea Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
+    @if (State.PendingExternalApproval is { } pending)
+    {
+        <div class="chat-readiness-block"><MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
+            <strong>@L["Chat:Approval:Title"]</strong> <code>@pending.SkillName / @pending.ScriptName</code>
+        </MudAlert></div>
+    }
+    <ChatInputArea CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
                    ModelName="@State.CurrentModelName"
                    Providers="@State.Providers" ProviderId="@State.CurrentProviderId" ShowProviderInfo="@State.ShowProviderSelector"
                    CurrentModel="@State.CurrentModel" ReasoningLevel="@State.CurrentSession?.Settings.ReasoningLevel"
@@ -49,13 +64,31 @@
                    SessionId="@State.CurrentSessionId" Attachments="@State.Attachments" OnUpload="@State.UploadAttachmentsAsync" OnRemoveAttachment="@State.RemoveAttachmentAsync"
                    CapabilityCandidates="@State.CapabilityCandidates" KnowledgeBases="@State.KnowledgeBases"
                    SelectedKnowledgeBaseIds="@State.SelectedKnowledgeBaseIds" SelectedKnowledgeBaseIdsChanged="@State.SetSelectedKnowledgeBases"
-                   OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
+                   OnInspectReference="OnInspectReference" OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
 </div>
 @code {
     [Parameter, EditorRequired] public required ChatPageState State { get; set; }
+    [Parameter] public bool CanManageProviders { get; set; }
     [Parameter] public bool ShowTrajectory { get; set; }
     [Parameter] public EventCallback<ChatExecutionStep> OnInspect { get; set; }
+    [Parameter] public EventCallback<string> OnInspectReference { get; set; }
+    [Parameter] public EventCallback<(string Provider, string Model)> OnInspectModel { get; set; }
+    [Parameter] public string? TrajectorySelection { get; set; }
+    [Parameter] public string? TimelineMode { get; set; }
+    [Parameter] public string? TurnMode { get; set; }
+    [Parameter] public string? CallMode { get; set; }
+    [Parameter] public string? TrajectoryQuery { get; set; }
+    [Parameter] public EventCallback<string?> TrajectorySelectionChanged { get; set; }
+    private bool HasReadyModel => State.Providers.Any(provider => provider.IsValid && provider.SupportedModels?.OfType<LLMModelInfo>().Any() == true);
+    private bool ReadySelection => State.CurrentModel is not null && State.Providers.Any(provider => provider.IsValid && provider.ProviderId == State.CurrentProviderId);
     private ElementReference _root;
+
+    internal async Task OpenSettingsAsync()
+    {
+        if (_disposed || _readingWidth is null) return;
+        if (await State.OpenConversationSettingsAsync(_readingWidth.CurrentWidth) is { } width && !_disposed)
+            await _readingWidth.ApplyPreferredAsync(width);
+    }
     private ChatReadingWidthSession? _readingWidth;
     private bool _disposed;
     protected override async Task OnAfterRenderAsync(bool firstRender)

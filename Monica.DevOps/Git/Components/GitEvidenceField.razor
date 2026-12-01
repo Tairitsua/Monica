@@ -1,0 +1,25 @@
+<div class="git-evidence-field @(Wide ? "git-evidence-wide" : null)">
+    <dt>@Label</dt>
+    <dd>
+        @if (ChildContent is not null) { @ChildContent }
+        else { <span class="@(Technical ? "mo-vl-mono" : null)">@Value</span> }
+        @if (!string.IsNullOrWhiteSpace(CopyValue)) { <MoCopyButton Label="@CopyLabel" Value="@CopyValue" /> }
+    </dd>
+</div>
+
+@code {
+    /// <summary>The localized evidence label.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>A plain text or technical evidence value.</summary>
+    [Parameter] public string? Value { get; set; }
+    /// <summary>Custom content for a linked subject, timestamp or status.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>The complete, redacted content copied by the optional affordance.</summary>
+    [Parameter] public string? CopyValue { get; set; }
+    /// <summary>The localized clipboard button name.</summary>
+    [Parameter] public string? CopyLabel { get; set; }
+    /// <summary>Makes plain field text use the technical typeface.</summary>
+    [Parameter] public bool Technical { get; set; }
+    /// <summary>Allows both columns for long evidence.</summary>
+    [Parameter] public bool Wide { get; set; }
+}

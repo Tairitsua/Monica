@@ -92,6 +92,8 @@
             </details>
             @if (step.Request is { } definitions)
             {
+                @if (ShowRequestTools)
+                {
                 <details class="inspector-section"><summary>@L["Workbench:Tools"]</summary>
                     @foreach (var tool in definitions.Tools)
                     {
@@ -99,11 +101,13 @@
                     }
                     @if (definitions.Tools.Count == 0) { <MudText Typo="Typo.body2">@L["Workbench:NoTools"]</MudText> }
                 </details>
+                }
             }
         </div>
     }
 </div>
 @code {
+    [Parameter] public bool ShowRequestTools { get; set; } = true;
     [Parameter] public ChatExecutionStep? Step { get; set; }
     [Parameter] public string? SessionId { get; set; }
     /// <summary>Original user/system message selected independently of an execution step.</summary>

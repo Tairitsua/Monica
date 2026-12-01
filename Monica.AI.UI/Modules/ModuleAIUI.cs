@@ -45,6 +45,7 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAI>();
+        module.Require<ModuleDiffHighlight>();
         module.Require<ModuleKnowledgeBase>();
         module.Require<ModuleSkillSystem>();
         module.Require<ModuleMcp>();
@@ -72,26 +73,30 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
             MoIcons.Network,
             BuiltInNavigationCategoryIds.AI,
             addToNav: true,
-            navOrder: 2);
+            navOrder: 2,
+            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleAIUIOption>));
         registry.RegisterLocalizedPage<AgentCapabilityManagePage, AIResource>(
             AgentCapabilityManagePage.PAGE_URL,
             "Pages:AISkills:Title",
             MoIcons.Puzzle,
             BuiltInNavigationCategoryIds.AI,
             addToNav: true,
-            navOrder: 3);
+            navOrder: 3,
+            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleAIUIOption>));
         registry.RegisterLocalizedPage<McpCapabilityManagePage, AIResource>(
             McpCapabilityManagePage.PAGE_URL,
             "Pages:AIMcp:Title",
             MoIcons.Workflow,
             BuiltInNavigationCategoryIds.AI,
             addToNav: true,
-            navOrder: 4);
+            navOrder: 4,
+            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleAIUIOption>));
     }
 
     public override void ConfigureServices(ModuleContext<ModuleAIUIOption> context)
     {
-        // Register UI services
+        context.Services.TryAddScoped<OperationalPageAccessPolicy<ModuleAIUIOption>>();
+        context.Services.AddScoped<Monica.AI.UI.Shared.Support.AIWorkspaceProbeJournal>();
         context.Services.AddScoped<ChatPageStateFactory>();
         context.Services.Replace(ServiceDescriptor.Scoped<IChatUserIdentityAccessor, BlazorChatUserIdentityAccessor>());
         context.Services.AddScoped<ChatSessionWorkspace>();
@@ -101,8 +106,12 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
 /// <summary>
 /// AI UI module configuration options
 /// </summary>
-public class ModuleAIUIOption : ModuleOptions<ModuleAIUI>
+public class ModuleAIUIOption : ModuleOptions<ModuleAIUI>, IOperationalPageAccessOptions
 {
+    /// <summary>Gets or sets the policy protecting the three AI administration routes and their controls in Chat.
+    /// A blank value inherits the shell-wide operational policy. Chat conversations keep their existing access rules.</summary>
+    public string? AuthorizationPolicyOverride { get; set; }
+
     /// <summary>
     /// Enable Markdown rendering
     /// </summary>

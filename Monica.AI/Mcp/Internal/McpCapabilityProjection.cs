@@ -38,7 +38,10 @@ internal static class McpCapabilityProjection
             mcpDisplayUrl: entry.DisplayUrl,
             mcpExternalProfile: entry.ExternalProfile,
             isUserManaged: entry.IsUserManaged,
-            discoveryError: entry.DiscoveryError);
+            discoveryError: entry.DiscoveryError)
+        {
+            McpHostExposureActive = entry.HostExposureActive
+        };
     }
 
     internal static string? ResolveDisabledReason(

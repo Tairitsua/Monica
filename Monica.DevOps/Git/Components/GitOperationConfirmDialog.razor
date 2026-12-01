@@ -6,11 +6,27 @@
     <DialogContent><div class="git-confirmation">
         @if (Kind == GitCommandKind.SyncAll) { <p class="batch-scope">@L["Workspace:Confirm:AllTargets", Targets.Count]</p> }
         <p class="command-effect">@L[Kind == GitCommandKind.DeleteLocal ? "Workspace:Confirm:DeleteEffect" : "Workspace:Confirm:SyncEffect"]</p>
+        @if (Targets.Count(target => target.IsAvailable && target.IsDirty) is var dirtyCount && dirtyCount > 0)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["GitWorkbench:ConfirmDirty", dirtyCount].Value">
+                @L["Workspace:Repositories:LossHint"]
+            </MoSemanticCallout>
+        }
         <p class="evidence-note">@L["Workspace:Confirm:EvidenceHint"]</p>
         <div class="target-ledger">
             @foreach (var target in Targets)
             {
-                <section class="confirmation-target"><h3>@L["Workspace:Confirm:TargetId"] <span class="technical">@target.Id</span></h3><dl>
+                <section class="confirmation-target">
+                    <h3><span class="technical">@target.Id</span>
+                        @if (target.IsAvailable && target.IsDirty)
+                        {
+                            <GitStatus Label="@L["Workspace:Repositories:Changes"].Value" Role="MoVisualRole.Warning" />
+                        }
+                        else
+                        {
+                            <GitStatus Label="@GitWorkspacePresentation.StateText(target.State, L)" Role="@GitWorkspaceModel.Role(target.State, target.HasError)" />
+                        }
+                    </h3><dl>
                     <div><dt>@L["GitDashboard:Labels:ResolvedLocalPath"]</dt><dd class="technical">@target.Path</dd></div>
                     <div><dt>@L["GitDashboard:Labels:RemoteUrl"]</dt><dd class="technical">@target.Remote</dd></div>
                     <div><dt>@L["Workspace:Repositories:ConfiguredBranch"]</dt><dd class="technical">@Branch(target.ConfiguredBranch)</dd></div>
@@ -20,5 +36,5 @@
             }
         </div>
     </div></DialogContent>
-    <DialogActions><div class="git-confirmation-actions"><MudButton OnClick="@(() => Dialog.Cancel())">@L["Workspace:Confirm:Cancel"]</MudButton><MudButton Color="@(Kind == GitCommandKind.DeleteLocal ? Color.Error : Color.Primary)" Variant="Variant.Outlined" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@ConfirmText</MudButton></div></DialogActions>
+    <DialogActions><div class="git-confirmation-actions"><MudButton OnClick="@(() => Dialog.Cancel())">@L["Workspace:Confirm:Cancel"]</MudButton><MudButton Color="@(Kind == GitCommandKind.DeleteLocal ? Color.Error : Color.Primary)" Variant="Variant.Filled" DropShadow="false" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@ConfirmText</MudButton></div></DialogActions>
 </MudDialog>

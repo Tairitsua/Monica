@@ -10,7 +10,7 @@
             <span @ref="_activatorContent" class="context-activator" @onclick="@(args => menu.ToggleAsync(args))">
                 <span class="mud-sr-only">@L["Workbench:Context"]</span>
                 <span class="context-visual" aria-hidden="true">
-                <MudProgressCircular Value="@Percent" Size="Size.Small" Color="@OccupancyColor" Class="context-ring" />
+                <MudProgressLinear Value="@Percent" Color="@OccupancyColor" Class="context-ring" />
                 @if (Usage?.OccupancyRatio is { } ratio) { <span>@ratio.ToString("P0")</span> }
                 </span>
             </span>

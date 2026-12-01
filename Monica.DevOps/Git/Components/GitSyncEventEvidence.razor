@@ -1,0 +1,82 @@
+@inject MoTimeFormatter Clock
+
+@if (Entry.Outcome == GitHistoryOutcome.Failed)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Error" Title="@Text.T("GitWorkbench:SheetErrorTitle")">
+        <code class="git-error-evidence mo-vl-mono">@Text.EventMessage(Entry)</code>
+        @if (!string.IsNullOrWhiteSpace(CredentialId))
+        {
+            <div class="git-evidence-links">
+                <a class="mo-vl-soft-action mo-vl-role--error" href="@Route.InspectCredential(Text.Safe(CredentialId), Route.Repository)">
+                    <MoIcon Icon="@MoIcons.Key" Size="14px" />@Text.T("GitWorkbench:SheetInspectCredCta", Text.Safe(CredentialId))
+                </a>
+            </div>
+        }
+    </MoSemanticCallout>
+}
+<section class="git-evidence-section">
+    <h3>@Text.T("GitWorkbench:SheetEventEyebrow")</h3>
+    <dl class="git-evidence-fields">
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKId")" Value="@Entry.Id.ToString()" Technical="true"
+                          CopyLabel="@Text.T("GitWorkbench:Copy")" CopyValue="@Entry.Id.ToString()" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKRepo")">
+            <a href="@Route.InspectRepository(Text.Safe(Entry.RepositoryId))" class="git-evidence-record-link mo-vl-mono">@Text.Safe(Entry.RepositoryId)</a>
+        </GitEvidenceField>
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKTrigger")" Value="@Text.Trigger(Entry.Trigger)" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKOutcome")">
+            <GitStatus Label="@Text.Outcome(Entry.Outcome)" Role="@GitWorkspaceModel.Role(Entry.Outcome)" />
+        </GitEvidenceField>
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKStarted")">
+            <time class="mo-vl-mono" datetime="@Entry.StartedAtUtc.ToString("O")">@Clock.Format(Entry.StartedAtUtc)</time>
+        </GitEvidenceField>
+        @if (Entry.CompletedAtUtc is { } completed)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKCompleted")">
+                <time class="mo-vl-mono" datetime="@completed.ToString("O")">@Clock.Format(completed)</time>
+            </GitEvidenceField>
+        }
+        @if (Entry.DurationMilliseconds is not null)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKDuration")" Value="@Text.Duration(Entry.DurationMilliseconds)" Technical="true" />
+        }
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKBranch")" Value="@Text.Display(Entry.Branch)" Technical="true" />
+        @if (Entry.FailedStage is { } stage)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKFailedStage")">
+                <GitStatus Label="@Text.Stage(stage)" Role="MoVisualRole.Error" Pill="false" />
+            </GitEvidenceField>
+        }
+        @if (Entry.PreviousCommit is { Length: > 0 } previous)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKPrevCommit")" Value="@Text.Safe(previous)" Technical="true" Wide="true"
+                              CopyLabel="@Text.T("GitWorkbench:Copy")" CopyValue="@Text.Safe(previous)" />
+        }
+        @if (Entry.CurrentCommit is { Length: > 0 } current)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKCurrCommit")" Value="@Text.Safe(current)" Technical="true" Wide="true"
+                              CopyLabel="@Text.T("GitWorkbench:Copy")" CopyValue="@Text.Safe(current)" />
+        }
+        @if (Entry.Operation == GitHistoryOperation.Sync && Entry.CompletedAtUtc.HasValue)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKDirtyReplaced")">
+                @if (Entry.ReplacedDirtyWorktree) { <GitStatus Label="@Text.T("GitWorkbench:Yes")" Role="MoVisualRole.Warning" Pill="false" /> }
+                else { @Text.T("GitWorkbench:No") }
+            </GitEvidenceField>
+        }
+        @if (Entry.Outcome != GitHistoryOutcome.Failed)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetEventKMessage")" Value="@Text.EventMessage(Entry)" Wide="true" />
+        }
+    </dl>
+</section>
+
+@code {
+    /// <summary>The exact accepted operation record.</summary>
+    [Parameter, EditorRequired] public GitSyncHistoryEntry Entry { get; set; } = default!;
+    /// <summary>The related configured credential, when its reference is observed.</summary>
+    [Parameter] public string? CredentialId { get; set; }
+    /// <summary>The shareable selection for related evidence.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+    /// <summary>The localized copy and redaction boundary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+}

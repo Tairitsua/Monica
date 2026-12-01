@@ -10,7 +10,7 @@ internal enum TrajectoryRole { System, User, Assistant, Tool, Context }
 internal sealed record TrajectoryRecord(
     string Id, string? GroupId, TrajectoryRole Role, string Preview, string SearchText,
     DateTimeOffset? StartedAt, ChatExecutionStep? Step = null, ChatMessageSnapshot? Message = null,
-    string? HeadingKey = null)
+    string? HeadingKey = null, TrajectorySystemEvidence? SystemEvidence = null)
 {
     internal string RoleKey => Role switch
     {
@@ -61,17 +61,36 @@ internal sealed class ChatTrajectoryProjection
     {
         var records = new List<TrajectoryRecord>();
         var groups = new List<TrajectoryGroup>();
-        var firstRequest = steps.FirstOrDefault(step => step.Request is { IsCompaction: false });
-        var currentPrompt = firstRequest?.Request is { } initialRequest ? SystemPrompt(initialRequest) : null;
-        if (firstRequest is not null)
+        var requests = steps.Where(step => step.Request is { IsCompaction: false }).OrderBy(step => step.Sequence).ToArray();
+        var frames = requests.Select(step => new TrajectorySystemFrame(SystemPrompt(step.Request!), step.Request!.Tools)).ToArray();
+        var updates = new Dictionary<string, TrajectorySystemEvidence>(StringComparer.Ordinal);
+        if (requests.Length > 0)
         {
-            if (!string.IsNullOrWhiteSpace(currentPrompt))
-                records.Add(SystemRecord("system:initial", null, currentPrompt, firstRequest.StartedAt, "Workbench:InitialSystemPrompt"));
+            records.Add(SystemRecord("system:initial", null, frames[0].Prompt ?? "", requests[0].StartedAt,
+                "Workbench:InitialSystemPrompt", new(frames[0])));
+            for (var index = 1; index < requests.Length; index++)
+            {
+                if (frames[index].SameAs(frames[index - 1])) continue;
+                var current = requests[index].Request!;
+                var prior = requests[index - 1].Request!;
+                double? later = null;
+                for (var next = index + 1; next < requests.Length && frames[next].SameAs(frames[index]); next++)
+                {
+                    var candidate = requests[next].Request!;
+                    if (SameModel(current, candidate) && candidate.Usage?.CachedInputRatio is { } observed)
+                    {
+                        later = observed;
+                        break;
+                    }
+                }
+                updates.Add(requests[index].Id, new(frames[index], frames[index - 1],
+                    SameModel(current, prior) ? prior.Usage?.CachedInputRatio : null, current.Usage?.CachedInputRatio, later));
+            }
         }
         else if (!string.IsNullOrWhiteSpace(configuredPrompt))
         {
-            // A draft preference is not evidence of an executed request and has no recorded timestamp.
-            records.Add(SystemRecord("system:configured", null, configuredPrompt, null, "Workbench:ConfiguredSystemPrompt"));
+            records.Add(SystemRecord("system:configured", null, configuredPrompt, null, "Workbench:ConfiguredSystemPrompt",
+                new(new(configuredPrompt, []))));
         }
 
         var stepsByTurn = steps.ToLookup(step => step.TurnId);
@@ -85,12 +104,9 @@ internal sealed class ChatTrajectoryProjection
             if (source.Turn is { } turn) entries.Add(MessageRecord(turn.User, source.Id, TrajectoryRole.User));
             foreach (var step in source.Steps.OrderBy(step => step.Sequence))
             {
-                if (step.Request is { IsCompaction: false } request && SystemPrompt(request) != currentPrompt)
-                {
-                    currentPrompt = SystemPrompt(request);
-                    entries.Add(SystemRecord($"system:{step.Id}", source.Id, currentPrompt ?? string.Empty,
-                        step.StartedAt, "Workbench:ChangedSystemPrompt"));
-                }
+                if (updates.TryGetValue(step.Id, out var update))
+                    entries.Add(SystemRecord($"system:{step.Id}", source.Id, update.Current.Prompt ?? "", step.StartedAt,
+                        "Workspace:SystemUpdate", update));
                 entries.Add(StepRecord(step, source.Id));
             }
             if (source.Turn is { Assistant: { Parts.Count: > 0 } assistant }
@@ -110,14 +126,15 @@ internal sealed class ChatTrajectoryProjection
         {
             Records = records, Groups = groups, TurnCount = turns.Count, Origin = origin,
             ExtentSeconds = origin is { } start ? Math.Max(1, (latest - start).TotalSeconds) : 1,
-            RecordedDuration = MeasureDuration(steps, now)
+            RecordedDuration = MeasureDuration(steps)
         };
     }
 
-    internal List<TrajectoryLedgerRow> Rows(string? query, IReadOnlySet<string> folded)
+    internal List<TrajectoryLedgerRow> Rows(string? query, IReadOnlySet<string> folded, bool hideCalls = false)
     {
         var hasQuery = !string.IsNullOrWhiteSpace(query);
-        bool Matches(TrajectoryRecord record) => !hasQuery || record.SearchText.Contains(query!, StringComparison.OrdinalIgnoreCase);
+        bool Matches(TrajectoryRecord record) => (!hideCalls || record.Step?.Kind is not (ChatExecutionStepKind.ModelRequest or ChatExecutionStepKind.Tool))
+            && (!hasQuery || record.SearchText.Contains(query!, StringComparison.OrdinalIgnoreCase));
         var rows = Records.Where(record => record.GroupId is null && Matches(record)).Select(record => new TrajectoryLedgerRow(null, record)).ToList();
         foreach (var group in Groups)
         {
@@ -148,9 +165,9 @@ internal sealed class ChatTrajectoryProjection
         return result.ToString();
     }
 
-    private static TrajectoryRecord SystemRecord(string id, string? group, string prompt, DateTimeOffset? time, string heading)
-        => new(id, group, TrajectoryRole.System, Condense(prompt), $"System {prompt}", time,
-            Message: new ChatMessageSnapshot { Id = id, Role = AIChatRole.System, Parts = [ChatContentPart.FromText(prompt)] }, HeadingKey: heading);
+    private static TrajectoryRecord SystemRecord(string id, string? group, string prompt, DateTimeOffset? time, string heading, TrajectorySystemEvidence evidence)
+        => new(id, group, TrajectoryRole.System, Condense(prompt), $"System {prompt} {string.Join(' ', evidence.Current.Tools.Select(tool => tool.Name))}", time,
+            Message: new ChatMessageSnapshot { Id = id, Role = AIChatRole.System, Parts = [ChatContentPart.FromText(prompt)] }, HeadingKey: heading, SystemEvidence: evidence);
 
     private static TrajectoryRecord MessageRecord(ChatMessageSnapshot message, string group, TrajectoryRole role)
     {
@@ -186,16 +203,19 @@ internal sealed class ChatTrajectoryProjection
         return prompt.Length == 0 ? null : prompt;
     }
 
+    private static bool SameModel(ChatModelRequest left, ChatModelRequest right) => left.ProviderId == right.ProviderId && left.ModelName == right.ModelName;
+
     private static ChatMessageSnapshot Capture(AIChatMessage message) => new()
     {
         Id = message.Id, Role = message.Role, Kind = message.Kind, Parts = message.Parts,
         CreatedAt = message.CreatedAt, ProviderId = message.ProviderId, ModelName = message.ModelName
     };
 
-    private static TimeSpan? MeasureDuration(IReadOnlyList<ChatExecutionStep> steps, DateTimeOffset now)
+    private static TimeSpan? MeasureDuration(IReadOnlyList<ChatExecutionStep> steps)
     {
-        if (steps.Count == 0 || steps.Any(step => step.CompletedAt is null && step.Status != ChatExecutionStatus.Running)) return null;
-        var ranges = steps.Select(step => (Start: step.StartedAt, End: step.CompletedAt ?? now)).OrderBy(range => range.Start).ToArray();
+        var ranges = steps.Where(step => step.CompletedAt.HasValue)
+            .Select(step => (Start: step.StartedAt, End: step.CompletedAt!.Value)).OrderBy(range => range.Start).ToArray();
+        if (ranges.Length == 0) return null;
         var start = ranges[0].Start;
         var end = ranges[0].End;
         var ticks = 0L;

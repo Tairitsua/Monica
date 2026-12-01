@@ -1,0 +1,9 @@
+.discover-models { display: grid; gap: 12px; }
+.discover-models > p { color: var(--mud-palette-text-secondary); font-size: 13px; }
+.discover-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.discover-controls ::deep .mud-input-control { flex: 1 1 135px; }
+.discover-inventory { max-height: min(48dvh, 460px); overflow: auto; border: 1px solid var(--mud-palette-divider); border-radius: 10px; }
+.discover-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 10px; border-bottom: 1px solid var(--mud-palette-divider); font-size: 12px; }
+.discover-row:last-child { border-bottom: 0; }
+.discover-row ::deep .mud-input-control { flex: 1 1 200px; }
+.discover-diff { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-end: auto; }

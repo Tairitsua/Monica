@@ -1,0 +1,218 @@
+@using System.Globalization
+@inject MoTimeFormatter Clock
+
+@{
+    var end = History.ObservedAtUtc;
+    var width = WindowKey == "6h" ? 6 : WindowKey == "24h" ? 24 : 16;
+    var start = end.AddHours(-width);
+    var ticks = Ticks(start, end, width);
+    var boundary = History.EvictedThroughUtc ?? History.HostStartedAtUtc;
+    var hatch = Position(boundary, start, end);
+    var attention = Model.Repositories.Where(row => row.NeedsAttention).OrderByDescending(row => row.AttentionRank)
+        .ThenBy(row => row.Status.Id, GitWorkspaceModel.Ids).ToArray();
+    var ready = Model.Repositories.Where(row => !row.NeedsAttention).OrderByDescending(row => row.AttentionRank)
+        .ThenBy(row => row.Status.Id, GitWorkspaceModel.Ids).ToArray();
+    var hasRecent = Model.Events.Any(entry => (entry.ActivityAtUtc >= start || entry.Outcome == GitHistoryOutcome.Syncing) && entry.ActivityAtUtc <= end);
+}
+
+<mo-git-timeline class="git-timeline" data-start="@start.ToUnixTimeMilliseconds()" data-end="@end.ToUnixTimeMilliseconds()"
+                 data-zone="@GitActivityTime.TimeZoneId(Clock.TimeZone)" data-language="@CultureInfo.CurrentUICulture.Name"
+                 data-empty="@Text.T("GitWorkbench:TlReadoutEmpty")">
+    <header class="git-instrument-head">
+        <div>
+            <h2>@Text.T("GitWorkbench:TlTitle")</h2>
+            <p>@Text.T("GitWorkbench:TlDesc")</p>
+        </div>
+        <MudButton Href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.History)" Variant="Variant.Outlined" Size="Size.Small" Class="git-history-link">
+            <MoIcon Icon="@MoIcons.History" Size="15px" /> @Text.T("GitWorkbench:TlOpenHistory") <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+        </MudButton>
+    </header>
+    <div class="git-timeline-legend" aria-label="@Text.T("GitWorkbench:TimelineLegend")">
+        @foreach (var (key, label) in Legend)
+        {
+            <span><i class="git-glyph @key" aria-hidden="true"></i>@Text.T($"GitWorkbench:TlLegend:{GitWorkspaceText.KeyPart(label)}")</span>
+        }
+        <span><i class="git-glyph git-hatch" aria-hidden="true"></i>@Text.T(History.EvictedThroughUtc.HasValue ? "GitWorkbench:RetentionGap" : "GitWorkbench:TlLegend:Unretained")</span>
+    </div>
+    <div class="git-axis-row" aria-hidden="true">
+        <span class="git-axis-zone mo-vl-mono">@Clock.FormatZoneLabel(end)</span>
+        <div class="git-axis">
+            @if (hatch > 0)
+            {
+                <span class="git-axis-hatch git-hatch" style="@($"width:{GitActivityTime.Percent(hatch)}")"></span>
+                @if (hatch < 75)
+                {
+                    <span class="git-boot mo-vl-mono" style="@($"left:{GitActivityTime.Percent(hatch)}")">
+                        @Text.T(History.EvictedThroughUtc.HasValue ? "GitWorkbench:TlPrior" : "GitWorkbench:TlBoot") @Clock.Format(boundary, "HH:mm")
+                    </span>
+                }
+            }
+            @foreach (var tick in ticks.Where(tick => Position(tick, start, end) < 94 && (hatch <= 0 || Position(tick, start, end) > hatch + 7)))
+            {
+                <span class="git-tick mo-vl-mono" style="@($"left:{GitActivityTime.Percent(Position(tick, start, end))}")">@Clock.Format(tick, "HH:mm")</span>
+            }
+            <span class="git-now mo-vl-mono">@Text.T("GitWorkbench:TlNow") <b>@Clock.Format(end, "HH:mm")</b></span>
+        </div>
+    </div>
+
+    @foreach (var group in new[] { (Attention: true, Rows: attention), (Attention: false, Rows: ready) })
+    {
+        @if (group.Rows.Length > 0)
+        {
+            @if (attention.Length > 0 && ready.Length > 0)
+            {
+                <div class="git-lane-group">
+                    <button type="button" aria-expanded="@(!_collapsed.Contains(group.Attention) ? "true" : "false")"
+                            @onclick="() => ToggleGroup(group.Attention)">
+                        <MoIcon Icon="@(_collapsed.Contains(group.Attention) ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="14px" />
+                        <i class="mo-vl-swatch @(group.Attention ? "mo-vl-role--error" : "mo-vl-role--success")" aria-hidden="true"></i>
+                        <span>@Text.T(group.Attention ? "GitWorkbench:TlGroupAttention" : "GitWorkbench:TlGroupReady")</span>
+                        <b class="git-nav-count mo-vl-mono">@group.Rows.Length</b>
+                    </button>
+                </div>
+            }
+            @foreach (var row in _collapsed.Contains(group.Attention) && attention.Length > 0 && ready.Length > 0 ? [] : group.Rows)
+            {
+                var repo = row.Status;
+                var id = Text.Safe(repo.Id);
+                var selected = GitWorkspaceModel.Ids.Equals(Route.Repository, repo.Id);
+                var events = row.History.Where(entry =>
+                        (entry.ActivityAtUtc >= start || entry.Outcome == GitHistoryOutcome.Syncing) && entry.ActivityAtUtc <= end)
+                    .OrderBy(entry => entry.ActivityAtUtc).ThenBy(entry => entry.Id).ToArray();
+                var prior = events.Length == 0 ? row.Latest : null;
+                var branch = repo.ResolvedBranch ?? repo.ConfiguredBranch;
+                <div @key="repo.Id" class="git-lane @(selected ? "git-lane-selected" : null)">
+                    <div class="git-lane-label">
+                        <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                        <div class="git-tags">
+                            @{ var (flag, role) = Flag(row); }
+                            <small class="git-lane-flag git-role-text @role.ToCssClass()">@flag</small>
+                            <small class="mo-vl-mono">@(branch is null ? Text.T("GitWorkbench:AutoBranch") : Text.Safe(branch))</small>
+                        </div>
+                    </div>
+                    <div class="git-track" data-track data-repository="@id" tabindex="0" role="group" aria-label="@Text.T("GitWorkbench:TimelineLane", id)">
+                        @if (hatch > 0)
+                        {
+                            <span class="git-track-hatch git-hatch" style="@($"width:{GitActivityTime.Percent(hatch)}")" aria-hidden="true"></span>
+                        }
+                        @foreach (var tick in ticks)
+                        {
+                            <span class="git-grid-line" style="@($"left:{GitActivityTime.Percent(Position(tick, start, end))}")" aria-hidden="true"></span>
+                        }
+                        <span class="git-track-now" aria-hidden="true"></span>
+                        <span class="git-track-cursor" aria-hidden="true"></span>
+                        @if (row.History.Count == 0)
+                        {
+                            <span class="git-track-empty">@Text.T("GitWorkbench:TlNoEvents")</span>
+                        }
+                        @if (prior is not null)
+                        {
+                            <a class="git-prior @GitWorkspaceModel.Role(prior.Outcome).ToCssClass()" href="@Route.InspectEvent(prior.Id, id)">
+                                <MoIcon Icon="@MoIcons.ChevronLeft" Size="12px" />@Text.T("GitWorkbench:TlPrior")
+                                <time class="mo-vl-mono" datetime="@prior.ActivityAtUtc.ToString("O")">@Clock.Format(prior.ActivityAtUtc, "HH:mm")</time>
+                            </a>
+                        }
+                        @foreach (var entry in events)
+                        {
+                            var x = Math.Clamp(Position(entry.ActivityAtUtc, start, end), 0.7, 99.3);
+                            var detail = EventDetail(entry, repo);
+                            var caption = Text.T("GitWorkbench:TlReadoutEvent", Clock.Format(entry.ActivityAtUtc, "HH:mm"), id, Text.Outcome(entry.Outcome), Text.Trigger(entry.Trigger), detail);
+                            <a class="git-plot-mark @Class(entry.Outcome)" href="@Route.InspectEvent(entry.Id, id)" tabindex="-1"
+                               aria-label="@caption" data-caption="@caption" data-mark data-x="@x.ToString("0.###", CultureInfo.InvariantCulture)"
+                               style="@($"--git-mark-x:{GitActivityTime.Percent(x)};--git-active-width:{GitActivityTime.Percent(100 - x)}")"><i aria-hidden="true"></i></a>
+                        }
+                    </div>
+                    <div class="git-lane-meta mo-vl-mono">
+                        @if (repo.State == GitRepositorySyncState.Syncing)
+                        {
+                            <b class="git-role-text mo-vl-role--info">@(repo.ProgressPercent is { } percent ? $"{percent:0}%" : Text.Status(repo.State))</b>
+                            <span>@Text.Stage(repo.ProgressStage)</span>
+                        }
+                        else
+                        {
+                            <b>@GitWorkspaceText.ShortCommit(Text.Safe(repo.CurrentCommit))</b>
+                            <span>@(row.Latest is { } latest ? Clock.Format(latest.ActivityAtUtc, "HH:mm") : "—")</span>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    }
+
+    <p class="git-readout" data-readout data-hint="@Text.T(hasRecent ? "GitWorkbench:TlHint" : "GitWorkbench:TlNoEvents")" aria-live="polite">@Text.T(hasRecent ? "GitWorkbench:TlHint" : "GitWorkbench:TlNoEvents")</p>
+</mo-git-timeline>
+
+@code {
+    /// <summary>The repository lanes and accepted history.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceModel Model { get; set; } = default!;
+    /// <summary>Determines the observed window and retention boundary.</summary>
+    [Parameter, EditorRequired] public GitSyncHistorySnapshot History { get; set; } = default!;
+    /// <summary>The selected 6, 16 or 24 hour window.</summary>
+    [Parameter, EditorRequired] public string WindowKey { get; set; } = "16h";
+    /// <summary>The localized legend and captions.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>The current route and selection.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+
+    private readonly HashSet<bool> _collapsed = [];
+    private void ToggleGroup(bool attention)
+    {
+        if (!_collapsed.Remove(attention)) _collapsed.Add(attention);
+    }
+
+    private static readonly (string Css, string Label)[] Legend = [("git-mark-updated", "updated"), ("git-mark-uptodate", "upToDate"),
+        ("git-mark-failed", "failed"), ("git-mark-syncing", "syncing"), ("git-mark-deleted", "deleted")];
+
+    private DateTimeOffset[] Ticks(DateTimeOffset start, DateTimeOffset end, int width)
+    {
+        var step = width <= 6 ? 1 : width <= 16 ? 2 : 4;
+        var first = GitActivityTime.FloorHour(start, Clock);
+        return Enumerable.Range(0, width + 2).Select(offset => first.AddHours(offset))
+            .Where(tick => tick >= start && tick <= end && Clock.ToDisplayTime(tick).Hour % step == 0).ToArray();
+    }
+
+    private static double Position(DateTimeOffset instant, DateTimeOffset start, DateTimeOffset end) =>
+        Math.Clamp((instant - start).TotalSeconds * 100 / (end - start).TotalSeconds, 0, 100);
+
+    private (string Text, MoVisualRole Role) Flag(GitRepositoryRow row)
+    {
+        var repository = row.Status;
+        if (row.CloneFailed)
+            return (Text.T("GitWorkbench:TlCloneFailFlag"), MoVisualRole.Error);
+        if (row.FailureStreak > 1)
+            return (Text.T("GitWorkbench:TlStreakFlag", row.FailureStreak), MoVisualRole.Error);
+        if (row.HasError)
+            return (Text.Status(repository.State), MoVisualRole.Error);
+        if (row.LocalChanges)
+            return (Text.T("GitWorkbench:TlDirtyFlag"), MoVisualRole.Warning);
+        if (repository.State == GitRepositorySyncState.Syncing)
+            return (Text.Stage(repository.ProgressStage) + (repository.ProgressPercent is { } percent ? $" {percent:0}%" : ""), MoVisualRole.Info);
+        return (row.CleanNotReady && row.Latest?.Outcome == GitHistoryOutcome.Deleted ? Text.T("GitWorkbench:TlDeletedFlag")
+            : Text.Status(repository.State), row.Role);
+    }
+
+    private string EventDetail(GitSyncHistoryEntry entry, GitRepositoryStatus repository)
+    {
+        var commit = GitWorkspaceText.ShortCommit(Text.Safe(entry.CurrentCommit));
+        var duration = Text.Duration(entry.DurationMilliseconds);
+        return entry.Outcome switch
+        {
+            GitHistoryOutcome.Failed => Text.Stage(entry.FailedStage) + " · " + Text.EventMessage(entry),
+            GitHistoryOutcome.Updated when entry.PreviousCommit is { } previous =>
+                $"{GitWorkspaceText.ShortCommit(Text.Safe(previous))} → {commit} · {duration}",
+            GitHistoryOutcome.Updated => Text.T("GitWorkbench:HistInitialClone") + $" {commit} · {duration}",
+            GitHistoryOutcome.UpToDate => $"{commit} · {duration}",
+            GitHistoryOutcome.Syncing => Text.Stage(repository.ProgressStage) + (repository.ProgressPercent is { } percent ? $" ({percent:0}%)" : ""),
+            _ => Text.EventMessage(entry)
+        };
+    }
+
+    private static string Class(GitHistoryOutcome outcome) => outcome switch
+    {
+        GitHistoryOutcome.Updated => "git-mark-updated",
+        GitHistoryOutcome.UpToDate => "git-mark-uptodate",
+        GitHistoryOutcome.Failed => "git-mark-failed",
+        GitHistoryOutcome.Syncing => "git-mark-syncing",
+        _ => "git-mark-deleted"
+    };
+}

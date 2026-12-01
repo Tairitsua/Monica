@@ -1,8 +1,10 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.DevOps.Git.Pages;
+using Monica.DevOps.Git.State;
 using Monica.DevOps.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
@@ -54,14 +56,27 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
                     category,
                     addToNav: true,
                     navOrder: 55);
+                registry.RegisterLocalizedPage<UIGitSyncHistoryPage, GitResource>(
+                    UIGitSyncHistoryPage.PAGE_URL,
+                    "Pages:GitSyncHistory:Title",
+                    MoIcons.History,
+                    category,
+                    addToNav: true,
+                    navOrder: 56);
                 registry.RegisterLocalizedPage<UIGitCredentialsPage, GitResource>(
                     UIGitCredentialsPage.PAGE_URL,
                     "Pages:GitCredentials:Title",
                     MoIcons.Key,
                     category,
                     addToNav: true,
-                    navOrder: 56);
+                    navOrder: 57);
             }));
+    }
+
+    /// <inheritdoc />
+    public override void ConfigureServices(ModuleContext<ModuleGitUIOption> context)
+    {
+        context.Services.TryAddScoped<GitWorkspaceController>();
     }
 }
 

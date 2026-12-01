@@ -4,6 +4,8 @@
 
 <div class="session-list">
     <div class="session-header">
+        @if (ShowClose)
+        {
         <div class="session-heading">
             <span>@L["Session:Conversations"]</span>
             @if (ShowClose)
@@ -11,10 +13,14 @@
                 <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" OnClick="OnClose" aria-label="@L["Session:CloseHistory"]" />
             }
         </div>
-        <MudButton @ref="_newChatButton" Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.NotebookEdit"
+        }
+        <MudButton @ref="_newChatButton" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
                    Class="new-chat-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnNewSession">
             @L["Session:NewChat"]
         </MudButton>
+        <MudTextField T="string" Value="@Filter" ValueChanged="FilterChanged" Immediate="true" DebounceInterval="160" Clearable="true"
+                      ClearIcon="@MoIcons.Close" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined"
+                      Margin="Margin.Dense" Placeholder="@L["Workspace:FilterConversations"]" aria-label="@L["Workspace:FilterConversations"]" />
     </div>
     <div class="session-list-content @(IsLoading || Sessions.Count == 0 ? "is-empty" : null)" aria-busy="@IsLoading.ToString().ToLowerInvariant()">
         @if (IsLoading)
@@ -34,7 +40,8 @@
         }
         else
         {
-            @foreach (var group in Sessions.GroupBy(item => item.IsPinned).OrderByDescending(group => group.Key))
+            @if (!VisibleSessions.Any()) { <MoContentState Compact="true">@L["Workspace:ConversationSearchEmpty"]</MoContentState> }
+            @foreach (var group in VisibleSessions.GroupBy(item => item.IsPinned).OrderByDescending(group => group.Key))
             {
                 <section class="session-group" aria-label="@(group.Key ? L["Session:Pinned"] : L["Session:RecentSessions"])">
                     <div class="session-group-heading">
@@ -64,6 +71,11 @@
 
 @code {
     [Parameter] public IReadOnlyList<ChatSessionSummary> Sessions { get; set; } = [];
+    [Parameter] public string? Filter { get; set; }
+    [Parameter] public EventCallback<string> FilterChanged { get; set; }
+    private IEnumerable<ChatSessionSummary> VisibleSessions => string.IsNullOrWhiteSpace(Filter) ? Sessions
+        : Sessions.Where(session => session.Title.Contains(Filter, StringComparison.OrdinalIgnoreCase) ||
+            session.Settings.ModelName?.Contains(Filter, StringComparison.OrdinalIgnoreCase) == true);
     [Parameter] public string? CurrentSessionId { get; set; }
     [Parameter] public bool IsLoading { get; set; }
     [Parameter] public bool Disabled { get; set; }

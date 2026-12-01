@@ -1,0 +1,120 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Configuration.Models
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Support
+@using Monica.Core.Results
+@using Monica.UI.Shared.Components.Dialogs
+@inject IStringLocalizer<AIResource> L
+@implements IAsyncDisposable
+
+<MudDialog>
+    <TitleContent><MoDialogHeading Text="@L["Workspace:DiscoverModels"]" /></TitleContent>
+    <DialogContent>
+        <div class="discover-models">
+            <p>@L["Workspace:DiscoveryScope"]</p>
+            @if (_loading)
+            {
+                <MoContentState Loading="true">@L["Administration:Loading"]</MoContentState>
+            }
+            else if (_failed)
+            {
+                <MudAlert Severity="Severity.Error">@_error</MudAlert>
+                <MudButton OnClick="LoadAsync">@L["Capabilities:Administration:Retry"]</MudButton>
+            }
+            else
+            {
+                <div class="discover-controls">
+                    <MudTextField T="string" @bind-Value="_query" Immediate="true" Label="@L["Administration:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <MudSelect T="AIModelKind?" @bind-Value="_kind" Label="@L["Workspace:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+                        <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)null)">@L["Workspace:AllModels"]</MudSelectItem>
+                        <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)AIModelKind.Chat)">@L["Workspace:ChatModels"]</MudSelectItem>
+                        <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)AIModelKind.Embedding)">@L["Workspace:EmbeddingModels"]</MudSelectItem>
+                    </MudSelect>
+                    <MudButton Disabled="@_saving" OnClick="@(() => SelectVisible(true))">@L["Workspace:SelectVisible"]</MudButton>
+                    <MudButton Disabled="@_saving" OnClick="@(() => SelectVisible(false))">@L["Workspace:DeselectVisible"]</MudButton>
+                </div>
+                @if (!Visible.Any()) { <MoContentState Compact="true">@L["Capabilities:Administration:NoMatches"]</MoContentState> }
+                <div class="discover-inventory">
+                    @foreach (var model in Visible)
+                    {
+                        var configured = _configured.Contains(model.ModelName);
+                        var selected = _selected.Contains(model.ModelName);
+                        <div class="discover-row" @key="model.ModelName">
+                            <MudCheckBox T="bool" Value="@selected" ValueChanged="@((bool value) => Select(model.ModelName, value))" Disabled="@_saving"
+                                         Label="@model.ModelName" Color="Color.Primary" Size="Size.Small" />
+                            <span>@L[model.Kind == AIModelKind.Chat ? "Workspace:ChatKind" : "Settings:Embedding"]</span>
+                            @if (!_remote.Contains(model.ModelName)) { <span class="mo-vl-capsule mo-vl-role--warning">@L["Workspace:LocalOnly"]</span> }
+                            @if (selected != configured) { <span class="mo-vl-capsule @(selected ? "mo-vl-role--success" : "mo-vl-role--error")">@L[selected ? "Workspace:WillAdd" : "Workspace:WillRemove"]</span> }
+                        </div>
+                    }
+                </div>
+                @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        @if (!_loading && !_failed)
+        {
+            <span class="discover-diff" role="status"><span class="mo-vl-capsule mo-vl-role--success">@L["Workspace:AddedCount", Added]</span>
+                <span class="mo-vl-capsule mo-vl-role--error">@L["Workspace:RemovedCount", Removed]</span></span>
+        }
+        <MudButton Disabled="@_saving" OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton>
+        <MudButton Disabled="@(_loading || _failed || _saving || Added + Removed == 0)" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">@L["Workspace:UpdateList"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<AIModelConfiguration> Configured { get; set; } = [];
+    [Parameter, EditorRequired] public Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>> Discover { get; set; } = default!;
+    [Parameter, EditorRequired] public Func<IReadOnlyList<AIModelConfiguration>, CancellationToken, Task<string?>> Save { get; set; } = default!;
+
+    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly HashSet<string> _remote = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _configured = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<AIModelConfiguration> _models = [];
+    private string? _query, _error;
+    private AIModelKind? _kind;
+    private bool _loading = true, _saving, _failed;
+    private int Added => _selected.Count(name => !_configured.Contains(name));
+    private int Removed => _configured.Count(name => !_selected.Contains(name));
+    private IEnumerable<AIModelConfiguration> Visible => _models.Where(model => (_kind is null || model.Kind == _kind)
+        && (string.IsNullOrWhiteSpace(_query) || model.ModelName.Contains(_query, StringComparison.OrdinalIgnoreCase)
+            || model.DisplayName?.Contains(_query, StringComparison.OrdinalIgnoreCase) == true));
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private Task LoadAsync() => _lifetime.RunAsync(async token =>
+    {
+        _loading = true;
+        var result = await Discover(token);
+        _lifetime.TryApply(() =>
+        {
+            _loading = false;
+            _failed = result.IsFailure() || result.Data is null;
+            _error = _failed ? result.Message ?? L["Error:Generic"].Value : null;
+            if (result.Data is not { } matches || _failed) return;
+            _remote.UnionWith(matches.Select(model => model.ModelName));
+            _configured.UnionWith(Configured.Select(model => model.ModelName));
+            _selected.UnionWith(_configured);
+            _models = Configured.Concat(matches.Where(model => !_configured.Contains(model.ModelName))).ToArray();
+        });
+    });
+
+    private void Select(string name, bool selected) { if (selected) _selected.Add(name); else _selected.Remove(name); }
+    private void SelectVisible(bool selected) { foreach (var model in Visible) Select(model.ModelName, selected); }
+    private async Task SaveAsync()
+    {
+        if (_saving || _loading || _failed || Added + Removed == 0) return;
+        _saving = true;
+        var models = _models.Where(model => _selected.Contains(model.ModelName)).ToArray();
+        await _lifetime.RunAsync(async token =>
+        {
+            var diagnostic = await Save(models, token);
+            if (!_lifetime.TryApply(() => { _error = diagnostic; _saving = false; })) return;
+            if (diagnostic is null) Dialog.Close(DialogResult.Ok(true));
+        });
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

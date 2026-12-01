@@ -12,18 +12,17 @@ internal static class TrajectoryTimelineProjection
     private const int BUCKETS_PER_LANE = 160;
 
     internal static IReadOnlyList<TrajectoryTimelineMark> Create(ChatTrajectoryProjection projection,
-        TrajectoryViewport viewport, DateTimeOffset now)
+        TrajectoryViewport viewport, DateTimeOffset now, bool sequence = false)
     {
-        if (projection.Origin is not { } origin) return [];
-        // Very large histories are clustered by visible position. Every recorded event remains represented;
-        // clusters are labeled as groups and resolve into individual records as the operator zooms in.
-        return projection.Records.Where(record => record.StartedAt is not null)
-            .Select(record => new
-            {
-                Record = record,
-                Start = (record.StartedAt!.Value - origin).TotalSeconds,
-                End = ((ChatTrajectoryProjection.End(record, now) ?? record.StartedAt!.Value) - origin).TotalSeconds
-            })
+        var origin = projection.Origin ?? now;
+        // The sequence lens gives each record one slot. The duration lens uses observed time.
+        var positions = sequence
+            ? projection.Records.Select((record, index) => (Record: record, Start: (double)index, End: index + .86))
+            : projection.Records.Where(record => record.StartedAt.HasValue).Select(record => (
+                Record: record,
+                Start: (record.StartedAt!.Value - origin).TotalSeconds,
+                End: ((ChatTrajectoryProjection.End(record, now) ?? record.StartedAt!.Value) - origin).TotalSeconds));
+        return positions
             .Where(item => item.Start <= viewport.End && item.End >= viewport.Start)
             .GroupBy(item => (item.Record.Lane, Bucket: (int)Math.Clamp(
                 (item.Start - viewport.Start) / viewport.Width * BUCKETS_PER_LANE, 0, BUCKETS_PER_LANE - 1)))

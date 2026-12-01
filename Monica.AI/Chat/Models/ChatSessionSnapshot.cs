@@ -36,7 +36,8 @@ public sealed record ChatSessionSnapshot
     /// <summary>Creates the light catalog projection.</summary>
     public ChatSessionSummary ToSummary() => new()
     {
-        SessionId = SessionId, Title = Title, CreatedAt = CreatedAt, UpdatedAt = UpdatedAt, Settings = Settings, Revision = Revision
+        SessionId = SessionId, Title = Title, CreatedAt = CreatedAt, UpdatedAt = UpdatedAt, Settings = Settings,
+        ContextOccupancy = ContextUsage.OccupancyRatio, Revision = Revision
     };
 }
 

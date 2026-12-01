@@ -1,0 +1,97 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.Configuration.Models
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+@if (Display == Presentation.Scale)
+{
+    <span class="aiw-cap-pips" aria-label="@L["Workspace:CapabilitiesColumn"]">
+        @if (Model.Kind == AIModelKind.Embedding)
+        {
+            <span class="mo-vl-badge mo-vl-role--third" title="@L["Settings:Embedding"]">@L["Workspace:EmbeddingCode"]</span>
+        }
+        else
+        {
+            @foreach (var flag in Flags)
+            {
+                var text = L["Workspace:PipLabel", L[flag.LabelKey], L[flag.StatusKey]];
+                <span class="aiw-pip @flag.StateClass @flag.Role.ToCssClass()" aria-label="@text" title="@text">@L[flag.CodeKey]</span>
+            }
+        }
+    </span>
+}
+else if (Display == Presentation.Inventory)
+{
+    <div class="aiw-tri-inline">
+        @if (Model.Kind == AIModelKind.Embedding)
+        {
+            <span class="mo-vl-capsule mo-vl-role--third">@L["Settings:Embedding"]</span>
+            @if (Model.EmbeddingDimensions is { } dimensions)
+            {
+                <span class="mo-vl-badge mo-vl-role--third">@L["Workspace:EmbeddingDimensions", dimensions]</span>
+            }
+        }
+        else
+        {
+            var flags = Flags;
+            @foreach (var flag in flags.Where(flag => flag.Value.HasValue).OrderByDescending(flag => flag.Value))
+            {
+                <span class="mo-vl-badge @flag.StateClass @flag.Role.ToCssClass()">@L[flag.LabelKey]</span>
+            }
+            var unknown = flags.Count(flag => !flag.Value.HasValue);
+            @if (unknown > 0)
+            {
+                <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:UnverifiedCount", unknown]</span>
+            }
+        }
+    </div>
+}
+else if (Model.Kind == AIModelKind.Chat)
+{
+    <section class="aiw-model-detail">
+        <h3>@L["Workspace:CapabilitiesColumn"]</h3>
+        <div class="aiw-cap-grid">
+            @foreach (var flag in Flags)
+            {
+                <div class="aiw-cap-cell @flag.Role.ToCssClass()">
+                    <strong>@L[flag.LabelKey]</strong>
+                    <span>@L[flag.StatusKey]</span>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Gets or sets the provider model whose capabilities are displayed.</summary>
+    [Parameter, EditorRequired] public AIModelConfiguration Model { get; set; } = default!;
+    /// <summary>Gets or sets the workspace surface on which the capabilities appear.</summary>
+    [Parameter] public Presentation Display { get; set; }
+
+    /// <summary>Defines the capability treatment for the scale, inventory, and evidence sheet.</summary>
+    public enum Presentation
+    {
+        /// <summary>Shows four compact tri-state pips on the provider capacity scale.</summary>
+        Scale,
+        /// <summary>Shows capability badges and an unverified tally in the model inventory.</summary>
+        Inventory,
+        /// <summary>Shows labeled tri-state cells in the model evidence sheet.</summary>
+        Evidence
+    }
+
+    private ModelFlag[] Flags =>
+    [
+        new("Workspace:ImageCode", "Settings:ImageInput", Model.SupportsImage),
+        new("Workspace:DocumentCode", "Settings:NativeDocuments", Model.SupportsDocuments),
+        new("Workspace:ToolCode", "Settings:FunctionTools", Model.SupportsTools),
+        new("Workspace:ReasoningCode", "Workbench:Reasoning", Model.SupportsReasoning)
+    ];
+
+    private sealed record ModelFlag(string CodeKey, string LabelKey, bool? Value)
+    {
+        internal MoVisualRole Role => Value switch { true => MoVisualRole.Success, false => MoVisualRole.Neutral, _ => MoVisualRole.Warning };
+        internal string StatusKey => Value switch { true => "Workspace:Confirmed", false => "Workspace:Unsupported", _ => "Workspace:Unverified" };
+        internal string StateClass => Value switch { true => "is-yes", false => "is-no", _ => "is-unk" };
+    }
+}

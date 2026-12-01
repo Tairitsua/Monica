@@ -1,0 +1,214 @@
+@inject MoTimeFormatter Clock
+
+@{
+    var history = Workspace.History!;
+    var latest = Model.Events.FirstOrDefault(entry => entry.Outcome == GitHistoryOutcome.Failed);
+    var count = Model.Events.Count;
+}
+
+<section class="mo-vl-surface git-panel git-signature" aria-labelledby="git-history-heading">
+    <GitDecision HeadingId="git-history-heading" Label="@Text.T("GitWorkbench:HistDisplayLabel")" Value="@count.ToString()"
+                 Unit="@Text.T("GitWorkbench:HistDisplayUnit", Clock.Format(history.HostStartedAtUtc))" Reasons="Model.HistoryReasons" Text="Text">
+        @if (count == 0)
+        {
+            @Text.T("GitWorkbench:HistLedeEmpty")
+        }
+        else if (latest is null)
+        {
+            <MoRichFinding Template="@Text.T("GitWorkbench:HistLedeCalm")" Values="@([
+                Mark(count, MoVisualRole.Success),
+                Mark(Model.Events.Count(entry => entry.Outcome == GitHistoryOutcome.Updated), MoVisualRole.Success),
+                Mark(Model.Events.Count(entry => entry.Trigger == GitSyncTrigger.Webhook), MoVisualRole.Info)])" />
+        }
+        else
+        {
+            <MoRichFinding Template="@Text.T("GitWorkbench:HistLedeAttention")" Values="@([
+                Mark(Model.Events.Count(entry => entry.Outcome == GitHistoryOutcome.Failed), MoVisualRole.Error),
+                Mark(Text.Safe(latest.RepositoryId), MoVisualRole.Error, Route.InspectRepository(Text.Safe(latest.RepositoryId))),
+                Plain(Text.Trigger(latest.Trigger)),
+                Mark(Clock.Format(latest.ActivityAtUtc, "HH:mm"), MoVisualRole.Error, Route.InspectEvent(latest.Id))])" />
+        }
+    </GitDecision>
+    <div class="git-scope @(count == 0 ? "git-scope-foot" : null)">
+        <span class="git-scope-note">
+            <MoIcon Icon="@MoIcons.Clock" Size="15px" />
+            <span>@(history.EvictedThroughUtc is { } boundary
+                ? Text.T("GitWorkbench:HistRetentionTrimmed", Clock.Format(history.HostStartedAtUtc), Clock.Format(boundary))
+                : Text.T("GitWorkbench:HistRetentionNote", Clock.Format(history.HostStartedAtUtc)))</span>
+        </span>
+    </div>
+    @if (count > 0)
+    {
+        <GitHourlyOutcomeStrip History="history" Text="Text" ActiveHour="@Route.Value("hour")"
+                               HourSelected='value => Route.Filter(("hour", value))' />
+    }
+</section>
+
+@if (count == 0)
+{
+    <section class="mo-vl-surface git-panel">
+        <MoContentState Class="git-empty-state">
+            <MoIcon Icon="@MoIcons.History" Size="24px" />
+            <h2>@Text.T("GitWorkbench:HistEmptyTitle")</h2>
+            <p>@Text.T("GitWorkbench:HistEmptyBody")</p>
+        </MoContentState>
+    </section>
+}
+else
+{
+    var query = Route.Value("q")?.Trim();
+    var repository = Route.Value("repo") ?? "";
+    var trigger = Route.Value("trigger") ?? "";
+    var outcome = Route.Value("outcome");
+    var hour = Route.Value("hour");
+    var baseSet = Model.Events.Where(entry => Matches(entry, query, repository, trigger, hour)).ToArray();
+    var displayed = baseSet.Where(entry => outcome is null || entry.Outcome.ToString() == outcome).ToArray();
+
+    <section class="mo-vl-surface git-panel git-inventory" aria-labelledby="git-ledger-title">
+        <header class="git-panel-head">
+            <div>
+                <h2 id="git-ledger-title">@Text.T("GitWorkbench:HistLedgerTitle")</h2>
+                <p>@Text.T(displayed.Length == count ? "GitWorkbench:HistoryTotal" : "GitWorkbench:ShowingCount", displayed.Length, count)</p>
+            </div>
+            <div class="git-head-actions">
+                @if (hour is not null)
+                {
+                    <button type="button" class="mo-vl-capsule mo-vl-role--primary" @onclick='() => Route.Filter(("hour", null))'>
+                        <MoIcon Icon="@MoIcons.Clock" Size="14px" /> @Text.T("GitWorkbench:HistHourChip", HourLabel(hour)) ×
+                    </button>
+                }
+                @if (HasFilters)
+                {
+                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                }
+            </div>
+        </header>
+        <div class="git-controls git-history-controls">
+            <GitWorkspaceSearch Value="@Route.Value("q")" Label="@Text.T("GitWorkbench:HistSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")"
+                                Changed='value => Route.Filter(("q", value))' />
+            <div class="git-selection">
+                <MudSelect T="string" Value="@repository" ValueChanged='value => Route.Filter(("repo", value))'
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@Text.T("GitWorkbench:HistAllRepos")">
+                    <MudSelectItem T="string" Value="@string.Empty">@Text.T("GitWorkbench:HistAllRepos")</MudSelectItem>
+                    @foreach (var option in RepositoryOptions(repository))
+                    {
+                        <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            <div class="git-selection">
+                <MudSelect T="string" Value="@trigger" ValueChanged='value => Route.Filter(("trigger", value))'
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@Text.T("GitWorkbench:HistAllTriggers")">
+                    <MudSelectItem T="string" Value="@string.Empty">@Text.T("GitWorkbench:HistAllTriggers")</MudSelectItem>
+                    @foreach (var item in Triggers)
+                    {
+                        <MudSelectItem T="string" Value="@(item?.ToString() ?? "DeleteLocal")">@Text.Trigger(item)</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            <div class="git-filters git-history-filters" role="group" aria-label="@Text.T("GitWorkbench:HistAllOutcomes")">
+                <MoFilterChip Label="@Text.T("GitWorkbench:HistAllOutcomes")" Role="MoVisualRole.Primary" Selected="@(outcome is null)"
+                              SelectedChanged='() => Route.Filter(("outcome", null))' Pill="true" Class="mo-vl-chip--instrument" />
+                @foreach (var item in Enum.GetValues<GitHistoryOutcome>())
+                {
+                    <MoFilterChip Label="@Text.Outcome(item)" Role="@GitWorkspaceModel.Role(item)" Count="@baseSet.Count(entry => entry.Outcome == item)"
+                                  Selected="@(outcome == item.ToString())" ShowDot="true"
+                                  SelectedChanged='() => Route.Filter(("outcome", outcome == item.ToString() ? null : item.ToString()))'
+                                  Pill="true" Class="mo-vl-chip--instrument" />
+                }
+            </div>
+        </div>
+        @if (displayed.Length == 0)
+        {
+            <MoContentState Compact="true" role="status">
+                <MoIcon Icon="@MoIcons.Search" Size="20px" />
+                <p>@Text.T("GitWorkbench:HistNoMatches")</p>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+            </MoContentState>
+        }
+        else
+        {
+            <div class="git-table-wrap">
+                <table class="git-table git-history-table" aria-labelledby="git-ledger-title">
+                    <thead><tr>@foreach (var key in Columns) { <th scope="col">@Text.T($"GitWorkbench:HistCols:{GitWorkspaceText.KeyPart(key)}")</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var entry in displayed)
+                        {
+                            var id = Text.Safe(entry.RepositoryId);
+                            var message = Text.EventMessage(entry);
+                            var url = Route.InspectEvent(entry.Id);
+                            var at = entry.ActivityAtUtc;
+                            <tr @key="entry.Id" class="@(Route.Event == entry.Id.ToString("N") ? "git-selected-row" : null)">
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Time")">
+                                    <time class="mo-vl-mono" datetime="@at.ToString("O")">@Clock.Format(at)</time>
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Repo")"><div class="git-cell-stack">
+                                    <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                                    <small class="mo-vl-mono">@Text.Display(entry.Branch)</small>
+                                </div></td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Trigger")"><span class="mo-vl-capsule mo-vl-capsule--outline">@Text.Trigger(entry.Trigger)</span></td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Outcome")"><div class="git-cell-stack">
+                                    <GitStatus Label="@Text.Outcome(entry.Outcome)" Role="@GitWorkspaceModel.Role(entry.Outcome)" />
+                                    @if (entry.FailedStage is { } stage) { <small class="git-inline-error">@Text.Stage(stage)</small> }
+                                    @if (entry.ReplacedDirtyWorktree)
+                                    {
+                                        <small class="git-role-text mo-vl-role--warning">@Text.T("GitWorkbench:HistReplacedDirty")</small>
+                                    }
+                                </div></td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Commits")"><GitCommitDelta Entry="entry" Text="Text" /></td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Duration")" class="mo-vl-mono git-number">@Text.Duration(entry.DurationMilliseconds)</td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Message")">
+                                    <p class="git-ledger-message @(entry.Outcome == GitHistoryOutcome.Failed ? "git-inline-error" : null)" title="@message">@message</p>
+                                </td>
+                                <td data-label="@Text.T("GitWorkbench:HistCols:Action")">
+                                    <a class="git-icon-link" href="@url" title="@Text.T("GitWorkbench:InspectAction")" aria-label="@Text.T("GitWorkbench:InspectRecord", id)">
+                                        <MoIcon Icon="@MoIcons.ChevronRight" Size="17px" />
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    /// <summary>The accepted runtime snapshot.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceController Workspace { get; set; } = default!;
+    /// <summary>The derived activity and repository scope.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceModel Model { get; set; } = default!;
+    /// <summary>The localized chart and ledger labels.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>The shareable filter and selection state.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+
+    private static readonly string[] Columns = ["time", "repo", "trigger", "outcome", "commits", "duration", "message", "action"];
+    private static readonly GitSyncTrigger?[] Triggers = [GitSyncTrigger.Webhook, GitSyncTrigger.Manual, GitSyncTrigger.Startup, null];
+    private bool HasFilters => new[] { "repo", "trigger", "outcome", "hour", "q" }.Any(key => Route.Value(key) is not null);
+
+    private void ClearFilters() => Route.Filter(("repo", null), ("trigger", null), ("outcome", null), ("hour", null), ("q", null));
+
+    private bool Matches(GitSyncHistoryEntry entry, string? query, string repository, string trigger, string? hour) =>
+        (repository.Length == 0 || GitWorkspaceModel.Ids.Equals(repository, entry.RepositoryId))
+        && (trigger.Length == 0 || trigger == (entry.Trigger?.ToString() ?? "DeleteLocal"))
+        && (hour is null || hour == GitActivityTime.BucketKey(entry.ActivityAtUtc, Clock))
+        && (string.IsNullOrWhiteSpace(query) || new[] { entry.Id.ToString(), entry.RepositoryId, entry.Branch, entry.Trigger?.ToString(),
+            entry.Outcome.ToString(), entry.PreviousCommit, entry.CurrentCommit, entry.FailedStage, Text.EventMessage(entry),
+            Text.Outcome(entry.Outcome), Text.Trigger(entry.Trigger), Text.Stage(entry.FailedStage) }
+            .Any(value => Text.Safe(value).Contains(query, StringComparison.OrdinalIgnoreCase)));
+
+    private IEnumerable<string> RepositoryOptions(string current) => Model.References.Select(reference => reference.RepositoryId)
+        .Concat(Model.Events.Select(entry => entry.RepositoryId)).Append(current).Where(id => id.Length > 0)
+        .Select(Text.Safe).Distinct(GitWorkspaceModel.Ids).Order(GitWorkspaceModel.Ids);
+
+    private string HourLabel(string key) => long.TryParse(key, out var value) &&
+        value >= DateTimeOffset.MinValue.AddDays(1).ToUnixTimeMilliseconds() && value <= DateTimeOffset.MaxValue.AddDays(-1).ToUnixTimeMilliseconds()
+        ? GitActivityTime.HoursLabel(DateTimeOffset.FromUnixTimeMilliseconds(value), Clock)
+        : Text.Safe(key);
+
+    private RenderFragment Mark(object value, MoVisualRole role, string? href = null) =>
+        @<MoValueMark Role="role" Href="@href" Class="mo-vl-mono">@value</MoValueMark>;
+    private static RenderFragment Plain(string text) => builder => builder.AddContent(0, text);
+}

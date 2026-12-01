@@ -114,6 +114,10 @@ public sealed record McpCatalogEntryInfo
     /// </summary>
     public string? DisabledReason { get; }
 
+    /// <summary>Whether the local server is enabled in the host's startup exposure. Null means external or not yet observed.</summary>
+    /// <remarks>Independent of agent access, and not a statement about network reachability.</remarks>
+    public bool? HostExposureActive { get; init; }
+
     /// <summary>
     /// Tools known for this catalog entry.
     /// </summary>

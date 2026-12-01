@@ -1,40 +1,59 @@
 @using Microsoft.Extensions.Localization
+@using Monica.AI.Configuration.Models
 @using Monica.AI.UI.Localization
-@using Monica.AI.UI.Pages
-@using Monica.UI.Shared.Components.Navigation
+@using Monica.UI.Shared.Services
 @inject IStringLocalizer<AIResource> L
+@inject MoTimeFormatter UiTime
 
-<div class="ai-administration-frame">
-    <header class="ai-administration-header">
-        <div class="ai-administration-heading">
-            <span class="ai-administration-eyebrow">@L["Administration:Title"]</span>
-            <h1>@Title</h1>
-            <p>@Description</p>
+<header class="ai-administration-header">
+    <span class="ai-administration-seal"><MoIcon Icon="@Icon" Size="24px" /></span>
+    <div class="ai-administration-heading">
+        <span class="ai-administration-eyebrow">@L["Workspace:Eyebrow"]</span>
+        <h1 tabindex="-1" data-aiw-focus-home>@Title</h1>
+        <p>@Description</p>
+        <div class="ai-administration-meta">
+            <span class="mo-vl-status mo-vl-status--pill @(Environment.EnvironmentName == "Production" ? "mo-vl-role--warning" : "mo-vl-role--info")"><i class="mo-vl-swatch"></i>@Environment.ApplicationName · @Environment.EnvironmentName</span>
+            @if (Revision is { } revision)
+            {
+                <code>@L[ProviderSnapshot is null ? "Workspace:CapabilityRevision" : "Workspace:Revision", revision]</code>
+            }
         </div>
-        <div class="ai-administration-actions">@Actions</div>
-    </header>
-    <MoWorkbenchNavigation Label="@L["Administration:Navigation"]">
-        <a href="@ProviderManagePage.PAGE_URL" aria-current="@(IsProviderPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Network" Size="1.5rem" />@L["Administration:Providers"]
-        </a>
-        <a href="@AgentCapabilityManagePage.PAGE_URL" aria-current="@(!IsProviderPage && !IsMcpPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Puzzle" Size="1.5rem" />@L["Administration:Skills"]
-        </a>
-        <a href="@McpCapabilityManagePage.PAGE_URL" aria-current="@(!IsProviderPage && IsMcpPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Workflow" Size="1.5rem" />@L["Administration:Mcp"]
-        </a>
-    </MoWorkbenchNavigation>
-</div>
+    </div>
+    <div class="ai-administration-actions">
+        @if (CapturedAt is { } capturedAt)
+        {
+            <div class="ai-administration-capture">
+                <span>@L["Workspace:Snapshot"]</span><time datetime="@capturedAt.ToString("O")" title="@UiTime.Format(capturedAt)">@UiTime.FormatTime(capturedAt)</time>
+            </div>
+        }
+        @Actions
+    </div>
+</header>
+<AIWorkspaceNavigation Current="@Current" ProviderSnapshot="@ProviderSnapshot" CapabilitySnapshot="@CapabilitySnapshot" />
 
 @code {
-    /// <summary>Gets or sets the localized page title.</summary>
+    [Inject] private Microsoft.Extensions.Hosting.IHostEnvironment Environment { get; set; } = null!;
+
+    /// <summary>Localized heading for the active AI administration route.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
-    /// <summary>Gets or sets the localized scope description for this page.</summary>
+    /// <summary>Localized scope description.</summary>
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
-    /// <summary>Gets or sets whether provider management is current; the default is false.</summary>
-    [Parameter] public bool IsProviderPage { get; set; }
-    /// <summary>Gets or sets whether MCP management is current. When both page flags are false, skills are current.</summary>
-    [Parameter] public bool IsMcpPage { get; set; }
-    /// <summary>Gets or sets the native page action controls.</summary>
+    /// <summary>The active AI workspace route and its masthead icon.</summary>
+    [Parameter, EditorRequired] public string Current { get; set; } = string.Empty;
+    /// <summary>The provider snapshot when supplied by the route.</summary>
+    [Parameter] public AIConfigurationSnapshot? ProviderSnapshot { get; set; }
+    /// <summary>The capability snapshot when supplied by the route.</summary>
+    [Parameter] public AgentCapabilityManagementInfo? CapabilitySnapshot { get; set; }
+    /// <summary>The capture time for the snapshot shown by the route.</summary>
+    [Parameter] public DateTimeOffset? CapturedAt { get; set; }
+    /// <summary>Actions for the active route.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
+
+    private long? Revision => ProviderSnapshot?.Revision ?? CapabilitySnapshot?.Revision;
+    private string Icon => Current switch
+    {
+        "/ai-providers" => MoIcons.Network,
+        "/ai/capabilities/mcp" => MoIcons.Workflow,
+        _ => MoIcons.Puzzle
+    };
 }

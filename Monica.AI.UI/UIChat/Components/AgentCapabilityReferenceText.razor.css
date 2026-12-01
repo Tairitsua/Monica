@@ -11,3 +11,6 @@
 .capability-reference-text ::deep .capability-reference-token .mud-chip-content {
     line-height: 1;
 }
+
+.capability-reference-token { display:inline-flex; vertical-align:baseline; align-items:center; gap:4px; font-family:var(--mo-font-family-mono,monospace); overflow-wrap:anywhere; cursor:pointer; }
+.capability-reference-token:hover:not(:disabled) { text-decoration:underline; }

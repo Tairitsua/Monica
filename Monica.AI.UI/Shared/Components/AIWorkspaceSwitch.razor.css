@@ -1,0 +1,12 @@
+.workspace-switch { display: inline-flex; align-items: center; gap: 11px; width: max-content; max-width: 100%; color: var(--mud-palette-text-primary); cursor: pointer; font-size: 13px; }
+.workspace-switch.is-prominent { padding: 7px 10px; border: 1px solid var(--mud-palette-lines-inputs); background: var(--mud-palette-surface); border-radius: 999px; }
+.workspace-switch.is-compact { gap: 6px; font-size: 12px; }
+.workspace-switch input { appearance: none; display: inline-block; position: relative; flex: none; width: 34px; height: 20px; margin: 0; background: var(--mud-palette-background-gray); border: 1px solid var(--mud-palette-lines-inputs); border-radius: 999px; cursor: pointer; }
+.workspace-switch input::after { content: ""; position: absolute; inset: 2px auto auto 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--mud-palette-text-secondary); transition: transform 120ms ease; }
+.workspace-switch input:checked { background: var(--mud-palette-primary); border-color: var(--mud-palette-primary); }
+.workspace-switch input:checked::after { background: var(--mud-palette-primary-text); transform: translateX(14px); }
+.workspace-switch input:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.workspace-switch input:disabled { opacity: .62; cursor: default; }
+.workspace-switch.is-compact input { width: 30px; height: 18px; }
+.workspace-switch.is-compact input::after { width: 12px; height: 12px; }
+.workspace-switch.is-compact input:checked::after { transform: translateX(12px); }

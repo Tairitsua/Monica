@@ -12,3 +12,8 @@
 .session-footer ::deep .archive-manager-button { justify-content: flex-start; width: 100%; padding: 8px 10px; text-transform: none; color: var(--mud-palette-text-secondary); font-size: .8125rem; }
 .session-footer ::deep .mud-button-label { width: 100%; justify-content: flex-start; }
 .archive-count { margin-left: auto; font-size: .6875rem; font-variant-numeric: tabular-nums; }
+
+.session-header { padding: 14px 12px 4px; }
+.session-header ::deep .mud-input-control { margin:8px 0 0; }
+.session-header ::deep .mud-input > input { font-size:12px; padding:7px 10px; }
+.session-header ::deep .new-chat-button { min-height:34px; padding-block:5px; }

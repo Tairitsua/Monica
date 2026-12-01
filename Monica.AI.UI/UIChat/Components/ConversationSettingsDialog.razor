@@ -1,0 +1,81 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.AI.UI.UIChat.Support
+@using Monica.UI.Shared.Components.Dialogs
+@inject IStringLocalizer<AIResource> L
+
+<MudDialog>
+    <TitleContent><MoDialogHeading Text="@L["Workbench:ConversationSettings"]" /></TitleContent>
+    <DialogContent>
+        <div class="conversation-settings">
+            <section>
+                <h3>@L["Workspace:ReadingWidth"]</h3>
+                <div class="width-actions">
+                    <MudButton Size="Size.Small" Variant="@WidthVariant(680)" OnClick="@(() => _width = 680)">@L["Workspace:CompactWidth"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="@WidthVariant(ChatReadingWidthSession.DEFAULT_WIDTH)" OnClick="@(() => _width = ChatReadingWidthSession.DEFAULT_WIDTH)">@L["Workspace:BalancedWidth"]</MudButton>
+                    <MudButton Size="Size.Small" Variant="@WidthVariant(1160)" OnClick="@(() => _width = 1160)">@L["Workspace:WideWidth"]</MudButton>
+                    <MudButton Size="Size.Small" OnClick="@(() => _width = ChatReadingWidthSession.DEFAULT_WIDTH)">@L["Workspace:DefaultWidth"]</MudButton>
+                </div>
+                <div class="width-slider">
+                    <input type="range" min="@ChatReadingWidthSession.MIN_WIDTH" max="@ChatReadingWidthSession.MAX_WIDTH" step="10" @bind="_width" @bind:event="oninput" aria-label="@L["Workspace:ReadingWidth"]" />
+                    <output>@L["Workspace:ReadingWidthValue", _width]</output>
+                </div>
+            </section>
+            @if (Settings is not null)
+            {
+                <section><h3>@L["Provider:Settings:SystemPrompt"]</h3>
+                    <MudTextField T="string" @bind-Value="_prompt" Label="@L["Provider:Settings:SystemPrompt"]" HelperText="@L["Workspace:SystemPromptHelp"]"
+                                  Lines="4" MaxLines="12" Variant="Variant.Outlined" />
+                </section>
+                <section><h3>@L["Workbench:ContextCapacity"]</h3>
+                    <MudSwitch T="bool" @bind-Value="_automatic" Color="Color.Primary" Label="@L["Workbench:AutoCompact"]" />
+                    <div class="conversation-context-fields">
+                        <MudNumericField T="int" @bind-Value="_threshold" Min="1" Max="99" Adornment="Adornment.End" AdornmentText="%" Label="@L["Workbench:CompactionThreshold"]" Variant="Variant.Outlined" />
+                        <MudNumericField T="int" @bind-Value="_retained" Min="1" Label="@L["Workbench:RetainedTurns"]" Variant="Variant.Outlined" />
+                        <MudNumericField T="int?" @bind-Value="_output" Min="@((int?)1)" Label="@L["Workbench:OutputBudget"]" Variant="Variant.Outlined" />
+                    </div>
+                </section>
+            }
+            else { <p>@L["Workspace:NoConversation"]</p> }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">@L["Common:Actions:Save"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [Parameter] public ChatSessionSettings? Settings { get; set; }
+    [Parameter] public int Width { get; set; } = ChatReadingWidthSession.DEFAULT_WIDTH;
+
+    private int _width, _threshold, _retained;
+    private int? _output;
+    private bool _automatic;
+    private string? _prompt;
+    protected override void OnInitialized()
+    {
+        _width = Width;
+        if (Settings is not { } settings) return;
+        _prompt = settings.SystemPrompt;
+        _automatic = settings.AutomaticCompaction;
+        _threshold = (int)Math.Round(settings.CompactionThreshold * 100);
+        _retained = settings.RetainedTurns;
+        _output = settings.MaxOutputTokens;
+    }
+
+    private Variant WidthVariant(int target) => _width == target ? Variant.Filled : Variant.Outlined;
+    private void Save()
+    {
+        var updated = Settings is null ? null : Settings with
+        {
+            SystemPrompt = string.IsNullOrWhiteSpace(_prompt) ? null : _prompt,
+            AutomaticCompaction = _automatic,
+            CompactionThreshold = _threshold / 100d,
+            RetainedTurns = _retained,
+            MaxOutputTokens = _output
+        };
+        Dialog.Close(DialogResult.Ok(new ConversationSettingsEdit(_width, updated)));
+    }
+}

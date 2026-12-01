@@ -1,0 +1,16 @@
+<label class="workspace-switch @(Compact ? "is-compact" : null) @(Prominent ? "is-prominent" : null)">
+    <input type="checkbox" role="switch" @bind:get="Value" @bind:set="OnChange" disabled="@Disabled" aria-label="@AccessibleName" />
+    @if (Label is not null) { <span>@Label</span> }
+</label>
+
+@code {
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public bool Prominent { get; set; }
+    [Parameter] public string? AccessibleName { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+
+    private Task OnChange(bool value) => Disabled ? Task.CompletedTask : ValueChanged.InvokeAsync(value);
+}

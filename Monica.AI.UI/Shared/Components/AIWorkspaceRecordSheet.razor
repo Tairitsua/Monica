@@ -1,0 +1,29 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Dialogs
+@inject IStringLocalizer<AIResource> L
+
+<MoSideSheet Open="true" Width="520px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true" DismissRequested="Dismissed"
+             ActiveTabIndex="Tab" ActiveTabIndexChanged="TabChanged" TabPanels="TabPanels">
+    <TitleContent>
+        <div class="aiw-sheet-title">
+            <span>@Kind</span>
+            <h2>@Title</h2>
+            <div>@Subtitle</div>
+        </div>
+    </TitleContent>
+    <HeaderContent>@Actions</HeaderContent>
+    <ChildContent><div class="aiw-sheet-content">@ChildContent</div></ChildContent>
+</MoSideSheet>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public string? Kind { get; set; }
+    [Parameter] public RenderFragment? Subtitle { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public RenderFragment? TabPanels { get; set; }
+    [Parameter] public int Tab { get; set; }
+    [Parameter] public EventCallback<int> TabChanged { get; set; }
+    [Parameter] public EventCallback Dismissed { get; set; }
+}

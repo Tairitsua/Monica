@@ -1,0 +1,164 @@
+@inject MoTimeFormatter Clock
+
+@{
+    var id = Text.Safe(Repository.Id);
+    var credentialId = Repository.CredentialId;
+    var credential = Model.Credentials.FirstOrDefault(item => GitWorkspaceModel.Ids.Equals(item.Info.Id, credentialId));
+    var missing = credentialId is not null && Model.CanCheckReferences && credential is null;
+    var recent = History?.Entries.Where(entry => GitWorkspaceModel.Ids.Equals(entry.RepositoryId, Repository.Id)).ToArray() ?? [];
+    var samePath = string.Equals(Repository.LocalPath, Repository.ResolvedLocalPath, StringComparison.Ordinal);
+}
+
+<p class="git-evidence-note">@Text.T("GitWorkbench:SheetLossHint")</p>
+@if (!string.IsNullOrWhiteSpace(Repository.LastError))
+{
+    <MoSemanticCallout Severity="MoVisualRole.Error" Title="@Text.T("GitWorkbench:SheetErrorTitle")">
+        <code class="git-error-evidence mo-vl-mono">@Text.Safe(Repository.LastError)</code>
+        @if (credentialId is not null)
+        {
+            <div class="git-evidence-links">
+                <a class="mo-vl-soft-action mo-vl-role--error" href="@Route.InspectCredential(Text.Safe(credentialId), id)">
+                    <MoIcon Icon="@MoIcons.Key" Size="14px" />@Text.T("GitWorkbench:SheetInspectCredCta", Text.Safe(credentialId)) <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                </a>
+                <a class="mo-vl-link" href="@GitWorkspaceRoute.CredentialPage(Text.Safe(credentialId))">@Text.T("GitWorkbench:OpenInCredentials")</a>
+            </div>
+        }
+    </MoSemanticCallout>
+}
+@if (Repository.State == GitRepositorySyncState.Syncing)
+{
+    <MoSemanticCallout Severity="MoVisualRole.Info" Title="@Text.Status(GitRepositorySyncState.Syncing)">
+        <GitStageProgress Repository="Repository" Text="Text" />
+        <p>@Text.T("GitWorkbench:StageProgressHint")</p>
+    </MoSemanticCallout>
+}
+@if (Workspace.Outcome is { } outcome && outcome.Scope.Kind != GitCommandKind.SyncAll &&
+    GitWorkspaceModel.Ids.Equals(outcome.Scope.Targets[0].Id, Repository.Id))
+{
+    var failure = outcome.FacadeError ?? outcome.SyncResults.FirstOrDefault(item => !item.Success)?.Message
+        ?? (outcome.DeleteResult?.Success == false ? outcome.DeleteResult.Message : null);
+    <MoSemanticCallout Severity="@(failure is null ? MoVisualRole.Success : MoVisualRole.Error)"
+                       Title="@Text.T(failure is null ? "GitWorkbench:OperationSucceeded" : "GitWorkbench:OperationFailed")">
+        @(failure is null ? Text.T(outcome.Scope.Kind == GitCommandKind.DeleteLocal ? "GitWorkbench:ResultDeleted" : "GitWorkbench:OperationSucceeded") : Text.Safe(failure))
+    </MoSemanticCallout>
+}
+<section class="git-evidence-section">
+    <header>
+        <h3>@Text.T("GitWorkbench:SheetSecHistory") <span class="git-evidence-count">@recent.Length</span></h3>
+        <a class="mo-vl-link" href="@GitWorkspaceRoute.HistoryForRepository(id)">@Text.T("GitWorkbench:OpenInHistory") <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>
+    </header>
+    @if (HistoryError is not null || Workspace.HistoryFailure is not null && History is null)
+    {
+        <p class="git-evidence-note">@Text.T("GitWorkbench:HistoryUnavailable") @Text.Safe(HistoryError ?? Workspace.HistoryFailure?.Detail)</p>
+    }
+    @if (recent.Length == 0 && History is not null)
+    {
+        <p class="git-evidence-note">@Text.T("GitWorkbench:TlNoEvents")</p>
+    }
+    @if (recent.Length > 0)
+    {
+        <ul class="git-evidence-records">
+            @foreach (var entry in recent.Take(5))
+            {
+                var at = entry.ActivityAtUtc;
+                <li @key="entry.Id">
+                    <a class="git-evidence-record" href="@Route.InspectEvent(entry.Id, id)">
+                        <i class="mo-vl-swatch @GitWorkspaceModel.Role(entry.Outcome).ToCssClass()" aria-hidden="true"></i>
+                        <div>
+                            <div class="git-evidence-record-title"><b>@Text.Outcome(entry.Outcome)</b><span>@Text.Trigger(entry.Trigger)</span>
+                                <time class="mo-vl-mono" datetime="@at.ToString("O")" title="@Clock.Format(at)">@Clock.FormatTime(at)</time>
+                            </div>
+                            <div class="git-evidence-record-meta">
+                                @if (entry.FailedStage is { } stage) { <span>@Text.Stage(stage)</span> }
+                                else if (entry.Outcome == GitHistoryOutcome.Syncing) { <span>@Text.Stage(Repository.ProgressStage)</span> }
+                                else { <GitCommitDelta Entry="entry" Text="Text" /> }
+                                <span class="mo-vl-mono">@Text.Duration(entry.DurationMilliseconds)</span>
+                            </div>
+                            @if (entry.Outcome == GitHistoryOutcome.Failed)
+                            {
+                                <div class="git-evidence-error-preview mo-vl-mono">@Text.EventMessage(entry)</div>
+                            }
+                        </div>
+                        <MoIcon Icon="@MoIcons.ChevronRight" Size="16px" />
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+</section>
+<section class="git-evidence-section">
+    <h3>@Text.T("GitWorkbench:SheetSecWorktree")</h3>
+    <p class="git-evidence-note">@Text.T("GitWorkbench:SheetAvailabilityHint")</p>
+    <dl class="git-evidence-fields">
+        <GitEvidenceField Label="@Text.T(samePath ? "GitWorkbench:SheetKSamePath" : "GitWorkbench:SheetKResolvedPath")" Value="@Text.Display(Repository.ResolvedLocalPath)"
+                          CopyLabel="@Text.T("GitWorkbench:Copy")" CopyValue="@Text.Safe(Repository.ResolvedLocalPath)" Technical="true" Wide="true" />
+        @if (!samePath)
+        {
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKConfiguredPath")" Value="@Text.Display(Repository.LocalPath)" Technical="true" Wide="true" />
+        }
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKResolvedBranch")" Value="@Text.Display(Repository.ResolvedBranch)" Technical="true" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKAvailable")">
+            <GitStatus Label="@Text.Boolean(Repository.IsAvailable)" Role="@(Repository.IsAvailable ? MoVisualRole.Success : MoVisualRole.Neutral)" Pill="false" />
+        </GitEvidenceField>
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKCommit")" Value="@Text.Display(Repository.CurrentCommit)" CopyLabel="@Text.T("GitWorkbench:Copy")"
+                          CopyValue="@Text.Safe(Repository.CurrentCommit)" Technical="true" Wide="true" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKDirty")">
+            @if (!Repository.IsAvailable) { <span class="git-evidence-note">@Text.T("GitWorkbench:DirtyUnavailable")</span> }
+            else if (Repository.IsDirty) { <GitStatus Label="@Text.T("GitWorkbench:DirtyChip")" Role="MoVisualRole.Warning" Pill="false" /> }
+            else { @Text.Boolean(false) }
+        </GitEvidenceField>
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKSize")" Value="@GitWorkspaceText.Bytes(Repository.WorkingDirectorySizeBytes, true)" Technical="true" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKLastSync")">
+            @if (Repository.LastSyncAtUtc is { } at)
+            {
+                <time class="mo-vl-mono" datetime="@at.ToString("O")">@Clock.Format(at)</time>
+            }
+            else { <span class="git-evidence-note">@Text.T("GitWorkbench:NeverSyncedFull")</span> }
+        </GitEvidenceField>
+        @if (!string.IsNullOrWhiteSpace(Repository.LastSyncMessage))
+        {
+            var latest = recent.FirstOrDefault();
+            <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKServiceMessage")" Value="@(latest is null ? Text.Safe(Repository.LastSyncMessage) : Text.EventMessage(latest))" Wide="true" />
+        }
+    </dl>
+</section>
+<section class="git-evidence-section">
+    <h3>@Text.T("GitWorkbench:SheetSecRemote")</h3>
+    <dl class="git-evidence-fields">
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKRemoteUrl")" Value="@Text.Display(Repository.RemoteUrl)" Technical="true" Wide="true"
+                          CopyLabel="@Text.T("GitWorkbench:Copy")" CopyValue="@Text.Safe(Repository.RemoteUrl)" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKProvider")" Value="@Text.Display(Repository.Provider)" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKConfiguredBranch")" Value="@(Repository.ConfiguredBranch is null ? Text.T("GitWorkbench:AutoBranch") : Text.Safe(Repository.ConfiguredBranch))" Technical="true" />
+        <GitEvidenceField Label="@Text.T("GitWorkbench:SheetKCredential")" Wide="true">
+            @if (credentialId is null)
+            {
+                <span class="git-evidence-note">@Text.T("GitWorkbench:SheetAnonymousNote")</span>
+            }
+            else
+            {
+                <a class="mo-vl-capsule mo-vl-mono @(missing ? "mo-vl-role--error" : "mo-vl-role--primary")"
+                   href="@Route.InspectCredential(Text.Safe(credentialId), id)"><MoIcon Icon="@MoIcons.Key" Size="14px" /> @Text.Safe(credentialId)</a>
+                @if (missing) { <GitStatus Label="@Text.T("GitWorkbench:MissingCredInline")" Role="MoVisualRole.Error" /> }
+                else if (credential?.Info.HasSecret == false) { <GitStatus Label="@Text.T("GitWorkbench:RuntimeOnlyInline")" Role="MoVisualRole.Warning" /> }
+                <a class="mo-vl-link" href="@GitWorkspaceRoute.CredentialPage(Text.Safe(credentialId))">@Text.T("GitWorkbench:OpenInCredentials")</a>
+            }
+        </GitEvidenceField>
+    </dl>
+</section>
+
+@code {
+    /// <summary>The actual working-copy observation.</summary>
+    [Parameter, EditorRequired] public GitRepositoryStatus Repository { get; set; } = default!;
+    /// <summary>The last command outcome and read state.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceController Workspace { get; set; } = default!;
+    /// <summary>Related accepted credential metadata.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceModel Model { get; set; } = default!;
+    /// <summary>The localized, redacted vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>The owner of cross-links and the selection trail.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+    /// <summary>The accepted history backing the recent-operations list.</summary>
+    [Parameter] public GitSyncHistorySnapshot? History { get; set; }
+    /// <summary>The reason that an on-demand history read failed.</summary>
+    [Parameter] public string? HistoryError { get; set; }
+}

@@ -28,10 +28,19 @@ public sealed class GitPresentationPrivacy
     }
 
     /// <summary>Redacts before bounding to 32,768 UTF-16 code units including a trailing ellipsis when truncated.</summary>
-    public string Redact(string? text)
+    public string Redact(string? text) => Redact(text, null);
+
+    internal string Redact(string? text, string? resolvedSecret)
     {
         if (string.IsNullOrEmpty(text)) return text ?? "";
         var result = text;
+        if (!string.IsNullOrWhiteSpace(resolvedSecret))
+        {
+            var encoded = Uri.EscapeDataString(resolvedSecret);
+            if (!string.Equals(encoded, resolvedSecret, StringComparison.Ordinal))
+                result = result.Replace(encoded, "[redacted]", StringComparison.Ordinal);
+            result = result.Replace(resolvedSecret, "[redacted]", StringComparison.Ordinal);
+        }
         foreach (var secret in _knownSecrets) result = result.Replace(secret, "[redacted]", StringComparison.Ordinal);
         result = _urlUserInfo.Replace(result, "$1[redacted]@");
         result = _secretQuery.Replace(result, "$1[redacted]");
