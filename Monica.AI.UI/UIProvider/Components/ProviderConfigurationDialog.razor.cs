@@ -154,6 +154,7 @@ public partial class ProviderConfigurationDialog
                 {
                     [nameof(ModelConfigurationDialog.Model)] = model,
                     [nameof(ModelConfigurationDialog.ProviderType)] = _type,
+                    [nameof(ModelConfigurationDialog.ProviderName)] = string.IsNullOrWhiteSpace(_name) ? _id : _name,
                     [nameof(ModelConfigurationDialog.IsProviderDraft)] = true,
                     [nameof(ModelConfigurationDialog.OnDiscover)] = (Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>>)(ct =>
                         _lifetime.RunAsync<Result<IReadOnlyList<AIModelConfiguration>>>(async ownerToken =>

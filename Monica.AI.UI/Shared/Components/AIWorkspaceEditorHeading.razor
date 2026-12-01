@@ -1,0 +1,24 @@
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
+
+<div class="aiw-editor-heading">
+    <span class="aiw-editor-tile mo-vl-tile @Tone.ToCssClass()" aria-hidden="true"><MoIcon Icon="@Icon" Size="16px" /></span>
+    <div>
+        <MoDialogHeading Text="@Title" />
+        <p>@Caption</p>
+    </div>
+</div>
+
+@code {
+    /// <summary>Localized title of the active workbench command.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>Localized scope or the active provider's display identity.</summary>
+    [Parameter, EditorRequired] public string Caption { get; set; } = string.Empty;
+
+    /// <summary>Catalog glyph for the command's subject.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
+    /// <summary>Semantic color of the heading tile.</summary>
+    [Parameter] public MoVisualRole Tone { get; set; } = MoVisualRole.Primary;
+}

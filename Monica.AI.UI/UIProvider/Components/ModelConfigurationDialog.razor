@@ -2,124 +2,157 @@
 @using Monica.AI.Configuration.Models
 @using Monica.AI.Providers
 @using Monica.AI.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.AI.UI.Shared.Components
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MudDialog Class="aiw-compact-dialog aiw-editor aiw-model-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
     <TitleContent>
-        <div class="model-dialog-heading">
-            <MoDialogHeading Text="@(Model is null ? L["Settings:AddModel"] : L["Settings:EditModel"])" />
-            @if (IsProviderDraft) { <p>@L["Settings:Dialog:NestedModelScope"]</p> }
-        </div>
+        <AIWorkspaceEditorHeading Title="@(Model is null ? L["Settings:AddModel"] : L["Settings:EditModel"])"
+                                  Caption="@ProviderCaption" Icon="@(_kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Braces)" Tone="MoVisualRole.Info" />
     </TitleContent>
     <DialogContent>
-        <div class="model-form">
+        <div class="aiw-editor-fields model-form">
+            @if (IsProviderDraft) { <p class="form-help">@L["Settings:Dialog:NestedModelScope"]</p> }
             <fieldset class="model-fields" aria-busy="@Busy.ToString().ToLowerInvariant()">
                 <section class="form-section">
-                    <div class="metadata-heading">
+                    <div class="editor-section-heading">
                         <h3>@L["Settings:Dialog:ModelIdentity"]</h3>
                         @if (OnDiscover is not null)
                         {
-                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Wand" aria-disabled="@((Busy || string.IsNullOrWhiteSpace(_name)).ToString().ToLowerInvariant())" OnClick="FetchMetadataAsync">@L["Settings:FillMetadata"]</MudButton>
+                            <MudButton Class="aiw-editor-small-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Wand"
+                                       Disabled="@(Busy || string.IsNullOrWhiteSpace(_name))" OnClick="FetchMetadataAsync">@L["Settings:FillMetadata"]</MudButton>
                         }
                     </div>
-                    <p class="form-help">@L["Settings:ModelHelp"]</p>
-                <MudTextField Disabled="@Busy" T="string" @ref="_nameField" @bind-Value="_name" Label="@L["Settings:ModelId"]" Required="true" RequiredError="@L["Common:Validation:Required"]" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                <div class="form-grid">
-                    <MudTextField Disabled="@Busy" T="string" @bind-Value="_display" Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudSelect PopoverClass="aiw-select-popover" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" Disabled="@Busy" T="AIModelKind" @bind-Value="_kind" Label="@L["Settings:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        <MudSelectItem T="AIModelKind" Value="@AIModelKind.Chat">@L["Workbench:Chat"]</MudSelectItem>
-                        <MudSelectItem T="AIModelKind" Value="@AIModelKind.Embedding">@L["Settings:Embedding"]</MudSelectItem>
-                    </MudSelect>
-                </div>
-                </section>
-                <section class="form-section limits-section">
-                    <h3>@L["Settings:Dialog:Capacity"]</h3>
+                    @if (_fetching) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+                    @if (_metadataMessage is not null) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@_metadataMessage</MudAlert> }
                     <div class="form-grid">
-                    <div>
-                        <ModelSettingLabel Label="@L["Workbench:ContextCapacity"]" Help="@L["Settings:ContextLimitHelp"]" />
-                        <MudTextField ClearIcon="@MoIcons.Close" Disabled="@Busy" T="string" @ref="_contextField" @bind-Value="_contextText" Immediate="true" Placeholder="256K" aria-label="@L["Workbench:ContextCapacity"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@InvalidContext" ErrorText="@L["Settings:InvalidTokenQuantity"]" />
-                        <span class="limit-preview">@TokenPreview(_contextText, _kind == AIModelKind.Chat)</span>
-                    </div>
-                    <div>
-                        <ModelSettingLabel Label="@L["Settings:MaxOutput"]" Help="@L["Settings:OutputLimitHelp"]" />
-                        <MudTextField ClearIcon="@MoIcons.Close" Disabled="@Busy" T="string" @ref="_outputField" @bind-Value="_outputText" Immediate="true" Placeholder="32K" aria-label="@L["Settings:MaxOutput"]"
-                                      Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@InvalidOutput" ErrorText="@L["Settings:InvalidTokenQuantity"]" />
-                        <span class="limit-preview">@TokenPreview(_outputText, false)</span>
-                    </div>
+                        <MudTextField Class="aiw-mono-field" T="string" @ref="_nameField" @bind-Value="_name"
+                                      Label="@L["Settings:ModelId"]" Placeholder="gpt-5.2" Required="true" RequiredError="@L["Common:Validation:Required"]"
+                                      Disabled="@Busy" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" spellcheck="false" autocomplete="off" />
+                        <MudTextField Disabled="@Busy" T="string" @bind-Value="_display" Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true"
+                                   OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square"
+                                   Disabled="@Busy" T="AIModelKind" @bind-Value="_kind" Label="@L["Settings:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
+                            <MudSelectItem T="AIModelKind" Value="@AIModelKind.Chat">@L["Workbench:Chat"]</MudSelectItem>
+                            <MudSelectItem T="AIModelKind" Value="@AIModelKind.Embedding">@L["Settings:Embedding"]</MudSelectItem>
+                        </MudSelect>
+                        <MudTextField Disabled="@Busy" T="string" @bind-Value="_description" Label="@L["Settings:Dialog:ModelDescription"]"
+                                      Variant="Variant.Outlined" Margin="Margin.Dense" />
                     </div>
                 </section>
-                @if (_kind == AIModelKind.Embedding)
-                {
-                    <MudNumericField ClearIcon="@MoIcons.Close" Disabled="@Busy" T="int?" @bind-Value="_dimensions" Label="@L["Settings:EmbeddingDimensions"]" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" />
-                }
-                else
+                <section class="form-section">
+                    <div class="editor-section-heading"><h3>@L["Settings:Dialog:Capacity"]</h3></div>
+                    <div class="form-grid">
+                        <div>
+                            <ModelSettingLabel Label="@L["Workbench:ContextCapacity"]" Help="@L["Settings:ContextLimitHelp"]" />
+                            <MudTextField Class="aiw-mono-field" ClearIcon="@MoIcons.Close" Disabled="@Busy" T="string" @ref="_contextField"
+                                          @bind-Value="_contextText" Immediate="true" Placeholder="256K" aria-label="@L["Workbench:ContextCapacity"]"
+                                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@InvalidContext" ErrorText="@L["Settings:InvalidTokenQuantity"]" />
+                            <span class="limit-preview">@TokenPreview(_contextText, _kind == AIModelKind.Chat)</span>
+                        </div>
+                        @if (_kind == AIModelKind.Chat)
+                        {
+                            <div>
+                                <ModelSettingLabel Label="@L["Settings:MaxOutput"]" Help="@L["Settings:OutputLimitHelp"]" />
+                                <MudTextField Class="aiw-mono-field" ClearIcon="@MoIcons.Close" Disabled="@Busy" T="string" @ref="_outputField"
+                                              @bind-Value="_outputText" Immediate="true" Placeholder="32K" aria-label="@L["Settings:MaxOutput"]"
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Error="@InvalidOutput" ErrorText="@L["Settings:InvalidTokenQuantity"]" />
+                                <span class="limit-preview">@TokenPreview(_outputText, false)</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <MudNumericField Class="aiw-mono-field" ClearIcon="@MoIcons.Close" Disabled="@Busy" T="int?" @bind-Value="_dimensions"
+                                             Label="@L["Settings:EmbeddingDimensions"]" Min="1" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" />
+                        }
+                    </div>
+                </section>
+                @if (_kind == AIModelKind.Chat)
                 {
                     <section class="form-section">
-                        <h3>@L["Settings:Dialog:InputsCapabilities"]</h3>
+                        <div class="editor-section-heading"><h3>@L["Settings:Dialog:InputsCapabilities"]</h3></div>
                         <p class="form-help">@L["Settings:CapabilityHelp"]</p>
-                        <div>
-                        <ModelSettingLabel Label="@L["Settings:InputTypes"]" Help="@L["Settings:InputTypesHelp"]" />
-                        <div class="capability-choices">
-                            <ModelCapabilityCheckbox Label="@L["Settings:TextInput"]" Value="true" Disabled="true" Locked="true" />
-                            <ModelCapabilityCheckbox Label="@L["Settings:ImageInput"]" @bind-Value="_images" Disabled="@Busy" />
-                            <ModelCapabilityCheckbox Label="@L["Settings:NativeDocuments"]" @bind-Value="_documents" Disabled="@Busy" />
-                        </div>
-                        </div>
-                        <div>
-                        <ModelSettingLabel Label="@L["Settings:Capabilities"]" Help="@L["Settings:CapabilityHelp"]" />
-                        <div class="capability-choices">
-                            <ModelCapabilityCheckbox Label="@L["Settings:FunctionTools"]" @bind-Value="_tools" Disabled="@Busy" />
-                            <ModelCapabilityCheckbox Label="@L["Workbench:Reasoning"]" Value="@_reasoning" ValueChanged="SetReasoning" Disabled="@Busy" />
-                        </div>
+                        <div class="capability-groups">
+                            <div>
+                                <ModelSettingLabel Label="@L["Settings:InputTypes"]" Help="@L["Settings:InputTypesHelp"]" />
+                                <div class="capability-choices">
+                                    <ModelCapabilityCheckbox Label="@L["Settings:TextInput"]" Value="true" Locked="true" />
+                                    <ModelCapabilityCheckbox Label="@L["Settings:ImageInput"]" @bind-Value="_images" Disabled="@Busy" />
+                                    <ModelCapabilityCheckbox Label="@L["Settings:NativeDocuments"]" @bind-Value="_documents" Disabled="@Busy" />
+                                </div>
+                            </div>
+                            <div>
+                                <h4>@L["Settings:Capabilities"]</h4>
+                                <div class="capability-choices">
+                                    <ModelCapabilityCheckbox Label="@L["Settings:FunctionTools"]" @bind-Value="_tools" Disabled="@Busy" />
+                                    <ModelCapabilityCheckbox Label="@L["Workbench:Reasoning"]" Value="@_reasoning" ValueChanged="SetReasoning" Disabled="@Busy" />
+                                </div>
+                            </div>
                         </div>
                     </section>
                     @if (_reasoning != false)
                     {
                         <section class="form-section">
-                            <h3>@L["Settings:Dialog:Reasoning"]</h3>
-                            <ModelSettingLabel Label="@L["Settings:ReasoningLevels"]" Help="@L["Settings:ReasoningLevelsHelp"]" />
-                            <ModelReasoningPicker Selected="@SelectedLevelIds" SelectedChanged="SetLevels"
-                                                  @bind-DefaultLevel="_defaultReasoning" Disabled="@Busy" />
-                            <span class="limit-preview">@L["Settings:ReasoningDefaultSummary", _defaultReasoning ?? L["Settings:ReasoningAuto"]]</span>
-                        </section>
-                        <details class="advanced-settings">
-                            <summary>@L["Settings:AdvancedMappings"]</summary>
-                            <p>@L["Settings:MappingHelp"]</p>
-                            @foreach (var level in _levels)
-                            {
-                                <div class="reasoning-row" @key="level">
-                                    <div class="reasoning-row-heading">
-                                        <span>@(string.IsNullOrWhiteSpace(level.Id) ? L["Settings:Dialog:ReasoningLevel"] : level.Id)</span>
-                                        <MudButton Size="Size.Small" StartIcon="@MoIcons.Close" Disabled="@Busy" OnClick="@(() => RemoveLevel(level))">@L["Settings:RemoveLevel"]</MudButton>
-                                    </div>
-                                    <div class="reasoning-fields @(ProviderType == EAIProviderType.Anthropic ? "has-budget" : null)">
-                                    <MudTextField Disabled="@Busy" T="string" @bind-Value="level.Id" Label="@L["Settings:LevelId"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                    <MudTextField Disabled="@Busy" T="string" @bind-Value="level.DisplayName" Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                    <MudTextField Disabled="@Busy" T="string" @bind-Value="level.ProviderValue" Label="@L["Settings:ProviderValue"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                                    @if (ProviderType == EAIProviderType.Anthropic)
+                            <div class="editor-section-heading">
+                                <h3>@L["Settings:Dialog:Reasoning"]</h3>
+                                <span class="form-help mono">@L["Settings:ReasoningDefaultSummary", _defaultReasoning ?? L["Settings:ReasoningAuto"]]</span>
+                            </div>
+                            <p class="form-help">@L["Settings:ReasoningLevelsHelp"]</p>
+                            <ModelReasoningPicker Selected="@SelectedLevelIds" SelectedChanged="SetLevels" @bind-DefaultLevel="_defaultReasoning" Disabled="@Busy" />
+                            <details class="aiw-editor-disclosure advanced-settings">
+                                <summary>
+                                    <MoIcon Icon="@MoIcons.Sliders" Size="13px" />
+                                    <span>@L["Settings:AdvancedMappings"]</span>
+                                    <span class="aiw-editor-count">@_levels.Count</span>
+                                </summary>
+                                <div class="advanced-body">
+                                    <p class="form-help">@L["Settings:MappingHelp"]</p>
+                                    @foreach (var level in _levels)
                                     {
-                                        <MudNumericField Disabled="@Busy" T="int?" @bind-Value="level.Budget" Label="@L["Settings:ThinkingBudget"]" Min="1024" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                        <div class="reasoning-row" @key="level">
+                                            <div class="reasoning-row-heading">
+                                                <span class="mo-vl-badge mo-vl-role--neutral">@(string.IsNullOrWhiteSpace(level.Id) ? L["Settings:Dialog:ReasoningLevel"] : level.Id)</span>
+                                                <MudButton Class="aiw-editor-small-button" Size="Size.Small" StartIcon="@MoIcons.Close" Disabled="@Busy"
+                                                           OnClick="@(() => RemoveLevel(level))">@L["Settings:RemoveLevel"]</MudButton>
+                                            </div>
+                                            <div class="reasoning-fields @(ProviderType == EAIProviderType.Anthropic ? "has-budget" : null)">
+                                                <MudTextField Class="aiw-mono-field" Disabled="@Busy" T="string" @bind-Value="level.Id"
+                                                              Label="@L["Settings:LevelId"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                <MudTextField Disabled="@Busy" T="string" @bind-Value="level.DisplayName"
+                                                              Label="@L["Settings:DisplayName"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                <MudTextField Class="aiw-mono-field" Disabled="@Busy" T="string" @bind-Value="level.ProviderValue"
+                                                              Label="@L["Settings:ProviderValue"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                @if (ProviderType == EAIProviderType.Anthropic)
+                                                {
+                                                    <MudNumericField Class="aiw-mono-field" Disabled="@Busy" T="int?" @bind-Value="level.Budget" Label="@L["Settings:ThinkingBudget"]"
+                                                                     Min="1024" HideSpinButtons="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                                }
+                                            </div>
+                                        </div>
                                     }
+                                    <div>
+                                        <MudButton Class="aiw-editor-small-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy"
+                                                   OnClick="AddLevel">@L["Settings:AddLevel"]</MudButton>
                                     </div>
                                 </div>
-                            }
-                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="AddLevel">@L["Settings:AddLevel"]</MudButton>
-                        </details>
+                            </details>
+                        </section>
                     }
                 }
             </fieldset>
-            @if (_fetching) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
-            @if (_metadataMessage is not null) { <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@_metadataMessage</MudAlert> }
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
         </div>
     </DialogContent>
     <DialogActions>
-        <div class="model-dialog-actions">
-            <MudButton Disabled="@Busy" OnClick="Reset">@L["Settings:ResetForm"]</MudButton>
-            <div><MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" aria-disabled="@Busy.ToString().ToLowerInvariant()">@L["Settings:Dialog:SaveModel"]</MudButton></div>
+        <div class="aiw-editor-actions model-dialog-actions">
+            <MudButton StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="Reset">@L["Settings:ResetForm"]</MudButton>
+            <div>
+                <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync"
+                           aria-disabled="@Busy.ToString().ToLowerInvariant()">@L["Settings:Dialog:SaveModel"]</MudButton>
+            </div>
         </div>
     </DialogActions>
 </MudDialog>

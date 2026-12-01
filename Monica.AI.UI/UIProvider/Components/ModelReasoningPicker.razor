@@ -3,32 +3,56 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="reasoning-picker">
-    <MudMenu Label="@Summary" Variant="Variant.Outlined" EndIcon="@MoIcons.UnfoldVertical"
-             AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" AriaLabel="@L["Settings:ReasoningLevels"]"
-             Disabled="@Disabled" ListClass="pa-0" PopoverClass="mo-reasoning-popover">
-        <ChildContent>
-            <div class="reasoning-menu" @onclick:stopPropagation="true">
-                <MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["Settings:SearchReasoning"]"
-                              aria-label="@L["Settings:SearchReasoning"]" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search"
-                              Variant="Variant.Text" Margin="Margin.Dense" />
+    <MudButton Class="reasoning-trigger" Variant="Variant.Outlined" Disabled="@Disabled" OnClick="TogglePanel"
+               aria-expanded="@(_open ? "true" : "false")" aria-controls="@_panelId" aria-label="@L["Settings:ReasoningLevels"]">
+        <span class="reasoning-chips">
+            @if (Selected.Count == 0) { <span class="reasoning-placeholder">@L["Settings:SelectReasoning"]</span> }
+            @foreach (var id in Selected)
+            {
+                <span class="mo-vl-badge @(IsDefault(id) ? "mo-vl-role--primary" : "mo-vl-role--neutral")">
+                    @id @if (IsDefault(id)) { <MoIcon Icon="@MoIcons.Star" Size="11px" /> }
+                </span>
+            }
+        </span>
+        <MoIcon Icon="@MoIcons.UnfoldVertical" Size="15px" />
+    </MudButton>
+    <div id="@_panelId" hidden="@(!_open)">
+        @if (_open)
+        {
+            <div class="reasoning-menu" role="region" aria-label="@L["Settings:ReasoningLevels"]">
+                <div class="aiw-menu-search">
+                    <MudTextField Class="aiw-search-field" T="string" @bind-Value="_search" Immediate="true" AutoFocus="true"
+                                  Disabled="@Disabled" Placeholder="@L["Settings:SearchReasoning"]" aria-label="@L["Settings:SearchReasoning"]"
+                                  Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                </div>
                 <div class="reasoning-options" role="group" aria-label="@L["Settings:ReasoningLevels"]">
-                    @foreach (var id in Options.Where(id => id.Contains(_search, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool" Value="@Selected.Contains(id, StringComparer.OrdinalIgnoreCase)" ValueChanged="@(value => ToggleAsync(id, value))"
-                                     Label="@id" Dense="true" Color="Color.Primary" />
+                    @{
+                        var matches = Options.Where(id => id.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
                     }
-                    @if (!Options.Any(id => id.Contains(_search, StringComparison.OrdinalIgnoreCase))) { <p>@L["Settings:NoReasoningMatches"]</p> }
+                    @foreach (var id in matches)
+                    {
+                        var selected = Selected.Contains(id, StringComparer.OrdinalIgnoreCase);
+                        <div class="reasoning-choice @(selected ? "is-selected" : null)" @key="id">
+                            <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" T="bool"
+                                         Value="@selected" ValueChanged="@(value => ToggleAsync(id, value))"
+                                         Label="@id" Disabled="@Disabled" Dense="true" Color="Color.Primary" />
+                            @if (IsDefault(id)) { <span class="mo-vl-badge mo-vl-role--primary">@L["Workspace:Default"]</span> }
+                        </div>
+                    }
+                    @if (matches.Length == 0) { <p>@L["Settings:NoReasoningMatches"]</p> }
                 </div>
                 <div class="reasoning-default">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@(DefaultLevel ?? string.Empty)" ValueChanged="@ChangeDefaultAsync" Label="@L["Settings:DefaultReasoning"]"
-                               Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true"
+                               OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square"
+                               T="string" Value="@(DefaultLevel ?? string.Empty)" ValueChanged="ChangeDefaultAsync" Label="@L["Settings:DefaultReasoning"]"
+                               Disabled="@Disabled" Variant="Variant.Outlined" Margin="Margin.Dense">
                         <MudSelectItem T="string" Value="@string.Empty">@L["Settings:ReasoningAuto"]</MudSelectItem>
                         @foreach (var id in Selected) { <MudSelectItem T="string" Value="@id">@id</MudSelectItem> }
                     </MudSelect>
                 </div>
             </div>
-        </ChildContent>
-    </MudMenu>
+        }
+    </div>
 </div>
 
 @code {
@@ -40,18 +64,30 @@
     [Parameter] public string? DefaultLevel { get; set; }
     /// <summary>Reports a default change; deselecting the default resets it to null.</summary>
     [Parameter] public EventCallback<string?> DefaultLevelChanged { get; set; }
-    /// <summary>Prevents opening the picker while its parent is busy.</summary>
+    /// <summary>Prevents edits while the owning model dialog is busy.</summary>
     [Parameter] public bool Disabled { get; set; }
+
     private static readonly string[] StandardLevels = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+    private readonly string _panelId = $"reasoning-levels-{Guid.NewGuid():N}";
     private string _search = string.Empty;
+    private bool _open;
     private IEnumerable<string> Options => StandardLevels.Concat(Selected).Distinct(StringComparer.OrdinalIgnoreCase);
-    private string Summary => Selected.Count == 0 ? L["Settings:SelectReasoning"] : string.Join(", ", Selected);
+
+    private bool IsDefault(string id) => string.Equals(DefaultLevel, id, StringComparison.OrdinalIgnoreCase);
+
+    private void TogglePanel()
+    {
+        _open = !_open;
+        if (!_open) _search = string.Empty;
+    }
+
     private async Task ToggleAsync(string id, bool selected)
     {
         var ids = selected ? Selected.Append(id) : Selected.Where(value => !value.Equals(id, StringComparison.OrdinalIgnoreCase));
         var next = Options.Where(value => ids.Contains(value, StringComparer.OrdinalIgnoreCase)).ToArray();
         await SelectedChanged.InvokeAsync(next);
-        if (!selected && string.Equals(DefaultLevel, id, StringComparison.OrdinalIgnoreCase)) await DefaultLevelChanged.InvokeAsync(null);
+        if (!selected && IsDefault(id)) await DefaultLevelChanged.InvokeAsync(null);
     }
+
     private Task ChangeDefaultAsync(string? value) => DefaultLevelChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value);
 }

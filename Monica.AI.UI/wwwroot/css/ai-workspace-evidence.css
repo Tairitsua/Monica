@@ -39,6 +39,136 @@
 .aiw-compact-dialog .mud-input-helper-text { font-size: 11.5px; line-height: 1.5; }
 .aiw-compact-dialog .mud-dialog-actions .mud-button-root { min-height: 30px; }
 
+/* Editors and menus render through MudBlazor's portal, outside page isolation. */
+.mud-dialog.aiw-editor {
+    --mo-compact-select-height: 33px;
+    width: min(760px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    margin: 12px;
+    border-radius: 12px;
+    background: var(--mud-palette-surface);
+}
+.mud-dialog-container:has(.aiw-editor) > .mud-overlay { backdrop-filter: blur(2px); }
+.aiw-editor :is(.mud-dialog-title, .mud-dialog-actions) { flex: none; }
+.aiw-editor .mud-dialog-content { min-height: 0; overscroll-behavior: contain; }
+.aiw-model-editor .mud-dialog-content { max-height: min(64dvh, 604px); }
+.aiw-editor > .mud-dialog-title .mud-button-close { inset: 15px 14px auto auto; }
+
+.aiw-editor-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    padding: 20px 52px 12px 22px;
+}
+.aiw-editor-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.aiw-editor-heading .mo-dialog-heading { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.35; }
+.aiw-editor-heading p { margin: 4px 0 0; color: var(--mud-palette-text-secondary); font-size: 12.5px; line-height: 1.5; }
+.aiw-editor-tile { flex: none; width: 30px; height: 30px; border-radius: 8px; }
+
+.aiw-editor-fields { container: aiw-editor-fields / inline-size; padding: 4px 22px 12px; font-size: 13px; }
+.aiw-editor .aiw-editor-fields .mud-input-control { margin: 0; min-width: 0; }
+.aiw-editor-fields .mud-input-control-input-container:has(> label.mud-input-label) { display: flex; flex-direction: column; }
+.aiw-editor-fields .mud-input-control-input-container > label.mud-input-label {
+    position: static;
+    order: -1;
+    margin: 0 0 5px;
+    padding: 0;
+    inset: auto;
+    transform: none !important;
+    pointer-events: auto;
+    max-width: 100%;
+    color: var(--mud-palette-text-primary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: normal;
+}
+.aiw-editor-fields .mud-input-control-input-container > label.mud-input-label.mud-input-error { color: var(--mud-palette-error); }
+.aiw-editor-fields .mud-input-control-input-container > label.mud-input-label.mud-disabled { color: var(--mud-palette-text-secondary); }
+.aiw-editor-fields .mud-input.mud-input-outlined { margin: 0; font-size: 13px; font-weight: 400; border-radius: 6px; }
+.aiw-editor-fields .mud-input.mud-input-outlined:not(:has(textarea)) { min-height: var(--mo-compact-select-height); height: var(--mo-compact-select-height); }
+.aiw-editor-fields .mud-input.mud-input-outlined > .mud-input-root {
+    min-height: 0;
+    padding: 5px 10px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.5;
+}
+.aiw-editor-fields .mud-input-outlined > .mud-input-outlined-border { border-color: var(--mud-palette-lines-inputs); top: 0; }
+.aiw-editor-fields .mud-input-outlined > .mud-input-outlined-border legend { display: none; }
+.aiw-editor-fields .mud-input-outlined:focus-within > .mud-input-outlined-border { border-color: var(--mud-palette-primary); border-width: 1.5px; }
+.aiw-editor-fields .mud-input-outlined.mud-input-error > .mud-input-outlined-border { border-color: var(--mud-palette-error); }
+.aiw-editor-fields .mud-input-control-helper-container { margin: 4px 0 0; padding-inline: 0; }
+.aiw-editor-fields .mud-input-helper-text { margin: 0; font-size: 11px; line-height: 1.45; }
+.aiw-editor-fields .mud-input-adornment { margin-block: 0; }
+.aiw-editor-fields .aiw-mono-field .mud-input-root { font-family: var(--mo-font-family-mono); }
+
+.aiw-editor-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    width: 100%;
+    padding: 12px 22px 16px;
+    border-top: 1px solid var(--mud-palette-divider);
+}
+.aiw-editor .aiw-editor-actions .mud-button-root { min-height: 34px; padding-inline: 12px; border-radius: 7px; font-size: 13px; font-weight: 600; }
+.aiw-editor-actions .mud-button-filled-primary:not(.mud-disabled):not([aria-disabled=true]) { color: var(--mud-palette-primary-text); background: var(--mud-palette-primary); }
+.aiw-editor-actions .mud-button-root[aria-disabled=true] { color: var(--mud-palette-text-disabled); background: var(--mud-palette-action-disabled-background); }
+.aiw-editor-fields .aiw-editor-small-button.mud-button-root { min-height: 28px; padding: 3px 9px; border-color: var(--mud-palette-lines-inputs); border-radius: 6px; line-height: 1.4; }
+.aiw-editor-fields .aiw-editor-small-button .mud-button-icon-start { margin-inline: 0 5px; }
+.aiw-editor .mud-button-root[aria-disabled=true]:not(.mud-button-filled) { color: var(--mud-palette-text-disabled); }
+
+.aiw-editor-disclosure {
+    min-width: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 8px;
+    background: var(--mud-palette-background);
+}
+.aiw-editor-disclosure > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 35px;
+    padding: 4px 10px;
+    border-radius: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+}
+.aiw-editor-disclosure > summary::-webkit-details-marker { display: none; }
+.aiw-editor-disclosure > summary:hover { background: var(--mud-palette-action-default-hover); }
+.aiw-editor-disclosure > summary:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.aiw-editor-count { margin-inline-start: auto; padding: 1px 6px; border-radius: 999px; color: var(--mud-palette-text-secondary); background: var(--mud-palette-background-gray); font: 500 11px / 1.4 var(--mo-font-family-mono); }
+@media (max-width: 600px) {
+    .aiw-editor-heading { padding: 16px 48px 10px 14px; }
+    .aiw-editor-fields { padding-inline: 14px; }
+    .aiw-editor-actions { padding: 9px 14px 12px; }
+    .aiw-model-editor .mud-dialog-content { max-height: none; }
+}
+
+.aiw-menu-search { min-width: 0; }
+.aiw-menu-search .aiw-search-field.mud-input-control { margin: 0; min-width: 0; }
+.aiw-menu-search .aiw-search-field .mud-input.mud-input-outlined {
+    margin: 0;
+    min-height: 32px;
+    height: 32px;
+    padding-inline: 9px;
+    border-radius: 6px;
+    background: var(--mud-palette-background);
+    font-size: 12.5px;
+}
+.aiw-menu-search .aiw-search-field input.mud-input-root { min-height: 0; padding: 0 0 0 7px; font-size: 12.5px; line-height: 1.4; }
+.aiw-menu-search .aiw-search-field .mud-input-adornment { margin: 0; }
+.aiw-menu-search .aiw-search-field :is(.mud-input-adornment,.mud-input-clear-button) svg.mud-icon-root { width: 14px; height: 14px; font-size: 14px; }
+.aiw-menu-search .aiw-search-field .mud-input-outlined-border { top: 0; border-color: var(--mud-palette-lines-inputs); }
+.aiw-menu-search .aiw-search-field .mud-input-outlined-border legend { display: none; }
+.aiw-menu-search .aiw-search-field .mud-input:focus-within .mud-input-outlined-border { border-width: 1.5px; border-color: var(--mud-palette-primary); }
+.aiw-model-popover { border: 1px solid var(--mud-palette-divider); border-radius: 8px; }
+
 /* The dialog is rendered in the global provider. Keep this skin scoped to AI workspace records. */
 .aiw-record-sheet.mo-side-sheet--inset-header.mo-side-sheet--compact {
     --mo-side-sheet-gutter: 20px;

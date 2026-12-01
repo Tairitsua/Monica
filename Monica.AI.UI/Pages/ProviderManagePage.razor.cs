@@ -99,6 +99,7 @@ public partial class ProviderManagePage
         {
             [nameof(ModelConfigurationDialog.Model)] = model,
             [nameof(ModelConfigurationDialog.ProviderType)] = provider.Configuration.ProviderType,
+            [nameof(ModelConfigurationDialog.ProviderName)] = DisplayName(provider.Configuration),
             [nameof(ModelConfigurationDialog.OnSave)] = (Func<AIModelConfiguration, Task<string?>>)(draft => Save(draft, CancellationToken.None)),
             [nameof(ModelConfigurationDialog.OnSaveWithCancellation)] = (Func<AIModelConfiguration, CancellationToken, Task<string?>>)Save,
             [nameof(ModelConfigurationDialog.OnDiscover)] = (Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>>)(token => Configuration.DiscoverModelsAsync(provider.Configuration.ProviderId, token))

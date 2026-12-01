@@ -18,6 +18,8 @@ public partial class ModelConfigurationDialog
     [Parameter] public AIModelConfiguration? Model { get; set; }
     /// <summary>Indicates that save changes only the containing unsaved provider draft.</summary>
     [Parameter] public bool IsProviderDraft { get; set; }
+    /// <summary>Display identity of the provider that owns the draft.</summary>
+    [Parameter] public string? ProviderName { get; set; }
     /// <summary>Controls provider-specific reasoning options.</summary>
     [Parameter] public EAIProviderType ProviderType { get; set; }
     /// <summary>Saves the draft; a safe diagnostic keeps the dialog open on failure.</summary>
@@ -41,6 +43,7 @@ public partial class ModelConfigurationDialog
     private bool? _images, _documents, _tools, _reasoning;
     private List<ReasoningForm> _levels = [];
     private bool Busy => _saving || _fetching;
+    private string ProviderCaption => string.IsNullOrWhiteSpace(ProviderName) ? ProviderType.ToString() : $"{ProviderName} ({ProviderType})";
     private bool InvalidContext => !TokenQuantity.TryParse(_contextText, out _);
     private bool InvalidOutput => !TokenQuantity.TryParse(_outputText, out _);
     private IReadOnlyList<string> SelectedLevelIds => _levels
@@ -122,13 +125,20 @@ public partial class ModelConfigurationDialog
             : null
     };
 
+    private bool TryReadOutput(out int? output)
+    {
+        if (_kind == AIModelKind.Chat) return TokenQuantity.TryParse(_outputText, out output);
+        output = _initialModel.Kind == AIModelKind.Embedding ? _initialModel.MaxOutputTokens : null;
+        return true;
+    }
+
     private Task FetchMetadataAsync() => _lifetime.RunAsync(FetchMetadataCoreAsync);
     private async Task FetchMetadataCoreAsync(CancellationToken cancellationToken)
     {
         if (Busy || _lifetime.IsRetired || OnDiscover is null || string.IsNullOrWhiteSpace(_name)) return;
         if (!TokenQuantity.TryParse(_contextText, out var context))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_contextField); return; }
-        if (!TokenQuantity.TryParse(_outputText, out var output))
+        if (!TryReadOutput(out var output))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_outputField); return; }
         var draft = Build(context, output);
         _fetching = true; _error = null; _metadataMessage = null;
@@ -152,7 +162,7 @@ public partial class ModelConfigurationDialog
 
     private bool DraftMatches(AIModelConfiguration draft)
     {
-        if (!TokenQuantity.TryParse(_contextText, out var context) || !TokenQuantity.TryParse(_outputText, out var output)) return false;
+        if (!TokenQuantity.TryParse(_contextText, out var context) || !TryReadOutput(out var output)) return false;
         var current = Build(context, output);
         return current.ReasoningLevels.SequenceEqual(draft.ReasoningLevels)
             && (current with { ReasoningLevels = draft.ReasoningLevels }) == draft;
@@ -165,7 +175,7 @@ public partial class ModelConfigurationDialog
         if (string.IsNullOrWhiteSpace(_name)) { _error = L["Settings:IdRequired"]; await FocusFieldAsync(_nameField); return; }
         if (!TokenQuantity.TryParse(_contextText, out var context))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_contextField); return; }
-        if (!TokenQuantity.TryParse(_outputText, out var output))
+        if (!TryReadOutput(out var output))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_outputField); return; }
         var capacity = _kind == AIModelKind.Chat ? ChatContextCapacity.Resolve(null, context).Tokens : context;
         if ((_kind == AIModelKind.Embedding && _dimensions is <= 0) || (capacity is { } limit && output >= limit))

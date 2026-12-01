@@ -1,11 +1,33 @@
-.reasoning-picker { min-width: 0; }
-.reasoning-picker ::deep .mud-menu { width: 100%; }
-.reasoning-picker ::deep .mud-menu-button-activator { width: 100%; justify-content: space-between; text-transform: none; min-height: 44px; border-color: var(--mud-palette-lines-inputs); }
-.reasoning-picker ::deep .mud-menu-button-activator:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
-.reasoning-picker ::deep .mud-button-label { overflow: hidden; text-overflow: ellipsis; }
-.reasoning-menu { width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px; }
-.reasoning-options { display: flex; flex-direction: column; max-height: clamp(72px, calc(100dvh - 280px), 290px); overflow-y: auto; padding-block: 8px; }
-.reasoning-options ::deep .mud-checkbox { margin: 0; border-radius: 6px; }
-.reasoning-options ::deep .mud-checkbox:hover { background: var(--mud-palette-action-default-hover); }
-.reasoning-options p { padding: 12px; font-size: .8125rem; color: var(--mud-palette-text-secondary); }
-.reasoning-default { border-top: 1px solid var(--mud-palette-lines-default); padding-top: 12px; }
+.reasoning-picker { display: grid; gap: 6px; min-width: 0; }
+.reasoning-picker ::deep .reasoning-trigger.mud-button-root {
+    width: 100%; min-height: 38px; padding: 5px 10px; border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 6px; text-transform: none;
+}
+.reasoning-picker ::deep .reasoning-trigger[aria-expanded=true] { border-color: var(--mud-palette-primary); }
+.reasoning-picker ::deep .reasoning-trigger .mud-button-label { display: flex; justify-content: space-between; gap: 8px; }
+.reasoning-picker ::deep .reasoning-trigger svg { flex: none; }
+.reasoning-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; text-align: start; }
+.reasoning-chips > span { display: inline-flex; gap: 5px; align-items: center; overflow-wrap: anywhere; }
+.reasoning-placeholder { color: var(--mud-palette-text-secondary); font-size: 12.5px; font-weight: 500; }
+.reasoning-menu {
+    display: grid; gap: 8px; min-width: 0; padding: 9px 10px; border: 1px solid var(--mud-palette-divider);
+    border-radius: 8px; background: var(--mud-palette-surface); box-shadow: var(--mo-shadow-rest);
+}
+.reasoning-options { display: flex; flex-direction: column; gap: 2px; max-height: 210px; overflow-y: auto; }
+.reasoning-choice { display: flex; align-items: center; justify-content: space-between; min-width: 0; padding-inline-end: 8px; border-radius: 6px; }
+.reasoning-choice:hover { background: var(--mud-palette-action-default-hover); }
+.reasoning-choice.is-selected { background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); }
+.reasoning-choice ::deep .mud-checkbox { margin: 0; flex: 1; min-width: 0; min-height: 30px; }
+.reasoning-choice ::deep .mud-checkbox .mud-button-root { padding: 6px 8px; }
+.reasoning-choice ::deep .mud-checkbox .mud-typography { font: 400 12px / 1.5 var(--mo-font-family-mono); overflow-wrap: anywhere; }
+.reasoning-choice ::deep .mud-checkbox .mud-icon-root { width: 13px; height: 13px; font-size: 13px; }
+.reasoning-choice:not(.is-selected) ::deep .mud-checkbox .mud-icon-root { color: var(--mud-palette-text-secondary); }
+.reasoning-choice.is-selected ::deep .mud-checkbox .mud-icon-root rect { fill: var(--mud-palette-primary); }
+.reasoning-choice.is-selected ::deep .mud-checkbox .mud-icon-root path { stroke: var(--mud-palette-primary-text); }
+.reasoning-chips ::deep .mo-vl-role--primary svg path { fill: currentColor; }
+.reasoning-choice .mo-vl-badge, .reasoning-chips .mo-vl-badge {
+    border-color: transparent; background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+    font: 500 11px / 1.35 var(--mo-font-family-mono);
+}
+.reasoning-options p { margin: 0; padding: 6px 8px; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
+.reasoning-default { --mo-compact-select-height: 30px; border-top: 1px solid var(--mud-palette-divider); padding-top: 8px; }
