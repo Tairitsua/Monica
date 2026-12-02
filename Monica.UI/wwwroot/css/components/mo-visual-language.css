@@ -39,6 +39,75 @@
 .mo-vl-id-chip :is(.mud-icon-root, .mo-icon) { flex: none; width: 14px; height: 14px; }
 .mo-vl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+/* Workbench commands opt into Precision's action sizes without changing MudBlazor defaults. */
+.mo-vl-button.mud-button {
+    min-width: 0;
+    min-height: 34px;
+    max-width: 100%;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--mo-radius-control, 6px);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: normal;
+    text-transform: none;
+    transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
+        box-shadow var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
+        color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
+}
+.mo-vl-button.mud-button:is(.mud-button-text-size-small, .mud-button-outlined-size-small, .mud-button-filled-size-small) {
+    min-height: 28px;
+    padding-inline: 10px;
+    font-size: 12.5px;
+}
+.mo-vl-button.mud-button .mud-button-label { gap: 7px; }
+.mo-vl-button.mud-button :is(.mud-button-icon-start, .mud-button-icon-end) { margin: 0; flex: none; }
+.mo-vl-button.mud-button :is(.mud-button-icon-start, .mud-button-icon-end) .mud-icon-root { width: 15px; height: 15px; }
+.mo-vl-button.mud-button.mud-button-outlined {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs),
+        var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent));
+}
+.mo-vl-button.mud-button-outlined:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, var(--mud-palette-surface));
+}
+.mo-vl-button.mud-button.mud-button-filled-primary {
+    color: var(--mud-palette-primary-text);
+    background: var(--mud-palette-primary);
+    box-shadow: var(--mo-shadow-brand, inset 0 1px 0 color-mix(in srgb, var(--mud-palette-primary-text) 14%, transparent),
+        0 1px 2px color-mix(in srgb, var(--mud-palette-primary) 26%, transparent));
+}
+.mo-vl-button.mud-button-filled-primary:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover { background: var(--mud-palette-primary-darken); }
+.mo-vl-button.mud-button-text-default { color: var(--mud-palette-text-secondary); }
+.mo-vl-button.mud-button-text-default:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+.mo-vl-button.mud-button:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):active { transform: translateY(.5px); }
+.mo-vl-button.mud-button:disabled { opacity: .5; }
+
+.mo-vl-icon-button.mud-icon-button {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: var(--mo-radius-control, 6px);
+    color: color-mix(in srgb, var(--mud-palette-text-secondary) 86%, var(--mud-palette-surface));
+    transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
+        color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
+}
+.mo-vl-icon-button.mud-icon-button .mud-icon-root { width: 14px; height: 14px; }
+.mo-vl-icon-button.mud-icon-button:where(:not(:disabled, [aria-disabled="true"])):hover {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+:is(.mo-vl-button.mud-button, .mo-vl-icon-button.mud-icon-button):focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+
 /* The inherited foreground also supports an inverse feature field. */
 .mo-vl-display { display: flex; align-items: baseline; gap: 9px; margin: 12px 0 0; color: var(--mud-palette-text-primary); font-family: var(--mo-font-family-body); font-variant-numeric: tabular-nums; }
 .mo-vl-display__value { color: inherit; font-size: clamp(3.5rem, 5vw, 5rem); font-weight: 450; line-height: 1; letter-spacing: -.065em; }
