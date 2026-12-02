@@ -4,7 +4,7 @@ Use `$ContractNamespace$` for the contract project selected by the architecture 
 
 ## Request Contract
 
-Use request contracts for use-case input. Keep them stable and serializable.
+Name each application request by its intent. Commands must use `Command{Purpose}` and queries must use `Query{Purpose}`. Keep these use-case inputs stable and serializable.
 
 ```csharp
 using Monica.ApplicationModel.Annotations;
