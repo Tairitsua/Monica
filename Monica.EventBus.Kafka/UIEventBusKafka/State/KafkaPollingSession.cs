@@ -134,6 +134,11 @@ internal sealed class KafkaPollingSession<TSnapshot>(
             finally { _controls.Release(); }
         }, token);
 
+    internal (DateTimeOffset? Attempted, DateTimeOffset? Captured, TSnapshot? Snapshot) ReadObservation()
+    {
+        lock (_sync) return (LastAttemptedAt, LastCapturedAt, Snapshot);
+    }
+
     public Task<bool> CaptureAsync(CancellationToken token = default) =>
         Admit(operationToken => CaptureCoreAsync(operationToken, true), token);
 

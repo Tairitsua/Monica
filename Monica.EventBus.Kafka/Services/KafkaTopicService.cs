@@ -44,6 +44,13 @@ public sealed class KafkaTopicService(
             if (backlogsByTopic.TryGetValue(topic.TopicName, out var backlog))
             {
                 topic.RetainedMessageCount = backlog.TotalRetainedMessageCount;
+                if (backlog.Partitions.Count != 0 && backlog.Partitions.Count == topic.Partitions)
+                {
+                    topic.LargestRetainedPartition = backlog.Partitions
+                        .OrderByDescending(partition => partition.RetainedMessageCount)
+                        .ThenBy(partition => partition.Partition)
+                        .First();
+                }
             }
         }
 

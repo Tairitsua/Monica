@@ -31,7 +31,7 @@ public sealed class KafkaClusterService(
     /// <summary>Gets presentation summaries with SASL credentials removed.</summary>
     public async Task<IReadOnlyList<KafkaClusterSummary>> ListClustersAsync(CancellationToken cancellationToken = default)
     {
-        var clusters = await GetEffectiveClustersAsync(cancellationToken);
+        var clusters = await GetEffectiveEntriesAsync(cancellationToken);
         var summaries = new List<KafkaClusterSummary>(clusters.Count);
 
         foreach (var cluster in clusters)
@@ -39,19 +39,20 @@ public sealed class KafkaClusterService(
             summaries.Add(await BuildSummaryAsync(cluster, refreshBrokerMetadata: false, cancellationToken));
         }
 
-        return summaries
-            .OrderBy(summary => summary.Config.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return summaries;
     }
 
     /// <summary>Resolves private server-side broker configuration, including credentials.</summary>
     /// <remarks>Use presentation summaries when returning cluster information to a UI or HTTP caller.</remarks>
-    public async Task<KafkaClusterConfig> GetRequiredClusterAsync(string clusterId, CancellationToken cancellationToken = default)
+    public async Task<KafkaClusterConfig> GetRequiredClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        (await GetRequiredEntryAsync(clusterId, cancellationToken)).Config;
+
+    private async Task<ClusterEntry> GetRequiredEntryAsync(string clusterId, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clusterId);
 
-        var clusters = await GetEffectiveClustersAsync(cancellationToken);
-        return clusters.FirstOrDefault(cluster => string.Equals(cluster.ClusterId, clusterId, StringComparison.Ordinal))
+        var clusters = await GetEffectiveEntriesAsync(cancellationToken);
+        return clusters.FirstOrDefault(cluster => string.Equals(cluster.Config.ClusterId, clusterId, StringComparison.Ordinal))
                ?? throw new KeyNotFoundException($"Kafka cluster '{clusterId}' was not found.");
     }
 
@@ -108,13 +109,15 @@ public sealed class KafkaClusterService(
     {
         var normalized = NormalizeForPersistence(cluster);
         EnsureClusterCanBeEdited(normalized.ClusterId);
-        var existing = (await GetEffectiveClustersAsync(cancellationToken))
-            .FirstOrDefault(value => value.ClusterId == normalized.ClusterId);
+        var existing = (await GetEffectiveEntriesAsync(cancellationToken))
+            .FirstOrDefault(value => value.Config.ClusterId == normalized.ClusterId);
         // Summary credentials are redacted. Editing another field must not erase the saved secret.
-        normalized.SaslUsername ??= existing?.SaslUsername;
-        normalized.SaslPassword ??= existing?.SaslPassword;
+        normalized.SaslUsername ??= existing?.Config.SaslUsername;
+        normalized.SaslPassword ??= existing?.Config.SaslPassword;
         await repository.UpsertClusterAsync(normalized, cancellationToken);
-        return await BuildSummaryAsync(normalized, refreshBrokerMetadata: false, cancellationToken);
+        var shadowsDefinition = existing is { Ownership: KafkaClusterOwnership.ModuleConfig } or { OverridesDefinition: true };
+        return await BuildSummaryAsync(new ClusterEntry(normalized, KafkaClusterOwnership.ConsoleManaged, shadowsDefinition),
+            refreshBrokerMetadata: false, cancellationToken);
     }
 
     /// <summary>Deletes a console-managed cluster without changing startup-owned runtime configuration.</summary>
@@ -129,57 +132,68 @@ public sealed class KafkaClusterService(
 
     public async Task<KafkaClusterSummary> TestConnectionAsync(string clusterId, CancellationToken cancellationToken = default)
     {
-        var cluster = await GetRequiredClusterAsync(clusterId, cancellationToken);
+        var cluster = await GetRequiredEntryAsync(clusterId, cancellationToken);
         var summary = await BuildSummaryAsync(cluster, refreshBrokerMetadata: true, cancellationToken);
         if (!summary.IsReachable)
         {
-            summary.ErrorMessage ??= $"Kafka cluster '{cluster.ClusterId}' is not reachable.";
+            summary.ErrorMessage ??= $"Kafka cluster '{cluster.Config.ClusterId}' is not reachable.";
         }
 
         return summary;
     }
 
-    public async Task<IReadOnlyList<KafkaClusterConfig>> GetEffectiveClustersAsync(CancellationToken cancellationToken = default)
-    {
-        var clusters = new Dictionary<string, KafkaClusterConfig>(StringComparer.Ordinal);
+    /// <summary>Gets the effective cluster configurations in display-name order.</summary>
+    /// <remarks>These server-side records can contain credentials. Use <see cref="ListClustersAsync"/> for presentation.</remarks>
+    public async Task<IReadOnlyList<KafkaClusterConfig>> GetEffectiveClustersAsync(CancellationToken cancellationToken = default) =>
+        (await GetEffectiveEntriesAsync(cancellationToken)).Select(entry => entry.Config).ToList();
 
+    private sealed record ClusterEntry(KafkaClusterConfig Config, KafkaClusterOwnership Ownership, bool OverridesDefinition);
+
+    private async Task<IReadOnlyList<ClusterEntry>> GetEffectiveEntriesAsync(CancellationToken cancellationToken)
+    {
+        var clusters = new Dictionary<string, ClusterEntry>(StringComparer.Ordinal);
         var configuration = options.Value;
         var additionalClusters = services is not null && configuration.ResolveConfiguredClusters is { } resolve
             ? resolve(services)
             : [];
         foreach (var configuredCluster in configuration.ConfiguredClusters.Concat(additionalClusters))
         {
-            var normalized = configuredCluster.Clone().Normalize();
-            clusters[normalized.ClusterId] = normalized;
+            // UseKafkaProvider also registers the same configuration with the console.
+            if (!ReferenceEquals(configuredCluster, configuration.DirectEventBusCluster))
+                Set(configuredCluster, KafkaClusterOwnership.ModuleConfig);
         }
 
         foreach (var persistedCluster in await repository.GetClustersAsync(cancellationToken))
         {
-            var normalized = persistedCluster.Clone().Normalize();
-            clusters[normalized.ClusterId] = normalized;
+            Set(persistedCluster, KafkaClusterOwnership.ConsoleManaged);
         }
 
-        // Runtime configuration owns the actual transport. A persisted console record cannot
-        // redirect its diagnostics to another broker while the producer keeps using this one.
-        if (options.Value.DirectEventBusCluster is { } runtimeCluster)
+        // Runtime settings own the transport and cannot be redirected by a console override.
+        if (configuration.DirectEventBusCluster is { } runtimeCluster)
         {
-            var normalized = runtimeCluster.Clone().Normalize();
-            clusters[normalized.ClusterId] = normalized;
+            Set(runtimeCluster, KafkaClusterOwnership.RuntimeOwned);
         }
 
-        return clusters.Values
-            .OrderBy(cluster => cluster.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return clusters.Values.OrderBy(entry => entry.Config.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+
+        void Set(KafkaClusterConfig cluster, KafkaClusterOwnership ownership)
+        {
+            var normalized = cluster.Clone().Normalize();
+            clusters[normalized.ClusterId] = new ClusterEntry(normalized, ownership, clusters.ContainsKey(normalized.ClusterId));
+        }
     }
 
     private async Task<KafkaClusterSummary> BuildSummaryAsync(
-        KafkaClusterConfig cluster,
+        ClusterEntry entry,
         bool refreshBrokerMetadata,
         CancellationToken cancellationToken)
     {
+        var cluster = entry.Config;
         var summary = new KafkaClusterSummary
         {
             Config = CreateSummaryConfiguration(cluster),
+            Ownership = entry.Ownership,
+            OverridesDefinition = entry.OverridesDefinition,
             CapturedAt = DateTimeOffset.UtcNow
         };
 
@@ -208,6 +222,7 @@ public sealed class KafkaClusterService(
         {
             var connection = await adminProvider.TestConnectionAsync(cluster, cancellationToken);
             summary.IsReachable = true;
+            summary.Brokers = connection.Brokers;
             summary.BrokerCount = connection.Brokers.Count;
             await TryPopulateInventoryCountsAsync(summary, cluster, cancellationToken);
         }

@@ -22,6 +22,27 @@ public sealed class KafkaPerformancePollingState : IAsyncDisposable
     public const int MaximumRefreshIntervalSeconds = 3600;
 
     private readonly KafkaPollingSession<KafkaPerformanceSnapshot> _session;
+    private const int HISTORY_LIMIT = 18;
+    private readonly object _historyLock = new();
+    private readonly SortedDictionary<DateTimeOffset, KafkaPerformanceObservation> _history = new();
+
+    internal IReadOnlyList<KafkaPerformanceObservation> History
+    {
+        get { lock (_historyLock) return _history.Values.ToArray(); }
+    }
+
+    private void RecordObservation()
+    {
+        var (attempted, captured, snapshot) = _session.ReadObservation();
+        if (attempted is not { } time) return;
+        lock (_historyLock)
+        {
+            var matched = captured == time ? snapshot : null;
+            _history[time] = new KafkaPerformanceObservation(time, matched?.MessageWriteRatePerSecond,
+                matched?.MessageConsumeRatePerSecond, matched?.TotalLag, matched is not null);
+            if (_history.Count > HISTORY_LIMIT) _history.Remove(_history.Keys.First());
+        }
+    }
 
     /// <summary>Creates an independently owned performance sampler.</summary>
     /// <param name="facade">Real Kafka console operations.</param>
@@ -35,6 +56,7 @@ public sealed class KafkaPerformancePollingState : IAsyncDisposable
             snapshot => snapshot.CapturedAt,
             uiOptions.Value.EnablePerformanceAutoRefresh,
             uiOptions.Value.PerformanceRefreshInterval);
+        _session.StateChanged += RecordObservation;
     }
 
     /// <summary>Gets the latest complete metadata snapshot, including partial optional offset diagnostics.</summary>
@@ -74,7 +96,11 @@ public sealed class KafkaPerformancePollingState : IAsyncDisposable
         _session.SetSnapshot(snapshot, snapshot is null ? null : new KafkaSamplingTarget(snapshot.ClusterId));
 
     /// <summary>Clears evidence for the currently selected cluster.</summary>
-    public void ClearSnapshot() => _session.SetSnapshot(null);
+    public void ClearSnapshot()
+    {
+        _session.SetSnapshot(null);
+        lock (_historyLock) _history.Clear();
+    }
 
     /// <summary>Activates a cluster after a real successful connection probe.</summary>
     /// <param name="clusterId">Exact cluster identity.</param>
@@ -108,3 +134,11 @@ public sealed class KafkaPerformancePollingState : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _session.DisposeAsync();
 }
+
+/// <summary>One completed offset-capture attempt for the session chart.</summary>
+/// <param name="At">Actual completed attempt time.</param>
+/// <param name="Write">Observed write rate, when a comparable sample exists.</param>
+/// <param name="Consume">Observed consumption rate, when a comparable sample exists.</param>
+/// <param name="Lag">Observed aggregate lag when consumer offsets are available.</param>
+/// <param name="HasMetadata">Whether the attempt retrieved broker, topic, and group metadata.</param>
+public sealed record KafkaPerformanceObservation(DateTimeOffset At, double? Write, double? Consume, long? Lag, bool HasMetadata);

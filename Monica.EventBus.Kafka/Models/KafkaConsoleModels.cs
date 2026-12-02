@@ -36,6 +36,16 @@ public sealed class KafkaIntegrationSnapshot
 /// </summary>
 public sealed class KafkaClusterSummary
 {
+    /// <summary>Gets or sets the source whose connection settings won for this identity.</summary>
+    public KafkaClusterOwnership Ownership { get; set; }
+
+    /// <summary>Gets or sets whether this configuration shadows another definition of the same cluster ID.</summary>
+    public bool OverridesDefinition { get; set; }
+
+    /// <summary>Gets or sets broker addresses returned by the last successful metadata probe.</summary>
+    /// <remarks>Empty until a probe succeeds. The addresses are the broker-advertised identities.</remarks>
+    public IReadOnlyList<KafkaBrokerInfo> Brokers { get; set; } = [];
+
     /// <summary>
     /// Cluster configuration with SASL username and password removed for presentation.
     /// Empty credentials on an edit preserve the stored values; broker operations resolve private configuration.
@@ -180,6 +190,10 @@ public sealed class KafkaTopicSummary
     /// independent of consumer groups and can be calculated even when no consumer group exists.
     /// </remarks>
     public long? RetainedMessageCount { get; set; }
+
+    /// <summary>Gets or sets the partition with the largest retained offset span in a complete topic sample.</summary>
+    /// <remarks>Null when partition watermarks are unavailable. Ties use the lowest partition number.</remarks>
+    public KafkaTopicPartitionBacklog? LargestRetainedPartition { get; set; }
 }
 
 /// <summary>

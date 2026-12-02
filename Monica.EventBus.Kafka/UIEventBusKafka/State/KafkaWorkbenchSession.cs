@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Monica.EventBus.Kafka.Models;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.EventBus.Kafka.Facades;
@@ -17,11 +19,13 @@ public sealed class KafkaWorkbenchSessionFactory(
     IOptions<ModuleEventBusKafkaUIOption> options,
     IStringLocalizer<EventBusKafkaResource> localizer)
 {
+    private readonly ConcurrentDictionary<string, KafkaClusterSummary> _probeEvidence = new(StringComparer.Ordinal);
+
     /// <summary>Creates one caller-owned workbench session with the configured initial sampling defaults.</summary>
     public KafkaWorkbenchSession Create()
     {
         var polling = new KafkaPerformancePollingState(facade, options);
-        return new KafkaWorkbenchSession(new EventBusKafkaPageState(facade, polling, localizer), polling);
+        return new KafkaWorkbenchSession(new EventBusKafkaPageState(facade, polling, localizer) { ProbeEvidence = _probeEvidence }, polling);
     }
 }
 

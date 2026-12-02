@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Extensions;
@@ -16,6 +17,10 @@ public sealed class EventBusKafkaPageState(
     KafkaPerformancePollingState performancePollingState,
     IStringLocalizer<EventBusKafkaResource> localizer)
 {
+    internal ConcurrentDictionary<string, KafkaClusterSummary>? ProbeEvidence { get; init; }
+
+    internal IReadOnlyList<KafkaPerformanceObservation> PerformanceHistory => performancePollingState.History;
+
     private string? _topicsClusterId;
     private string? _consumerGroupsClusterId;
     private string? _performanceClusterId;
@@ -338,7 +343,10 @@ public sealed class EventBusKafkaPageState(
     /// <summary>
     /// Tests the selected cluster.
     /// </summary>
-    public async Task<bool> TestClusterAsync(string clusterId, CancellationToken cancellationToken = default)
+    public Task<bool> TestClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        TestClusterAsync(clusterId, activate: true, cancellationToken);
+
+    internal async Task<bool> TestClusterAsync(string clusterId, bool activate, CancellationToken cancellationToken)
     {
         var succeeded = await RunAsync(async () =>
         {
@@ -349,7 +357,13 @@ public sealed class EventBusKafkaPageState(
 
             if (summary.IsReachable)
             {
-                ActivateCluster(summary);
+                if (activate && !string.Equals(SelectedClusterId, clusterId, StringComparison.Ordinal))
+                    ActivateCluster(summary);
+                else
+                {
+                    if (activate) RequestedClusterId = clusterId;
+                    ApplyClusterSummary(summary);
+                }
                 await RefreshSelectedClusterDetailsIfSelectedAsync(
                     summary.Config.ClusterId,
                     cancellationToken,
@@ -700,6 +714,8 @@ public sealed class EventBusKafkaPageState(
 
     private void ApplyClusterSummary(KafkaClusterSummary summary)
     {
+        ProbeEvidence?.AddOrUpdate(summary.Config.ClusterId, summary,
+            (_, previous) => previous.CapturedAt < summary.CapturedAt ? summary : previous);
         var index = Clusters.FindIndex(cluster =>
             string.Equals(cluster.Config.ClusterId, summary.Config.ClusterId, StringComparison.Ordinal));
         if (index >= 0)
@@ -743,11 +759,10 @@ public sealed class EventBusKafkaPageState(
         return refreshedClusters
             .Select(cluster =>
             {
-                if (previousClusters.TryGetValue(cluster.Config.ClusterId, out var previous) &&
-                    CanPreserveRuntimeState(previous.Config, cluster.Config))
-                {
+                var id = cluster.Config.ClusterId;
+                var previous = ProbeEvidence?.GetValueOrDefault(id) ?? previousClusters.GetValueOrDefault(id);
+                if (previous is not null && CanPreserveRuntimeState(previous.Config, cluster.Config))
                     CopyRuntimeState(previous, cluster);
-                }
 
                 return cluster;
             })
@@ -793,6 +808,7 @@ public sealed class EventBusKafkaPageState(
     private static void CopyRuntimeState(KafkaClusterSummary source, KafkaClusterSummary target)
     {
         target.IsReachable = source.IsReachable;
+        target.Brokers = source.Brokers;
         target.BrokerCount = source.BrokerCount;
         target.TopicCount = source.TopicCount;
         target.ConsumerGroupCount = source.ConsumerGroupCount;
