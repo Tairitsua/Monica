@@ -105,18 +105,23 @@
                 </div>
             </div>
             <div class="aiw-filter-bar">
-                <div class="aiw-chip-group">
-                    <a class="aiw-chip mo-vl-role--primary" aria-pressed="@(Focused is null ? "true" : "false")" href="@Route(("provider", null))">@L["Workspace:AllProviders"]<b>@ModelRows.Count</b></a>
+                <div class="provider-filter-group" role="group" aria-label="@L["Settings:Provider"]">
+                    <MoFilterChip Label="@L["Workspace:AllProviders"]" Count="@ModelRows.Count" Selected="@(Focused is null)"
+                                  Role="MoVisualRole.Primary" ShowDot="false" Pill="true" Class="mo-vl-chip--instrument"
+                                  SelectedChanged="@(() => SetProviderFilter(null))" />
                     @foreach (var provider in Providers)
                     {
-                        <a class="aiw-chip @Role(provider).ToCssClass()" aria-pressed="@(provider == Focused ? "true" : "false")" href="@Route(("provider", provider == Focused ? null : provider.Configuration.ProviderId))">
-                            <i class="mo-vl-swatch"></i>@DisplayName(provider.Configuration)<b>@provider.Configuration.Models.Count</b>
-                        </a>
+                        <MoFilterChip @key="provider.Configuration.ProviderId" Label="@DisplayName(provider.Configuration)"
+                                      Count="@provider.Configuration.Models.Count" Role="@Role(provider)" Selected="@(provider == Focused)"
+                                      Pill="true" ShowDot="true" Class="mo-vl-chip--instrument"
+                                      SelectedChanged="@(selected => SetProviderFilter(selected ? provider.Configuration.ProviderId : null))" />
                     }
                 </div>
                 @if (!string.IsNullOrWhiteSpace(Query) || Kind is not null || Focused is not null)
                 {
-                    <a class="aiw-inline-link" href="@Route(("provider", null), ("kind", null), ("q", null))">@L["Capabilities:Administration:ClearFilters"]</a>
+                    <a class="provider-clear-filters" href="@Route(("provider", null), ("kind", null), ("q", null))">
+                        <MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Capabilities:Administration:ClearFilters"]
+                    </a>
                 }
             </div>
             @if (Focused is { } active) { @ProviderRibbon(active) }
@@ -126,14 +131,14 @@
             }
             else
             {
-                <div class="aiw-table-wrap">
-                    <table class="aiw-table">
+                <div class="provider-model-table">
+                    <table class="aiw-table aiw-model-inventory">
                         <thead><tr>
-                            <th scope="col">@L["Model:Label"]</th>
-                            <th scope="col">@L["Settings:Provider"]</th>
-                            <th scope="col" class="is-num">@L["Workspace:CapacityColumn"]</th>
+                            <th scope="col" class="model-name-column">@L["Model:Label"]</th>
+                            <th scope="col" class="model-provider-column">@L["Settings:Provider"]</th>
+                            <th scope="col" class="model-capacity-column is-num">@L["Workspace:CapacityColumn"]</th>
                             <th scope="col">@L["Workspace:CapabilitiesColumn"]</th>
-                            <th scope="col" class="aiw-col-act">@L["Workspace:Actions"]</th>
+                            <th scope="col" class="model-actions-column aiw-col-act">@L["Workspace:Actions"]</th>
                         </tr></thead>
                         <tbody>
                             @foreach (var row in VisibleModels)
@@ -143,7 +148,10 @@
                                 <tr @key="ModelKey(provider, model)" class="@(Same(Inspect, ModelKey(provider, model)) ? "is-selected" : null)">
                                     <td>
                                         <div class="model-cell-head">
-                                            <a class="aiw-row-link" href="@InspectHref(provider, model)"><strong>@(model.DisplayName ?? model.ModelName)</strong></a>
+                                            <a class="aiw-row-link" href="@InspectHref(provider, model)">
+                                                <MoIcon Icon="@(model.Kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Brackets)" Size="15px" />
+                                                <strong>@(model.DisplayName ?? model.ModelName)</strong>
+                                            </a>
                                             @if (IsExplicitDefault(provider, model)) { <span class="mo-vl-badge mo-vl-role--primary">@L["Workspace:Default"]</span> }
                                             @if (IsInvalid(model)) { <span class="mo-vl-badge mo-vl-role--error">@L["Administration:InvalidConfiguration"]</span> }
                                         </div>
@@ -205,7 +213,7 @@
 
 @code {
     private RenderFragment ModelKindLink(string? kind, string label) => @<a href="@Route(("kind", kind))"
-        aria-pressed="@(Same(Kind, kind) ? "true" : "false")">@L[label]</a>;
+        aria-current="@(Same(Kind, kind) ? "true" : null)">@L[label]</a>;
 
     private RenderFragment CapacityCell(AIModelConfiguration model) => @<div class="aiw-cap-cell-stack">
         @if (IsInvalid(model))
@@ -282,35 +290,58 @@
         </p>
     </div>;
 
-    private RenderFragment ProviderRibbon(AIProviderSettings provider) => @<div class="aiw-provider-ribbon @Role(provider).ToCssClass()">
+    private RenderFragment ProviderRibbon(AIProviderSettings provider) => @<div class="aiw-provider-ribbon">
         <div class="aiw-provider-ribbon-top">
             <div class="aiw-provider-ribbon-id">
-                <div class="aiw-provider-ribbon-title"><i class="mo-vl-swatch"></i><h3>@DisplayName(provider.Configuration)</h3><code>@provider.Configuration.ProviderId</code>
-                    <span class="mo-vl-capsule @Role(provider).ToCssClass()">@ProviderStatus(provider)</span></div>
-                <div class="aiw-provider-ribbon-meta">@provider.Configuration.ProviderType <span>·</span> @Source(provider)
-                    <span>·</span> <code>@(provider.Configuration.BaseUrl ?? L["Workspace:ProtocolEndpoint"].Value)</code>
-                    <a class="aiw-inline-link" href="@InspectHref(provider)">@L["Workspace:Inspect"]</a></div>
+                <div class="aiw-provider-ribbon-title">
+                    <h3>@DisplayName(provider.Configuration)</h3>
+                    <code>@provider.Configuration.ProviderId</code>
+                    <span class="mo-vl-capsule @Role(provider).ToCssClass()">
+                        <i class="mo-vl-swatch" aria-hidden="true"></i>@ProviderStatus(provider)
+                    </span>
+                    @if (provider.Configuration.IsDefault)
+                    {
+                        <span class="mo-vl-capsule mo-vl-role--primary">
+                            <MoIcon Icon="@MoIcons.Star" Size="13px" />@L["Settings:DefaultProvider"]
+                        </span>
+                    }
+                </div>
+                <div class="aiw-provider-ribbon-meta">
+                    <span>@provider.Configuration.ProviderType</span>
+                    <span>@Source(provider)</span>
+                    <span>@L[provider.HasApiKey ? "Workspace:KeySet" : "Workspace:NoKey"]</span>
+                    <code>@(provider.Configuration.BaseUrl ?? L["Workspace:ProtocolEndpoint"].Value)</code>
+                    <a class="provider-inspect-link" href="@InspectHref(provider)">
+                        @L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                    </a>
+                </div>
             </div>
+            @ProviderActions(provider)
         </div>
-        @ProviderActions(provider)
         @if (provider.ValidationErrors.Count > 0)
         {
-            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true"><ul class="aiw-err-list">@foreach (var error in provider.ValidationErrors) { <li>@error</li> }</ul></MudAlert>
+            <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Administration:InvalidConfiguration"]">
+                <ul class="aiw-err-list">@foreach (var error in provider.ValidationErrors) { <li>@error</li> }</ul>
+            </MoSemanticCallout>
         }
-        @if (State.Probe(provider.Configuration.ProviderId) is not null) { @ProbeEvidence(provider, null) }
+        @ProbeEvidence(provider, null)
     </div>;
 
     private RenderFragment ProviderActions(AIProviderSettings provider) => @<div class="aiw-provider-ribbon-actions">
-        <MudButton Disabled="@State.IsBusy" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Edit" OnClick="@(() => EditProviderAsync(provider))">@L["Workspace:EditProviderEvidence"]</MudButton>
-        <MudButton Disabled="@(State.IsBusy || !provider.Configuration.Enabled)" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Pulse" OnClick="@(() => TestAsync(provider, null))">@L["Workspace:TestConnection"]</MudButton>
-        <MudButton Disabled="@(State.IsBusy || !provider.Configuration.Enabled || provider.ValidationErrors.Count > 0)" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Search" OnClick="@(() => DiscoverAsync(provider))">@L["Workspace:DiscoverModels"]</MudButton>
-        <MudButton Disabled="@State.IsBusy" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditModelAsync(provider, null))">@L["Settings:AddModel"]</MudButton>
-        <MudButton Disabled="@(State.IsBusy || provider.ValidationErrors.Count > 0)" Size="Size.Small" OnClick="@(() => ToggleProviderAsync(provider))">@L[provider.Configuration.Enabled ? "Workspace:Disable" : "Workspace:Enable"]</MudButton>
-        @if (provider.IsCodeDefined && provider.HasOverride) { <MudButton Disabled="@State.IsBusy" Size="Size.Small" StartIcon="@MoIcons.Restore" OnClick="@(() => ResetOrRemoveAsync(provider, true))">@L["Settings:ResetOverride"]</MudButton> }
-        @if (!provider.IsCodeDefined) { <MudButton Disabled="@State.IsBusy" Size="Size.Small" Class="record-danger-button" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="@(() => ResetOrRemoveAsync(provider, false))">@L["Common:Delete"]</MudButton> }
+        <MudButton Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
+                   OnClick="@(() => EditModelAsync(provider, null))">@L["Settings:AddModel"]</MudButton>
+        <MudButton Disabled="@(State.IsBusy || !IsReady(provider))" Size="Size.Small" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Search"
+                   OnClick="@(() => DiscoverAsync(provider))">@L["Workspace:DiscoverModels"]</MudButton>
+        <MudButton Disabled="@(State.IsBusy || !provider.Configuration.Enabled)" Size="Size.Small" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Pulse"
+                   OnClick="@(() => TestAsync(provider, null))">@L["Workspace:TestConnection"]</MudButton>
+        <MudButton Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Edit"
+                   OnClick="@(() => EditProviderAsync(provider))">@L["Workspace:EditProviderEvidence"]</MudButton>
+        <MudButton Disabled="@(State.IsBusy || provider.ValidationErrors.Count > 0)" Size="Size.Small" Ripple="false" OnClick="@(() => ToggleProviderAsync(provider))">@L[provider.Configuration.Enabled ? "Workspace:Disable" : "Workspace:Enable"]</MudButton>
+        @if (provider.IsCodeDefined && provider.HasOverride) { <MudButton Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" StartIcon="@MoIcons.Restore" OnClick="@(() => ResetOrRemoveAsync(provider, true))">@L["Settings:ResetOverride"]</MudButton> }
+        @if (!provider.IsCodeDefined) { <MudButton Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" Class="record-danger-button" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="@(() => ResetOrRemoveAsync(provider, false))">@L["Common:Delete"]</MudButton> }
     </div>;
 
-    private RenderFragment ModelActions(AIProviderSettings provider, AIModelConfiguration model, bool textActions) => @<div class="@(textActions ? "aiw-provider-evidence-actions" : "aiw-row-acts")">
+    private RenderFragment ModelActions(AIProviderSettings provider, AIModelConfiguration model, bool textActions) => @<div class="@(textActions ? "aiw-provider-evidence-actions" : "model-row-actions")">
         @if (textActions)
         {
             <MudButton Size="Size.Small" Disabled="@State.IsBusy" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Edit" OnClick="@(() => EditModelAsync(provider, model))">@L["Common:Edit"]</MudButton>
@@ -326,13 +357,16 @@
         }
         else
         {
-            <MudButton Class="model-row-button" StartIcon="@MoIcons.Edit" Variant="Variant.Outlined" Size="Size.Small" Disabled="@State.IsBusy" OnClick="@(() => EditModelAsync(provider, model))">@L["Common:Edit"]</MudButton>
+            <MudButton StartIcon="@MoIcons.Edit" Variant="Variant.Outlined" Size="Size.Small" Ripple="false" Disabled="@State.IsBusy" OnClick="@(() => EditModelAsync(provider, model))">@L["Common:Edit"]</MudButton>
             @if (model.Kind == AIModelKind.Chat)
             {
-                <MudButton Class="model-row-button" StartIcon="@MoIcons.Pulse" Variant="Variant.Text" Size="Size.Small" Disabled="@(State.IsBusy || !provider.Configuration.Enabled)" aria-label="@L["Workspace:TestUsesTokens"]" title="@L["Workspace:TestUsesTokens"]" OnClick="@(() => TestAsync(provider, model))">@L["Workspace:TestShort"]</MudButton>
-                <MudIconButton Icon="@MoIcons.Star" Size="Size.Small" Disabled="@(State.IsBusy || IsExplicitDefault(provider, model))" aria-label="@L["Workspace:SetDefault"]" title="@L["Workspace:SetDefault"]" OnClick="@(() => SetDefaultAsync(provider, model))" />
+                <MudButton StartIcon="@MoIcons.Zap" Variant="Variant.Text" Size="Size.Small" Ripple="false" Disabled="@(State.IsBusy || !provider.Configuration.Enabled)" aria-label="@L["Workspace:TestUsesTokens"]" title="@L["Workspace:TestUsesTokens"]" OnClick="@(() => TestAsync(provider, model))">@L["Workspace:TestShort"]</MudButton>
+                @if (!IsExplicitDefault(provider, model))
+                {
+                    <MudIconButton Icon="@MoIcons.Star" Size="Size.Small" Ripple="false" Disabled="@State.IsBusy" aria-label="@L["Workspace:SetDefault"]" title="@L["Workspace:SetDefault"]" OnClick="@(() => SetDefaultAsync(provider, model))" />
+                }
             }
-            <MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error" Disabled="@State.IsBusy" aria-label="@L["Common:Delete"]" title="@L["Common:Delete"]" OnClick="@(() => DeleteModelAsync(provider, model))" />
+            <MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" Ripple="false" Color="Color.Error" Disabled="@State.IsBusy" aria-label="@L["Common:Delete"]" title="@L["Common:Delete"]" OnClick="@(() => DeleteModelAsync(provider, model))" />
         }
     </div>;
 
