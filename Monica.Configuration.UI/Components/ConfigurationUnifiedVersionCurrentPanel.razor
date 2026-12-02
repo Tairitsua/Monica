@@ -9,7 +9,11 @@
     <header class="cfg-latest-head">
         <span class="cfg-latest-icon"><MoIcon Icon="@MoIcons.Restore" Size="18px" /></span>
         <div><h2>@L["Console:Versions:LatestDossier"]</h2><code>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version) · @TimeDisplay.Format(Version.CreatedTime)</code></div>
-        @if (RestoreRequested.HasDelegate) { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton> }
+        @if (RestoreRequested.HasDelegate)
+        {
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore"
+                       Ripple="false" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton>
+        }
     </header>
     <dl>
         <div><dt>@L["Versions:Workbench:CapturedAt"]</dt><dd><time datetime="@Version.CreatedTime.ToString("O")">@TimeDisplay.Format(Version.CreatedTime)</time></dd></div>
@@ -62,7 +66,8 @@
             {
                 <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
                     @L["Versions:Definitions:ScopeUnavailable"]
-                    <MudButton Size="Size.Small" OnClick="LoadScopeAsync">@L["Common:Actions:Refresh"]</MudButton>
+                    <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" Ripple="false"
+                               OnClick="LoadScopeAsync">@L["Common:Actions:Refresh"]</MudButton>
                 </MoSemanticCallout>
             }
             else if (VisibleDefinitions.Length == 0)

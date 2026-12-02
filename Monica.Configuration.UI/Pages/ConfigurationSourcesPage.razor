@@ -8,9 +8,8 @@
 
 <PageTitle>@L["Pages:ConfigurationSources:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
-    <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
-    </ConfigurationPageHeader>
+    <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]"
+                             RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_sourceInventoriesObservedAtUtc" />
     @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
@@ -122,7 +121,8 @@
                                 <span class="cfg-provider-count">@L["Sources:Inventory:EffectiveCount", inventory.EffectiveValueCount]</span>
                                 @if (source.Kind == ConfigurationSourceKind.JsonFile)
                                 {
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.FileText" OnClick="() => ShowFile(source.SourceKey)">@L["Sources:Actions:ViewFile"]</MudButton>
+                                    <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
+                                               Ripple="false" OnClick="() => ShowFile(source.SourceKey)">@L["Sources:Actions:ViewFile"]</MudButton>
                                 }
                                 <button type="button" class="cfg-provider-expand" aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(dossierId + "-inventory")"
                                         @onclick="() => _opened[source.SourceKey] = !expanded">

@@ -453,9 +453,6 @@
 }
 
 .configuration-field-history-actions { justify-self: start; }
-.configuration-field-history-actions ::deep .mud-button,
-.configuration-history-diff-dialog-actions ::deep a { border-color: var(--mud-palette-lines-inputs); font-size: 12px; }
-.configuration-field-history-actions ::deep .mud-button { background: var(--mud-palette-surface); padding: 4px 9px; min-height: 28px; }
 
 @media (max-width: 760px) {
     .configuration-field-history-footer { justify-content: flex-start; }

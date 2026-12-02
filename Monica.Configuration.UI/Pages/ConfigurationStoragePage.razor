@@ -5,9 +5,8 @@
 
 <PageTitle>@L["Pages:ConfigurationStorage:Title"]</PageTitle>
 <ConfigurationEvidenceLayout Loading="@_loading">
-    <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
-    </ConfigurationPageHeader>
+    <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]"
+                             RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_overviewObservedAtUtc" />
     @if ((_state?.Overview.StaleAt ?? _state?.StoreStates.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }

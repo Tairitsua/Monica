@@ -15,12 +15,27 @@
 
 <div class="mo-workbench-container">
 <div class="configuration-state-page mo-page-shell mo-page-shell--workbench">
-    <ConfigurationPageHeader Icon="@MoIcons.Sliders" ObservedAt="@_catalogObservedAt" Title="@L["Pages:ConfigurationState:Title"]" Subtitle="@L["State:Subtitle"]">
+    @{
+        var reviewIssues = ConsoleIssues;
+        var showReviewActions = _pendingCount > 0 || reviewIssues.Count > 0;
+    }
+    <ConfigurationPageHeader Icon="@MoIcons.Sliders" ObservedAt="@_catalogObservedAt" Title="@L["Pages:ConfigurationState:Title"]" Subtitle="@L["State:Subtitle"]"
+                             RefreshRequested="LoadDefinitionsAsync" Refreshing="@_loadingDefinitions" RefreshIsSecondary="@showReviewActions">
         <Actions>
-            <div class="configuration-state-actions">
-                <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Color="Color.Default" Disabled="@_loadingDefinitions" OnClick="LoadDefinitionsAsync">@L["Common:Actions:Refresh"]</MudButton>
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.NotebookEdit" OnClick="ToggleDock">@L["Console:State:Dock"] (@_pendingCount)</MudButton>
-            </div>
+            @if (showReviewActions)
+            {
+                <div class="configuration-state-actions">
+                    <MudButton Class="mo-vl-button cfg-dock-toggle" Variant="Variant.Outlined" StartIcon="@MoIcons.Columns"
+                               Ripple="false" aria-pressed="@(Docked ? "true" : "false")" OnClick="ToggleDock">
+                        @L["Console:State:Dock"]@if (_pendingCount == 0) { <text> (@reviewIssues.Count)</text> }
+                    </MudButton>
+                    @if (_pendingCount > 0)
+                    {
+                        <MudButton Class="mo-vl-button cfg-review-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save"
+                                   Ripple="false" Disabled="@(!CanSavePendingGroup)" OnClick="OpenSaveGroupDialog">@L["Console:State:ReviewCount", _pendingCount]</MudButton>
+                    }
+                </div>
+            }
         </Actions>
     </ConfigurationPageHeader>
 
@@ -306,7 +321,7 @@
                                                                        Node="@node"
                                                                        EffectiveValue="@GetEffectiveValue(node)"
                                                                        ExternalEffectiveSource="@GetExternalEffectiveSource(node)"
-                                                                       HighlightedPath="@_highlightedPath" Issues="@ConsoleIssues"
+                                                                       HighlightedPath="@_highlightedPath" Issues="@reviewIssues"
                                                                        ReadOnly="@(!CanMutateSelectedDefinition)"
                                                                        Changed="RefreshPendingCount"
                                                                        CommittedChanged="ReloadSelectedEffectiveValuesAndValidationAsync" />
@@ -319,7 +334,7 @@
                     </section>
                     @if (Docked)
                     {
-                        <ConfigurationDockedReview Changes="StateStore.GetPending()" Issues="ConsoleIssues" DraftIssues="StateStore.GetValidationIssues()"
+                        <ConfigurationDockedReview Changes="StateStore.GetPending()" Issues="reviewIssues" DraftIssues="StateStore.GetValidationIssues()"
                                                    RuntimeIssues="RuntimeValidationIssues" CanReview="CanSavePendingGroup"
                                                    JumpIssue="JumpToValidationIssueAsync" JumpChange="JumpToPendingChangeAsync"
                                                    Undo="UndoDocked" UndoAll="UndoAll" Review="OpenSaveGroupDialog" Closed="ToggleDock" />
@@ -335,10 +350,10 @@
                         @if (_validationIssueCount > 0) { <span class="configuration-draft-errors">@L["Workbench:DraftIssues", _validationIssueCount]</span> }
                     </div>
                     <div class="configuration-draft-actions">
-                        <MudButton StartIcon="@MoIcons.NotebookEdit" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
-                        <MudButton StartIcon="@MoIcons.Undo" OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
+                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Columns" Ripple="false" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
+                        <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Undo" Ripple="false" OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
                         <MudTooltip Text="@(CanSavePendingGroup ? L["Workbench:Review"] : L["State:Footer:SaveBlockedMetadata"])">
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.ClipboardCheck" Disabled="@(!CanSavePendingGroup)" OnClick="OpenSaveGroupDialog">@L["Workbench:Review"]</MudButton>
+                            <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Save" Ripple="false" Disabled="@(!CanSavePendingGroup)" OnClick="OpenSaveGroupDialog">@L["Workbench:Review"]</MudButton>
                         </MudTooltip>
                     </div>
                 </section>
@@ -348,7 +363,7 @@
 
 @code {
     private RenderFragment PackageActions => @<div class="cfg-package-actions">
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="cfg-package-button" StartIcon="@MoIcons.FileUpload" Disabled="@(!CanUseCatalogOperations)" OnClick="OpenImportDialog">@L["Common:Actions:Import"]</MudButton>
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="cfg-package-button" StartIcon="@MoIcons.Download" Disabled="@(!CanUseCatalogOperations)" OnClick="() => OpenExportDialog(null, null)">@L["Common:Actions:Export"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="mo-vl-button" StartIcon="@MoIcons.FileUpload" Ripple="false" Disabled="@(!CanUseCatalogOperations)" OnClick="OpenImportDialog">@L["Common:Actions:Import"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="mo-vl-button" StartIcon="@MoIcons.Download" Ripple="false" Disabled="@(!CanUseCatalogOperations)" OnClick="() => OpenExportDialog(null, null)">@L["Common:Actions:Export"]</MudButton>
     </div>;
 }

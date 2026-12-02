@@ -5,8 +5,8 @@
 <div class="cfg-masthead"><MoPageMasthead Title="@Title" Icon="@Icon" Crumb="@L["Console:Crumb"]">
     <Meta>
         <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@StatusLabel</span>
-        <span class="cfg-meta-chip">@L["Console:Host"] · <code>@Environment.MachineName</code></span>
-        <span class="cfg-meta-chip">@L["Console:Zone"] · @TimeDisplay.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
+        <span class="mo-vl-capsule mo-vl-capsule--outline cfg-meta-chip cfg-meta-chip--host">@L["Console:Host"] · @Environment.MachineName</span>
+        <span class="mo-vl-capsule mo-vl-capsule--outline cfg-meta-chip">@L["Console:Zone"] · @TimeDisplay.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
         @TitleAccessory
     </Meta>
     <Actions>
@@ -14,6 +14,11 @@
         {
             <span class="cfg-capture">@L["Console:Captured"]<time datetime="@accepted.ToString("O")">@TimeDisplay.FormatTime(accepted)</time></span>
         }
+        <MudButton Class="mo-vl-button cfg-refresh" Variant="@(RefreshIsSecondary ? Variant.Outlined : Variant.Filled)"
+                   Color="@(RefreshIsSecondary ? Color.Default : Color.Primary)" StartIcon="@MoIcons.Refresh"
+                   Disabled="@Refreshing" Ripple="false" aria-busy="@(Refreshing ? "true" : "false")" OnClick="RefreshRequested">
+            @L[Refreshing ? "Console:Refreshing" : "Common:Actions:Refresh"]
+        </MudButton>
         @Actions
     </Actions>
 </MoPageMasthead></div>
@@ -26,6 +31,12 @@
     [Parameter] public DateTimeOffset? ObservedAt { get; set; }
     [Parameter] public RenderFragment? TitleAccessory { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
+    /// <summary>Requests a refresh of the active route's evidence.</summary>
+    [Parameter, EditorRequired] public EventCallback RefreshRequested { get; set; }
+    /// <summary>Gets whether the active route is refreshing its evidence.</summary>
+    [Parameter] public bool Refreshing { get; set; }
+    /// <summary>Uses the outlined refresh treatment when the route offers a primary action.</summary>
+    [Parameter] public bool RefreshIsSecondary { get; set; }
 
     private MoVisualRole StatusRole => Facade.MaintenanceReadOnlyReason is not null ? MoVisualRole.Neutral
         : !Facade.HasManagedStore ? MoVisualRole.Info : Visibility.ShowSensitiveValues ? MoVisualRole.Warning : MoVisualRole.Success;

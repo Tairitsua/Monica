@@ -10,11 +10,8 @@
 <PageTitle>@L["Pages:ConfigurationVersions:Title"]</PageTitle>
 <div class="mo-workbench-container">
 <div class="configuration-versions-page mo-page-shell mo-page-shell--workbench" aria-busy="@(State.Loading ? "true" : "false")">
-    <ConfigurationPageHeader Icon="@MoIcons.Restore" ObservedAt="@State.ObservedAt" Title="@L["Pages:ConfigurationVersions:Title"]" Subtitle="@L["Versions:Subtitle"]">
-        <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@State.Loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
-        </Actions>
-    </ConfigurationPageHeader>
+    <ConfigurationPageHeader Icon="@MoIcons.Restore" ObservedAt="@State.ObservedAt" Title="@L["Pages:ConfigurationVersions:Title"]" Subtitle="@L["Versions:Subtitle"]"
+                             RefreshRequested="ReloadAsync" Refreshing="@State.Loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@State.ObservedAt" />
     @if (!State.HasLoadedVersions || State.HasVersions)
     {
@@ -91,7 +88,9 @@
                             <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" Value="@_originVersion" ValueChanged="ChangeOriginAsync" Label="@L["Versions:Diff:Origin"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Disabled="@State.ComparisonLoading">
                                 @foreach (var snapshot in State.Versions) { <MudSelectItem T="long?" Value="@((long?)snapshot.Version)">@SnapshotOption(snapshot)</MudSelectItem> }
                             </MudSelect></div>
-                            <MudButton Variant="Variant.Outlined" Class="cfg-snapshot-swap" StartIcon="@MoIcons.ArrowLeftRight" Disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" OnClick="SwapAsync">@L["Console:Versions:SwapPair"]</MudButton>
+                            <MudButton Class="mo-vl-button cfg-snapshot-swap" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowLeftRight"
+                                       Ripple="false" Disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)"
+                                       OnClick="SwapAsync">@L["Console:Versions:SwapPair"]</MudButton>
                             <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" Value="@_targetVersion" ValueChanged="ChangeTargetAsync" Label="@L["Versions:Diff:Target"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Disabled="@State.ComparisonLoading">
                                 @foreach (var snapshot in State.Versions) { <MudSelectItem T="long?" Value="@((long?)snapshot.Version)">@SnapshotOption(snapshot)</MudSelectItem> }
                             </MudSelect></div>

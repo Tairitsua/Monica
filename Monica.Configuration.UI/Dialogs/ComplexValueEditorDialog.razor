@@ -52,7 +52,8 @@
                         @L["Dialogs:ComplexEditor:Modes:Patch"] @if (_patches.Count > 0) { <span class="configuration-complex-count">@_patches.Count</span> }
                     </button>
                 </div>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Braces" Disabled="@(_validationErrors.Count > 0)" OnClick="SwitchToJson">
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Braces"
+                           Ripple="false" Disabled="@(_validationErrors.Count > 0)" OnClick="SwitchToJson">
                     @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
                 </MudButton>
                 <button type="button" class="configuration-complex-icon" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
@@ -146,7 +147,11 @@
                         {
                             <div class="configuration-complex-empty">
                                 <p>@L[entries.Count == 0 ? "Dialogs:ComplexEditor:EmptyCollection" : "Dialogs:ComplexEditor:NoEntryMatch"]</p>
-                                @if (entries.Count > 0) { <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ResetEntryFilter">@L["Console:State:All"]</MudButton> }
+                                @if (entries.Count > 0)
+                                {
+                                    <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" Ripple="false"
+                                               OnClick="ResetEntryFilter">@L["Console:State:All"]</MudButton>
+                                }
                             </div>
                         }
                         @foreach (var entry in _singleFocus ? visible.Where(e => e.IsSelected).Take(1) : visible)
@@ -282,11 +287,12 @@
                 }
             </div>
             <div>
-                <MudButton Variant="Variant.Outlined" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Disabled="@(!CanReset)" OnClick="ResetVisualChanges">
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Ripple="false" Disabled="@(!CanReset)" OnClick="ResetVisualChanges">
                     @L["Dialogs:ComplexEditor:Actions:Reset"]
                 </MudButton>
-                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(!CanStage)" OnClick="Apply">@StageButtonText</MudButton>
+                <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save"
+                           Ripple="false" Disabled="@(!CanStage)" OnClick="Apply">@StageButtonText</MudButton>
             </div>
         </div>
     </DialogActions>
@@ -374,7 +380,8 @@
                                 </div>
                             }
                         </div>
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight" OnClick="() => OpenNestedCollection(path, child)">
+                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
+                                   Ripple="false" OnClick="() => OpenNestedCollection(path, child)">
                             @L["Dialogs:ComplexEditor:Actions:OpenNested"]
                         </MudButton>
                     </div>

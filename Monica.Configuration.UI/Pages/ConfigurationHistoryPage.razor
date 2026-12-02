@@ -11,12 +11,8 @@
 
 <div class="mo-workbench-container">
 <div class="configuration-history-page mo-page-shell mo-page-shell--workbench">
-    <ConfigurationPageHeader Icon="@MoIcons.History" ObservedAt="@_historyObservedAt" Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L["History:Subtitle"]">
-        <Actions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
-                   Disabled="@_loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
-        </Actions>
-    </ConfigurationPageHeader>
+    <ConfigurationPageHeader Icon="@MoIcons.History" ObservedAt="@_historyObservedAt" Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L["History:Subtitle"]"
+                             RefreshRequested="ReloadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" />
     @if (_historyObservedAt is { } accepted && (_historyLoadError is not null && _hasLoadedHistory || _groupLoadError is not null && _hasLoadedGroups))
     { <MudAlert Severity="Severity.Warning">@L["Console:Stale", TimeDisplay.Format(accepted)]</MudAlert> }
@@ -122,8 +118,12 @@
                         {
                             @if (SelectedRecords.Length > 0)
                             {
-                                <div class="cfg-batch"><MudButton StartIcon="@MoIcons.Restore" Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!SelectedRecords.All(CanRollbackRow))" OnClick="RollbackSelectionAsync">@L["Console:History:Batch", SelectedRecords.Length]</MudButton>
-                                    <MudButton OnClick="ClearSelection">@L["Console:History:BatchClear"]</MudButton></div>
+                                <div class="cfg-batch">
+                                    <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" OnClick="ClearSelection">@L["Console:History:BatchClear"]</MudButton>
+                                    <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Restore" Color="Color.Primary" Variant="Variant.Filled"
+                                               Ripple="false" Disabled="@(!SelectedRecords.All(CanRollbackRow))"
+                                               OnClick="RollbackSelectionAsync">@L["Console:History:Batch", SelectedRecords.Length]</MudButton>
+                                </div>
                             }
                             <div class="configuration-history-table">
                                 <MudTable T="ConfigurationHistoryDisplayRow" Items="@VisibleHistory" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.None">
@@ -158,7 +158,18 @@
                                                 @if (!string.IsNullOrWhiteSpace(context.Representative.Reason)) { <p>@context.Representative.Reason</p> }
                                             </div>
                                         </MudTd>
-                                        <MudTd DataLabel="@L["History:Workbench:Actions"]"><div class="configuration-history-row-actions"><MudTooltip Text="@L["History:Actions:ViewChange"]"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => ShowHistoryAsync(context)" aria-label="@L["History:Actions:ViewChange"]">@L["History:Actions:ViewChange"]</MudButton></MudTooltip><MudTooltip Text="@RollbackTooltip(CanRollbackHistory(context))"><MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Warning" Disabled="@(!CanRollbackHistory(context))" OnClick="() => RollbackHistoryAsync(context)" aria-label="@L["Rollback:Confirm"]">@L["Rollback:Confirm"]</MudButton></MudTooltip></div></MudTd>
+                                        <MudTd DataLabel="@L["History:Workbench:Actions"]">
+                                            <div class="configuration-history-row-actions">
+                                                <MudTooltip Text="@L["History:Actions:ViewChange"]">
+                                                    <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
+                                                               OnClick="() => ShowHistoryAsync(context)">@L["History:Actions:ViewChange"]</MudButton>
+                                                </MudTooltip>
+                                                <MudTooltip Text="@RollbackTooltip(CanRollbackHistory(context))">
+                                                    <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@(!CanRollbackHistory(context))"
+                                                               OnClick="() => RollbackHistoryAsync(context)">@L["Rollback:Confirm"]</MudButton>
+                                                </MudTooltip>
+                                            </div>
+                                        </MudTd>
                                     </RowTemplate>
                                 </MudTable>
                             </div>
@@ -194,7 +205,18 @@
                                         <MudTd DataLabel="@L["Group:Label"]"><div class="configuration-history-audit"><strong>@context.Label</strong><ConfigurationAuditIdentity Label="@L["History:Dialog:MutationGroup"]" Value="@context.GroupId" />@if (!string.IsNullOrWhiteSpace(context.Reason)) { <p>@context.Reason</p> }<span>@AuditOperator(context.ModifierName, context.ModifierId)</span></div></MudTd>
                                         <MudTd DataLabel="@L["Group:Definitions"]"><ConfigurationDefinitionScope @key="context.GroupId" DefinitionKeys="context.DefinitionKeys" DisplayName="DefinitionDisplay" OnDefinitionSelected="NavigateToGroupDefinition" /></MudTd>
                                         <MudTd DataLabel="@L["Group:Status"]"><div class="configuration-history-source"><span class="@GroupStatusClass(context.Status)"><span class="configuration-history-status-dot"></span>@StatusText(context.Status)</span><span aria-label="@L["Group:MutationCount"]">@L["History:Workbench:MutationCount", context.MutationCount]</span>@if (context.RolledBackTime is not null) { <time datetime="@context.RolledBackTime.Value.ToString("O")">@TimeDisplay.Format(context.RolledBackTime.Value)</time> }</div></MudTd>
-                                        <MudTd DataLabel="@L["History:Workbench:Actions"]"><div class="configuration-history-row-actions"><MudTooltip Text="@L["Group:ViewHistory"]"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => ShowGroupHistoryAsync(context)" aria-label="@L["Group:ViewHistory"]">@L["Group:ViewHistory"]</MudButton></MudTooltip><MudTooltip Text="@RollbackTooltip(CanRollbackGroup(context))"><MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Warning" Disabled="@(!CanRollbackGroup(context))" OnClick="() => RollbackGroupAsync(context)" aria-label="@L["Rollback:Confirm"]">@L["Rollback:Confirm"]</MudButton></MudTooltip></div></MudTd>
+                                        <MudTd DataLabel="@L["History:Workbench:Actions"]">
+                                            <div class="configuration-history-row-actions">
+                                                <MudTooltip Text="@L["Group:ViewHistory"]">
+                                                    <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
+                                                               OnClick="() => ShowGroupHistoryAsync(context)">@L["Group:ViewHistory"]</MudButton>
+                                                </MudTooltip>
+                                                <MudTooltip Text="@RollbackTooltip(CanRollbackGroup(context))">
+                                                    <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@(!CanRollbackGroup(context))"
+                                                               OnClick="() => RollbackGroupAsync(context)">@L["Rollback:Confirm"]</MudButton>
+                                                </MudTooltip>
+                                            </div>
+                                        </MudTd>
                                     </RowTemplate>
                                 </MudTable>
                             </div>

@@ -1,10 +1,26 @@
-.cfg-meta-chip {
-    display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 1px 8px;
-    border: 1px solid var(--mud-palette-divider); border-radius: 999px;
-    color: var(--mud-palette-text-secondary); font-size: 11.5px; overflow-wrap: anywhere;
+.cfg-meta-chip { padding-block: 0; }
+.cfg-meta-chip--host { font-family: var(--mo-font-family-mono); font-size: 11.5px; }
+.cfg-capture {
+    display: grid;
+    justify-items: end;
+    margin-inline-end: 10px;
+    color: color-mix(in srgb, var(--mud-palette-text-secondary) 86%, var(--mud-palette-surface));
+    font-size: 11.5px;
+    line-height: 1.35;
 }
-.cfg-meta-chip code, .cfg-capture time { font: inherit; font-family: var(--mo-font-family-mono); }
-.cfg-capture { display: grid; color: var(--mud-palette-text-secondary); gap: 2px; font-size: 11px; }
-.cfg-capture time { color: var(--mud-palette-text-primary); font-size: 13px; }
+.cfg-capture time { color: var(--mud-palette-text-primary); font: 500 13px var(--mo-font-family-mono); }
 
 .cfg-masthead ::deep .mo-vl-masthead__seal { background:var(--mud-palette-text-primary); color:var(--mud-palette-surface); }
+
+@container page (max-width: 720px) {
+    .cfg-masthead { --mo-vl-masthead-seal-size: 48px; }
+    .cfg-masthead ::deep .mo-vl-title { font-size: 24px; }
+    .cfg-masthead ::deep .mo-vl-masthead__seal { border-radius: 13px; }
+    .cfg-masthead ::deep .mo-vl-actions { flex: 1 0 100%; }
+    .cfg-capture { justify-items: start; margin-inline-end: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .cfg-masthead ::deep .cfg-refresh[aria-busy="true"] .mud-icon-root { animation: cfg-refresh-spin .85s linear infinite; }
+    @keyframes cfg-refresh-spin { to { transform: rotate(360deg); } }
+}

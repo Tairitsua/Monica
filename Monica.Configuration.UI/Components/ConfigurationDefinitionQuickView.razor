@@ -322,9 +322,13 @@
             <div>
                 @if ((_state?.Definition.Kind == ConfigurationKind.Managed || _missing) && !IsHistoryRoute)
                 {
-                    <MudButton Href="@HistoryLink" StartIcon="@MoIcons.History" Variant="Variant.Outlined" Size="Size.Small">@L["Console:QuickView:OpenHistory"]</MudButton>
+                    <MudButton Class="mo-vl-button" Href="@HistoryLink" StartIcon="@MoIcons.History" Variant="Variant.Outlined" Size="Size.Small"
+                               Ripple="false">@L["Console:QuickView:OpenHistory"]</MudButton>
                 }
-                <MudButton Href="@EditorLink" StartIcon="@MoIcons.Sliders" EndIcon="@MoIcons.ArrowRight" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">@L[IsRetired || _missing || _state?.Definition.Kind == ConfigurationKind.Startup ? "Console:QuickView:OpenReadOnly" : "Console:OpenEditor"]</MudButton>
+                <MudButton Class="mo-vl-button" Href="@EditorLink" StartIcon="@MoIcons.Sliders" EndIcon="@MoIcons.ArrowRight"
+                           Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Ripple="false">
+                    @L[IsRetired || _missing || _state?.Definition.Kind == ConfigurationKind.Startup ? "Console:QuickView:OpenReadOnly" : "Console:OpenEditor"]
+                </MudButton>
             </div>
         </div>
     </FooterContent>

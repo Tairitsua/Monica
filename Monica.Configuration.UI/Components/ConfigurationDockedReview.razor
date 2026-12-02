@@ -18,7 +18,8 @@
             </div>
             <p>@L["Console:State:DockHelp"]</p>
         </div>
-        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" OnClick="Closed" aria-label="@L["Common:Actions:Close"]" />
+        <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Close" Size="Size.Small" Ripple="false"
+                       OnClick="Closed" aria-label="@L["Common:Actions:Close"]" title="@L["Common:Actions:Close"]" />
     </header>
 
     <div class="cfg-dock-controls">
@@ -80,10 +81,12 @@
                             </div>
                             <p>@issue.ValidationError</p>
                             <div class="cfg-dock-row-actions">
-                                <MudButton Size="Size.Small" StartIcon="@MoIcons.ArrowRight" OnClick="() => JumpIssue.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
+                                <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.ArrowRight" Ripple="false"
+                                           OnClick="() => JumpIssue.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
                                 @if (DraftIssues.Any(draft => SameIssue(draft, issue)))
                                 {
-                                    <MudButton Size="Size.Small" StartIcon="@MoIcons.Undo" OnClick="() => Undo.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))">
+                                    <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Undo" Ripple="false"
+                                               OnClick="() => Undo.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))">
                                         @L["PendingReview:Actions:UndoIssue"]
                                     </MudButton>
                                 }
@@ -103,11 +106,13 @@
                                 <button type="button" class="cfg-dock-jump" @onclick="() => JumpChange.InvokeAsync(change)">
                                     <strong>@change.DefinitionDisplayName</strong><code>@change.LogicalPath.ToCanonicalString()</code>
                                 </button>
-                                <div class="cfg-dock-row-actions">
-                                    <MudIconButton Icon="@MoIcons.ArrowRight" Size="Size.Small" OnClick="() => JumpChange.InvokeAsync(change)"
-                                                   aria-label="@L["PendingReview:Actions:JumpToChange"]" />
-                                    <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" OnClick="() => Undo.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))"
-                                                   aria-label="@L["PendingReview:Actions:UndoChange"]" />
+                                <div class="cfg-dock-icon-actions">
+                                    <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.ArrowRight" Size="Size.Small" Ripple="false"
+                                                   OnClick="() => JumpChange.InvokeAsync(change)"
+                                                   aria-label="@L["PendingReview:Actions:JumpToChange"]" title="@L["PendingReview:Actions:JumpToChange"]" />
+                                    <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Undo" Size="Size.Small" Ripple="false"
+                                                   OnClick="() => Undo.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))"
+                                                   aria-label="@L["PendingReview:Actions:UndoChange"]" title="@L["PendingReview:Actions:UndoChange"]" />
                                 </div>
                             </div>
                             <div class="cfg-dock-change">
@@ -123,13 +128,16 @@
     </div>
 
     <footer class="cfg-dock-footer">
-        <ConfigurationBadge Role="@GateRole">@GateText</ConfigurationBadge>
+        <span class="mo-vl-status mo-vl-status--pill @GateRole.ToCssClass()">
+            <i class="mo-vl-status-dot" aria-hidden="true"></i>@GateText
+        </span>
         <div class="cfg-dock-footer-actions">
             @if (Changes.Count > 0)
             {
-                <MudButton Size="Size.Small" StartIcon="@MoIcons.Undo" OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
+                <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Undo" Ripple="false"
+                           OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
             }
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" EndIcon="@MoIcons.ArrowRight"
+            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" EndIcon="@MoIcons.ArrowRight" Ripple="false"
                        Disabled="@(Changes.Count == 0 || !CanReview)" OnClick="Review">@L["Workbench:Review"]</MudButton>
         </div>
     </footer>

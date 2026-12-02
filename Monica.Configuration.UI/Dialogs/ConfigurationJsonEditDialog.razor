@@ -80,9 +80,11 @@
     </DialogContent>
     <DialogActions>
         <div class="configuration-json-actions">
-            <MudButton Variant="Variant.Outlined" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Search" Disabled="@(!CanAnalyze)" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Check" Disabled="@(!CanApply)" OnClick="Apply">
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Search" Ripple="false"
+                       Disabled="@(!CanAnalyze)" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
+            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Check" Ripple="false"
+                       Disabled="@(!CanApply)" OnClick="Apply">
                 @L["ImportExport:JsonEditor:Apply"]
             </MudButton>
         </div>

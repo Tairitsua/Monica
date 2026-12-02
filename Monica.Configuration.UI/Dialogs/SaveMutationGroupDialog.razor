@@ -50,9 +50,11 @@
             <div class="cfg-save-header-actions">
                 @if (AllowDock && !_reviewingImpact)
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Columns" Disabled="@_saving" OnClick="Dock">@L["Console:State:Dock"]</MudButton>
+                    <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Columns"
+                               Ripple="false" Disabled="@_saving" OnClick="Dock">@L["Console:State:Dock"]</MudButton>
                 }
-                <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Common:Actions:Close"]" Disabled="@_saving" OnClick="Cancel" />
+                <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Close" Size="Size.Small" Ripple="false"
+                               aria-label="@L["Common:Actions:Close"]" Disabled="@_saving" OnClick="Cancel" />
             </div>
         </div>
     </TitleContent>
@@ -120,28 +122,33 @@
             <div class="cfg-save-footer-actions">
                 @if (_reviewingImpact)
                 {
-                    <MudButton @ref="_backButton" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowLeft" OnClick="BackToReview" Disabled="@_saving">@L["Dialogs:SaveGroup:BackToReview"]</MudButton>
-                    <MudButton Color="@(_impact?.RequiresRestart != false ? Color.Warning : Color.Primary)"
+                    <MudButton @ref="_backButton" Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowLeft"
+                               Ripple="false" OnClick="BackToReview" Disabled="@_saving">@L["Dialogs:SaveGroup:BackToReview"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Color="@(_impact?.RequiresRestart != false ? Color.Warning : Color.Primary)"
                                Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="SaveAsync" Disabled="@(!CanSave)">
                         @L[_impact is null ? "Dialogs:SaveGroup:Impact:Actions:SaveAnyway" : "Dialogs:SaveGroup:Impact:Actions:ConfirmSave"]
                     </MudButton>
                 }
                 else
                 {
-                    <MudButton @ref="_cancelButton" Variant="Variant.Outlined" OnClick="Cancel" Disabled="@_saving">@L["Common:Actions:Cancel"]</MudButton>
+                    <MudButton @ref="_cancelButton" Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false"
+                               OnClick="Cancel" Disabled="@_saving">@L["Common:Actions:Cancel"]</MudButton>
                     @if (_error is not null && _review.Changes.Count > 0)
                     {
-                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="RefreshValidationAsync" Disabled="@(_saving || _previewing)">@L["Validation:PreviewRefresh"]</MudButton>
+                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Ripple="false"
+                                   OnClick="RefreshValidationAsync" Disabled="@(_saving || _previewing)">@L["Validation:PreviewRefresh"]</MudButton>
                     }
                     @if (UIOptions.Value.EnableAffectedServiceConfirmation)
                     {
-                        <MudButton @ref="_continueButton" Color="Color.Primary" Variant="Variant.Filled" EndIcon="@MoIcons.ArrowRight" OnClick="ReviewImpactAsync" Disabled="@(!CanSave)">
+                        <MudButton @ref="_continueButton" Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" EndIcon="@MoIcons.ArrowRight"
+                                   Ripple="false" OnClick="ReviewImpactAsync" Disabled="@(!CanSave)">
                             @L["Dialogs:SaveGroup:ReviewAffectedServices"]
                         </MudButton>
                     }
                     else
                     {
-                        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="SaveAsync" Disabled="@(!CanSave)">
+                        <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save"
+                                   Ripple="false" OnClick="SaveAsync" Disabled="@(!CanSave)">
                             @L["Group:SaveCount", _review.Changes.Count]
                         </MudButton>
                     }

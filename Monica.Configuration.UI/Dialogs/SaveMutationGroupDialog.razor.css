@@ -22,8 +22,6 @@
 .cfg-save-title-line { gap: 5px 8px; }
 .cfg-save-subject > code { color: var(--mud-palette-text-secondary); font: 400 11.5px/1.45 var(--mo-font-family-mono); }
 .cfg-save-header-actions { justify-content: flex-end; margin-inline-start: auto; }
-.cfg-save-header-actions ::deep .mud-button { text-transform: none; border-color: var(--mud-palette-lines-default); }
-.cfg-save-header-actions ::deep .mud-icon-button { width: 30px; height: 30px; padding: 6px; }
 
 .configuration-save-group-dialog-body {
     display: grid;
@@ -61,8 +59,6 @@
 .cfg-save-footer { width: 100%; justify-content: space-between; }
 .cfg-save-footer > div:first-child { color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
 .cfg-save-footer-actions { margin-inline-start: auto; justify-content: flex-end; }
-.cfg-save-footer-actions ::deep .mud-button { font-size: 13px; text-transform: none; }
-.cfg-save-footer-actions ::deep .mud-button-outlined { border-color: var(--mud-palette-lines-default); }
 .cfg-review-phone-tabs { display: none; }
 @media (max-width: 960px) {
     .configuration-save-group-dialog-body { grid-template-columns: 300px minmax(0, 1fr); }

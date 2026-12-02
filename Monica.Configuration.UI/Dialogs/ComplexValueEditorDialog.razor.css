@@ -22,7 +22,6 @@
 
 .configuration-complex-heading-id code,
 .configuration-entry-editor-head code { color: var(--mud-palette-text-secondary); font: 400 11.5px/1.5 var(--mo-font-family-mono); overflow-wrap: anywhere; }
-.configuration-complex-tools ::deep .mud-button { padding: 4px 8px; font-size: 12px; }
 .configuration-complex-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 5px; color: var(--mud-palette-text-secondary); cursor: pointer; }
 .configuration-complex-icon:hover:not(:disabled) { background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-primary); }
 .configuration-complex-icon:disabled { opacity: .4; cursor: default; }
@@ -319,7 +318,6 @@
 }
 
 .configuration-complex-actions > div:last-child { margin-inline-start: auto; }
-.configuration-complex-actions ::deep .mud-button { min-height: 29px; padding: 4px 9px; font-size: 12px; }
 .configuration-complex-editor :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -1px; }
 
 @media (max-width: 1100px) {

@@ -109,7 +109,7 @@
                                 @if (CanRollbackEntry(entry))
                                 {
                                     <div class="configuration-field-history-actions">
-                                        <MudButton Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore"
+                                        <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Ripple="false"
                                                    aria-disabled="@Pressed(Busy)" OnClick="() => RollbackEntryAsync(entry)">@L["Rollback:Confirm"]</MudButton>
                                     </div>
                                 }
@@ -306,20 +306,22 @@
         <div class="configuration-history-diff-dialog-actions @(IsFieldHistory ? "configuration-field-history-footer" : null)">
             @if (_hasMore)
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ChevronDown" Disabled="@Busy" OnClick="LoadMoreAsync">@L["History:Actions:LoadMore"]</MudButton>
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChevronDown"
+                           Ripple="false" Disabled="@Busy" OnClick="LoadMoreAsync">@L["History:Actions:LoadMore"]</MudButton>
             }
             @if (IsFieldHistory)
             {
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.History"
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.History" Ripple="false"
                            Href="@FieldLedgerUrl">@L["History:Dialog:FieldTimelineOpenFull"]</MudButton>
             }
             else if (IsDefinitionHistory && _definition is { } definition)
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.History" EndIcon="@MoIcons.ArrowRight" Href="@($"configuration/history?definitionKey={Uri.EscapeDataString(definition.DefinitionKey)}")">@L["History:Dialog:OpenLedger"]</MudButton>
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.History" EndIcon="@MoIcons.ArrowRight"
+                           Ripple="false" Href="@($"configuration/history?definitionKey={Uri.EscapeDataString(definition.DefinitionKey)}")">@L["History:Dialog:OpenLedger"]</MudButton>
             }
             @if (!IsFieldHistory)
             {
-                <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
+                <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" OnClick="Close">@L["Common:Actions:Close"]</MudButton>
             }
         </div>
     </FooterContent>

@@ -41,16 +41,16 @@
     </DialogContent>
     <DialogActions>
         <div class="unified-version-rollback-actions">
-            <MudButton OnClick="Cancel" Disabled="@(_saving || _reloading)">@L["Common:Actions:Cancel"]</MudButton>
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" OnClick="Cancel" Disabled="@(_saving || _reloading)">@L["Common:Actions:Cancel"]</MudButton>
             @if (HasRuntimeOutOfSync)
             {
-                <MudButton Color="Color.Default" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
+                <MudButton Class="mo-vl-button" Color="Color.Default" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Ripple="false"
                            OnClick="ReloadAndRefreshAsync" Disabled="@(_loading || _saving || _reloading)">
                     @L["Versions:Rollback:Actions:ReloadAndRefresh"]
                 </MudButton>
             }
-            <MudButton StartIcon="@MoIcons.Refresh" OnClick="RefreshPreviewAsync" Disabled="@(_loading || _saving || _reloading)">@L["Common:Actions:Refresh"]</MudButton>
-            <MudButton Color="Color.Default" Variant="Variant.Filled" Class="unified-version-rollback-apply" StartIcon="@MoIcons.Restore"
+            <MudButton Class="mo-vl-button" StartIcon="@MoIcons.Refresh" Ripple="false" OnClick="RefreshPreviewAsync" Disabled="@(_loading || _saving || _reloading)">@L["Common:Actions:Refresh"]</MudButton>
+            <MudButton Color="Color.Default" Variant="Variant.Filled" Class="mo-vl-button unified-version-rollback-apply" StartIcon="@MoIcons.Restore" Ripple="false"
                        OnClick="ApplyAsync" Disabled="@(!CanApply)">@L["Versions:Rollback:Actions:Apply"]</MudButton>
         </div>
     </DialogActions>

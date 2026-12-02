@@ -1,5 +1,5 @@
 .configuration-state-page { display: grid; gap: 20px; width: 100%; min-width: 0;  color: var(--mud-palette-text-primary); }
-.configuration-state-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.configuration-state-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .configuration-runtime-validation-anchor { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; width: 36px; height: 36px; overflow: visible; }
 .configuration-runtime-validation-popover-surface { box-sizing: border-box; width: 100%; min-width: 0; max-height: min(70dvh, calc(100dvh - 208px)); overflow-x: hidden; overflow-y: auto; overflow-wrap: anywhere; }
 .configuration-runtime-validation-banner-content { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
@@ -56,7 +56,6 @@
 .cfg-reasons i { width: 9px; height: 9px; border-radius: 2px; background: var(--mo-vl-role); }
 .cfg-reasons [data-empty="true"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role); }
 .cfg-package-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding: 0; margin-inline-start: auto; }
-.cfg-package-actions ::deep .cfg-package-button { min-height: 28px; padding: 2px 8px; border-color: var(--mud-palette-divider); font-size: 12px; }
 .configuration-state-grid.cfg-is-docked { grid-template-columns: minmax(210px, 236px) minmax(0, 1fr) minmax(304px, 348px); gap: 14px; }
 .cfg-is-docked :is(.configuration-definition-header, .configuration-definition-content) { padding-inline: 18px; }
 @container page (max-width: 980px) {

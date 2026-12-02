@@ -9,9 +9,8 @@
 <PageTitle>@L["Pages:ConfigurationDebug:Title"]</PageTitle>
 <div class="mo-workbench-container">
 <div class="configuration-debug-page mo-page-shell mo-page-shell--workbench" aria-busy="@(_loading ? "true" : "false")">
-    <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]">
-        <Actions><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_loading" OnClick="LoadAsync">@L["Common:Actions:Refresh"]</MudButton></Actions>
-    </ConfigurationPageHeader>
+    <ConfigurationPageHeader Icon="@MoIcons.Bug" ObservedAt="@_debugObservedAtUtc" Title="@L["Pages:ConfigurationDebug:Title"]" Subtitle="@L["Debug:Subtitle"]"
+                             RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_debugObservedAtUtc" />
     @if ((_state?.Read.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
@@ -89,7 +88,14 @@
                         @if (line.Source is { } source) { <small class="cfg-debug-provider">@source.DisplayName</small> }
                         @if (Visibility.ShouldMask(line.IsSensitive))
                         {
-                            <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])"><MudButton Variant="Variant.Outlined" StartIcon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" Color="Color.Default" Disabled="@(_loading || _state?.Read.StaleValue is not null)" aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])" aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)">@L[isRevealed ? "Console:Debug:Hide" : "Console:Debug:Reveal"]</MudButton></MudTooltip>
+                            <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])">
+                                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)"
+                                           Size="Size.Small" Ripple="false" Disabled="@(_loading || _state?.Read.StaleValue is not null)"
+                                           aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])"
+                                           aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)">
+                                    @L[isRevealed ? "Console:Debug:Hide" : "Console:Debug:Reveal"]
+                                </MudButton>
+                            </MudTooltip>
                         }
                     </div>
                 }

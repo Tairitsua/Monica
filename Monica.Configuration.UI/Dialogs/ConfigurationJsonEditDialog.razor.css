@@ -49,7 +49,6 @@
     border-top: 1px solid var(--mud-palette-divider);
 }
 
-.configuration-json-actions ::deep .mud-button { min-height: 30px; padding: 4px 10px; font-size: 12px; }
 
 @media (max-width: 600px) {
     .configuration-json-heading,
