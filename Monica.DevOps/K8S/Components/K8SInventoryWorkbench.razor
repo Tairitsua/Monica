@@ -72,20 +72,22 @@
                 <section class="k8-sig" aria-label="@L[IsPods ? "Workspace:PodsReadinessLabel" : "Workspace:ReadinessLabel"]">
                     <div class="k8-ns-strip">
                         <div class="k8-ns-left">
-                            <label class="k8-ns-field">
+                            <div class="k8-ns-field">
                                 <span class="k8-ns-label"><MoIcon Icon="@MoIcons.Cube" Size="14px" />@L["Workspace:NsLabel"]</span>
-                                <select class="k8-select mono" value="@Visit.Namespace" disabled="@Visit.IsBusy"
-                                        @onchange="e => ChangeNamespace(e.Value?.ToString() ?? string.Empty)">
+                                <MudSelect T="string" Value="@Visit.Namespace" ValueChanged="ChangeNamespace" Disabled="@Visit.IsBusy"
+                                           aria-label="@L["Workspace:NsLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                                           OuterClass="k8-namespace-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                                     @if (Visit.Namespaces?.Any(ns => ns.Name == Visit.Namespace) != true)
                                     {
-                                        <option value="@Visit.Namespace">@L["Workspace:NsMissing", Visit.Namespace]</option>
+                                        <MudSelectItem T="string" Value="@Visit.Namespace">@L["Workspace:NsMissing", Visit.Namespace]</MudSelectItem>
                                     }
                                     @foreach (var ns in Visit.Namespaces ?? [])
                                     {
-                                        <option value="@ns.Name">@(ns.Exists ? ns.Name : L["Workspace:NsMissing", ns.Name].Value)</option>
+                                        <MudSelectItem T="string" Value="@ns.Name">@(ns.Exists ? ns.Name : L["Workspace:NsMissing", ns.Name].Value)</MudSelectItem>
                                     }
-                                </select>
-                            </label>
+                                </MudSelect>
+                            </div>
                             <div class="k8-ns-meta">
                                 @if (evidence is not null)
                                 {

@@ -23,17 +23,30 @@
                 <input type="search" value="@search" @oninput='@(e => Filter("q", e.Value?.ToString()))'
                        placeholder="@L["Workspace:PodsSearchPlaceholder"]" aria-label="@L["Workspace:PodsSearchPlaceholder"]" spellcheck="false" />
             </div>
-            <select class="k8-select" value="@activeNode" aria-label="@L["Workspace:PodColPlacement"]" @onchange='@(e => Filter("node", e.Value?.ToString()))'>
-                <option value="">@L["Workspace:PodNodeAll"]</option>
+            <MudSelect T="string" Value="@activeNode" ValueChanged='value => Filter("node", value)'
+                       aria-label="@L["Workspace:PodColPlacement"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       OuterClass="k8-node-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                <MudSelectItem T="string" Value="@string.Empty">@L["Workspace:PodNodeAll"]</MudSelectItem>
                 @if (activeNode.Length > 0 && evidence?.Lanes.Any(lane => lane.Key == activeNode) != true)
-                { <option value="@activeNode">@activeNode</option> }
+                {
+                    <MudSelectItem T="string" Value="@activeNode">@activeNode</MudSelectItem>
+                }
                 @foreach (var lane in evidence?.Lanes ?? [])
-                { <option value="@lane.Key">@(lane.Unscheduled ? L["Workspace:PlacementUnscheduled"].Value : lane.Key)</option> }
-            </select>
-            <select class="k8-select" value="@kind" aria-label="@L["Workspace:PodKind"]" @onchange='@(e => Filter("kind", e.Value?.ToString()))'>
-                <option value="">@L["Workspace:AllPodKinds"]</option>
-                @foreach (var workloadKind in WorkloadKinds) { <option value="@workloadKind">@L[$"Workspace:Kinds:{workloadKind}"]</option> }
-            </select>
+                {
+                    <MudSelectItem T="string" Value="@lane.Key">@(lane.Unscheduled ? L["Workspace:PlacementUnscheduled"].Value : lane.Key)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="string" Value="@kind" ValueChanged='value => Filter("kind", value)'
+                       aria-label="@L["Workspace:PodKind"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       OuterClass="k8-kind-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                <MudSelectItem T="string" Value="@string.Empty">@L["Workspace:AllPodKinds"]</MudSelectItem>
+                @foreach (var workloadKind in WorkloadKinds)
+                {
+                    <MudSelectItem T="string" Value="@workloadKind.ToString()">@L[$"Workspace:Kinds:{workloadKind}"]</MudSelectItem>
+                }
+            </MudSelect>
         </div>
     </div>
     @if (evidence is not null)

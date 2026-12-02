@@ -1,37 +1,35 @@
 @inject IStringLocalizer<K8SResource> L
-<MudMenu @bind-Open="_open" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" ListClass="k8-operation-menu">
-    <ActivatorContent Context="menu">
-        @if (NamespaceMenu)
-        {
-            <MudButton Class="k8-button k8-namespace-button" Variant="Variant.Outlined" Size="Size.Small"
-                       StartIcon="@MoIcons.Zap" EndIcon="@MoIcons.ChevronDown" Disabled="@Disabled"
-                       aria-haspopup="menu" aria-expanded="@AriaExpanded" OnClick="@(args => menu.ToggleAsync(args))">@L["Workspace:NsActions"]</MudButton>
-        }
-        else
-        {
-            <MudIconButton Class="k8-row-menu" Size="Size.Small" Icon="@MoIcons.MoreHorizontal"
-                           aria-label="@L["Workspace:ActMore"]" title="@L["Workspace:ActMore"]" Disabled="@Disabled"
-                           aria-haspopup="menu" aria-expanded="@AriaExpanded" OnClick="@(args => menu.ToggleAsync(args))" />
-        }
-    </ActivatorContent>
+<MudMenu Class="@(NamespaceMenu ? "k8-namespace-menu" : "k8-row-menu")" Dense="true"
+         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" ListClass="k8-operation-menu"
+         Label="@(NamespaceMenu ? L["Workspace:NsActions"].Value : null)"
+         AriaLabel="@L[NamespaceMenu ? "Workspace:NsActions" : "Workspace:ActMore"]"
+         title="@(NamespaceMenu ? null : L["Workspace:ActMore"].Value)"
+         Icon="@(NamespaceMenu ? null : MoIcons.MoreHorizontal)"
+         StartIcon="@(NamespaceMenu ? MoIcons.Zap : null)" EndIcon="@(NamespaceMenu ? MoIcons.ChevronDown : null)"
+         Variant="@(NamespaceMenu ? Variant.Outlined : Variant.Text)" Size="Size.Small" Disabled="@Disabled">
     <ChildContent>
-        <MudMenuItem Icon="@MoIcons.Refresh" IconColor="Color.Warning" Disabled="@Unavailable" OnClick="() => Requested.InvokeAsync(0)"
-                     Label="@(NamespaceMenu ? L["Workspace:NsRestart"] : Service ? L["Workspace:ActRestartBacking"] : L["Workspace:ActRestart"])" />
-        <MudMenuItem Icon="@MoIcons.ArrowDown" IconColor="Color.Error" Disabled="@(Unavailable || Daemon)"
-                     OnClick="() => Requested.InvokeAsync(1)" Label="@(NamespaceMenu ? L["Workspace:NsScaleDown"] : L["Workspace:ActScaleDown"])" />
-        <MudMenuItem Icon="@MoIcons.ArrowUp" IconColor="Color.Primary" Disabled="@(Unavailable || Daemon)"
-                     OnClick="() => Requested.InvokeAsync(2)" Label="@(NamespaceMenu ? L["Workspace:NsScaleUp"] : L["Workspace:ActScaleUp"])" />
+        @MenuItem(L[NamespaceMenu ? "Workspace:NsRestart" : Service ? "Workspace:ActRestartBacking" : "Workspace:ActRestart"],
+            MoIcons.Restart, MoVisualRole.Warning, Unavailable, 0)
+        @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleDown" : "Workspace:ActScaleDown"],
+            MoIcons.ArrowDown, MoVisualRole.Error, Unavailable || Daemon, 1)
+        @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleUp" : "Workspace:ActScaleUp"],
+            MoIcons.ArrowUp, MoVisualRole.Primary, Unavailable || Daemon, 2)
     </ChildContent>
 </MudMenu>
 
 @code {
-    private bool _open;
-    private string AriaExpanded => _open ? "true" : "false";
-
     [Parameter] public bool NamespaceMenu { get; set; }
     [Parameter] public bool Service { get; set; }
     [Parameter] public bool Daemon { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool Unavailable { get; set; }
     [Parameter, EditorRequired] public EventCallback<int> Requested { get; set; }
+
+    private RenderFragment MenuItem(string label, string icon, MoVisualRole role, bool disabled, int action) =>
+        @<MudMenuItem Label="@label" Disabled="@disabled" OnClick="() => Requested.InvokeAsync(action)">
+            <span class="k8-menu-label @role.ToCssClass()">
+                <MoIcon Icon="@icon" Size="15px" />
+                <span>@label</span>
+            </span>
+        </MudMenuItem>;
 }

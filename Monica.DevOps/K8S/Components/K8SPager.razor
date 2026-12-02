@@ -1,11 +1,18 @@
 @inject IStringLocalizer<K8SResource> L
 
 <nav class="k8-pager" aria-label="@L["Workspace:PagerRows"]">
-    <label class="k8-pager-size">@L["Workspace:PagerRows"]
-        <select class="k8-select" value="@Size" @onchange="ChangeSize">
-            @foreach (var choice in Sizes) { <option value="@choice">@choice</option> }
-        </select>
-    </label>
+    <div class="k8-pager-size">
+        <span>@L["Workspace:PagerRows"]</span>
+        <MudSelect T="int" Value="@Size" ValueChanged="SizeChanged" aria-label="@L["Workspace:PagerRows"]"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                   OuterClass="k8-page-size-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                   OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+            @foreach (var choice in Sizes)
+            {
+                <MudSelectItem T="int" Value="@choice">@choice</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
     <span class="k8-pager-info mono" role="status">@L["Workspace:PagerInfo", (Page - 1L) * Size + 1, Math.Min((long)Page * Size, Total), Total]</span>
     <div class="k8-pager-btns">
         @Button(MoIcons.FirstPage, L["Workspace:PagerFirst"], 1, Page <= 1)
@@ -29,6 +36,4 @@
         <MoIcon Icon="@icon" Size="16px" />
     </button>;
 
-    private Task ChangeSize(ChangeEventArgs args) => int.TryParse(args.Value?.ToString(), out var value) && Sizes.Contains(value)
-        ? SizeChanged.InvokeAsync(value) : Task.CompletedTask;
 }
