@@ -36,7 +36,7 @@ The rules define the handler contract; snippets illustrate it. A DomainService i
 - Published requests use the strict Protocol published-language namespace. Generate callers and receivers in the complete ApplicationHost from role metadata; Protocol itself chooses no transport.
 - Keep private HTTP-only requests beside their handlers outside PublishedLanguages. Put wire settings in HttpApiContract and publish owned receivers from the host.
 - An unpublished, same-domain `ApplicationRequestHandler` needs no `[ApiEndpoint]` or Web API generation configuration. Plain `IRequestHandler<TRequest, TResult>` remains available for such internal support operations.
-- Place handlers in `HandlersCommand/` or `HandlersQuery/` directly under the owning Roles.* project.
+- Name a command handler `CommandHandler{Purpose}` and a query handler `QueryHandler{Purpose}`. Place its same-named file under `HandlersCommand/` or `HandlersQuery/` in the owning role.
 
 ## Generation and HTTP Mapping
 

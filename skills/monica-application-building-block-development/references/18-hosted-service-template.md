@@ -9,7 +9,9 @@ Use a `HostedService` Building Block for an owned connection, listener, or conti
 - Continuous consumption is a hosted service. Expiry checks over its own in-memory state may remain in that service.
 - An existing DataChannel owns its endpoints and lifecycle. Do not add a second worker starting the same processor.
 
-Place services in `Roles.{Domain}[.{Purpose}]/HostedServices/`. Name a loop `{Purpose}BackgroundService` and a lifecycle-only service `{Purpose}HostedService`; keep `Worker*` for RecurringJob. Supporting `{Purpose}WorkItem`, buffer, and state types stay beside their owner. Domain rules remain in the core; process queues and timers do not become domain rules.
+Place services in `Roles.{Domain}[.{Purpose}]/HostedServices/`. Name a continuous loop `BackgroundService{Purpose}` and a lifecycle-only service `HostedService{Purpose}`. Reserve `Worker*` for recurring jobs.
+
+Declare the service first in its same-named file, followed by the input, queue, state and scoped work item that serve only that consumer. A producer can enqueue through the buffer while the consumer still owns its lifetime. Keep DI registrations in the role's existing registration. When a command and the background work item both perform the same domain operation, put the shared behavior on its owning entity or domain service and call it from each entry point.
 
 ## Lifetime and operations
 
@@ -25,7 +27,7 @@ Work items may orchestrate bounded operations directly. Do not add a forwarding 
 
 ## Continuous consumer example
 
-This role-local consumer uses `IRepositoryOrder` and `Order` from the [connected example](17-connected-use-case-example.md). Split the types into normal files under `Roles.Ordering/HostedServices/`; the buffer, input and work item are support types, not additional Building Block families. The declared policy is serial processing, at most 128 buffered items, immediate rejection before startup or when full or closed, and acceptable loss on process restart. Admission acknowledges memory storage only, not approval or durable delivery. Missing or already approved orders are skipped; an unexpected failure closes admission and faults the observed service without an automatic retry.
+This role-local consumer uses `IRepositoryOrder` and `Order` from the [connected example](17-connected-use-case-example.md). The service and its three support types below form one file, `Roles.Ordering/HostedServices/BackgroundServiceOrderApproval.cs`. The declared policy is serial processing, at most 128 buffered items, immediate rejection before startup or when full or closed, and acceptable loss on process restart. Admission acknowledges memory storage only, not approval or durable delivery. Missing or already approved orders are skipped; an unexpected failure closes admission and faults the observed service without an automatic retry.
 
 ```csharp
 using System;
@@ -44,6 +46,66 @@ using Monica.ApplicationModel.Annotations;
 using Domains.Ordering.Interfaces;
 
 namespace Roles.Ordering.HostedServices;
+
+[BuildingBlockMetadata("Order approval consumer",
+    Description = "Serially processes admitted approvals in finite operation scopes.",
+    Tags = ["ordering", "approval"])]
+public sealed class BackgroundServiceOrderApproval(
+    OrderApprovalBuffer buffer,
+    IObservableInstanceRegistry observableRegistry,
+    IOptions<ModuleHostedServiceOption> options,
+    IServiceScopeFactory serviceScopeFactory,
+    ILogger<BackgroundServiceOrderApproval> logger)
+    : MoBackgroundService(observableRegistry, options, serviceScopeFactory, logger)
+{
+    protected override Task OnStartedAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        buffer.StartAccepting();
+        return Task.CompletedTask;
+    }
+
+    protected override async Task ExecuteBackgroundAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await foreach (var input in buffer.Reader.ReadAllAsync(stoppingToken))
+            {
+                stoppingToken.ThrowIfCancellationRequested();
+                var changed = await ExecuteWorkItemAsync<
+                    OrderApprovalWorkItem, OrderApprovalInput, bool>(input, stoppingToken);
+                RecordState(changed ? "Order approved" : "Order missing or already approved",
+                    HostedServiceState.Executing);
+            }
+        }
+        catch (OperationCanceledException exception) when (!stoppingToken.IsCancellationRequested)
+        {
+            throw new InvalidOperationException(
+                "Order approval was canceled outside host shutdown.", exception);
+        }
+        finally
+        {
+            buffer.Complete();
+            buffer.DiscardPending();
+        }
+    }
+
+    protected override async Task OnStoppingAsync(CancellationToken cancellationToken)
+    {
+        buffer.Complete();
+        if (ExecuteTask is not { } execution) return;
+
+        try
+        {
+            await execution.WaitAsync(cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            RecordState("Drain deadline elapsed; cancel remaining work",
+                HostedServiceState.Stopping, logLevel: LogLevel.Warning);
+        }
+    }
+}
 
 public sealed record OrderApprovalInput(long OrderId);
 
@@ -96,66 +158,6 @@ public sealed class OrderApprovalWorkItem(IRepositoryOrder repository)
         return true;
     }
 }
-
-[BuildingBlockMetadata("Order approval consumer",
-    Description = "Serially processes admitted approvals in finite operation scopes.",
-    Tags = ["ordering", "approval"])]
-public sealed class OrderApprovalBackgroundService(
-    OrderApprovalBuffer buffer,
-    IObservableInstanceRegistry observableRegistry,
-    IOptions<ModuleHostedServiceOption> options,
-    IServiceScopeFactory serviceScopeFactory,
-    ILogger<OrderApprovalBackgroundService> logger)
-    : MoBackgroundService(observableRegistry, options, serviceScopeFactory, logger)
-{
-    protected override Task OnStartedAsync(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        buffer.StartAccepting();
-        return Task.CompletedTask;
-    }
-
-    protected override async Task ExecuteBackgroundAsync(CancellationToken stoppingToken)
-    {
-        try
-        {
-            await foreach (var input in buffer.Reader.ReadAllAsync(stoppingToken))
-            {
-                stoppingToken.ThrowIfCancellationRequested();
-                var changed = await ExecuteWorkItemAsync<
-                    OrderApprovalWorkItem, OrderApprovalInput, bool>(input, stoppingToken);
-                RecordState(changed ? "Order approved" : "Order missing or already approved",
-                    HostedServiceState.Executing);
-            }
-        }
-        catch (OperationCanceledException exception) when (!stoppingToken.IsCancellationRequested)
-        {
-            throw new InvalidOperationException(
-                "Order approval was canceled outside host shutdown.", exception);
-        }
-        finally
-        {
-            buffer.Complete();
-            buffer.DiscardPending();
-        }
-    }
-
-    protected override async Task OnStoppingAsync(CancellationToken cancellationToken)
-    {
-        buffer.Complete();
-        if (ExecuteTask is not { } execution) return;
-
-        try
-        {
-            await execution.WaitAsync(cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            RecordState("Drain deadline elapsed; cancel remaining work",
-                HostedServiceState.Stopping, logLevel: LogLevel.Warning);
-        }
-    }
-}
 ```
 
 `BoundedChannelFullMode.Wait` combined with `TryWrite` rejects a full queue immediately; it does not wait or silently drop another item. Admission opens only when the consumer starts, so an inactive or Manual role's buffer rejects work. Closing is permanent for that host instance, including a failure racing startup. Producers inject only the singleton buffer and handle `false` explicitly. They do not retain the consumer, its work item or an operation scope. A published admission operation that requires this live role follows the existing execution-placement contract and reports a held resource as unavailable. Do not use this queue when the source requires durable acknowledgment or replay; adopt the existing delivery mechanism instead.
@@ -180,7 +182,7 @@ public sealed class RoleRegistration : ApplicationRegistration
     public override void ConfigureActive(ApplicationRegistrationContext context)
     {
         context.Monica.AddHostedService();
-        context.Services.AddHostedService<OrderApprovalBackgroundService>();
+        context.Services.AddHostedService<BackgroundServiceOrderApproval>();
     }
 }
 ```

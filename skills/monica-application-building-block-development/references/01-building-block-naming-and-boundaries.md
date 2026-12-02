@@ -4,11 +4,11 @@ Use these rules to keep Monica building-block discovery, folder layout, code nav
 
 ## Default Naming Rules
 
-These conventions mirror the current `Monica.BuildingBlocks` naming diagnostics. Classification uses type contracts; a passing name is not proof of architectural compliance. Repository pairing is an additional eligibility constraint: the implementation must implement the interface whose simple name is exactly `I` plus its class name.
+Application authors follow the naming convention in the last column. The middle column describes what the built-in diagnostics check. Classification uses the type contract. Repository pairing is an additional eligibility constraint: the implementation must implement the interface whose simple name is exactly `I` plus its class name.
 
-| Kind | Default naming convention | Recommended naming |
+| Kind | Built-in check or discovery contract | Application naming convention |
 | --- | --- | --- |
-| `ApplicationRequestHandler` | Class name contains `Handler` | Prefer `CommandHandler*` or `QueryHandler*` |
+| `ApplicationRequestHandler` | Class name contains `Handler` | `CommandHandler{Purpose}` for a command or `QueryHandler{Purpose}` for a query |
 | `DomainService` | Class name starts with `Domain` | `Domain*` |
 | `Repository` implementation | Class name starts with `Repository`; exact `I{ClassName}` interface is required for classification | `Repository{Aggregate}` and `IRepository{Aggregate}` |
 | `DomainEvent` | Class name starts with `Event` | `Event*` |
@@ -19,7 +19,8 @@ These conventions mirror the current `Monica.BuildingBlocks` naming diagnostics.
 | `RecurringJob` | Class name starts with `Worker` | `Worker*` |
 | `TriggeredJob` | Class name starts with `Job` | `Job*` |
 | `CrudApplicationService` | Implements `ICrudApplicationService`. With AutoControllers, the default rule uses its configured service name prefix | `CrudServices/CrudService{Resource}.cs` |
-| `HostedService` | No native naming diagnostic | `{Purpose}HostedService` for resource lifecycle; `{Purpose}BackgroundService` for a continuous loop |
+| `Seeder` | No native naming diagnostic | `Seeder{Purpose}` |
+| `HostedService` | No native naming diagnostic | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop |
 | `RequestDto` | Implements `IQuery<T>` or `ICommand<T>`/`ICommand`; these retain `IResultRequestBase` discovery | Prefer `Command*`, `Query*`, or `Request*` |
 
 Naming checks are disabled until the host enables `Naming.Enabled`. A rule inherits the global `Mode` unless it explicitly overrides that mode; Strict rejects violations and Warning retains a diagnostic. The Options prefix applies to application-authored `[Configuration]` Building Blocks of both Startup and Managed kinds, not Monica/Microsoft option types. Preserve issued section paths and definition keys when renaming a Managed type; see the [configuration template](16-configuration-template.md).
@@ -27,6 +28,7 @@ Naming checks are disabled until the host enables `Naming.Enabled`. A rule inher
 ## Source File Names
 
 - Name a standalone Building Block source file exactly after its primary CLR type, followed by `.cs`. Retain the complete prefix: `CommandApproveOrder` belongs in `CommandApproveOrder.cs`, and `CommandHandlerApproveOrder` belongs in `CommandHandlerApproveOrder.cs`.
+- Declare the primary type first. Keep support types owned exclusively by that Building Block in the same file as separate types. An independently callable business operation belongs with its own handler, entity or domain service.
 - Give independent command and query contracts separate files named after their respective types. Do not drop `Command`, `Query`, or `Request` from published request filenames.
 - Local HTTP-only request and response types may share their handler's file; name that file after the handler. A closely coupled response DTO may share a published request's file; name that file after the primary request type.
 - When adding a building block, follow this rule even if nearby legacy files omit their type prefixes.
@@ -39,11 +41,11 @@ These names describe support types; they do not create additional discovered kin
 | --- | --- | --- |
 | `Utility` helper | `Utils*` | Pure helper code that stays inside the domain boundary and does not deserve its own `DomainService` |
 | Facade | `*Facade` | Existing deliberate adapter; new business UI normally consumes application use cases |
-| Internal mediator handler | `CommandHandler*`, `QueryHandler*`, or meaningful `*Handler*` | Internal use-case orchestration through the existing mediator contract |
+| Internal mediator handler | `CommandHandler*` for commands, `QueryHandler*` for queries, otherwise a meaningful handler name | Internal use-case orchestration through the existing mediator contract |
 | Business mapper | `Mapper{Subject}` | Named conversions in the owning domain core under `Mappers/` |
 | Response/read DTO, value object, validator | Business meaning plus an existing repository convention | Data shape, invariant value, or validation without a new building block kind |
 | Composition module | Existing `Module*` convention | Registration and host integration, for product bootstrap and explicit integrations; not one module per business feature |
-| Hosted-service work item and state | `{Purpose}WorkItem`, `{Purpose}State` or `{Purpose}Buffer` | Finite scoped processing and explicitly owned process state beside `HostedServices/`; not new Building Block families |
+| Hosted-service work item and state | `{Purpose}WorkItem`, `{Purpose}State` or `{Purpose}Buffer` | Finite scoped processing and process state owned by the host service, declared in its main file |
 
 ## Project-Level Extensions
 
@@ -98,6 +100,7 @@ Use one domain-core/role layout in combined and split deployments. Keep leaf fol
 | --- | --- |
 | ApplicationRequestHandler commands and queries | `Domains/{Domain}/Roles.{Domain}[.{Purpose}]/{HandlersCommand,HandlersQuery}/` |
 | Local event and external subscription entry points | The owning role's `HandlersEvent/` or `Subscribers/`, keeping local invariant behavior distinct from autonomous consumption |
+| HostedService | The owning role's `HostedServices/`, in the file named for the concrete service |
 | RecurringJob / TriggeredJob | The owning role's `BackgroundWorkers/` or `Jobs/` |
 | Entity, value object and DomainService | `Domains/{Domain}/Domains.{Domain}/{Entities,ValueObjects,DomainServices}/` |
 | Repository interface | `Domains/{Domain}/Domains.{Domain}/Interfaces/` |

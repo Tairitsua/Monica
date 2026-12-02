@@ -10,7 +10,7 @@ Runtime and source discovery recognize the kinds below from inheritance, interfa
 
 | Kind | Base type or contract | Naming convention | Primary responsibility |
 | --- | --- | --- | --- |
-| `ApplicationRequestHandler` | `ApplicationRequestHandler<TRequest, TResponse>`; `TResponse` is the complete mediator response | `CommandHandler*`, `QueryHandler*`, or another `*Handler*` name | Transport-independent mediator use-case orchestration (HTTP exposure is opt-in) with a deliberate result boundary |
+| `ApplicationRequestHandler` | `ApplicationRequestHandler<TRequest, TResponse>`; `TResponse` is the complete mediator response | `CommandHandler{Purpose}` or `QueryHandler{Purpose}` | Transport-independent mediator use-case orchestration (HTTP exposure is opt-in) with a deliberate result boundary |
 | `RequestDto` | `IQuery<TData>` or `ICommand<TData>`/`ICommand` | `Command*`, `Query*`, `Request*` | Stable request contract for a use case |
 | `DomainService` | `DomainService` | `Domain*` | Domain rule or business operation coordinating several domain objects |
 | `Entity` | `Entity<TKey>` or `Entity` plus `IEntity` | Place under `Entities/` | Own state, invariants, and behavior |
@@ -21,9 +21,9 @@ Runtime and source discovery recognize the kinds below from inheritance, interfa
 | `Configuration` | `[Configuration]` class | `Options*` | Typed deployment-owned Startup or runtime Managed settings |
 | `RecurringJob` | `RecurringJob` | `Worker*` | Scheduled background work |
 | `TriggeredJob` | `TriggeredJob<TArgs>` | `Job*` | On-demand asynchronous work |
-| `CrudApplicationService` | `ApplicationService` plus `ICrudApplicationService`, normally `CrudService<TEntity, TKey, TDetail, TRow, TQuery>` | Project convention; configured CRUD suffix is a route aid | Bounded persistence-facing CRUD adapter |
-| `Seeder` | `ISeeder`, normally `SeederBase` | Project convention; no native prefix rule | Finite, idempotent startup preparation |
-| `HostedService` | `IHostedService`; Monica observation uses `MoHostedService` / `MoBackgroundService` | `{Purpose}HostedService` / `{Purpose}BackgroundService`; no native naming diagnostic | Host lifecycle or continuous infrastructure work |
+| `CrudApplicationService` | `ApplicationService` plus `ICrudApplicationService`, normally `CrudService<TEntity, TKey, TDetail, TRow, TQuery>` | `CrudService{Resource}` by default. AutoControllers removes the configured prefix when deriving the route | Bounded persistence-facing CRUD adapter |
+| `Seeder` | `ISeeder`, normally `SeederBase` | `Seeder{Purpose}` | Finite, idempotent startup preparation |
+| `HostedService` | `IHostedService`; Monica observation uses `MoHostedService` / `MoBackgroundService` | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop | Host lifecycle or continuous infrastructure work |
 | `HttpApi` | `ControllerBase` | Usually `*Controller`; no native prefix rule | HTTP transport adapter, including generated mediated controllers |
 
 For concrete domain-core and role-project folder placement, use [01-building-block-naming-and-boundaries.md](01-building-block-naming-and-boundaries.md).
