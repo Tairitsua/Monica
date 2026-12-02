@@ -5,20 +5,28 @@
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MoSideSheet Open="@Open" OpenChanged="SheetChanged" Width="860px" Compact="true" FocusCloseOnOpen="true">
-    <TitleContent><MoDialogHeading Text="@L["Sources:File:Title", _fileView?.Source.DisplayName ?? SourceKey]" /></TitleContent>
+<MoSideSheet Open="@Open" OpenChanged="SheetChanged" Width="640px" Compact="true" FocusHeadingOnOpen="true">
+    <TitleContent>
+        <ConfigurationEvidenceHeading Title="@L["Sources:File:Title", _fileView?.Source.DisplayName ?? SourceKey]" Icon="@MoIcons.FileText" Role="MoVisualRole.Info">
+            <Identity>
+                <div class="configuration-source-file-badges">
+                    @if (_fileView is { Source: var source })
+                    {
+                        <MoValueMark Role="@(source.IsWritable ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</MoValueMark>
+                        @if (_fileView.HasRedactions) { <MoValueMark Role="MoVisualRole.Warning">@L["Sources:File:Redacted"]</MoValueMark> }
+                    }
+                </div>
+            </Identity>
+        </ConfigurationEvidenceHeading>
+    </TitleContent>
     <ChildContent>
         <div class="configuration-source-file" aria-busy="@(_loading ? "true" : "false")">
             @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Info" /> }
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert> }
             @if (_fileView is not null)
             {
-                <header class="configuration-source-file-target">
-                    <MoIcon Icon="@MoIcons.FileText" Size="1.5rem" />
-                    <div><h3>@_fileView.Source.DisplayName</h3><code>@_fileView.Source.SourceKey</code><div class="configuration-source-file-badges"><span data-tone="@(_fileView.Source.IsWritable ? "info" : "secondary")">@(_fileView.Source.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])</span>@if (_fileView.HasRedactions) { <span data-tone="warning">@L["Sources:File:Redacted"]</span> }</div></div>
-                </header>
                 <dl class="configuration-source-file-facts">
-                    <div><dt>@L["Sources:File:SourceKey"]</dt><dd><code>@_fileView.Source.SourceKey</code></dd></div>
+                    <div><dt>@L["Sources:File:SourceKey"]</dt><dd><code>@_fileView.Source.SourceKey</code><MoCopyButton Value="@_fileView.Source.SourceKey" Label="@L["Console:Sources:CopyKey"]" /></dd></div>
                     <div><dt>@L["Sources:File:ProviderType"]</dt><dd><code>@_fileView.Source.ProviderType</code></dd></div>
                     @if (_fileView.Source.PhysicalPath is not null) { <div class="configuration-source-file-fact-wide"><dt>@L["Sources:File:PhysicalPath"]</dt><dd><code>@_fileView.Source.PhysicalPath</code></dd></div> }
                     @if (_fileView.Source.SourcePath is not null) { <div class="configuration-source-file-fact-wide"><dt>@L["Sources:File:DeclaredPath"]</dt><dd><code>@_fileView.Source.SourcePath</code></dd></div> }

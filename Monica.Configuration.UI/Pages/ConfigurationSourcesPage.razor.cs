@@ -182,7 +182,10 @@ public partial class ConfigurationSourcesPage
     {
         _opened[key] = true;
         _scrollToPriority = _sourceInventories.FirstOrDefault(item => item.Source.SourceKey == key)?.Source.PriorityIndex;
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", key), replace: true);
+        var target = FilteredSourceInventories.Any(item => item.Source.SourceKey == key)
+            ? Navigation.GetUriWithQueryParameter("provider", key)
+            : Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["provider"] = key, ["q"] = null, ["filter"] = null });
+        Navigation.NavigateTo(target, replace: true);
     }
 
     private async Task MoveProviderAsync(KeyboardEventArgs args, string key)

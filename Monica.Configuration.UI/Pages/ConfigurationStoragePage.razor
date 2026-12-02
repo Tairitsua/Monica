@@ -61,19 +61,37 @@
                 {
                     var state = _states.FirstOrDefault(candidate => string.Equals(candidate.StoreKey, dossier.Store.StoreKey, StringComparison.OrdinalIgnoreCase));
                     <article class="configuration-store-dossier" @key="dossier.Store.StoreKey">
-                        <header><div class="configuration-store-roles">@foreach (var label in dossier.Roles) { <span>@label</span> }</div><h3>@dossier.Store.DisplayName</h3></header>
-                        <dl class="configuration-storage-facts"><div><dt>@L["Storage:Workbench:StoreKey"]</dt><dd><code>@dossier.Store.StoreKey</code></dd></div><div><dt>@L["Storage:Workbench:Kind"]</dt><dd>@dossier.Store.Kind</dd></div><div><dt>@L["Storage:Workbench:WriteAccess"]</dt><dd>@(dossier.Store.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])</dd></div></dl>
+                        <header class="configuration-store-identity">
+                            <span class="cfg-storage-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Database" Size="16px" /></span>
+                            <div>
+                                <h3>@dossier.Store.DisplayName</h3>
+                                <p><code>@dossier.Store.StoreKey</code><MoCopyButton Value="@dossier.Store.StoreKey" Label="@L["Console:Storage:CopyKey"]" /><span aria-hidden="true">·</span><span>@dossier.Store.Kind</span></p>
+                            </div>
+                            <span class="cfg-store-access" data-writable="@(dossier.Store.IsWritable ? "true" : "false")">@(dossier.Store.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])</span>
+                        </header>
+                        <div class="cfg-storage-section">
+                            <h4>@L["Console:Storage:OwnedRoles"]</h4>
+                            <div class="configuration-store-roles">@foreach (var label in dossier.Roles) { <span>@label</span> }</div>
+                        </div>
+                        <div class="cfg-storage-section">
+                            <h4>@L["Console:Storage:Capabilities"]</h4>
                         <dl class="configuration-store-capabilities">
                             @foreach (var capability in new[] { (Label: L["Storage:Capabilities:EffectiveValues"].Value, Supported: dossier.Store.SupportsEffectiveValues), (Label: L["Storage:Capabilities:History"].Value, Supported: dossier.Store.SupportsHistory), (Label: L["Storage:Capabilities:Metadata"].Value, Supported: dossier.Store.SupportsMetadata), (Label: L["Storage:Notifications:Title"].Value, Supported: dossier.Store.SupportsNotifications) })
-                            { <div data-supported="@(capability.Supported ? "true" : "false")"><dt>@capability.Label</dt><dd><MoIcon Icon="@(capability.Supported ? MoIcons.Success : MoIcons.MinusCircle)" Size="1.25rem" />@(capability.Supported ? L["Storage:Workbench:Supported"] : L["Storage:Workbench:NotSupported"])</dd></div> }
+                            { <div data-supported="@(capability.Supported ? "true" : "false")"><dt>@capability.Label</dt><dd><i aria-hidden="true"></i>@(capability.Supported ? L["Storage:Workbench:Supported"] : L["Storage:Workbench:NotSupported"])</dd></div> }
                         </dl>
+                        </div>
                         <section class="configuration-store-operation" data-outcome="@(!_hasLoadedStoreStates || !HasRecordedOperation(state) ? "unknown" : state!.LastOperationSucceeded ? "success" : "error")">
-                            <h4>@L["Storage:Workbench:LatestOperation"]</h4>
+                            <header><h4>@L["Storage:Workbench:LatestOperation"]</h4>
+                                @if (_hasLoadedStoreStates && HasRecordedOperation(state)) {
+                                    <span class="mo-vl-status mo-vl-status--pill @(state!.LastOperationSucceeded ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Error.ToCssClass())">
+                                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[state.LastOperationSucceeded ? "Storage:State:Succeeded" : "Storage:State:Failed"]
+                                    </span>
+                                }
+                            </header>
                             @if (!_hasLoadedStoreStates) { <p>@L["Storage:Workbench:NotAvailable"]</p> }
                             else if (state is null || !HasRecordedOperation(state)) { <p>@L["Storage:State:Unknown"]</p> }
                             else
                             {
-                                <strong>@(state!.LastOperationSucceeded ? L["Storage:State:Succeeded"] : L["Storage:State:Failed"])</strong>
                                 <dl><div><dt>@L["Storage:Workbench:OperationTime"]</dt><dd>@if (state!.LastOperationTime is { } recorded) { <time datetime="@recorded.ToString("O")">@TimeDisplay.Format(recorded)</time> } else { @L["Storage:Workbench:NotAvailable"] }</dd></div></dl>
                                 @if (state.LastError is not null) { <dl><div><dt>@L["Storage:Workbench:OperationError"]</dt><dd>@state.LastError</dd></div></dl> }
                             }
@@ -81,9 +99,24 @@
                     </article>
                 }
             </div>
-            <section class="configuration-store-notifier"><div><h3>@L["Storage:Notifications:Title"]</h3><p>@L["Storage:Notifications:Subtitle"]</p>
-                @foreach (var notifier in _overview.Notifiers) { <code>@notifier.Provider · @(notifier.Channel ?? "—")</code> }</div>
-                <MoValueMark Role="@(_overview.HasChangeNotifier ? MoVisualRole.Info : MoVisualRole.Neutral)">@L[_overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"]</MoValueMark>
+            <section class="configuration-store-notifier">
+                <header>
+                    <span class="cfg-storage-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Radio" Size="16px" /></span>
+                    <div><h3>@L["Storage:Notifications:Title"]</h3><p>@L["Storage:Notifications:Subtitle"]</p></div>
+                    <span class="mo-vl-status mo-vl-status--pill @(_overview.HasChangeNotifier ? MoVisualRole.Info.ToCssClass() : MoVisualRole.Neutral.ToCssClass())">
+                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[_overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"]
+                    </span>
+                </header>
+                @if (_overview.Notifiers.Count > 0)
+                {
+                    <dl class="cfg-notifier-facts">
+                        @foreach (var notifier in _overview.Notifiers)
+                        {
+                            <div><dt>@L["Console:Storage:NotifierProvider"]</dt><dd>@notifier.Provider</dd></div>
+                            <div><dt>@L["Console:Storage:NotifierChannel"]</dt><dd><code>@(notifier.Channel ?? "—")</code><MoCopyButton Value="@notifier.Channel" Label="@L["Console:Storage:CopyChannel"]" /></dd></div>
+                        }
+                    </dl>
+                }
             </section>
         }
         else if (_hasLoadedOverview || !Facade.HasManagedStore) { <div class="configuration-storage-empty"><p>@L["Storage:Empty"]</p></div> }

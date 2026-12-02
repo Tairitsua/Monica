@@ -718,16 +718,11 @@
       "Supported": "Supported",
       "NotSupported": "Not supported",
       "StoreKey": "Store key",
-      "Kind": "Technology kind",
-      "WriteAccess": "Write access",
       "LatestOperation": "Latest recorded operation",
       "OperationTime": "Recorded at",
       "OperationError": "Recorded failure detail",
       "NotAvailable": "Not available",
-      "SourceOptional": "File requirement",
-      "Reload": "Reload behavior",
       "ReadOnlyReason": "Read-only reason",
-      "Description": "Registration description",
       "RowsPerPage": "Values per page",
       "Optional": "Optional",
       "Required": "Required",
@@ -749,7 +744,6 @@
       "Subtitle": "Providers are ordered by priority. Supplied values remain inspectable even when a higher source or container barrier prevents them from being effective."
     },
     "Inventory": {
-      "SuppliedCount": "Supplies {0}",
       "EffectiveCount": "Effective {0}",
       "ManagedCount": "Managed {0}",
       "UnmanagedCount": "Unmanaged {0}",
@@ -1155,6 +1149,9 @@
     "NoPublication": "No publication evidence is available.",
     "SchemaRevision": "Schema v{0} · r{1}",
     "Sources": {
+      "CopyKey": "Copy source key",
+      "Expand": "Expand",
+      "Collapse": "Collapse",
       "ScopeLabel": "Runtime configuration providers by precedence",
       "PostureUnit": "runtime providers",
       "PostureNote": "Higher priority numbers win. Purple shows effective Monica-managed keys, teal shows effective unmanaged host keys, and hatched segments show shadowed values.",
@@ -1171,6 +1168,12 @@
       "MaskedStore": " Higher-priority providers override {0} Monica store entries."
     },
     "Storage": {
+      "CopyKey": "Copy store key",
+      "OwnedRoles": "Owned roles",
+      "Capabilities": "Registered capabilities",
+      "NotifierProvider": "Notifier bridge",
+      "NotifierChannel": "Broadcast topic / channel",
+      "CopyChannel": "Copy notification channel",
       "ScopeLabel": "Registered storage backends (consolidated by StoreKey)",
       "PostureUnit": "consolidated stores",
       "PostureNote": "Roles sharing one StoreKey consolidate into one dossier. Capabilities describe registration and recorded operations are not continuous health probes.",
@@ -1181,6 +1184,8 @@
       "Failures": " The latest recorded operation failed on {0} stores."
     },
     "Debug": {
+      "Stream": "Raw host configuration debug output",
+      "LoadedLines": "Loaded lines",
       "ScopeLabel": "Raw host configuration debug output",
       "PostureUnit": "raw debug lines",
       "PolicyTitle": "Application Debug Mode (Application:DebugMode)",

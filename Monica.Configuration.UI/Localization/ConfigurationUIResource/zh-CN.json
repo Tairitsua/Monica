@@ -718,16 +718,11 @@
       "Supported": "支持",
       "NotSupported": "不支持",
       "StoreKey": "存储标识",
-      "Kind": "技术类型",
-      "WriteAccess": "写入能力",
       "LatestOperation": "最近记录的操作",
       "OperationTime": "记录时间",
       "OperationError": "记录的失败信息",
       "NotAvailable": "不可用",
-      "SourceOptional": "文件要求",
-      "Reload": "重载行为",
       "ReadOnlyReason": "只读原因",
-      "Description": "注册描述",
       "RowsPerPage": "每页值数量",
       "Optional": "可选",
       "Required": "必需",
@@ -749,7 +744,6 @@
       "Subtitle": "提供程序按优先级排列。即使更高优先级来源或容器屏障使值不再生效，仍可查看其提供的值。"
     },
     "Inventory": {
-      "SuppliedCount": "提供 {0}",
       "EffectiveCount": "生效 {0}",
       "ManagedCount": "受管 {0}",
       "UnmanagedCount": "非受管 {0}",
@@ -1155,6 +1149,9 @@
     "NoPublication": "暂无发布证据。",
     "SchemaRevision": "架构 v{0} · r{1}",
     "Sources": {
+      "CopyKey": "复制来源键",
+      "Expand": "展开",
+      "Collapse": "收起",
       "ScopeLabel": "按优先级排列的运行时提供程序",
       "PostureUnit": "个运行时提供程序",
       "PostureNote": "优先级数字越大越优先。紫色表示 Monica 受管配置项生效，青色表示非受管宿主配置项生效，斜纹表示被更高优先级或空容器屏障遮蔽。",
@@ -1171,6 +1168,12 @@
       "MaskedStore": "其中 Monica 存储有 {0} 项被更高优先级的来源覆盖。"
     },
     "Storage": {
+      "CopyKey": "复制存储键",
+      "OwnedRoles": "承担的角色",
+      "Capabilities": "已注册能力",
+      "NotifierProvider": "通知桥接器",
+      "NotifierChannel": "广播主题 / 通道",
+      "CopyChannel": "复制通知通道",
       "ScopeLabel": "已注册存储后端（按 StoreKey 归并）",
       "PostureUnit": "个归并存储",
       "PostureNote": "共用同一 StoreKey 的职责归并为同一档案。注册信息仅描述组合能力，最近操作记录不代表持续健康探针或跨进程历史。",
@@ -1181,6 +1184,8 @@
       "Failures": "其中 {0} 个存储的最近一次操作失败。"
     },
     "Debug": {
+      "Stream": "宿主配置原始诊断输出",
+      "LoadedLines": "已加载",
       "ScopeLabel": "原始宿主配置调试视图",
       "PostureUnit": "行原始配置",
       "PolicyTitle": "应用调试模式（Application:DebugMode）",
