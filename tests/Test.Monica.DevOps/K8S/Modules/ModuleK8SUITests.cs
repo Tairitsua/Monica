@@ -14,13 +14,13 @@ namespace Test.Monica.DevOps.K8S.Modules;
 public sealed class ModuleK8SUITests
 {
     [Fact]
-    public async Task AddK8SUI_WhenRoutesAreComposed_ShouldPublishOneRoutedOwnerForBothDestinations()
+    public async Task AddK8SUI_WhenRoutesAreComposed_ShouldPublishOneRoutedOwnerForAllThreeDestinations()
     {
         await using var application = await new K8SUIApplicationFactory().CreateAsync(
             cancellationToken: TestContext.Current.CancellationToken);
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
 
-        foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SRuntimeConfigPage.PAGE_URL })
+        foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {
             var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
             Assert.Equal(typeof(UIK8SPage), page.ComponentType);
@@ -36,7 +36,7 @@ public sealed class ModuleK8SUITests
     }
 
     [Fact]
-    public async Task AddK8SUI_WhenInventoryComponentPolicyDenies_ShouldDenyBothDestinationOwners()
+    public async Task AddK8SUI_WhenInventoryComponentPolicyDenies_ShouldDenyAllThreeDestinations()
     {
         await using var application = await new K8SUIApplicationFactory(denyInventoryComponent: true).CreateAsync(
             cancellationToken: TestContext.Current.CancellationToken);
@@ -44,7 +44,7 @@ public sealed class ModuleK8SUITests
         var catalog = scope.Resolve<IPageCatalog>();
         var evaluator = scope.Resolve<PageAccessEvaluator>();
 
-        foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SRuntimeConfigPage.PAGE_URL })
+        foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {
             var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
             Assert.Null(page.AccessPolicyType);

@@ -1,0 +1,160 @@
+@inject IStringLocalizer<K8SResource> L
+@inject MoTimeFormatter Time
+
+@{
+    var evidence = Workspace.Evidence;
+    var pods = evidence?.Pods ?? [];
+    var activeNode = Workspace.Query("node");
+    var kind = Workspace.Query("kind");
+    var search = Workspace.Query("q");
+    var filter = Filters.Contains(Workspace.Query("pstate")) ? Workspace.Query("pstate") : "all";
+    var filtered = pods.Where(pod =>
+        (activeNode.Length == 0 || NodeKey(pod) == activeNode) &&
+        (kind.Length == 0 || pod.WorkloadKind.Equals(kind, StringComparison.OrdinalIgnoreCase)) &&
+        MatchesState(pod, filter) && MatchesSearch(pod, search)).ToArray();
+    var pageSize = Workspace.PageSize(30, Sizes);
+    var page = Math.Min(Workspace.Page, Math.Max(1, (filtered.Length + pageSize - 1) / pageSize));
+}
+<section class="k8-surface k8-inv" aria-label="@L["Workspace:PodsTableTitle"]">
+    <div class="k8-inv-top">
+        <div class="k8-pods-title"><h2>@L["Workspace:PodsTableTitle"]</h2><span class="k8-count">@filtered.Length</span></div>
+        <div class="k8-inv-controls">
+            <div class="k8-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
+                <input type="search" value="@search" @oninput='@(e => Filter("q", e.Value?.ToString()))'
+                       placeholder="@L["Workspace:PodsSearchPlaceholder"]" aria-label="@L["Workspace:PodsSearchPlaceholder"]" spellcheck="false" />
+            </div>
+            <select class="k8-select" value="@activeNode" aria-label="@L["Workspace:PodColPlacement"]" @onchange='@(e => Filter("node", e.Value?.ToString()))'>
+                <option value="">@L["Workspace:PodNodeAll"]</option>
+                @if (activeNode.Length > 0 && evidence?.Lanes.Any(lane => lane.Key == activeNode) != true)
+                { <option value="@activeNode">@activeNode</option> }
+                @foreach (var lane in evidence?.Lanes ?? [])
+                { <option value="@lane.Key">@(lane.Unscheduled ? L["Workspace:PlacementUnscheduled"].Value : lane.Key)</option> }
+            </select>
+            <select class="k8-select" value="@kind" aria-label="@L["Workspace:PodKind"]" @onchange='@(e => Filter("kind", e.Value?.ToString()))'>
+                <option value="">@L["Workspace:AllPodKinds"]</option>
+                @foreach (var workloadKind in WorkloadKinds) { <option value="@workloadKind">@L[$"Workspace:Kinds:{workloadKind}"]</option> }
+            </select>
+        </div>
+    </div>
+    @if (evidence is not null)
+    {
+        <div class="k8-inv-filters" role="group" aria-label="@L["Workspace:PodsReadinessLabel"]">
+            @foreach (var state in Filters)
+            {
+                <button type="button" class="k8-filter @FilterRole(state).ToCssClass()" aria-pressed="@(filter == state ? "true" : "false")"
+                        @onclick='@(() => Filter("pstate", state == filter || state == "all" ? null : state))'>
+                    <i class="k8-swatch" aria-hidden="true"></i>@FilterLabel(state)<b class="mono">@pods.Count(pod => MatchesState(pod, state))</b>
+                </button>
+            }
+            @if (filter != "all" || activeNode.Length > 0 || kind.Length > 0 || search.Length > 0)
+            { <button type="button" class="k8-inline-link" @onclick="Clear">@L["Workspace:ClearFilters"]</button> }
+        </div>
+        <div class="k8-inv-meta"><span>@L["Workspace:PodsTableNote"]</span></div>
+    }
+    @if (filtered.Length > 0)
+    {
+        <table class="k8-table k8-pods-table">
+            <thead><tr>
+                @foreach (var key in Columns) { <th scope="col">@L[key]</th> }
+            </tr></thead>
+            <tbody>
+                @foreach (var pod in filtered.Skip((page - 1) * pageSize).Take(pageSize))
+                {
+                    var role = PodRole(PodHealth(pod));
+                    <tr @key="pod.Name" class="@(Workspace.Query("pod") == pod.Name ? "is-inspected" : null)">
+                        <td data-label="@L["Workspace:PodColName"]"><div class="k8-name-cell">
+                            <button type="button" class="k8-name-btn @role.ToCssClass()" @onclick="() => Workspace.OpenPod(pod.Name)">
+                                <i class="k8-dot"></i><K8SResourceName Namespace="@pod.Namespace" Name="@pod.Name" />
+                            </button>
+                            <div class="k8-sub-tags">
+                                <button type="button" class="k8-wl-link @WorkloadRole(pod).ToCssClass()" title="@pod.WorkloadDisplayName"
+                                        @onclick="() => Workspace.OpenResource(pod.WorkloadDisplayName)">
+                                    <i class="k8-swatch" aria-hidden="true"></i>
+                                    <span>@pod.WorkloadKind/@SplitName(pod.WorkloadName, pod.Namespace).Stem</span>
+                                </button>
+                            </div>
+                        </div></td>
+                        <td data-label="@L["Workspace:PodColPhase"]"><span class="k8-badge is-outline @PhaseRole(pod).ToCssClass()">@pod.PhaseDisplay</span></td>
+                        <td data-label="@L["Workspace:PodColReady"]"><div class="k8-rep-cell"><MoValueMark Role="@(pod.IsReady ? MoVisualRole.Success : MoVisualRole.Warning)">@pod.ReadyDisplay</MoValueMark>
+                            <span class="k8-rep-txt">@L[pod.IsReady ? "Workspace:PodReadyLabel" : "Workspace:PodNotReadyLabel"]</span></div>
+                        </td>
+                        <td data-label="@L["Workspace:PodColRestarts"]"><span class="mono @(pod.RestartCount > 0 ? "k8-restarts-hot" : null)">@pod.RestartCount</span></td>
+                        <td data-label="@L["Workspace:PodColPlacement"]">
+                            <div class="k8-exp-cell">
+                                <span class="mono">@(pod.NodeName.Length == 0 ? L["Workspace:PlacementUnscheduled"].Value : pod.NodeName)</span>
+                                <span class="k8-row-sub mono">@(pod.PodIp.Length == 0 ? "—" : pod.PodIp)</span>
+                            </div>
+                        </td>
+                        <td data-label="@L["Workspace:PodColStarted"]"><time class="mono">@Time.Format(pod.StartTimeUtc)</time></td>
+                        <td data-label="@L["Workspace:PodColIssue"]" class="k8-col-issue">
+                            @if (pod.HasIssue) { <span class="k8-issue-text @role.ToCssClass()" title="@pod.IssueSummary">@pod.IssueSummary</span> }
+                            else { <span class="k8-dim">—</span> }
+                        </td>
+                        <td class="k8-col-act" data-label="@L["Workspace:ColActions"]">
+                            <button type="button" class="k8-native-button is-small is-plain" @onclick="() => Workspace.OpenPod(pod.Name)">@L["Workspace:PodDescribeBtn"]</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (filtered.Length > 30)
+        {
+            <K8SPager Page="@(page)" Size="@pageSize" Total="@filtered.Length" Sizes="@Sizes"
+                      PageChanged='@(next => Workspace.Set(false, ("page", next == 1 ? null : next)))'
+                      SizeChanged='@(size => Filter("size", size == 30 ? null : size.ToString()))' />
+        }
+    }
+    else if (evidence is null && Workspace.Visit.IsBusy)
+    { <K8SFilteredEmpty Title="@L["Workspace:Refreshing"]" Loading="true" /> }
+    else if (evidence is null && Workspace.ReadError is { } failure)
+    { <K8SFilteredEmpty Title="@L["Workspace:FirstFailTitle"]" Description="@failure" Role="MoVisualRole.Error" ActionLabel="@L["Workspace:RefreshAll"]" Action="Workspace.Visit.RefreshAllAsync" /> }
+    else if (pods.Length == 0)
+    { <K8SFilteredEmpty Title="@L["Workspace:PodsEmptyTitle"]" Description="@L["Workspace:PodsEmptyBody"]" Icon="@MoIcons.Layers" /> }
+    else
+    { <K8SFilteredEmpty Title="@L["Workspace:NoMatchTitle"]" Description="@L["Workspace:NoMatchBody"]" ActionLabel="@L["Workspace:ClearFilters"]" Action="Clear" Icon="@MoIcons.Search" /> }
+</section>
+
+@code {
+    private static MoVisualRole WorkloadRole(K8SPodSummary pod) =>
+        K8SResourceTypeExtensions.TryParse(pod.WorkloadKind, out var type) ? KindRole(type) : MoVisualRole.Neutral;
+
+    [CascadingParameter] public K8SInventoryWorkbench Workspace { get; set; } = null!;
+    private static readonly int[] Sizes = [30, 50, 100];
+    private static readonly string[] Filters = ["all", "issue", "notReady", "restarts", "healthy"];
+    private static readonly string[] Columns = ["Workspace:PodColName", "Workspace:PodColPhase", "Workspace:PodColReady",
+        "Workspace:PodColRestarts", "Workspace:PodColPlacement", "Workspace:PodColStarted", "Workspace:PodColIssue", "Workspace:ColActions"];
+
+    private void Filter(string key, string? value) => Workspace.Set(false, (key, string.IsNullOrEmpty(value) ? null : value), ("page", null));
+    private void Clear() => Workspace.Set(false, ("q", null), ("pstate", null), ("kind", null), ("node", null), ("page", null));
+
+    private static bool MatchesState(K8SPodSummary pod, string filter) => filter switch
+    {
+        "issue" => pod.HasIssue,
+        "notReady" => !pod.IsReady,
+        "restarts" => pod.RestartCount > 0,
+        "healthy" => PodHealth(pod) == K8SPodHealth.Healthy,
+        _ => true
+    };
+
+    private static bool MatchesSearch(K8SPodSummary pod, string search) =>
+        $"{pod.Name} {pod.WorkloadDisplayName} {pod.NodeName} {pod.PodIp} {pod.PhaseDisplay} {pod.IssueSummary}"
+            .Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private string FilterLabel(string state) => L[state switch
+    {
+        "issue" => "Workspace:PodFilterIssue",
+        "notReady" => "Workspace:PodFilterNotReady",
+        "restarts" => "Workspace:PodFilterRestarted",
+        "healthy" => "Workspace:PodFilterReady",
+        _ => "Workspace:PodFilterAll"
+    }];
+
+    private static MoVisualRole FilterRole(string state) => state switch
+    {
+        "issue" => MoVisualRole.Error,
+        "notReady" => MoVisualRole.Warning,
+        "restarts" => MoVisualRole.Info,
+        "healthy" => MoVisualRole.Success,
+        _ => MoVisualRole.Neutral
+    };
+}

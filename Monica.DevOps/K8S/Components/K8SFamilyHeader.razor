@@ -1,31 +1,112 @@
-@using Monica.DevOps.K8S.Pages
-@using Monica.DevOps.K8S.State
-@using Monica.DevOps.Localization
-@using Monica.UI.Shared.Components.Navigation
-@using Monica.UI.Shared.Components.Visual
+@implements IAsyncDisposable
 @inject IStringLocalizer<K8SResource> L
 @inject K8SNavigationState Context
+@inject NavigationManager Navigation
+@inject MoTimeFormatter Time
+@inject IJSRuntime JS
 
-<div class="k8s-family-header">
-    <MoPageMasthead Title="@L["Pages:K8S:Title"]">
-        <Meta>@if (Meta is not null) { @Meta } else { <span>@L[IsConfig ? "Workbench:Config:Subtitle" : "Workbench:Inventory:Subtitle"]</span> }</Meta>
+<div class="k8-page" @ref="_root" aria-busy="@Busy.ToString().ToLowerInvariant()">
+    <MoPageMasthead Title="@Title" Crumb="@L["Workspace:Eyebrow"]" Icon="@Icon" Class="k8-mh">
+        <Meta>
+            <span class="mo-vl-status k8-status @StatusRole.ToCssClass()"><i class="k8-dot" aria-hidden="true"></i>@L[StatusKey]</span>
+            @if (Context.Execution is { } target)
+            {
+                <span class="k8-head-chip mono">
+                    <MoIcon Icon="@MoIcons.Terminal" Size="12px" />
+                    @L[target.NodeSource == K8SExecutionNodeSource.Missing ? "Workspace:SshMissing" : "Workspace:Ssh", target.Node]
+                    @if (target.NodeSource is K8SExecutionNodeSource.Master or K8SExecutionNodeSource.Worker)
+                    {
+                        <small>@L["Workspace:FallbackSuffix", SourceName(L, target.NodeSource)]</small>
+                    }
+                </span>
+                <span class="k8-head-chip @(target.Keywords.Count == 0 ? "is-unrestricted" : null)">
+                    <MoIcon Icon="@MoIcons.Shield" Size="12px" />
+                    @(target.Keywords.Count == 0 ? L["Workspace:KeywordsUnrestricted"] : L["Workspace:Keywords", string.Join(", ", target.Keywords)])
+                </span>
+            }
+            <span class="k8-head-chip" title="@Time.TimeZone.Id">@Time.FormatZoneLabel(CaptureTime)</span>
+        </Meta>
         <Actions>
-            <MoWorkbenchNavigation Label="@L["Workbench:Navigation:Label"]">
-                <a href="@Link(UIK8SPage.PAGE_URL)" aria-current="@(!IsConfig ? "page" : null)">@L["Workbench:Navigation:Inventory"]</a>
-                <a href="@Link(UIK8SRuntimeConfigPage.PAGE_URL)" aria-current="@(IsConfig ? "page" : null)">@L["Workbench:Navigation:RuntimeConfig"]</a>
-            </MoWorkbenchNavigation>
-            @if (Actions is not null) { <div class="k8s-family-actions">@Actions</div> }
+            @if (CaptureTime is { } timestamp)
+            {
+                <span class="k8-stamp"><small>@(Retained ? L["Workspace:CapturedFrozen"] : L["Workspace:Captured"])</small><b class="mono">@Time.FormatTime(timestamp)</b></span>
+            }
+            @Actions
         </Actions>
     </MoPageMasthead>
+
+    <MoWorkbenchNavigation Compact="true" Label="@L["Workspace:NavLabel"]" Class="k8-wbn">
+        @Link(UIK8SPage.PAGE_URL, MoIcons.Server, L["Workspace:Nav:Resources"])
+        @Link(UIK8SPage.PODS_URL, MoIcons.Layers, L["Workspace:Nav:Pods"], PodTotal, PodAttention)
+        @Link(UIK8SRuntimeConfigPage.PAGE_URL, MoIcons.Sliders, L["Workspace:Nav:Configuration"])
+    </MoWorkbenchNavigation>
+    @ChildContent
 </div>
 
 @code {
-    /// <summary>Gets or sets the exact active peer route.</summary>
-    [Parameter] public bool IsConfig { get; set; }
-    /// <summary>Gets or sets route-owned native actions.</summary>
+    [Parameter, EditorRequired] public string Route { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string StatusKey { get; set; } = string.Empty;
+    [Parameter] public MoVisualRole StatusRole { get; set; }
+    [Parameter] public DateTimeOffset? CaptureTime { get; set; }
+    [Parameter] public bool Retained { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public int? PodTotal { get; set; }
+    [Parameter] public int PodAttention { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
-    /// <summary>Gets or sets route-owned read status and capture provenance.</summary>
-    [Parameter] public RenderFragment? Meta { get; set; }
-    private string Link(string route) => !Context.HasContext ? route :
-        $"{route}?ns={Uri.EscapeDataString(Context.Namespace)}&kind={Context.ResourceType}&q={Uri.EscapeDataString(Context.Search)}";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference _root;
+    private Task<IJSObjectReference>? _interactionModule;
+    private bool _disposed;
+
+    private RenderFragment Link(string route, string icon, string label, int? count = null, int attention = 0) => @<a
+        href="@PeerUri(route)" aria-current="@(route == Route ? "page" : null)">
+        <MoIcon Icon="@icon" />
+        <span>@label</span>
+        @if (count is not null)
+        {
+            <span class="k8-wbn-badge @(attention > 0 ? MoVisualRole.Warning.ToCssClass() : MoVisualRole.Neutral.ToCssClass())">@(attention > 0 ? $"{attention}/{count}" : $"{count}")</span>
+        }
+    </a>;
+
+    private string PeerUri(string route)
+    {
+        var path = Navigation.ToAbsoluteUri(route.TrimStart('/')).AbsoluteUri;
+        if (route == UIK8SPage.PAGE_URL && Context.InventoryQuery is { } inventoryQuery)
+            return path + inventoryQuery;
+        if (route == UIK8SPage.PODS_URL && Context.PodsQuery is { } podsQuery)
+            return path + podsQuery;
+        return Context.Namespace.Length > 0 ? QueryHelpers.AddQueryString(path, "ns", Context.Namespace) : path;
+    }
+
+    internal static string SourceName(IStringLocalizer<K8SResource> localizer, K8SExecutionNodeSource source) => source switch
+    {
+        K8SExecutionNodeSource.Explicit => localizer["Workspace:CfgExecExplicit"],
+        K8SExecutionNodeSource.Master => localizer["Workspace:CfgExecFallbackMaster"],
+        K8SExecutionNodeSource.Worker => localizer["Workspace:CfgExecFallbackWorker"],
+        _ => localizer["Workspace:CfgExecMissing"]
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed) return;
+        try
+        {
+            _interactionModule ??= JS.InvokeAsync<IJSObjectReference>("import",
+                "./_content/Monica.DevOps/k8s-workspace.js").AsTask();
+            var module = await _interactionModule;
+            if (!_disposed) await module.InvokeVoidAsync("connect", _root);
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_interactionModule is null) return;
+        try { await (await _interactionModule).DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
 }

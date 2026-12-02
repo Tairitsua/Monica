@@ -1,0 +1,15 @@
+@{
+    var parts = Image.Split('@', 2);
+    var digest = parts.Length > 1 ? parts[1] : "";
+    var separator = parts[0].LastIndexOf(':');
+    var hasTag = separator > parts[0].LastIndexOf('/');
+}
+<span class="mono k8-image-name" title="@Image">
+    @if (hasTag) { <span class="k8-dim">@parts[0][..(separator + 1)]</span><b>@parts[0][(separator + 1)..]</b> }
+    else { <b>@parts[0]</b> }
+    @if (digest.Length > 0) { <small class="k8-dim">@@@(digest.Length > 15 ? digest[..15] + "…" : digest)</small> }
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Image { get; set; } = "";
+}

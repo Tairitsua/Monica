@@ -1,0 +1,37 @@
+@inject IStringLocalizer<K8SResource> L
+<MudMenu @bind-Open="_open" Dense="true" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" ListClass="k8-operation-menu">
+    <ActivatorContent Context="menu">
+        @if (NamespaceMenu)
+        {
+            <MudButton Class="k8-button k8-namespace-button" Variant="Variant.Outlined" Size="Size.Small"
+                       StartIcon="@MoIcons.Zap" EndIcon="@MoIcons.ChevronDown" Disabled="@Disabled"
+                       aria-haspopup="menu" aria-expanded="@AriaExpanded" OnClick="@(args => menu.ToggleAsync(args))">@L["Workspace:NsActions"]</MudButton>
+        }
+        else
+        {
+            <MudIconButton Class="k8-row-menu" Size="Size.Small" Icon="@MoIcons.MoreHorizontal"
+                           aria-label="@L["Workspace:ActMore"]" title="@L["Workspace:ActMore"]" Disabled="@Disabled"
+                           aria-haspopup="menu" aria-expanded="@AriaExpanded" OnClick="@(args => menu.ToggleAsync(args))" />
+        }
+    </ActivatorContent>
+    <ChildContent>
+        <MudMenuItem Icon="@MoIcons.Refresh" IconColor="Color.Warning" Disabled="@Unavailable" OnClick="() => Requested.InvokeAsync(0)"
+                     Label="@(NamespaceMenu ? L["Workspace:NsRestart"] : Service ? L["Workspace:ActRestartBacking"] : L["Workspace:ActRestart"])" />
+        <MudMenuItem Icon="@MoIcons.ArrowDown" IconColor="Color.Error" Disabled="@(Unavailable || Daemon)"
+                     OnClick="() => Requested.InvokeAsync(1)" Label="@(NamespaceMenu ? L["Workspace:NsScaleDown"] : L["Workspace:ActScaleDown"])" />
+        <MudMenuItem Icon="@MoIcons.ArrowUp" IconColor="Color.Primary" Disabled="@(Unavailable || Daemon)"
+                     OnClick="() => Requested.InvokeAsync(2)" Label="@(NamespaceMenu ? L["Workspace:NsScaleUp"] : L["Workspace:ActScaleUp"])" />
+    </ChildContent>
+</MudMenu>
+
+@code {
+    private bool _open;
+    private string AriaExpanded => _open ? "true" : "false";
+
+    [Parameter] public bool NamespaceMenu { get; set; }
+    [Parameter] public bool Service { get; set; }
+    [Parameter] public bool Daemon { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Unavailable { get; set; }
+    [Parameter, EditorRequired] public EventCallback<int> Requested { get; set; }
+}

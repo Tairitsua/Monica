@@ -1,252 +1,201 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
-using Monica.DevOps.K8S.Dialogs;
-using Monica.DevOps.K8S.Facades;
 using Monica.DevOps.K8S.Models;
+using Monica.DevOps.K8S.State;
 using Monica.DevOps.K8S.Support;
-using Monica.DevOps.Localization;
 using Monica.UI.Shared.Components.Visual;
-using Monica.UI.Shared.Services;
-using MudBlazor;
+using static Monica.DevOps.K8S.Support.K8SInventoryPresentation;
 
 namespace Monica.DevOps.K8S.Components;
 
-/// <summary>Shows captured Kubernetes evidence in a temporary, keyboard-contained inspector.</summary>
-/// <remarks>The parent owns resource reads, operation review and open state. Keep this component mounted
-/// while navigating relations, then retire it when closing or changing namespace. The shared side sheet
-/// owns native dialog focus and dismissal; callers must preserve their launch controls.</remarks>
+/// <summary>URL-addressable resource and Pod evidence in one shared side sheet.</summary>
 public partial class K8SResourceInspector : IAsyncDisposable
 {
-    [Inject] private IStringLocalizer<K8SResource> L { get; set; } = default!;
-    [Inject] private K8SFacade K8SFacade { get; set; } = default!;
-    [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private ISnackbar Snackbar { get; set; } = default!;
-    [Inject] private MoTimeFormatter UiTime { get; set; } = default!;
+    [CascadingParameter] public K8SInventoryWorkbench Workspace { get; set; } = null!;
+    private readonly HashSet<Task> _admitted = [];
+    private CancellationTokenSource? _read;
+    private (string Namespace, string Name, K8SResourceType? Type, DateTimeOffset Capture)? _readKey;
+    private string? _description;
+    private string? _describeError;
+    private bool _describeBusy;
+    private bool _disposed;
+    private K8SInventoryOperation? _launch;
 
-    /// <summary>Gets or sets captured resource, Pod and raw Describe evidence.</summary>
-    [Parameter, EditorRequired] public K8SResourceDetails Details { get; set; } = new();
-    /// <summary>Gets or sets whether the shared evidence sheet is open.</summary>
-    [Parameter] public bool Open { get; set; }
-    /// <summary>Gets or sets the shared dismissal callback used by Close, Escape and the overlay.</summary>
-    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
-    /// <summary>Gets or sets when the displayed evidence was captured; omit when unavailable.</summary>
-    [Parameter] public DateTimeOffset? CapturedAt { get; set; }
-    /// <summary>Gets or sets the originating visit lifetime, linked to owned Pod reads.</summary>
-    [Parameter] public CancellationToken LifetimeToken { get; set; }
-    /// <summary>Gets or sets whether this captured identity is eligible for operation requests.</summary>
-    [Parameter] public bool CanOperate { get; set; }
-    /// <summary>Gets or sets whether the parent is reading, reviewing or executing.</summary>
-    [Parameter] public bool IsBusy { get; set; }
-    /// <summary>Gets or sets Services resolved from complete captured namespace evidence.</summary>
-    [Parameter] public IReadOnlyList<K8SResourceSummary> RelatedServices { get; set; } = [];
-    /// <summary>Gets or sets whether Service relationship coverage is available.</summary>
-    [Parameter] public bool ShowServiceRelations { get; set; }
-    /// <summary>Gets or sets the callback that reads a selected related resource.</summary>
-    [Parameter] public EventCallback<K8SResourceSummary> OnInspectRelated { get; set; }
-    /// <summary>Gets or sets the callback that reviews a single-resource restart request.</summary>
-    [Parameter] public EventCallback<K8SResourceSummary> OnRestart { get; set; }
-    /// <summary>Gets or sets the callback that reviews a single-resource scale-to-zero request.</summary>
-    [Parameter] public EventCallback<K8SResourceSummary> OnScaleDown { get; set; }
-    /// <summary>Gets or sets the callback that reviews a single-resource replica-restoration request.</summary>
-    [Parameter] public EventCallback<K8SResourceSummary> OnScaleUp { get; set; }
-
-    private readonly object _sync = new();
-    private readonly string _titleId = $"k8s-inspector-{Guid.NewGuid():N}";
-    private CancellationTokenSource? _lifetime;
-    private CancellationToken _token;
-    private K8SDialogOwner? _nested;
-    private Task _podWork = Task.CompletedTask;
-    private Task _actionWork = Task.CompletedTask;
-    private Task? _retirement;
-    private volatile bool _retired;
-    private string? _pendingPod;
-    private string? _operationOrigin;
-    private string? _displayedIdentity;
-    private int _activeTab;
-
-    private K8SResourceSummary Summary => Details.Summary;
-    private bool IsService => Summary.ResourceType == K8SResourceType.Service;
-    private bool HasPendingAction => !_actionWork.IsCompleted;
-    private bool HasPendingWork => !_podWork.IsCompleted || !_actionWork.IsCompleted;
-    private IReadOnlyList<K8SWorkloadReference> AttentionWorkloads => IsService
-        ? Details.RelatedWorkloads.Where(x => x.DesiredReplicas > 0 && x.ReadyReplicas < x.DesiredReplicas).ToArray()
-        : Summary.DesiredReplicas > 0 && Summary.ReadyReplicas < Summary.DesiredReplicas
-            ? [new() { Name = Summary.Name, ReadyReplicas = Summary.ReadyReplicas, DesiredReplicas = Summary.DesiredReplicas }]
-            : [];
-    private MoVisualRole AttentionRole => AttentionWorkloads.Any(x => x.ReadyReplicas == 0) ? MoVisualRole.Error : MoVisualRole.Warning;
-    private string PodsTabCaption => Details.RelatedPods.Any(x => x.HasIssue)
-        ? L["Inspector:PodsWithAttention", Details.RelatedPods.Count, Details.RelatedPods.Count(x => x.HasIssue)].Value
-        : L["Inspector:PodsWithCount", Details.RelatedPods.Count].Value;
-
-    private IReadOnlyList<MoFact> SummaryFacts => IsService
-        ? [new(L["DescribeDialog:ServiceType"], DisplayValue(Summary.Type)),
-           new(L["DescribeDialog:ClusterIp"], DisplayValue(Summary.ClusterIp)),
-           new(L["Inspector:PortsNodePorts"], $"{Summary.Ports.Count} / {Summary.Ports.Count(x => x.NodePort.HasValue)}"),
-           new(L["DescribeDialog:BackingWorkloadRestart"], UiTime.Format(Summary.LastRestartedAtUtc))]
-        : [new(L["DescribeDialog:ReadyDesired"], $"{Summary.ReadyReplicas} / {Summary.DesiredReplicas}"),
-           new(L["Inspector:State"], L[Summary.DesiredReplicas == 0 ? "Inspector:Stopped" : Summary.ReadyReplicas >= Summary.DesiredReplicas ? "Inspector:Ready" : Summary.ReadyReplicas == 0 ? "Inspector:Unavailable" : "Inspector:Degraded"]),
-           new(L["DescribeDialog:LastRestart"], UiTime.Format(Summary.LastRestartedAtUtc)),
-           ShowServiceRelations ? new(L["Inspector:RelatedServices"], RelatedServices.Count.ToString()) : new(L["DescribeDialog:Images"], Summary.Images.Count.ToString())];
-
-    protected override void OnInitialized()
+    private string ResourceId => Workspace.Query("inspect");
+    private string PodName => Workspace.Query("pod");
+    private bool Open => ResourceId.Length > 0 || PodName.Length > 0;
+    private bool OperationPending => _launch.HasValue;
+    private K8SResourceSummary? Resource => ResourceId.Length == 0 ? null :
+        Workspace.Evidence?.Capture.Items.FirstOrDefault(row => ResourceKey(row) == ResourceId);
+    private K8SPodSummary? Pod => PodName.Length == 0 ? null :
+        Workspace.Evidence?.Pods.FirstOrDefault(pod => pod.Name == PodName);
+    private int ActiveTab => Workspace.Query("tab") switch
     {
-        _lifetime = CancellationTokenSource.CreateLinkedTokenSource(LifetimeToken);
-        _token = _lifetime.Token;
-        _nested = new(DialogService, action => InvokeAsync(action));
+        "describe" => PodName.Length > 0 ? 1 : 2,
+        "pods" when PodName.Length == 0 => 1,
+        _ => 0
+    };
+
+    private void ChangeTab(int index)
+    {
+        if (_disposed || !Open || index == ActiveTab) return;
+        Workspace.Set(false, ("tab", index == 0 ? null : PodName.Length > 0 || index == 2 ? "describe" : "pods"));
+    }
+    private void DrillDown(string podName) => Workspace.Set(true, ("pod", podName), ("tab", null));
+    private void Back() => Workspace.Set(false, ("pod", null), ("tab", "pods"));
+    private void SelectResource(string identity) => Workspace.Set(true, ("inspect", identity), ("pod", null), ("tab", null));
+    private static string Missing(string value) => value.Length == 0 ? "—" : value;
+    private string NodeLabel(K8SPodSummary pod) => pod.NodeName.Length > 0 ? pod.NodeName : L["Workspace:PlacementUnscheduled"];
+
+    private string RestoreLabel(K8SResourceSummary row) => PreviousReplicas(row) is { } previous
+        ? $"{L["Workspace:ActScaleUp"]} ({L["Workspace:InspPrevReplicasHint", previous]})"
+        : L["Workspace:ActScaleUp"];
+
+    private async Task RunOperationAsync(K8SResourceSummary row, K8SInventoryOperation operation)
+    {
+        if (_launch.HasValue || !Workspace.CanUse(row)) return;
+        _launch = operation;
+        try { await Workspace.OperateAsync(operation, K8SOperationScope.Single, row); }
+        finally { _launch = null; }
     }
 
-    protected override void OnParametersSet()
+    protected override Task OnParametersSetAsync() => ReadDescribeAsync();
+
+    private Task RetryDescribeAsync()
     {
-        var identity = $"{Summary.Namespace}/{Summary.Kind}/{Summary.Name}";
-        if (_displayedIdentity == identity) return;
-        _displayedIdentity = identity;
-        _activeTab = 0;
+        _readKey = null;
+        return ReadDescribeAsync();
     }
 
-    private Task DrawerChangedAsync(bool open) => open ? Task.CompletedTask : CloseAsync();
-    private Task CloseAsync() => _retired || HasPendingAction ? Task.CompletedTask : OpenChanged.InvokeAsync(false);
-
-    private bool ActionDisabled(string operation) => _retired || _token.IsCancellationRequested ||
-        (_operationOrigin != operation && (!CanOperate || IsBusy || HasPendingWork)) ||
-        IsService && Details.RelatedWorkloads.Count == 0 || operation != "restart" && Summary.ResourceType == K8SResourceType.DaemonSet;
-    private string? ActionAriaDisabled(string operation) => _operationOrigin == operation ? "true" : null;
-
-    private Task RunOperationAsync(string operation, EventCallback<K8SResourceSummary> callback)
+    private Task ReadDescribeAsync()
     {
-        if (ActionDisabled(operation) || HasPendingWork || !callback.HasDelegate) return Task.CompletedTask;
-        return RunActionAsync(operation, () => callback.InvokeAsync(Summary));
-    }
-
-    private Task InspectWorkloadAsync(K8SWorkloadReference workload) => InspectRelatedAsync(new()
-    {
-        Name = workload.Name, Namespace = workload.Namespace, Kind = workload.Kind,
-        ResourceType = ParseKind(workload.Kind)
-    });
-
-    private Task InspectRelatedAsync(K8SResourceSummary resource) => IsBusy || HasPendingWork || _retired || _token.IsCancellationRequested
-        ? Task.CompletedTask : RunActionAsync(null, () => OnInspectRelated.InvokeAsync(resource));
-
-    private Task RunActionAsync(string? operation, Func<Task> action)
-    {
-        TaskCompletionSource completion;
-        lock (_sync)
+        if (_disposed) return Task.CompletedTask;
+        if (Workspace.Query("tab") != "describe" || Workspace.Evidence is not { } evidence)
         {
-            if (_retired || _token.IsCancellationRequested || HasPendingWork) return Task.CompletedTask;
-            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _actionWork = completion.Task;
-            _operationOrigin = operation;
+            _read?.Cancel();
+            _readKey = null;
+            return Task.CompletedTask;
         }
-        _ = RunAsync();
-        return completion.Task;
 
-        async Task RunAsync()
+        var resource = PodName.Length == 0 ? Resource : null;
+        var pod = Pod;
+        if (resource is null && pod is null) return Task.CompletedTask;
+        var key = (evidence.Capture.Namespace, pod?.Name ?? resource!.Name, resource?.ResourceType, evidence.Capture.FetchedAtUtc);
+        if (_readKey == key) return Task.CompletedTask;
+        _readKey = key;
+        _read?.Cancel();
+        _description = _describeError = null;
+        if (!Workspace.Visit.ContextMatchesNamespaceCapture || !Workspace.Visit.NamespaceExists || !Workspace.Visit.CaptureMatchesConnection)
         {
-            try { await action(); completion.TrySetResult(); }
-            catch (OperationCanceledException) when (_token.IsCancellationRequested) { completion.TrySetResult(); }
-            catch (Exception exception) { completion.TrySetException(exception); }
-            finally { _operationOrigin = null; }
+            _describeBusy = false;
+            _describeError = L["Workspace:DescribeRetained"];
+            return Task.CompletedTask;
         }
-    }
 
-    private Task OpenPodDescribeAsync(K8SPodSummary pod)
-    {
-        TaskCompletionSource completion;
-        var namespaceName = Summary.Namespace;
-        lock (_sync)
-        {
-            if (_retired || _token.IsCancellationRequested || IsBusy || HasPendingWork) return Task.CompletedTask;
-            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _podWork = completion.Task;
-            _pendingPod = pod.Name;
-        }
-        _ = ReadAndShowAsync();
-        return completion.Task;
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Workspace.Visit.CancellationToken);
+        _read = cancellation;
+        _describeBusy = true;
+        _admitted.RemoveWhere(task => task.IsCompleted);
+        var task = CollectAsync();
+        _admitted.Add(task);
+        return task;
 
-        async Task ReadAndShowAsync()
+        async Task CollectAsync()
         {
-            Exception? failure = null;
+            var token = cancellation.Token;
             try
             {
-                var response = await K8SFacade.DescribePodAsync(namespaceName, pod.Name, _token);
-                if (_retired || _token.IsCancellationRequested) return;
-                var error = response;
-                var details = response.Data;
-                if (response.IsFailure() || details is null)
+                bool failed;
+                string? message;
+                string? text;
+                if (resource is not null)
                 {
-                    Snackbar.Add(error?.Message ?? L["ServiceMessages:DescribePodFailed", pod.Name, namespaceName, string.Empty].Value, Severity.Error);
-                    return;
+                    var response = await Facade.DescribeResourceAsync(resource.Namespace, resource.ResourceType, resource.Name, token);
+                    failed = response.IsFailure();
+                    message = response.Message;
+                    text = response.Data?.DescriptionText;
                 }
-                var parameters = new DialogParameters<K8SPodDescribeDialog>
+                else
                 {
-                    { x => x.Details, details }, { x => x.ResolvedWorkloadKind, pod.WorkloadKind },
-                    { x => x.ResolvedWorkloadName, pod.WorkloadName }, { x => x.CapturedNamespace, namespaceName },
-                    { x => x.CapturedPodName, pod.Name }
-                };
-                await _nested!.ShowAsync<K8SPodDescribeDialog>(pod.Name, parameters,
-                    new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true });
+                    var response = await Facade.DescribePodAsync(pod!.Namespace, pod.Name, token);
+                    failed = response.IsFailure();
+                    message = response.Message;
+                    text = response.Data?.DescriptionText;
+                }
+                if (!token.IsCancellationRequested)
+                {
+                    if (failed) _describeError = message ?? L["Workspace:DescribeFailed"].Value;
+                    else _description = text;
+                }
             }
-            catch (OperationCanceledException) when (_token.IsCancellationRequested) { }
-            catch (Exception exception) { failure = exception; }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
             finally
             {
-                _pendingPod = null;
-                if (failure is null) completion.TrySetResult();
-                else completion.TrySetException(failure);
-            }
-        }
-    }
-
-    /// <summary>Cancels owned reads, retires nested dialogs and drains actual admitted producers exactly once.</summary>
-    public ValueTask DisposeAsync()
-    {
-        TaskCompletionSource completion;
-        Task[] producers;
-        lock (_sync)
-        {
-            if (_retirement is not null) return new(_retirement);
-            completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            _retirement = completion.Task;
-            _retired = true;
-            producers = [_podWork, _actionWork];
-        }
-        _ = DrainAsync();
-        return new(completion.Task);
-
-        async Task DrainAsync()
-        {
-            var failures = new List<Exception>();
-            var nested = _nested?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-            try
-            {
-                try { _lifetime?.Cancel(); } catch (Exception exception) { failures.Add(exception); }
-                foreach (var task in producers.Append(nested))
+                if (ReferenceEquals(_read, cancellation))
                 {
-                    try { await task; } catch (Exception exception) { failures.Add(exception); }
+                    _read = null;
+                    _describeBusy = false;
                 }
+                cancellation.Dispose();
             }
-            finally { _lifetime?.Dispose(); }
-            if (failures.Count == 0) completion.TrySetResult();
-            else completion.TrySetException(new AggregateException(failures));
         }
     }
 
-    private bool IsLoadingPod(K8SPodSummary pod) => _pendingPod == pod.Name;
-    private string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? L["Common:Empty"].Value : value;
-    private string LocalizedKind(string kind) => kind is "Service" or "Deployment" or "StatefulSet" or "DaemonSet" ? L[$"ResourceTypes:{kind}"].Value : kind;
-    private string PodWorkloadName(K8SPodSummary pod) => !string.IsNullOrWhiteSpace(pod.WorkloadName)
-        ? $"{LocalizedKind(pod.WorkloadKind)}/{pod.WorkloadName}"
-        : !string.IsNullOrWhiteSpace(pod.OwnerName) ? $"{pod.OwnerKind}/{pod.OwnerName}" : L["Common:Empty"].Value;
-    private static K8SResourceType ParseKind(string kind) => K8SResourceTypeExtensions.TryParse(kind, out var type) ? type : K8SResourceType.Deployment;
-    private static string KindClass(K8SResourceType type) => type switch
+    private IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> PodFacts(K8SPodSummary pod) =>
+    [
+        (L["Workspace:PodColPhase"], pod.PhaseDisplay, PhaseRole(pod), null),
+        (L["Workspace:PodColReady"], pod.ReadyDisplay, pod.IsReady ? MoVisualRole.Success : MoVisualRole.Warning,
+            L[pod.IsReady ? "Workspace:PodReadyLabel" : "Workspace:PodNotReadyLabel"]),
+        (L["Workspace:PodColRestarts"], pod.RestartCount.ToString(), pod.RestartCount > 0 ? MoVisualRole.Info : MoVisualRole.Neutral, null),
+        (L["Workspace:PodColPlacement"], NodeLabel(pod), pod.NodeName.Length > 0 ? MoVisualRole.Neutral : MoVisualRole.Warning, Missing(pod.PodIp))
+    ];
+
+    private IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> ResourceFacts(K8SResourceSummary row)
     {
-        K8SResourceType.Service => "kind-service", K8SResourceType.StatefulSet => "kind-statefulset",
-        K8SResourceType.DaemonSet => "kind-daemonset", _ => "kind-deployment"
-    };
-    private static Color PodPhaseColor(K8SPodSummary pod) => pod.Phase.ToLowerInvariant() switch
+        if (IsService(row))
+            return
+            [
+                (L["Workspace:ColExposure"], L[$"Workspace:ExpLabels:{Exposure(row)}"], ExposureRole(Exposure(row)), null),
+                (L["Workspace:InspClusterIp"], Missing(row.ClusterIp), MoVisualRole.Neutral, null),
+                (L["Workspace:ColPorts"], $"{row.Ports.Count} / {row.Ports.Count(port => port.NodePort.HasValue)}",
+                    row.Ports.Any(port => port.NodePort.HasValue) ? MoVisualRole.Info : MoVisualRole.Neutral, null),
+                (L["Workspace:ColRestarted"], Time.Format(row.LastRestartedAtUtc), MoVisualRole.Neutral,
+                    row.RelatedWorkloads.Count > 0 ? L["Workspace:WorkloadCount", row.RelatedWorkloads.Count] : L["Workspace:UnboundText"])
+            ];
+        var issues = row.RelatedPods.Count(pod => pod.HasIssue);
+        var label = WorkloadHealth(row) switch
+        {
+            K8SWorkloadHealth.Stopped => "Workspace:StateStopped",
+            K8SWorkloadHealth.Unavailable => "Workspace:StateUnavailable",
+            K8SWorkloadHealth.Degraded => "Workspace:StateDegraded",
+            _ => "Workspace:StateReady"
+        };
+        return
+        [
+            (L["Workspace:RevColCurrent"], $"{row.ReadyReplicas} / {row.DesiredReplicas}", HealthRole(row),
+                PreviousReplicas(row) is { } previous ? L["Workspace:InspPrevReplicasHint", previous].Value : null),
+            (L["Workspace:ColReplicas"], L[label], HealthRole(row),
+                issues > 0 ? L["Workspace:BadgePodIssue", issues].Value : row.RestartCount > 0 ? L["Workspace:BadgeRestarts", row.RestartCount].Value : null),
+            (L["Workspace:ColRestarted"], Time.Format(row.LastRestartedAtUtc), MoVisualRole.Neutral, null),
+            (L["Workspace:InspRelatedServices"], row.RelatedServices.Count.ToString(),
+                IsOrphan(row) ? MoVisualRole.Neutral : MoVisualRole.Info, IsOrphan(row) ? L["Workspace:BadgeOrphan"].Value : null)
+        ];
+    }
+
+    private string? FooterNote(K8SResourceSummary row)
     {
-        "running" => Color.Info, "succeeded" => Color.Success, "pending" => Color.Warning,
-        "failed" => Color.Error, _ => Color.Default
-    };
+        if (!Workspace.Visit.ContextMatchesNamespaceCapture || !Workspace.Visit.NamespaceExists || !Workspace.Visit.CaptureMatchesConnection) return L["Workspace:InspFooterMissingNs"];
+        if (!NameAllowed(row.Name, Workspace.Keywords)) return L["Workspace:InspectorGuarded", string.Join(", ", Workspace.Keywords)];
+        if (IsService(row)) return L["Workspace:InspectorServiceScope", row.RelatedWorkloads.Count];
+        if (row.ResourceType == K8SResourceType.DaemonSet) return L["Workspace:InspFooterDaemonScope"];
+        if (IsOrphan(row)) return L["Workspace:InspFooterOrphanScope"];
+        return null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        _read?.Cancel();
+        await Task.WhenAll(_admitted);
+    }
 }

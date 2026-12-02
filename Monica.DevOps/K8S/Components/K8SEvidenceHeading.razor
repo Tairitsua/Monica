@@ -1,0 +1,18 @@
+<h2 class="k8-evidence-heading" tabindex="-1" @ref="_heading">@Text</h2>
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    private ElementReference _heading;
+    private string? _renderedTitle;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_renderedTitle == Text) return;
+        _renderedTitle = Text;
+        if (firstRender) return;
+        // Changing evidence can remove the focused Back button or record link from the drawer.
+        try { await _heading.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
+}

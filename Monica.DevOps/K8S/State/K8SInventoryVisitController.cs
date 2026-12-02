@@ -18,20 +18,23 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
     internal string Namespace { get; private set; } = navigation.Namespace;
     internal K8SResourceType ResourceType { get; private set; } = navigation.ResourceType;
     internal string Search { get; private set; } = navigation.Search;
-    internal string? ExecutionNode { get; private set; }
+    internal K8SWorkspaceContext? Execution => navigation.Execution;
     internal IReadOnlyList<K8SNamespaceInfo>? Namespaces { get; private set; }
-    internal K8SNamespaceInventoryResult? NamespaceCapture { get; private set; }
+    internal K8SNamespaceInventoryResult? NamespaceCapture { get; private set; } = navigation.Evidence;
     internal K8SResourceListResult? Capture { get; private set; }
     internal K8SReadFailure? ReadFailure { get; private set; }
+    internal K8SReadFailure? CaptureFailure { get; private set; }
     internal string? ContextFailure { get; private set; }
-    internal K8SOperationOutcome? LatestOperation { get; private set; }
+    internal K8SOperationOutcome? LatestOperation => navigation.LatestOperation;
     internal K8SInventoryActivity Activity { get; private set; }
     internal string ActivityIdentity { get; private set; } = string.Empty;
     internal bool IsInitialized { get; private set; }
     internal bool ContextMatchesCapture => Capture is not null && Capture.Namespace == Namespace && Capture.ResourceType == ResourceType;
     internal bool ContextMatchesNamespaceCapture => NamespaceCapture is not null && NamespaceCapture.Namespace == Namespace;
+    internal bool CaptureMatchesConnection => NamespaceCapture is { } capture && Execution is { } target &&
+        capture.ExecutionNode == target.Node && capture.ExecutionUserName == target.UserName;
     internal bool NamespaceExists => Namespaces?.Any(x => x.Name == Namespace && x.Exists && x.IsInScope) == true;
-    internal bool CanOperate => !IsBusy && !IsRetired && NamespaceExists && ContextMatchesCapture;
+    internal bool CanOperate => !IsBusy && !IsRetired && ContextFailure is null && NamespaceExists && ContextMatchesCapture && CaptureMatchesConnection;
     internal int SelectedCount => _selected.Count;
     internal HashSet<K8SResourceSummary> SelectedRows => Capture?.Items
         .Where(x => _selected.Contains(K8SResourceIdentity.From(x)))
@@ -43,6 +46,8 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
         token.ThrowIfCancellationRequested();
         IsInitialized = true;
     });
+
+    internal void DismissOperation() => navigation.LatestOperation = null;
 
     internal Task RefreshAllAsync() => RunAsync(RefreshContextCoreAsync);
     internal Task RefreshListAsync() => RunAsync(ReadListCoreAsync);
@@ -115,6 +120,7 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
         K8SResourceSummary? row = null)
     {
         if (!CanOperate) return null;
+        if (scope == K8SOperationScope.Single && (row is null || row.Namespace != Namespace)) return null;
         var names = scope == K8SOperationScope.Single && row is not null ? [row.Name] : _selected.Select(x => x.Name).ToArray();
         if (scope != K8SOperationScope.Namespace && names.Length == 0) return null;
         return K8SOperationRequest.Create(row?.Namespace ?? Namespace,
@@ -140,6 +146,7 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
         Func<K8SRestartPreview, K8SOperationRequest, CancellationToken, Task<bool>> confirmRestart,
         Func<K8SScalePreview, K8SOperationRequest, CancellationToken, Task<bool>> confirmScale) => RunAsync(async token =>
     {
+        ReadFailure = CaptureFailure;
         await SetActivityAsync(K8SInventoryActivity.Previewing, request.Namespace, request.ResourceType, token, request.Names);
         if (request.Operation == K8SInventoryOperation.Restart)
         {
@@ -165,7 +172,7 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
             token.ThrowIfCancellationRequested();
             var commandError = response;
             var result = response.Data;
-            LatestOperation = response.IsFailure() || result is null
+            navigation.LatestOperation = response.IsFailure() || result is null
                 ? new(request, DateTimeOffset.UtcNow, null, null, commandError.Message ?? string.Empty)
                 : new(request, result.CompletedAtUtc, result, null, null);
         }
@@ -194,7 +201,7 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
             token.ThrowIfCancellationRequested();
             var commandError = response;
             var result = response.Data;
-            LatestOperation = response.IsFailure() || result is null
+            navigation.LatestOperation = response.IsFailure() || result is null
                 ? new(request, DateTimeOffset.UtcNow, null, null, commandError.Message ?? string.Empty)
                 : new(request, result.CompletedAtUtc, null, result, null);
         }
@@ -210,28 +217,42 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
         token.ThrowIfCancellationRequested();
         var configError = configResponse;
         var config = configResponse.Data;
-        if (configResponse.IsFailure() || config is null) ContextFailure = configError.Message ?? string.Empty;
-        else { ExecutionNode = config.ExecutionNode; ContextFailure = null; }
-        var namespaceResponse = await facade.ListNamespacesAsync(token);
+        if (configResponse.IsFailure() || config is null)
+        {
+            ContextFailure = configError.Message ?? string.Empty;
+            navigation.CaptureStale = NamespaceCapture is not null;
+            return;
+        }
+        navigation.Execution = K8SWorkspaceContext.From(config);
+        ContextFailure = null;
+        var namespaceResponse = await facade.DiscoverNamespaceScopeAsync(token);
         token.ThrowIfCancellationRequested();
         var error = namespaceResponse;
         var namespaces = namespaceResponse.Data;
         if (namespaceResponse.IsFailure() || namespaces is null)
         {
             ContextFailure = error.Message ?? string.Empty;
+            navigation.CaptureStale = NamespaceCapture is not null;
             return;
         }
-        Namespaces = namespaces;
+        Namespaces = namespaces.InScope;
+        navigation.ObservedNamespaces = namespaces.Observed;
+        navigation.DiscoveryNode = namespaces.Node;
+        navigation.DiscoveryUser = namespaces.UserName;
         if (string.IsNullOrEmpty(Namespace) && !navigation.HasContext)
-            Namespace = namespaces.FirstOrDefault(x => x.Exists)?.Name ?? string.Empty;
+            Namespace = namespaces.InScope.FirstOrDefault(x => x.Exists)?.Name ?? string.Empty;
         RememberContext();
         await ReadListCoreAsync(token);
     }
 
     private async Task ReadListCoreAsync(CancellationToken token)
     {
-        ReadFailure = null;
-        if (string.IsNullOrWhiteSpace(Namespace) || !NamespaceExists) return;
+        CaptureFailure = ReadFailure = null;
+        if (string.IsNullOrWhiteSpace(Namespace) || !NamespaceExists)
+        {
+            navigation.CaptureStale = NamespaceCapture is not null;
+            return;
+        }
         var namespaceName = Namespace;
         var type = ResourceType;
         await SetActivityAsync(K8SInventoryActivity.Reading, namespaceName, type, token);
@@ -239,10 +260,15 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
         token.ThrowIfCancellationRequested();
         var error = response;
         var list = response.Data;
-        if (response.IsFailure() || list is null) ReadFailure = new(namespaceName, type, error.Message ?? string.Empty);
+        if (response.IsFailure() || list is null)
+        {
+            CaptureFailure = ReadFailure = new(namespaceName, type, error.Message ?? string.Empty);
+            navigation.CaptureStale = NamespaceCapture is not null;
+        }
         else
         {
-            NamespaceCapture = list;
+            navigation.Evidence = NamespaceCapture = list;
+            navigation.CaptureStale = !CaptureMatchesConnection;
             Capture = list.ForResourceType(type);
             _selected.IntersectWith(Capture.Items.Select(K8SResourceIdentity.From));
         }
@@ -253,6 +279,7 @@ internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigatio
         token.ThrowIfCancellationRequested();
         if (!ContextMatchesNamespaceCapture) return ReadListCoreAsync(token);
         Capture = NamespaceCapture!.ForResourceType(ResourceType);
+        if (CaptureFailure is not null && CaptureFailure.Namespace != Namespace) CaptureFailure = ReadFailure = null;
         return Task.CompletedTask;
     }
 

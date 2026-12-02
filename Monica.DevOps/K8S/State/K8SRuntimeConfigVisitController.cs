@@ -17,7 +17,26 @@ internal sealed class K8SRuntimeConfigVisitController(K8SFacade facade, Func<Tas
     internal string? Failure { get; private set; }
     internal bool ReloadFailed { get; private set; }
     internal bool Saved { get; private set; }
-    internal bool IsDirty => Draft is not null && _baseline is not null && !Equivalent(BuildDraft(), _baseline);
+    internal bool IsDirty => ChangedFields.Count > 0;
+
+    internal IReadOnlyList<K8SRuntimeConfigField> ChangedFields
+    {
+        get
+        {
+            if (Draft is null || _baseline is null) return [];
+            var draft = BuildDraft();
+            var changed = new List<K8SRuntimeConfigField>();
+            if (draft.ExecutionNode != _baseline.ExecutionNode) changed.Add(K8SRuntimeConfigField.ExecutionNode);
+            if (draft.UserName != _baseline.UserName) changed.Add(K8SRuntimeConfigField.UserName);
+            if (draft.Password != _baseline.Password) changed.Add(K8SRuntimeConfigField.Password);
+            if (!draft.MasterNodes.SequenceEqual(_baseline.MasterNodes)) changed.Add(K8SRuntimeConfigField.MasterNodes);
+            if (!draft.WorkerNodes.SequenceEqual(_baseline.WorkerNodes)) changed.Add(K8SRuntimeConfigField.WorkerNodes);
+            if (!draft.NamespaceScope.SequenceEqual(_baseline.NamespaceScope)) changed.Add(K8SRuntimeConfigField.NamespaceScope);
+            if (!draft.SensitiveOperationNameRestrictions.SequenceEqual(_baseline.SensitiveOperationNameRestrictions))
+                changed.Add(K8SRuntimeConfigField.Keywords);
+            return changed;
+        }
+    }
     internal bool AllowsAllNamespaces => K8SRuntimeConfig.ParseMultiValue(NamespaceScope).Count == 0;
 
     internal Task LoadAsync() => RunAsync(async token =>
@@ -49,7 +68,7 @@ internal sealed class K8SRuntimeConfigVisitController(K8SFacade facade, Func<Tas
         Saved = true;
     });
 
-    private K8SRuntimeConfig BuildDraft()
+    internal K8SRuntimeConfig BuildDraft()
     {
         var config = Draft!.Clone();
         config.MasterNodes = K8SRuntimeConfig.ParseMultiValue(MasterAddresses);
@@ -72,12 +91,6 @@ internal sealed class K8SRuntimeConfigVisitController(K8SFacade facade, Func<Tas
         ReloadFailed = false;
     }
 
-    private static bool Equivalent(K8SRuntimeConfig left, K8SRuntimeConfig right) =>
-        left.Provider == right.Provider && left.ExecutionNode == right.ExecutionNode && left.UserName == right.UserName &&
-        left.Password == right.Password && left.MasterNodes.SequenceEqual(right.MasterNodes) &&
-        left.WorkerNodes.SequenceEqual(right.WorkerNodes) && left.NamespaceScope.SequenceEqual(right.NamespaceScope) &&
-        left.SensitiveOperationNameRestrictions.SequenceEqual(right.SensitiveOperationNameRestrictions);
-
     protected override void RetireEvidence()
     {
         if (Draft is not null) Draft.Password = string.Empty;
@@ -86,3 +99,5 @@ internal sealed class K8SRuntimeConfigVisitController(K8SFacade facade, Func<Tas
         _baseline = null;
     }
 }
+
+internal enum K8SRuntimeConfigField { ExecutionNode, UserName, Password, MasterNodes, WorkerNodes, NamespaceScope, Keywords }

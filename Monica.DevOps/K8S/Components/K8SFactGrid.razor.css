@@ -1,0 +1,52 @@
+.k8-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    margin: 0;
+}
+.k8-facts > div {
+    min-width: 0;
+    padding: 16px 22px;
+    box-shadow: inset 1px 0 0 var(--mud-palette-divider);
+}
+.k8-facts > div:first-child { box-shadow: none; }
+.k8-facts dt {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+}
+.k8-facts dt i {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border-radius: 3px;
+    background: var(--mo-vl-role);
+}
+.k8-facts dd {
+    margin: 5px 0 0;
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -.03em;
+    overflow-wrap: anywhere;
+}
+.k8-facts small {
+    display: block;
+    margin-top: 5px;
+    color: var(--mud-palette-text-secondary);
+    font: 400 11.5px/1.45 var(--mo-font-family-mono);
+    overflow-wrap: anywhere;
+}
+.k8-facts.is-paired {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--mo-radius-tile);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+}
+.k8-facts.is-paired > div { padding: 12px 14px 14px; }
+.k8-facts.is-paired dd { font-size: 18px; }
+.k8-facts.is-paired > div:nth-child(odd) { box-shadow: none; }
+.k8-facts.is-paired > div:nth-child(n + 3) { border-top: 1px solid var(--mud-palette-divider); }
+@media (max-width: 600px) {
+    .k8-facts:not(.is-paired) { grid-template-columns: minmax(0, 1fr); }
+    .k8-facts:not(.is-paired) > div + div { box-shadow: inset 0 1px 0 var(--mud-palette-divider); }
+}
