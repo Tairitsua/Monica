@@ -12,7 +12,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
     internal const int DEFAULT_WIDTH = 880;
     internal const int MIN_WIDTH = 560;
     internal const int MAX_WIDTH = 1480;
-    internal int CurrentWidth { get; private set; } = DEFAULT_WIDTH;
+    private int _preferredWidth = DEFAULT_WIDTH;
     private IJSObjectReference? _module;
     private IJSObjectReference? _controller;
     private DotNetObjectReference<ChatReadingWidthSession>? _callback;
@@ -32,9 +32,10 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
             // Imports create owned resources, so always observe them even when disposal starts meanwhile.
             _module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
             if (_disposed) return;
-            CurrentWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
+            _preferredWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
             _callback = DotNetObjectReference.Create(this);
-            _controller = await _module.InvokeAsync<IJSObjectReference>("createReadingWidth", root, _callback, CurrentWidth);
+            _controller = await _module.InvokeAsync<IJSObjectReference>("createReadingWidth", root, _callback,
+                _preferredWidth, MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH);
         }
         catch (JSDisconnectedException) { }
     }
@@ -44,7 +45,23 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
     public Task CommitWidthAsync(int width)
     {
         if (_disposed) return Task.CompletedTask;
-        return _save = storage.SetAsync(STORAGE_KEY, Math.Clamp(width, 560, 1600));
+        _preferredWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
+        return _save = storage.SetAsync(STORAGE_KEY, _preferredWidth);
+    }
+
+    internal async Task<int> GetPreferredAsync()
+    {
+        if (_initialization is { } initialization) await initialization;
+        if (_disposed || _controller is null) return _preferredWidth;
+        try { return await _controller.InvokeAsync<int>("getPreferred"); }
+        catch (JSDisconnectedException) { return _preferredWidth; }
+    }
+
+    internal async Task PreviewAsync(int? width)
+    {
+        if (_disposed || _controller is null) return;
+        try { await _controller.InvokeVoidAsync("setPreview", width); }
+        catch (JSDisconnectedException) { }
     }
 
     internal async Task ApplyPreferredAsync(int width)

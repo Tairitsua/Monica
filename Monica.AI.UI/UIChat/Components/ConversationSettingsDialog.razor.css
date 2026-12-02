@@ -1,10 +1,148 @@
-.conversation-settings { display: grid; gap: 16px; }
-.conversation-settings section { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--mud-palette-divider); border-radius: 9px; }
-.conversation-settings h3 { margin: 0; font-size: 14px; }
-.conversation-settings p { color: var(--mud-palette-text-secondary); font-size: 13px; }
-.width-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.width-slider { display: flex; align-items: center; gap: 10px; }
-.width-slider input { flex: 1; min-width: 0; accent-color: var(--mud-palette-primary); }
-.width-slider output { font-family: var(--mo-font-family-mono, monospace); color: var(--mud-palette-text-secondary); }
-.conversation-context-fields { display: grid; gap: 8px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-@media (max-width: 650px) { .conversation-context-fields { grid-template-columns: minmax(0,1fr); } }
+.conversation-settings {
+    display: grid;
+    gap: 16px;
+}
+
+.settings-section {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+
+.settings-section + .settings-section {
+    padding-top: 14px;
+    border-top: 1px solid var(--mud-palette-divider);
+}
+
+.settings-heading,
+.settings-heading-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    min-width: 0;
+}
+
+.settings-heading { justify-content: space-between; }
+
+.settings-heading h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.settings-heading ::deep .mud-button-root {
+    min-height: 28px;
+    padding: 3px 9px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+.settings-heading ::deep .mud-button-icon-start { margin-inline: 0 5px; }
+
+.settings-code { font-family: var(--mo-font-family-mono, monospace); }
+.settings-heading .mo-vl-badge { font-size: 11px; font-weight: 600; }
+.settings-occupancy, .width-range-row > span { color: var(--mud-palette-text-secondary); white-space: nowrap; }
+
+.width-presets {
+    display: inline-flex;
+    justify-self: start;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    max-width: 100%;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 9px;
+    background: var(--mud-palette-background-gray);
+}
+
+.width-presets button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 3px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--mud-palette-text-secondary);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.width-presets button span { font-size: 11px; font-weight: 600; }
+.width-presets button:hover { background: var(--mud-palette-action-default-hover); }
+.width-presets button[aria-pressed="true"] {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+}
+
+.width-presets button:focus-visible,
+.width-range-row input:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.width-range-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+}
+
+.width-range-row input {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    accent-color: var(--mud-palette-primary);
+    cursor: pointer;
+    appearance: none;
+    height: 20px;
+    background: transparent;
+    border-radius: 999px;
+}
+
+.width-range-row input::-webkit-slider-runnable-track {
+    height: 7px;
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--mud-palette-primary) var(--width-progress), var(--mud-palette-lines-inputs) var(--width-progress));
+}
+
+.width-range-row input::-webkit-slider-thumb {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--mud-palette-primary);
+}
+
+.settings-hint {
+    margin: 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.conversation-settings ::deep .conversation-prompt textarea {
+    min-height: 108px;
+    resize: vertical;
+}
+
+.conversation-context-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+@container aiw-editor-fields (max-width: 420px) {
+    .width-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+    .conversation-context-fields { grid-template-columns: minmax(0, 1fr); }
+}

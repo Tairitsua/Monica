@@ -1,62 +1,133 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.UIChat.Support
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
+@implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog">
-    <TitleContent><MoDialogHeading Text="@L["Workbench:ConversationSettings"]" /></TitleContent>
+<MudDialog Class="aiw-compact-dialog aiw-editor aiw-conversation-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+    <TitleContent>
+        <AIWorkspaceEditorHeading Title="@L["Workbench:ConversationSettings"]" Caption="@L["Workspace:ConversationSettingsHint"]" Icon="@MoIcons.Settings" />
+    </TitleContent>
     <DialogContent>
-        <div class="conversation-settings">
-            <section>
-                <h3>@L["Workspace:ReadingWidth"]</h3>
-                <div class="width-actions">
-                    <MudButton Size="Size.Small" Variant="@WidthVariant(680)" OnClick="@(() => _width = 680)">@L["Workspace:CompactWidth"]</MudButton>
-                    <MudButton Size="Size.Small" Variant="@WidthVariant(ChatReadingWidthSession.DEFAULT_WIDTH)" OnClick="@(() => _width = ChatReadingWidthSession.DEFAULT_WIDTH)">@L["Workspace:BalancedWidth"]</MudButton>
-                    <MudButton Size="Size.Small" Variant="@WidthVariant(1160)" OnClick="@(() => _width = 1160)">@L["Workspace:WideWidth"]</MudButton>
-                    <MudButton Size="Size.Small" OnClick="@(() => _width = ChatReadingWidthSession.DEFAULT_WIDTH)">@L["Workspace:DefaultWidth"]</MudButton>
-                </div>
-                <div class="width-slider">
-                    <input type="range" min="@ChatReadingWidthSession.MIN_WIDTH" max="@ChatReadingWidthSession.MAX_WIDTH" step="10" @bind="_width" @bind:event="oninput" aria-label="@L["Workspace:ReadingWidth"]" />
-                    <output>@L["Workspace:ReadingWidthValue", _width]</output>
-                </div>
-            </section>
-            @if (Settings is not null)
-            {
-                <section><h3>@L["Provider:Settings:SystemPrompt"]</h3>
-                    <MudTextField T="string" @bind-Value="_prompt" Label="@L["Provider:Settings:SystemPrompt"]" HelperText="@L["Workspace:SystemPromptHelp"]"
-                                  Lines="4" MaxLines="12" Variant="Variant.Outlined" />
-                </section>
-                <section><h3>@L["Workbench:ContextCapacity"]</h3>
-                    <MudSwitch T="bool" @bind-Value="_automatic" Color="Color.Primary" Label="@L["Workbench:AutoCompact"]" />
-                    <div class="conversation-context-fields">
-                        <MudNumericField T="int" @bind-Value="_threshold" Min="1" Max="99" Adornment="Adornment.End" AdornmentText="%" Label="@L["Workbench:CompactionThreshold"]" Variant="Variant.Outlined" />
-                        <MudNumericField T="int" @bind-Value="_retained" Min="1" Label="@L["Workbench:RetainedTurns"]" Variant="Variant.Outlined" />
-                        <MudNumericField T="int?" @bind-Value="_output" Min="@((int?)1)" Label="@L["Workbench:OutputBudget"]" Variant="Variant.Outlined" />
+        <MudForm @ref="_form">
+            <div class="aiw-editor-fields conversation-settings">
+                <section class="settings-section">
+                    <header class="settings-heading">
+                        <h3 id="@_widthId"><MoIcon Icon="@MoIcons.Sliders" Size="14px" />@L["Workspace:ReadingWidth"]</h3>
+                        <div class="settings-heading-meta">
+                            <output class="mo-vl-badge mo-vl-role--primary settings-code">@L["Workspace:ReadingWidthValue", _width]</output>
+                            <MudButton Size="Size.Small" Disabled="@(_width == ChatReadingWidthSession.DEFAULT_WIDTH)"
+                                       OnClick="@(() => SetWidthAsync(ChatReadingWidthSession.DEFAULT_WIDTH))">@L["Workspace:DefaultWidth"]</MudButton>
+                        </div>
+                    </header>
+                    <div class="width-presets" role="group" aria-labelledby="@_widthId">
+                        @foreach (var (label, width) in Presets)
+                        {
+                            <button type="button" aria-pressed="@(_width == width ? "true" : "false")" @onclick="@(() => SetWidthAsync(width))">
+                                @L[label] <span class="settings-code">@width</span>
+                            </button>
+                        }
                     </div>
+                    <div class="width-range-row">
+                        <span class="settings-code">@MinWidth<text>px</text></span>
+                        <input type="range" min="@MinWidth" max="@MaxWidth" step="20" style="--width-progress:@WidthProgress"
+                               @bind:get="_width" @bind:set="SetWidthAsync" @bind:event="oninput" aria-labelledby="@_widthId" />
+                        <span class="settings-code">@MaxWidth<text>px</text></span>
+                    </div>
+                    <p class="settings-hint">@L["Workspace:ReadingWidthDragHint"]</p>
                 </section>
-            }
-            else { <p>@L["Workspace:NoConversation"]</p> }
-        </div>
+                @if (Settings is not null)
+                {
+                    <section class="settings-section">
+                        <header class="settings-heading">
+                            <h3><MoIcon Icon="@MoIcons.FileText" Size="14px" />@L["Provider:Settings:SystemPrompt"]</h3>
+                            @if (PromptLength > 0)
+                            {
+                                <span class="mo-vl-badge mo-vl-role--info settings-code">@L["Workspace:SystemPromptCharacters", PromptLength]</span>
+                            }
+                        </header>
+                        <MudTextField Class="conversation-prompt" T="string" @bind-Value="_prompt" Immediate="true"
+                                      Lines="5" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                      aria-label="@L["Provider:Settings:SystemPrompt"]" />
+                        <p class="settings-hint">@L["Workspace:SystemPromptHelp"]</p>
+                    </section>
+                    <section class="settings-section">
+                        <header class="settings-heading">
+                            <h3><MoIcon Icon="@MoIcons.Minimize" Size="14px" />@L["Workspace:ContextAndCompaction"]</h3>
+                            <div class="settings-heading-meta">
+                                @if (_usage is { } usage)
+                                {
+                                    <span class="settings-code settings-occupancy" role="status">
+                                        @(usage.OccupancyRatio?.ToString("0%") ?? "—") · @CompactTokens(usage.EstimatedNextInputTokens) / @CompactTokens(usage.ContextWindow)
+                                    </span>
+                                }
+                                <MudButton Class="aiw-editor-small-button" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
+                                           Disabled="@(OnCompact is null || _compaction is not null)" OnClick="CompactNowAsync"
+                                           aria-busy="@(_compaction is not null ? "true" : "false")">@L["Workspace:CompactContextNow"]</MudButton>
+                            </div>
+                        </header>
+                        <AIWorkspaceSwitch Compact="true" @bind-Value="_automatic"
+                                           Label="@L["Workbench:AutoCompact"]" AccessibleName="@L["Workbench:AutoCompact"]" />
+                        <div class="conversation-context-fields">
+                            <MudNumericField T="int" @bind-Value="_threshold" Min="1" Max="99" HideSpinButtons="true"
+                                             Label="@L["Workspace:CompactionThresholdPercent"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            <MudNumericField T="int" @bind-Value="_retained" Min="1" HideSpinButtons="true"
+                                             Label="@L["Workbench:RetainedTurns"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                            <MudNumericField T="int?" @bind-Value="_output" Min="@((int?)1)" HideSpinButtons="true"
+                                             Label="@L["Workbench:OutputBudget"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                        </div>
+                    </section>
+                }
+                else { <p class="settings-hint">@L["Workspace:NoConversation"]</p> }
+            </div>
+        </MudForm>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Save">@L["Common:Actions:Save"]</MudButton>
+        <div class="aiw-editor-actions">
+            <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(_compaction is not null)"
+                       OnClick="SaveAsync">@L["Workspace:SaveConversationSettings"]</MudButton>
+        </div>
     </DialogActions>
 </MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    /// <summary>The conversation's saved request preferences, absent when editing width alone.</summary>
     [Parameter] public ChatSessionSettings? Settings { get; set; }
+    /// <summary>The browser's preferred reading width, which may exceed the current viewport.</summary>
     [Parameter] public int Width { get; set; } = ChatReadingWidthSession.DEFAULT_WIDTH;
+    /// <summary>Current context estimate, if the conversation has measured its retained context.</summary>
+    [Parameter] public ChatContextUsage? ContextUsage { get; set; }
+    /// <summary>Shows a temporary reading width without committing the browser preference.</summary>
+    [Parameter] public Func<int, Task>? OnPreviewWidth { get; set; }
+    /// <summary>Compacts the current conversation using saved settings and returns the updated estimate.</summary>
+    [Parameter] public Func<Task<ChatContextUsage?>>? OnCompact { get; set; }
 
+    private const int MinWidth = ChatReadingWidthSession.MIN_WIDTH;
+    private const int MaxWidth = ChatReadingWidthSession.MAX_WIDTH;
+    private static readonly (string Label, int Width)[] Presets =
+    [
+        ("Workspace:CompactWidth", 680), ("Workspace:BalancedWidth", ChatReadingWidthSession.DEFAULT_WIDTH),
+        ("Workspace:WideWidth", 1160), ("Workspace:FullWidth", MaxWidth)
+    ];
+
+    private readonly string _widthId = $"conversation-width-{Guid.NewGuid():N}";
     private int _width, _threshold, _retained;
     private int? _output;
-    private bool _automatic;
+    private bool _automatic, _disposed;
     private string? _prompt;
+    private MudForm? _form;
+    private ChatContextUsage? _usage;
+    private Task<ChatContextUsage?>? _compaction;
+    private int PromptLength => _prompt?.Trim().Length ?? 0;
+    private string WidthProgress => FormattableString.Invariant($"{100d * (_width - MinWidth) / (MaxWidth - MinWidth):0.##}%");
+
     protected override void OnInitialized()
     {
-        _width = Width;
+        _width = Math.Clamp(Width, MinWidth, MaxWidth);
+        _usage = ContextUsage;
         if (Settings is not { } settings) return;
         _prompt = settings.SystemPrompt;
         _automatic = settings.AutomaticCompaction;
@@ -65,9 +136,31 @@
         _output = settings.MaxOutputTokens;
     }
 
-    private Variant WidthVariant(int target) => _width == target ? Variant.Filled : Variant.Outlined;
-    private void Save()
+    private Task SetWidthAsync(int width)
     {
+        if (_disposed) return Task.CompletedTask;
+        _width = Math.Clamp(width, MinWidth, MaxWidth);
+        return OnPreviewWidth?.Invoke(_width) ?? Task.CompletedTask;
+    }
+
+    private async Task CompactNowAsync()
+    {
+        if (_disposed || _compaction is not null || OnCompact is null) return;
+        var compaction = _compaction = OnCompact();
+        try
+        {
+            var usage = await compaction;
+            if (!_disposed) _usage = usage;
+        }
+        finally { _compaction = null; }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_disposed || _compaction is not null || _form is not { } form) return;
+        await form.ValidateAsync();
+        if (_disposed || !form.IsValid) return;
+
         var updated = Settings is null ? null : Settings with
         {
             SystemPrompt = string.IsNullOrWhiteSpace(_prompt) ? null : _prompt,
@@ -77,5 +170,18 @@
             MaxOutputTokens = _output
         };
         Dialog.Close(DialogResult.Ok(new ConversationSettingsEdit(_width, updated)));
+    }
+
+    private static string CompactTokens(int? count) => count switch
+    {
+        >= 1_000_000 => $"{count / 1_000_000d:0.#}M",
+        >= 1_000 => $"{count / 1_000d:0.#}K",
+        _ => ChatExecutionPresentation.Tokens(count)
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_compaction is { } compaction) await compaction;
     }
 }
