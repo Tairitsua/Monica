@@ -6,6 +6,36 @@
 .capability-identity { min-inline-size: 0; max-inline-size: 100%; }
 .capability-identity .aiw-row-link { min-inline-size: 0; }
 .capability-identity .aiw-row-link strong { overflow-wrap: anywhere; }
+.aiw-skill-inventory { table-layout: fixed; }
+.aiw-skill-inventory .skill-source-column { width: 18%; }
+.aiw-skill-inventory .skill-access-column { width: 24%; }
+.aiw-skill-inventory .skill-count-column { width: 9%; }
+.aiw-skill-inventory .skill-exposure-column { width: 118px; }
+.aiw-skill-inventory .skill-entry-column { width: 144px; }
+.aiw-skill-inventory thead th:is(.is-num, .skill-entry-column) { text-align: end; }
+.aiw-table.aiw-skill-inventory tbody td { vertical-align: middle; }
+.skill-access-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
+.skill-gate-sequence { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+.skill-access-line ::deep .mo-vl-swatch { flex: none; }
+.skill-exposure-unavailable { color: var(--mud-palette-text-secondary); }
+.skill-entry-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.skill-inspect-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-block-size: 28px;
+    padding: 0 6px;
+    border-radius: 6px;
+    color: var(--mud-palette-text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.skill-inspect-link ::deep .mo-icon { flex: none; color: var(--mud-palette-text-secondary); }
+.skill-inspect-link:hover { color: var(--mud-palette-primary); background: var(--mud-palette-action-default-hover); }
+.skill-inspect-link:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+
 .aiw-mcp-inventory th { white-space: nowrap; }
 .aiw-mcp-inventory th:first-child { width: 28%; }
 .aiw-mcp-inventory thead th.aiw-col-act { text-align: end; }
@@ -29,11 +59,11 @@
 .mcp-row-actions ::deep .mud-icon-button { border-radius: 6px; }
 .mcp-row-actions ::deep .mud-button-root:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 .aiw-funnel-stage, .aiw-bridge-node { text-decoration: none; }
-.aiw-gate-triplet { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .aiw-path-skills { overflow-wrap: anywhere; }
 .aiw-table .aiw-endpoint-code { max-width: min(17vw,180px); }
 @container ai-workspace (max-width: 860px) {
-    .aiw-mcp-inventory td:first-child::before { content: none; }
+    .aiw-skill-inventory tbody td:first-child::before, .aiw-mcp-inventory td:first-child::before { content: none; }
+    .skill-entry-actions { justify-content: flex-start; }
     .mcp-row-actions { flex-wrap: wrap; justify-content: flex-start; }
     .aiw-table .aiw-endpoint-code { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 }
