@@ -13,14 +13,9 @@ public enum EventBusProviderKind
     Local,
 
     /// <summary>
-    /// Dapr pub/sub event bus
-    /// </summary>
-    Dapr,
-
-    /// <summary>
     /// Apache Kafka event bus
     /// </summary>
-    Kafka,
+    Kafka = 2,
 
     /// <summary>
     /// Unknown provider type

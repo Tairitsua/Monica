@@ -379,7 +379,7 @@ public static class ModuleEventBusKafkaRegistrationExtensions
     /// <returns>The current registration.</returns>
     /// <remarks>
     /// This method intentionally performs the provider switch. Registering this module or the UI
-    /// alone does not replace an existing Dapr EventBus provider.
+    /// alone does not replace an existing EventBus provider.
     /// </remarks>
     public static ModuleRegistration<ModuleEventBusKafka, ModuleEventBusKafkaOption> UseKafkaProvider(this ModuleRegistration<ModuleEventBusKafka, ModuleEventBusKafkaOption> module, KafkaClusterConfig cluster)
     {
@@ -404,43 +404,6 @@ public static class ModuleEventBusKafkaRegistrationExtensions
 
         return module;
     }
-
-    /// <summary>
-    /// Declares that the active Dapr EventBus pub/sub component is backed by Kafka.
-    /// </summary>
-    /// <param name="module">The Kafka EventBus registration to configure.</param>
-    /// <param name="cluster">Kafka cluster metadata to show in the console.</param>
-    /// <param name="pubSubName">Dapr pub/sub component name. When omitted, the cluster value or module default is used.</param>
-    /// <param name="credentialsManagedExternally">
-    /// Whether Kafka credentials are owned by Dapr or external infrastructure instead of Monica.
-    /// </param>
-    /// <returns>The current registration.</returns>
-    /// <remarks>
-    /// This method is visibility-only. It does not call <c>UseDistributedEventBus</c> and therefore
-    /// does not alter an existing Dapr EventBus provider.
-    /// </remarks>
-    public static ModuleRegistration<ModuleEventBusKafka, ModuleEventBusKafkaOption> UseDaprKafkaIntegration(this ModuleRegistration<ModuleEventBusKafka, ModuleEventBusKafkaOption> module,
-        KafkaClusterConfig cluster,
-        string? pubSubName = null,
-        bool credentialsManagedExternally = true)
-    {
-        var normalized = cluster.Clone().Normalize();
-        normalized.IsDaprBacked = true;
-        normalized.CredentialsManagedExternally = credentialsManagedExternally;
-        normalized.DaprPubSubName = string.IsNullOrWhiteSpace(pubSubName)
-            ? normalized.DaprPubSubName
-            : pubSubName.Trim();
-
-        module.Configure(options =>
-        {
-            options.PrimaryClusterId = normalized.ClusterId;
-            options.DaprPubSubName = normalized.DaprPubSubName;
-            options.AddOrReplaceConfiguredCluster(normalized);
-        });
-
-        return module;
-    }
-
 }
 
 /// <summary>
@@ -474,11 +437,6 @@ public sealed class ModuleEventBusKafkaOption : MinimalApiModuleOptions<ModuleEv
     /// Gets or sets the primary cluster selected by integration and dashboard views.
     /// </summary>
     public string? PrimaryClusterId { get; set; }
-
-    /// <summary>
-    /// Gets or sets the Dapr pub/sub component name when Kafka backs the Dapr EventBus provider.
-    /// </summary>
-    public string? DaprPubSubName { get; set; } = "pubsub";
 
     /// <summary>
     /// Gets or sets the default Kafka client id used when a cluster does not specify one.

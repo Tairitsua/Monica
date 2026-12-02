@@ -401,7 +401,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-此示例需要引用 `Monica.StateStore.StackExchange`。也可以选择 Dapr 或实现 `IDistributedStateStore` 的自定义 provider，但必须在调用 `UseDistributedStorage()` 的同一个组合边界中显式选择一个分布式 provider。
+此示例需要引用 `Monica.StateStore.StackExchange`。也可以选择实现 `IDistributedStateStore` 的自定义 provider，但必须在调用 `UseDistributedStorage()` 的同一个组合边界中显式选择一个分布式 provider。
 
 ## 依赖模块
 

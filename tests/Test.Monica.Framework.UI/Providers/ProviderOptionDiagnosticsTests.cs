@@ -40,9 +40,9 @@ public sealed class ProviderOptionDiagnosticsTests
         await using var context = CreateContext();
         var provider = new EventBusProviderInfo
         {
-            ProviderType = EventBusProviderKind.Dapr,
+            ProviderType = EventBusProviderKind.Kafka,
             IsDistributed = true,
-            ImplementationType = "DaprEventBusProvider",
+            ImplementationType = "KafkaEventBusProvider",
             OptionDiagnosticsTarget = new ModuleOptionDiagnosticsTarget(
                 ModuleKey.FromModuleType(typeof(ModuleEventBus)),
                 ModuleOptionProfileSelector.NamedOrDefault("orders"))
@@ -296,9 +296,9 @@ public sealed class ProviderOptionDiagnosticsTests
 
     private static EventBusProviderInfo CreateEventBusProvider() => new()
     {
-        ProviderType = EventBusProviderKind.Dapr,
+        ProviderType = EventBusProviderKind.Kafka,
         IsDistributed = true,
-        ImplementationType = "DaprEventBusProvider",
+        ImplementationType = "KafkaEventBusProvider",
         OptionDiagnosticsTarget = new ModuleOptionDiagnosticsTarget(
             ModuleKey.FromModuleType(typeof(ModuleEventBus)),
             ModuleOptionProfileSelector.Default)

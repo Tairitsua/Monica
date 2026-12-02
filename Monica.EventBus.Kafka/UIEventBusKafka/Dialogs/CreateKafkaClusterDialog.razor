@@ -141,42 +141,6 @@
                     </MudPaper>
                 </section>
 
-                <section class="cluster-editor-section cluster-integration-section"
-                         aria-labelledby="cluster-integration-heading">
-                    <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
-                        <div class="cluster-section-header">
-                            <span class="cluster-section-marker" aria-hidden="true">04</span>
-                            <div class="cluster-section-copy">
-                                <h2 id="cluster-integration-heading" class="cluster-section-title">
-                                    @L["Clusters:Dialog:Sections:Integration:Title"]
-                                </h2>
-                                <p class="cluster-section-description">
-                                    @L["Clusters:Dialog:Sections:Integration:Description"]
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="cluster-section-content">
-                            <MudGrid Spacing="2">
-                                <MudItem xs="12" md="6">
-                                    <div class="cluster-toggle-field">
-                                        <MudSwitch T="bool" @bind-Value="_model.IsDaprBacked" Color="Color.Secondary">
-                                            @L["Clusters:Fields:IsDaprBacked"]
-                                        </MudSwitch>
-                                    </div>
-                                </MudItem>
-                                @if (_model.IsDaprBacked)
-                                {
-                                    <MudItem xs="12" md="6">
-                                        <MudTextField T="string"
-                                                      @bind-Value="_model.DaprPubSubName"
-                                                      Label="@L["Clusters:Fields:DaprPubSubName"]" />
-                                    </MudItem>
-                                }
-                            </MudGrid>
-                        </div>
-                    </MudPaper>
-                </section>
             </MudStack>
         </div>
     </DialogContent>

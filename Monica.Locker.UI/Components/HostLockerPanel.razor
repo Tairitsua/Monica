@@ -112,7 +112,7 @@
     [Parameter] public bool Highlighted { get; set; }
     [Parameter] public string? Provider { get; set; }
     private static readonly string[] Fields = ["Scope", "Expiry", "Signal"];
-    private static readonly LockProviderKind[] ProviderKinds = [LockProviderKind.Medallion, LockProviderKind.InProcess, LockProviderKind.Dapr];
+    private static readonly LockProviderKind[] ProviderKinds = [LockProviderKind.Medallion, LockProviderKind.InProcess];
     private ILockProvider? _provider;
     private LockKeyNormalizer? _normalizer;
     private ElementReference _section;
@@ -123,7 +123,6 @@
     {
         "medallion" => LockProviderKind.Medallion,
         "inprocess" or "in-process" => LockProviderKind.InProcess,
-        "dapr" => LockProviderKind.Dapr,
         _ => null
     };
 
@@ -149,8 +148,7 @@
     {
         (LockProviderKind.Medallion, "Signal") => MoVisualRole.Info,
         (LockProviderKind.Medallion, _) => MoVisualRole.Success,
-        (LockProviderKind.InProcess, "Scope") or (LockProviderKind.Dapr, "Expiry") => MoVisualRole.Warning,
-        (LockProviderKind.Dapr, "Scope") => MoVisualRole.Info,
+        (LockProviderKind.InProcess, "Scope") => MoVisualRole.Warning,
         _ => MoVisualRole.Neutral
     };
 

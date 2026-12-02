@@ -57,7 +57,7 @@ Hosts that call `monica.AddModuleSystem()` receive an immutable, revisioned diag
 ## Maturity tiers
 
 - **Stable:** Core, BuildingBlocks, WebApi, Configuration, Repository, JobScheduler, OpenTelemetry, and UI runtime inspection.
-- **Integrations:** optional EF Core, Kafka, Redis/StackExchange, Dapr, SignalR, and other provider adapters.
+- **Integrations:** optional EF Core, Kafka, Redis/StackExchange, SignalR, and other provider adapters.
 - **Labs:** fast-moving AI/RAG/MCP, DataChannel, DevOps and profiling, Office, and Experimental capabilities.
 
 The package catalog is validated in CI: Stable can depend only on Stable, Integrations can depend on Stable or Integrations, and Labs may opt into any tier.

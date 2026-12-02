@@ -16,19 +16,9 @@ public enum KafkaIntegrationMode
     DirectKafka,
 
     /// <summary>
-    /// Monica uses Dapr as the EventBus provider and the configured Dapr pub/sub component is backed by Kafka.
-    /// </summary>
-    DaprKafka,
-
-    /// <summary>
-    /// Monica uses Dapr as the EventBus provider, but no Kafka-backed component is declared.
-    /// </summary>
-    DaprNonKafka,
-
-    /// <summary>
     /// Monica cannot determine the active distributed EventBus provider.
     /// </summary>
-    Unknown
+    Unknown = 4
 }
 
 /// <summary>

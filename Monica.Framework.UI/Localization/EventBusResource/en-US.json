@@ -166,11 +166,11 @@
       "NoMessages": "No received messages yet."
     },
     "Messages": {
-        "JsonValidationFailed": "JSON validation failed.",
+      "JsonValidationFailed": "JSON validation failed.",
       "JsonValidationSucceeded": "JSON validation succeeded.",
       "PublishFailed": "Publish failed.",
       "StartListeningFailed": "Failed to start listening.",
-        "StopListeningFailed": "Failed to stop listening.",
+      "StopListeningFailed": "Failed to stop listening.",
       "StopListeningSucceeded": "Listening stopped."
     }
   },
@@ -315,7 +315,6 @@
     },
     "ProviderKinds": {
       "Local": "Local",
-      "Dapr": "Dapr",
       "Kafka": "Kafka",
       "Unknown": "Unknown"
     },

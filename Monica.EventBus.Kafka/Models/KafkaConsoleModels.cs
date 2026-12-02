@@ -16,11 +16,6 @@ public sealed class KafkaIntegrationSnapshot
     public string ActiveProviderName { get; set; } = "Unknown";
 
     /// <summary>
-    /// Dapr pub/sub component name when Dapr-backed Kafka is configured.
-    /// </summary>
-    public string? DaprPubSubName { get; set; }
-
-    /// <summary>
     /// Cluster id selected as the primary Kafka integration target.
     /// </summary>
     public string? PrimaryClusterId { get; set; }

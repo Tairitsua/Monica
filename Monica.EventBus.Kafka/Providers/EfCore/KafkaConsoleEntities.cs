@@ -59,16 +59,6 @@ public sealed class KafkaClusterEntity
     public string? JmxEndpoint { get; set; }
 
     /// <summary>
-    /// Optional Dapr pub/sub name.
-    /// </summary>
-    public string? DaprPubSubName { get; set; }
-
-    /// <summary>
-    /// Whether the cluster backs Dapr pub/sub.
-    /// </summary>
-    public bool IsDaprBacked { get; set; }
-
-    /// <summary>
     /// Whether credentials are stored outside Monica.
     /// </summary>
     public bool CredentialsManagedExternally { get; set; }
@@ -100,8 +90,6 @@ public sealed class KafkaClusterEntity
             SaslPassword = SaslPassword,
             SslCaLocation = SslCaLocation,
             JmxEndpoint = JmxEndpoint,
-            DaprPubSubName = DaprPubSubName,
-            IsDaprBacked = IsDaprBacked,
             CredentialsManagedExternally = CredentialsManagedExternally,
             CreatedAt = CreatedAt,
             UpdatedAt = UpdatedAt
@@ -126,8 +114,6 @@ public sealed class KafkaClusterEntity
             SaslPassword = normalized.SaslPassword,
             SslCaLocation = normalized.SslCaLocation,
             JmxEndpoint = normalized.JmxEndpoint,
-            DaprPubSubName = normalized.DaprPubSubName,
-            IsDaprBacked = normalized.IsDaprBacked,
             CredentialsManagedExternally = normalized.CredentialsManagedExternally,
             CreatedAt = normalized.CreatedAt,
             UpdatedAt = normalized.UpdatedAt

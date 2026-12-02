@@ -41,7 +41,6 @@ public sealed class KafkaConsoleDbContext(
             entity.Property(cluster => cluster.SaslPassword).HasMaxLength(2048);
             entity.Property(cluster => cluster.SslCaLocation).HasMaxLength(2048);
             entity.Property(cluster => cluster.JmxEndpoint).HasMaxLength(512);
-            entity.Property(cluster => cluster.DaprPubSubName).HasMaxLength(256);
         });
 
         builder.Entity<KafkaPerformanceSnapshotEntity>(entity =>

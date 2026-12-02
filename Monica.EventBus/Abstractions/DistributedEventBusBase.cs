@@ -6,7 +6,7 @@ namespace Monica.EventBus.Abstractions;
 
 /// <summary>
 /// Base class for distributed (cross-process) event bus implementations.
-/// Publishes events by sending them to external infrastructure (Dapr, RabbitMQ, etc.).
+/// Publishes events by sending them to external infrastructure.
 /// Derived classes must implement the actual publishing logic.
 /// </summary>
 /// <param name="serviceScopeFactory">Creates scopes for event handlers.</param>
@@ -23,5 +23,5 @@ public abstract class DistributedEventBusBase(
     : EventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, loggerFactory, serviceKey),
         IDistributedEventBus
 {
-    // Abstract methods - derived classes (DaprEventBus, RabbitMqEventBus, etc.) implement these
+    // Abstract methods - derived classes implement these
 }

@@ -32,7 +32,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         }, TestContext.Current.CancellationToken);
 
         store.ReportState(
-            null, "orders.shipped", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Recovering,
+            null, "orders.shipped", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering,
             "recovery scheduled in 00:00:05", new InvalidOperationException("stream closed"));
 
         var result = await monitor.GetAllSubscriptionsAsync();
@@ -65,7 +65,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         }, TestContext.Current.CancellationToken);
 
         store.ReportState(
-            null, "orders.shipped", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders.shipped", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         var result = await monitor.GetAllSubscriptionsAsync();
 
@@ -120,7 +120,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         }, TestContext.Current.CancellationToken);
 
         store.ReportState(
-            null, "orders.shipped", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Failed,
+            null, "orders.shipped", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Failed,
             "supervisor terminated", new InvalidOperationException("boom"));
 
         var result = await monitor.GetStatisticsAsync();
@@ -140,7 +140,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         var store = host.Services.GetRequiredService<ITopicSubscriptionStatusStore>();
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         var result = monitor.GetAllTopicStatuses();
 

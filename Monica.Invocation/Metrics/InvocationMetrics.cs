@@ -16,5 +16,5 @@ internal sealed class InvocationMetrics(IMeterFactory meters)
             "Complete remote call duration, including response decoding.");
 
     public void Record(double seconds, string transport, string outcome) => _duration.Record(seconds,
-        new("transport", transport is "http" or "dapr" or "grpc" ? transport : "other"), new("outcome", outcome));
+        new("transport", transport is "http" or "grpc" ? transport : "other"), new("outcome", outcome));
 }

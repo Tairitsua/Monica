@@ -148,18 +148,6 @@
         "Scope": "Selected native backend",
         "Expiry": "Expiry and renewal follow native provider options",
         "Signal": "Native handle signal; capability depends on the backend"
-      },
-      "Dapr": {
-        "Label": "A fixed lifetime",
-        "Short": "Dapr",
-        "Context": "Same App ID · Same lock store",
-        "Finding": "For a Dapr lock component and work bounded by a known lifetime. This adapter neither renews the lock nor observes its loss.",
-        "LossTitle": "Expiry does not stop the work",
-        "LossNote": "Give the work a shorter deadline. No loss notification is not proof of ownership; keep work within the known validity window.",
-        "WorkHint": "Work must finish before the lock expires",
-        "Scope": "Configured Dapr lock component",
-        "Expiry": "Fixed lease; Monica's adapter does not renew it",
-        "Signal": "Not observed; token is not cancelable"
       }
     }
   },

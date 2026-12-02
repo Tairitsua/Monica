@@ -28,7 +28,7 @@ public sealed class LockAcquisitionOptions
     /// </summary>
     /// <remarks>
     /// The Medallion and in-process adapters ignore this value. Configure a Medallion backend's expiry and renewal
-    /// through its native options. Dapr uses a fixed lease without renewal or ownership-loss observation.
+    /// through its native options.
     /// This value does not impose an execution timeout on protected work.
     /// </remarks>
     public TimeSpan? LeaseDuration { get; init; }

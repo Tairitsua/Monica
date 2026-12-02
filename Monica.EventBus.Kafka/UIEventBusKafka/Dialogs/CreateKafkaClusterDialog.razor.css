@@ -18,10 +18,6 @@
     --cluster-section-accent: var(--mud-palette-warning);
 }
 
-.cluster-integration-section {
-    --cluster-section-accent: var(--mud-palette-secondary);
-}
-
 .cluster-editor-section ::deep .cluster-section-surface {
     width: 100%;
     min-width: 0;

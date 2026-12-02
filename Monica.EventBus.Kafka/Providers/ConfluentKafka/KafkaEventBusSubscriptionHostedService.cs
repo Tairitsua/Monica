@@ -414,7 +414,7 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
             return !string.IsNullOrWhiteSpace(value) ? value
                 : throw new KafkaNativeEnvelopeException(
                     $"Kafka message on topic '{result.Topic}' lacks required native EventBus header '{name}'. " +
-                    "Dapr CloudEvents must be drained before switching providers.");
+                    "Drain the CloudEvents with their original consumer before switching producers.");
         }
 
         var metadata = new EventDeliveryMetadata(

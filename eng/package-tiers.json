@@ -63,7 +63,6 @@
         "Monica.BlobStorage.Minio",
         "Monica.Configuration.EfCore",
         "Monica.Configuration.EventBus",
-        "Monica.Dapr",
         "Monica.EventBus.Kafka",
         "Monica.JobScheduler.EfCore",
         "Monica.JobScheduler.ServiceDiscovery",
@@ -81,7 +80,6 @@
         "Monica.AI",
         "Monica.AI.UI",
         "Monica.DataChannel",
-        "Monica.DataChannel.Dapr",
         "Monica.DevOps",
         "Monica.Office",
         "Monica.Profiling"

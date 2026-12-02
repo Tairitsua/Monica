@@ -19,7 +19,7 @@ public static class ResultMetadataKeys
     public const string TraceId = "traceId";
 
     /// <summary>
-    /// Service identity (for example the Dapr app id) of the remote target that produced the envelope.
+    /// Service identity of the remote target that produced the envelope.
     /// Stamped by the remote-call boundary onto every returned envelope, including classified transport
     /// failures, so call-chain nodes can label which service they invoked. Reserved diagnostic member:
     /// presentation keeps it only on hosts that expose diagnostic details.

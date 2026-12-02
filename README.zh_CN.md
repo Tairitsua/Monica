@@ -150,8 +150,10 @@ Monica 自有 Skill 的唯一源码位于 `skills/`；`.claude/skills/` 与 `.ag
 | 层级 | 承诺 | 代表能力 |
 |---|---|---|
 | **Stable** | 1.0 支持的应用主路径 | Core、BuildingBlocks、WebApi、Configuration、Repository、JobScheduler、OpenTelemetry、UI |
-| **Integrations** | 围绕外部系统的版本化适配器 | EF Core、Kafka、Redis/StackExchange、Dapr、SignalR |
+| **Integrations** | 围绕外部系统的版本化适配器 | EF Core、Kafka、Redis/StackExchange、SignalR |
 | **Labs** | 保持快速演进的实验能力 | AI/RAG/MCP、DataChannel、DevOps/Profiling、Office、Experimental |
+
+已退役的 Dapr 适配器和 DataChannel 绑定可在独立的 [Dapr 源码归档](https://github.com/Tairitsua/Tairitsua.Monica.Dapr) 查阅。
 
 Stable 不依赖 Labs，Integration 也始终是按需引入的 provider-specific 包；CI 会同时验证包分类完整性和 maturity tier 的单向依赖规则。
 
@@ -202,7 +204,6 @@ public sealed record CommandApproveOrder(Guid OrderId) : ICommand;
 - [Entity Framework Core](https://github.com/dotnet/efcore)
 - [MudBlazor](https://github.com/MudBlazor/MudBlazor)
 - [Microsoft Agent Framework](https://github.com/microsoft/agent-framework)
-- [Dapr](https://github.com/dapr/dapr)
 - [Serilog](https://github.com/serilog/serilog)
 - [FluentValidation](https://github.com/FluentValidation/FluentValidation)
 - [Polly](https://github.com/App-vNext/Polly)

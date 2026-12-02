@@ -80,8 +80,10 @@
     [Parameter] public string PerformanceUrl { get; set; } = "/eventbus-kafka/workspaces/performance";
     private string CountText(int count, bool hasEvidence) => State.CanAdminSelectedCluster && (State.LatestPerformance is not null || hasEvidence) ? count.ToString() : L["Common:Values:Unavailable"];
     private string ModeLabel => !State.HasLoadedConfiguration ? L["Common:Values:Unavailable"] : State.Integration.Mode switch {
-        KafkaIntegrationMode.DirectKafka => L["Dashboard:Modes:DirectKafka"], KafkaIntegrationMode.DaprKafka => L["Dashboard:Modes:DaprKafka"],
-        KafkaIntegrationMode.DaprNonKafka => L["Dashboard:Modes:DaprNonKafka"], KafkaIntegrationMode.NotConfigured => L["Dashboard:Modes:NotConfigured"], _ => L["Dashboard:Modes:Unknown"] };
+        KafkaIntegrationMode.DirectKafka => L["Dashboard:Modes:DirectKafka"],
+        KafkaIntegrationMode.NotConfigured => L["Dashboard:Modes:NotConfigured"],
+        _ => L["Dashboard:Modes:Unknown"]
+    };
     private string ClusterStatusText => State.SelectedCluster switch {
         { IsReachable: true } => L["Clusters:Status:Reachable"],
         { Config.HasDirectKafkaAccess: false } => L["Clusters:Status:Limited"],

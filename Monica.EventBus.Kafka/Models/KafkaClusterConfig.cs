@@ -36,12 +36,12 @@ public sealed class KafkaClusterConfig
     public string? SaslMechanism { get; set; }
 
     /// <summary>
-    /// Optional SASL user name. Leave empty when credentials are managed outside Monica, such as in Dapr.
+    /// Optional SASL user name. Leave empty when credentials are managed outside Monica.
     /// </summary>
     public string? SaslUsername { get; set; }
 
     /// <summary>
-    /// Optional SASL password. Leave empty when credentials are managed outside Monica, such as in Dapr.
+    /// Optional SASL password. Leave empty when credentials are managed outside Monica.
     /// Nonempty passwords retain their exact value, including leading, trailing, or embedded whitespace.
     /// </summary>
     public string? SaslPassword { get; set; }
@@ -55,16 +55,6 @@ public sealed class KafkaClusterConfig
     /// Optional JMX endpoint used for host-level metrics when available.
     /// </summary>
     public string? JmxEndpoint { get; set; }
-
-    /// <summary>
-    /// Dapr pub/sub component name when this cluster is backing a Dapr EventBus provider.
-    /// </summary>
-    public string? DaprPubSubName { get; set; }
-
-    /// <summary>
-    /// Whether this cluster is declared as the backing broker for a Dapr pub/sub component.
-    /// </summary>
-    public bool IsDaprBacked { get; set; }
 
     /// <summary>
     /// Whether broker credentials are intentionally stored outside Monica.
@@ -104,7 +94,6 @@ public sealed class KafkaClusterConfig
         SaslPassword = string.IsNullOrEmpty(SaslPassword) ? null : SaslPassword;
         SslCaLocation = NormalizeOptional(SslCaLocation);
         JmxEndpoint = NormalizeOptional(JmxEndpoint);
-        DaprPubSubName = NormalizeOptional(DaprPubSubName);
         return this;
     }
 
@@ -125,8 +114,6 @@ public sealed class KafkaClusterConfig
             SaslPassword = SaslPassword,
             SslCaLocation = SslCaLocation,
             JmxEndpoint = JmxEndpoint,
-            DaprPubSubName = DaprPubSubName,
-            IsDaprBacked = IsDaprBacked,
             CredentialsManagedExternally = CredentialsManagedExternally,
             CreatedAt = CreatedAt,
             UpdatedAt = UpdatedAt

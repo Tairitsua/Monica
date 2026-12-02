@@ -10,7 +10,7 @@ DataChannel 用一条双向 pipeline 连接应用内侧与外部通信端点，�
 
 - setup、pipeline builder 与已实例化 channel 不跨宿主共享；
 - `IDataChannelManager` 只能看到当前 DI 容器拥有的 channel；
-- TCP client、listener、故障切换状态与 Dapr route claim 都绑定当前宿主；
+- TCP client、listener 和故障切换状态都绑定当前宿主；
 - 宿主停止时释放 endpoint 资源。
 
 ## 2. 组件关系
@@ -114,7 +114,7 @@ setup 只在第 3 步持有 registrar；运行期代码不得缓存 registrar �
 
 ## 5. Provider 边界
 
-当前 Labs 核心包提供 Kafka、ActiveMQ、TCP、UDP 与 default endpoint。Dapr Binding 位于独立的 `Monica.DataChannel.Dapr` 包；仅由显式引用该包并调用 `AddDataChannel().UseDaprBindings()` 的宿主启用，核心包不再传递引用 Dapr SDK。
+当前 Labs 核心包提供 Kafka、ActiveMQ、TCP、UDP 与 default endpoint。
 
 Provider 负责：
 
@@ -124,10 +124,6 @@ Provider 负责：
 - 遵守 pipeline 的完成、取消与异常语义。
 
 DataChannel 不替外部系统提供 durability、broker 配置、secret 管理或跨实例协调。生产部署必须根据所选 provider 单独设计这些能力。
-
-### Dapr route
-
-显式启用 Dapr 集成后，同一宿主中，一个 input binding route 只能归属于一个 `Monica.DataChannel.Dapr.Providers.DaprBindingEndpoint`。route claim 存在当前 `IApplicationBuilder.Properties` 中，不会污染同一进程内的其他宿主。迁移方式见[绑定集成契约](../skills/monica-infra-messaging/references/data-channels.md#optional-dapr-binding-integration)。
 
 ### TCP runtime
 

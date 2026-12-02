@@ -188,7 +188,7 @@ public class ChainTraceNode
     public bool IsRemoteCall { get; set; }
 
     /// <summary>
-    /// Service identity (for example the Dapr app id) of the host that recorded this chain.
+    /// Service identity of the host that recorded this chain.
     /// Labeled on the chain root when the host configures <c>ModuleChainTracingOption.ServiceName</c>,
     /// so multi-hop debug output (a forwarded response carrying several chains) stays self-describing.
     /// </summary>

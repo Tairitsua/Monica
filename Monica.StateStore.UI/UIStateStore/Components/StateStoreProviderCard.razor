@@ -85,7 +85,6 @@
     private string GetProviderIcon() => Provider.ProviderType switch
     {
         EStateStoreProviderType.Redis => MoIcons.Database,
-        EStateStoreProviderType.Dapr => MoIcons.Cloud,
         EStateStoreProviderType.Memory => MoIcons.Cpu,
         _ => MoIcons.Help
     };
@@ -93,7 +92,6 @@
     private Color GetProviderColor() => Provider.ProviderType switch
     {
         EStateStoreProviderType.Redis => Color.Error,
-        EStateStoreProviderType.Dapr => Color.Info,
         EStateStoreProviderType.Memory => Color.Success,
         _ => Color.Default
     };
