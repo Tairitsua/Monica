@@ -57,11 +57,11 @@
                            @bind="TimeoutInput" @bind:event="oninput" />
                 </label>
                 <div class="ut-cmd-actions">
-                    <MudButton ButtonType="ButtonType.Submit" Class="ut-button" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
+                    <MudButton ButtonType="ButtonType.Submit" Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false"
                                StartIcon="@(State.IsBusy ? MoIcons.Loader : MoIcons.Play)" Disabled="@State.IsBusy">
                         @L[State.IsBusy ? "Connectivity:Running" : "Connectivity:Run"]
                     </MudButton>
-                    <MudButton Class="ut-button" Variant="Variant.Outlined" Disabled="@State.IsBusy" OnClick="Reset">@L["Connectivity:Reset"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Disabled="@State.IsBusy" OnClick="Reset">@L["Connectivity:Reset"]</MudButton>
                 </div>
             </div>
 

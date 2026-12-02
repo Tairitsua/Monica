@@ -41,7 +41,6 @@
     flex: 0 0 auto;
     height: 36px;
 }
-.ut-cmd-actions ::deep .ut-button { height: 36px; }
 
 .ut-cmd-meta {
     display: flex;

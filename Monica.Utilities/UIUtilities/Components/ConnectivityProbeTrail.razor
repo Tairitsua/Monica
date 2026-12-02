@@ -30,9 +30,9 @@
                           title="@Time.Format(item.StartedAt)">@Time.FormatTime(item.StartedAt)</time>
                 </div>
                 <div class="ut-trail-actions">
-                    <MudButton Class="ut-button" Variant="Variant.Outlined" Size="Size.Small"
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small"
                                OnClick="() => OnInspect.InvokeAsync(record.Id)">@L["Trail:Inspect"]</MudButton>
-                    <MudButton Class="ut-button" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@IsBusy"
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@IsBusy"
                                OnClick="() => OnLoad.InvokeAsync(record.Request)">@L["Trail:Load"]</MudButton>
                 </div>
             </li>

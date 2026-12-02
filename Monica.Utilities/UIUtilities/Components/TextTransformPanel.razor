@@ -8,18 +8,18 @@
 <UtilitiesWorkspace IsTextPage="true" OpenInspector='() => OpenSheet("provenance")'>
     <div class="ut-tx-bar" role="toolbar" aria-label="@L["TextJson:Title"]">
         <div class="ut-tx-ops">
-            <MudButton Class="ut-button" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Braces"
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Braces"
                        OnClick="() => Execute(TextTransformOperation.FormatJson)">@L["TextJson:Operations:FormatJson"]</MudButton>
             <button type="button" class="ut-tx-decode mo-vl-soft-action mo-vl-role--info" @onclick="() => Execute(TextTransformOperation.DecodeEscapedText)">
                 <MoIcon Icon="@MoIcons.Wand" Size="15px" />@L["TextJson:Operations:DecodeEscapedText"]
             </button>
-            <MudButton Class="ut-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
                        OnClick="() => Execute(TextTransformOperation.MinifyJson)">@L["TextJson:Operations:MinifyJson"]</MudButton>
         </div>
         <div class="ut-tx-tools-right">
-            <MudButton Class="ut-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Rows"
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Rows"
                        aria-pressed="@Pressed(_wrapLines)" OnClick="() => _wrapLines = !_wrapLines">@L["TextJson:Wrap"]</MudButton>
-            <MudButton Class="ut-button" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete"
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete"
                        Disabled="@IsEmpty" OnClick="Clear">@L["TextJson:Clear"]</MudButton>
         </div>
     </div>
@@ -71,7 +71,7 @@
                     </span>
                 </div>
                 <div class="ut-pane-actions">
-                    <MoCopyButton Label="@L["Copy:Output"]" Value="@State.OutputText">@L["Copy:Output"]</MoCopyButton>
+                    <MoCopyButton AsCommand="true" Label="@L["Copy:Output"]" Value="@State.OutputText" />
                     <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(State.OutputText.Length == 0)" @onclick="Reuse">
                         <MoIcon Icon="@MoIcons.ArrowLeft" Size="13px" />@L["TextJson:UseOutputAsInput"]
                     </button>

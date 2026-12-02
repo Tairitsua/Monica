@@ -7,15 +7,6 @@
 .ut-sheet-facts { margin: 0; font-size: 12.5px; }
 .ut-sheet-subheading { margin-top: 10px; }
 .ut-error-ink { color: color-mix(in srgb, var(--mud-palette-error) 76%, var(--mud-palette-text-primary)); }
-.ut-sheet-section ::deep .ut-sheet-button {
-    min-height: 28px;
-    padding-inline: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-}
-.ut-sheet-bar ::deep .mo-copy-button.is-labelled { min-height: 28px; border-radius: 6px; flex-direction: row-reverse; }
 .ut-code-box {
     margin: 0;
     padding: 12px 14px;

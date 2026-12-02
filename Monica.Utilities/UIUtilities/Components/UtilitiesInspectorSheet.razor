@@ -33,7 +33,7 @@
                         <h3>@L["Sheet:Accepted"]</h3>
                         @if (Text.AcceptedRequest is { } accepted)
                         {
-                            <MudButton Class="ut-sheet-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft"
+                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft"
                                        OnClick="() => OnRestoreInput.InvokeAsync((accepted.Input, _heading))">@L["Sheet:LoadInput"]</MudButton>
                         }
                     </div>
@@ -84,7 +84,7 @@
                             @L["Sheet:RunMissingDetail", RunId]
                         </MoSemanticCallout>
                         <div>
-                            <MudButton Class="ut-sheet-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeft"
+                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeft"
                                        OnClick="ShowLatestAsync">@L["Sheet:Latest"]</MudButton>
                         </div>
                     }
@@ -94,7 +94,7 @@
                         var rawJson = JsonSerializer.Serialize(new { request = run.Request, result }, s_jsonOptions);
                         <div class="ut-sheet-bar">
                             <h3>@L["Sheet:RequestSnapshot"]</h3>
-                            <MoCopyButton Label="@L["Copy:Json"]" Value="@rawJson">@L["Copy:Json"]</MoCopyButton>
+                            <MoCopyButton AsCommand="true" Label="@L["Copy:Json"]" Value="@rawJson" />
                         </div>
                         <dl class="ut-sheet-facts">
                             <UtilitiesKeyValue Label="@L["Connectivity:Host"]" Value="@result.Host" Copy="true" />

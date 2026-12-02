@@ -231,8 +231,6 @@
 }
 
 .ut-readout > span { overflow-wrap: anywhere; }
-.ut-pipe-actions ::deep .ut-button { min-height: 28px; font-size: 12px; }
-.ut-pipe-actions ::deep .mo-copy-button.is-labelled { min-height: 28px; border-radius: 6px; flex-direction: row-reverse; }
 
 @container utilities (max-width: 560px) {
     .ut-pipe { padding-inline: 14px; }

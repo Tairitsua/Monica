@@ -45,14 +45,3 @@
 .ut-trail-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
 
 .ut-trail-empty { color: var(--mud-palette-text-secondary); font-size: 13px; }
-.ut-trail-actions ::deep .ut-button {
-    min-width: 0;
-    min-height: 27px;
-    padding-inline: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-}
-.ut-trail-actions ::deep .mud-button-icon-start { margin-inline: 0 5px; }
-.ut-trail-actions ::deep .mud-button-icon-start .mud-icon-root { font-size: 13px; }

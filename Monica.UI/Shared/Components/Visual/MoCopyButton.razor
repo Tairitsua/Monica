@@ -6,12 +6,23 @@
 @inject IStringLocalizer<SharedResource> L
 @inject ISnackbar Snackbar
 
-<button type="button" class="mo-copy-button @(ChildContent is null ? "is-icon" : "is-labelled")"
-        aria-label="@Label" title="@Label" disabled="@string.IsNullOrEmpty(Value)"
-        aria-busy="@(_session.State.IsCopying ? "true" : null)" @onclick="CopyAsync">
-    @ChildContent
-    <MoIcon Icon="@MoIcons.Copy" Size="14px" />
-</button>
+@if (AsCommand)
+{
+    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Copy"
+               aria-label="@Label" title="@Label" aria-busy="@(_session.State.IsCopying ? "true" : null)"
+               Disabled="@string.IsNullOrEmpty(Value)" OnClick="CopyAsync">
+        @if (ChildContent is null) { @Label } else { @ChildContent }
+    </MudButton>
+}
+else
+{
+    <button type="button" class="mo-copy-button @(ChildContent is null ? "is-icon" : "is-labelled")"
+            aria-label="@Label" title="@Label" disabled="@string.IsNullOrEmpty(Value)"
+            aria-busy="@(_session.State.IsCopying ? "true" : null)" @onclick="CopyAsync">
+        @ChildContent
+        <MoIcon Icon="@MoIcons.Copy" Size="14px" />
+    </button>
+}
 
 @code {
     /// <summary>Exact clipboard payload. An empty or missing value disables the action.</summary>
@@ -20,7 +31,10 @@
     /// <summary>Localized accessible name identifying what is copied.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
 
-    /// <summary>Optional visible content preceding the copy icon. Defaults to an icon button.</summary>
+    /// <summary>Displays a compact workbench command with a leading icon and the label or child content. Defaults to false.</summary>
+    [Parameter] public bool AsCommand { get; set; }
+
+    /// <summary>Optional visible content. With the default appearance, supplied content precedes the icon; omitting it gives an icon button.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private TextCopySession _session = null!;
