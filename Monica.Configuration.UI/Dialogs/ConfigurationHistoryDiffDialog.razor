@@ -61,7 +61,7 @@
             }
             else
             {
-                <div class="configuration-history-diff-layout">
+                <div class="configuration-history-diff-layout" data-definition-history="@Pressed(IsDefinitionHistory)">
                     <nav class="configuration-history-diff-navigation" aria-label="@L["History:Dialog:Timeline"]">
                         @if (!IsDefinitionHistory)
                         {
@@ -111,8 +111,14 @@
                                                 <li @key="entry.Id">
                                                     <button type="button" class="configuration-history-record" aria-current="@(entry == _selectedEntry ? "true" : null)"
                                                             disabled="@_rollbackOpening" @onclick="() => SelectEntry(entry)">
-                                                        <span><code>@entry.Title</code><small>@RecordRevision(entry.Rows[0])</small></span>
-                                                        <span><span class="configuration-history-diff-badge" data-tone="@TargetTone(entry.Rows)">@TargetKindText(entry.Rows)</span><code class="configuration-history-value">@RecordValue(entry.Rows[0])</code></span>
+                                                        <span class="configuration-history-record-heading">
+                                                            <code title="@entry.Title">@entry.Title</code>
+                                                            <small title="@RevisionRange(entry.Rows[0], compact: false)">@RevisionRange(entry.Rows[0], compact: true)</small>
+                                                        </span>
+                                                        <span class="configuration-history-record-preview">
+                                                            <span class="configuration-history-diff-badge" data-tone="@FocusedTargetTone(entry.Rows[0])">@RecordTarget(entry.Rows[0])</span>
+                                                            <code class="configuration-history-value">@RecordValue(entry.Rows[0])</code>
+                                                        </span>
                                                     </button>
                                                 </li>
                                             }
@@ -140,57 +146,89 @@
                     @if (_selectedEntry is { } selected)
                     {
                         <section class="configuration-history-diff-evidence">
-                            <header class="configuration-history-diff-selection-heading">
-                                <h3>@selected.Title</h3><p>@selected.Subtitle</p>
-                                <div class="configuration-history-diff-selection-actions">
-                                    <span class="configuration-history-diff-badge" data-tone="@TargetTone(selected.Rows)"><MoIcon Icon="@TargetIcon(selected.Rows)" Size="1.25rem" />@TargetKindText(selected.Rows)</span>
-                                    <span class="configuration-history-diff-badge">@RecordRevision(selected.Rows[0])</span>
-                                    @if (selected.Id != GROUP_SUMMARY_ENTRY_ID)
-                                    {
-                                        <span class="configuration-history-diff-badge" data-tone="@(selected.MutationKind == ConfigurationMutationKind.Remove ? "warning" : "info")">@MutationText(selected.MutationKind)</span>
-                                    }
+                            @if (IsDefinitionHistory)
+                            {
+                                var row = selected.Rows[0];
+                                var hasFileTarget = row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource;
+                                <header class="configuration-history-focused-heading">
+                                    <div>
+                                        <h3><code>@row.LogicalPath.ToCanonicalString()</code></h3>
+                                        <p>@ReasonText(selected.Rows)</p>
+                                    </div>
                                     <MudTooltip Text="@SelectedRollbackTooltip">
                                         <MudButton Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore"
                                                    Disabled="@(!CanRollbackSelectedEntry)" OnClick="() => RollbackSelectedEntryAsync()">@L["Rollback:Confirm"]</MudButton>
                                     </MudTooltip>
-                                </div>
-                            </header>
-                            @if (!IsDefinitionHistory)
-                            {
-                                @BaselineControls
+                                </header>
+                                <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" RecordFocus="true"
+                                                                 OriginalLabel="@DiffSideLabel(row, before: !_live)"
+                                                                 UpdatedLabel="@(_live ? L["Console:Diff:Current"].Value : DiffSideLabel(row, before: false))" />
+                                <dl class="configuration-history-diff-facts configuration-history-focused-facts">
+                                    <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@selected.Time.ToString("O")">@FormatTime(selected.Time)</time></dd></div>
+                                    <div><dt>@L["History:Dialog:Target"]</dt><dd><span class="configuration-history-diff-badge" data-tone="@FocusedTargetTone(row)">@RecordTarget(row)</span></dd></div>
+                                    <div><dt>@L["History:Dialog:Operator"]</dt><dd>@OperatorText(row)</dd></div>
+                                    <div><dt>@L["History:Dialog:MutationGroup"]</dt><dd class="configuration-history-id"><code>@(row.MutationGroupId ?? "—")</code>@if (row.MutationGroupId is { } groupId) { <MoCopyButton Value="@groupId" Label="@L["Console:Versions:CopyGroup"]" /> }</dd></div>
+                                    <div><dt>@L["Console:History:RevisionAudit"]</dt><dd><code title="@RevisionRange(row, compact: false)">@RevisionRange(row, compact: true)</code></dd></div>
+                                    <div><dt>@L["Sources:Columns:Source"]</dt><dd>@TargetDisplay(row)</dd></div>
+                                    @if (hasFileTarget)
+                                    {
+                                        <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(row.SourceConfigurationPath ?? row.ConfigurationPath)</code></dd></div>
+                                        <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourcePhysicalPath"]</dt><dd><code>@ValueOrEmpty(row.SourcePhysicalPath)</code></dd></div>
+                                        <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourceProvider"]</dt><dd><code>@ValueOrEmpty(row.SourceProviderType)</code></dd></div>
+                                    }
+                                </dl>
                             }
-                            <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" ViewMode="EDiffViewMode.Unified" RecordFocus="@IsDefinitionHistory" />
-                            <dl class="configuration-history-diff-facts">
-                                <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@selected.Time.ToString("O")">@FormatTime(selected.Time)</time></dd></div>
-                                <div><dt>@L["History:Dialog:Operator"]</dt><dd>@OperatorText(selected.Rows[0])<code>@ValueOrEmpty(selected.Rows[0].ModifierId)</code></dd></div>
-                                <div class="configuration-history-diff-fact-wide"><dt>@L["Group:Reason"]</dt><dd>@ReasonText(selected.Rows)</dd></div>
-                            </dl>
-                            <div class="configuration-history-diff-targets">
-                                @foreach (var row in selected.Rows)
-                                {
-                                    <section class="configuration-history-diff-target" @key="row.HistoryId">
-                                        <div class="configuration-history-diff-target-heading"><strong>@DefinitionDisplay(row.DefinitionKey)</strong><span class="configuration-history-diff-badge" data-tone="@TargetTone(new[] { row })">@TargetKindText(new[] { row })</span></div>
-                                        <dl class="configuration-history-diff-facts">
-                                            <div><dt>@L["History:Dialog:Definition"]</dt><dd><code>@row.DefinitionKey</code></dd></div>
-                                            <div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@row.LogicalPath.ToCanonicalString()</code></dd></div>
-                                            <div><dt>@L["History:Dialog:HistoryRecord"]</dt><dd><code>@row.HistoryId</code></dd></div>
-                                            <div><dt>@L["History:Dialog:Target"]</dt><dd>@TargetDisplay(row)</dd></div>
-                                            @if (row.MutationGroupId is not null)
-                                            {
-                                                <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:MutationGroup"]</dt><dd><code>@row.MutationGroupId</code></dd></div>
-                                            }
-                                            @if (row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
-                                            {
-                                                <div><dt>@L["History:Dialog:SourceProvider"]</dt><dd>@ValueOrEmpty(row.SourceProviderType)</dd></div>
-                                                <div><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(row.SourceConfigurationPath ?? row.ConfigurationPath)</code></dd></div>
-                                                <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourcePhysicalPath"]</dt><dd><code>@ValueOrEmpty(row.SourcePhysicalPath)</code></dd></div>
-                                                <div><dt>@L["History:Dialog:SourceRevisionBefore"]</dt><dd><code>@ValueOrEmpty(row.SourceRevisionBefore)</code></dd></div>
-                                                <div><dt>@L["History:Dialog:SourceRevisionAfter"]</dt><dd><code>@ValueOrEmpty(row.SourceRevisionAfter)</code></dd></div>
-                                            }
-                                        </dl>
-                                    </section>
-                                }
-                            </div>
+                            else
+                            {
+                                <header class="configuration-history-diff-selection-heading">
+                                    <h3>@selected.Title</h3><p>@selected.Subtitle</p>
+                                    <div class="configuration-history-diff-selection-actions">
+                                        <span class="configuration-history-diff-badge" data-tone="@TargetTone(selected.Rows)"><MoIcon Icon="@TargetIcon(selected.Rows)" Size="1.25rem" />@TargetKindText(selected.Rows)</span>
+                                        <span class="configuration-history-diff-badge">@RecordRevision(selected.Rows[0])</span>
+                                        @if (selected.Id != GROUP_SUMMARY_ENTRY_ID)
+                                        {
+                                            <span class="configuration-history-diff-badge" data-tone="@(selected.MutationKind == ConfigurationMutationKind.Remove ? "warning" : "info")">@MutationText(selected.MutationKind)</span>
+                                        }
+                                        <MudTooltip Text="@SelectedRollbackTooltip">
+                                            <MudButton Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore"
+                                                       Disabled="@(!CanRollbackSelectedEntry)" OnClick="() => RollbackSelectedEntryAsync()">@L["Rollback:Confirm"]</MudButton>
+                                        </MudTooltip>
+                                    </div>
+                                </header>
+                                @BaselineControls
+                                <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" ViewMode="EDiffViewMode.Unified" />
+                                <dl class="configuration-history-diff-facts">
+                                    <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@selected.Time.ToString("O")">@FormatTime(selected.Time)</time></dd></div>
+                                    <div><dt>@L["History:Dialog:Operator"]</dt><dd>@OperatorText(selected.Rows[0])<code>@ValueOrEmpty(selected.Rows[0].ModifierId)</code></dd></div>
+                                    <div class="configuration-history-diff-fact-wide"><dt>@L["Group:Reason"]</dt><dd>@ReasonText(selected.Rows)</dd></div>
+                                </dl>
+                                <div class="configuration-history-diff-targets">
+                                    @foreach (var row in selected.Rows)
+                                    {
+                                        <section class="configuration-history-diff-target" @key="row.HistoryId">
+                                            <div class="configuration-history-diff-target-heading"><strong>@DefinitionDisplay(row.DefinitionKey)</strong><span class="configuration-history-diff-badge" data-tone="@TargetTone(new[] { row })">@TargetKindText(new[] { row })</span></div>
+                                            <dl class="configuration-history-diff-facts">
+                                                <div><dt>@L["History:Dialog:Definition"]</dt><dd><code>@row.DefinitionKey</code></dd></div>
+                                                <div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@row.LogicalPath.ToCanonicalString()</code></dd></div>
+                                                <div><dt>@L["History:Dialog:HistoryRecord"]</dt><dd><code>@row.HistoryId</code></dd></div>
+                                                <div><dt>@L["History:Dialog:Target"]</dt><dd>@TargetDisplay(row)</dd></div>
+                                                @if (row.MutationGroupId is not null)
+                                                {
+                                                    <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:MutationGroup"]</dt><dd><code>@row.MutationGroupId</code></dd></div>
+                                                }
+                                                @if (row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
+                                                {
+                                                    <div><dt>@L["History:Dialog:SourceProvider"]</dt><dd>@ValueOrEmpty(row.SourceProviderType)</dd></div>
+                                                    <div><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(row.SourceConfigurationPath ?? row.ConfigurationPath)</code></dd></div>
+                                                    <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourcePhysicalPath"]</dt><dd><code>@ValueOrEmpty(row.SourcePhysicalPath)</code></dd></div>
+                                                    <div><dt>@L["History:Dialog:SourceRevisionBefore"]</dt><dd><code>@ValueOrEmpty(row.SourceRevisionBefore)</code></dd></div>
+                                                    <div><dt>@L["History:Dialog:SourceRevisionAfter"]</dt><dd><code>@ValueOrEmpty(row.SourceRevisionAfter)</code></dd></div>
+                                                }
+                                            </dl>
+                                        </section>
+                                    }
+                                </div>
+                            }
                         </section>
                     }
                 </div>
@@ -270,16 +308,48 @@
         <button type="button" aria-pressed="@Pressed(_live)" @onclick="() => _live = true">@L["Console:Diff:Live"]</button>
     </div>;
 
-    private string RecordRevision(ConfigurationValueHistory row) => row.TargetKind switch
-    {
-        ConfigurationMutationTargetKind.MonicaEffectiveStore => L["History:Dialog:Version", row.Version],
-        _ when !string.IsNullOrWhiteSpace(row.SourceRevisionAfter) => ConfigurationSchemaIdentity.ShortHash(row.SourceRevisionAfter),
-        _ => L["State:ReloadStatus:UnknownValue"]
-    };
+    private static string FocusedTargetTone(ConfigurationValueHistory row) =>
+        row.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore ? "info" : "warning";
 
-    private string RecordValue(ConfigurationValueHistory row) =>
-        ConfigurationHistoryValuePrivacy.IsSensitive(row, _disclosureDefinitions, Visibility.ShowSensitiveValues)
-            ? L["State:Value:Sensitive"] : row.NewValue.Json;
+    private string RecordTarget(ConfigurationValueHistory row) => row.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore
+        ? L["History:Filters:TargetMonica"]
+        : L["History:Filters:TargetExternal"];
+
+    private string RecordRevision(ConfigurationValueHistory row) => RevisionLabel(row, before: false) ?? "—";
+
+    private string DiffSideLabel(ConfigurationValueHistory row, bool before)
+    {
+        var label = L[before ? "Console:Diff:Before" : "Console:Diff:After"].Value;
+        return RevisionLabel(row, before) is { } revision ? $"{label} ({revision})" : label;
+    }
+
+    private string RevisionRange(ConfigurationValueHistory row, bool compact) =>
+        $"{RevisionLabel(row, before: true, compact) ?? "—"} → {RevisionLabel(row, before: false, compact) ?? "—"}";
+
+    private string? RevisionLabel(ConfigurationValueHistory row, bool before, bool compact = true)
+    {
+        if (row.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore)
+        {
+            if (before && row.Version <= 1) return null;
+            // Managed writes increment the previous document version once for the entire group.
+            return L["History:Dialog:Version", before ? row.Version - 1 : row.Version].Value;
+        }
+
+        var revision = before ? row.SourceRevisionBefore : row.SourceRevisionAfter;
+        if (string.IsNullOrWhiteSpace(revision)) return null;
+        return compact && revision.Length > 13 ? $"{revision[..6]}…{revision[^5..]}" : revision;
+    }
+
+    private string RecordValue(ConfigurationValueHistory row)
+    {
+        if (ConfigurationHistoryValuePrivacy.IsSensitive(row, _disclosureDefinitions, Visibility.ShowSensitiveValues))
+            return L["State:Value:Sensitive"];
+
+        if (row.MutationKind == ConfigurationMutationKind.Remove) return L["Console:Diff:Absent"];
+        if (!row.NewValue.Json.StartsWith('"')) return row.NewValue.Json;
+        try { return JsonSerializer.Deserialize<string>(row.NewValue.Json) ?? row.NewValue.Json; }
+        catch (JsonException) { return row.NewValue.Json; }
+    }
 
     private string DialogTitle => !string.IsNullOrWhiteSpace(_title)
         ? _title!

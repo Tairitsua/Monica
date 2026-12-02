@@ -58,7 +58,7 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
     internal static (string Before, string After) BuildComparison(IReadOnlyList<ConfigurationValueHistory> rows,
         bool rollback, bool live, IReadOnlyDictionary<string, ConfigurationStoredValue?> current,
         Func<ConfigurationValueHistory, bool> sensitive, Func<string, string> definitionDisplay,
-        Func<ConfigurationValueHistory, string> targetDisplay, string hidden, string hiddenBefore, string hiddenAfter)
+        Func<ConfigurationValueHistory, string> targetDisplay, string hidden, string hiddenBefore, string hiddenAfter, bool singleValue = false)
     {
         ConfigurationStoredValue? Before(HistoryPathGroup group) => rollback ? CurrentValue(group.Latest, current)
             : live ? group.Latest.NewValue : group.Earliest.OldValue;
@@ -74,8 +74,8 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
             try { return !JsonNode.DeepEquals(JsonNode.Parse(left.Json), JsonNode.Parse(right.Json)); }
             catch (JsonException) { return !string.Equals(left.Json, right.Json, StringComparison.Ordinal); }
         }
-        return (BuildSnapshot(rows, Before, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenBefore : hidden),
-            BuildSnapshot(rows, After, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenAfter : hidden));
+        return (BuildSnapshot(rows, Before, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenBefore : hidden, singleValue),
+            BuildSnapshot(rows, After, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenAfter : hidden, singleValue));
     }
 
     private static string BuildSnapshot(
@@ -84,7 +84,8 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
         Func<ConfigurationValueHistory, bool> isSensitive,
         Func<string, string> definitionDisplay,
         Func<ConfigurationValueHistory, string> targetDisplay,
-        Func<HistoryPathGroup, string> redactedLabel)
+        Func<HistoryPathGroup, string> redactedLabel,
+        bool singleValue = false)
     {
         var groups = CollapseByPath(rows, isSensitive).ToArray();
         if (groups.Length == 0)
@@ -92,7 +93,7 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
             return "null";
         }
 
-        if (groups.Length == 1 && groups[0].Earliest.LogicalPath.Depth == 0)
+        if (groups.Length == 1 && (singleValue || groups[0].Earliest.LogicalPath.Depth == 0))
         {
             return FormatJson(CreateNode(selectValue(groups[0]), groups[0].IsSensitive, redactedLabel(groups[0])));
         }

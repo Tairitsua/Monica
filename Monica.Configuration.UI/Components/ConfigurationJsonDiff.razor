@@ -21,7 +21,7 @@
     {
         <DiffViewer OriginText="@_comparison.Original" NewText="@_comparison.Updated"
                     Options="@EffectiveOptions" ViewMode="@ViewMode" Embedded="true" Flush="@Flush" MaxBodyHeight="@MaxBodyHeight"
-                    OriginalLabel="@OriginalLabel" UpdatedLabel="@UpdatedLabel" PathTargets="@_targets" SelectedPath="@_selectedPath" />
+                    OriginalLabel="@OriginalLabel" UpdatedLabel="@UpdatedLabel" PathTargets="@(ShowPaths ? _targets : [])" SelectedPath="@_selectedPath" />
     }
 </div>
 
@@ -46,6 +46,8 @@
     [Parameter] public bool Flush { get; set; }
     /// <summary>Optional maximum CSS height of the code viewport.</summary>
     [Parameter] public string? MaxBodyHeight { get; set; }
+    /// <summary>Gets whether to display document path navigation. Defaults to true.</summary>
+    [Parameter] public bool ShowPaths { get; set; } = true;
 
     private (string, string)? _input;
     private ConfigurationJsonComparison _comparison = null!;

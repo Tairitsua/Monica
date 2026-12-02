@@ -25,9 +25,9 @@
             <p class="configuration-history-diff-direction">@L[IsRollbackPreview ? "History:Dialog:RollbackDirection" : CompareWithLive ? "History:Dialog:LiveDirection" : "History:Dialog:DiffDirection"]</p>
         }
         <div class="configuration-history-diff-paint-owner">
-            <ConfigurationJsonDiff OriginText="@_originText" NewText="@_targetText" Options="@DiffOptions" ViewMode="@ViewMode"
-                                   OriginalLabel="@(IsRollbackPreview ? L["Console:Diff:Current"] : CompareWithLive ? L["Console:Diff:After"] : L["Console:Diff:Before"])"
-                                   UpdatedLabel="@(IsRollbackPreview ? L["Console:Diff:Rollback"] : CompareWithLive ? L["Console:Diff:Current"] : L["Console:Diff:After"])" MaxBodyHeight="@(RecordFocus ? "19rem" : "22rem")" />
+            <ConfigurationJsonDiff OriginText="@_originText" NewText="@_targetText" Options="@DiffOptions" ViewMode="@ViewMode" ShowPaths="@(!RecordFocus)"
+                                   OriginalLabel="@(OriginalLabel ?? (IsRollbackPreview ? L["Console:Diff:Current"] : CompareWithLive ? L["Console:Diff:After"] : L["Console:Diff:Before"].Value))"
+                                   UpdatedLabel="@(UpdatedLabel ?? (IsRollbackPreview ? L["Console:Diff:Rollback"] : CompareWithLive ? L["Console:Diff:Current"] : L["Console:Diff:After"].Value))" MaxBodyHeight="@(RecordFocus ? "19rem" : "22rem")" />
         </div>
     }
 </div>
@@ -56,6 +56,10 @@
     [Parameter] public bool IsRollbackPreview { get; set; }
     /// <summary>Gets whether the surrounding focused record supplies context for a compact diff reader.</summary>
     [Parameter] public bool RecordFocus { get; set; }
+    /// <summary>Gets the optional display label for the left side of a focused record comparison.</summary>
+    [Parameter] public string? OriginalLabel { get; set; }
+    /// <summary>Gets the optional display label for the right side of a focused record comparison.</summary>
+    [Parameter] public string? UpdatedLabel { get; set; }
     /// <summary>Gets the initial native diff view; the default is unified.</summary>
     [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Unified;
     /// <summary>Gets authoritative current target values bound to the supplied rollback preview identity.</summary>
@@ -72,7 +76,8 @@
         var rows = Rows.ToArray();
         var rollback = IsRollbackPreview;
         var live = CompareWithLive;
-        var identity = $"{live}:{rollback}:{PreviewIdentity}:{string.Join('\u001f', rows.Select(static row => row.HistoryId))}";
+        var singleValue = RecordFocus;
+        var identity = $"{live}:{rollback}:{singleValue}:{PreviewIdentity}:{string.Join('\u001f', rows.Select(static row => row.HistoryId))}";
         if (string.Equals(_inputIdentity, identity, StringComparison.Ordinal)) return;
         var current = new Dictionary<string, ConfigurationStoredValue?>(CurrentValuesByHistoryId, StringComparer.OrdinalIgnoreCase);
         var definitions = new Dictionary<string, ConfigurationDefinition>(_definitions, StringComparer.OrdinalIgnoreCase);
@@ -114,7 +119,7 @@
                         }
                     }
                     var (origin, target) = ConfigurationHistoryDiffSnapshotBuilder.BuildComparison(rows, rollback, live, current, Sensitive, Display,
-                        TargetDisplay, L["State:Value:Sensitive"], L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"]);
+                        TargetDisplay, L["State:Value:Sensitive"], L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"], singleValue);
                     token.ThrowIfCancellationRequested();
                     _operations.TryApply(() =>
                     {
