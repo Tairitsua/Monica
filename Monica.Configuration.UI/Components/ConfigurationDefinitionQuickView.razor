@@ -1,254 +1,379 @@
 @implements IAsyncDisposable
+@using Monica.Configuration.Serialization
 @inject ConfigurationFacade Facade
 @inject ConfigurationValueVisibility Visibility
+@inject ConfigurationStateStore Drafts
 @inject NavigationManager Navigation
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MoSideSheet Open="true" OpenChanged="Close" Width="860px" Compact="true" InsetHeader="true"
-             TonalTabs="true" WrapTabs="true" FocusHeadingOnOpen="true" HeaderContent="@(FocusPath is null ? null : Spotlight)">
+<MoSideSheet Open="true" DismissRequested="Dismiss" Width="860px" Compact="true" FocusHeadingOnOpen="true">
     <TitleContent>
-        <ConfigurationEvidenceHeading Title="@(_state?.Definition.DisplayName ?? DefinitionKey)"
-                                      Eyebrow="@L["Console:QuickView:Heading"]"
-                                      Icon="@(_state?.Definition.Kind == ConfigurationKind.Startup ? MoIcons.Lock : MoIcons.Sliders)"
-                                      Role="@(_state?.Definition.Kind == ConfigurationKind.Startup ? MoVisualRole.Info : MoVisualRole.Primary)">
-            <Identity>
-                <div class="cfg-qv-identity">
-                    <code>@DefinitionKey</code>
-                    <MoCopyButton Value="@DefinitionKey" Label="@L["Console:State:CopyDefinition"]" />
-                    @if (_state is { Definition: var definition })
-                    {
-                        @if (definition.Kind == ConfigurationKind.Startup)
+        <div class="cfg-qv-title">
+            <ConfigurationEvidenceHeading Title="@(_state?.Definition.DisplayName ?? DefinitionKey)"
+                                          Eyebrow="@L["Console:QuickView:Heading"]"
+                                          Icon="@(_state?.Definition.Kind == ConfigurationKind.Startup ? MoIcons.Lock : MoIcons.Sliders)"
+                                          Role="@(_state?.Definition.Kind == ConfigurationKind.Startup ? MoVisualRole.Info : MoVisualRole.Primary)">
+                <Identity>
+                    <div class="cfg-qv-identity">
+                        <code>@DefinitionKey</code>
+                        <MoCopyButton Value="@DefinitionKey" Label="@L["Console:State:CopyDefinition"]" />
+                        @if (_state is { Definition: var definition })
                         {
-                            <MoValueMark Role="MoVisualRole.Info">@L["Startup:Kind"]</MoValueMark>
+                            <span aria-hidden="true">·</span><code>@ShortType(definition.ClrTypeName)</code>
                         }
-                        else
-                        {
-                            <MoValueMark Role="MoVisualRole.Primary">@L["Console:SchemaRevision", definition.SchemaVersion, definition.DefinitionRevision]</MoValueMark>
-                        }
-                    }
-                </div>
-            </Identity>
-        </ConfigurationEvidenceHeading>
-    </TitleContent>
-    <TabPanels>
-        <MudTabPanel Text="@L["Console:Live"]">
-            @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-            else if (_failure is not null) { <MudAlert Severity="Severity.Error">@_failure</MudAlert> }
-            else if (_state is null) { <MudAlert Severity="Severity.Warning">@L["State:Definitions:RequestedDefinitionNotFound", DefinitionKey]</MudAlert> }
-            else
-            {
-                @if (!string.IsNullOrWhiteSpace(_state.Definition.Description))
-                {
-                    <p class="cfg-qv-description">@_state.Definition.Description</p>
-                }
-                <MoFactGrid Facts="@IdentityFacts" Class="cfg-qv-facts" />
-                <div class="cfg-reference-list">
-                    @foreach (var value in _state.EffectiveValues)
+                    </div>
+                    @if (_state is { Definition: var subject })
                     {
-                        <div data-active="@(value == FocusedValue ? "true" : null)">
-                            <code>@value.LogicalPath.ToCanonicalString()</code>
-                            <strong>@Display(value)</strong>
-                            <small>@value.EffectiveSource?.DisplayName</small>
+                        <div class="cfg-qv-badges">
+                            @HeaderChip(L[IsRetired ? "State:Definitions:Retired" : "State:Definitions:Active"],
+                                IsRetired ? MoVisualRole.Neutral : MoVisualRole.Success)
+                            @if (subject.Kind == ConfigurationKind.Startup)
+                            {
+                                @HeaderChip(L["Startup:Kind"], MoVisualRole.Info)
+                            }
+                            @if (subject.Origin == ConfigurationDefinitionOrigin.PublishedMetadata)
+                            {
+                                @HeaderChip(L["State:Definitions:PublishedMetadata"], MoVisualRole.Neutral)
+                            }
+                            @HeaderChip(ConfigurationReloadBehaviorFormatter.Label(subject.ReloadBehavior, L), ReloadRole(subject.ReloadBehavior))
+                            <span class="cfg-qv-chip is-schema">@L["Console:SchemaRevision", subject.SchemaVersion, subject.DefinitionRevision]</span>
+                            @if (_issues.Count > 0)
+                            {
+                                @HeaderChip(L["Console:QuickView:IssueCount", _issues.Count], MoVisualRole.Error)
+                            }
+                            @if (_reload is { HasVersionDrift: true })
+                            {
+                                @HeaderChip(VersionLabel, MoVisualRole.Warning)
+                            }
+                            @if (DraftCount is > 0 and var staged)
+                            {
+                                @HeaderChip($"+{staged}", MoVisualRole.Primary)
+                            }
                         </div>
                     }
-                </div>
-            }
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Workbench:Sources"]">
-            @if (_sources is null) { <p>@L[_loading ? "Common:States:Loading" : "Common:Errors:LoadFailed"]</p> }
-            else if (_chain is not null)
+                    else if (!_loading && _missing)
+                    {
+                        <ConfigurationBadge>@L["Console:QuickView:MissingBadge"]</ConfigurationBadge>
+                    }
+                </Identity>
+            </ConfigurationEvidenceHeading>
+        </div>
+    </TitleContent>
+    <ChildContent>
+        <div class="cfg-qv-body">
+            @if (_loading)
             {
-                <div class="cfg-reference-list">@foreach (var contribution in _chain.Values)
-                {
-                    <div data-active="@(contribution.IsEffective ? "true" : null)">
-                        <strong>@contribution.Source.DisplayName</strong>
-                        <code>@(Visibility.ShouldMask(contribution.IsSensitive) ? L["State:Value:Sensitive"] : contribution.DisplayValue ?? "—")</code>
-                        <MoValueMark Role="@(contribution.IsEffective ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[contribution.IsEffective ? "Sources:Effective" : "Sources:Inventory:Overridden"]</MoValueMark>
-                    </div>
-                }</div>
+                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
             }
-            else if (_sources.Count == 0) { <p>@L["Sources:Empty"]</p> }
+            else if (_state is not { Definition: var definition })
+            {
+                <MudAlert Severity="@(_missing ? Severity.Info : Severity.Error)">
+                    @L[_missing ? "Console:QuickView:MissingDefinition" : "Common:Errors:LoadFailed", DefinitionKey]
+                </MudAlert>
+                <h3>@L["Console:QuickView:History"]</h3>
+                @HistoryRows(_history)
+            }
             else
             {
-                <div class="cfg-reference-list">@foreach (var source in _sources)
+                @if (!string.IsNullOrWhiteSpace(definition.Description))
                 {
-                    <div><strong>@source.Source.DisplayName</strong><code>@source.Source.SourceKey</code>
-                        <MoValueMark Role="@(source.EffectiveValueCount > 0 ? MoVisualRole.Success : MoVisualRole.Neutral)">@L["Sources:Inventory:EffectiveCount", source.EffectiveValueCount] / @source.SuppliedValueCount</MoValueMark>
-                    </div>
-                }</div>
-            }
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Console:Governance"]">
-            @if (_publication is null) { <p>@L[_loading ? "Common:States:Loading" : "Console:NoPublication"]</p> }
-            else
-            {
-                <strong>@L["Console:SchemaRevision", _publication.SchemaVersion, _publication.DefinitionRevision]</strong>
-                <div class="cfg-reference-list">@foreach (var publisher in _publication.PublisherStates)
-                {
-                    <div><code>@publisher.PublisherKey</code><span>@ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</span></div>
+                    <p class="cfg-qv-description">@definition.Description</p>
                 }
-                @foreach (var revision in _publication.RevisionHistories)
+                <dl class="cfg-qv-facts">
+                    <div><dt>@L["Console:QuickView:Project"]</dt><dd>@(definition.FromProject ?? "—")</dd></div>
+                    <div><dt>@L["Console:QuickView:Category"]</dt><dd>@(definition.Category ?? "—")</dd></div>
+                    <div class="cfg-qv-fact-wide"><dt>@L["Console:QuickView:Type"]</dt><dd><code>@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(definition.ClrTypeName)</code></dd></div>
+                    @if (definition.Kind == ConfigurationKind.Managed)
+                    {
+                        <div><dt>@L["Console:QuickView:Runtime"]</dt><dd><code>@VersionLabel</code></dd></div>
+                    }
+                    <div><dt>@L["Console:QuickView:Validation"]</dt><dd>@L[ValidationCapabilityKey(definition.ValidationContract.Capability)]</dd></div>
+                </dl>
+
+                @if (FocusedValue is { } selected)
                 {
-                    <div><span>@L["Console:SchemaRevision", revision.NewSchemaVersion, revision.DefinitionRevision]</span><code>@revision.NewSchemaHash</code></div>
-                }</div>
-            }
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Workbench:History"]">
-            @if (_history is null) { <p>@L[_loading ? "Common:States:Loading" : "Common:Errors:LoadFailed"]</p> }
-            else if (_history.Items.Count == 0) { <p>@L["History:States:Empty"]</p> }
-            else
-            {
-                <div class="cfg-reference-list">@foreach (var record in _history.Items)
+                    var node = FindNode(definition.Root, selected.LogicalPath);
+                    var issues = FieldIssues(selected);
+                    var draft = FindDraft(selected);
+                    <section class="cfg-qv-spotlight @(issues.Length > 0 ? "is-invalid" : null)" aria-labelledby="@_focusHeading">
+                        <header class="cfg-qv-spotlight-heading">
+                            <div>
+                                <span id="@_focusHeading" class="cfg-qv-eyebrow">@L["Console:QuickView:Spotlight"]</span>
+                                <div class="cfg-qv-field-title">
+                                    <h3>@FieldName(selected, node)</h3><code>@selected.LogicalPath.ToCanonicalString()</code>
+                                    @if (node?.ValidationRules.OfType<RequiredRule>().Any() == true) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
+                                    @if (selected.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
+                                    @if (node?.IsRegexPatternText == true) { <ConfigurationBadge Role="MoVisualRole.Info">@L["State:Editor:RegexPattern"]</ConfigurationBadge> }
+                                    @if (IsExternalOverride(selected))
+                                    {
+                                        <ConfigurationBadge Role="@(selected.EffectiveSource!.IsWritable ? MoVisualRole.Info : MoVisualRole.Warning)">@L["Console:State:Override"] · @selected.EffectiveSource.DisplayName</ConfigurationBadge>
+                                    }
+                                    @if (draft is not null) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:QuickView:Draft"]</ConfigurationBadge> }
+                                </div>
+                            </div>
+                            <div class="cfg-qv-actions">
+                                @if (definition.Origin == ConfigurationDefinitionOrigin.LocalScan)
+                                {
+                                    <button type="button" @onclick="OpenChain"><MoIcon Icon="@MoIcons.Workflow" Size="13px" />@L["Console:QuickView:InspectChain"]</button>
+                                }
+                                @if (_history?.Items.Count > 0)
+                                {
+                                    <button type="button" @onclick="OpenFieldHistoryAsync"><MoIcon Icon="@MoIcons.History" Size="13px" />@L["Console:QuickView:FilterHistory"]</button>
+                                }
+                            </div>
+                        </header>
+                        @if (!string.IsNullOrWhiteSpace(node?.Description))
+                        {
+                            <p class="cfg-qv-field-description">@node.Description</p>
+                        }
+                        <dl class="cfg-qv-spotlight-grid">
+                            <div>
+                                <dt>@L[definition.Kind == ConfigurationKind.Startup ? "Startup:ActualValue" : "Console:QuickView:EffectiveValue"]</dt>
+                                <dd><code>@Display(selected)</code></dd>
+                                @if (definition.Kind == ConfigurationKind.Startup)
+                                {
+                                    <dt>@L["Startup:CandidateValue"]</dt>
+                                    <dd>
+                                        <code>@(Visibility.ShouldMask(selected.IsSensitive) ? L["State:Value:Sensitive"].Value : selected.StartupCandidate?.DisplayValue ?? "—")</code>
+                                        @if (selected.StartupCandidate?.RequiresRestart == true) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["Startup:RestartRequired"]</ConfigurationBadge> }
+                                    </dd>
+                                }
+                                @if (draft is not null)
+                                {
+                                    <dd class="cfg-qv-staged">@L["Console:QuickView:Draft"] · <code>@DraftValue(selected, draft)</code></dd>
+                                }
+                            </div>
+                            <div>
+                                <dt>@L["Console:QuickView:WinningSource"]</dt>
+                                <dd>
+                                    @if (selected.EffectiveSource is { } source)
+                                    {
+                                        <span class="cfg-qv-provider-priority">P@(source.PriorityIndex)</span><strong>@source.DisplayName</strong>
+                                    }
+                                    else { <span>—</span> }
+                                </dd>
+                            </div>
+                            <div>
+                                <dt>@L["Console:QuickView:LiveValidation"]</dt>
+                                <dd>
+                                    <span class="mo-vl-status mo-vl-status--pill @FieldValidationRole(selected, issues.Length > 0).ToCssClass()">
+                                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[FieldValidationKey(selected, issues.Length > 0)]
+                                    </span>
+                                </dd>
+                                @foreach (var issue in issues)
+                                {
+                                    <dd class="cfg-qv-problem">@issue.Problem</dd>
+                                }
+                            </div>
+                        </dl>
+                    </section>
+                }
+                else if (FocusPath is not null)
                 {
-                    <div><code>@record.LogicalPath.ToCanonicalString()</code>
-                        <time datetime="@record.ModifiedTime.ToString("O")">@TimeDisplay.Format(record.ModifiedTime)</time>
-                        <small>@record.ModifierName @if (!string.IsNullOrWhiteSpace(record.Reason)) { <span>· @record.Reason</span> }</small>
-                    </div>
-                }</div>
+                    <MudAlert Severity="@(_focusLoading ? Severity.Info : Severity.Warning)">@L[_focusLoading ? "Common:States:Loading" : "Console:MissingField", FocusPath]</MudAlert>
+                }
+
+                <MudTabs Class="cfg-qv-tabs" @bind-ActivePanelIndex="_activeTab" HideSlider="true" MinimumTabWidth="0"
+                         PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
+                    <MudTabPanel Text="@L["Console:Live"]">
+                        <TabContent>@TabLabel(L["Console:Live"], FieldCount)</TabContent>
+                        <ChildContent>
+                            @if (FieldCount == 0)
+                            {
+                                <p class="cfg-qv-empty">@L["Console:QuickView:NoFields"]</p>
+                            }
+                            else
+                            {
+                                <div class="cfg-qv-table-wrap">
+                                    <table class="cfg-qv-table cfg-qv-fields">
+                                        <thead><tr><th scope="col">@L["Console:QuickView:FieldPath"]</th><th scope="col">@L["Console:QuickView:EffectiveValue"]</th><th scope="col">@L["Console:QuickView:SourceStatus"]</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var value in VisibleFields)
+                                            {
+                                                var focused = IsFocused(value);
+                                                var issues = FieldIssues(value);
+                                                <tr @key="value.LogicalPath" class="cfg-qv-row @(focused ? "is-focused" : null) @(issues.Length > 0 ? "is-invalid" : null)" @onclick="() => SelectField(value)">
+                                                    <th scope="row">
+                                                        <button type="button" aria-pressed="@focused.ToString().ToLowerInvariant()" @onclick="() => SelectField(value)" @onclick:stopPropagation="true">
+                                                            <span class="cfg-qv-row-name">
+                                                                <strong>@FieldName(value, FindNode(definition.Root, value.LogicalPath))</strong>
+                                                                @if (value.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
+                                                                @if (FindDraft(value) is not null) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Modified"]</ConfigurationBadge> }
+                                                                @if (issues.Length > 0) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }
+                                                            </span>
+                                                            <code>@value.LogicalPath.ToCanonicalString()</code>
+                                                        </button>
+                                                    </th>
+                                                    <td><code class="cfg-qv-value">@Display(value)</code></td>
+                                                    <td>
+                                                        @if (value.EffectiveSource is { } source) { <code class="cfg-qv-muted">P@(source.PriorityIndex) · @source.DisplayName</code> }
+                                                        @if (issues.Length > 0) { <small class="cfg-qv-problem">@issues[0].Problem</small> }
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </ChildContent>
+                    </MudTabPanel>
+                    <MudTabPanel Text="@L["Console:QuickView:Sources"]">
+                        <TabContent>@TabLabel(L["Console:QuickView:Sources"], _sources?.Count)</TabContent>
+                        <ChildContent>
+                            @if (definition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata)
+                            {
+                                <MudAlert Severity="Severity.Info">@L["State:Definitions:PublishedMetadataTooltip"]</MudAlert>
+                            }
+                            else
+                            {
+                                @if (FocusedValue is { } selectedField)
+                                {
+                                    <h3>@L["Console:QuickView:ChainHeading", selectedField.LogicalPath.ToCanonicalString()]</h3>
+                                    @if (_focusLoading) { <MudProgressLinear Indeterminate="true" /> }
+                                    else if (_chain is null) { <p class="cfg-qv-empty">@L["Common:Errors:LoadFailed"]</p> }
+                                    else
+                                    {
+                                        @if (_chain.Kind == ConfigurationKind.Startup)
+                                        {
+                                            <h4>@L["Startup:ActualSources"]</h4>
+                                            @ChainRows(_chain.StartupValues)
+                                            <h4>@L["Startup:CandidateSources"]</h4>
+                                        }
+                                        @ChainRows(_chain.Values)
+                                    }
+                                }
+                                <h3>@L["Console:QuickView:Contributions"]</h3>
+                                @if (_sources is null) { <p class="cfg-qv-empty">@L["Common:Errors:LoadFailed"]</p> }
+                                else if (_sources.Count == 0) { <p class="cfg-qv-empty">@L["Sources:Empty"]</p> }
+                                else
+                                {
+                                    <div class="cfg-qv-table-wrap">
+                                        <table class="cfg-qv-table">
+                                            <thead><tr><th scope="col">P</th><th scope="col">@L["Console:QuickView:Sources"]</th><th scope="col" class="cfg-qv-number">@L["Console:QuickView:Supplied"]</th><th scope="col" class="cfg-qv-number">@L["Sources:Effective"]</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var contribution in _sources.OrderByDescending(item => item.Source.PriorityIndex))
+                                                {
+                                                    <tr>
+                                                        <td><code>P@(contribution.Source.PriorityIndex)</code></td>
+                                                        <th scope="row"><strong>@contribution.Source.DisplayName</strong><code class="cfg-qv-muted">@((contribution.Source.PhysicalPath ?? contribution.Source.SourcePath) ?? contribution.Source.SourceKey)</code></th>
+                                                        <td class="cfg-qv-number"><code>@contribution.SuppliedValueCount</code></td>
+                                                        <td class="cfg-qv-number"><code>@contribution.EffectiveValueCount</code></td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                }
+                            }
+                        </ChildContent>
+                    </MudTabPanel>
+                    <MudTabPanel Text="@L["Console:Governance"]">
+                        <TabContent>@TabLabel(L["Console:Governance"], _publication is { } evidence ? evidence.PublisherStates.Count + evidence.RevisionHistories.Count : null)</TabContent>
+                        <ChildContent>
+                            @if (_publication is not { } publication) { <p class="cfg-qv-empty">@L["Console:NoPublication"]</p> }
+                            else
+                            {
+                                <h3>@L["Console:QuickView:Publishers"]</h3>
+                                @if (publication.PublisherStates.Count == 0) { <p class="cfg-qv-empty">@L["Console:QuickView:NoPublishers"]</p> }
+                                else
+                                {
+                                    <ul class="cfg-qv-chain">
+                                        @foreach (var publisher in publication.PublisherStates)
+                                        {
+                                            <li><code>@publisher.PublisherKey</code><ConfigurationBadge Role="@ReloadRole(publisher.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</ConfigurationBadge></li>
+                                        }
+                                    </ul>
+                                }
+                                <h3>@L["Console:QuickView:Revisions"]</h3>
+                                <ul class="cfg-qv-chain">
+                                    @foreach (var revision in publication.RevisionHistories)
+                                    {
+                                        <li><ConfigurationBadge Outline="true">@L["Console:SchemaRevision", revision.NewSchemaVersion, revision.DefinitionRevision]</ConfigurationBadge><code>@revision.NewSchemaHash</code></li>
+                                    }
+                                </ul>
+                            }
+                        </ChildContent>
+                    </MudTabPanel>
+                    <MudTabPanel Text="@L["Console:QuickView:History"]">
+                        <TabContent>@TabLabel(L["Console:QuickView:History"], _history?.Items.Count)</TabContent>
+                        <ChildContent>
+                            @if (FocusedValue is { } field)
+                            {
+                                <div class="cfg-qv-actions cfg-qv-history-filters">
+                                    <button type="button" aria-pressed="@(!_fieldHistoryOnly ? "true" : "false")" @onclick="ShowAllHistory">@L["Console:QuickView:AllFields"]</button>
+                                    <button type="button" aria-pressed="@(_fieldHistoryOnly ? "true" : "false")" @onclick="OpenFieldHistoryAsync">@L["Console:QuickView:OnlyField", field.LogicalPath.ToCanonicalString()]</button>
+                                </div>
+                            }
+                            @if (_fieldHistoryOnly && _fieldHistoryLoading) { <MudProgressLinear Indeterminate="true" /> }
+                            else { @HistoryRows(_fieldHistoryOnly ? _fieldHistory : _history) }
+                            @if ((_fieldHistoryOnly ? _fieldHistory : _history)?.HasMore == true)
+                            {
+                                <a class="cfg-qv-history-more" href="@ConfigurationUiRoutes.History(DefinitionKey, _fieldHistoryOnly ? FocusedValue?.LogicalPath : null)">@L["Console:QuickView:MoreHistory"]</a>
+                            }
+                        </ChildContent>
+                    </MudTabPanel>
+                </MudTabs>
             }
-        </MudTabPanel>
-    </TabPanels>
+        </div>
+    </ChildContent>
     <FooterContent>
-        <MudButton Href="@EditorLink" EndIcon="@MoIcons.ArrowRight" Variant="Variant.Filled" Color="Color.Primary">@L["Console:OpenEditor"]</MudButton>
+        <div class="cfg-qv-footer">
+            <span>@L["Console:QuickView:FooterNote"]</span>
+            <div>
+                @if ((_state?.Definition.Kind == ConfigurationKind.Managed || _missing) && !IsHistoryRoute)
+                {
+                    <MudButton Href="@HistoryLink" StartIcon="@MoIcons.History" Variant="Variant.Outlined" Size="Size.Small">@L["Console:QuickView:OpenHistory"]</MudButton>
+                }
+                <MudButton Href="@EditorLink" StartIcon="@MoIcons.Sliders" EndIcon="@MoIcons.ArrowRight" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">@L[IsRetired || _missing || _state?.Definition.Kind == ConfigurationKind.Startup ? "Console:QuickView:OpenReadOnly" : "Console:OpenEditor"]</MudButton>
+            </div>
+        </div>
     </FooterContent>
 </MoSideSheet>
 
 @code {
-    [Parameter, EditorRequired] public string DefinitionKey { get; set; } = string.Empty;
-    [Parameter] public string? FocusPath { get; set; }
-    private readonly ConfigurationOperationLifetime _lifetime = new();
-    private ConfigurationDefinitionState? _state;
-    private ConfigurationHistoryPageResult? _history;
-    private ConfigurationDefinitionPublicationOverview? _publication;
-    private IReadOnlyList<ConfigurationDefinitionSourceContribution>? _sources;
-    private ConfigurationSourceChain? _chain;
-    private ConfigurationValidationReport? _validation;
-    private ConfigurationDefinitionReloadStatus? _reload;
-    private bool _loading = true;
-    private ConfigurationEffectiveValue? _nestedValue;
-    private string? _failure;
-    private ConfigurationEffectiveValue? FocusedValue => _nestedValue ?? _state?.EffectiveValues.FirstOrDefault(v =>
-        string.Equals(v.LogicalPath.ToCanonicalString(), FocusPath, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(v.ConfigurationPath, FocusPath, StringComparison.OrdinalIgnoreCase) && FocusPath is not null);
-    private string EditorLink => ConfigurationUiRoutes.State(DefinitionKey, FocusedValue?.LogicalPath);
-    private bool FieldHasIssue => _validation?.Issues.Any(i => i.DefinitionKey == DefinitionKey &&
-        (i.LogicalPath.Equals(FocusedValue?.LogicalPath) || i.LogicalPaths.Any(path => path.Equals(FocusedValue?.LogicalPath)))) == true;
-    private MoVisualRole ValidationRole => FieldHasIssue ? MoVisualRole.Error : _validation?.DefinitionReports.FirstOrDefault(report => report.DefinitionKey == DefinitionKey)?.Coverage == ConfigurationValidationCoverage.Complete ? MoVisualRole.Success : MoVisualRole.Neutral;
-    private string ValidationLabel => FieldHasIssue ? L["Validation:Invalid"] : ValidationRole == MoVisualRole.Success ? L["Validation:Valid"] : L["Validation:Unavailable"];
-    private string Display(ConfigurationEffectiveValue value) => Visibility.ShouldMask(value.IsSensitive) ? L["State:Value:Sensitive"] : value.DisplayValue ?? L["Value:States:Empty"];
+    private static RenderFragment HeaderChip(string label, MoVisualRole role) => @<span class="cfg-qv-chip @role.ToCssClass()">@label</span>;
 
-    private RenderFragment Spotlight => @<section class="cfg-qv-spotlight" aria-label="@L["Console:QuickView:Spotlight"]">
-        <div class="cfg-qv-spotlight-heading"><MoIcon Icon="@MoIcons.Crosshair" Size="15px" /><h3>@L["Console:QuickView:Spotlight"]</h3><code>@FocusPath</code></div>
-        @if (FocusedValue is { } selectedValue)
-        {
-            <dl>
-                <div><dt>@L["Console:Live"]</dt><dd><code>@Display(selectedValue)</code></dd></div>
-                <div><dt>@L["Console:QuickView:WinningSource"]</dt><dd>@(selectedValue.EffectiveSource?.DisplayName ?? "—")</dd></div>
-                <div><dt>@L["Workbench:Validation"]</dt><dd><MoValueMark Role="@ValidationRole">@ValidationLabel</MoValueMark></dd></div>
-            </dl>
-        }
-        else if (!_loading && FocusPath is { } focusPath)
-        {
-            <p>@L["Console:MissingField", focusPath]</p>
-        }
-    </section>;
+    private static RenderFragment TabLabel(string title, int? count) => @<span class="cfg-qv-tab-label">
+        @title @if (count is { } total) { <span class="cfg-qv-tab-count">@total</span> }
+    </span>;
 
-    private IReadOnlyList<MoFact> IdentityFacts
-    {
-        get
+    private RenderFragment ChainRows(IReadOnlyList<ConfigurationSourceValue> values) => @<div>
+        @if (values.Count == 0) { <p class="cfg-qv-empty">@L["Sources:Empty"]</p> }
+        else
         {
-            if (_state is not { Definition: var definition }) return [];
-            var facts = new List<MoFact>
-            {
-                new(L["Console:QuickView:Project"], definition.FromProject ?? "—"),
-                new(L["Console:QuickView:Category"], definition.Category ?? "—"),
-                new(L["Console:QuickView:Type"], Monica.Configuration.Serialization.ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(definition.ClrTypeName)),
-                new(L["Console:QuickView:Validation"], L[definition.ValidationContract.Capability switch
+            <ul class="cfg-qv-chain">
+                @foreach (var contribution in values)
                 {
-                    ConfigurationValidationCapability.PortableOnly => "Validation:CapabilityPortableOnly",
-                    ConfigurationValidationCapability.ObjectCode => "Validation:CapabilityObjectCode",
-                    _ => "Validation:Unavailable"
-                }])
-            };
-            if (definition.Kind == ConfigurationKind.Managed)
-                facts.Add(new(L["Console:QuickView:Runtime"], _reload is { } reload
-                    ? L["Console:QuickView:RuntimeVersions", reload.RuntimeLoadedVersion?.ToString() ?? "—", reload.EffectiveStoreVersion?.ToString() ?? "—"]
-                    : L["Validation:Unavailable"]));
-            return facts;
+                    <li class="@(contribution.IsEffective ? "is-effective" : null)">
+                        <ConfigurationBadge>P@(contribution.Source.PriorityIndex)</ConfigurationBadge>
+                        <strong>@contribution.Source.DisplayName</strong>
+                        <code>@(Visibility.ShouldMask(contribution.IsSensitive) ? L["State:Value:Sensitive"].Value : contribution.DisplayValue ?? "—")</code>
+                        <ConfigurationBadge Role="@(contribution.IsEffective ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[contribution.IsEffective ? "Sources:Effective" : "Sources:Inventory:Overridden"]</ConfigurationBadge>
+                    </li>
+                }
+            </ul>
         }
-    }
+    </div>;
 
-    protected override Task OnInitializedAsync() => _lifetime.RunAsync(async token =>
-    {
-        var state = Facade.GetDefinitionStateAsync(DefinitionKey, Visibility.ShowSensitiveValues);
-        var history = Facade.QueryHistoryPageAsync(new() { DefinitionKey = DefinitionKey, PageSize = 20 });
-        await Task.WhenAll(state, history);
-        token.ThrowIfCancellationRequested();
-        _history = history.Result.Data;
-        _state = state.Result.Data;
-        if (state.Result.IsFailure()) _failure = state.Result.Message;
-        if (_state is not null)
+    private RenderFragment HistoryRows(ConfigurationHistoryPageResult? history) => @<div>
+        @if (history is null) { <p class="cfg-qv-empty">@L["Common:Errors:LoadFailed"]</p> }
+        else if (history.Items.Count == 0) { <p class="cfg-qv-empty">@L["History:States:Empty"]</p> }
+        else
         {
-            var sources = Facade.GetDefinitionSourceContributionsAsync(DefinitionKey);
-            var governance = Facade.GetDefinitionPublicationOverviewAsync(DefinitionKey);
-            var validation = Facade.GetRuntimeValidationReportAsync(token);
-            if (_state.Definition.Kind == ConfigurationKind.Managed)
-            {
-                var reload = Facade.GetRuntimeReloadStatusAsync();
-                await Task.WhenAll(sources, governance, validation, reload);
-                token.ThrowIfCancellationRequested();
-                _reload = reload.Result.Data?.Definitions.FirstOrDefault(item => string.Equals(item.DefinitionKey, DefinitionKey, StringComparison.OrdinalIgnoreCase));
-            }
-            else
-            {
-                await Task.WhenAll(sources, governance, validation);
-            }
-            token.ThrowIfCancellationRequested();
-            _sources = sources.Result.Data;
-            _publication = governance.Result.Data;
-            _validation = validation.Result.Data;
-            if (FocusedValue is null && ResolveFocus(_state.Definition, FocusPath) is { } path)
-            {
-                var value = await Facade.GetEffectiveValueAsync(DefinitionKey, path, Visibility.ShowSensitiveValues);
-                token.ThrowIfCancellationRequested();
-                if (value.Data is { } detail && (detail.DisplayValue is not null || detail.IsSensitive || detail.EffectiveSource is not null))
-                    _nestedValue = detail;
-            }
-            if (FocusedValue is { } selectedValue)
-                _chain = (await Facade.GetSourceChainAsync(DefinitionKey, selectedValue.LogicalPath, Visibility.ShowSensitiveValues)).Data;
+            <ol class="cfg-qv-history">
+                @foreach (var record in history.Items)
+                {
+                    <li>
+                        <div class="cfg-qv-history-row">
+                            <code>@(record.LogicalPath.Depth == 0 ? L["History:Workbench:Root"].Value : record.LogicalPath.ToCanonicalString())</code>
+                            <time datetime="@record.ModifiedTime.ToString("O")">@TimeDisplay.Format(record.ModifiedTime)</time>
+                            <span>@(record.ModifierName ?? record.ModifierId ?? L["History:Workbench:UnknownOperator"].Value)</span>
+                        </div>
+                        <div class="cfg-qv-history-diff"><del>@AuditValue(record, record.OldValue)</del><span aria-hidden="true">→</span><ins>@AuditValue(record, record.NewValue)</ins></div>
+                        @if (!string.IsNullOrWhiteSpace(record.Reason)) { <small>@record.Reason</small> }
+                    </li>
+                }
+            </ol>
         }
-        _loading = false;
-    });
-
-    private static LogicalPath? ResolveFocus(ConfigurationDefinition definition, string? focus)
-    {
-        if (string.IsNullOrWhiteSpace(focus)) return null;
-        if (!focus.StartsWith(definition.SectionPath + ":", StringComparison.OrdinalIgnoreCase))
-        {
-            try { return LogicalPath.Parse(focus); }
-            catch (FormatException) { return null; }
-        }
-        var node = definition.Root;
-        var path = LogicalPath.Root;
-        foreach (var part in focus[(definition.SectionPath.Length + 1)..].Split(':'))
-        {
-            ConfigurationPathSegment segment;
-            if (node.NodeKind == ConfigurationNodeKind.Object && node.Children.FirstOrDefault(c => string.Equals(c.Name, part, StringComparison.OrdinalIgnoreCase)) is { } child)
-            { node = child; segment = new PropertySegment(child.Name); }
-            else if (node.DictionaryTemplate is { } dictionary)
-            { node = dictionary.ValueTemplate; segment = new DictionaryKeySegment(part); }
-            else if (node.ListTemplate is { } list && int.TryParse(part, out var index) && index >= 0)
-            { node = list.ItemTemplate; segment = new ListIndexSegment(index); }
-            else return null;
-            path = path.Append(segment);
-        }
-        return path;
-    }
-
-    private void Close(bool open)
-    {
-        if (!open && !_lifetime.IsRetired) Navigation.NavigateTo(Navigation.Inspect(null), replace: true);
-    }
-
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+    </div>;
 }

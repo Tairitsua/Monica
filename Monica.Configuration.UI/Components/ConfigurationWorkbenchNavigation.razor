@@ -23,7 +23,7 @@
 
 @if (!string.IsNullOrWhiteSpace(InspectDefinition))
 {
-    <ConfigurationDefinitionQuickView @key="(InspectDefinition, InspectPath)" DefinitionKey="@InspectDefinition" FocusPath="@InspectPath" />
+    <ConfigurationDefinitionQuickView @key="InspectDefinition" DefinitionKey="@InspectDefinition" FocusPath="@InspectPath" />
 }
 
 @code {

@@ -19,6 +19,7 @@
 .mo-side-sheet > .mud-dialog-title { flex: none; border-bottom: 1px solid var(--mud-palette-divider); }
 .mo-side-sheet-heading { display: flex; align-items: flex-start; gap: 14px; padding: 22px; min-width: 0; }
 .mo-side-sheet-identity { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mo-side-sheet-identity[tabindex="-1"]:focus { outline: none; }
 .mo-side-sheet-identity > h2 { margin: 0; font-size: 22px; line-height: 1.4; font-weight: 600; }
 .mo-side-sheet .mo-side-sheet-close { flex: none; padding: 7px; width: 32px; height: 32px; }
 .mo-side-sheet .mo-side-sheet-close .mud-icon-root { width: 18px; height: 18px; }
