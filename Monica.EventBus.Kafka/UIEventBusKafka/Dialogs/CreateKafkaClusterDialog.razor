@@ -1,7 +1,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false">
+<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--wide">
     <TitleContent><MoDialogHeading Text="@(Cluster is null ? L["Clusters:Dialog:CreateTitle"] : L["Clusters:Dialog:EditTitle"])" /></TitleContent>
     <DialogContent>
         <div class="cluster-editor">
@@ -31,18 +31,18 @@
                         <div class="cluster-section-content">
                             <MudGrid Spacing="2">
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.DisplayName"
                                                   Label="@L["Clusters:Fields:DisplayName"]"
                                                   Required="true" RequiredError="@L["Clusters:Validation:DisplayNameRequired"]" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.ClusterId"
                                                   Label="@L["Clusters:Fields:ClusterId"]" ReadOnly="@(Cluster is not null)" />
                                 </MudItem>
                                 <MudItem xs="12">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.ClientId"
                                                   Label="@L["Clusters:Fields:ClientId"]" />
                                 </MudItem>
@@ -68,12 +68,12 @@
                         <div class="cluster-section-content">
                             <MudGrid Spacing="2">
                                 <MudItem xs="12">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.BootstrapServers"
                                                   Label="@L["Clusters:Fields:BootstrapServers"]" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.JmxEndpoint"
                                                   Label="@L["Clusters:Fields:JmxEndpoint"]" HelperText="@L["Clusters:Fields:JmxHint"]" />
                                 </MudItem>
@@ -99,28 +99,28 @@
                         <div class="cluster-section-content">
                             <MudGrid Spacing="2">
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.SecurityProtocol"
                                                   Label="@L["Clusters:Fields:SecurityProtocol"]" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.SaslMechanism"
                                                   Label="@L["Clusters:Fields:SaslMechanism"]" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.SaslUsername"
                                                   Label="@L["Clusters:Fields:SaslUsername"]" />
                                 </MudItem>
                                 <MudItem xs="12" md="6">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.SaslPassword"
                                                   Label="@L["Clusters:Fields:SaslPassword"]"
                                                   InputType="InputType.Password" />
                                 </MudItem>
                                 <MudItem xs="12">
-                                    <MudTextField T="string"
+                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
                                                   @bind-Value="_model.SslCaLocation"
                                                   Label="@L["Clusters:Fields:SslCaLocation"]" />
                                 </MudItem>

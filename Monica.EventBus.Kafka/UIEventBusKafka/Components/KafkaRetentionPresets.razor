@@ -1,0 +1,24 @@
+@inject IStringLocalizer<EventBusKafkaResource> L
+
+<div class="mo-vl-chips" role="group" aria-label="@L["Replica:RetentionPresets"]">
+    @foreach (var (amount, unit, duration) in Presets)
+    {
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small"
+                   OnClick="() => ValueChanged.InvokeAsync((long)duration.TotalMilliseconds)">
+            @L[unit, amount]
+        </MudButton>
+    }
+</div>
+
+@code {
+    private static readonly (int Amount, string Unit, TimeSpan Duration)[] Presets =
+    [
+        (6, "Replica:Hours", TimeSpan.FromHours(6)),
+        (24, "Replica:Hours", TimeSpan.FromHours(24)),
+        (3, "Replica:Days", TimeSpan.FromDays(3)),
+        (7, "Replica:Days", TimeSpan.FromDays(7)),
+        (30, "Replica:Days", TimeSpan.FromDays(30))
+    ];
+
+    [Parameter, EditorRequired] public EventCallback<long> ValueChanged { get; set; }
+}

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
@@ -25,8 +24,8 @@ public abstract class KafkaWorkspaceView : ComponentBase
     internal string Inspect(string kind, string name, string? tab = null, string? topic = null) =>
         KafkaWorkbenchQuery.Inspect(Navigation, State.SelectedClusterId, kind, name, tab, topic);
 
-    internal string Number(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? L["Replica:Unavailable"];
-    internal string Rate(double? value) => value?.ToString("N1", CultureInfo.CurrentCulture) ?? L["Replica:Unavailable"];
+    internal string Number(long? value) => KafkaWorkspaceEvidence.FormatCount(value, L);
+    internal string Rate(double? value) => KafkaWorkspaceEvidence.FormatRate(value, L);
     internal static bool Match(string query, params string[] values) =>
         values.Any(value => value.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase));
 }

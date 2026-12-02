@@ -20,16 +20,17 @@
     var rowMaximum = pairs.SelectMany(p => new[] { p.WriteRatePerSecond ?? 0, p.ConsumeRatePerSecond ?? 0 })
         .Concat(application.SelectMany(t => new[] { t.Metric?.MessageWriteRatePerSecond ?? 0, t.Metric?.MessageConsumeRatePerSecond ?? 0 })).DefaultIfEmpty().Max();
     var leading = allGroups.OrderByDescending(p => p.TotalLag).FirstOrDefault();
+    var count = topicsView ? application.Length : pairs.Length;
+    var viewTitle = L[topicsView ? "Replica:TopicsView" : "Replica:PairsView"];
 }
-<section class="mo-vl-panel kf-signature">
+<section class="mo-vl-surface kf-signature kf-performance">
     <div class="kf-sampling">
-        <div class="kf-sampling-copy"><MoIcon Icon="@MoIcons.Info" Size="15px" /><span>@L["Replica:SamplingScope"]</span>
-            <small>@(State.IsPerformanceAutoRefreshEnabled ? L["Replica:LastAttempt", UiTime.FormatTime(State.LastPerformanceAttemptedAt)] : L["Replica:Paused"])</small>
-        </div>
+        <div class="kf-sampling-copy"><MoIcon Icon="@MoIcons.Info" Size="15px" /><span>@L["Replica:SamplingScope"]</span></div>
         <div class="kf-sampling-controls">
             <MudSwitch T="bool" Size="Size.Small" Color="Color.Primary" Value="@State.IsPerformanceAutoRefreshEnabled"
                        ValueChanged="StateAutoRefreshAsync" Disabled="@Busy">@L["Replica:AutoCapture"]</MudSwitch>
-            <MudSelect T="int" Class="mo-select-compact" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Performance:Live:IntervalSeconds"]"
+            <span class="kf-interval-label">@L["Performance:Live:IntervalSeconds"]</span>
+            <MudSelect T="int" Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Performance:Live:IntervalSeconds"]"
                        Value="State.PerformanceRefreshIntervalSeconds" ValueChanged="UpdateIntervalAsync" Disabled="@Busy"
                        OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                 @foreach (var seconds in new[] { 5, 10, 15, 30, 60, State.PerformanceRefreshIntervalSeconds }.Distinct().Order())
@@ -37,6 +38,7 @@
                     <MudSelectItem T="int" Value="seconds">@L["Replica:Seconds", seconds]</MudSelectItem>
                 }
             </MudSelect>
+            <small class="mo-vl-mono">@(State.IsPerformanceAutoRefreshEnabled ? L["Replica:LastAttempt", UiTime.FormatTime(State.LastPerformanceAttemptedAt)] : L["Replica:Paused"])</small>
         </div>
     </div>
     <div class="kf-decision">
@@ -68,12 +70,12 @@
             }
         </p>
     </div>
-    <div class="kf-rate-facts">
-        @RateFact("Replica:Retained", Number(perf?.TotalRetainedMessageCount), MoVisualRole.Third)
-        @RateFact("Replica:WriteRate", Rate(write), MoVisualRole.Primary)
-        @RateFact("Replica:ConsumeRate", Rate(consume), MoVisualRole.Info)
-        @RateFact("Replica:Lag", Number(perf?.TotalLag), MoVisualRole.Warning)
-    </div>
+    <MoFactGrid Class="mo-vl-facts--strip kf-rate-facts" Facts="@([
+        new(L["Replica:Retained"], Number(perf?.TotalRetainedMessageCount)) { Role = MoVisualRole.Third },
+        new(L["Replica:WriteRate"], Rate(write), write.HasValue ? L["Replica:RateUnit"].Value : null) { Role = MoVisualRole.Primary },
+        new(L["Replica:ConsumeRate"], Rate(consume), consume.HasValue ? L["Replica:RateUnit"].Value : null) { Role = MoVisualRole.Info },
+        new(L["Replica:Lag"], Number(perf?.TotalLag)) { Role = LagRole(perf?.TotalLag) }
+    ])" />
     @if ((State.PerformanceSamplingError ?? State.LatestPerformanceError) is { } diagnostic)
     {
         <div class="kf-annotation"><MoSemanticCallout Compact="true" Severity="@(perf is null ? MoVisualRole.Error : MoVisualRole.Warning)" Title="@L["Replica:SamplingDiagnostic"]">@diagnostic</MoSemanticCallout></div>
@@ -81,36 +83,41 @@
     <KafkaPerformanceTimeline Samples="@State.PerformanceHistory" />
 </section>
 
-<section class="mo-vl-panel kf-inventory">
-    <header class="kf-region-heading"><span class="kf-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.HeartPulse" Size="16px" /></span>
-        <h2>@L["Replica:PaceLedger"]</h2>
+<section class="mo-vl-surface kf-inventory">
+    <header class="kf-region-heading">
+        <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@(topicsView ? MoIcons.Folder : MoIcons.Users)" Size="16px" /></span>
+        <h2>@viewTitle</h2>
+        <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@count</span>
     </header>
     <div class="kf-toolbar">
         <div class="mo-vl-segment" role="group" aria-label="@L["Replica:PaceLedger"]">
-            <button type="button" aria-pressed="@(!topicsView ? "true" : "false")" @onclick='() => Set("view", null)'>@L["Replica:PairsView"]</button>
-            <button type="button" aria-pressed="@(topicsView ? "true" : "false")" @onclick='() => Set("view", "topics")'>@L["Replica:TopicsView"]</button>
+            <button type="button" aria-pressed="@(!topicsView ? "true" : "false")" @onclick='() => Set("view", null)'><span>@L["Replica:PairsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(perf is null ? null : allGroups.Count)</span></button>
+            <button type="button" aria-pressed="@(topicsView ? "true" : "false")" @onclick='() => Set("view", "topics")'><span>@L["Replica:TopicsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(State.HasLoadedTopics ? allTopics.Count() : null)</span></button>
         </div>
         <KafkaSearch Label="@L["Replica:SearchPace"]" Value="@q" ValueChanged='value => Set("q", value)' />
     </div>
-    @{
-        var count = topicsView ? application.Length : pairs.Length;
-    }
     @if (count == 0)
     {
-        <MoContentState><h2>@L[q.Length > 0 ? "Replica:NoMatches" : "Replica:NoPaceRecords"]</h2></MoContentState>
+        <MoContentState><h2>@L[q.Length > 0 ? "Replica:NoMatches" : "Replica:NoPaceRecords"]</h2>
+            @if (q.Length > 0)
+            {
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
+                           OnClick='() => Set("q", null)'>@L["Replica:ClearFilters"]</MudButton>
+            }
+        </MoContentState>
     }
     else
     {
         <div class="kf-table-wrap"><table class="kf-table">
             <thead><tr><th>@L["Replica:TopicIdentity"]</th><th>@L[topicsView ? "Workbench:Titles:ConsumerGroups" : "Replica:GroupIdentity"]</th>
-                <th>@L["Replica:WriteRate"]</th><th>@L["Replica:ConsumeRate"]</th><th>@L["Replica:Lag"]</th><th>@L["Replica:PaceBar"]</th></tr></thead>
+                <th>@L["Replica:WriteRate"]</th><th>@L["Replica:ConsumeRate"]</th><th>@L["Replica:Lag"]</th><th>@L["Replica:PaceBar"]</th><th>@L["Replica:Commands"]</th></tr></thead>
             <tbody>
                 @if (topicsView)
                 {
                     @foreach (var row in application.OrderByDescending(t => t.Metric?.MessageWriteRatePerSecond).ThenBy(t => t.Name, StringComparer.Ordinal))
                     {
                         <tr @key="row.Name" class="kf-data-row">
-                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.Name)">@row.Name</a>
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@Inspect("topic", row.Name)">@row.Name</a>
                                 <small>@L["Replica:RetainedAt", Number(row.Metric?.TotalRetainedMessageCount)]</small></td>
                             <td data-label="@L["Workbench:Titles:ConsumerGroups"]">
                                 @if (row.GroupCount == 0 && perf is not null && !partial) { <span class="mo-vl-badge mo-vl-role--warning">@L["Replica:Unconsumed"]</span> }
@@ -118,6 +125,7 @@
                                 else { <a class="mo-vl-link" href="@Inspect("topic", row.Name, "groups")">@row.GroupCount</a> }
                             </td>
                             @PaceCells(row.Metric?.MessageWriteRatePerSecond, row.Metric?.MessageConsumeRatePerSecond, row.Metric?.TotalLag, rowMaximum)
+                            @DetailsCell(Inspect("topic", row.Name))
                         </tr>
                     }
                 }
@@ -126,10 +134,11 @@
                     @foreach (var row in pairs.OrderByDescending(p => p.TotalLag))
                     {
                         <tr @key="(row.TopicName, row.GroupId)" class="kf-data-row">
-                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName)">@row.TopicName</a></td>
-                            <td data-label="@L["Replica:GroupIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("group", row.GroupId, topic: row.TopicName)">@row.GroupId</a>
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@Inspect("topic", row.TopicName)">@row.TopicName</a></td>
+                            <td data-label="@L["Replica:GroupIdentity"]"><a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@Inspect("group", row.GroupId, topic: row.TopicName)">@row.GroupId</a>
                                 <small><KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(row.State, L)" Role="@GroupRole(StateKey(row.State))" /></small></td>
                             @PaceCells(row.WriteRatePerSecond, row.ConsumeRatePerSecond, row.TotalLag, rowMaximum)
+                            @DetailsCell(Inspect("group", row.GroupId, topic: row.TopicName))
                         </tr>
                     }
                 }
@@ -151,8 +160,11 @@
     private RenderFragment Metric(string value, MoVisualRole role) => @<MoValueMark Role="role">@value</MoValueMark>;
     private RenderFragment PairLink(KafkaConsumerGroupTopicMetrics pair) =>
         @<MoValueMark Role="MoVisualRole.Warning" Href="@Inspect("group", pair.GroupId, topic: pair.TopicName)">@pair.TopicName · @pair.GroupId</MoValueMark>;
-    private RenderFragment RateFact(string key, string value, MoVisualRole role) =>
-        @<div class="@role.ToCssClass()"><span><span class="mo-vl-swatch @role.ToCssClass()" aria-hidden="true"></span> @L[key]</span><strong class="mo-vl-mono kf-tone">@value</strong></div>;
+    private RenderFragment DetailsCell(string url) => @<td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">
+        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
+                   StartIcon="@MoIcons.ChartTrend" Href="@url">@L["Common:Actions:Details"]</MudButton>
+    </div></td>;
+
     private RenderFragment PaceCells(double? write, double? consume, long? lag, double max) =>
         @<text>
             <td data-label="@L["Replica:WriteRate"]"><strong class="mo-vl-mono kf-tone mo-vl-role--primary">@Rate(write)</strong></td>

@@ -1,0 +1,195 @@
+@using Monica.EventBus.Kafka.UIEventBusKafka.State
+@using Monica.EventBus.Kafka.UIEventBusKafka.Support
+@using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
+@implements IAsyncDisposable
+@inject KafkaConsumerMetricsPollingStateFactory PollingFactory
+@inject IStringLocalizer<EventBusKafkaResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+
+<div class="kf-group-evidence">
+    <div class="kf-group-live">
+        <MudSwitch T="bool" Size="Size.Small" Color="Color.Primary" Value="@_polling.IsAutomaticRefreshEnabled"
+                   ValueChanged="SetLiveAsync">@L["Replica:LiveRefresh"]</MudSwitch>
+        <div class="kf-group-interval">
+            <span>@L["Performance:Live:IntervalSeconds"]</span>
+            <MudNumericField T="int" Class="mo-vl-number-compact" Margin="Margin.Dense" Variant="Variant.Outlined"
+                             HideSpinButtons="true" Min="1" Max="3600" aria-label="@L["Performance:Live:IntervalSeconds"]"
+                             Value="@_polling.RefreshIntervalSeconds" ValueChanged="SetIntervalAsync"
+                             Disabled="@(!_polling.IsAutomaticRefreshEnabled)" />
+        </div>
+        <div class="kf-group-actions">
+            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined"
+                       StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync" aria-disabled="@(_polling.IsSampling ? "true" : null)">@L["Common:Actions:Refresh"]</MudButton>
+            <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@GroupId">@L["Replica:Copy"]</MoCopyButton>
+        </div>
+    </div>
+
+    @if (TopicName is not null)
+    {
+        <span class="kf-group-scope">@L["Replica:TopicIdentity"]
+            <span class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Folder" Size="13px" />@TopicName</span>
+        </span>
+    }
+
+    @if (_polling.LastError is { } error)
+    {
+        <MoSemanticCallout Compact="true" Severity="@(Snapshot is null ? MoVisualRole.Error : MoVisualRole.Warning)"
+                           Title="@L[Snapshot is null ? "Replica:EvidenceUnavailable" : "Replica:SamplingDiagnostic"]">@error</MoSemanticCallout>
+    }
+
+    @if (Snapshot is { } snapshot)
+    {
+        var description = snapshot.ConsumerGroups.FirstOrDefault(g => g.GroupId == GroupId);
+        var noDescription = description is null || !string.IsNullOrWhiteSpace(description.ErrorMessage);
+        var view = KafkaConsumerGroupMetricsView.Create(snapshot, GroupId, TopicName);
+        var unassigned = view.PartitionRows.Count(row => string.IsNullOrWhiteSpace(row.Member.ConsumerId));
+        var selected = snapshot.GroupMetrics.Where(m => m.GroupId == GroupId && (TopicName is null || m.TopicName == TopicName)).ToArray();
+        var lag = selected.Length > 0 && selected.All(m => m.TotalLag.HasValue) ? selected.Sum(m => m.TotalLag) : null;
+        var capacity = Math.Max(unassigned, view.Members.Select(member => member.AssignmentCount).DefaultIfEmpty().Max());
+
+        <MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
+            new(L["ConsumerGroups:Columns:Members"], Number(noDescription ? null : view.MemberCount)) { Role = MoVisualRole.Info },
+            new(L["Replica:AssignedPartitions"], Number(noDescription ? null : view.AssignmentCount)) { Role = MoVisualRole.Third },
+            new(L["Replica:Lag"], Number(lag)) { Role = LagRole(lag) },
+            new(L["Replica:ConsumeRate"], Rate(view.ConsumeRatePerSecond), view.ConsumeRatePerSecond.HasValue ? L["Replica:RateUnit"].Value : null) { Role = MoVisualRole.Primary }
+        ])" />
+        @if (description?.ErrorMessage is { Length: > 0 } detail && detail != _polling.LastError)
+        {
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@detail</MoSemanticCallout>
+        }
+
+        <section class="kf-group-section">
+            <h3>@L["Replica:MemberBalance"] <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@Number(noDescription ? null : view.MemberCount)</span></h3>
+            @if (noDescription) { <p>@L["Replica:GroupLagIncomplete"]</p> }
+            else if (!view.HasMembers) { <p>@L["Replica:NoLiveMembers"]</p> }
+            @if (!noDescription)
+            {
+                @foreach (var member in view.Members)
+                {
+                    <article class="kf-member-card">
+                        <header class="kf-member-line mo-vl-mono">
+                            <strong>@(string.IsNullOrWhiteSpace(member.Member.ClientId) ? member.Member.ConsumerId : member.Member.ClientId)</strong>
+                            <span>@member.Member.Host</span>
+                        </header>
+                        <small class="mo-vl-mono">@member.Member.ConsumerId</small>
+                        <div class="kf-member-track" aria-hidden="true">
+                            <span class="mo-vl-role--info" style="@($"width:{Proportion(member.AssignmentCount, capacity)}")"></span>
+                        </div>
+                        <div class="kf-member-stats mo-vl-mono">
+                            <span>@L["Replica:Assignments", member.AssignmentCount]</span>
+                            <span>@L["Replica:LagAt", Number(member.TotalLag)]</span>
+                            <span>@Rate(member.ConsumeRatePerSecond)</span>
+                        </div>
+                    </article>
+                }
+            }
+            @if (unassigned > 0)
+            {
+                <article class="kf-member-card kf-member-card--unassigned">
+                    <header class="kf-member-line">
+                        <strong>@L["Replica:Unassigned"]</strong>
+                        <span class="mo-vl-capsule mo-vl-role--warning">@L["Replica:Assignments", unassigned]</span>
+                    </header>
+                    <div class="kf-member-track kf-member-track--unassigned" aria-hidden="true"></div>
+                </article>
+            }
+        </section>
+
+        <section class="kf-group-section">
+            <h3>@L["Replica:PartitionOffsets"] <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@view.PartitionCount</span></h3>
+            @if (!view.HasPartitions) { <p>@L["Replica:NoPartitionOffsets"]</p> }
+            else
+            {
+                <div class="kf-partition-wrap" tabindex="0" role="region" aria-label="@L["Replica:PartitionOffsets"]">
+                    <table class="kf-partition-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Replica:TopicPartition"]</th>
+                                <th scope="col">@L["Replica:PartitionMember"]</th>
+                                <th scope="col">@L["Replica:PartitionOffsetPair"]</th>
+                                <th scope="col">@L["Replica:Lag"]</th>
+                                <th scope="col">@L["Replica:PartitionRates"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in view.PartitionRows)
+                            {
+                                <tr class="kf-partition">
+                                    <td class="mo-vl-mono">@row.TopicName<small>P@(row.Partition.Partition)</small></td>
+                                    <td>
+                                        @if (string.IsNullOrWhiteSpace(row.Member.ConsumerId))
+                                        {
+                                            <span class="mo-vl-badge mo-vl-role--warning">@L["Replica:Unassigned"]</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="kf-partition-owner mo-vl-mono" title="@row.Member.ConsumerId">@(string.IsNullOrWhiteSpace(row.Member.ClientId) ? row.Member.ConsumerId : row.Member.ClientId)</span>
+                                        }
+                                    </td>
+                                    <td class="mo-vl-mono">
+                                        <span class="mud-sr-only">@L["Replica:CommittedOffset"]</span>@Number(row.Partition.CurrentOffset)
+                                        <small><span class="mud-sr-only">@L["Replica:EndOffset"]</span>@Number(row.Partition.LogEndOffset)</small>
+                                    </td>
+                                    <td class="mo-vl-mono kf-partition-lag @LagRole(row.Partition.Lag).ToCssClass()">@Number(row.Partition.Lag)</td>
+                                    <td class="mo-vl-mono">@Rate(row.Partition.ConsumeRatePerSecond) / @Rate(row.Partition.WriteRatePerSecond)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+        <small>@L["Replica:Captured"] <time datetime="@snapshot.CapturedAt.ToString("O")">@UiTime.Format(snapshot.CapturedAt)</time></small>
+    }
+    else if (_polling.IsSampling)
+    {
+        <MoContentState Compact="true" Loading="true">
+            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            <span>@L["Page:States:Loading"]</span>
+        </MoContentState>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string ClusterId { get; set; } = "";
+    [Parameter, EditorRequired] public string GroupId { get; set; } = "";
+    [Parameter] public string? TopicName { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private KafkaConsumerMetricsPollingState _polling = null!;
+    private volatile bool _retired;
+    private KafkaConsumerMetricsSnapshot? Snapshot => _polling.Snapshot;
+    private string Number(long? value) => FormatCount(value, L);
+    private string Rate(double? value) => FormatRate(value, L);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _polling = PollingFactory.Create();
+        _polling.StateChanged += OnEvidenceChanged;
+        try { await _polling.ActivateAsync(ClusterId, GroupId, TopicName, _lifetime.Token); }
+        catch (OperationCanceledException) when (_retired) { }
+    }
+
+    private void OnEvidenceChanged()
+    {
+        if (_retired) return;
+        _ = InvokeAsync(() =>
+        {
+            if (!_retired) StateHasChanged();
+        });
+    }
+
+    private Task SetLiveAsync(bool enabled) => _polling.SetAutomaticRefreshAsync(enabled, _lifetime.Token);
+    private Task SetIntervalAsync(int seconds) => _polling.SetRefreshIntervalAsync(seconds);
+    private Task RefreshAsync() => _polling.IsSampling ? Task.CompletedTask : _polling.CaptureNowAsync(_lifetime.Token);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_retired) return;
+        _retired = true;
+        _polling.StateChanged -= OnEvidenceChanged;
+        await _lifetime.CancelAsync();
+        await _polling.DisposeAsync();
+        _lifetime.Dispose();
+    }
+}

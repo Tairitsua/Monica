@@ -1,7 +1,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false">
+<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--compact">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:RetentionTitle"]" /></TitleContent>
     <DialogContent>
         <div class="kafka-dialog-body">
@@ -17,7 +17,8 @@
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
                     @L["Topics:Dialog:RetentionMessage", Topic.TopicName]
                 </MudText>
-                <MudNumericField T="long" @bind-Value="_retentionMs" Label="@L["Topics:Fields:RetentionMs"]" Min="1" />
+                <MudNumericField T="long" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_retentionMs" Label="@L["Topics:Fields:RetentionMs"]" Min="1" />
+                <KafkaRetentionPresets ValueChanged="SelectRetention" />
             </MudStack>
         </div>
     </DialogContent>
@@ -42,6 +43,12 @@
     protected override void OnInitialized()
     {
         _retentionMs = Topic.RetentionMs.GetValueOrDefault(604800000);
+    }
+
+    private void SelectRetention(long milliseconds)
+    {
+        _retentionMs = milliseconds;
+        _errorMessage = null;
     }
 
     private void Save()

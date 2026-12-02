@@ -40,7 +40,7 @@
 }
 else
 {
-    <section class="mo-vl-panel kf-signature">
+    <section class="mo-vl-surface kf-signature">
         <div class="kf-decision">
             <div><p class="kf-kicker">@L["Replica:GroupsNeedingAttention"]</p>
                 <MoDisplayValue Value="@Number(attention.Length)" Unit="@L["Replica:GroupPopulation", groups.Count]" Compact="true" />
@@ -77,32 +77,34 @@ else
             </div>
         </div>
     </section>
-    <section class="mo-vl-panel kf-inventory">
+    <section class="mo-vl-surface kf-inventory">
         <header class="kf-region-heading">
-            <span class="kf-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Users" Size="16px" /></span>
-            <h2>@L["Replica:GroupInventory"]</h2><small class="kf-muted">@L["Replica:Results", rows.Length, groups.Count]</small>
+            <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Users" Size="16px" /></span>
+            <h2>@L["Replica:GroupInventory"]</h2><span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@rows.Length / @groups.Count</span>
         </header>
         <div class="kf-toolbar">
             <KafkaSearch Label="@L["Replica:SearchGroups"]" Value="@q" ValueChanged='value => Set("q", value)' />
-            <div class="mo-vl-chips" role="group" aria-label="@L["Replica:LifecycleMix"]">
-                <MoFilterChip Label="@L["Replica:All"]" Count="@withLag.Length" Pill="true" Role="MoVisualRole.Primary" Selected="@(lifecycle.Length == 0)" SelectedChanged='() => Set("state", null)' />
-                @foreach (var key in StateOptions.Where(k => k == lifecycle || groups.Any(g => g.State == k)))
-                {
-                    <MoFilterChip Label="@L[$"Replica:GroupState:{key}"]" Count="@withLag.Count(g => g.State == key)" Pill="true" ShowDot="true"
-                                  Role="@GroupRole(key)" Selected="@(lifecycle == key)" SelectedChanged='() => Set("state", lifecycle == key ? null : WireState(key))' />
-                }
-                @if (lagTier.Length > 0)
-                {
-                    <MoFilterChip Label="@L[$"Replica:LagTier:{lagTier}"]" Selected="true" Icon="@MoIcons.Close" SelectedChanged='() => Set("lag", null)' />
-                }
-                @if (q.Length + lifecycle.Length + lagTier.Length + sort.Length != 0)
-                {
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick='() => Clear("q", "state", "lag", "sort")'>@L["Replica:ClearFilters"]</MudButton>
-                }
-            </div>
+            @if (q.Length + lifecycle.Length + lagTier.Length + sort.Length > 0)
+            {
+                <div class="mo-vl-chips" role="group" aria-label="@L["Replica:LifecycleMix"]">
+                    @if (lifecycle.Length > 0)
+                    {
+                        <MoFilterChip Class="mo-vl-chip--instrument" Label="@L[$"Replica:GroupState:{lifecycle}"]" Role="@GroupRole(lifecycle)"
+                                      Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("state", null)' />
+                    }
+                    @if (lagTier.Length > 0)
+                    {
+                        <MoFilterChip Class="mo-vl-chip--instrument" Label="@L[$"Replica:LagTier:{lagTier}"]" Role="MoVisualRole.Warning"
+                                      Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("lag", null)' />
+                    }
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small"
+                               OnClick='() => Clear("q", "state", "lag", "sort")'>@L["Replica:ClearFilters"]</MudButton>
+                </div>
+            }
             <div class="kf-sort">
+                <span>@L["Replica:Sort"]</span>
                 <MudSelect T="string" Value="@(sort.Length == 0 ? "attention" : sort)" ValueChanged='value => Set("sort", value == "attention" ? null : value)'
-                           Class="mo-select-compact" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
+                           Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
                            OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                     @foreach (var item in new[] { "attention", "name", "lag", "members" })
                     {
@@ -119,38 +121,54 @@ else
         {
             <div class="kf-table-wrap"><table class="kf-table">
                 <thead><tr><th>@L["Replica:GroupIdentity"]</th><th>@L["Replica:Lifecycle"]</th><th>@L["ConsumerGroups:Columns:Members"]</th>
-                    <th>@L["Replica:Lag"]</th><th>@L["Workbench:Titles:Topics"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+                    <th class="kf-numeric">@L["Replica:Lag"]</th><th class="kf-numeric">@L["Replica:ConsumeRate"]</th><th>@L["Replica:Commands"]</th></tr></thead>
                 <tbody>
                     @foreach (var row in rows)
                     {
                         var name = row.Record.GroupId;
                         var url = Inspect("group", name);
+                        var rate = row.Metrics.Count != 0 && row.Metrics.All(metric => metric.ConsumeRatePerSecond.HasValue)
+                            ? row.Metrics.Sum(metric => metric.ConsumeRatePerSecond) : null;
                         <tr class="kf-data-row" @key="name">
-                            <td data-label="@L["Replica:GroupIdentity"]"><a href="@url" class="mo-vl-link mo-vl-mono">@name</a>
-                                @if (row.HasError) { <small class="kf-tone mo-vl-role--error">@row.Record.ErrorMessage</small> }
+                            <td data-label="@L["Replica:GroupIdentity"]">
+                                <div class="kf-cell-stack">
+                                    <a href="@url" class="mo-vl-link mo-vl-link--record mo-vl-mono">@name</a>
+                                    @if (row.Metrics.Count != 0)
+                                    {
+                                        <small class="mo-vl-mono">@string.Join(", ", row.Metrics.Select(metric => metric.TopicName))</small>
+                                    }
+                                    @if (row.HasError) { <span class="kf-row-diagnostic">@row.Record.ErrorMessage</span> }
+                                </div>
                             </td>
                             <td data-label="@L["Replica:Lifecycle"]"><KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(row.Record.State, L)" Role="@GroupRole(row.State)" /></td>
-                            <td data-label="@L["ConsumerGroups:Columns:Members"]"><strong class="mo-vl-mono @(row.HasError ? "kf-unobserved kf-missing" : null)">@Number(row.HasError ? null : row.Record.MemberCount)</strong>
-                                @if (row.Unassigned != 0) { <small class="kf-tone mo-vl-role--warning">@L["Replica:UnassignedCount", row.Unassigned]</small> }
-                            </td>
-                            <td data-label="@L["Replica:Lag"]"><span class="kf-ledger-meter @LagRole(row.Lag).ToCssClass()">
-                                <span class="kf-mini-track @(row.Lag is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(row.Lag, maximum)}")"></span></span>
-                                <strong class="mo-vl-mono">@Number(row.Lag)</strong></span>
-                            </td>
-                            <td data-label="@L["Workbench:Titles:Topics"]"><div class="kf-record-meta">
-                                @foreach (var metric in row.Metrics)
+                            <td data-label="@L["ConsumerGroups:Columns:Members"]">
+                                <span class="mo-vl-mono @(row.HasError ? "kf-unobserved kf-missing" : null)">@Number(row.HasError ? null : row.Record.MemberCount)</span>
+                                @if (row.Unassigned != 0)
                                 {
-                                    <a class="mo-vl-badge mo-vl-role--info" href="@Inspect("group", name, topic: metric.TopicName)">@metric.TopicName</a>
+                                    <span class="mo-vl-capsule mo-vl-role--warning">@L["Replica:UnassignedCount", row.Unassigned]</span>
                                 }
-                                @if (row.Metrics.Count == 0) { <span class="kf-muted">@L["Replica:Unavailable"]</span> }
+                            </td>
+                            <td class="kf-numeric" data-label="@L["Replica:Lag"]">
+                                @if (row.Lag is > 0)
+                                {
+                                    <span class="kf-ledger-meter @LagRole(row.Lag).ToCssClass()">
+                                        <span class="mo-vl-mono kf-tone">@Number(row.Lag)</span>
+                                        <span class="kf-mini-track" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(row.Lag, maximum)}")"></span></span>
+                                    </span>
+                                }
+                                else if (row.Lag == 0) { <span class="mo-vl-capsule mo-vl-role--success">@L["Replica:CaughtUp"]</span> }
+                                else { <span class="kf-unobserved kf-missing">@L["Replica:Unavailable"]</span> }
+                            </td>
+                            <td class="kf-numeric" data-label="@L["Replica:ConsumeRate"]"><span class="mo-vl-mono">@Rate(rate)</span></td>
+                            <td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">
+                                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChartTrend"
+                                           Href="@url">@L["Common:Actions:Details"]</MudButton>
                             </div></td>
-                            <td data-label="@L["Replica:Commands"]"><MudIconButton Class="mo-vl-icon-button" Ripple="false" Size="Size.Small" Icon="@MoIcons.Info" Href="@url" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" /></td>
                         </tr>
                     }
                 </tbody>
             </table></div>
         }
-        <footer class="kf-grid-foot">@L["Replica:Results", rows.Length, groups.Count]</footer>
     </section>
 }
 

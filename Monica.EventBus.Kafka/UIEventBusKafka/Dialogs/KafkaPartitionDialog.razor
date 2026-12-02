@@ -1,7 +1,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false">
+<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--compact">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:PartitionsTitle"]" /></TitleContent>
     <DialogContent>
         <div class="kafka-dialog-body">
@@ -17,7 +17,7 @@
                 <MudText Typo="Typo.body2" Color="Color.Secondary">
                     @L["Topics:Dialog:PartitionsMessage", Topic.TopicName, Topic.Partitions]
                 </MudText>
-                <MudNumericField T="int" @bind-Value="_increaseTo" Label="@L["Topics:Fields:IncreaseTo"]" Min="@MinimumValue" />
+                <MudNumericField T="int" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_increaseTo" Label="@L["Topics:Fields:IncreaseTo"]" Min="@MinimumValue" />
             </MudStack>
         </div>
     </DialogContent>

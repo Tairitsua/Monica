@@ -35,7 +35,7 @@
 }
 else
 {
-    <section class="mo-vl-panel kf-signature">
+    <section class="mo-vl-surface kf-signature">
         <div class="kf-decision">
             <div><p class="kf-kicker">@L["Replica:ApplicationTopics"]</p>
                 <MoDisplayValue Value="@Number(application)" Unit="@L["Replica:TopicPopulation", topics.Count, topics.Count - application]" Compact="true" />
@@ -51,27 +51,27 @@ else
         <div class="kf-instrument">
             <header class="kf-region-heading"><div><h2>@L["Replica:TopicDistribution"]</h2><p>@L["Replica:TopicDistributionBody"]</p></div></header>
             <div class="kf-distributions">
-                <KafkaDistribution Title="@L["Replica:ReplicationHealth"]" Items="@HealthItems(topics)" Selected="@scope"
+                <KafkaDistribution Title="@L["Replica:ReplicationHealth"]" Subtitle="@Number(topics.Count)" Items="@HealthItems(topics)" Selected="@scope"
                                    SelectedChanged='value => Toggle("scope", value)' />
                 <KafkaDistribution Title="@L["Replica:PartitionScale"]" Subtitle="@L["Replica:PartitionSkewRule"]" Items="@TopologyItems(topics)" Selected="@topology"
                                    SelectedChanged='value => Toggle("topo", value)' />
-                <KafkaDistribution Title="@L["Replica:RetentionMix"]" Items="@RetentionItems(topics)" Selected="@ret"
+                <KafkaDistribution Title="@L["Replica:RetentionMix"]" Subtitle="@Number(topics.Count)" Items="@RetentionItems(topics)" Selected="@ret"
                                    SelectedChanged='value => Toggle("ret", value)' />
             </div>
         </div>
     </section>
 
-    <section class="mo-vl-panel kf-inventory">
+    <section class="mo-vl-surface kf-inventory">
         <header class="kf-region-heading">
-            <span class="kf-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Folder" Size="16px" /></span>
-            <h2>@L["Replica:TopicInventory"]</h2><small class="kf-muted">@L["Replica:Results", rows.Length, topics.Count]</small>
+            <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Folder" Size="16px" /></span>
+            <h2>@L["Replica:TopicInventory"]</h2><span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@rows.Length / @topics.Count</span>
         </header>
         <div class="kf-toolbar">
             <KafkaSearch Label="@L["Replica:SearchTopics"]" Value="@q" ValueChanged='value => Set("q", value)' />
             <div class="mo-vl-chips" role="group" aria-label="@L["Replica:ScopeFilter"]">
                 @foreach (var choice in new[] { "", "application", "internal", "unavailable", "rf1" })
                 {
-                    <MoFilterChip Pill="true" Label="@L[choice.Length == 0 ? "Replica:All" : $"Replica:TopicScope:{choice}"]"
+                    <MoFilterChip Class="mo-vl-chip--instrument" Pill="true" Label="@L[choice.Length == 0 ? "Replica:All" : $"Replica:TopicScope:{choice}"]"
                                   Count="@possible.Count(t => Scope(t, choice))" ShowDot="@(choice.Length != 0)" Role="@ScopeRole(choice)"
                                   Selected="@(choice == scope)" SelectedChanged='() => Toggle("scope", choice)' />
                 }
@@ -81,8 +81,9 @@ else
                 }
             </div>
             <div class="kf-sort">
+                <span>@L["Replica:Sort"]</span>
                 <MudSelect T="string" Value="@(sort.Length == 0 ? "retained" : sort)" ValueChanged='value => Set("sort", value == "retained" ? null : value)'
-                           Class="mo-select-compact" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
+                           Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
                            OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                     @foreach (var item in new[] { "retained", "name", "partitions", "attention" })
                     {
@@ -108,47 +109,65 @@ else
         else
         {
             <div class="kf-table-wrap"><table class="kf-table">
-                <thead><tr><th>@L["Replica:TopicIdentity"]</th><th>@L["Replica:TopologyLabel"]</th><th>@L["Replica:Retention"]</th>
-                    <th>@L["Replica:Retained"]</th><th>@L["Workbench:Titles:ConsumerGroups"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+                <thead><tr><th>@L["Replica:TopicIdentity"]</th><th>@L["Replica:TopologyLabel"]</th>
+                    <th class="kf-numeric">@L["Replica:Retained"]</th><th>@L["Replica:Retention"]</th><th>@L["Replica:Commands"]</th></tr></thead>
                 <tbody>
                     @foreach (var row in rows)
                     {
-                        var mutable = !Busy && row.IsMetadataAvailable && !row.IsInternal;
+                        var canInspect = !Busy && row.IsMetadataAvailable;
+                        var canMutate = canInspect && !row.IsInternal;
                         var attached = groupCounts[row.TopicName].Count();
-                        var groupCount = metrics is not null && metrics.TotalLag.HasValue ? Number(attached) : attached > 0 ? $"{Number(attached)}+" : Number(null);
+                        var groupCount = metrics?.TotalLag.HasValue == true ? Number(attached) : attached > 0 ? $"{Number(attached)}+" : Number(null);
+                        var hot = IsSkewed(row) ? row.LargestRetainedPartition : null;
+                        var detailsUrl = Inspect("topic", row.TopicName);
                         <tr @key="row.TopicName" class="kf-data-row">
-                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName)">@row.TopicName</a>
-                                <div class="kf-record-meta">
-                                    @if (row.IsInternal) { <span class="mo-vl-badge mo-vl-role--neutral">@L["Replica:TopicScope:internal"]</span> }
-                                    @if (!row.IsMetadataAvailable) { <KafkaStatus Role="MoVisualRole.Error" Text="@row.MetadataError" /> }
-                                    @if (IsSingleReplica(row)) { <span class="mo-vl-badge mo-vl-role--warning">RF=1</span> }
+                            <td data-label="@L["Replica:TopicIdentity"]">
+                                <div class="kf-cell-stack">
+                                    <a class="mo-vl-link mo-vl-link--record mo-vl-mono" href="@detailsUrl">@row.TopicName</a>
+                                    <div class="kf-record-meta">
+                                        @if (row.IsInternal) { <span class="mo-vl-capsule mo-vl-role--neutral">@L["Replica:TopicScope:internal"]</span> }
+                                        @if (IsSingleReplica(row)) { <span class="mo-vl-capsule mo-vl-role--warning">RF=1</span> }
+                                        @if (hot is not null && row.RetainedMessageCount is { } retained)
+                                        {
+                                            <span class="mo-vl-capsule mo-vl-role--warning">P@(hot.Partition) · @Proportion(hot.RetainedMessageCount, retained)</span>
+                                        }
+                                        @if (attached > 0)
+                                        {
+                                            <a class="mo-vl-link" href="@Inspect("topic", row.TopicName, "groups")">@L["Replica:TopicGroupsCount", groupCount]</a>
+                                        }
+                                    </div>
+                                    @if (!row.IsMetadataAvailable && row.MetadataError is { } error) { <span class="kf-row-diagnostic">@error</span> }
                                 </div>
                             </td>
-                            <td data-label="@L["Replica:TopologyLabel"]">
-                                <strong class="mo-vl-mono">@(row.IsMetadataAvailable ? $"{row.Partitions}P · RF {row.ReplicationFactor}" : Number(null))</strong>
-                                @if (IsSkewed(row) && row.LargestRetainedPartition is { } hot)
+                            <td data-label="@L["Replica:TopologyLabel"]"><span class="mo-vl-mono @(row.IsMetadataAvailable ? null : "kf-unobserved kf-missing")">@(row.IsMetadataAvailable ? $"{row.Partitions} P / RF {row.ReplicationFactor}" : L["Replica:Unavailable"].Value)</span></td>
+                            <td class="kf-numeric" data-label="@L["Replica:Retained"]">
+                                @if (row.RetainedMessageCount is { } count)
                                 {
-                                    <small class="kf-tone mo-vl-role--warning">@L["Replica:HotPartition", hot.Partition, Proportion(hot.RetainedMessageCount, row.RetainedMessageCount!.Value)]</small>
+                                    <span class="kf-ledger-meter @((hot is null ? MoVisualRole.Third : MoVisualRole.Warning).ToCssClass())">
+                                        <span class="mo-vl-mono">@Number(count)</span>
+                                        <span class="kf-mini-track" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(count, scale)}")"></span></span>
+                                    </span>
                                 }
+                                else { <span class="kf-unobserved kf-missing">@L["Replica:Unavailable"]</span> }
                             </td>
-                            <td data-label="@L["Replica:Retention"]"><strong>@Retention(row.RetentionMs, L)</strong>
+                            <td data-label="@L["Replica:Retention"]"><span>@Retention(row.RetentionMs, L)</span>
                                 @if (row.RetentionMs is { } ms) { <small class="mo-vl-mono">@L["Replica:Milliseconds", Number(ms)]</small> }
                             </td>
-                            <td data-label="@L["Replica:Retained"]"><span class="kf-ledger-meter mo-vl-role--third">
-                                <span class="kf-mini-track @(row.RetainedMessageCount is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(row.RetainedMessageCount, scale)}")"></span></span>
-                                <strong class="mo-vl-mono">@Number(row.RetainedMessageCount)</strong></span>
-                            </td>
-                            <td data-label="@L["Workbench:Titles:ConsumerGroups"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName, "groups")">@groupCount</a></td>
                             <td data-label="@L["Replica:Commands"]">
                                 <div class="kf-row-actions">
-                                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Size="Size.Small" Icon="@MoIcons.List" Href="@Inspect("topic", row.TopicName)" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" />
-                                    <MudMenu Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.MoreHorizontal" Size="Size.Small"
-                                             Disabled="@(!mutable)" AriaLabel="@L["Replica:TopicActions", row.TopicName]">
-                                        <MudMenuItem OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))">@L["Replica:IncreasePartitions"]</MudMenuItem>
-                                        <MudMenuItem OnClick="@(() => OnUpdateRetention.InvokeAsync(row))">@L["Replica:EditRetention"]</MudMenuItem>
-                                        <MudMenuItem OnClick="@(() => OnClearMessages.InvokeAsync(row))">@L["Topics:Actions:ClearMessages"]</MudMenuItem>
-                                        <MudMenuItem OnClick="@(() => OnDelete.InvokeAsync(row))">@L["Common:Actions:Delete"]</MudMenuItem>
-                                    </MudMenu>
+                                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Database"
+                                               Href="@detailsUrl">@L["Replica:Inspect"]</MudButton>
+                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Eye"
+                                                   Href="@(canInspect ? Inspect("topic", row.TopicName, "messages") : null)" Disabled="@(!canInspect)"
+                                                   title="@L["Replica:RecentMessages"]" aria-label="@L["Replica:RecentMessages"]" />
+                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Split" Disabled="@(!canMutate)"
+                                                   OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))" title="@L["Replica:IncreasePartitions"]" aria-label="@L["Replica:IncreasePartitions"]" />
+                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Clock" Disabled="@(!canMutate)"
+                                                   OnClick="@(() => OnUpdateRetention.InvokeAsync(row))" title="@L["Replica:EditRetention"]" aria-label="@L["Replica:EditRetention"]" />
+                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.ClearList" Color="Color.Error" Disabled="@(!canMutate)"
+                                                   OnClick="@(() => OnClearMessages.InvokeAsync(row))" title="@L["Topics:Actions:ClearMessages"]" aria-label="@L["Topics:Actions:ClearMessages"]" />
+                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Delete" Color="Color.Error" Disabled="@(!canMutate)"
+                                                   OnClick="@(() => OnDelete.InvokeAsync(row))" title="@L["Common:Actions:Delete"]" aria-label="@L["Common:Actions:Delete"]" />
                                 </div>
                             </td>
                         </tr>
@@ -156,7 +175,6 @@ else
                 </tbody>
             </table></div>
         }
-        <footer class="kf-grid-foot">@L["Replica:Results", rows.Length, topics.Count]</footer>
     </section>
 }
 

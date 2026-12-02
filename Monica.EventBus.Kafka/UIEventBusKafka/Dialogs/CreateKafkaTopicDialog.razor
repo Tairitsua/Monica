@@ -1,7 +1,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false">
+<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--compact">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:CreateTitle"]" /></TitleContent>
     <DialogContent>
         <div class="kafka-dialog-body">
@@ -15,10 +15,18 @@
                     </MudAlert>
                 }
 
-                <MudTextField T="string" @bind-Value="_topicName" Label="@L["Topics:Fields:TopicName"]" Required="true" RequiredError="@L["Topics:Validation:NameRequired"]" />
-                <MudNumericField T="int" @bind-Value="_partitions" Label="@L["Topics:Fields:Partitions"]" Min="1" />
-                <MudNumericField T="int" @bind-Value="_replicationFactor" Label="@L["Topics:Fields:ReplicationFactor"]" Min="1" Max="@short.MaxValue" />
-                <MudNumericField T="long?" @bind-Value="_retentionMs" Label="@L["Topics:Fields:RetentionMs"]" Min="1" />
+                <div class="kafka-topic-fields">
+                    <div class="kafka-topic-wide">
+                        <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_topicName"
+                                      Label="@L["Topics:Fields:TopicName"]" Required="true" RequiredError="@L["Topics:Validation:NameRequired"]" />
+                    </div>
+                    <MudNumericField T="int" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_partitions" Label="@L["Topics:Fields:Partitions"]" Min="1" />
+                    <MudNumericField T="int" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_replicationFactor" Label="@L["Topics:Fields:ReplicationFactor"]" Min="1" Max="@short.MaxValue" />
+                    <div class="kafka-topic-wide">
+                        <MudNumericField T="long?" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_retentionMs" Label="@L["Topics:Fields:RetentionMs"]" Min="1" />
+                    </div>
+                </div>
+                <KafkaRetentionPresets ValueChanged="SelectRetention" />
             </MudStack>
         </div>
     </DialogContent>
@@ -42,6 +50,12 @@
     private long? _retentionMs;
 
     private string? _errorMessage;
+
+    private void SelectRetention(long milliseconds)
+    {
+        _retentionMs = milliseconds;
+        _errorMessage = null;
+    }
 
     private void Save()
     {

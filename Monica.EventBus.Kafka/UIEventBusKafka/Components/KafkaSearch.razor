@@ -1,8 +1,17 @@
-<label class="kf-search">
+@inject IStringLocalizer<EventBusKafkaResource> L
+
+<div class="kf-search mo-vl-search-clearable">
     <MoIcon Icon="@MoIcons.Search" Size="15px" />
     <input type="search" aria-label="@Label" placeholder="@Label" value="@Value"
            @oninput="args => ValueChanged.InvokeAsync(args.Value?.ToString())" />
-</label>
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="mo-vl-search-clear" aria-label="@L["Replica:ClearSearch"]" title="@L["Replica:ClearSearch"]"
+                @onclick="() => ValueChanged.InvokeAsync(null)">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+</div>
 
 @code {
     [Parameter, EditorRequired] public string Label { get; set; } = "";

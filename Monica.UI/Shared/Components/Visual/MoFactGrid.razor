@@ -3,12 +3,26 @@
     @foreach (var fact in Facts)
     {
         <div class="mo-vl-fact">
-            <dt>@fact.Label</dt>
+            @if (fact.Role is { } role)
+            {
+                <dt class="mo-vl-fact-role">
+                    <span aria-hidden="true" class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass()"></span>
+                    <span>@fact.Label</span>
+                </dt>
+            }
+            else
+            {
+                <dt>@fact.Label</dt>
+            }
             <dd>
                 @fact.Value
                 @if (!string.IsNullOrWhiteSpace(fact.Unit))
                 {
                     <small>@fact.Unit</small>
+                }
+                @if (!string.IsNullOrWhiteSpace(fact.Detail))
+                {
+                    <span class="mo-vl-fact-detail">@fact.Detail</span>
                 }
             </dd>
         </div>

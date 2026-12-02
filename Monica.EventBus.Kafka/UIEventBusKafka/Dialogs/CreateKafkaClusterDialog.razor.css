@@ -6,24 +6,13 @@
     min-width: 0;
 }
 
-.cluster-editor-section {
-    --cluster-section-accent: var(--mud-palette-primary);
-}
-
-.cluster-connection-section {
-    --cluster-section-accent: var(--mud-palette-info);
-}
-
-.cluster-security-section {
-    --cluster-section-accent: var(--mud-palette-warning);
-}
-
 .cluster-editor-section ::deep .cluster-section-surface {
     width: 100%;
     min-width: 0;
-    padding: 1.25rem;
-    border-color: color-mix(in srgb, var(--cluster-section-accent) 28%, var(--mud-palette-lines-default));
-    background-color: color-mix(in srgb, var(--cluster-section-accent) 4%, var(--mud-palette-surface));
+    padding: 14px 16px;
+    border-color: var(--mud-palette-lines-default);
+    border-radius: 10px;
+    background: var(--mud-palette-background);
 }
 
 .cluster-section-header {
@@ -36,8 +25,8 @@
 .cluster-section-title {
     margin: 0;
     color: var(--mud-palette-text-primary);
-    font-size: 1rem;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
     line-height: 1.4;
     overflow-wrap: anywhere;
 }
@@ -45,13 +34,13 @@
 .cluster-section-description {
     margin: 0.25rem 0 0;
     color: var(--mud-palette-text-secondary);
-    font-size: 0.875rem;
+    font-size: 12px;
     line-height: 1.5;
     overflow-wrap: anywhere;
 }
 
 .cluster-section-content {
-    margin-top: 1rem;
+    margin-top: 10px;
 }
 
 .cluster-editor ::deep .mud-input-label.mud-input-error,

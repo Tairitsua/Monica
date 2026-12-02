@@ -19,7 +19,7 @@
                     aria-pressed="@(Selected == item.Key ? "true" : "false")"
                     @onfocus="() => _current = index" @onkeydown="e => StepAsync(e, index)"
                     @onclick="() => SelectedChanged.InvokeAsync(item.Key)">
-                <span class="kf-dist-label"><span class="mo-vl-swatch @item.Role.ToCssClass() @(item.Count == 0 ? "mo-vl-swatch--empty" : null)" aria-hidden="true"></span>@item.Label</span>
+                <span class="kf-dist-label"><span class="mo-vl-swatch mo-vl-swatch--instrument @item.Role.ToCssClass() @(item.Count == 0 ? "mo-vl-swatch--empty" : null)" aria-hidden="true"></span><span title="@item.Label">@item.Label</span></span>
                 <span class="kf-mini-track" aria-hidden="true">
                     <span class="kf-mini-fill @(item.Unobserved ? "kf-unobserved" : null)" style="@($"width:{KafkaWorkspaceEvidence.Proportion(item.Count, Maximum)}")"></span>
                 </span>

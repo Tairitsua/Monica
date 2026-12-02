@@ -8,6 +8,12 @@ namespace Monica.EventBus.Kafka.UIEventBusKafka.Support;
 
 internal static class KafkaWorkspaceEvidence
 {
+    public static string FormatCount(long? value, IStringLocalizer localizer) =>
+        value?.ToString("N0", CultureInfo.CurrentCulture) ?? localizer["Replica:Unavailable"];
+
+    public static string FormatRate(double? value, IStringLocalizer localizer) =>
+        value?.ToString("N1", CultureInfo.CurrentCulture) ?? localizer["Replica:Unavailable"];
+
     public static string ClusterStatus(KafkaClusterSummary? cluster) => cluster switch
     {
         null => "none",

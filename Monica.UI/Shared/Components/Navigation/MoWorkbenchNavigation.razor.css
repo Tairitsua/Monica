@@ -56,3 +56,19 @@
 .mo-workbench-navigation--compact ::deep a { min-height: 32px; padding: 0 12px; gap: 7px; }
 .mo-workbench-navigation--compact ::deep a[aria-current="page"] { color: color-mix(in srgb, var(--mud-palette-primary) 78%, var(--mud-palette-text-primary)); }
 .mo-workbench-navigation--compact ::deep :is(.mud-icon-root, .mo-icon) { width: 15px; height: 15px; }
+
+.mo-workbench-navigation--joined { padding-bottom: 0; border-bottom: 0; }
+.mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a {
+    gap: 6px;
+    padding-inline: 10px;
+    border-radius: var(--mo-radius-control, 6px);
+    color: var(--mud-palette-text-secondary);
+    white-space: nowrap;
+}
+.mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a:hover {
+    color: var(--mud-palette-text-primary);
+}
+.mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a[aria-current="page"] {
+    background: color-mix(in srgb, var(--mud-palette-primary) 11%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mud-palette-primary) 76%, var(--mud-palette-text-primary));
+}

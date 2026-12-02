@@ -135,6 +135,27 @@
     .mo-side-sheet--inset-header.mo-side-sheet--compact .mo-side-sheet-heading { padding-block-start: 14px; }
 }
 /* A reading toolbar keeps related evidence marks with the native tab choices. */
+.mo-side-sheet--separated-header.mo-side-sheet--inset-header {
+    --mo-side-sheet-gutter: 20px;
+}
+.mo-side-sheet--separated-header.mo-side-sheet--inset-header .mo-side-sheet-heading {
+    padding-block: 18px 16px;
+    box-shadow: inset 0 -1px 0 var(--mud-palette-divider);
+}
+.mo-side-sheet--separated-header.mo-side-sheet--inset-header .mo-side-sheet-heading:has(+ .mo-side-sheet-header:not(:empty)) { padding-block-end: 16px; }
+.mo-side-sheet--separated-header.mo-side-sheet--inset-header .mo-side-sheet-close { margin: 0; }
+.mo-side-sheet--separated-header .mo-side-sheet-header { padding-block-start: 18px; }
+.mo-side-sheet--separated-header.mo-side-sheet--inset-header:has(.mo-side-sheet-header:not(:empty)) .mo-side-sheet-tabs > .mud-tabs-tabbar {
+    padding-block-start: 18px;
+}
+.mo-side-sheet--separated-header.mo-side-sheet--tonal-tabs .mo-side-sheet-tabs .mud-tab {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+.mo-side-sheet--separated-header.mo-side-sheet--tonal-tabs .mo-side-sheet-tabs .mud-tab.mud-tab-active { font-weight: 500; }
+.mo-side-sheet--separated-header .mo-side-sheet-tabs .mud-tab { gap: 7px; }
+
 .mo-side-sheet--inset-header.mo-side-sheet--tab-accessory .mo-side-sheet-tabs > .mud-tabs-tabbar {
     border-bottom: 0;
     padding-block: 18px 0;

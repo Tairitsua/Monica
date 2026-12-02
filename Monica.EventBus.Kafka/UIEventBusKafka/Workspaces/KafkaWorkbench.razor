@@ -10,12 +10,13 @@
 
 <PageTitle>@L[$"Workbench:Titles:{Workspace}"]</PageTitle>
 
-<div @ref="_workbenchRoot" class="kafka-workbench mo-page-shell mo-page-shell--full-width" aria-busy="@(IsWorking ? "true" : null)">
-    <MoPageMasthead Title="@L[$"Workbench:Titles:{Workspace}"]" Icon="@NavigationItems.First(item => item.Workspace == Workspace).Icon"
+<div class="mo-workbench-container">
+<div @ref="_workbenchRoot" class="kafka-workbench mo-page-shell mo-page-shell--workbench mo-page-shell--full-width" aria-busy="@(IsWorking ? "true" : null)">
+    <MoPageMasthead Title="@L[$"Workbench:Titles:{Workspace}"]" Icon="@(Workspace == KafkaWorkspace.Overview ? MoIcons.Database : NavigationItems.First(item => item.Workspace == Workspace).Icon)"
                     Crumb="@L["Workbench:Eyebrow"]">
         <Meta>
-            <KafkaStatus Role="@KafkaWorkspaceEvidence.ClusterRole(ClusterStatus)" Text="@L[$"Replica:ClusterState:{ClusterStatus}"]" />
-            <span class="kf-zone">@UiTime.FormatZoneLabel(CapturedAt ?? DateTimeOffset.UtcNow)</span>
+            <KafkaStatus Role="@KafkaWorkspaceEvidence.ClusterRole(ClusterStatus)" Text="@L[$"Replica:ClusterState:{ClusterStatus}"]" Live="@(ClusterStatus == "reachable")" />
+            <span class="mo-vl-capsule mo-vl-capsule--outline">@L["Replica:TimeZone", UiTime.FormatZoneLabel(CapturedAt ?? DateTimeOffset.UtcNow)]</span>
         </Meta>
         <Actions>
             @if (CapturedAt is { } at)
@@ -44,16 +45,16 @@
     </MoPageMasthead>
 
     <div class="kf-rail">
-        <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:NavigationLabel"]">
+        <MoWorkbenchNavigation Compact="true" Joined="true" Label="@L["Workbench:NavigationLabel"]">
             @foreach (var item in NavigationItems)
             {
                 var (count, role) = Attention(item.Workspace);
-                <a href="@WorkspaceUrl(item.Workspace)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
+                <a href="@WorkspaceUrl(item.Workspace)" class="@(count == 0 ? "kf-nav-slot" : null)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
                     <MoIcon Icon="@item.Icon" Size="15px" />
                     <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>
                     @if (count > 0)
                     {
-                        <span class="mo-vl-badge @role.ToCssClass()" aria-label="@L["Replica:AttentionCount", count]">@count</span>
+                        <span class="mo-vl-badge mo-vl-badge--count @role.ToCssClass()" aria-label="@L["Replica:AttentionCount", count]">@count</span>
                     }
                 </a>
             }
@@ -62,7 +63,7 @@
         {
             <div class="kf-cluster-picker">
                 <MudSelect T="string" Value="@State.SelectedClusterId" ValueChanged="SelectContextAsync"
-                           aria-label="@L["Workbench:ClusterContext"]" Class="mo-select-compact" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           aria-label="@L["Workbench:ClusterContext"]" Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense"
                            Disabled="@IsWorking" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                     @if (State.IsSelectedClusterUnavailable && State.SelectedClusterId is { } missingId)
                     {
@@ -75,9 +76,9 @@
                 </MudSelect>
                 @if (State.SelectedCluster is { } cluster)
                 {
-                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
+                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
                                    Disabled="@(IsWorking || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => TestClusterAsync(cluster))" />
-                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Info" Size="Size.Small" Href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)"
+                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Info" Size="Size.Small" Href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)"
                                    title="@L["Common:Actions:Details"]" aria-label="@L["Common:Actions:Details"]" />
                 }
             </div>
@@ -157,4 +158,5 @@
                                 OnClearMessages="ClearMessagesAsync" OnPartitions="OpenPartitionsAsync" OnRetention="OpenRetentionAsync" OnDismiss="CloseInspector" />
         }
     }
+</div>
 </div>

@@ -1,122 +1,311 @@
 .kafka-workbench {
     display: grid;
-    gap: 12px;
+    gap: 22px;
     min-width: 0;
-    container: kafka-page / inline-size;
     color: var(--mud-palette-text-primary);
     font-size: 13px;
 }
 
-.kf-zone, .kf-captured { color: var(--mud-palette-text-secondary); }
-.kf-captured { display: grid; justify-items: end; margin-inline-end: 3px; font-variant-numeric: tabular-nums; line-height: 1.15; }
-.kf-captured time { font-family: var(--mo-font-family-mono); color: var(--mud-palette-text-primary); }
+.kf-captured {
+    display: grid;
+    justify-items: end;
+    margin-inline-end: 10px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+}
+.kf-captured > small { font-size: inherit; }
+.kf-captured time {
+    color: var(--mud-palette-text-primary);
+    font: 500 13px var(--mo-font-family-mono);
+}
 
-.kf-rail { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.kf-rail ::deep nav { min-width: 0; }
-.kf-cluster-picker { display: flex; align-items: center; gap: 3px; min-width: 0; }
-.kf-cluster-picker ::deep .mo-select-compact { min-width: min(15rem, 100%); }
-.kf-cluster-picker ::deep .mud-input-root { max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.kf-rail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-block-start: -6px;
+    padding-block-end: 10px;
+    box-shadow: inset 0 -1px 0 var(--mud-palette-divider);
+}
+/* Keep the rail's wrapping stable when a probe removes the last attention badge. */
+.kf-rail ::deep .kf-nav-slot::after {
+    content: "";
+    flex: none;
+    inline-size: calc(12px + 1ch);
+    font: 600 11px/1 var(--mo-font-family-mono);
+}
+.kf-cluster-picker {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: auto;
+    --mo-compact-select-height: 32px;
+}
+.kf-cluster-picker ::deep .mo-select-compact { width: 221px; min-width: 0; }
+.kf-cluster-picker ::deep .mud-input-root { overflow: hidden; text-overflow: ellipsis; }
 
 .kafka-workbench ::deep .kf-signature { overflow: clip; --mo-vl-display-size: clamp(48px, 6vw, 72px); }
 .kafka-workbench ::deep .kf-decision {
-    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 20px;
-    padding: 22px 24px 18px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface)), var(--mud-palette-surface));
+    display: grid;
+    grid-template-columns: minmax(0, 48%) minmax(0, 1fr);
+    align-items: center;
+    gap: 18px 36px;
+    padding: 24px 28px 20px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface)), var(--mud-palette-surface));
 }
-.kafka-workbench ::deep .kf-kicker { margin: 0 0 5px; font-size: 12px; font-weight: 530; color: var(--mud-palette-text-secondary); }
-.kafka-workbench ::deep .kf-finding { margin: 0; max-width: 66ch; line-height: 1.65; font-size: 14px; overflow-wrap: anywhere; }
+.kafka-workbench ::deep .kf-kicker {
+    margin: 0 0 10px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+}
+.kafka-workbench ::deep .kf-finding {
+    justify-self: end;
+    max-width: 66ch;
+    margin: 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: 14px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
 .kafka-workbench ::deep .kf-display-word { font-size: clamp(28px, 3.6vw, 42px); font-weight: 600; line-height: 1.12; letter-spacing: -.03em; }
 .kafka-workbench ::deep .kf-muted { color: var(--mud-palette-text-secondary); font-size: 12px; }
 .kafka-workbench ::deep .kf-reasons {
-    display: flex; flex-wrap: wrap; gap: 5px 16px; margin-top: 9px; color: var(--mud-palette-text-secondary); font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-block-start: 14px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12.5px;
 }
-.kafka-workbench ::deep .kf-reasons > span { display: inline-flex; align-items: center; gap: 5px; }
+.kafka-workbench ::deep .kf-reasons > span { display: inline-flex; align-items: center; gap: 7px; }
 .kafka-workbench ::deep .kf-zero { background: transparent; border: 1px solid var(--mo-vl-role); }
 
-.kafka-workbench ::deep .kf-instrument { padding: 12px 22px 22px; min-width: 0; }
+.kafka-workbench ::deep .kf-instrument {
+    min-width: 0;
+    padding: 18px 28px 20px;
+    box-shadow: inset 0 1px 0 var(--mud-palette-divider);
+}
 .kafka-workbench ::deep .kf-region-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; min-width: 0; }
-.kafka-workbench ::deep .kf-region-heading > div { flex: 1 1 220px; }
+.kafka-workbench ::deep .kf-region-heading > div { flex: 1 1 220px; min-width: 0; }
 .kafka-workbench ::deep .kf-region-heading h2,
-.kafka-workbench ::deep .kf-region h2 { font-size: 15px; line-height: 1.3; font-weight: 660; margin: 0; }
-.kafka-workbench ::deep .kf-region-heading p { margin: 3px 0 0; color: var(--mud-palette-text-secondary); font-size: 12px; }
-.kafka-workbench ::deep .kf-tile {
-    display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px;
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 78%, var(--mud-palette-text-primary));
+.kafka-workbench ::deep .kf-region h2 { font-size: 15px; line-height: 1.3; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+.kafka-workbench ::deep .kf-region-heading p { margin: 3px 0 0; color: var(--mud-palette-text-secondary); font-size: 12.5px; max-width: 72ch; }
+.kafka-workbench ::deep .kf-conduit {
+    display: grid;
+    grid-template-columns: minmax(0, .95fr) 24px minmax(0, 1.05fr) 24px minmax(0, 1.1fr);
+    align-items: stretch;
+    gap: 10px;
 }
-
-.kafka-workbench ::deep .kf-conduit,
-.kafka-workbench ::deep .kf-distributions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.kafka-workbench ::deep .kf-distributions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .kafka-workbench ::deep .kf-distributions.kf-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.kafka-workbench ::deep .kf-stage, .kafka-workbench ::deep .kf-dist-col {
-    min-width: 0; padding: 12px; border: 1px solid var(--mud-palette-divider); border-radius: 8px;
-    background: color-mix(in srgb, var(--mud-palette-background) 53%, var(--mud-palette-surface));
+.kafka-workbench ::deep :is(.kf-stage, .kf-dist-col) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    border-radius: 10px;
+    background: var(--mud-palette-background);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
 }
-.kafka-workbench ::deep .kf-stage { position: relative; }
-.kafka-workbench ::deep .kf-stage:not(:last-child)::after {
-    content: "›"; position: absolute; inset-inline-end: -11px; top: 23px; color: var(--mud-palette-text-secondary);
+.kafka-workbench ::deep .kf-dist-col { padding: 12px 14px; }
+.kafka-workbench ::deep .kf-stage { gap: 0; }
+.kafka-workbench ::deep .kf-conduit-instrument { padding: 20px 28px 24px; }
+.kafka-workbench ::deep .kf-instrument .kf-region-heading { margin-bottom: 14px; }
+.kafka-workbench ::deep .kf-conduit-instrument .kf-region-heading { margin-bottom: 16px; align-items: flex-start; }
+.kafka-workbench ::deep .kf-conduit-arrow { display: grid; place-items: center; color: var(--mud-palette-text-secondary); }
+.kafka-workbench ::deep .kf-stage-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    box-shadow: inset 0 -1px 0 var(--mud-palette-divider);
 }
-.kafka-workbench ::deep .kf-stage header { display: flex; align-items: center; gap: 9px; overflow-wrap: anywhere; }
-.kafka-workbench ::deep .kf-stage header > div { flex: 1; min-width: 0; }
-.kafka-workbench ::deep .kf-stage h3 { margin: 0; font-size: 15px; line-height: 1.35; }
+.kafka-workbench ::deep .kf-stage-head > div { flex: 1; min-width: 0; }
+.kafka-workbench ::deep .kf-stage-head h3 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .kafka-workbench ::deep .kf-stage small { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
-.kafka-workbench ::deep .kf-stage-facts {
-    display: grid; gap: 4px; padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--mud-palette-divider); overflow-wrap: anywhere;
+.kafka-workbench ::deep .kf-stage-link {
+    color: color-mix(in srgb, var(--mud-palette-primary) 78%, var(--mud-palette-text-primary));
+    font-size: 12px;
+    font-weight: 500;
 }
-.kafka-workbench ::deep .kf-stage-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 10px; }
-.kafka-workbench ::deep .kf-stage-facts > div > span:first-child { color: var(--mud-palette-text-secondary); }
-.kafka-workbench ::deep .kf-stage-facts .kf-brokers { justify-content: flex-start; gap: 5px; }
-.kafka-workbench ::deep .kf-overview-lower { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; }
-.kafka-workbench ::deep .kf-region { padding: 15px; min-width: 0; }
-.kafka-workbench ::deep .kf-readiness { align-self: start; }
-.kafka-workbench ::deep .kf-readiness > a { display: inline-flex; align-items: center; gap: 4px; margin-block: 12px 4px; }
-
-.kafka-workbench ::deep .kf-record-list { list-style: none; margin: 0; padding: 0; }
+.kafka-workbench ::deep .kf-stage-body { display: flex; flex-direction: column; gap: 10px; flex: 1; padding: 12px 14px; min-width: 0; }
+.kafka-workbench ::deep .kf-stage-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: var(--mo-radius-tile, 8px);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-primary);
+    overflow-wrap: anywhere;
+}
+.kafka-workbench ::deep .kf-stage-card:hover { box-shadow: inset 0 0 0 1px var(--mud-palette-primary); }
+.kafka-workbench ::deep .kf-stage-card:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.kafka-workbench ::deep .kf-stage-card > span:first-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.kafka-workbench ::deep .kf-stage-card strong { font-size: 13.5px; font-weight: 600; }
+.kafka-workbench ::deep .kf-brokers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.kafka-workbench ::deep .kf-stage-foot { margin-top: auto; padding-top: 6px; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.kafka-workbench ::deep .kf-stage-facts { display: flex; flex-direction: column; margin: 0; }
+.kafka-workbench ::deep .kf-stage-facts > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    padding-block: 7px;
+    border-bottom: 1px dashed var(--mud-palette-divider);
+    overflow-wrap: anywhere;
+}
+.kafka-workbench ::deep .kf-stage-facts > div:first-child { padding-top: 2px; }
+.kafka-workbench ::deep .kf-stage-facts > div:last-child { border-bottom: 0; padding-bottom: 2px; }
+.kafka-workbench ::deep .kf-stage-facts > div > span:first-child { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.kafka-workbench ::deep .kf-stage-facts strong { font-weight: 600; }
+.kafka-workbench ::deep .kf-overview-lower { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .85fr); gap: 20px; align-items: start; }
+.kafka-workbench ::deep .kf-region { padding: 16px 20px 18px; min-width: 0; }
+.kafka-workbench ::deep .kf-readiness > a { display: inline-flex; align-items: center; gap: 4px; margin-block-start: 12px; }
+.kafka-workbench ::deep .kf-record-list { display: grid; gap: 4px; list-style: none; margin: 0 -8px; padding: 0; }
 .kafka-workbench ::deep .kf-record-line {
-    display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 14px; align-items: center; gap: 9px; padding: 8px 7px;
-    color: var(--mud-palette-text-primary); border-top: 1px solid var(--mud-palette-divider); text-decoration: none; overflow-wrap: anywhere;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) auto 16px;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: var(--mo-radius-tile, 8px);
+    color: var(--mud-palette-text-primary);
+    text-decoration: none;
+    overflow-wrap: anywhere;
 }
-.kafka-workbench ::deep .kf-record-line small { display: block; color: var(--mud-palette-text-secondary); }
+.kafka-workbench ::deep .kf-record-line strong { font-size: 13px; font-weight: 600; }
+.kafka-workbench ::deep .kf-record-line small { display: block; margin-top: 2px; color: var(--mud-palette-text-secondary); font-size: 12px; }
 .kafka-workbench ::deep .kf-record-line:hover { background: var(--mud-palette-action-default-hover); }
 
 .kafka-workbench ::deep .kf-cluster-head {
-    display: grid; grid-template-columns: minmax(170px, .8fr) minmax(0, 1.8fr) auto; align-items: center; gap: 15px;
-    padding: 17px 19px; --mo-vl-display-size: 39px;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--mud-palette-primary) 4%, var(--mud-palette-surface)), var(--mud-palette-surface));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px 28px;
+    padding: 20px 24px 16px;
+    --mo-vl-display-size: clamp(28px, 3vw, 38px);
 }
-.kafka-workbench ::deep .kf-cluster-controls,
-.kafka-workbench ::deep .kf-inventory { padding: 14px; }
-.kafka-workbench ::deep .kf-cluster-controls { display: grid; gap: 7px; border-top: 1px solid var(--mud-palette-divider); }
-.kafka-workbench ::deep .kf-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.kafka-workbench ::deep .kf-cluster-controls {
+    display: grid;
+    gap: 8px;
+    padding: 11px 24px;
+    background: color-mix(in srgb, var(--mud-palette-background) 62%, var(--mud-palette-surface));
+    box-shadow: inset 0 1px 0 var(--mud-palette-divider), inset 0 -1px 0 var(--mud-palette-divider);
+}
+.kafka-workbench ::deep .kf-cluster-workbench, .kafka-workbench ::deep .kf-inventory { overflow: clip; }
+.kafka-workbench ::deep .kf-cluster-head .kf-finding {
+    justify-self: start;
+    font-size: 13.5px;
+    line-height: 1.65;
+}
+.kafka-workbench ::deep .kf-cluster-head .mo-vl-display__unit { font-size: 13.5px; }
+.kafka-workbench ::deep .kf-cluster-head .mo-vl-display { margin-block-start: 2px; line-height: 1.05; }
+.kafka-workbench ::deep .kf-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    min-width: 0;
+}
+.kafka-workbench ::deep :is(.kf-source-rail, .kf-footer-note) { display: flex; align-items: center; gap: 7px; }
 .kafka-workbench ::deep .mo-vl-chips > .mo-vl-button { align-self: center; }
-.kafka-workbench ::deep .kf-cluster-controls .kf-toolbar .kf-search { margin-inline-start: auto; }
-.kafka-workbench ::deep .kf-sort { min-width: 128px; margin-inline-start: auto; }
+.kafka-workbench ::deep .kf-cluster-controls .kf-toolbar .kf-search { margin-inline-start: auto; max-width: 280px; }
+.kafka-workbench ::deep .kf-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+    margin-inline-start: auto;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    --mo-compact-select-height: 30px;
+}
+.kafka-workbench ::deep .kf-sort .mo-select-compact { min-width: 152px; }
 .kafka-workbench ::deep .kf-active-filters { margin-top: 8px; }
 .kafka-workbench ::deep .kf-search {
-    display: flex; align-items: center; gap: 6px; width: min(100%, 252px); min-width: 0; height: 34px; padding: 0 9px;
-    color: var(--mud-palette-text-secondary); border: 1px solid var(--mud-palette-lines-inputs); border-radius: 6px;
+    display: flex;
+    flex: 1 1 220px;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 340px;
+    height: 32px;
+    padding: 0 10px;
+    color: var(--mud-palette-text-secondary);
+    background: var(--mud-palette-surface);
+    border-radius: var(--mo-radius-control, 6px);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
 }
 .kafka-workbench ::deep .kf-search:focus-within { outline: 1px solid var(--mud-palette-primary); outline-offset: 0; }
 .kafka-workbench ::deep .kf-search input {
-    width: 100%; min-width: 0; color: var(--mud-palette-text-primary); outline: none; border: 0; background: transparent; font: inherit;
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--mud-palette-text-primary);
+    outline: none;
+    border: 0;
+    background: transparent;
+    font: inherit;
 }
-.kafka-workbench ::deep .kf-inventory .kf-region-heading { margin-bottom: 12px; }
+.kafka-workbench ::deep .kf-search input::placeholder { color: var(--mud-palette-text-secondary); }
+.kafka-workbench ::deep .kf-inventory .kf-region-heading { margin: 0; padding: 16px 20px 12px; }
+.kafka-workbench ::deep .kf-inventory .kf-toolbar { padding: 0 20px 14px; }
+.kafka-workbench ::deep .kf-inventory .kf-active-filters { padding: 0 20px 12px; }
 
-.kafka-workbench ::deep .kf-dist-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px; align-items: baseline; margin-bottom: 5px; }
-.kafka-workbench ::deep .kf-dist-head h3 { margin: 0; font-size: 12px; font-weight: 650; }
+.kafka-workbench ::deep .kf-dist-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+}
+.kafka-workbench ::deep .kf-dist-head h3 { margin: 0; font-size: 12.5px; font-weight: 600; }
 .kafka-workbench ::deep .kf-dist-head > span, .kafka-workbench ::deep .kf-dist-foot { color: var(--mud-palette-text-secondary); font-size: 11px; }
-.kafka-workbench ::deep .kf-dist-stack { height: 5px; display: flex; gap: 1px; overflow: hidden; border-radius: 3px; margin-block: 5px; }
+.kafka-workbench ::deep .kf-dist-stack { height: 7px; display: flex; gap: 2px; overflow: hidden; border-radius: 4px; margin-block-end: 2px; }
 .kafka-workbench ::deep .kf-dist-stack > span { background: var(--mo-vl-role); }
 .kafka-workbench ::deep .kf-dist-row {
-    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(26px, .55fr) minmax(20px, auto);
-    align-items: center; gap: 7px; width: 100%; min-height: 27px; padding: 3px 5px; border: 0; border-radius: 4px;
-    background: transparent; color: var(--mud-palette-text-primary); cursor: pointer; font: inherit; font-size: 12px; text-align: start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(32px, 76px) 26px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--mo-radius-control, 6px);
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-size: 12.5px;
+    text-align: start;
 }
 .kafka-workbench ::deep .kf-dist-row b { text-align: end; }
-.kafka-workbench ::deep .kf-dist-row:hover,
-.kafka-workbench ::deep .kf-dist-row[aria-pressed="true"] { background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mud-palette-surface)); }
+.kafka-workbench ::deep .kf-dist-row:hover {
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+}
+.kafka-workbench ::deep .kf-dist-row[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mo-vl-role) 13%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px var(--mo-vl-role);
+    color: color-mix(in srgb, var(--mo-vl-role) 70%, var(--mud-palette-text-primary));
+}
+.kafka-workbench ::deep .kf-dist-rows { display: grid; gap: 3px; }
+.kafka-workbench ::deep .kf-dist-col .kf-mini-track {
+    height: 6px;
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+}
 .kafka-workbench ::deep .kf-dist-row:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
-.kafka-workbench ::deep .kf-dist-label { display: flex; align-items: center; min-width: 0; gap: 5px; overflow-wrap: anywhere; }
+.kafka-workbench ::deep .kf-dist-label { display: flex; align-items: center; min-width: 0; gap: 7px; }
+.kafka-workbench ::deep .kf-dist-label > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kafka-workbench ::deep .kf-dist-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .kafka-workbench ::deep .kf-mini-track { display: block; min-width: 16px; height: 5px; overflow: hidden; border-radius: 5px; background: var(--mud-palette-action-default-hover); }
 .kafka-workbench ::deep .kf-mini-fill { display: block; height: 100%; border-radius: inherit; background: var(--mo-vl-role); }
@@ -124,44 +313,91 @@
 .kafka-workbench ::deep .kf-missing { padding: 2px 5px; border-radius: 3px; color: var(--mud-palette-text-secondary); }
 .kafka-workbench ::deep .kf-tone { color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mud-palette-text-primary)); }
 
-.kafka-workbench ::deep .kf-table-wrap { max-width: 100%; margin-top: 12px; }
+.kafka-workbench ::deep .kf-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; border-block-start: 1px solid var(--mud-palette-divider); }
+.kafka-workbench ::deep .kf-cluster-workbench .kf-table-wrap { padding: 2px 12px 4px; border-block-start: 0; }
+.kafka-workbench ::deep .kf-table tbody:last-child tr:last-child td { border-bottom: 0; }
 .kafka-workbench ::deep .kf-table { width: 100%; border-spacing: 0; text-align: start; table-layout: auto; }
 .kafka-workbench ::deep .kf-table th, .kafka-workbench ::deep .kf-table td {
-    padding: 9px 11px; border-bottom: 1px solid var(--mud-palette-divider); text-align: start; vertical-align: middle; overflow-wrap: anywhere;
+    padding: 11px 14px; border-bottom: 1px solid var(--mud-palette-divider); text-align: start; vertical-align: middle; overflow-wrap: anywhere;
 }
-.kafka-workbench ::deep .kf-table thead { background: color-mix(in srgb, var(--mud-palette-background) 64%, var(--mud-palette-surface)); color: var(--mud-palette-text-secondary); }
-.kafka-workbench ::deep .kf-table th { font-size: 11.5px; font-weight: 600; }
+.kafka-workbench ::deep .kf-table thead { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); }
+.kafka-workbench ::deep .kf-table th { padding: 9px 14px; font-size: 12px; font-weight: 500; }
+.kafka-workbench ::deep .kf-cluster-table :is(th, td) { padding: 10px; }
+.kafka-workbench ::deep .kf-table :is(th, td).kf-numeric { text-align: end; }
+.kafka-workbench ::deep .kf-table th:last-child { text-align: end; }
+.kafka-workbench ::deep .kf-table .kf-cell-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.kafka-workbench ::deep .kf-table .kf-row-diagnostic {
+    padding: 6px 10px;
+    border-radius: var(--mo-radius-control, 6px);
+    background: color-mix(in srgb, var(--mud-palette-error) 9%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mud-palette-error) 72%, var(--mud-palette-text-primary));
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
 .kafka-workbench ::deep .kf-table tbody small { display: block; font-size: 11.5px; line-height: 1.4; }
 .kafka-workbench ::deep .kf-table tbody small:not(.kf-tone) { color: var(--mud-palette-text-secondary); }
 .kafka-workbench ::deep .kf-table code,
 .kafka-workbench ::deep .kf-watermark { font-family: var(--mo-font-family-mono); font-size: 12px; }
-.kafka-workbench ::deep .kf-table .mo-vl-link { font-weight: 650; }
 .kafka-workbench ::deep .kf-table .kf-identity,
 .kafka-workbench ::deep .kf-record-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .kafka-workbench ::deep .kf-record-meta:not(:empty) { margin-top: 2px; }
-.kafka-workbench ::deep .kf-row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1px; }
-.kafka-workbench ::deep .kf-ledger-meter { display: grid; grid-template-columns: minmax(18px, 1fr) auto; gap: 6px; align-items: center; }
+.kafka-workbench ::deep .kf-row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+.kafka-workbench ::deep .kf-ledger-meter { display: inline-grid; grid-template-columns: auto minmax(48px, 76px); gap: 8px; align-items: center; min-width: 100px; }
 .kafka-workbench ::deep .kf-selected { background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface)); }
-.kafka-workbench ::deep .kf-diagnostic td { font-size: 12px; color: var(--mud-palette-text-secondary); padding-block: 4px 8px; }
+.kafka-workbench ::deep .kf-diagnostic td { padding-block: 0 10px; }
+.kafka-workbench ::deep .kf-data-row:has(+ .kf-diagnostic) td { padding-bottom: 5px; border-bottom: 0; }
 .kafka-workbench ::deep .kf-diagnostic .mo-icon { display: inline-block; vertical-align: middle; margin-inline-end: 5px; color: var(--mud-palette-warning); }
-.kafka-workbench ::deep .kf-grid-foot { padding: 9px 12px; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.kafka-workbench ::deep .kf-grid-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+    padding: 11px 20px;
+    border-top: 1px solid var(--mud-palette-divider);
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+}
+.kafka-workbench ::deep .kf-cluster-workbench .kf-grid-foot {
+    padding-inline: 24px;
+    background: color-mix(in srgb, var(--mud-palette-background) 50%, var(--mud-palette-surface));
+}
 
-.kafka-workbench ::deep .kf-sampling, .kafka-workbench ::deep .kf-sampling-copy, .kafka-workbench ::deep .kf-sampling-controls {
-    display: flex; align-items: center; flex-wrap: wrap; gap: 7px; min-width: 0;
-}
 .kafka-workbench ::deep .kf-sampling {
-    justify-content: space-between; padding: 9px 18px; border-bottom: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-background) 48%, var(--mud-palette-surface));
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    padding: 10px 28px;
+    min-width: 0;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 2.2%, var(--mud-palette-surface));
+    box-shadow: inset 0 -1px 0 var(--mud-palette-divider);
+    color: var(--mud-palette-text-secondary);
 }
-.kafka-workbench ::deep .kf-sampling-copy { color: var(--mud-palette-text-secondary); }
-.kafka-workbench ::deep .kf-sampling-controls .mo-select-compact { min-width: 80px; }
-.kafka-workbench ::deep .kf-rate-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 22px 12px; border-block: 1px solid var(--mud-palette-divider); }
-.kafka-workbench ::deep .kf-rate-facts > div { display: grid; gap: 4px; padding: 9px 12px; overflow-wrap: anywhere; border-inline-end: 1px solid var(--mud-palette-divider); }
-.kafka-workbench ::deep .kf-rate-facts > div:last-child { border-inline-end: 0; }
-.kafka-workbench ::deep .kf-rate-facts strong { font-size: 18px; font-weight: 600; }
-.kafka-workbench ::deep .kf-annotation { margin: 0 22px 10px; }
-.kafka-workbench ::deep .kf-timeline { padding: 12px 22px 18px; }
-.kafka-workbench ::deep .kf-chart { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; min-width: 0; margin-top: 10px; }
+.kafka-workbench ::deep .kf-sampling-copy {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: min(100%, 590px);
+    font-size: 12.5px;
+}
+.kafka-workbench ::deep .kf-sampling-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.kafka-workbench ::deep .kf-sampling-controls .mo-select-compact { width: 72px; --mo-compact-select-height: 26px; }
+.kafka-workbench ::deep .kf-interval-label { font-size: 12px; }
+.kafka-workbench ::deep .kf-sampling-controls small { font-size: 11.5px; color: var(--mud-palette-text-secondary); }
+.kafka-workbench ::deep .kf-rate-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kafka-workbench ::deep .kf-annotation { padding: 14px 28px 18px; }
+.kafka-workbench ::deep .kf-timeline { padding: 20px 28px 22px; box-shadow: inset 0 1px 0 var(--mud-palette-divider); }
+.kafka-workbench ::deep .kf-chart {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px;
+    min-width: 0;
+    margin-top: 10px;
+    padding: 12px 10px 8px;
+    border-radius: 10px;
+    background: var(--mud-palette-background);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+}
 .kafka-workbench ::deep .kf-axis { display: flex; flex-direction: column; justify-content: space-between; color: var(--mud-palette-text-secondary); font-size: 10.5px; min-width: 25px; height: 175px; margin-top: 17px; position: relative; transform: translateY(-.65em); }
 .kafka-workbench ::deep .kf-axis-start { text-align: end; }
 .kafka-workbench ::deep .kf-axis-unit { position: absolute; inset-block-start: -16px; color: var(--mud-palette-text-primary); font-weight: 650; }
@@ -169,7 +405,7 @@
 .kafka-workbench ::deep .kf-chart-targets { position: absolute; inset: 17px 0 0; display: flex; }
 .kafka-workbench ::deep .kf-chart-targets button { flex: 1 1 0; background: transparent; border: 0; padding: 0; cursor: pointer; }
 .kafka-workbench ::deep .kf-plot svg { display: block; width: 100%; height: 175px; overflow: visible; }
-.kafka-workbench ::deep .kf-chart-grid { stroke: var(--mud-palette-divider); stroke-width: 1; }
+.kafka-workbench ::deep .kf-chart-grid { stroke: var(--mud-palette-divider); stroke-width: 1; stroke-dasharray: 2 3; }
 .kafka-workbench ::deep .kf-chart-write { stroke: var(--mud-palette-primary); stroke-width: 2; }
 .kafka-workbench ::deep .kf-chart-consume { stroke: var(--mud-palette-info); stroke-width: 2; }
 .kafka-workbench ::deep circle.kf-chart-write, .kafka-workbench ::deep circle.kf-chart-consume { fill: var(--mud-palette-surface); }
@@ -179,51 +415,97 @@
 .kafka-workbench ::deep .kf-xaxis { display: flex; justify-content: space-around; gap: 4px; grid-column: 2; font-size: 11px; color: var(--mud-palette-text-secondary); }
 .kafka-workbench ::deep .kf-chart-caption { margin: 9px 0 0; padding: 8px; background: var(--mud-palette-action-default-hover); border-radius: 7px; }
 .kafka-workbench ::deep .kf-chart-caption p { margin: 0 0 7px; overflow-wrap: anywhere; }
-.kafka-workbench ::deep .kf-sample-pill { color: var(--mud-palette-text-secondary); border: 1px solid var(--mud-palette-divider); padding: 3px 6px; border-radius: 5px; background-color: var(--mud-palette-surface); cursor: pointer; }
-.kafka-workbench ::deep .kf-sample-pill[aria-pressed="true"] { border-color: var(--mud-palette-primary); color: color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary)); }
+.kafka-workbench ::deep .kf-sample-pill { min-height: 24px; padding: 0 9px; border: 1px solid var(--mud-palette-divider); border-radius: 999px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); font-size: 11px; cursor: pointer; }
+.kafka-workbench ::deep .kf-sample-pill[aria-pressed="true"] { border-color: color-mix(in srgb, var(--mud-palette-primary) 36%, var(--mud-palette-lines-default)); background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface)); color: color-mix(in srgb, var(--mud-palette-primary) 78%, var(--mud-palette-text-primary)); }
 .kafka-workbench ::deep .kf-pace-bars { display: grid; gap: 4px; min-width: min(70px, 100%); }
 .kafka-workbench ::deep .kf-pace-bars .kf-mini-track { height: 4px; }
 
-@container kafka-page (max-width: 1060px) {
+@container page (max-width: 1080px) {
     .kafka-workbench ::deep .kf-conduit { grid-template-columns: minmax(0, 1fr); }
-    .kafka-workbench ::deep .kf-stage:not(:last-child)::after { display: none; }
-}
-@container kafka-page (max-width: 860px) {
-    .kafka-workbench ::deep .kf-decision, .kafka-workbench ::deep .kf-cluster-head { grid-template-columns: minmax(0, 1fr); }
-    .kafka-workbench ::deep .kf-cluster-head > * { justify-self: start; }
+    .kafka-workbench ::deep .kf-conduit-arrow { display: none; }
     .kafka-workbench ::deep .kf-overview-lower { grid-template-columns: minmax(0, 1fr); }
+    .kafka-workbench ::deep .kf-distributions:not(.kf-two) { grid-template-columns: minmax(0, 1fr); }
+    .kafka-workbench ::deep .kf-cluster-head {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px 20px;
+    }
+    .kafka-workbench ::deep .kf-cluster-head .kf-finding { grid-column: 1 / -1; order: 3; }
 }
-@container kafka-page (max-width: 680px) {
-    .kf-cluster-picker { width: 100%; }
-    .kf-cluster-picker ::deep .mo-select-compact { min-width: 0; flex: 1; }
-    .kafka-workbench ::deep .kf-decision,
-    .kafka-workbench ::deep .kf-timeline,
-    .kafka-workbench ::deep .kf-instrument { padding-inline: 12px; }
-    .kafka-workbench ::deep .kf-distributions, .kafka-workbench ::deep .kf-distributions.kf-two { grid-template-columns: minmax(0, 1fr); gap: 7px; }
-    .kafka-workbench ::deep .kf-region, .kafka-workbench ::deep .kf-inventory { padding: 11px; }
-    .kafka-workbench ::deep .kf-record-line { grid-template-columns: 32px minmax(0, 1fr) 14px; }
-    .kafka-workbench ::deep .kf-record-line .mo-vl-badge { grid-column: 2; justify-self: start; }
-    .kafka-workbench ::deep .kf-record-line > :last-child { grid-column: 3; grid-row: 1 / span 2; }
-    .kafka-workbench ::deep .kf-cluster-controls .kf-toolbar .kf-search { margin-inline-start: 0; }
+
+@container page (max-width: 860px) {
+    .kafka-workbench ::deep .kf-decision {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        padding: 20px 20px 18px;
+    }
+    .kafka-workbench ::deep .kf-finding { justify-self: start; }
+    .kafka-workbench ::deep .kf-cluster-head { padding: 18px 20px 14px; }
+    .kafka-workbench ::deep .kf-cluster-controls { padding: 12px 20px; }
+    .kafka-workbench ::deep :is(.kf-conduit-instrument, .kf-instrument, .kf-timeline) { padding: 18px 20px 20px; }
+    .kafka-workbench ::deep .kf-sampling { padding: 10px 20px; }
+}
+
+@container page (max-width: 720px) {
+    .kafka-workbench { gap: 18px; }
+    .kf-captured { justify-items: start; margin-inline-end: 0; }
+}
+
+@container page (max-width: 680px) {
+    .kf-cluster-picker { width: 100%; margin-inline-start: 0; }
+    .kf-cluster-picker ::deep .mo-select-compact { width: auto; flex: 1 1 0; }
+    .kafka-workbench ::deep .kf-decision { padding: 18px 16px 16px; }
+    .kafka-workbench ::deep .kf-cluster-head {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 16px 16px 12px;
+        gap: 10px;
+    }
+    .kafka-workbench ::deep .kf-cluster-head > * { justify-self: start; }
+    .kafka-workbench ::deep .kf-cluster-controls { padding: 10px 16px; }
+    .kafka-workbench ::deep :is(.kf-conduit-instrument, .kf-instrument, .kf-timeline) { padding: 16px; }
+    .kafka-workbench ::deep .kf-distributions.kf-two { grid-template-columns: minmax(0, 1fr); }
+    .kafka-workbench ::deep .kf-inventory .kf-toolbar { padding: 0 14px 12px; }
+    .kafka-workbench ::deep .kf-sort { margin-inline-start: 0; }
+    .kafka-workbench ::deep .kf-cluster-controls .kf-toolbar .kf-search { margin-inline-start: 0; max-width: none; }
+    .kafka-workbench ::deep .kf-record-line { grid-template-columns: 30px minmax(0, 1fr) auto 16px; }
+    .kafka-workbench ::deep .kf-cluster-workbench .kf-table-wrap { padding: 0; }
 
     .kafka-workbench ::deep .kf-table,
     .kafka-workbench ::deep .kf-table tbody,
     .kafka-workbench ::deep .kf-table tr { display: block; }
-    .kafka-workbench ::deep .kf-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
-    .kafka-workbench ::deep .kf-table .kf-data-row { padding: 6px 0; border-block-start: 1px solid var(--mud-palette-divider); }
+    .kafka-workbench ::deep .kf-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    .kafka-workbench ::deep .kf-table .kf-data-row { padding: 10px 14px; border-bottom: 1px solid var(--mud-palette-divider); }
     .kafka-workbench ::deep .kf-table .kf-data-row td {
-        display: grid; grid-template-columns: minmax(80px, 35%) minmax(0, 1fr); align-items: baseline;
-        gap: 3px 8px; padding: 4px 7px; border: 0;
+        display: grid;
+        grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+        align-items: baseline;
+        gap: 4px 12px;
+        padding: 5px 0;
+        border: 0;
     }
     .kafka-workbench ::deep .kf-table .kf-data-row td::before {
-        content: attr(data-label); grid-column: 1; grid-row: 1 / span 3; color: var(--mud-palette-text-secondary); font-size: 11px;
+        content: attr(data-label);
+        grid-column: 1;
+        grid-row: 1 / span 4;
+        max-width: 116px;
+        color: var(--mud-palette-text-secondary);
+        font-size: 11.5px;
+        font-weight: 500;
     }
-    .kafka-workbench ::deep .kf-table .kf-data-row td > * { grid-column: 2; justify-self: start; max-width: 100%; min-width: 0; }
-    .kafka-workbench ::deep .kf-table .kf-data-row .kf-ledger-meter { justify-self: stretch; }
-    .kafka-workbench ::deep .kf-table .kf-diagnostic td { display: block; }
-    .kafka-workbench ::deep .kf-rate-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 12px; }
+    .kafka-workbench ::deep .kf-table .kf-data-row td > * { grid-column: 2; justify-self: end; max-width: 100%; min-width: 0; }
+    .kafka-workbench ::deep .kf-table .kf-data-row :is(td:first-child, .kf-bootstrap-cell) { grid-template-columns: minmax(0, 1fr); }
+    .kafka-workbench ::deep .kf-table .kf-data-row :is(td:first-child, .kf-bootstrap-cell)::before { grid-row: auto; }
+    .kafka-workbench ::deep .kf-table .kf-data-row :is(td:first-child, .kf-bootstrap-cell) > * { grid-column: 1; justify-self: stretch; }
+    .kafka-workbench ::deep .kf-table .kf-diagnostic td { display: block; padding-inline: 14px; }
+    .kafka-workbench ::deep .kf-sampling { padding: 10px 16px; }
+    .kafka-workbench ::deep .kf-rate-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .kafka-workbench ::deep .kf-rate-facts > div:nth-child(2) { border-inline-end: 0; }
-    .kafka-workbench ::deep .kf-annotation { margin-inline: 12px; }
+    .kafka-workbench ::deep .kf-annotation { padding-inline: 16px; }
     .kafka-workbench ::deep .kf-chart { gap: 4px; }
     .kafka-workbench ::deep .kf-xaxis > :nth-child(2):not(:last-child) { display: none; }
 }

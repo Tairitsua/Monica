@@ -1,8 +1,8 @@
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" Class="mo-vl-dialog mo-vl-dialog--compact">
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
-    <DialogContent><p>@Message</p><code style="white-space:pre-line;overflow-wrap:anywhere">@Identity</code></DialogContent>
+    <DialogContent><p>@Message</p><code class="mo-vl-dialog-identity">@Identity</code></DialogContent>
     <DialogActions>
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@Action</MudButton>
