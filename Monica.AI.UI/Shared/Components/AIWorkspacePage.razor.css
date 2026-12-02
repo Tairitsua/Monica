@@ -102,12 +102,16 @@
 }
 .aiw-page ::deep .aiw-matrix-head p { max-width: 72ch; margin-top: 4px; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
 .aiw-page ::deep .aiw-matrix-head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.aiw-page ::deep .aiw-cap-axis {
+.aiw-page ::deep .aiw-cap-axis,
+.aiw-page ::deep .aiw-cap-lane {
     display: grid;
-    grid-template-columns: 224px 156px minmax(0, 1fr) 82px 98px 72px;
+    grid-template-columns: 224px minmax(0, 1fr) 72px;
+    column-gap: 12px;
+    padding-inline: 12px;
+}
+.aiw-page ::deep .aiw-cap-axis {
     align-items: center;
-    gap: 10px;
-    padding: 6px 12px;
+    padding-block: 6px;
     border-radius: var(--mud-default-borderradius);
     background: var(--mud-palette-background-gray);
     color: var(--mud-palette-text-secondary);
@@ -115,19 +119,17 @@
     font-weight: 500;
     white-space: nowrap;
 }
-.aiw-page ::deep .aiw-cap-axis-ticks {
-    display: flex;
-    justify-content: space-between;
+.aiw-page ::deep .aiw-cap-axis-ticks { position: relative; }
+.aiw-page ::deep .aiw-cap-axis-ticks > span {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
 }
 .aiw-page ::deep .aiw-cap-axis-lim { text-align: right; }
 .aiw-page ::deep .aiw-cap-axis-cap { text-align: right; }
 .aiw-page ::deep .aiw-cap-lanes { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .aiw-page ::deep .aiw-cap-lane {
-    display: grid;
-    grid-template-columns: 224px minmax(0, 1fr) 72px;
-    align-items: stretch;
-    gap: 12px;
-    padding: 10px 12px;
+    padding-block: 10px;
     border-radius: var(--mo-radius-tile);
     background: var(--mud-palette-surface);
     box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
@@ -160,13 +162,17 @@
 .aiw-page ::deep .aiw-lane-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--mud-palette-text-secondary); font-size: 11px; }
 .aiw-page ::deep .aiw-lane-inspect { display: flex; align-items: center; justify-content: flex-end; }
 .aiw-page ::deep .aiw-cap-tracks { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 0; }
-.aiw-page ::deep .aiw-cap-model-row {
+.aiw-page ::deep .aiw-cap-track-grid {
     display: grid;
     grid-template-columns: 156px minmax(0, 1fr) 98px;
     align-items: center;
     gap: 10px;
+    min-width: 0;
+    padding-inline: 6px;
+}
+.aiw-page ::deep .aiw-cap-model-row {
     width: 100%;
-    padding: 4px 6px;
+    padding-block: 4px;
     border-radius: var(--mud-default-borderradius);
     text-align: left;
     transition: background-color var(--mo-duration-fast) var(--mo-ease);
@@ -189,11 +195,14 @@
     gap: 8px;
     min-width: 0;
 }
-.aiw-page ::deep .aiw-cap-bar {
-    position: relative;
-    display: block;
+.aiw-page ::deep .aiw-cap-bar,
+.aiw-page ::deep .aiw-cap-out {
+    grid-area: 1 / 1;
     height: 11px;
     border-radius: 3px;
+}
+.aiw-page ::deep .aiw-cap-bar {
+    min-width: 2px;
     background: color-mix(in srgb, var(--mo-vl-role) 26%, var(--mud-palette-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 64%, transparent);
     overflow: hidden;
@@ -206,8 +215,6 @@
     box-shadow: inset 0 0 0 1px var(--mud-palette-error);
 }
 .aiw-page ::deep .aiw-cap-out {
-    position: absolute;
-    inset: 0 auto 0 0;
     background: var(--mo-vl-role);
     opacity: .88;
 }

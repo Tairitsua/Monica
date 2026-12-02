@@ -246,33 +246,48 @@
             </div>
         </div>
         <div class="aiw-cap-axis" aria-hidden="true">
-            <span>@L["Settings:Provider"]</span><span>@L["Model:Label"]</span>
-            <div class="aiw-cap-axis-ticks"><span>8K</span><span>32K</span><span>128K</span><span>256K</span><span>1M</span></div>
-            <span class="aiw-cap-axis-lim">@L["Workspace:CapacityColumn"]</span><span class="aiw-cap-axis-cap">@L["Workspace:CapabilitiesColumn"]</span><span></span>
+            <span>@L["Settings:Provider"]</span>
+            <div class="aiw-cap-track-grid">
+                <span>@L["Model:Label"]</span>
+                <div class="aiw-cap-bar-wrap">
+                    <div class="aiw-cap-axis-ticks">
+                        @foreach (var tokens in CapacityTicks)
+                        {
+                            <span style="left: @CapacityPosition(tokens)">@CompactTokens(tokens)</span>
+                        }
+                    </div>
+                    <span class="aiw-cap-axis-lim">@L["Workspace:CapacityColumn"]</span>
+                </div>
+                <span class="aiw-cap-axis-cap">@L["Workspace:CapabilitiesColumn"]</span>
+            </div>
         </div>
         <div class="aiw-cap-lanes">
             @foreach (var provider in Providers)
             {
-                <article class="aiw-cap-lane @Role(provider).ToCssClass() @(Focused == provider ? "is-selected" : null)" @key="provider.Configuration.ProviderId">
-                    <a class="aiw-cap-lane-head" href="@FocusHref(provider)" aria-current="@(Focused == provider ? "true" : null)">
+                var selected = Same(ProviderId, provider.Configuration.ProviderId);
+                <article class="aiw-cap-lane @Role(provider).ToCssClass() @(selected ? "is-selected" : null)" @key="provider.Configuration.ProviderId">
+                    <button type="button" class="aiw-cap-lane-head" aria-pressed="@(selected ? "true" : "false")"
+                            @onclick="() => SetProviderFilter(selected ? null : provider.Configuration.ProviderId)">
                         <span class="aiw-lane-title"><i class="mo-vl-swatch"></i><strong>@DisplayName(provider.Configuration)</strong>
                             @if (DefaultProvider?.ProviderId == provider.Configuration.ProviderId) { <span class="mo-vl-badge mo-vl-role--primary">@L["Workspace:Default"]</span> }
                         </span>
                         <span class="aiw-lane-meta"><code>@provider.Configuration.ProviderType · @L[provider.HasApiKey ? "Workspace:KeySet" : "Workspace:NoKey"] · @ProviderStatus(provider)</code></span>
-                    </a>
+                    </button>
                     <div class="aiw-cap-tracks">
                         @foreach (var model in provider.Configuration.Models)
                         {
                             var role = model.Kind == AIModelKind.Embedding ? "mo-vl-role--third" : "mo-vl-role--info";
-                            <a class="aiw-cap-model-row @role" href="@InspectHref(provider, model)" @key="model.ModelName"
+                            <a class="aiw-cap-model-row aiw-cap-track-grid @role" href="@InspectHref(provider, model)" @key="model.ModelName"
                                @onmouseenter="@(() => ShowCapacity(provider, model))" @onmouseleave="ClearCapacity"
                                @onfocus="@(() => ShowCapacity(provider, model))" @onblur="ClearCapacity">
                                 <span class="aiw-cap-mname"><code>@model.ModelName</code>@if (IsExplicitDefault(provider, model)) { <span class="aiw-star-dot" title="@L["Workspace:Default"]">★</span> }</span>
                                 <span class="aiw-cap-bar-wrap">
-                                    <span class="aiw-cap-bar @(UsesFallback(model) ? "is-hatch" : null) @(IsInvalid(model) ? "is-invalid" : null)" style="@CapacityStyle(model)">
-                                        @if (!IsInvalid(model) && model.MaxOutputTokens is { } output && model.ContextWindow is > 0)
-                                        { <i class="aiw-cap-out" style="@OutputStyle(output, model.ContextWindow.Value)"></i> }
-                                    </span>
+                                    <span class="aiw-cap-bar @(UsesFallback(model) ? "is-hatch" : null) @(IsInvalid(model) ? "is-invalid" : null)"
+                                          style="width: @CapacityPosition(model.ContextWindow ?? (UsesFallback(model) ? ChatContextCapacity.DefaultTokens : 0))"></span>
+                                    @if (model.Kind == AIModelKind.Chat && !IsInvalid(model) && model.MaxOutputTokens is { } output)
+                                    {
+                                        <i class="aiw-cap-out" style="width: @CapacityPosition(output)"></i>
+                                    }
                                     <span class="aiw-cap-val"><code>@CapacityLabel(model)</code></span>
                                 </span>
                                 <WorkspaceModelCapabilities Model="@model" />

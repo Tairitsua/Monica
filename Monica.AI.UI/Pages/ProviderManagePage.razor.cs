@@ -23,6 +23,8 @@ public partial class ProviderManagePage
     [SupplyParameterFromQuery(Name = "kind")] private string? Kind { get; set; }
     [SupplyParameterFromQuery(Name = "inspect")] private string? Inspect { get; set; }
 
+    private static readonly int[] CapacityTicks = [8 * 1024, 32 * 1024, 128 * 1024, 256 * 1024, 1024 * 1024];
+
     private ProviderAdministrationState State = null!;
     private AIAdministrationDialogSession _dialogs = null!;
     private IReadOnlyList<AIProviderSettings> Providers => State.Snapshot.Providers
@@ -184,14 +186,13 @@ public partial class ProviderManagePage
 
     private static string CompactTokens(int? count) => WorkspaceModelMetadata.CompactTokens(count);
 
-    private static string CapacityStyle(AIModelConfiguration model)
+    private static string CapacityPosition(int tokens)
     {
-        var tokens = model.ContextWindow ?? (UsesFallback(model) ? ChatContextCapacity.DefaultTokens : 4096);
-        var percentage = (Math.Log2(Math.Clamp(tokens, 4096, 1048576)) - 12) / 8 * 100;
-        return FormattableString.Invariant($"width:{Math.Max(1, percentage):0.0}%");
+        const int minimum = 4 * 1024;
+        const int maximum = 1024 * 1024;
+        var fraction = Math.Log2((double)Math.Clamp(tokens, minimum, maximum) / minimum) / Math.Log2(maximum / minimum);
+        return FormattableString.Invariant($"{fraction:0.####%}");
     }
-
-    private static string OutputStyle(int output, int context) => FormattableString.Invariant($"width:{100d * output / context:0.0}%");
 
     public async ValueTask DisposeAsync()
     {
