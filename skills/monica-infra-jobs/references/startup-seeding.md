@@ -4,7 +4,7 @@
 
 ```csharp
 [SeederPolicy(MaxAttempts = 3)]
-public sealed class DefaultOrdersSeeder(ILogger<DefaultOrdersSeeder> logger) : SeederBase(logger)
+public sealed class SeederDefaultOrders(ILogger<SeederDefaultOrders> logger) : SeederBase(logger)
 {
     public override Task SeedingAsync(CancellationToken cancellationToken)
     {
@@ -14,7 +14,7 @@ public sealed class DefaultOrdersSeeder(ILogger<DefaultOrdersSeeder> logger) : S
 }
 ```
 
-Replace the logging body with an idempotent seed operation. Add `[SeederDependsOn<PrerequisiteSeeder>]` when this seeder needs another discovered seeder to succeed first. The graph validates missing dependencies and cycles before execution. A seeder can override inherited `ExecutionMode`, `Criticality`, `FailureBehavior`, and `MaxAttempts` through `[SeederPolicy]`. Defaults are concurrent execution, required criticality, continue-and-record after exhausted attempts, and one attempt; `ModuleSeederOption.MaxConcurrency` defaults to the process's processor count. Retry only idempotent work. An exclusive seeder runs alone, regardless of maximum concurrency.
+Replace the logging body with an idempotent seed operation. Add `[SeederDependsOn<SeederPrerequisite>]` when this seeder needs another discovered seeder to succeed first. The graph validates missing dependencies and cycles before execution. A seeder can override inherited `ExecutionMode`, `Criticality`, `FailureBehavior`, and `MaxAttempts` through `[SeederPolicy]`. Defaults are concurrent execution, required criticality, continue-and-record after exhausted attempts, and one attempt; `ModuleSeederOption.MaxConcurrency` defaults to the process's processor count. Retry only idempotent work. An exclusive seeder runs alone, regardless of maximum concurrency.
 
 Automatic seeding begins after `ApplicationStarted`. With the application model, a terminal optional seeder failure degrades the owning role. A required seeder, a role-owned fail-fast seeder, or a seeder marked `[RoleCriticalResource]` quarantines its role after attempts are exhausted. The scheduler continues independent sibling work. Its next attempt and an explicit dependency-closed run both check live role admission before resolving a seeder. A quarantined role's failure contributes through role readiness. An unowned fail-fast seeder still aborts the batch.
 
@@ -34,7 +34,7 @@ Shutdown before `ApplicationStarted`, including before the queued background ope
 
 `monica.AddSeederUI()` adds the `/seeders` workbench and brings shell and localization dependencies. Complete a web host with `app.UseMonica()` and `app.MapMonica()`. The readiness count measures successful required seeders among those participating in readiness. With no participating required seeders, the summary uses the participating population or the discovered definitions. The status strip shows the scheduler's run status and the latest batch's timing. `CompletedWithFailures` can include unsuccessful outcomes retained from earlier runs in this process.
 
-The dependency waves use longest prerequisite depth. The execution timeline plots attempts, exclusive execution, blocks, and a fail-fast trigger when their timestamps fall within the latest batch. Inspect a lane or ledger entry for cumulative current-process attempts, direct prerequisites and dependents, policy provenance, and bounded diagnostics. The host's Clock configuration controls displayed times. Search, status, criticality, failure behavior, and sorting apply to the ledger through the `q`, `status`, `criticality`, `failure`, and `sort` query parameters. The `seeder` parameter accepts a discovered full type name, including on a direct link such as `/seeders?status=blocked&seeder=Example.Seeders.DefaultOrdersSeeder`.
+The dependency waves use longest prerequisite depth. The execution timeline plots attempts, exclusive execution, blocks, and a fail-fast trigger when their timestamps fall within the latest batch. Inspect a lane or ledger entry for cumulative current-process attempts, direct prerequisites and dependents, policy provenance, and bounded diagnostics. The host's Clock configuration controls displayed times. Search, status, criticality, failure behavior, and sorting apply to the ledger through the `q`, `status`, `criticality`, `failure`, and `sort` query parameters. The `seeder` parameter accepts a discovered full type name, including on a direct link such as `/seeders?status=blocked&seeder=Example.Seeders.SeederDefaultOrders`.
 
 The page polls once per second while startup or a batch is active. A failed refresh retains the last accepted snapshot and freezes displayed timing until the next successful read. The **Run with prerequisites** action in the evidence sheet previews the selected seeder and its unsatisfied prerequisites in dependency order, then asks for confirmation because execution may write to shared resources. Busy batches, stale reads, and disabled dependencies prevent submission. Confirmation rereads diagnostics and requires review if the planned set changes. The native scheduler resolves the execution set and enforces admission again at execution time.
 

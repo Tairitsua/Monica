@@ -12,11 +12,11 @@ Source locations:
 ### Required constructor dependencies
 
 ```csharp
-public sealed class MyMonitorService(
+public sealed class BackgroundServiceMonitor(
     IObservableInstanceRegistry observableRegistry,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
-    ILogger<MyMonitorService> logger,
+    ILogger<BackgroundServiceMonitor> logger,
     IMyDependency dependency)
     : MoBackgroundService(
         observableRegistry,
@@ -86,7 +86,7 @@ Register the service normally:
 ```csharp
 public override void ConfigureServices(ModuleContext<ModuleExampleOption> context)
 {
-    context.Services.AddHostedService<MyMonitorService>();
+    context.Services.AddHostedService<BackgroundServiceMonitor>();
 }
 ```
 
@@ -107,14 +107,14 @@ UI or external host consumers should use `ObservableInstanceFacade` rather than 
 Use `CoordinatedLeaderService` when work may run on only the elected instance. It belongs to `Monica.ServiceDiscovery`, waits for service registration unless `SkipRegistrationWait` is configured, subscribes to leader transitions, and cancels leader-scoped work when leadership is lost.
 
 ```csharp
-public sealed class MyCleanupService(
+public sealed class BackgroundServiceCleanup(
     ILeaderElectionService leaderService,
     IOptions<ModuleServiceDiscoveryOption> serviceDiscoveryOptions,
     IServiceRegistrationCoordinator registrationCoordinator,
     IObservableInstanceRegistry observableRegistry,
     IOptions<ModuleHostedServiceOption> hostedServiceOptions,
     IServiceScopeFactory serviceScopeFactory,
-    ILogger<MyCleanupService> logger,
+    ILogger<BackgroundServiceCleanup> logger,
     IMyRepository repository)
     : CoordinatedLeaderService(
         leaderService,

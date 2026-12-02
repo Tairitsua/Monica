@@ -11,12 +11,12 @@ using Monica.Core.Mediator;
 using Monica.Core.Results;
 using Monica.Repository.Persistence.Abstractions;
 
-public sealed record SaveOrder(Order Order) : IRequest<Result>;
+public sealed record CommandSaveOrder(Order Order) : IRequest<Result>;
 
-public sealed class SaveOrderHandler(IRepository<Order> orders)
-    : IRequestHandler<SaveOrder, Result>
+public sealed class CommandHandlerSaveOrder(IRepository<Order> orders)
+    : IRequestHandler<CommandSaveOrder, Result>
 {
-    public Task<Result> Handle(SaveOrder request, CancellationToken cancellationToken)
+    public Task<Result> Handle(CommandSaveOrder request, CancellationToken cancellationToken)
     {
         orders.Add(request.Order);
         return Task.FromResult(Result.Success());
