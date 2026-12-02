@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Monica.Core.Execution;
 using Monica.Core.HostedService;
 using Monica.Core.HostedService.Abstractions;
+using Monica.Modules;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.BuildingBlocks.Services.Support;
 
@@ -18,6 +19,9 @@ public sealed class HostedServiceBuildingBlock : BuildingBlock
     }
 
     protected override bool ShouldAnalyzeConstructorDependencies => true;
+
+    protected override BuildingBlockNamingRule DefaultConventionOption() =>
+        BuildingBlockNamingRule.ForPurpose(Shape.IsAssignableTo(typeof(BackgroundService)) ? "BackgroundService" : "HostedService");
 
     internal static BuildingBlock Create(BusinessTypeShape shape, BuildingBlockCatalog catalog)
     {

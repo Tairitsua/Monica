@@ -276,7 +276,7 @@ public abstract class BuildingBlock
             success &= ClrType.Name.StartsWith(prefix, StringComparison.Ordinal);
         }
 
-        return success;
+        return success && option.MatchesPurposePrefix(ClrType.Name);
     }
 
     /// <summary>

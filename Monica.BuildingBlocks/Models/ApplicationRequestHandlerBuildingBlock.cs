@@ -46,23 +46,20 @@ public class ApplicationRequestHandlerBuildingBlock : BuildingBlock
 
     protected override bool ShouldAnalyzeConstructorDependencies => true;
 
-    protected override BuildingBlockNamingRule? DefaultConventionOption()
-    {
-        return new BuildingBlockNamingRule
-        {
-            Contains = "Handler"
-        };
-    }
+    protected override BuildingBlockNamingRule DefaultConventionOption() =>
+        RequestDtoBuildingBlock.RequestNamingRule(RequestType, "CommandHandler", "QueryHandler");
 
     internal static BuildingBlock Create(
         BusinessTypeShape shape,
         BuildingBlockCatalog catalog,
         Type handlerBase)
     {
+        var requestType = handlerBase.GetGenericArguments()[0];
         var unit = new ApplicationRequestHandlerBuildingBlock(shape, catalog)
         {
-            IsCommand = shape.Type.Name.StartsWith("Command", StringComparison.Ordinal),
-            RequestType = handlerBase.GetGenericArguments()[0],
+            IsCommand = RequestDtoBuildingBlock.UsesCommandPrefix(requestType)
+                        ?? shape.Type.Name.StartsWith("Command", StringComparison.Ordinal),
+            RequestType = requestType,
             ResponseType = handlerBase.GetGenericArguments()[1]
         };
         unit.CheckMode();

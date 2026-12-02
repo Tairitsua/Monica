@@ -101,7 +101,8 @@ public sealed class KafkaConsumerTests
         Assert.Equal([1L, 2L], Positions(consumer, 1));
         Assert.Empty(Positions(consumer, 0));
         Assert.Single(scenario.Deliveries, context => Metadata(context).Partition == 0);
-        Assert.True(consumer.IsPaused(0));
+        Assert.Equal(2, KafkaScenario.Snapshot(channel).BufferedMessages);
+        Assert.DoesNotContain(consumer.Calls, call => call.Method is "Pause" or "Resume" or "Seek");
         Assert.InRange(KafkaScenario.Snapshot(channel).ActiveWorkers, 1, scenario.Options.MaxConcurrentPartitions);
 
         release.TrySetResult();
@@ -110,6 +111,49 @@ public sealed class KafkaConsumerTests
         Assert.Equal([0L, 1L], scenario.Deliveries.Where(context => Metadata(context).Partition == 0)
             .Select(context => Metadata(context).Offset).ToArray());
         AssertSingleConsumerOwner(consumer);
+    }
+
+    [Fact]
+    public async Task Input_WhenBufferFills_ShouldResumeOnlyAfterHalfOfCapacityIsAvailable()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.MaxBufferedMessages = 4;
+        var releaseFirst = Signal();
+        var releaseSecond = Signal();
+        var releaseThird = Signal();
+        scenario.Receive = context => Metadata(context).Offset switch
+        {
+            0 => releaseFirst.Task.WaitAsync(context.CancellationToken),
+            1 => releaseSecond.Task.WaitAsync(context.CancellationToken),
+            2 => releaseThird.Task.WaitAsync(context.CancellationToken),
+            _ => Task.CompletedTask
+        };
+        await using var application = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(application);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0);
+        consumer.Enqueue(Enumerable.Range(0, 5).Select(offset => KafkaScenario.Record(0, offset)).ToArray());
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is
+            { BufferedMessages: 4, PausedPartitions: 1, ActiveWorkers: 1 }, deadline.Token);
+
+        releaseFirst.SetResult();
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is { BufferedMessages: 3, CommittedMessages: 1 },
+            deadline.Token);
+        Assert.True(consumer.IsPaused(0));
+        Assert.Equal(1, consumer.PendingRecords);
+        Assert.DoesNotContain(consumer.Calls, call => call.Method == "Resume");
+
+        releaseSecond.SetResult();
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is
+            { BufferedMessages: 3, CommittedMessages: 2, PausedPartitions: 0 } && consumer.PendingRecords == 0, deadline.Token);
+        Assert.Single(consumer.Calls, call => call.Method == "Pause");
+        Assert.Single(consumer.Calls, call => call.Method == "Resume");
+
+        releaseThird.SetResult();
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).Length == 5, deadline.Token);
+        Assert.Equal([1L, 2L, 3L, 4L, 5L], Positions(consumer, 0));
+        Assert.Equal([0L, 1L, 2L, 3L, 4L], scenario.Deliveries.Select(context => Metadata(context).Offset).ToArray());
     }
 
     [Fact]

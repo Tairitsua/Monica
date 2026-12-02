@@ -122,7 +122,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
             .ResponseType.Should().Be(typeof(Result<>).MakeGenericType(summaryType));
 
         var customHandlerType = assembly.GetType(
-            "Domains.Ordering.Application.HandlersQuery.CustomQueryHandlerGetOrder", throwOnError: true)!;
+            "Domains.Ordering.Application.HandlersQuery.QueryHandlerGetCustomOrderSummary", throwOnError: true)!;
         catalog.GetAll<ApplicationRequestHandlerBuildingBlock>().Single(unit => unit.ClrType == customHandlerType)
             .ResponseType.Should().Be(typeof(Result<>).MakeGenericType(summaryType));
         var customHandler = Activator.CreateInstance(customHandlerType, repository)!;
@@ -213,7 +213,7 @@ public sealed class BuildingBlockUseCaseTemplateTests
             Description = "Returns the explicit custom result for the connected order query.",
             Tags = ["ordering", "approval"])]
         [BuildingBlockRequirement("template-test.order-approval")]
-        public sealed class CustomQueryHandlerGetOrder(IRepositoryOrder repository)
+        public sealed class QueryHandlerGetCustomOrderSummary(IRepositoryOrder repository)
             : ApplicationRequestHandler<QueryGetOrder, Result<OrderSummary>>
         {
             public override async Task<Result<OrderSummary>> Handle(QueryGetOrder request, CancellationToken cancellationToken)

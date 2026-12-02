@@ -47,11 +47,57 @@ public sealed class BuildingBlockCatalogTests
     [Theory]
     [InlineData(typeof(LegacyNamingOptions), "Prefix: Options")]
     [InlineData(typeof(DependencyDomainService), "Prefix: Domain")]
+    [InlineData(typeof(PrioritySeederHostedService), "Prefix: Seeder")]
+    [InlineData(typeof(HostedServicePoll), "Prefix: BackgroundService")]
+    [InlineData(typeof(BackgroundServiceConnection), "Prefix: HostedService")]
+    [InlineData(typeof(QueryWritesOrder), "Prefix: Command")]
+    [InlineData(typeof(CommandReadsOrder), "Prefix: Query")]
+    [InlineData(typeof(Query<int>), "followed by a purpose")]
+    [InlineData(typeof(AnnotatedRequest), "Prefix: Command or Query")]
+    [InlineData(typeof(QueryHandlerApplyOrder), "Prefix: CommandHandler")]
+    [InlineData(typeof(CommandHandlerReadEnvelope), "Prefix: QueryHandler")]
     public void DefaultNamingRule_WhenGlobalStrict_ShouldRejectInvalidName(Type type, string expectedRule)
     {
         var exception = Assert.Throws<InvalidOperationException>(() => CreateNamingCatalog(type, BuildingBlockNamingMode.Strict));
 
         Assert.Contains(expectedRule, exception.Message);
+    }
+
+    [Theory]
+    [InlineData(typeof(SeederDefaults))]
+    [InlineData(typeof(BackgroundServicePoll))]
+    [InlineData(typeof(HostedServiceConnection))]
+    [InlineData(typeof(CommandApply))]
+    [InlineData(typeof(QueryDownload))]
+    [InlineData(typeof(QueryReadEnvelope))]
+    [InlineData(typeof(CommandHandlerApply))]
+    [InlineData(typeof(QueryHandlerDownload))]
+    public void DefaultNamingRule_WhenPurposeMatchesContract_ShouldAcceptName(Type type)
+    {
+        var unit = CreateNamingCatalog(type, BuildingBlockNamingMode.Strict).GetAll().Single();
+        Assert.DoesNotContain(unit.Alerts, alert => alert.Source == "NamingConvention");
+    }
+
+    [Fact]
+    public void HandlerNaming_WhenCommandUsesQueryName_ShouldRetainCommandIdentityInWarningMode()
+    {
+        var catalog = CreateNamingCatalog(typeof(QueryHandlerApplyOrder), BuildingBlockNamingMode.Warning);
+        var handler = Assert.Single(catalog.GetAll<ApplicationRequestHandlerBuildingBlock>());
+        Assert.True(handler.IsCommand);
+        Assert.Contains(handler.Alerts, alert => alert.Source == "NamingConvention" && alert.Level == EAlertLevel.Warning);
+    }
+
+    [Fact]
+    public void HostedServiceNaming_WhenWarningDisabledOrOverridden_ShouldFollowCatalogOptions()
+    {
+        var type = typeof(HostedServicePoll);
+        var warning = CreateNamingCatalog(type, BuildingBlockNamingMode.Warning).GetAll().Single();
+        Assert.Contains(warning.Alerts, alert => alert.Source == "NamingConvention" && alert.Level == EAlertLevel.Warning);
+        var disabled = CreateNamingCatalog(type, BuildingBlockNamingMode.Strict, enabled: false).GetAll().Single();
+        Assert.DoesNotContain(disabled.Alerts, alert => alert.Source == "NamingConvention");
+        var custom = CreateNamingCatalog(type, BuildingBlockNamingMode.Strict, new() { Suffix = "Poll" },
+            ruleKind: BuildingBlockKind.HostedService).GetAll().Single();
+        Assert.DoesNotContain(custom.Alerts, alert => alert.Source == "NamingConvention");
     }
 
     [Fact]
@@ -530,13 +576,13 @@ public sealed class BuildingBlockCatalogTests
     }
 
     private static BuildingBlockCatalog CreateNamingCatalog(Type type, BuildingBlockNamingMode mode,
-        BuildingBlockNamingRule? configurationRule = null, bool enabled = true)
+        BuildingBlockNamingRule? rule = null, bool enabled = true, BuildingBlockKind ruleKind = BuildingBlockKind.Configuration)
     {
         var options = new ModuleBuildingBlocksOption();
         options.Naming.Enabled = enabled;
         options.Naming.Mode = mode;
-        if (configurationRule is not null)
-            options.Naming.Rules[BuildingBlockKind.Configuration] = configurationRule;
+        if (rule is not null)
+            options.Naming.Rules[ruleKind] = rule;
         return BuildingBlockCatalog.CreateAnalyzed(options, options.Naming,
             NullLogger<BuildingBlockCatalog>.Instance, [CreateShape(type)], configurationDefinitionRegistry: null);
     }
@@ -709,6 +755,22 @@ public sealed class BuildingBlockCatalogTests
 
     public sealed record CommandApply : ICommand;
 
+    public sealed record QueryWritesOrder : ICommand;
+    public sealed record CommandReadsOrder : IQuery<int>;
+    public sealed record Query<T> : IQuery<int>;
+
+    public sealed class QueryHandlerApplyOrder : ApplicationRequestHandler<QueryWritesOrder, Result>
+    {
+        public override Task<Result> Handle(QueryWritesOrder request, CancellationToken token) => Task.FromResult(Result.Success());
+    }
+
+    public sealed record QueryReadDetails : IRequest<CustomResponse>;
+
+    public sealed class CommandHandlerReadEnvelope : ApplicationRequestHandler<QueryReadDetails, CustomResponse>
+    {
+        public override Task<CustomResponse> Handle(QueryReadDetails request, CancellationToken token) => Task.FromResult(new CustomResponse("test"));
+    }
+
     public sealed class CommandHandlerApply : ApplicationRequestHandler<CommandApply, Result>
     {
         public override Task<Result> Handle(CommandApply request, CancellationToken cancellationToken)
@@ -724,6 +786,26 @@ public sealed class BuildingBlockCatalogTests
         public override Task<CustomResponse> Handle(QueryReadEnvelope request, CancellationToken cancellationToken)
             => Task.FromResult(new CustomResponse("custom"));
     }
+
+    public sealed class SeederDefaults : ISeeder
+    {
+        public Task SeedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    public class BackgroundServicePoll : BackgroundService
+    {
+        protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.CompletedTask;
+    }
+
+    public sealed class HostedServicePoll : BackgroundServicePoll;
+
+    public class HostedServiceConnection : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    public sealed class BackgroundServiceConnection : HostedServiceConnection;
 
     public sealed class PrioritySeederHostedService : ISeeder, IHostedService
     {

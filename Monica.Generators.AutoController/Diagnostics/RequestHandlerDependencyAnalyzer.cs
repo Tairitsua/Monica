@@ -3,16 +3,17 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using Monica.Generators.AutoController.Constants;
 
 namespace Monica.Generators.AutoController.Diagnostics;
 
-/// <summary>Reports dependencies that let a caller bypass Monica request dispatch.</summary>
+/// <summary>Reports application access to request handlers and the framework mediator.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class RequestHandlerDependencyAnalyzer : DiagnosticAnalyzer
 {
     /// <inheritdoc />
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [DiagnosticDescriptors.DirectHandlerDependency];
+        [DiagnosticDescriptors.DirectHandlerDependency, DiagnosticDescriptors.MediatorApiBypass];
 
     /// <inheritdoc />
     public override void Initialize(AnalysisContext context)
@@ -22,16 +23,19 @@ public sealed class RequestHandlerDependencyAnalyzer : DiagnosticAnalyzer
         context.RegisterCompilationStartAction(start =>
         {
             var handler = start.Compilation.GetTypeByMetadataName("Monica.Core.Mediator.IRequestHandler`2");
-            if (handler is null) return;
+            var mediator = start.Compilation.GetTypeByMetadataName("Monica.Core.Mediator.IMediator");
+            if (handler is null || mediator is null) return;
+            var send = mediator.GetMembers("Send").OfType<IMethodSymbol>().Single();
 
             start.RegisterSymbolAction(symbolContext =>
             {
                 var method = (IMethodSymbol)symbolContext.Symbol;
-                if (method.IsImplicitlyDeclared) return;
+                if (method.IsImplicitlyDeclared || method.MethodKind == MethodKind.AnonymousFunction) return;
                 foreach (var parameter in method.Parameters)
                 {
-                    if (method.MethodKind == MethodKind.Constructor || IsInjected(parameter))
-                        ReportDependency(symbolContext, parameter, parameter.Type, handler);
+                    if (method.MethodKind == MethodKind.Constructor || IsInjected(parameter) ||
+                        method.MethodKind == MethodKind.Ordinary && SymbolEqualityComparer.Default.Equals(parameter.Type, mediator))
+                        ReportDependency(symbolContext, parameter, parameter.Type, handler, mediator);
                 }
             }, SymbolKind.Method);
 
@@ -39,22 +43,62 @@ public sealed class RequestHandlerDependencyAnalyzer : DiagnosticAnalyzer
             {
                 var property = (IPropertySymbol)symbolContext.Symbol;
                 if (IsInjected(property))
-                    ReportDependency(symbolContext, property, property.Type, handler);
+                    ReportDependency(symbolContext, property, property.Type, handler, mediator);
             }, SymbolKind.Property);
 
-            start.RegisterOperationAction(ctx => AnalyzeServiceLookup(ctx, handler), OperationKind.Invocation);
+            // Minimal API delegates can infer service binding without [FromServices].
+            start.RegisterOperationAction(ctx =>
+            {
+                var lambda = (IAnonymousFunctionOperation)ctx.Operation;
+                foreach (var parameter in lambda.Symbol.Parameters)
+                {
+                    if (SymbolEqualityComparer.Default.Equals(parameter.Type, mediator))
+                        ctx.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.MediatorApiBypass,
+                            parameter.Locations.FirstOrDefault(), mediator.Name));
+                }
+            }, OperationKind.AnonymousFunction);
+
+            start.RegisterOperationAction(ctx =>
+            {
+                var invocation = (IInvocationOperation)ctx.Operation;
+                if (invocation.TargetMethod.Name == send.Name)
+                    AnalyzeDispatch(ctx, invocation.TargetMethod, send);
+                else
+                    AnalyzeServiceLookup(ctx, invocation, handler, mediator);
+            }, OperationKind.Invocation);
+            start.RegisterOperationAction(ctx =>
+                AnalyzeDispatch(ctx, ((IMethodReferenceOperation)ctx.Operation).Method, send), OperationKind.MethodReference);
         });
     }
 
-    private static void AnalyzeServiceLookup(OperationAnalysisContext context, INamedTypeSymbol handler)
+    private static void AnalyzeDispatch(OperationAnalysisContext context, IMethodSymbol method, IMethodSymbol send)
     {
-        var invocation = (IInvocationOperation)context.Operation;
+        if (method.Name != send.Name) return;
+        if (!SymbolEqualityComparer.Default.Equals(method.OriginalDefinition, send) &&
+            !SymbolEqualityComparer.Default.Equals(method.ContainingType.FindImplementationForInterfaceMember(send),
+                method.OriginalDefinition)) return;
+        if (IsGeneratedReceiver(context.IsGeneratedCode, context.ContainingSymbol)) return;
+        context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.MediatorApiBypass,
+            context.Operation.Syntax.GetLocation(), method.Name));
+    }
+
+    private static bool IsGeneratedReceiver(bool generated, ISymbol symbol) =>
+        generated && symbol.ContainingType is { } type &&
+        type.ContainingNamespace.ToDisplayString() == GeneratorConstants.GENERATED_CONTROLLER_NAMESPACE &&
+        type.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() ==
+            "Monica.Core.Execution.Mvc.MediatedControllerAttribute");
+
+    private static void AnalyzeServiceLookup(OperationAnalysisContext context, IInvocationOperation invocation,
+        INamedTypeSymbol handler, INamedTypeSymbol mediator)
+    {
         var method = invocation.TargetMethod;
         if (method.Name is not ("GetService" or "GetRequiredService" or "GetServices" or
-            "GetKeyedService" or "GetRequiredKeyedService" or "GetKeyedServices")) return;
+            "GetKeyedService" or "GetRequiredKeyedService" or "GetKeyedServices" or "GetServiceOrCreateInstance")) return;
 
         if (method.ContainingType.ToDisplayString() is not ("System.IServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.ServiceProvider" or
+            "Microsoft.Extensions.DependencyInjection.ActivatorUtilities" or
+            "Monica.DependencyInjection.Services.CachedServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.IKeyedServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions" or
             "Microsoft.Extensions.DependencyInjection.ServiceProviderKeyedServiceExtensions")) return;
@@ -62,12 +106,13 @@ public sealed class RequestHandlerDependencyAnalyzer : DiagnosticAnalyzer
         var serviceType = method.TypeArguments.FirstOrDefault();
         if (serviceType is null)
         {
-            var argument = invocation.Arguments.FirstOrDefault(arg => arg.Parameter?.Name == "serviceType");
+            var argument = invocation.Arguments.FirstOrDefault(arg => arg.Parameter?.Name is "serviceType" or "type");
             serviceType = (argument?.Value as ITypeOfOperation)?.TypeOperand;
         }
-        if (FindHandler(serviceType, handler) is { } dependency)
-            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.DirectHandlerDependency,
-                invocation.Syntax.GetLocation(), dependency.Name));
+        var dependency = GetDependencyType(serviceType);
+        var diagnostic = GetDependencyDiagnostic(dependency, handler, mediator);
+        if (diagnostic is not null)
+            context.ReportDiagnostic(Diagnostic.Create(diagnostic, invocation.Syntax.GetLocation(), dependency!.Name));
     }
 
     private static bool IsInjected(ISymbol symbol) =>
@@ -76,23 +121,34 @@ public sealed class RequestHandlerDependencyAnalyzer : DiagnosticAnalyzer
             "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute");
 
     private static void ReportDependency(SymbolAnalysisContext context, ISymbol symbol, ITypeSymbol service,
-        INamedTypeSymbol handler)
+        INamedTypeSymbol handler, INamedTypeSymbol mediator)
     {
-        if (FindHandler(service, handler) is { } dependency)
-            context.ReportDiagnostic(Diagnostic.Create(DiagnosticDescriptors.DirectHandlerDependency,
-                symbol.Locations.FirstOrDefault(), dependency.Name));
+        var dependency = GetDependencyType(service);
+        var diagnostic = GetDependencyDiagnostic(dependency, handler, mediator);
+        if (diagnostic is null || diagnostic == DiagnosticDescriptors.MediatorApiBypass &&
+            IsGeneratedReceiver(context.IsGeneratedCode, context.Symbol)) return;
+        context.ReportDiagnostic(Diagnostic.Create(diagnostic, symbol.Locations.FirstOrDefault(), dependency!.Name));
     }
 
-    private static INamedTypeSymbol? FindHandler(ITypeSymbol? service, INamedTypeSymbol handler)
+    private static INamedTypeSymbol? GetDependencyType(ITypeSymbol? service)
     {
         if (service is not INamedTypeSymbol type) return null;
         if (type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T &&
             type.TypeArguments[0] is INamedTypeSymbol element)
-            type = element;
+            return element;
+        return type;
+    }
 
+    private static DiagnosticDescriptor? GetDependencyDiagnostic(INamedTypeSymbol? type, INamedTypeSymbol handler,
+        INamedTypeSymbol mediator)
+    {
+        if (type is null) return null;
+        if (SymbolEqualityComparer.Default.Equals(type, mediator) ||
+            type.AllInterfaces.Contains(mediator, SymbolEqualityComparer.Default))
+            return DiagnosticDescriptors.MediatorApiBypass;
         return SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, handler) ||
                type.AllInterfaces.Any(contract => SymbolEqualityComparer.Default.Equals(contract.OriginalDefinition, handler))
-            ? type
+            ? DiagnosticDescriptors.DirectHandlerDependency
             : null;
     }
 }

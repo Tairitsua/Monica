@@ -33,5 +33,5 @@ AC1026 | RequestOwnedWebApi | Error | Generated application API contains a reque
 AC1027 | RequestOwnedWebApi | Error | Missing, stale, or inconsistent application ownership catalog metadata
 AC1028 | RequestOwnedWebApi | Error | Missing or conflicting Query/Command request intent
 AC1029 | RequestOwnedWebApi | Error | Request handler injected or resolved as a service dependency
-AC1030 | RequestOwnedWebApi | Error | Direct mediator dispatch bypasses the generated domain API
+AC1030 | RequestOwnedWebApi | Error | Application mediator injection, lookup or dispatch bypasses the generated domain API
 AC1099 | RequestOwnedWebApi | Error | Request-owned API generation failed

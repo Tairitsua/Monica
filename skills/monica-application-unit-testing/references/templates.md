@@ -86,9 +86,9 @@ await application.VerifyAsync<UserDbContext>(async (db, ct) =>
 
 IncludeSoftDeleted disables only Monica's soft-delete filter. Do not bypass tenant filters to inspect deleted data.
 
-## Read-Only and Mediator Scenarios
+## Read-Only Query Scenarios
 
-Arrange in a seed scope first. Then a direct read can resolve IOrganUnitQueries in a fresh application.CreateScope(token). To exercise the mediator adapter, resolve IMediator in that scope and Send an IQuery<T> request. Its marker avoids a new transaction by default while preserving participation in an existing Shared transaction.
+Arrange in a seed scope first. Then a direct read can resolve IOrganUnitQueries in a fresh application.CreateScope(token). To exercise application dispatch, resolve the generated domain query API in that scope and call its query method. Its marker avoids a new transaction by default while preserving participation in an existing Shared transaction.
 
 ## Durable Notification Scenario
 

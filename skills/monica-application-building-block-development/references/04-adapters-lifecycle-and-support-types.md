@@ -29,11 +29,11 @@ Use a hosted service when work owns host start/stop or continuous infrastructure
 
 Register one host-owned instance. Do not retain scoped repositories in a long-lived worker; finite work runs in the native work-item scope. Business behavior stays in its owning entity/service. Choose a scheduler job when the requirement is independent scheduled/triggered execution with history and operator control.
 
-## Controller and Internal Mediator Handler
+## Controller
 
 Request-owned `ApplicationRequestHandler` endpoints are the normal HTTP use-case shape. A handwritten `ControllerBase` is a discovered `HttpApi` transport adapter when HTTP-specific behavior warrants it. Keep it thin and in the delivery/application boundary, with domain rules elsewhere. Generated mediated controllers remain generator-owned; do not duplicate them or attach MVC attributes to their handlers.
 
-For an internal operation, implement `Monica.Core.Mediator.IRequestHandler<TRequest, TResult>` with the normal transient dependency marker. It has no HTTP endpoint and is not classified as `ApplicationRequestHandler` merely because its name contains `Handler`. Discovery also recognizes a plain mediator `IRequest<TResult>` input as a `RequestDto`. The same command and query naming rules apply to internal application requests. Follow the [application request-handler rules](10-application-request-handler-template.md) and [execution guidance](../../monica-infra-web/references/endpoints-and-execution.md) for the actual invocation boundary. An `ApplicationRequestHandler` may omit `[ApiEndpoint]` to remain local while retaining its ApplicationRequestHandler kind. A plain handler remains available for a deliberately internal custom boundary. Neither shape activates the pipeline through a direct method call.
+Generated receivers dispatch through Monica's mediator. Application code, including handwritten controllers, calls the generated domain API. Keep a step that serves only the current use case on its owning method, entity, repository or domain service. The [request-handler template](10-application-request-handler-template.md) illustrates this choice.
 
 ## Facade and Other Support Types
 

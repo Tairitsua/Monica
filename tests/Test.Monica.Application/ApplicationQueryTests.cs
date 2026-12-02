@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Application.Annotations;
+using Monica.Core.Results;
+using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
+using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 using Monica.Core.Execution;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity.Abstractions;
@@ -16,11 +18,12 @@ public sealed class ApplicationQueryTests
     {
         await using var app = await new QueryFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        var mediator = scope.Resolve<IMediator>();
-        Assert.Equal("None", await mediator.Send(new QueryGet(), TestContext.Current.CancellationToken));
-        Assert.Equal("None", await mediator.Send(new QueryPost(), TestContext.Current.CancellationToken));
-        Assert.Equal("Automatic", await mediator.Send(new CommandGet(), TestContext.Current.CancellationToken));
-        Assert.Equal("Automatic", await mediator.Send(new QueryOverride(), TestContext.Current.CancellationToken));
+        var token = TestContext.Current.CancellationToken;
+        var queries = scope.Resolve<ITestingQueryApi>();
+        Assert.Equal("None", (await queries.Get(new QueryGet(), token)).Data);
+        Assert.Equal("None", (await queries.Post(new QueryPost(), token)).Data);
+        Assert.Equal("Automatic", (await scope.Resolve<ITestingCommandApi>().Get(new CommandGet(), token)).Data);
+        Assert.Equal("Automatic", (await queries.Override(new QueryOverride(), token)).Data);
     }
 
     private sealed class QueryFactory : MonicaTestApplicationFactory<ApplicationQueryTests>
@@ -28,6 +31,7 @@ public sealed class ApplicationQueryTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddApplication();
+            builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
             builder.AddExecutionPipeline()
                 .AddBehavior<TransactionProbe<QueryGet>>()
                 .AddBehavior<TransactionProbe<QueryPost>>()
@@ -38,36 +42,27 @@ public sealed class ApplicationQueryTests
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
-            services.AddTransient<IRequestHandler<QueryGet, string>, Handler<QueryGet>>();
-            services.AddTransient<IRequestHandler<QueryPost, string>, Handler<QueryPost>>();
-            services.AddTransient<IRequestHandler<CommandGet, string>, Handler<CommandGet>>();
-            services.AddTransient<IRequestHandler<QueryOverride, string>, OverrideHandler>();
+            services.AddTransient<IRequestHandler<QueryGet, Result<string>>, Handler<QueryGet>>();
+            services.AddTransient<IRequestHandler<QueryPost, Result<string>>, Handler<QueryPost>>();
+            services.AddTransient<IRequestHandler<CommandGet, Result<string>>, Handler<CommandGet>>();
+            services.AddTransient<IRequestHandler<QueryOverride, Result<string>>, OverrideHandler>();
         }
     }
 
-    private sealed class Handler<T> : IRequestHandler<T, string> where T : IRequest<string>
+    private sealed class Handler<T> : IRequestHandler<T, Result<string>> where T : IRequest<Result<string>>
     {
-        public Task<string> Handle(T request, CancellationToken cancellationToken) => Task.FromResult("handled");
+        public Task<Result<string>> Handle(T request, CancellationToken cancellationToken) => Task.FromResult(Result.Success("handled"));
     }
 
-    private sealed class OverrideHandler : IRequestHandler<QueryOverride, string>
+    private sealed class OverrideHandler : IRequestHandler<QueryOverride, Result<string>>
     {
         [ExecutionTransaction(ExecutionTransactionMode.Automatic)]
-        public Task<string> Handle(QueryOverride request, CancellationToken cancellationToken) => Task.FromResult("handled");
+        public Task<Result<string>> Handle(QueryOverride request, CancellationToken cancellationToken) => Task.FromResult(Result.Success("handled"));
     }
 
-    private sealed class TransactionProbe<T> : IExecutionBehavior<T, string>
+    private sealed class TransactionProbe<T> : IExecutionBehavior<T, Result<string>>
     {
-        public Task<string> ExecuteAsync(ExecutionContext<T> context, ExecutionDelegate<string> next)
-            => Task.FromResult(context.Descriptor.TransactionMode.ToString());
+        public Task<Result<string>> ExecuteAsync(ExecutionContext<T> context, ExecutionDelegate<Result<string>> next)
+            => Task.FromResult(Result.Success(context.Descriptor.TransactionMode.ToString()));
     }
 }
-
-[ApiEndpoint(ApiHttpMethod.Get, "probe-get")]
-public sealed record QueryGet : IRequest<string>, global::Monica.Core.Mediator.IQueryRequest;
-[ApiEndpoint(ApiHttpMethod.Post, "probe")]
-public sealed record QueryPost : IRequest<string>, global::Monica.Core.Mediator.IQueryRequest;
-[ApiEndpoint(ApiHttpMethod.Get, "probe")]
-public sealed record CommandGet : IRequest<string>, global::Monica.Core.Mediator.ICommandRequest;
-[ApiEndpoint(ApiHttpMethod.Post, "probe-override")]
-public sealed record QueryOverride : IRequest<string>, global::Monica.Core.Mediator.IQueryRequest;

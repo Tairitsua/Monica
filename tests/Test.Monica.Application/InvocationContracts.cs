@@ -44,6 +44,26 @@ public sealed record QueryTransactionScope(bool Cancel = false) : IQuery<Guid>;
 public sealed record QueryReadTransaction(global::Monica.Core.Results.ResultStatus? Rejection = null,
     QueryFault Fault = QueryFault.None) : IQuery<QueryTransactionReceipt>;
 
+/// <summary>Probes query semantics with GET binding.</summary>
+[ApiEndpoint(ApiHttpMethod.Get, "probe-get")]
+public sealed record QueryGet : IQuery<string>;
+
+/// <summary>Probes query semantics with POST binding.</summary>
+[ApiEndpoint(ApiHttpMethod.Post, "probe")]
+public sealed record QueryPost : IQuery<string>;
+
+/// <summary>Probes command semantics with GET binding.</summary>
+[ApiEndpoint(ApiHttpMethod.Get, "probe")]
+public sealed record CommandGet : ICommand<string>;
+
+/// <summary>Probes an explicit query transaction override.</summary>
+[ApiEndpoint(ApiHttpMethod.Post, "probe-override")]
+public sealed record QueryOverride : IQuery<string>;
+
+/// <summary>Reads through an explicitly selected consistency transaction.</summary>
+[ApiEndpoint(ApiHttpMethod.Post, "transactions/ConsistentRead")]
+public sealed record QueryConsistentRead : IQuery<QueryTransactionReceipt>;
+
 public enum QueryFault { None, Exception, Cancellation, CaughtSql }
 public sealed record QueryTransactionReceipt(bool HasTransaction, int Rows);
 

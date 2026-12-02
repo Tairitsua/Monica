@@ -28,7 +28,7 @@ When adding or refactoring application EventBus events and consumers, including 
 - A request is published for generated API clients only when it is attributed source in the exact namespace `*.PublishedLanguages.Domain{DomainName}.Requests`. Attributed requests outside that boundary remain local HTTP endpoints.
 - Generate interfaces in Protocol independently of placement. The complete `[ApplicationHost]` generates per-operation clients and owned receivers; ordinary calls prefer Local and RunOnRole is reserved for a real execution requirement. See [unified architecture](../monica-application/references/03-unified-architecture.md) and [API generation](../monica-infra-messaging/references/invocation.md).
 - Do not add MVC `[Http*]`, `[Route]`, or `[From*]` attributes to generated `ApplicationRequestHandler` endpoints. The request contract is the single endpoint authority.
-- Use transport-independent ApplicationRequestHandler for use cases. Cross-domain callers must use the generated command or query API, including for local Shared calls. Publish a missing operation with `[ApiEndpoint(ApiHttpMethod, route)]`. Keep unpublished mediator requests inside their owning domain.
+- Application callers must use the generated command or query API for every business request, including within one domain, role or transaction. Publish an independently callable use case with `[ApiEndpoint]`. Keep internal steps on their existing method, repository, entity or domain service. Monica owns mediator dispatch.
 - For capability setup and runtime behavior, use `$monica-infra-configuration`, `$monica-infra-jobs`, `$monica-infra-messaging`, and `$monica-infra-web` as applicable. This skill owns the application building block's shape and placement.
 
 ## Reference Navigation
@@ -37,7 +37,7 @@ When adding or refactoring application EventBus events and consumers, including 
 - Naming, placement, boundaries, and project-level extensions: [01-building-block-naming-and-boundaries.md](references/01-building-block-naming-and-boundaries.md)
 - Building Block selection by feature shape: [02-building-block-composition-map.md](references/02-building-block-composition-map.md)
 - Metadata, ownership, and requirement traceability: [03-building-block-context-metadata.md](references/03-building-block-context-metadata.md)
-- Bounded CRUD, seeders, hosted services, controllers, internal mediator handlers, Facades, and support types: [04-adapters-lifecycle-and-support-types.md](references/04-adapters-lifecycle-and-support-types.md)
+- Bounded CRUD, seeders, hosted services, controllers, Facades, and support types: [04-adapters-lifecycle-and-support-types.md](references/04-adapters-lifecycle-and-support-types.md)
 - `ApplicationRequestHandler` templates: [10-application-request-handler-template.md](references/10-application-request-handler-template.md)
 - `DomainService` templates: [11-domain-service-template.md](references/11-domain-service-template.md)
 - Entity, request, and event templates: [12-entity-request-event-template.md](references/12-entity-request-event-template.md)

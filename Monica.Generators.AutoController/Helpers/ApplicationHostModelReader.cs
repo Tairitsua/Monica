@@ -284,14 +284,6 @@ internal static class ApplicationHostModelReader
         return role is { ConstructorArguments.Length: > 1 } ? NormalizeDomain(role.ConstructorArguments[1]) : null;
     }
 
-    internal static string? GetOwningDomain(IAssemblySymbol assembly)
-    {
-        var domain = Find(assembly, GeneratorConstants.APPLICATION_DOMAIN_ATTRIBUTE);
-        return domain is { ConstructorArguments.Length: > 0 }
-            ? NormalizeDomain(domain.ConstructorArguments[0])
-            : GetDeclaredRoleDomain(assembly);
-    }
-
     private static string? ValidateRegistration(AttributeData attribute, IAssemblySymbol assembly, bool domainWithoutBackgroundRole)
     {
         var argument = attribute.NamedArguments.FirstOrDefault(static argument => argument.Key == "Registration");
