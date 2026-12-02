@@ -4,7 +4,7 @@ Use this workflow when implementing an accepted prototype or consolidating repea
 
 ## Map the accepted design to owners
 
-Before coding, inspect the accepted route, relevant states, native page and state owner. Record a small task-local mapping: prototype element, existing component or owner, required behavior, and any real capability gap. Consult the [shared component selection guide](../../monica-infra-ui/references/visual-components.md) first, then search current source for the candidate and its callers. A catalog entry is a starting point, not proof that the component's contract fits.
+Before coding, inspect the accepted route, relevant states, native page and state owner. Record a small task-local mapping: prototype element, existing component or owner, required behavior, and any real capability gap. Consult the [shared component selection guide](../../monica-ui-components/references/visual-components.md) first, then search current source for the candidate and its callers. A catalog entry is a starting point, not proof that the component's contract fits.
 
 Classify each difference:
 
@@ -18,7 +18,7 @@ Keep the mapping and screenshots in the task's temporary evidence location. Put 
 
 Use the existing themed selection and date/time components, such as `MudSelect`, `MudDatePicker` and `MudTimePicker`, when a prototype uses a plain `select` or browser `date`, `time` or `datetime-local` input as a functional placeholder. A matching closed field does not justify an unthemed operating-system popup. Preserve the field's value and null semantics, precision (including seconds when required), timezone interpretation, validation and change notifications. Ordinary styled buttons, links and simple search fields can remain native HTML when their semantics fit; this is not a requirement to wrap every element in a component.
 
-Use [MoJson](../../monica-infra-ui/references/json.md) for JSON evidence, schemas, request arguments and editable JSON drafts. Preserve the prototype's placement, disclosure and evidence scope. The shared component supplies syntax colors, formatting, raw view and copy even when the prototype displays JSON as plain text. Give mixed-content results a plain-text fallback, and keep ordinary prose, logs and other formats in their own presentation. Check nearby drawers, tabs and pages for the same evidence pattern before finishing.
+Use [MoJson](../../monica-ui-components/references/json.md) for JSON evidence, schemas, request arguments and editable JSON drafts. Preserve the prototype's placement, disclosure and evidence scope. The shared component supplies syntax colors, formatting, raw view and copy even when the prototype displays JSON as plain text. Give mixed-content results a plain-text fallback, and keep ordinary prose, logs and other formats in their own presentation. Check nearby drawers, tabs and pages for the same evidence pattern before finishing.
 
 ## Extract, migrate, and delete
 

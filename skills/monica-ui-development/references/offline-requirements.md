@@ -200,7 +200,7 @@ The script defaults to `.tmp/monica-ui-font-sources/zcool_qingke_huangyou.ttf` a
 
 ## Local SVG icons
 
-`MoIcons` and MudBlazor's built-in Material SVG constants render inline SVG fragments; they do not require an icon font. Prefer the shared `Monica.UI.Icons` catalog for Monica-owned icon choices. See [MoIcon authoring](moicon-authoring.md) for source imports, offline generation, and license packaging, and the [consumer contract](../../monica-infra-ui/references/icons.md) for native rendering and Mud control slots.
+`MoIcons` and MudBlazor's built-in Material SVG constants render inline SVG fragments; they do not require an icon font. Prefer the shared `Monica.UI.Icons` catalog for Monica-owned icon choices. See [MoIcon authoring](moicon-authoring.md) for source imports, offline generation, and license packaging, and the [consumer contract](../../monica-ui-components/references/icons.md) for native rendering and Mud control slots.
 
 Importing an updated Lucide snapshot is an explicit development operation. The checked-in catalog compiles locally; builds and application rendering must not fetch icons, scripts, fonts, or sprites from an external service. An application that deliberately uses another font-based icon family must bundle and license that font separately.
 

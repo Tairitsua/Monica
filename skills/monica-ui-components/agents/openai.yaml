@@ -1,0 +1,4 @@
+interface:
+  display_name: "Monica UI Components"
+  short_description: "Shared Blazor visual components, icons, Markdown, JSON, and Diff"
+  default_prompt: "Use $monica-ui-components to reuse Monica's shared Blazor visual instruments, side sheets, icons, Markdown, JSON, Diff, and time display contracts."

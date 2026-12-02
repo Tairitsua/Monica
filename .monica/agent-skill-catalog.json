@@ -40,7 +40,9 @@
         "monica-infra-observability",
         "monica-infra-ai",
         "monica-infra-ui",
-        "monica-docs-authoring"
+        "monica-docs-authoring",
+        "monica-ui-components",
+        "monica-infra-devops"
       ],
       "dependencies": {
         "required": [],
@@ -87,7 +89,9 @@
         "monica-infra-ui",
         "monica-application-ui",
         "monica-application-ui-development",
-        "monica-troubleshooting"
+        "monica-troubleshooting",
+        "monica-ui-components",
+        "monica-infra-devops"
       ],
       "dependencies": {
         "required": [
@@ -223,7 +227,9 @@
         "monica-infra-ai",
         "monica-infra-web",
         "monica-infra-ui",
-        "monica-troubleshooting"
+        "monica-troubleshooting",
+        "monica-ui-components",
+        "monica-infra-devops"
       ],
       "dependencies": {
         "required": [
@@ -243,7 +249,9 @@
           "monica-infra-observability",
           "monica-infra-ai",
           "monica-infra-web",
-          "monica-infra-ui"
+          "monica-infra-ui",
+          "monica-ui-components",
+          "monica-infra-devops"
         ],
         "conditional": [
           {
@@ -459,7 +467,9 @@
       "ownership": "monica",
       "managed": true,
       "dependencies": {
-        "required": [],
+        "required": [
+          "monica-ui-components"
+        ],
         "recommended": [
           "monica-architecture",
           "monica-development",
@@ -770,28 +780,22 @@
         "external": []
       },
       "publication": {
-        "title": "UI and Markdown",
+        "title": "UI hosting, shell and theming",
         "modules": [
-          "ui",
-          "markdown",
-          "utilities",
-          "terminal",
-          "k8s"
+          "ui"
         ],
         "sourcePaths": [
-          "Monica.UI",
-          "Monica.Markdown",
-          "Monica.Utilities",
-          "Monica.DevOps/Terminal",
-          "Monica.DevOps/Modules/ModuleTerminal.cs",
-          "Monica.DevOps/Modules/ModuleTerminalUI.cs",
-          "Monica.DevOps/Localization/TerminalResource.cs",
-          "Monica.DevOps/Localization/TerminalResource",
-          "Monica.DevOps/K8S",
-          "Monica.DevOps/Modules/ModuleK8S.cs",
-          "Monica.DevOps/Modules/ModuleK8SUI.cs",
-          "Monica.DevOps/Localization/K8SResource.cs",
-          "Monica.DevOps/Localization/K8SResource",
+          "Monica.UI/Hosting",
+          "Monica.UI/Shell",
+          "Monica.UI/Theming",
+          "Monica.UI/Localization",
+          "Monica.UI/Pages",
+          "Monica.UI/Modules/ModuleUI.cs",
+          "Monica.UI/Modules/ModuleUIHost.cs",
+          "Monica.UI/Modules/ModuleShellUI.cs",
+          "Monica.UI/Modules/ModuleSystemUI.cs",
+          "Monica.UI/Modules/OperationalPageAccessOption.cs",
+          "Monica.UI/UIModuleSystem",
           "Monica.Application.UI"
         ]
       }
@@ -821,11 +825,70 @@
           "monica-application-ui",
           "monica-ui-development",
           "monica-ui-localization",
-          "monica-ui-audit"
+          "monica-ui-audit",
+          "monica-ui-components"
         ],
         "recommended": [],
         "conditional": [],
         "external": []
+      }
+    },
+    "monica-ui-components": {
+      "path": "skills/monica-ui-components",
+      "role": "capability",
+      "ownership": "monica",
+      "managed": true,
+      "dependencies": {
+        "required": [],
+        "recommended": [],
+        "conditional": [],
+        "external": []
+      },
+      "publication": {
+        "title": "Shared Blazor UI components",
+        "modules": [
+          "markdown"
+        ],
+        "sourcePaths": [
+          "Monica.UI/Shared",
+          "Monica.UI/Icons",
+          "Monica.UI/UIDiffHighlight",
+          "Monica.UI/UIStackTrace",
+          "Monica.UI/Modules/ModuleDiffHighlight.cs",
+          "Monica.UI/Modules/ModuleDiffHighlightUI.cs",
+          "Monica.UI/Modules/ModuleStackTraceUI.cs",
+          "Monica.Markdown"
+        ]
+      }
+    },
+    "monica-infra-devops": {
+      "path": "skills/monica-infra-devops",
+      "role": "capability",
+      "ownership": "monica",
+      "managed": true,
+      "dependencies": {
+        "required": [],
+        "recommended": [],
+        "conditional": [],
+        "external": []
+      },
+      "publication": {
+        "title": "DevOps workbenches and host utilities",
+        "modules": [
+          "utilities",
+          "terminal",
+          "k8s"
+        ],
+        "sourcePaths": [
+          "Monica.DevOps",
+          "Monica.Utilities",
+          "Monica.UI/UISystemInfo",
+          "Monica.UI/Modules/ModuleSystemInfoUI.cs",
+          "Monica.UI/Localization/SystemInfoResource.cs",
+          "Monica.UI/Localization/SystemInfoResource",
+          "Monica.Framework.UI/UISwagger",
+          "Monica.Framework.UI/Modules/ModuleSwaggerUI.cs"
+        ]
       }
     }
   },
@@ -871,7 +934,8 @@
         ],
         "recommended": [
           "monica-application-unit-testing",
-          "monica-contribution"
+          "monica-contribution",
+          "monica-infra-devops"
         ],
         "conditional": [
           {
@@ -932,7 +996,9 @@
           "monica-infra-observability",
           "monica-infra-ai",
           "monica-infra-web",
-          "monica-infra-ui"
+          "monica-infra-ui",
+          "monica-ui-components",
+          "monica-infra-devops"
         ],
         "conditional": [
           {
@@ -996,7 +1062,9 @@
           "monica-infra-observability",
           "monica-infra-ai",
           "monica-infra-web",
-          "monica-infra-ui"
+          "monica-infra-ui",
+          "monica-ui-components",
+          "monica-infra-devops"
         ],
         "conditional": [
           {

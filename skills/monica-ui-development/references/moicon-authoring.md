@@ -1,6 +1,6 @@
 # Author MoIcon assets and maintain the catalog
 
-`Monica.UI/Icons/` owns the native `MoIcon` renderer, the generated `MoIcons` catalog, and reviewed SVG originals. Keep the public API in `Monica.UI.Icons` inside the existing `Monica.UI` project. Read the [consumer contract](../../monica-infra-ui/references/icons.md) for parameters, accessibility, control integration, and trusted-input requirements; those contracts also apply to framework-authored components.
+`Monica.UI/Icons/` owns the native `MoIcon` renderer, the generated `MoIcons` catalog, and reviewed SVG originals. Keep the public API in `Monica.UI.Icons` inside the existing `Monica.UI` project. Read the [consumer contract](../../monica-ui-components/references/icons.md) for parameters, accessibility, control integration, and trusted-input requirements; those contracts also apply to framework-authored components.
 
 ## Source and generated ownership
 
@@ -57,7 +57,7 @@ Shell and module icons use this shared catalog; do not recreate `ShellIcons`, du
 
 ## Migrate a component or module
 
-Use native `MoIcon` for a Monica-owned standalone glyph. Keep existing interactive controls such as `MudIconButton`, `MudButton`, `MudMenu`, and input adornments, supplying `MoIcons` fragments to their public icon parameters. This retains the control's keyboard handling, accessible name, disabled state, and hit area. The [consumer contract](../../monica-infra-ui/references/icons.md#configure-mud-control-slots) lists supported slots and the exact upstream limitations.
+Use native `MoIcon` for a Monica-owned standalone glyph. Keep existing interactive controls such as `MudIconButton`, `MudButton`, `MudMenu`, and input adornments, supplying `MoIcons` fragments to their public icon parameters. This retains the control's keyboard handling, accessible name, disabled state, and hit area. The [consumer contract](../../monica-ui-components/references/icons.md#configure-mud-control-slots) lists supported slots and the exact upstream limitations.
 
 Choose the catalog entry by meaning. Existing Material names and their filled/outlined variants are migration clues, not the new API vocabulary: copy uses `Copy`, downward expansion uses `ChevronDown`, and completed status uses `Success`. Preserve meaningful distinctions such as checked, unchecked, mixed, play, pause, stop, success, and error. State labels and semantic theme colors still belong to their existing owners.
 

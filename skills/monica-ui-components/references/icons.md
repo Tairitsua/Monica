@@ -1,6 +1,6 @@
 # Render icons and supply control glyphs
 
-Use `Monica.UI.Icons.MoIcon` for a standalone SVG and `MoIcons` for the shared catalog. Both ship in `Monica.UI`; there is no icon-specific module registration, provider, JavaScript, icon font, or runtime download. A host using the shell still follows the normal [shell setup](shell-and-access.md) for its application lifecycle and styles.
+Use `Monica.UI.Icons.MoIcon` for a standalone SVG and `MoIcons` for the shared catalog. Both ship in `Monica.UI`; there is no icon-specific module registration, provider, JavaScript, icon font, or runtime download. A host using the shell still follows normal UI shell setup in `$monica-infra-ui` (`references/shell-and-access.md`) for its application lifecycle and styles.
 
 ```razor
 @using Monica.UI.Icons
@@ -37,7 +37,7 @@ registry.RegisterCategory(
     icon: MoIcons.Sliders);
 ```
 
-This literal example belongs in an existing module's `ConfigureNavigation(...)` callback; use localized registrations for application-facing labels as described in [shell and access](shell-and-access.md). Icon selection does not register a route or change access policy.
+This literal example belongs in an existing module's `ConfigureNavigation(...)` callback; use localized registrations for application-facing labels as described in `$monica-infra-ui` (`references/shell-and-access.md`). Icon selection does not register a route or change access policy.
 
 ## Preserve size and inherited color
 

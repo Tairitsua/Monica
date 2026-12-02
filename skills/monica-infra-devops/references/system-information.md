@@ -1,0 +1,15 @@
+# System information
+
+Register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` under the host's shell and operational access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
+
+## Configure links and optional self-restart
+
+- **Custom links:** configure `ModuleSystemInfoUIOption.CustomLinks` (or `ResolveCustomLinks` for DI-supplied links) to display host shortcuts on `/system-info`.
+- **Opt-in self-restart:** call `EnableSelfRestartAction(...)` only when an external supervisor (such as Kubernetes or systemd) restarts the process. It exposes a confirmation-gated delayed graceful shutdown; do not enable or trigger it merely to inspect the UI.
+
+## Interpreting snapshot and role evidence
+
+- **Manual snapshot vs live uptime:** the page captures immutable host-local evidence (identity, runtime/process, environment, listening addresses, executable artifact metadata) on load and manual Refresh. The 1-second clock advances uptime and evidence age only; it does not resample working-set memory.
+- **Startup timing vs readiness:** optional startup timing measures time to `ApplicationStarted`, not dependency health; use [health checks](../../monica-infra-observability/references/health-checks.md) for readiness. Artifact timestamps reflect file last-write time, not verified build time.
+- **Timestamps:** displayed using the host Clock policy (`$monica-ui-components`, `references/time-display.md`), not the OS local timezone.
+- **Role restoration preview:** `/system-info?restore=<roleId>` previews restart impact for an isolated local role (distinguishing frozen Startup config faults from runtime faults). Note that Kubernetes `subPath` volume mounts can keep exposing stale config files across restarts until the pod is recreated.

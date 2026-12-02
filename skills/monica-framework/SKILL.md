@@ -24,7 +24,7 @@ Use this skill as the entry point for work on Monica itself: infrastructure modu
 - OpenTelemetry-compatible meters, counters, histograms, gauges, diagnostic snapshots, or telemetry ownership: use `$monica-opentelemetry`.
 - Monica unit-test layout, shared test infrastructure, xUnit, or bUnit conventions: use `$monica-unit-testing`.
 - Bridge-based UI inspection through a runnable host: use `$monica-ui-bridge-debug`.
-- Read the affected usage contract before changing implementation: `$monica-infra-hosting`, `$monica-infra-persistence`, `$monica-infra-messaging`, `$monica-infra-jobs`, `$monica-infra-configuration`, `$monica-infra-observability`, `$monica-infra-ai`, `$monica-infra-web`, or `$monica-infra-ui`. Update that contract when behavior changes.
+- Read the affected usage contract before changing implementation: `$monica-infra-hosting`, `$monica-infra-persistence`, `$monica-infra-messaging`, `$monica-infra-jobs`, `$monica-infra-configuration`, `$monica-infra-observability`, `$monica-infra-ai`, `$monica-infra-web`, `$monica-infra-ui`, `$monica-ui-components`, or `$monica-infra-devops`. Update that contract when behavior changes.
 
 ## Working Rule
 

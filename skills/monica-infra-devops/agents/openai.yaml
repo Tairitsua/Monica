@@ -1,0 +1,4 @@
+interface:
+  display_name: "Monica Infrastructure DevOps"
+  short_description: "Git, FileOps, Terminal, K8S, Utilities, and Swagger UI"
+  default_prompt: "Use $monica-infra-devops to register and configure Monica's built-in DevOps workbenches and host utility pages."

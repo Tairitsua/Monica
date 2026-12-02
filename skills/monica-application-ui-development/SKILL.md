@@ -11,6 +11,7 @@ Load `$monica-application`, the repository application specification, and `$moni
 | --- | --- |
 | Implement pages, state, forms, requests, cancellation, and results | [Feature development](references/feature-development.md) |
 | Configure UI services, providers, page assemblies or a custom root | [Application hosting](../monica-infra-ui/references/application-hosting.md) |
+| Reuse shared Monica visual components, icons, Markdown, JSON, Diff, or time formatting | `$monica-ui-components` |
 | Implement Blazor/MudBlazor mechanics, CSS isolation, icons, or browser storage | `$monica-ui-development` and its focused task references |
 | Author resources and translated text | `$monica-ui-localization` |
 | Design a visual prototype or audit a concrete interaction risk | `$monica-ui-design` or `$monica-ui-audit`, preserving the application's own layout |

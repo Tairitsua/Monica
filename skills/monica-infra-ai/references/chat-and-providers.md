@@ -1,8 +1,8 @@
 # Chat, providers, and history
 
-The trajectory inspector uses the shared JSON viewer for tool arguments and results, raw request and message evidence, and captured schemas. The Skills and MCP drawers use it for raw tool schemas, and the attachment preview uses it for JSON files. The viewer encodes plain-text tool output and copies the original evidence. See `$monica-infra-ui` (`references/json.md`).
+The trajectory inspector uses the shared JSON viewer for tool arguments and results, raw request and message evidence, and captured schemas. The Skills and MCP drawers use it for raw tool schemas, and the attachment preview uses it for JSON files. The viewer encodes plain-text tool output and copies the original evidence. See `$monica-ui-components` (`references/json.md`).
 
-Chat session, archive and execution receipts use the shell's Clock-based page time display in `$monica-infra-ui` (`references/time-display.md`). Persisted conversation instants remain unchanged.
+Chat session, archive and execution receipts use the shell's Clock-based page time display in `$monica-ui-components` (`references/time-display.md`). Persisted conversation instants remain unchanged.
 
 Register `AddAI()` for code-driven chat, then add a real provider with `AddOpenAIProvider(...)`, `AddAnthropicProvider(...)`, or `AddProvider<TProvider>(...)`. `AddFakeProvider(...)` supports development. `AddAIUI()` adds chat and management pages plus knowledge-base inventory, skill, MCP, localization, and shell dependencies, but does not choose provider credentials, models, or deployment storage and identity. Its pages are an application interface; code callers use `ChatFacade` and the other facades directly. Register modules inside one `builder.AddMonica(...)` callback; a Web host completes Monica with `app.UseMonica()` and `app.MapMonica()`.
 
