@@ -46,10 +46,10 @@
                 <div class="configuration-complex-segment" role="group" aria-label="@L["Dialogs:ComplexEditor:Modes:Label"]">
                     <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Visual)" @onclick="() => SetMode(EditorMode.Visual)">@L["Dialogs:ComplexEditor:Modes:Visual"]</button>
                     <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Diff)" @onclick="() => SetMode(EditorMode.Diff)">
-                        @L["Dialogs:ComplexEditor:Modes:Diff"] @if (_changes.Count > 0) { <span class="configuration-complex-count">@_changes.Count</span> }
+                        @L["Dialogs:ComplexEditor:Modes:Diff"] @if (_patches.Count > 0) { <span class="configuration-complex-count">@_patches.Count</span> }
                     </button>
                     <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Patch)" @onclick="() => SetMode(EditorMode.Patch)">
-                        @L["Dialogs:ComplexEditor:Modes:Patch"] @if (_changes.Count > 0) { <span class="configuration-complex-count">@_changes.Count</span> }
+                        @L["Dialogs:ComplexEditor:Modes:Patch"] @if (_patches.Count > 0) { <span class="configuration-complex-count">@_patches.Count</span> }
                     </button>
                 </div>
                 <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Braces" Disabled="@(_validationErrors.Count > 0)" OnClick="SwitchToJson">
@@ -115,7 +115,7 @@
                         @foreach (var entry in entries) { <option value="@entry.SelectionKey">@entry.Title</option> }
                     </select>
                     <button type="button" class="configuration-complex-text-action" aria-expanded="@Pressed(_showMobilePatch)" @onclick="() => _showMobilePatch = !_showMobilePatch">
-                        <MoIcon Icon="@MoIcons.ListChecks" Size="14px" /> @L["Dialogs:ComplexEditor:PatchPreview"] <span class="configuration-complex-count">@_changes.Count</span>
+                        <MoIcon Icon="@MoIcons.ListChecks" Size="14px" /> @L["Dialogs:ComplexEditor:PatchPreview"] <span class="configuration-complex-count">@_patches.Count</span>
                     </button>
                     @EntryAdder
                 </div>
@@ -200,7 +200,7 @@
                     </section>
                     <aside class="configuration-complex-patch-rail" data-mobile-open="@Pressed(_showMobilePatch)" aria-label="@L["Dialogs:ComplexEditor:PatchPreview"]">
                         <header class="configuration-complex-rail-head">
-                            <div><h3>@L["Dialogs:ComplexEditor:PatchPreview"]</h3><span class="configuration-complex-count">@_changes.Count</span></div>
+                            <div><h3>@L["Dialogs:ComplexEditor:PatchPreview"]</h3><span class="configuration-complex-count">@_patches.Count</span></div>
                         </header>
                         <div class="configuration-complex-patch-body">
                             @if (_validationErrors.Count > 0)
@@ -215,15 +215,15 @@
                                     }
                                 </MoSemanticCallout>
                             }
-                            @if (_changes.Count == 0)
+                            @if (_patches.Count == 0)
                             {
                                 <p class="configuration-complex-empty">@L["Dialogs:ComplexEditor:NoPatch"]</p>
                             }
-                            @foreach (var change in OrderedChanges)
+                            @foreach (var patch in _patches)
                             {
-                                <button type="button" class="configuration-complex-patch-card" @onclick="() => RevealPath(change.LogicalPath)" @key="change.LogicalPath">
-                                    <span>@PatchKind(change)<code>@change.LogicalPath.ToCanonicalString()</code></span>
-                                    @PatchValues(change)
+                                <button type="button" class="configuration-complex-patch-card" @onclick="() => RevealPath(patch.Path)" @key="patch.Path">
+                                    <span>@PatchKind(patch)<code>@patch.Path.ToCanonicalString()</code></span>
+                                    @PatchValues(patch)
                                 </button>
                             }
                         </div>
@@ -246,7 +246,7 @@
                             <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Dialogs:ComplexEditor:FragmentNotice"]</MoSemanticCallout>
                             <MoCopyButton Value="@json.TargetText" Label="@L["Dialogs:ComplexEditor:CopyJson"]" />
                         </div>
-                        @if (_changes.Count == 0)
+                        @if (_patches.Count == 0)
                         {
                             <p class="configuration-complex-empty">@L["Dialogs:ComplexEditor:NoPatch"]</p>
                         }
@@ -256,11 +256,11 @@
                                 <table>
                                     <thead><tr><th>@L["History:Columns:Kind"]</th><th>@L["Mutation:LogicalPath"]</th><th>@L["Dialogs:ComplexEditor:Modes:Diff"]</th></tr></thead>
                                     <tbody>
-                                        @foreach (var change in OrderedChanges)
+                                        @foreach (var patch in _patches)
                                         {
-                                            <tr @key="change.LogicalPath"><td>@PatchKind(change)</td>
-                                                <td><button class="configuration-complex-path-button" @onclick="() => RevealPath(change.LogicalPath)"><code>@change.LogicalPath.ToCanonicalString()</code></button></td>
-                                                <td>@PatchValues(change)</td>
+                                            <tr @key="patch.Path"><td>@PatchKind(patch)</td>
+                                                <td><button class="configuration-complex-path-button" @onclick="() => RevealPath(patch.Path)"><code>@patch.Path.ToCanonicalString()</code></button></td>
+                                                <td>@PatchValues(patch)</td>
                                             </tr>
                                         }
                                     </tbody>
@@ -283,7 +283,7 @@
             </div>
             <div>
                 <MudButton Variant="Variant.Outlined" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Disabled="@(_changes.Count == 0 && _validationErrors.Count == 0)" OnClick="ResetVisualChanges">
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Disabled="@(!CanReset)" OnClick="ResetVisualChanges">
                     @L["Dialogs:ComplexEditor:Actions:Reset"]
                 </MudButton>
                 <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(!CanStage)" OnClick="Apply">@StageButtonText</MudButton>
@@ -396,13 +396,13 @@
         @if (invalid) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:State:Issues"]</ConfigurationBadge> }
     </text>;
 
-    private RenderFragment PatchKind(PendingChange change) => @<ConfigurationBadge Role="@(change.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">
-        @L[change.MutationKind == ConfigurationMutationKind.Remove ? "Mutation:Kinds:Remove" : "Mutation:Kinds:Set"]
+    private RenderFragment PatchKind(ConfigurationComplexDraftPatch patch) => @<ConfigurationBadge Role="@(patch.Kind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">
+        @L[patch.Kind == ConfigurationMutationKind.Remove ? "Mutation:Kinds:Remove" : "Mutation:Kinds:Set"]
     </ConfigurationBadge>;
 
-    private RenderFragment PatchValues(PendingChange change) => @<span class="configuration-complex-values">
-        @if (change.OriginalValue is not null) { <del>@PatchValue(change, original: true)</del> }
-        @if (change.OriginalValue is not null && change.MutationKind != ConfigurationMutationKind.Remove) { <span>→</span> }
-        @if (change.MutationKind != ConfigurationMutationKind.Remove) { <ins>@PatchValue(change, original: false)</ins> }
+    private RenderFragment PatchValues(ConfigurationComplexDraftPatch patch) => @<span class="configuration-complex-values">
+        @if (patch.Before.Exists) { <del>@PatchValue(patch, patch.Before)</del> }
+        @if (patch.Before.Exists && patch.After.Exists) { <span>→</span> }
+        @if (patch.After.Exists) { <ins>@PatchValue(patch, patch.After)</ins> }
     </span>;
 }
