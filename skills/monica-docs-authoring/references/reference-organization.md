@@ -8,43 +8,49 @@ Use this guide when maintaining canonical skill entrypoints and references. A sk
 | --- | --- |
 | Frontmatter description | Activation: when this skill applies and which adjacent tasks belong elsewhere. |
 | `SKILL.md` | Selection: which reference or capability fits the current task. |
-| Task references | Execution: public operations, prerequisites, contracts, examples, and diagnosis needed for the selected task. |
-| Source and behavioral tests | Evidence: establish current behavior and resolve undocumented or contradictory cases. |
+| Task references | Execution: minimal setup, cross-member workflows, counter-intuitive traps, public Facade contracts, and reusable troubleshooting. |
+| Source, XML docs, and tests | Evidence: single-member API semantics, internal invariants, and behavioral proofs. |
 
 An entrypoint is loaded when the skill is activated. Put selection knowledge there so the agent can choose a reference without first opening another introduction. Ask: **would removing this sentence make the agent choose the wrong guidance?** If the sentence instead explains how to perform the operation, it belongs in the owning reference.
 
-For example, the distinction between local database work and delivery after commit helps select persistence guidance. Validation defaults, provider configuration, and transaction mechanics belong in their execution references.
+## Capability entrypoints
 
-## Infrastructure entrypoints
+Use a concise `Task | Read` table in `monica-infra-*`, `monica-ui-components`, and `monica-troubleshooting` entrypoints. Express one decision per row and link directly to its owner. Group rows under short `##` headings when an entrypoint spans several task areas (for example, host composition vs diagnostics).
 
-Use a concise `Task | Read` table in `monica-infra-*` entrypoints. Express the decision in the task column and link directly to its owner. Distill capability selection into this table and, when needed, a short preceding explanation; do not move an entire overview into the entrypoint. Route neighboring work only where confusion is likely.
+Keep `monica-infra-*` and `monica-ui-components` entrypoints within **500 whitespace-separated body words**, and `monica-troubleshooting` within **600 body words**, excluding frontmatter. Physical lines are intentionally uncapped so readable tables, blank lines, and grouping headings are never penalized. Do not repeat the `$monica-guide source resolve` fallback note in individual capability entrypoints: managed workspace instructions and routers already own source-resolution guidance.
 
-Keep the body within **26 physical lines and 300 whitespace-separated words**, excluding frontmatter and outer blank lines. The same budget applies to the cross-capability `monica-troubleshooting` router. These are context-budget ceilings, not targets or proof of quality. Keep readable paragraphs and table rows; move execution detail to its owner instead of packing it into long lines. The validator checks both limits so joining paragraphs cannot hide growth. References have no corresponding quota.
+A cross-reference reminder is an exception for a consequential distinction: at most one short sentence with a link to its owner, such as "A flush is not a commit; see [transactions](../../monica-infra-persistence/references/transactions.md)." Do not append its mechanism, default values, sequence, or exceptions. Each contract has one authoritative explanation; the reminder must not become another place to maintain that explanation.
 
-A reminder is an exception for a consequential distinction: at most one short sentence with a link to its owner, such as "A flush is not a commit; see [transactions](../../monica-infra-persistence/references/transactions.md)." Do not append its mechanism, default values, sequence, or exceptions. Each contract has one authoritative explanation; the reminder must not become another place to maintain that explanation.
+## Ownership and exclusion map
+
+Before adding prose to a consumer skill reference, ask: **does this change a consumer's architectural choice, line of code, or troubleshooting action?** If not, route the fact to its actual owner instead of appending it to a skill reference:
+
+| Content kind | Authoritative home (not consumer infra skills) |
+| --- | --- |
+| Ordinary single-type or single-member semantics (property, flag, or DTO field meanings) | Public XML documentation on the declaring C# symbol. Keep only counter-intuitive defaults or high-consequence traps as a short sentence in the reference. |
+| `internal` types, private page/component state machines, async disposal/lock internals | Code comments and unit/component tests. |
+| Packaged UI visual polish, pixel dimensions, prototype-alignment details, or routine widget interactions | Prototype/design docs or `$monica-ui-development`; never consumer infra references. |
+| Maintainer regression verification checklists (`When changing these boundaries, verify...`) | Owning test projects or `$monica-unit-testing`. |
+| Module-author extension points (for example, `Describe(...)` contributions or module authoring patterns) | `$monica-development` or `$monica-ui-development`. |
+| Pre-1.0 breaking migration notes (`Migration: ...`, `consumers must replace...`) | Conventional Commit `BREAKING CHANGE:` footers and release notes; skills describe the current state only. |
 
 ## References follow their purpose
 
-`overview.md` has no required or privileged role. Merge pure introduction and navigation into entrypoint selection. Give a substantive setup procedure a task-specific name. Keep a separate shared-concept reference only when its explanation is substantial and several tasks benefit from loading it conditionally. Never require an introductory hop for every task.
-
-Split or merge references by independently selectable work, prerequisites, and reasons for change. A setup guide, transaction contract, and diagnostic guide need different structures. Do not impose a section template, file count, or repeated host setup on every topic. Keep necessary prerequisites explicit, using direct links where shared setup already has an owner.
-
-Preserve the useful public call sequence and observable outcome for operational guidance. Explain application-owned types and placeholders. Keep defaults, ownership, failure semantics, and source/test evidence with the contract they qualify. Diagnostic guidance maps symptoms to checks and the owning explanation. A reference should let an ordinary consumer perform its task without repeatedly rediscovering documented behavior in implementation files.
+- **Inverted pyramid (never top-post):** open every reference with the primary setup, call sequence, or decision table. Place niche provider caveats, Manual-mode constraints, and edge-case failure paths in later named `##` sections. Never prepend a PR fix note above basic usage.
+- **Scannable headings and concise paragraphs:** any reference over **600 words** must organize tasks under `##` headings so agents can jump directly by outline or `#anchor`. Prefer short paragraphs (under ~180 words), bullet lists, and comparison tables over prose walls. Split a reference when independently selectable tasks exceed ~2,500 words or serve different readers.
+- **Runtime vs companion workbench split:** keep runtime API and registration contracts separate from companion operator UI guidance. Companion UI references (such as `*-workbench.md` or `*-diagnostics.md`) stay concise (~300–600 words): host registration, authorization options, routes, and easily misread diagnostic semantics. Independent DevOps tools belong in `$monica-infra-devops`, and reusable Blazor UI components belong in `$monica-ui-components`.
+- **No mandatory overview hop:** `overview.md` has no privileged role. Keep prerequisites explicit through direct links to existing owners.
 
 ## Troubleshooting ownership
 
-`monica-troubleshooting` selects the failed boundary across capabilities. Concrete diagnostic knowledge stays in the owning `monica-infra-*` reference, where implementation changes already trigger the knowledge-impact check. Add symptom routes to that infra entrypoint so a known UI, persistence, or messaging fault can reach its case directly. Use named skill routes with exact reference paths for targets absent from a supported profile; the application and framework routers explain source lookup for unavailable skills. Adding a diagnostic entry must not silently install optional capabilities or their whole authoring stack.
+`monica-troubleshooting` routes symptoms to the failing boundary, linking directly to the owning skill and specific reference or section whenever a symptom has clear branches. Concrete diagnostic knowledge stays in the owning `monica-infra-*` or `monica-ui-components` reference so implementation changes keep diagnostics aligned. Use named skill routes with exact reference paths for optional skills absent from some profiles; adding a diagnostic route must not silently pull optional capabilities into a profile.
 
-A reusable case identifies its symptoms and applicable runtime conditions, the checks that distinguish likely causes, the supported correction, and how to verify the original failure. Link normal configuration and lifecycle contracts to their existing owner. Inspect current source and behavioral evidence before promoting an incident into guidance; an observed workaround alone does not establish the cause.
-
-After a verified fix, merge the reusable finding into its existing case, add the missing read-when route, or create a separately selectable case when needed. Keep a small diagnostic table in one reference while it remains sufficient; introduce a `references/troubleshooting/` directory only for distinct tasks. Consolidate matching causes and replace guidance invalidated by the current contract. Preserve version conditions when they materially change diagnosis. Machine paths, temporary commands, dates, and unverified theories remain in project notes or personal knowledge.
-
-When canonical knowledge edits are part of the task, complete the same projection and validation flow as other skill changes. In a consumer workspace, preserve a verified reusable finding for the existing contribution workflow without treating a source lookup binding as upstream write authorization. Website troubleshooting pages project these owners instead of maintaining another case library.
+A reusable case states its symptoms and runtime conditions, checks that distinguish likely causes, the supported correction, and how to verify recovery. Consolidate matching causes, replace outdated steps, and keep machine paths, dates, and unverified theories out of canonical guidance.
 
 ## Maintain existing owners
 
-Use catalog `publication` ownership to locate the capability, then inspect relevant public APIs, examples, and behavioral tests to verify coverage. Catalog module slugs are also legacy website routes, not an exhaustive API inventory. For each contract update, search the entire canonical `skills/` tree using its current and former API names, diagnostic IDs and consumer terminology. Check matching instructions against public XML comments, examples and behavioral tests. Correct the owning explanation and reconcile conflicting or duplicate guidance in the same change. Keep a reminder elsewhere only when it changes the decision at that entrypoint. Split a reference when independently selectable tasks require different detail.
+Use catalog `publication` ownership to locate the capability, then inspect current public APIs, XML docs, examples, and behavioral tests. For each public contract update, search the entire canonical `skills/` tree using current and former API names, diagnostic IDs, and consumer terminology. Reconcile matching instructions, public XML comments, and examples in the same change.
 
-When a topic moves, update incoming Markdown links across skills. Every reference must be reachable from its own entrypoint through relevant local links. Before retiring a website path, check the deployed page and sitemap and preserve published routes with redirects when needed. Monica.Docs uses `SKILL.md` as the landing page and projects references; it does not need a separately authored overview.
+When a change only adjusts packaged UI presentation, internal component lifecycle, or internal implementation without changing documented consumer contracts or troubleshooting steps, pass `--no-impact "<reason>"` to `check_knowledge_impact.py` rather than appending a commit summary to a reference. Review the net word delta printed by `check_knowledge_impact.py` and the reference health warnings from `validate_agent_skills.py` to keep references focused.
 
-Validate links, reachability, entrypoint budgets, and generated projections using the repository commands in `CONTRIBUTING.md`. These checks do not prove semantic ownership or correctness. Walk representative consumer tasks from selection to outcome, checking that only relevant references are needed and each changing contract has one place to update. Keep task-specific review evidence in the change report, not in canonical guidance. See [documentation ownership](docs-information-architecture.md) for publication.
+When a topic moves, update incoming Markdown links and `#anchor` fragments across skills. Every reference must remain reachable from its own entrypoint through local links. Run the validation, projection, and profile-link checks in `CONTRIBUTING.md`, then walk representative consumer tasks from selection to outcome. See [documentation ownership](docs-information-architecture.md) for publication.

@@ -1,4 +1,4 @@
-"""Bound task-selection entrypoints and check navigation without fixing topic layouts."""
+"""Bound task-selection entrypoints and check navigation and reference health."""
 
 from __future__ import annotations
 
@@ -14,29 +14,36 @@ except ImportError:  # The validator reports the required dependency explicitly.
 
 FRONTMATTER = re.compile(r"\A---\r?\n.*?\r?\n---(?:\r?\n|$)", re.DOTALL)
 MARKDOWN_SUFFIXES = {".md", ".markdown"}
-MAX_INFRA_ENTRYPOINT_LINES = 26
-MAX_INFRA_ENTRYPOINT_WORDS = 300
+MAX_INFRA_ENTRYPOINT_WORDS = 500
+MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS = 600
+REFERENCE_HEADING_REQUIRED_WORDS = 600
+REFERENCE_MAX_PARAGRAPH_WORDS = 180
+REFERENCE_SPLIT_WARNING_WORDS = 2500
+NAMED_SKILL_FRAGMENT_PATTERN = re.compile(
+    r"`\$(monica-[a-z0-9-]+)`\s*\(`(references/[^`]+?\.(?:md|markdown))#([^`]+)`\)"
+)
+FENCED_CODE_BLOCK = re.compile(r"```.*?```", re.DOTALL)
 
 
-def validate_entrypoint_budget(entrypoint: Path) -> list[str]:
-    """Limit activation context, excluding frontmatter and outer blank lines.
+def validate_entrypoint_budget(
+    entrypoint: Path,
+    *,
+    max_words: int = MAX_INFRA_ENTRYPOINT_WORDS,
+) -> list[str]:
+    """Limit activation context by word count, excluding frontmatter and outer blank lines.
 
-    Both dimensions matter: a line ceiling alone allows unlimited text to be
-    packed into one paragraph. References are intentionally outside this budget.
+    Physical lines are intentionally uncapped so entrypoints can use section headings,
+    blank lines, and one-decision-per-row tables for clear routing.
     """
     body = FRONTMATTER.sub("", entrypoint.read_text(encoding="utf-8-sig"), count=1).strip()
-    errors: list[str] = []
-    for unit, actual, limit in (
-        ("lines", len(body.splitlines()), MAX_INFRA_ENTRYPOINT_LINES),
-        ("words", len(body.split()), MAX_INFRA_ENTRYPOINT_WORDS),
-    ):
-        if actual > limit:
-            errors.append(
-                f"{entrypoint}: skill entrypoint has {actual} body {unit} "
-                f"(limit {limit}); keep selection guidance here and move execution detail "
-                "to its owning reference without compressing the prose"
-            )
-    return errors
+    actual = len(body.split())
+    if actual > max_words:
+        return [
+            f"{entrypoint}: skill entrypoint has {actual} body words "
+            f"(limit {max_words}); keep selection guidance here and move execution detail "
+            "to its owning reference without compressing the prose"
+        ]
+    return []
 
 
 def markdown_documents(root: Path) -> list[Path]:
@@ -47,13 +54,46 @@ def markdown_documents(root: Path) -> list[Path]:
     )
 
 
+def github_heading_slugs(body: str) -> set[str]:
+    """Compute GitHub-compatible heading anchors from Markdown body text."""
+    if MarkdownIt is None:
+        return set()
+    parser = MarkdownIt("commonmark").enable("table")
+    tokens = parser.parse(FRONTMATTER.sub("", body, count=1))
+    counts: dict[str, int] = {}
+    slugs: set[str] = set()
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token.type == "heading_open" and index + 1 < len(tokens):
+            inline = tokens[index + 1]
+            plain = "".join(
+                child.content
+                for child in (inline.children or [])
+                if child.type in {"text", "code_inline"}
+            )
+            base = _gfm_slug(plain)
+            if base:
+                seen = counts.get(base, 0)
+                counts[base] = seen + 1
+                slugs.add(base if seen == 0 else f"{base}-{seen}")
+        index += 1
+    return slugs
+
+
+def _gfm_slug(text: str) -> str:
+    lowered = text.strip().lower()
+    cleaned = re.sub(r"[^\w\s-]", "", lowered)
+    return cleaned.replace(" ", "-")
+
+
 def validate_reference_navigation(skill_root: Path, repository_root: Path) -> list[str]:
     """Require existing relative Markdown targets and locally reachable references.
 
     Cross-skill and repository-source links are checked for existence, but only
     links within this skill establish reachability from its entrypoint. Markdown
     examples in code blocks and inline code are not navigation. Heading fragments
-    and external URLs are outside this file-level check.
+    are audited separately as non-blocking warnings.
     """
     if MarkdownIt is None:
         return ["The markdown-it-py package is required; install scripts/requirements-agent-skills.txt."]
@@ -108,3 +148,93 @@ def validate_reference_navigation(skill_root: Path, repository_root: Path) -> li
             "reference is unreachable from SKILL.md; add a task-specific Markdown link"
         )
     return errors
+
+
+def audit_reference_health(skill_root: Path, repository_root: Path) -> list[str]:
+    """Emit non-blocking maintainability warnings for references and fragment anchors."""
+    if MarkdownIt is None:
+        return []
+
+    repository_root = repository_root.resolve()
+    skill_root = skill_root.resolve()
+    entrypoint = skill_root / "SKILL.md"
+    references = sorted(markdown_documents(skill_root / "references"))
+    documents = [entrypoint, *references] if entrypoint.is_file() else references
+    parser = MarkdownIt("commonmark").enable("table")
+    slug_cache: dict[Path, set[str]] = {}
+    warnings: list[str] = []
+
+    def slugs_for(path: Path) -> set[str]:
+        resolved = path.resolve()
+        if resolved not in slug_cache:
+            slug_cache[resolved] = github_heading_slugs(resolved.read_text(encoding="utf-8-sig"))
+        return slug_cache[resolved]
+
+    for source in documents:
+        label = source.relative_to(repository_root).as_posix()
+        raw_body = FRONTMATTER.sub("", source.read_text(encoding="utf-8-sig"), count=1)
+        tokens = parser.parse(raw_body)
+
+        for block in tokens:
+            for token in block.children or []:
+                if token.type != "link_open":
+                    continue
+                href = token.attrGet("href") or ""
+                url = urlsplit(href)
+                if url.scheme or url.netloc or not url.fragment:
+                    continue
+                fragment = unquote(url.fragment).lower()
+                if not url.path:
+                    target = source
+                else:
+                    relative = Path(unquote(url.path))
+                    if relative.suffix.lower() not in MARKDOWN_SUFFIXES:
+                        continue
+                    target = (source.parent / relative).resolve()
+                    if not target.is_relative_to(repository_root) or not target.is_file():
+                        continue
+                if fragment not in slugs_for(target):
+                    warnings.append(f"{label}: missing heading anchor in link: {href}")
+
+        stripped = FENCED_CODE_BLOCK.sub("", raw_body)
+        for match in NAMED_SKILL_FRAGMENT_PATTERN.finditer(stripped):
+            skill_name, rel_ref, frag = match.groups()
+            target = (repository_root / "skills" / skill_name / rel_ref).resolve()
+            if target.is_file() and unquote(frag).lower() not in slugs_for(target):
+                warnings.append(
+                    f"{label}: missing heading anchor in named skill reference: "
+                    f"${skill_name} ({rel_ref}#{frag})"
+                )
+
+    for reference in references:
+        label = reference.relative_to(repository_root).as_posix()
+        body = FRONTMATTER.sub("", reference.read_text(encoding="utf-8-sig"), count=1)
+        tokens = parser.parse(body)
+        word_count = len(body.split())
+        h2_count = sum(1 for token in tokens if token.type == "heading_open" and token.tag == "h2")
+
+        if word_count > REFERENCE_SPLIT_WARNING_WORDS:
+            warnings.append(
+                f"{label}: reference has {word_count} words "
+                f"(advisory threshold {REFERENCE_SPLIT_WARNING_WORDS}); consider splitting by task"
+            )
+        if word_count > REFERENCE_HEADING_REQUIRED_WORDS and h2_count == 0:
+            warnings.append(
+                f"{label}: reference has {word_count} words with no '##' headings; "
+                "add task-oriented sections for direct lookup"
+            )
+
+        max_para_words = 0
+        index = 0
+        while index < len(tokens):
+            if tokens[index].type == "paragraph_open" and index + 1 < len(tokens):
+                para_text = tokens[index + 1].content or ""
+                max_para_words = max(max_para_words, len(para_text.split()))
+            index += 1
+        if max_para_words > REFERENCE_MAX_PARAGRAPH_WORDS:
+            warnings.append(
+                f"{label}: longest prose paragraph has {max_para_words} words "
+                f"(advisory limit {REFERENCE_MAX_PARAGRAPH_WORDS}); prefer shorter paragraphs, lists, or tables"
+            )
+
+    return warnings

@@ -124,6 +124,54 @@ class KnowledgeImpactTests(unittest.TestCase):
                 checker.changed_paths_from_git(root, "HEAD"),
             )
 
+    def test_base_reports_net_word_delta_and_warns_on_large_growth(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+
+            def git(*arguments: str) -> None:
+                subprocess.run(
+                    ["git", "-C", str(root), *arguments],
+                    check=True,
+                    capture_output=True,
+                )
+
+            git("init", "-q")
+            git("config", "user.name", "Guide Test")
+            git("config", "user.email", "guide@example.test")
+            catalog_path = root / checker.CATALOG_PATH
+            catalog_path.parent.mkdir(parents=True)
+            catalog_path.write_text(
+                json.dumps(
+                    {
+                        "skills": {
+                            "monica-infra-persistence": {
+                                "path": "skills/monica-infra-persistence",
+                                "publication": {"sourcePaths": ["Monica.Repository"]},
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "Monica.Repository").mkdir()
+            (root / "Monica.Repository" / "Save.cs").write_text("old\n", encoding="utf-8")
+            ref_path = root / "skills/monica-infra-persistence/references/usage.md"
+            ref_path.parent.mkdir(parents=True)
+            ref_path.write_text("# Usage\n\nInitial guidance.\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-qm", "initial")
+
+            (root / "Monica.Repository" / "Save.cs").write_text("new\n", encoding="utf-8")
+            added = " ".join(["extra"] * (checker.KNOWLEDGE_GROWTH_WARNING_WORDS + 5))
+            ref_path.write_text(f"# Usage\n\nInitial guidance.\n\n{added}\n", encoding="utf-8")
+
+            output = StringIO()
+            with redirect_stdout(output), redirect_stderr(StringIO()):
+                self.assertEqual(0, checker.main(["--base", "HEAD"], root=root))
+            text = output.getvalue()
+            self.assertIn("net +85 words", text)
+            self.assertIn("[warn] skills/monica-infra-persistence/references/usage.md", text)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,8 +7,13 @@ import unittest
 from pathlib import Path
 
 from scripts.agent_skill_references import (
-    MAX_INFRA_ENTRYPOINT_LINES,
     MAX_INFRA_ENTRYPOINT_WORDS,
+    MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS,
+    REFERENCE_HEADING_REQUIRED_WORDS,
+    REFERENCE_MAX_PARAGRAPH_WORDS,
+    REFERENCE_SPLIT_WARNING_WORDS,
+    audit_reference_health,
+    github_heading_slugs,
     validate_entrypoint_budget,
     validate_reference_navigation,
 )
@@ -30,9 +35,9 @@ class SkillReferenceNavigationTests(unittest.TestCase):
     def validate(self) -> list[str]:
         return validate_reference_navigation(self.skill, self.root)
 
-    def test_entrypoint_budget_accepts_limits_and_excludes_frontmatter(self) -> None:
-        lines = ["word"] * (MAX_INFRA_ENTRYPOINT_LINES - 1)
-        lines.append(" ".join(["word"] * (MAX_INFRA_ENTRYPOINT_WORDS - len(lines))))
+    def test_entrypoint_budget_accepts_grouped_multiline_tables_and_excludes_frontmatter(self) -> None:
+        lines = ["## Group", "", "| Task | Read |", "| --- | --- |"]
+        lines.extend(f"| Task {index} | [Doc](references/doc.md) |" for index in range(35))
         entrypoint = self.write(
             "SKILL.md",
             "\ufeff---\r\nname: example\r\ndescription: Select work.\r\n---\r\n\r\n"
@@ -40,17 +45,18 @@ class SkillReferenceNavigationTests(unittest.TestCase):
         )
         self.assertEqual([], validate_entrypoint_budget(entrypoint))
 
-    def test_entrypoint_budget_reports_excess_body_lines(self) -> None:
-        entrypoint = self.write("SKILL.md", "\n".join(["word"] * (MAX_INFRA_ENTRYPOINT_LINES + 1)))
-        errors = validate_entrypoint_budget(entrypoint)
-        self.assertEqual(1, len(errors))
-        self.assertIn("body lines", errors[0])
-
-    def test_long_paragraph_cannot_evade_the_entrypoint_budget(self) -> None:
+    def test_entrypoint_budget_reports_excess_body_words(self) -> None:
         entrypoint = self.write("SKILL.md", " ".join(["word"] * (MAX_INFRA_ENTRYPOINT_WORDS + 1)))
         errors = validate_entrypoint_budget(entrypoint)
         self.assertEqual(1, len(errors))
         self.assertIn("body words", errors[0])
+
+    def test_entrypoint_budget_accepts_custom_troubleshooting_ceiling(self) -> None:
+        entrypoint = self.write("SKILL.md", " ".join(["word"] * (MAX_INFRA_ENTRYPOINT_WORDS + 20)))
+        self.assertEqual(
+            [],
+            validate_entrypoint_budget(entrypoint, max_words=MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS),
+        )
 
     def test_task_reference_is_uncapped_and_needs_no_overview(self) -> None:
         entrypoint = self.write("SKILL.md", "Read [the operation](references/operation.md).")
@@ -150,6 +156,51 @@ description: '[Overview](references/overview.md)'
                 errors = self.validate()
                 self.assertEqual(1, len(errors))
                 self.assertIn("must stay relative", errors[0])
+
+    def test_github_heading_slugs_match_em_dash_and_duplicates(self) -> None:
+        body = (
+            "# Title\n\n"
+            "### P2 — Broken layout containment, sizing, or scroll ownership\n\n"
+            "## Repeat\n\n"
+            "## Repeat\n"
+        )
+        slugs = github_heading_slugs(body)
+        self.assertIn("p2--broken-layout-containment-sizing-or-scroll-ownership", slugs)
+        self.assertIn("repeat", slugs)
+        self.assertIn("repeat-1", slugs)
+
+    def test_audit_reference_health_flags_missing_anchors_structure_and_size(self) -> None:
+        self.write(
+            "SKILL.md",
+            "[Broken](references/big.md#missing-anchor)\n\n"
+            "See `$monica-other` (`references/other.md#bad-anchor`).\n",
+        )
+        self.write("../monica-other/references/other.md", "# Other\n\n## Valid\n")
+        long_para = " ".join(["word"] * (REFERENCE_MAX_PARAGRAPH_WORDS + 5))
+        repeated_short = "\n\n".join(["short prose line"] * ((REFERENCE_SPLIT_WARNING_WORDS // 3) + 10))
+        self.write(
+            "references/big.md",
+            f"# Big\n\n{long_para}\n\n{repeated_short}\n",
+        )
+        warnings = audit_reference_health(self.skill, self.root)
+        self.assertTrue(any("missing heading anchor in link" in w for w in warnings), warnings)
+        self.assertTrue(any("missing heading anchor in named skill reference" in w for w in warnings), warnings)
+        self.assertTrue(any("no '##' headings" in w for w in warnings), warnings)
+        self.assertTrue(any("longest prose paragraph" in w for w in warnings), warnings)
+        self.assertTrue(any(f"advisory threshold {REFERENCE_SPLIT_WARNING_WORDS}" in w for w in warnings), warnings)
+
+    def test_audit_reference_health_is_clean_for_structured_references_with_valid_anchors(self) -> None:
+        self.write(
+            "SKILL.md",
+            "[Section](references/clean.md#p2--broken-layout)\n",
+        )
+        body = (
+            "# Clean\n\n"
+            "## P2 — Broken layout\n\n"
+            + ("\n\n".join(["concise sentence here."] * (REFERENCE_HEADING_REQUIRED_WORDS // 6)))
+        )
+        self.write("references/clean.md", body)
+        self.assertEqual([], audit_reference_health(self.skill, self.root))
 
 
 if __name__ == "__main__":

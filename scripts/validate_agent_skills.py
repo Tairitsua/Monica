@@ -24,14 +24,26 @@ try:
         validate_revision_history,
     )
     from agent_skill_file_manifest import digest_files
-    from agent_skill_references import validate_entrypoint_budget, validate_reference_navigation
+    from agent_skill_references import (
+        MAX_INFRA_ENTRYPOINT_WORDS,
+        MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS,
+        audit_reference_health,
+        validate_entrypoint_budget,
+        validate_reference_navigation,
+    )
 except ModuleNotFoundError:  # pragma: no cover - supports import-by-path test runners
     from scripts.agent_skill_release_contract import (
         ReleaseContractError,
         validate_revision_history,
     )
     from scripts.agent_skill_file_manifest import digest_files
-    from scripts.agent_skill_references import validate_entrypoint_budget, validate_reference_navigation
+    from scripts.agent_skill_references import (
+        MAX_INFRA_ENTRYPOINT_WORDS,
+        MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS,
+        audit_reference_health,
+        validate_entrypoint_budget,
+        validate_reference_navigation,
+    )
 
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +100,7 @@ IGNORED_SOURCE_DIRECTORIES = {
 class Validation:
     def __init__(self) -> None:
         self.errors: list[str] = []
+        self.warnings: list[str] = []
 
     def check(self, condition: bool, message: str) -> None:
         if not condition:
@@ -573,9 +586,15 @@ def validate_catalog(validation: Validation, catalog: dict[str, Any]) -> None:
         frontmatter_name, _ = parse_frontmatter(skill_file, validation)
         validation.check(frontmatter_name == skill_name, f"{skill_file}: name must match directory")
         parse_openai_yaml(skill_path / "agents" / "openai.yaml", skill_name, validation)
-        if skill_name.startswith("monica-infra-") or skill_name == "monica-troubleshooting":
-            validation.errors.extend(validate_entrypoint_budget(skill_file))
+        if skill_name.startswith("monica-infra-") or skill_name == "monica-troubleshooting" or publication:
+            budget = (
+                MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS
+                if skill_name == "monica-troubleshooting"
+                else MAX_INFRA_ENTRYPOINT_WORDS
+            )
+            validation.errors.extend(validate_entrypoint_budget(skill_file, max_words=budget))
             validation.errors.extend(validate_reference_navigation(skill_path, REPOSITORY_ROOT))
+            validation.warnings.extend(audit_reference_health(skill_path, REPOSITORY_ROOT))
 
         dependencies = entry.get("dependencies", {})
         local_buckets = [
@@ -843,6 +862,7 @@ def main() -> int:
     payload = {
         "ok": not validation.errors,
         "errors": validation.errors,
+        "warnings": validation.warnings,
         "catalogDigest": (
             "sha256:" + hashlib.sha256(CATALOG_PATH.read_bytes()).hexdigest()
             if CATALOG_PATH.is_file()
@@ -859,6 +879,10 @@ def main() -> int:
     else:
         print(f"[ok] catalog {payload['catalogDigest']}")
         print(f"[ok] skill tree {payload['skillTreeDigest']}")
+        if validation.warnings:
+            print(f"[warn] {len(validation.warnings)} reference health warning(s):")
+            for warning in validation.warnings:
+                print(f"  - {warning}")
     return 0 if payload["ok"] else 1
 
 

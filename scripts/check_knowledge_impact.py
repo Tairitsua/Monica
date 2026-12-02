@@ -14,6 +14,7 @@ from typing import Sequence
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = Path(".monica/agent-skill-catalog.json")
+KNOWLEDGE_GROWTH_WARNING_WORDS = 80
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,43 @@ def changed_paths_from_git(root: Path, base: str) -> tuple[str, ...]:
     tracked = git("diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, "--")
     untracked = git("ls-files", "--others", "--exclude-standard", "-z")
     return tuple(sorted(tracked | untracked))
+
+
+def _word_count_at_revision(root: Path, base: str, path: str) -> int:
+    result = subprocess.run(
+        ["git", "-C", str(root), "show", f"{base}:{path}"],
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return 0
+    return len(result.stdout.decode("utf-8", "replace").split())
+
+
+def _word_count_in_tree(root: Path, path: str) -> int:
+    target = root / path
+    if not target.is_file():
+        return 0
+    return len(target.read_text(encoding="utf-8-sig", errors="replace").split())
+
+
+def knowledge_word_deltas(
+    root: Path,
+    base: str | None,
+    knowledge_paths: Sequence[str],
+) -> dict[str, tuple[int, int]]:
+    """Measure before/after word counts for changed canonical Markdown files."""
+    if base is None:
+        return {}
+    deltas: dict[str, tuple[int, int]] = {}
+    for path in knowledge_paths:
+        if not path.lower().endswith((".md", ".markdown")):
+            continue
+        deltas[path] = (
+            _word_count_at_revision(root, base, path),
+            _word_count_in_tree(root, path),
+        )
+    return deltas
 
 
 def _is_within(path: str, prefix: str) -> bool:
@@ -161,7 +199,13 @@ def main(argv: Sequence[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> 
         print("[ok] No catalog-owned infrastructure source paths changed.")
         return 0
 
+    all_knowledge_paths = sorted(
+        {path for impact in impacts.values() for path in impact.knowledge_changes}
+    )
+    deltas = knowledge_word_deltas(root, args.base, all_knowledge_paths)
+
     missing = []
+    growth_warnings = []
     for name, impact in sorted(impacts.items()):
         updated = bool(impact.knowledge_changes)
         print(f"[{ 'ok' if updated else 'missing' }] {name}: {len(impact.source_changes)} source file(s); "
@@ -169,9 +213,23 @@ def main(argv: Sequence[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> 
         for path in impact.source_changes:
             print(f"  source: {path}")
         for path in impact.knowledge_changes:
-            print(f"  knowledge: {path}")
+            if path in deltas:
+                before, after = deltas[path]
+                delta = after - before
+                sign = "+" if delta >= 0 else ""
+                print(f"  knowledge: {path} (net {sign}{delta} words: {before} -> {after})")
+                if delta >= KNOWLEDGE_GROWTH_WARNING_WORDS:
+                    growth_warnings.append((path, delta, before, after))
+            else:
+                print(f"  knowledge: {path}")
         if not updated:
             missing.append(name)
+
+    for path, delta, before, after in growth_warnings:
+        print(
+            f"[warn] {path}: net +{delta} words ({before} -> {after}); "
+            "confirm this updates an existing contract rather than appending PR or internal UI details"
+        )
 
     if missing and args.no_impact is None:
         print(f"[error] Update canonical knowledge for {', '.join(missing)}, or pass "
