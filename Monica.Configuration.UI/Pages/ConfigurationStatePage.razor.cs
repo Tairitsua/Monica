@@ -257,17 +257,9 @@ public partial class ConfigurationStatePage
                 return [_selectedNode];
             }
 
-            if (_selectedNode.RelativePath.Depth == 0)
-            {
-                var rootItems = EnumerateNodes(_selectedNode)
-                    .Where(node => node.RelativePath.Depth > 0
-                                   && (IsSimpleEditableNode(node) || IsComplexNodeItem(node)))
-                    .ToArray();
-                return rootItems.Length == 0 ? [_selectedNode] : rootItems;
-            }
-
-            var leaves = EnumerateNodes(_selectedNode).Where(IsSimpleEditableNode).ToArray();
-            return leaves.Length == 0 ? [_selectedNode] : leaves;
+            var nodes = EnumerateNodes(_selectedNode).Where(node => node.RelativePath.Depth > 0 &&
+                (node.NodeKind != ConfigurationNodeKind.Object || node.Children.Count == 0 || node == _selectedNode)).ToArray();
+            return nodes.Length == 0 ? [_selectedNode] : nodes;
         }
     }
 
@@ -739,7 +731,7 @@ public partial class ConfigurationStatePage
         }
 
         var nodes = EnumerateNodes(definition.Root)
-            .Where(IsComplexNodeItem)
+            .Where(static node => !node.IsScalarCollection() && node.NodeKind is (ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List))
             .ToArray();
         var result = await Facade.GetSourceChainsAsync(
             definition.DefinitionKey,
@@ -945,12 +937,6 @@ public partial class ConfigurationStatePage
             _ when node.RelativePath.Depth == 0 => MoIcons.Home,
             _ => MoIcons.Folder
         };
-    }
-
-    private static bool IsComplexNodeItem(ConfigurationNodeDefinition node)
-    {
-        return !node.IsScalarCollection()
-               && node.NodeKind is (ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List);
     }
 
     private static bool IsSimpleEditableNode(ConfigurationNodeDefinition node)

@@ -1124,6 +1124,8 @@
     "Validation": "最终配置验证"
   },
   "Console": {
+    "InvalidField": "验证未通过",
+    "ClearSearch": "清除搜索",
     "QuickView": {
       "Heading": "配置定义速览",
       "Spotlight": "所选字段",
@@ -1251,6 +1253,11 @@
       "CopyGroup": "复制捕获组"
     },
     "State": {
+      "Override": "覆盖",
+      "WritableOverride": "修改此值会写入 {0}。",
+      "ReadOnlyOverride": "有效值被只读来源 {0} 覆盖。",
+      "TrueValue": "真",
+      "FalseValue": "假",
       "CopyDefinition": "复制定义键",
       "StoreDocument": "存储文档 v{0}",
       "NoStoreDocument": "暂无存储版本",
@@ -1297,8 +1304,11 @@
       "Modified": "已修改",
       "Issues": "有异常",
       "All": "全部",
-      "ReasonFinding": "{0} 需要关注{1}，共有 {2} 个定义受影响。",
-      "CalmFinding": "目录共有 {0} 个有效定义，其中包含 {1} 个冻结的启动基线。"
+      "ReasonFinding": "{0} 存在{1}（{2}）。",
+      "CalmFinding": "目录包含 {0}，其中 {1}。",
+      "ActiveDefinitions": "{0} 个有效定义",
+      "StartupBaselines": "{0} 个启动基线",
+      "AffectedDefinitions": "{0} 个受影响定义"
     },
     "Crumb": "平台 / 配置管理",
     "Diff": {

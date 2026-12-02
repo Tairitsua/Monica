@@ -46,13 +46,13 @@
                     var key = reason.Keys[0];
                     var link = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?> { ["definitionKey"] = key, ["path"] = null });
                     @MoRichFinding.Compose(L["Console:State:ReasonFinding"], ConfigurationSignature.Mark(ValidationDefinitionName(key), reason.Role, link),
-                        ConfigurationSignature.Mark(L[reason.Label], reason.Role), ConfigurationSignature.Mark(reason.Keys.Count, reason.Role))
+                        ConfigurationSignature.Mark(L[reason.Label], reason.Role), ConfigurationSignature.Mark(L["Console:State:AffectedDefinitions", reason.Keys.Count], reason.Role))
 
                 }
             }
             else if (_catalogObservedAt.HasValue) {
-                @MoRichFinding.Compose(L["Console:State:CalmFinding"], ConfigurationSignature.Mark(_definitions.Count(d => d.CanManage && d.LifecycleState == ConfigurationDefinitionLifecycleState.Active), MoVisualRole.Success),
-                    ConfigurationSignature.Mark(_definitions.Count(d => d.Kind == ConfigurationKind.Startup), MoVisualRole.Info))
+                @MoRichFinding.Compose(L["Console:State:CalmFinding"], ConfigurationSignature.Mark(L["Console:State:ActiveDefinitions", _definitions.Count(d => d.CanManage && d.LifecycleState == ConfigurationDefinitionLifecycleState.Active)], MoVisualRole.Success),
+                    ConfigurationSignature.Mark(L["Console:State:StartupBaselines", _definitions.Count(d => d.Kind == ConfigurationKind.Startup)], MoVisualRole.Info))
                 <span>&nbsp;@RuntimeValidationSummary</span>
             }
         </Finding>
@@ -199,7 +199,6 @@
                         else
                         {
                             <section class="configuration-definition-shell">
-                                <div class="configuration-definition-content">
                                     <header class="configuration-definition-header">
                                         <div class="cfg-editor-top">
                                             <div class="cfg-editor-title">
@@ -309,6 +308,7 @@
                                             <p class="configuration-definition-description">@_selectedDefinition.Description</p>
                                         }
                                     </header>
+                                <div class="configuration-definition-content">
 
                                     @if (_selectedDefinition.Kind == ConfigurationKind.Startup)
                                     {
@@ -365,7 +365,7 @@
                                         <div class="configuration-values-panel">
                                             @foreach (var node in VisibleNodes)
                                             {
-                                                <ConfigurationValueRow Definition="@_selectedDefinition"
+                                                <ConfigurationValueRow @key="(_selectedDefinition.DefinitionKey, node.RelativePath)" Definition="@_selectedDefinition"
                                                                        Node="@node"
                                                                        EffectiveValue="@GetEffectiveValue(node)"
                                                                        ExternalEffectiveSource="@GetExternalEffectiveSource(node)"

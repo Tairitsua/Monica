@@ -13,73 +13,116 @@
 <section @ref="_row" tabindex="-1" class="@RowShellClass" aria-busy="@(_openingDialog ? "true" : "false")">
     <div class="configuration-value-row">
         <header class="configuration-value-identity">
-            <div class="configuration-value-name"><h4>@DisplayName</h4>
-                @if (IsExternalEffectiveSource)
-                {
-                    <MudTooltip Text="@EffectiveSourceTooltip"><span class="configuration-inline-icon"><MoIcon Icon="@MoIcons.Layers" Size="1.25rem" /></span></MudTooltip>
-                }
-            <div class="configuration-value-flags">
-                @if (EffectiveValue?.IsUnpersisted is true) { <span class="configuration-value-flag configuration-value-flag--info">@L["Manual:Unpersisted"]</span> }
-                @if (Node.IsSensitive) { <span class="configuration-value-flag configuration-value-flag--warning">@L["State:Value:Sensitive"]</span> }
-                @if (Node.ValidationRules.OfType<RequiredRule>().Any()) { <span class="configuration-value-flag configuration-value-flag--required">@L["State:Value:Required"]</span> }
-                @if (Definition.Kind != ConfigurationKind.Startup && EffectiveReloadBehavior.RequiresProcessRestart()) { <span class="configuration-value-flag configuration-value-flag--warning">@L["State:Value:RestartNeeded"]</span> }
+            <div class="configuration-value-name">
+                <h4>@DisplayName</h4>
+                @if (Node.ValidationRules.OfType<RequiredRule>().Any()) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
+                @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
                 @if (NonScalarEditorHint is { } editorHint)
                 {
-                    <MudTooltip Text="@L["State:Editor:EditorHintTooltip", editorHint]"><span class="configuration-value-flag configuration-value-flag--info">@editorHint</span></MudTooltip>
+                    <MudTooltip Text="@L["State:Editor:EditorHintTooltip", editorHint]">
+                        <ConfigurationBadge Role="MoVisualRole.Info">@editorHint</ConfigurationBadge>
+                    </MudTooltip>
                 }
-            </div>
+                @if (Definition.Kind != ConfigurationKind.Startup && EffectiveReloadBehavior.RequiresProcessRestart())
+                { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:RestartNeeded"]</ConfigurationBadge> }
+                @if (IsExternalEffectiveSource && EffectiveSourceForDisplay is { } source)
+                {
+                    <ConfigurationBadge Role="@(source.IsWritable ? MoVisualRole.Info : MoVisualRole.Warning)">
+                        <span>@L["Console:State:Override"]</span><span aria-hidden="true">·</span><span>@source.DisplayName</span>
+                    </ConfigurationBadge>
+                }
+                @if (EffectiveValue?.IsUnpersisted == true) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Manual:Unpersisted"]</ConfigurationBadge> }
+                @if (PendingChange is not null || ScopedPendingChanges.Count > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Modified"]</ConfigurationBadge> }
+                @if (ValidationIssue is not null) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }
             </div>
             <code class="configuration-value-path">@PathLabel</code>
             @if (!string.IsNullOrWhiteSpace(Node.Description))
             {
                 <p class="configuration-value-description">@Node.Description</p>
             }
-        </header>
-        <div class="configuration-value-control">
-            @if (Definition.Kind == ConfigurationKind.Startup)
+            @if (IsExternalEffectiveSource && EffectiveSourceForDisplay is { } provider)
             {
-                <ConfigurationStartupValues Value="@EffectiveValue" />
-            }
-            else if (Node.NodeKind == ConfigurationNodeKind.Scalar)
-            {
-                <ConfigurationScalarEditor Node="@Node" EffectiveValue="@EffectiveValue" IsModified="@(PendingChange is not null)" PendingChange="@PendingChange" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalar" />
-                @if (ValidationIssue is not null && !ScalarEditorShowsInlineError)
-                {
-                    <p class="configuration-scalar-validation-error" role="alert">@ValidationIssue.ValidationError</p>
-                }
-            }
-            else if (Node.IsScalarCollection())
-            {
-                <ConfigurationScalarCollectionEditor FocusPath="@HighlightedPath" Issues="@FieldIssues" Node="@Node" EffectiveValue="@EffectiveValue" PendingChange="@PendingChange" ScopedPendingChanges="@ScopedPendingChanges" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalarCollection" />
-            }
-            else
-            {
-                <div class="configuration-value-complex-actions">
-                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Eye" OnClick="PreviewComplexValue">@L["State:Actions:PreviewValue"]</MudButton>
-                    @if (Node.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List)
+                <p class="configuration-value-source-note">
+                    @if (provider.IsWritable)
                     {
-                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Braces" Disabled="@IsCurrentSourceReadOnly" OnClick="EditComplexValue">@L["State:Actions:EditComplex"]</MudButton>
+                        var file = provider.SourcePath ?? provider.PhysicalPath;
+                        @if (!string.IsNullOrEmpty(file) && file != provider.DisplayName)
+                        {
+                            @L["Sources:EffectiveSource:ExternalWritable", provider.DisplayName, file]
+                        }
+                        else
+                        {
+                            @L["Console:State:WritableOverride", provider.DisplayName]
+                        }
+                    }
+                    else if (provider.ReadOnlyReason is { Length: > 0 } reason)
+                    {
+                        @L["Sources:EffectiveSource:ExternalReadOnly", provider.DisplayName, reason]
                     }
                     else
                     {
-                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Braces" Disabled="@IsCurrentSourceReadOnly" OnClick="EditComplexJsonAsync">@L["Common:Actions:EditJson"]</MudButton>
+                        @L["Console:State:ReadOnlyOverride", provider.DisplayName]
                     }
-                </div>
+                </p>
             }
-        </div>
-        <div class="configuration-value-actions">
-            @if (CanInspectSourceChain)
-            {
-                <MudTooltip Text="@L["Sources:Chain:Title"]"><MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" aria-label="@L["Sources:Chain:Title"]" OnClick="OpenSourceChainAsync" /></MudTooltip>
-            }
-            @if (Definition.Kind != ConfigurationKind.Startup)
-            {
-                <MudTooltip Text="@L["History:Title"]"><MudIconButton Icon="@MoIcons.History" Size="Size.Small" aria-label="@L["History:Title"]" OnClick="OpenHistoryAsync" /></MudTooltip>
-            }
-            @if (HasPendingChanges)
-            {
-                <MudTooltip Text="@L["State:Actions:Undo"]"><MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]" OnClick="Undo" /></MudTooltip>
-            }
+        </header>
+        <div class="configuration-value-work">
+            <div class="configuration-value-control">
+                @if (Definition.Kind == ConfigurationKind.Startup)
+                {
+                    <ConfigurationStartupValues Value="@EffectiveValue" />
+                }
+                else if (Node.NodeKind == ConfigurationNodeKind.Scalar)
+                {
+                    <ConfigurationScalarEditor Node="@Node" EffectiveValue="@EffectiveValue" IsModified="@(PendingChange is not null)" PendingChange="@PendingChange" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalar" />
+                    @if (ValidationIssue is not null && !ScalarEditorShowsInlineError)
+                    {
+                        <p class="configuration-scalar-validation-error" role="alert">@ValidationIssue.ValidationError</p>
+                    }
+                }
+                else if (Node.IsScalarCollection())
+                {
+                    <ConfigurationScalarCollectionEditor FocusPath="@HighlightedPath" Issues="@FieldIssues" Node="@Node" EffectiveValue="@EffectiveValue" PendingChange="@PendingChange" ScopedPendingChanges="@ScopedPendingChanges" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalarCollection" />
+                }
+                else
+                {
+                    @if (ComplexCollection is { } collection)
+                    {
+                        <div class="configuration-value-collection-summary">
+                            <span>@L["Sources:Inventory:ItemCount", collection.Count]</span>
+                            @foreach (var key in collection.Keys)
+                            {
+                                <ConfigurationBadge>@key</ConfigurationBadge>
+                            }
+                        </div>
+                    }
+                    <div class="configuration-value-complex-actions">
+                        @if (Node.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Layers" Disabled="@IsCurrentSourceReadOnly" OnClick="EditComplexValue">@L["State:Actions:EditComplex"]</MudButton>
+                        }
+                        else
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Braces" Disabled="@IsCurrentSourceReadOnly" OnClick="EditComplexJsonAsync">@L["Common:Actions:EditJson"]</MudButton>
+                        }
+                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@MoIcons.Eye" OnClick="PreviewComplexValue">@L["State:Actions:PreviewValue"]</MudButton>
+                    </div>
+                }
+            </div>
+            <div class="configuration-value-actions">
+                @if (CanInspectSourceChain)
+                {
+                    <MudTooltip Text="@L["Sources:Chain:Title"]"><MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" aria-label="@L["Sources:Chain:Title"]" OnClick="OpenSourceChainAsync" /></MudTooltip>
+                }
+                @if (Definition.Kind != ConfigurationKind.Startup)
+                {
+                    <MudTooltip Text="@L["History:Title"]"><MudIconButton Icon="@MoIcons.History" Size="Size.Small" aria-label="@L["History:Title"]" OnClick="OpenHistoryAsync" /></MudTooltip>
+                }
+                @if (HasPendingChanges)
+                {
+                    <MudTooltip Text="@L["State:Actions:Undo"]"><MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]" OnClick="Undo" /></MudTooltip>
+                }
+            </div>
         </div>
     </div>
 </section>
@@ -160,7 +203,7 @@
 
     private ConfigurationSourceDescriptor? EffectiveSourceForDisplay => EffectiveSource ?? ExternalEffectiveSource;
 
-    private bool IsExternalEffectiveSource => EffectiveSourceForDisplay is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore };
+    private bool IsExternalEffectiveSource => Definition.Kind == ConfigurationKind.Managed && EffectiveSourceForDisplay is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore };
 
     private bool IsCurrentSourceReadOnly =>
         _operations.IsRetired || ReadOnly || Definition.Kind == ConfigurationKind.Startup
@@ -168,11 +211,21 @@
 
     private bool CanInspectSourceChain => Definition.Origin == ConfigurationDefinitionOrigin.LocalScan;
 
-    private string EffectiveSourceTooltip => EffectiveSourceForDisplay is not { } source
-        ? string.Empty
-        : source.IsWritable
-            ? L["Sources:EffectiveSource:ExternalWritable", source.DisplayName, SourcePath(source)]
-            : L["Sources:EffectiveSource:ExternalReadOnly", source.DisplayName, source.ReadOnlyReason ?? L["Sources:ReadOnly"]];
+    private (int Count, IReadOnlyList<string> Keys)? ComplexCollection
+    {
+        get
+        {
+            if (Node.NodeKind is not (ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary) ||
+                Visibility.ShouldMask(EffectiveValue?.IsSensitive == true || PendingChange?.IsSensitive == true)) return null;
+            var json = PendingChange?.NewValue.Json ?? EffectiveValue?.SnapshotValue?.Json;
+            return json is null ? null : JsonNode.Parse(json) switch
+            {
+                JsonObject dictionary => (dictionary.Count, dictionary.Select(entry => entry.Key).ToArray()),
+                JsonArray list => (list.Count, []),
+                _ => null
+            };
+        }
+    }
 
     private ConfigurationReloadBehavior EffectiveReloadBehavior => Node.ResolveEffectiveReloadBehavior(Definition);
 

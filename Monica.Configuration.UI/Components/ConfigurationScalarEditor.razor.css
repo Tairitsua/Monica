@@ -172,3 +172,40 @@
 }
 
 .cfg-original {font-size:12px;color:var(--mud-palette-text-secondary);overflow-wrap:anywhere;}
+
+.configuration-scalar-editor ::deep .mud-input-control { margin: 0; }
+.configuration-scalar-editor ::deep .mud-input-slot {
+    min-width: 0;
+    font-family: var(--mo-font-family-mono);
+    font-size: 13px;
+    font-weight: 400;
+}
+.configuration-scalar-editor ::deep input.mud-input-slot { height: 34px; padding-block: 0; }
+.configuration-scalar-editor ::deep .mud-input-adornment svg { width: 16px; height: 16px; }
+.configuration-scalar-editor ::deep input[type="number"] { appearance: textfield; }
+.configuration-scalar-editor ::deep input::-webkit-inner-spin-button { appearance: none; }
+.cfg-bool-segment {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 9px;
+    background: var(--mud-palette-background-gray);
+}
+.cfg-bool-segment button {
+    min-width: 56px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--mud-palette-text-secondary);
+    font: 400 12px/1.5 var(--mo-font-family-mono);
+    cursor: pointer;
+}
+.cfg-bool-segment button[aria-pressed="true"] {
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    box-shadow: 0 0 0 1px var(--mud-palette-divider);
+}
+.cfg-bool-segment button:focus-visible { outline: 2px solid var(--mud-palette-primary); }
+.cfg-bool-segment button:disabled { color: var(--mud-palette-text-disabled); cursor: default; }

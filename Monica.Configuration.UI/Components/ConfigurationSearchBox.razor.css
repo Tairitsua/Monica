@@ -1,0 +1,36 @@
+.cfg-search-box {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    min-width: 0;
+    padding: 0 10px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mo-input-border-radius, 6px);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+}
+.cfg-search-box:focus-within { border-color: var(--mud-palette-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mud-palette-primary) 15%, transparent); }
+.cfg-search-box input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+    color: var(--mud-palette-text-primary);
+    font: 400 13px/1.5 var(--mo-font-family-body);
+    outline: none;
+}
+.cfg-search-box input::placeholder { color: var(--mud-palette-text-secondary); opacity: 1; }
+.cfg-search-box input::-webkit-search-cancel-button { appearance: none; }
+.cfg-search-box button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 24px;
+    margin-inline-end: -4px;
+    border-radius: 4px;
+    color: var(--mud-palette-text-secondary);
+}
+.cfg-search-box button:hover { background: var(--mud-palette-action-default-hover); }
+.cfg-search-box button:focus-visible { outline: 2px solid var(--mud-palette-primary); }

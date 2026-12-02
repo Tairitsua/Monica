@@ -1,0 +1,41 @@
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<div class="cfg-search-box">
+    <MoIcon Icon="@MoIcons.Search" Size="15px" />
+    <input @ref="_input" type="search" value="@Value" aria-label="@Label" placeholder="@(Placeholder ?? Label)" title="@Help"
+           @oninput="OnInput" @onkeydown="OnKeyDown" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" aria-label="@L["Console:ClearSearch"]" @onclick="ClearAsync"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
+    }
+</div>
+
+@code {
+    /// <summary>Gets or sets the current search text.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Gets or sets the callback for immediate text changes. Clearing supplies an empty string.</summary>
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>Gets or sets the accessible field label.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the prompt shown while the field is empty. The accessible label is the default.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Gets or sets optional details about the search scope.</summary>
+    [Parameter] public string? Help { get; set; }
+
+    private ElementReference _input;
+
+    private Task OnInput(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+
+    private Task OnKeyDown(KeyboardEventArgs args) =>
+        args.Key == "Escape" && !string.IsNullOrEmpty(Value) ? ValueChanged.InvokeAsync(string.Empty) : Task.CompletedTask;
+
+    private async Task ClearAsync()
+    {
+        await _input.FocusAsync(preventScroll: true);
+        await ValueChanged.InvokeAsync(string.Empty);
+    }
+}

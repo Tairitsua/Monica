@@ -1,0 +1,10 @@
+<span class="cfg-label @Role.ToCssClass() @(Outline ? "cfg-label--outline" : null)">@ChildContent</span>
+
+@code {
+    /// <summary>Gets or sets the role for a compact configuration label. Defaults to neutral.</summary>
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
+    /// <summary>Gets whether the label uses an outlined surface. Defaults to false.</summary>
+    [Parameter] public bool Outline { get; set; }
+    /// <summary>Gets or sets the short field, state, or provider label.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

@@ -10,25 +10,16 @@
         </div>
         <div class="configuration-definition-list-content">
             <div class="configuration-definition-list-toolbar">
-                <div class="configuration-definition-list-search" @onkeydown="ClearSearchOnEscape">
-                    <MudTextField T="string"
-                                  Value="@SearchText"
-                                  ValueChanged="OnSearchChanged"
-                                  Placeholder="@L["State:SearchPlaceholder"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Immediate="true"
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@MoIcons.Search" />
-                </div>
+                <ConfigurationSearchBox Value="@SearchText" ValueChanged="OnSearchChanged"
+                                        Label="@L["State:SearchPlaceholder"]" Help="@L["Workbench:CatalogHelp"]" />
                 <button type="button" class="cfg-match-values" aria-pressed="@((MatchValues == true) ? "true" : "false")" @onclick="ToggleMatchValues">@L["Console:State:MatchValues"]</button>
-                <div class="cfg-group-controls" aria-label="@L["State:Definitions:GroupModeLabel"]">
+                <div class="cfg-group-controls" role="group" aria-label="@L["State:Definitions:GroupModeLabel"]">
                     @foreach (var mode in Enum.GetValues<ConfigurationDefinitionGroupMode>())
                     { <button type="button" aria-pressed="@((_groupMode == mode) ? "true" : "false")" @onclick="() => OnGroupModeChanged(mode)">@GroupModeText(mode)</button> }
                 </div>
-                <div class="cfg-lifecycle" aria-label="@L["State:Definitions:LifecycleFilter:Label"]">
+                <div class="cfg-lifecycle" role="group" aria-label="@L["State:Definitions:LifecycleFilter:Label"]">
                     @foreach (var filter in Enum.GetValues<ConfigurationDefinitionLifecycleFilter>())
-                    { <button type="button" aria-pressed="@((LifecycleFilter == filter) ? "true" : "false")" @onclick="() => OnLifecycleFilterChanged(filter)">@LifecycleFilterText(filter) <b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b></button> }
+                    { <button type="button" aria-pressed="@((LifecycleFilter == filter) ? "true" : "false")" @onclick="() => OnLifecycleFilterChanged(filter)"><span>@LifecycleFilterText(filter)</span><b>@Definitions.Count(d => filter.Includes(d.LifecycleState))</b></button> }
                 </div>
             </div>
 
@@ -63,71 +54,37 @@
                                     <div tabindex="-1" @ref="_catalogEntries[definition.DefinitionKey]" @onkeydown="e => MoveDefinition(e, definition)">
                                     <MudListItem T="ConfigurationDefinitionSummary"
                                                  Value="@definition"
-                                                 Icon="@DefinitionIcon(definition)"
                                                  aria-current="@(IsSelected(definition) ? "true" : null)"
                                                  Class="@(IsSelected(definition) ? "selected-definition" : null)"
                                                  OnClick="() => SelectedDefinitionChanged.InvokeAsync(definition)">
-                                        <MudStack Spacing="0">
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="configuration-definition-title">
-                                                <MudText Typo="Typo.body2">
-                                                    <MudHighlighter Text="@definition.DisplayName" HighlightedTexts="@SearchTerms" />
-                                                </MudText>
-                                                @if (definition.Kind == ConfigurationKind.Startup)
-                                                {
-                                                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@L["Startup:Kind"]</MudChip>
-                                                }
-                                                @if (definition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata)
-                                                {
-                                                    <MudTooltip Text="@L["State:Definitions:PublishedMetadataTooltip"]">
-                                                        <MudChip T="string"
-                                                                 Size="Size.Small"
-                                                                 Color="Color.Info"
-                                                                 Variant="Variant.Outlined">
-                                                            @L["State:Definitions:PublishedMetadata"]
-                                                        </MudChip>
-                                                    </MudTooltip>
-                                                }
-                                                @if (definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-                                                {
-                                                    <MudTooltip Text="@L["State:Definitions:RetiredTooltip"]">
-                                                        <MudChip T="string"
-                                                                 Size="Size.Small"
-                                                                 Color="Color.Warning"
-                                                                 Variant="Variant.Filled"
-                                                                 Icon="@MoIcons.Package">
-                                                            @L["State:Definitions:Retired"]
-                                                        </MudChip>
-                                                    </MudTooltip>
-                                                }
-                                                @if (pendingCount > 0)
-                                                {
-                                                    <MudTooltip Text="@L["State:Footer:PendingCount"]">
-                                                        <MudChip T="int"
-                                                                 Size="Size.Small"
-                                                                 Color="Color.Warning"
-                                                                 Variant="Variant.Filled"
-                                                                 Class="configuration-definition-pending-count">
-                                                            @pendingCount
-                                                        </MudChip>
-                                                    </MudTooltip>
-                                                }
-                                                @if (runtimeIssueCount > 0)
-                                                {
-                                                    <MudTooltip Text="@L["State:RuntimeValidation:DefinitionIssueCount"]">
-                                                        <MudChip T="int"
-                                                                 Size="Size.Small"
-                                                                 Color="Color.Warning"
-                                                                 Variant="Variant.Filled"
-                                                                 Class="configuration-definition-validation-count">
-                                                            @runtimeIssueCount
-                                                        </MudChip>
-                                                    </MudTooltip>
-                                                }
-                                            </MudStack>
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                <MudHighlighter Text="@GetOptionsTypeName(definition)" HighlightedTexts="@SearchTerms" />
-                                            </MudText>
-                                        </MudStack>
+                                        <div class="cfg-definition-identity">
+                                            <div class="cfg-definition-item-top">
+                                                <div class="configuration-definition-title">
+                                                    @if (runtimeIssueCount > 0 || pendingCount > 0)
+                                                    {
+                                                        <span aria-hidden="true" class="cfg-definition-dot @(runtimeIssueCount > 0 ? "mo-vl-role--error" : "mo-vl-role--primary")"></span>
+                                                    }
+                                                    <strong><MudHighlighter Text="@definition.DisplayName" HighlightedTexts="@SearchTerms" /></strong>
+                                                </div>
+                                                <div class="cfg-definition-marks">
+                                                    @if (definition.Kind == ConfigurationKind.Startup) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge> }
+                                                    @if (definition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata)
+                                                    {
+                                                        <ConfigurationBadge>@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge>
+                                                    }
+                                                    @if (definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired) { <span title="@L["State:Definitions:RetiredTooltip"]"><ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge></span> }
+                                                    @if (pendingCount > 0)
+                                                    {
+                                                        <span title="@L["State:Footer:PendingCount"]"><ConfigurationBadge Role="MoVisualRole.Primary">+@pendingCount</ConfigurationBadge></span>
+                                                    }
+                                                    @if (runtimeIssueCount > 0)
+                                                    {
+                                                        <span title="@L["State:RuntimeValidation:DefinitionIssueCount"]"><ConfigurationBadge Role="MoVisualRole.Error"><MoIcon Icon="@MoIcons.Error" Size="11px" />@runtimeIssueCount</ConfigurationBadge></span>
+                                                    }
+                                                </div>
+                                            </div>
+                                            <code class="cfg-definition-clr"><MudHighlighter Text="@GetOptionsTypeName(definition)" HighlightedTexts="@SearchTerms" /></code>
+                                        </div>
                                     </MudListItem>
                                     </div>
                                             @if (matches.Count > 0)
@@ -166,10 +123,7 @@
                 }
             </div>
 
-            <div class="configuration-definition-list-footer">
-                <MoIcon Icon="@MoIcons.Search" Size="1.25rem" />
-                <span>@L["Workbench:CatalogHelp"]</span>
-            </div>
+
         </div>
     </section>
 </div>
@@ -206,9 +160,6 @@
     [Parameter] public EventCallback UndoAll { get; set; }
 
     private readonly Dictionary<string, ElementReference> _catalogEntries = new(StringComparer.OrdinalIgnoreCase);
-
-    private Task ClearSearchOnEscape(KeyboardEventArgs e) =>
-        e.Key == "Escape" ? SearchTextChanged.InvokeAsync(string.Empty) : Task.CompletedTask;
 
     private async Task MoveDefinition(KeyboardEventArgs e, ConfigurationDefinitionSummary current)
     {
@@ -271,13 +222,6 @@
     private Task OnLifecycleFilterChanged(ConfigurationDefinitionLifecycleFilter filter)
     {
         return LifecycleFilterChanged.InvokeAsync(filter);
-    }
-
-    private static string DefinitionIcon(ConfigurationDefinitionSummary definition)
-    {
-        return definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired
-            ? MoIcons.Package
-            : MoIcons.Sliders;
     }
 
     private bool IsSelected(ConfigurationDefinitionSummary definition)

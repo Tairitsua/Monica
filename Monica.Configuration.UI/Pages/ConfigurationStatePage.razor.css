@@ -6,20 +6,20 @@
 .configuration-runtime-validation-banner-message { min-width: 0; overflow-wrap: anywhere; }
 .configuration-runtime-validation-banner-action { flex-shrink: 0; }
 .configuration-state-grid { display: grid; grid-template-columns: minmax(276px, 320px) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
-.configuration-state-catalog { position: sticky; top: 16px; min-width: 0; }
+.configuration-state-catalog { min-width: 0; }
 .configuration-state-editor { min-width: 0; }
-.configuration-definition-shell { min-width: 0; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); }
-.configuration-definition-content { display: grid; gap: 14px; padding: 18px 24px 24px; min-width: 0; }
+.configuration-definition-shell { min-width: 0; border: 1px solid var(--mud-palette-lines-default); border-radius: 12px; background: var(--mud-palette-surface); }
+.configuration-definition-content { display: grid; gap: 16px; padding: 18px 24px 24px; min-width: 0; }
 .configuration-definition-name { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.018em; line-height: 1.25; overflow-wrap: anywhere; }
 .configuration-definition-key { display: block; font: 500 12px/1.6 var(--mo-font-family-mono); color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
 .configuration-definition-description { margin: 0; max-width: 76ch; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
-.configuration-definition-header { display: grid; gap: 8px; min-width: 0; padding-bottom: 14px; border-bottom: 1px solid var(--mud-palette-divider); }
+.configuration-definition-header { display: grid; gap: 10px; min-width: 0; padding: 20px 24px 16px; border-bottom: 1px solid var(--mud-palette-divider); }
 
 .cfg-editor-top, .cfg-editor-title, .configuration-definition-meta-actions, .cfg-editor-capsules, .cfg-editor-icons, .cfg-editor-identity {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0;
 }
-.cfg-editor-top { justify-content: space-between; gap: 8px 12px; }
-.cfg-editor-icons:not(:empty) { padding-inline-start: 8px; border-inline-start: 1px solid var(--mud-palette-divider); }
+.cfg-editor-top { justify-content: space-between; gap: 10px 16px; }
+.cfg-editor-icons:not(:empty) { padding-inline-start: 10px; border-inline-start: 1px solid var(--mud-palette-divider); }
 .cfg-editor-capsules:empty { display: none; }
 .cfg-editor-identity { gap: 3px 6px; }
 .cfg-editor-identity code { font: 400 11.5px/1.55 var(--mo-font-family-mono); overflow-wrap: anywhere; }
@@ -27,19 +27,19 @@
 .cfg-store-receipt { padding: 1px 6px; border-radius: 5px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font: 500 11.5px/1.5 var(--mo-font-family-mono); }
 
 .configuration-definition-header ::deep .configuration-definition-meta-actions .mud-chip { margin: 0; height: 22px; font-size: 11.5px; }
-.configuration-definition-header ::deep .configuration-definition-meta-actions .mud-icon-button { border-color: var(--mud-palette-divider); color: var(--mud-palette-text-secondary); border-radius: 5px; width: 28px; height: 28px; padding: 5px; }
+.configuration-definition-header ::deep .configuration-definition-meta-actions .mud-icon-button { border-color: var(--mud-palette-divider); color: var(--mud-palette-text-secondary); border-radius: 5px; width: 30px; height: 30px; padding: 6px; }
 .configuration-definition-header ::deep .configuration-definition-meta-actions .mud-icon-button:focus-visible { outline: 2px solid var(--mud-palette-primary); }
 .configuration-definition-meta-actions ::deep .mud-tooltip-root { display: inline-flex; align-items: center; }
 
 .configuration-section-navigation { min-width: 0; }
 .configuration-section-list { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .configuration-section-list ::deep .mud-tooltip-root { min-width: 0; max-width: 100%; }
-.configuration-section-list ::deep .configuration-section-button { padding: 2px 10px; min-height: 28px; border: 1px solid var(--mud-palette-divider); border-radius: 999px; text-align: start; max-width: 100%; }
+.configuration-section-list ::deep .configuration-section-button { padding: 2px 12px; min-height: 30px; border: 1px solid var(--mud-palette-divider); border-radius: 999px; text-align: start; max-width: 100%; }
 .configuration-section-list ::deep .configuration-section-button.is-selected { color: color-mix(in srgb, var(--mud-palette-primary) 40%, var(--mud-palette-text-primary)); border-color: color-mix(in srgb, var(--mud-palette-primary) 30%, var(--mud-palette-divider)); background: color-mix(in srgb, var(--mud-palette-primary) 7%, var(--mud-palette-surface)); }
 .configuration-section-list ::deep .mud-button-label { min-width: 0; }
 .configuration-section-content { display: grid; gap: 4px; min-width: 0; }
-.configuration-section-title { display: flex; gap: 5px; align-items: center; font-size: 12px; }
-.configuration-section-count { color: var(--mud-palette-text-secondary); font-size: 11px; }
+.configuration-section-title { display: flex; gap: 7px; align-items: center; font-size: 12.5px; }
+.configuration-section-count { color: var(--mud-palette-text-secondary); font: 400 11px/1.4 var(--mo-font-family-mono); }
 .configuration-values-panel { display: grid; min-width: 0; overflow: clip; border: 1px solid var(--mud-palette-divider); border-radius: 8px; }
 .configuration-values-panel:empty { display: none; }
 .configuration-draft-dock { position: sticky; bottom: 16px; z-index: 2; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px 24px; border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 35%, var(--mud-palette-divider)); border-radius: var(--mud-default-borderradius); background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface)); box-shadow: var(--mud-elevation-2); }
@@ -58,16 +58,15 @@
 .cfg-package-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding: 0; margin-inline-start: auto; }
 .cfg-package-actions ::deep .cfg-package-button { min-height: 28px; padding: 2px 8px; border-color: var(--mud-palette-divider); font-size: 12px; }
 .configuration-state-grid.cfg-is-docked { grid-template-columns: minmax(210px, 236px) minmax(0, 1fr) minmax(304px, 348px); gap: 14px; }
-.cfg-is-docked .configuration-definition-content { padding-inline: 18px; }
+.cfg-is-docked :is(.configuration-definition-header, .configuration-definition-content) { padding-inline: 18px; }
 @container page (max-width: 980px) {
     .configuration-state-grid, .configuration-state-grid.cfg-is-docked { grid-template-columns: minmax(0,1fr); }
-    .configuration-state-catalog { position: static; }
 }
 @container page (max-width: 780px) {
     .cfg-gates { grid-template-columns: minmax(0, 1fr); }
 }
 @container page (max-width: 720px) {
-    .configuration-definition-content { padding: 16px; }
+    .configuration-definition-content, .configuration-definition-header { padding: 16px; }
     .configuration-runtime-validation-banner-content { flex-direction: column; align-items: flex-start; }
     .configuration-draft-dock { padding: 16px; bottom: 8px; }
 }

@@ -1124,6 +1124,8 @@
     "Validation": "Final configuration validation"
   },
   "Console": {
+    "InvalidField": "Invalid",
+    "ClearSearch": "Clear search",
     "QuickView": {
       "Heading": "Definition quick view",
       "Spotlight": "Selected field",
@@ -1251,6 +1253,11 @@
       "CopyGroup": "Copy capture group"
     },
     "State": {
+      "Override": "Override",
+      "WritableOverride": "Changes to this value write to {0}.",
+      "ReadOnlyOverride": "The effective value is overridden by read-only source {0}.",
+      "TrueValue": "true",
+      "FalseValue": "false",
       "CopyDefinition": "Copy definition key",
       "StoreDocument": "Store doc v{0}",
       "NoStoreDocument": "No stored version",
@@ -1297,8 +1304,11 @@
       "Modified": "Modified",
       "Issues": "Issues",
       "All": "All",
-      "ReasonFinding": "{0} needs attention for {1} ({2} affected definitions). ",
-      "CalmFinding": "The catalog contains {0} active definitions, including {1} frozen Startup baselines."
+      "ReasonFinding": "{0} needs attention for {1} ({2}). ",
+      "CalmFinding": "The catalog contains {0}, including {1}.",
+      "ActiveDefinitions": "{0} active definitions",
+      "StartupBaselines": "{0} frozen Startup baselines",
+      "AffectedDefinitions": "{0} affected definitions"
     },
     "Crumb": "Platform / Configuration",
     "Diff": {
