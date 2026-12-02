@@ -474,7 +474,8 @@
       "ComparisonBaseline": "Comparison baseline",
       "LiveDirection": "Saved value → current effective value",
       "OpenLedger": "Open change history",
-      "FieldTimelineTitle": "Configuration history timeline · {0}"
+      "FieldTimelineTitle": "Configuration History Timeline · {0}",
+      "FieldTimelineOpenFull": "Open in Change history"
     },
     "Workbench": {
       "Records": "Change ledger",

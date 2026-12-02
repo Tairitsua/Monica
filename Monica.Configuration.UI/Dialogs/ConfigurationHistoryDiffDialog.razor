@@ -303,7 +303,7 @@
         </div>
     </ChildContent>
     <FooterContent>
-        <div class="configuration-history-diff-dialog-actions">
+        <div class="configuration-history-diff-dialog-actions @(IsFieldHistory ? "configuration-field-history-footer" : null)">
             @if (_hasMore)
             {
                 <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ChevronDown" Disabled="@Busy" OnClick="LoadMoreAsync">@L["History:Actions:LoadMore"]</MudButton>
@@ -311,7 +311,7 @@
             @if (IsFieldHistory)
             {
                 <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.History"
-                           Href="@FieldLedgerUrl">@L["History:Dialog:OpenLedger"]</MudButton>
+                           Href="@FieldLedgerUrl">@L["History:Dialog:FieldTimelineOpenFull"]</MudButton>
             }
             else if (IsDefinitionHistory && _definition is { } definition)
             {
