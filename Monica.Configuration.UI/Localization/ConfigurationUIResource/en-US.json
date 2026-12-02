@@ -1137,6 +1137,17 @@
     "Validation": "Final configuration validation"
   },
   "Console": {
+    "QuickView": {
+      "Heading": "Definition quick view",
+      "Spotlight": "Selected field",
+      "WinningSource": "Winning source",
+      "Project": "Project",
+      "Category": "Category",
+      "Type": "Options CLR type",
+      "Validation": "Validation capability",
+      "Runtime": "Runtime / store version",
+      "RuntimeVersions": "v{0} / v{1}"
+    },
     "Host": "Host",
     "Zone": "Clock zone",
     "Captured": "Captured",
@@ -1230,6 +1241,9 @@
       "CopyGroup": "Copy capture group"
     },
     "State": {
+      "CopyDefinition": "Copy definition key",
+      "StoreDocument": "Store doc v{0}",
+      "NoStoreDocument": "No stored version",
       "AttentionLabel": "Definitions needing attention",
       "OfRegistered": "/ {0} registered definitions",
       "Validation": "Validation issues",
@@ -1238,6 +1252,11 @@
       "Restart": "Startup restart pending",
       "Drafts": "Staged drafts",
       "Dock": "Dock review",
+      "DockTitle": "Docked Review Workbench",
+      "DockHelp": "Fix issues in the editor and review the updated result here.",
+      "DockWork": "Issues & changes",
+      "DockEmpty": "No staged changes or active validation issues.",
+      "DockReady": "Ready for save review",
       "GateSourceVal": "Effective source validation",
       "GateOptionsVal": "Observed default options",
       "GateReload": "Runtime reload sync",

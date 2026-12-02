@@ -6,11 +6,52 @@
 @implements IAsyncDisposable
 @using Monica.UI.Shared.Components.Dialogs
 
-<MudDialog Class="configuration-save-group-dialog">
+@* The native dialog portal owns the viewport box. The inner form and preview use isolated styles. *@
+<style>
+    .mud-dialog.configuration-save-group-dialog {
+        width: min(1320px, 96vw);
+        max-width: none;
+        height: min(860px, 92dvh);
+        margin: 0;
+        overflow: hidden;
+    }
+    .configuration-save-group-dialog .cfg-save-dialog-title,
+    .configuration-save-group-dialog .cfg-save-dialog-actions { flex: none; }
+    .configuration-save-group-dialog .cfg-save-dialog-title {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--mud-palette-divider);
+    }
+    .configuration-save-group-dialog .cfg-save-dialog-content {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+    .configuration-save-group-dialog .cfg-save-dialog-actions {
+        flex-wrap: wrap;
+        border-top: 1px solid var(--mud-palette-divider);
+        padding: 10px 20px;
+    }
+    @@media (max-width: 780px) {
+        .mud-dialog.configuration-save-group-dialog:has(.cfg-review-phone-tabs) {
+            width: 100vw;
+            height: 100dvh;
+            max-height: 100dvh;
+            border-radius: 0 !important;
+        }
+        .configuration-save-group-dialog .cfg-save-dialog-actions {
+            padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+        }
+    }
+</style>
+<MudDialog Class="configuration-save-group-dialog" TitleClass="cfg-save-dialog-title" ContentClass="cfg-save-dialog-content"
+           ActionsClass="cfg-save-dialog-actions" Gutters="false" DefaultFocus="DefaultFocus.None">
     <TitleContent><MoDialogHeading Text="@L["Workbench:Review"]" /></TitleContent>
     <DialogContent>
         <p class="configuration-save-group-intro">@L["Workbench:SaveHelp"]</p>
-        <div class="cfg-review-phone-tabs">@foreach (var tab in new[] { "AuditDetails", "ChangeReview", "Validation" })
+        <div class="cfg-review-phone-tabs" role="group" aria-label="@L["Workbench:Review"]">
+            @foreach (var tab in new[] { "AuditDetails", "ChangeReview", "Validation" })
         { <button type="button" aria-pressed="@((_phoneTab == tab) ? "true" : "false")" @onclick="() => _phoneTab = tab">@L["Workbench:" + tab]</button> }</div>
         <div class="configuration-save-group-dialog-body" data-phone="@_phoneTab">
             <section class="configuration-save-group-form" aria-label="@L["Workbench:AuditDetails"]">
@@ -83,7 +124,7 @@
         </div>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel" Disabled="_saving">@L["Common:Actions:Cancel"]</MudButton>
+        <MudButton @ref="_cancelButton" OnClick="Cancel" Disabled="_saving">@L["Common:Actions:Cancel"]</MudButton>
         <MudButton Variant="Variant.Outlined" OnClick="RefreshValidationAsync" Disabled="@(_saving || _previewing)">
             @L["Validation:PreviewRefresh"]
         </MudButton>
@@ -98,7 +139,8 @@
 </MudDialog>
 
 @code {
-    private string _phoneTab = "ChangeReview";
+    private string _phoneTab = "AuditDetails";
+    private MudButton _cancelButton = null!;
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> ValidationIssues { get; set; } = [];
@@ -137,6 +179,13 @@
     protected override void OnInitialized()
     {
         _label = string.Format(L["Group:DefaultLabel"], TimeDisplay.Format(DateTimeOffset.UtcNow));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _disposed) return;
+        try { await _cancelButton.FocusAsync(); }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
     }
 
     private async Task SaveAsync()

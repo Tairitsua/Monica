@@ -1,7 +1,7 @@
 .cfg-meta-chip {
-    display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 9px;
+    display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 1px 8px;
     border: 1px solid var(--mud-palette-divider); border-radius: 999px;
-    color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere;
+    color: var(--mud-palette-text-secondary); font-size: 11.5px; overflow-wrap: anywhere;
 }
 .cfg-meta-chip code, .cfg-capture time { font: inherit; font-family: var(--mo-font-family-mono); }
 .cfg-capture { display: grid; color: var(--mud-palette-text-secondary); gap: 2px; font-size: 11px; }

@@ -8,7 +8,7 @@
 <ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@ConfigurationStatePage.VisualRole(StatusColor)" OnClick="TogglePopover" />
 @if (_popoverOpen)
 {
-    <MoSideSheet Open="true" OpenChanged="SheetChanged" Title="@L["State:ReloadStatus:Title"]" Width="760px" FocusCloseOnOpen="true"><ChildContent>
+    <MoSideSheet Open="true" OpenChanged="SheetChanged" Title="@L["State:ReloadStatus:Title"]" Width="640px" Compact="true" FocusCloseOnOpen="true"><ChildContent>
             <MudStack Spacing="2">
                 <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">

@@ -4,6 +4,7 @@
 @inject ConfigurationStateStore Drafts
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+<div class="cfg-workbench-rail">
 <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:Navigation"]">
     <a href="@ConfigurationUiRoutes.STATE_ROUTE" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STATE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Sliders" Size="1.25rem" /><span>@L["Workbench:State"]</span>@if (Drafts.GetPending().Count is > 0 and var count) { <span class="cfg-draft-count">@count</span> }</a>
     <a href="@ConfigurationUiRoutes.HISTORY_ROUTE" aria-current="@(ActiveRoute == ConfigurationUiRoutes.HISTORY_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.History" Size="1.25rem" /><span>@L["Workbench:History"]</span></a>
@@ -12,6 +13,7 @@
     <a href="@ConfigurationUiRoutes.STORAGE_ROUTE" aria-current="@(ActiveRoute == ConfigurationUiRoutes.STORAGE_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Database" Size="1.25rem" /><span>@L["Workbench:Storage"]</span></a>
     <a href="@ConfigurationUiRoutes.DEBUG_ROUTE" aria-current="@(ActiveRoute == ConfigurationUiRoutes.DEBUG_ROUTE ? "page" : null)"><MoIcon Icon="@MoIcons.Bug" Size="1.25rem" /><span>@L["Workbench:Debug"]</span></a>
 </MoWorkbenchNavigation>
+</div>
 @if (Facade.MaintenanceReadOnlyReason is not null)
 {
     <div role="status" class="cfg-mode-note mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Lock" Size="18px" />

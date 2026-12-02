@@ -29,6 +29,7 @@ public partial class ConfigurationStatePage
     private readonly Dictionary<LogicalPath, ConfigurationSourceDescriptor> _externalEffectiveSources = [];
     private ConfigurationDefinitionSummary? _selectedSummary;
     private ConfigurationDefinition? _selectedDefinition;
+    private long? _selectedStoreVersion;
     private ConfigurationStartupCandidate? _startupCandidate;
     private Monica.Configuration.Models.ConfigurationStartupStatus? _startupStatus;
     private bool _isUnpersisted;
@@ -476,6 +477,7 @@ public partial class ConfigurationStatePage
         _loadingDefinition = false;
         _selectedSummary = null;
         _selectedDefinition = null;
+        _selectedStoreVersion = null;
         _startupCandidate = null;
         _startupStatus = null;
         _isUnpersisted = false;
@@ -705,6 +707,7 @@ public partial class ConfigurationStatePage
     {
         var selectedPath = resetSelection ? LogicalPath.Root : _selectedNode?.RelativePath ?? LogicalPath.Root;
         _selectedDefinition = state.Definition;
+        _selectedStoreVersion = state.EffectiveValueVersion;
         _startupCandidate = state.StartupCandidate;
         _startupStatus = state.StartupStatus;
         _isUnpersisted = state.IsUnpersisted;
@@ -1119,7 +1122,8 @@ public partial class ConfigurationStatePage
         var result = await route.ShowDialogAsync(() => DialogService.ShowAsync<SaveMutationGroupDialog>(L["Dialogs:SaveGroup:Title"], parameters, new DialogOptions
         {
             MaxWidth = MaxWidth.False,
-            FullWidth = true
+            FullWidth = true,
+            CloseOnEscapeKey = true
         }));
         if (result is { Canceled: false, Data: SaveMutationGroupDialogResult { ApplyResult: { } persisted } })
         {

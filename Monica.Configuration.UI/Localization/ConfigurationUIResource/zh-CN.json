@@ -1137,6 +1137,17 @@
     "Validation": "最终配置验证"
   },
   "Console": {
+    "QuickView": {
+      "Heading": "配置定义速览",
+      "Spotlight": "所选字段",
+      "WinningSource": "生效来源",
+      "Project": "项目",
+      "Category": "分类",
+      "Type": "选项 CLR 类型",
+      "Validation": "验证能力",
+      "Runtime": "运行时 / 存储版本",
+      "RuntimeVersions": "v{0} / v{1}"
+    },
     "Host": "宿主",
     "Zone": "时钟时区",
     "Captured": "捕获于",
@@ -1230,6 +1241,9 @@
       "CopyGroup": "复制捕获组"
     },
     "State": {
+      "CopyDefinition": "复制定义键",
+      "StoreDocument": "存储文档 v{0}",
+      "NoStoreDocument": "暂无存储版本",
       "AttentionLabel": "需关注的配置定义",
       "OfRegistered": "/ {0} 个已注册定义",
       "Validation": "验证异常",
@@ -1238,6 +1252,11 @@
       "Restart": "启动候选待重启",
       "Drafts": "暂存修改",
       "Dock": "固定审阅面板",
+      "DockTitle": "停靠审阅工作台",
+      "DockHelp": "在编辑器中修复问题，在这里查看最新审阅结果。",
+      "DockWork": "问题与变更",
+      "DockEmpty": "当前无待保存变更或活跃异常。",
+      "DockReady": "可进入保存审阅",
       "GateSourceVal": "生效来源验证",
       "GateOptionsVal": "最近观测默认选项",
       "GateReload": "运行时 Reload 同步",

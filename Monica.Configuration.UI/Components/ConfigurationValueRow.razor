@@ -18,12 +18,6 @@
                 {
                     <MudTooltip Text="@EffectiveSourceTooltip"><span class="configuration-inline-icon"><MoIcon Icon="@MoIcons.Layers" Size="1.25rem" /></span></MudTooltip>
                 }
-            </div>
-            <code class="configuration-value-path">@PathLabel</code>
-            @if (!string.IsNullOrWhiteSpace(Node.Description))
-            {
-                <p class="configuration-value-description">@Node.Description</p>
-            }
             <div class="configuration-value-flags">
                 @if (EffectiveValue?.IsUnpersisted is true) { <span class="configuration-value-flag configuration-value-flag--info">@L["Manual:Unpersisted"]</span> }
                 @if (Node.IsSensitive) { <span class="configuration-value-flag configuration-value-flag--warning">@L["State:Value:Sensitive"]</span> }
@@ -34,6 +28,12 @@
                     <MudTooltip Text="@L["State:Editor:EditorHintTooltip", editorHint]"><span class="configuration-value-flag configuration-value-flag--info">@editorHint</span></MudTooltip>
                 }
             </div>
+            </div>
+            <code class="configuration-value-path">@PathLabel</code>
+            @if (!string.IsNullOrWhiteSpace(Node.Description))
+            {
+                <p class="configuration-value-description">@Node.Description</p>
+            }
         </header>
         <div class="configuration-value-control">
             @if (Definition.Kind == ConfigurationKind.Startup)
@@ -141,6 +141,7 @@
     {
         "configuration-value-row-shell",
         IsHighlighted ? "jump-highlight" : null,
+        FieldIssues.Count > 0 || ValidationIssue is not null ? "cfg-row-invalid" : null,
         IsComplexNode && HasPendingChanges ? "modified-input" : null
     }.Where(static value => !string.IsNullOrWhiteSpace(value)));
 

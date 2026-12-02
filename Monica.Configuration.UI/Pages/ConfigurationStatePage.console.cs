@@ -50,7 +50,6 @@ public partial class ConfigurationStatePage
             else if (!_disposed) StateHasChanged();
         }
     }
-    private ConfigurationPendingReviewState DockReview => new(StateStore.GetPending(), StateStore.GetValidationIssues());
     [SupplyParameterFromQuery(Name = "values")] private bool? MatchValues { get; set; }
     private bool _loadedValueMode;
     private readonly Dictionary<string, IReadOnlyList<ConfigurationEffectiveValue>> _searchValues = new(StringComparer.OrdinalIgnoreCase);

@@ -1,18 +1,70 @@
-.configuration-save-group-intro { margin: 0 0 24px; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.7; }
-.configuration-save-group-dialog-body { display: grid; grid-template-columns: minmax(220px, .65fr) minmax(0, 1.35fr); gap: 28px; min-width: 0; }
-.configuration-save-group-form { min-width: 0; padding-right: 24px; border-right: 1px solid var(--mud-palette-lines-default); }
-.configuration-save-group-preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-.configuration-save-group-form h3, .configuration-save-group-preview h3 { margin: 0 0 16px; font-size: 13px; font-weight: 600; }
-.configuration-save-group-preview .configuration-validation-heading { margin-top: 16px; }
+.configuration-save-group-intro {
+    flex: none;
+    margin: 0;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    color: var(--mud-palette-text-secondary);
+    font-size: 13px;
+    line-height: 1.55;
+}
+.configuration-save-group-dialog-body {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: 360px minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+}
+.configuration-save-group-form, .configuration-save-group-preview {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 16px 20px 24px;
+}
+.configuration-save-group-form {
+    padding-inline: 18px;
+    border-inline-end: 1px solid var(--mud-palette-divider);
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 1.5%, var(--mud-palette-surface));
+}
+.configuration-save-group-preview { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.configuration-save-group-form h3, .configuration-save-group-preview h3 { margin: 0 0 10px; font-size: 13px; font-weight: 650; }
+.configuration-save-group-preview .configuration-validation-heading { margin-top: 14px; }
 .configuration-save-group-preview ::deep .mud-table-container { overflow-x: auto; }
 .configuration-save-group-preview ::deep .mud-table-cell { white-space: normal; overflow-wrap: anywhere; }
 .configuration-save-group-preview ::deep .mud-tabs { min-width: 0; }
-@media (max-width: 850px) { .configuration-save-group-dialog-body { grid-template-columns: minmax(0, 1fr); } .configuration-save-group-form { padding: 0 0 24px; border-right: 0; border-bottom: 1px solid var(--mud-palette-lines-default); } }
 
-.cfg-review-phone-tabs {display:none;}
-@media (max-width:600px) {
- .cfg-review-phone-tabs {display:flex;gap:4px;flex-wrap:wrap;} .cfg-review-phone-tabs button {padding:6px 9px;border-radius:var(--mo-button-border-radius,6px);}
- .cfg-review-phone-tabs button[aria-pressed=true] {background:var(--mud-palette-primary-hover);color:var(--mud-palette-primary);}
- [data-phone=AuditDetails] .configuration-save-group-preview,[data-phone=ChangeReview] .configuration-save-group-form,[data-phone=Validation] .configuration-save-group-form,[data-phone=ChangeReview] .cfg-review-validation {display:none;}
- [data-phone=Validation] .configuration-save-group-preview ::deep .configuration-pending-review-tabs,[data-phone=Validation] .configuration-save-group-preview>h3{display:none;}
+.cfg-review-phone-tabs { display: none; }
+@media (max-width: 960px) {
+    .configuration-save-group-dialog-body { grid-template-columns: 300px minmax(0, 1fr); }
+}
+@media (max-width: 780px) {
+    .configuration-save-group-dialog-body { grid-template-columns: minmax(0, 1fr); }
+    .configuration-save-group-form { border-inline-end: 0; }
+    .cfg-review-phone-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--mud-palette-divider);
+        background: var(--mud-palette-background-gray);
+    }
+    .cfg-review-phone-tabs button {
+        padding: 6px 9px;
+        border: 1px solid transparent;
+        border-radius: var(--mo-button-border-radius, 6px);
+        font-size: 12px;
+        cursor: pointer;
+    }
+    .cfg-review-phone-tabs button[aria-pressed="true"] {
+        border-color: var(--mud-palette-divider);
+        background: var(--mud-palette-surface);
+        color: var(--mud-palette-text-primary);
+    }
+    .cfg-review-phone-tabs button:focus-visible { outline: 2px solid var(--mud-palette-primary); }
+    [data-phone="AuditDetails"] .configuration-save-group-preview,
+    [data-phone="ChangeReview"] .configuration-save-group-form,
+    [data-phone="Validation"] .configuration-save-group-form,
+    [data-phone="ChangeReview"] .cfg-review-validation,
+    [data-phone="Validation"] .configuration-save-group-preview ::deep .configuration-pending-review-tabs,
+    [data-phone="Validation"] .configuration-save-group-preview > h3 { display: none; }
 }

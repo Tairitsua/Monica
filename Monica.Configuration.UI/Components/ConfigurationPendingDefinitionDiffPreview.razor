@@ -1,3 +1,4 @@
+@implements IAsyncDisposable
 @inject ConfigurationValueVisibility Visibility
 @using System.Text.Json.Nodes
 @using System.Text
@@ -18,6 +19,24 @@ else if (!string.IsNullOrWhiteSpace(_error))
 else if (_groups.Count == 0)
 {
     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["PendingReview:Empty"]</MudAlert>
+}
+else if (Compact && ActiveGroup is { } active)
+{
+    <div class="configuration-definition-diff-preview">
+        @if (_groups.Count > 1)
+        {
+            <MudSelect T="string" Value="@active.DefinitionKey" ValueChanged="SelectDefinitionAsync"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp"
+                       Label="@L["State:Columns:Definition"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
+                @foreach (var group in _groups)
+                {
+                    <MudSelectItem T="string" Value="@group.DefinitionKey">@group.DisplayName</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @GroupPreview(active, EDiffViewMode.Unified)
+    </div>
 }
 else
 {
@@ -125,21 +144,7 @@ else
                                                               ActionsDisabled="ActionsDisabled" />
                             @if (group.ChangeCount > 0)
                             {
-                                @if (group.IsPreviewLoading)
-                                {
-                                    <MudProgressLinear Indeterminate="true" />
-                                }
-                                else if (!string.IsNullOrWhiteSpace(group.PreviewError))
-                                {
-                                    <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@group.PreviewError</MudAlert>
-                                }
-                                else if (group.HasPreview)
-                                {
-                                    <ConfigurationJsonDiff OriginText="@group.OriginJson"
-                                                NewText="@group.TargetJson"
-                                                Options="@DiffOptions"
-                                                ViewMode="EDiffViewMode.Split" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]" MaxBodyHeight="20rem" />
-                                }
+                                @GroupPreview(group, EDiffViewMode.Split)
                             }
                             else
                             {
@@ -155,6 +160,7 @@ else
 
 @code {
     private readonly ConfigurationEffectiveValuePatchEngine _patchEngine = new();
+    private readonly ConfigurationOperationLifetime _operations = new();
     private readonly DiffHighlightOptions DiffOptions = new()
     {
         Mode = EDiffHighlightMode.Line,
@@ -164,6 +170,7 @@ else
 
     private IReadOnlyList<DefinitionDiffGroup> _groups = [];
     private string? _preparedInputSignature;
+    private string? _selectedDefinition;
     private bool _loading;
     private string? _error;
 
@@ -171,9 +178,38 @@ else
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> ValidationIssues { get; set; } = [];
     [Parameter] public ConfigurationPendingReviewActionMode ActionMode { get; set; }
     [Parameter] public bool ActionsDisabled { get; set; }
+
+    /// <summary>Displays one unified reader at a time in a constrained review surface.</summary>
+    [Parameter] public bool Compact { get; set; }
     [Parameter] public EventCallback<ConfigurationValidationIssue> JumpRequested { get; set; }
     [Parameter] public EventCallback<PendingChange> JumpChangeRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }
+
+    private DefinitionDiffGroup? ActiveGroup => _groups.FirstOrDefault(group => group.DefinitionKey == _selectedDefinition)
+        ?? _groups.FirstOrDefault();
+
+    private RenderFragment GroupPreview(DefinitionDiffGroup group, EDiffViewMode viewMode) => @<div @key="group.DefinitionKey">
+        @if (group.IsPreviewLoading)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (!string.IsNullOrWhiteSpace(group.PreviewError))
+        {
+            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@group.PreviewError</MudAlert>
+        }
+        else if (group.HasPreview)
+        {
+            <ConfigurationJsonDiff OriginText="@group.OriginJson" NewText="@group.TargetJson" Options="@DiffOptions"
+                                   ViewMode="@viewMode" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]"
+                                   MaxBodyHeight="@(Compact ? "30rem" : "20rem")" />
+        }
+    </div>;
+
+    private async Task SelectDefinitionAsync(string key)
+    {
+        _selectedDefinition = key;
+        if (ActiveGroup is { } group) await EnsureGroupPreviewAsync(group);
+    }
 
     private bool HasChangeActions => JumpChangeRequested.HasDelegate || UndoRequested.HasDelegate;
     private bool IsExclusion => ActionMode == ConfigurationPendingReviewActionMode.Exclude;
@@ -217,22 +253,25 @@ else
         {
             _groups = BuildGroups();
 
-            if (_groups.Count == 1)
+            if (Compact && ActiveGroup is { } active)
+            {
+                await EnsureGroupPreviewAsync(active);
+            }
+            else if (_groups.Count == 1)
             {
                 var group = _groups[0];
                 group.IsExpanded = true;
                 await EnsureGroupPreviewAsync(group);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_operations.IsRetired && _preparedInputSignature == inputSignature)
         {
-            _preparedInputSignature = null;
             _error = ex.Message;
             _groups = [];
         }
         finally
         {
-            _loading = false;
+            if (!_operations.IsRetired && _preparedInputSignature == inputSignature) _loading = false;
         }
     }
 
@@ -313,36 +352,44 @@ else
 
     private async Task EnsureGroupPreviewAsync(DefinitionDiffGroup group)
     {
-        if (group.ChangeCount == 0 || group.HasPreview || group.IsPreviewLoading)
-        {
-            return;
-        }
-
-        group.IsPreviewLoading = true;
-        group.PreviewError = null;
-        await InvokeAsync(StateHasChanged);
-
+        if (_operations.IsRetired || group.ChangeCount == 0 || group.HasPreview || group.IsPreviewLoading) return;
         try
         {
-            var definition = await LoadDefinitionAsync(group.DefinitionKey);
-            var originJson = await LoadOriginJsonAsync(group.DefinitionKey);
-            var targetJson = ApplyChanges(definition, originJson, group.Changes);
-
-            var display = ConfigurationJsonDisplayFormatter.Compare(originJson, targetJson, definition.Root, L, Visibility.ShowSensitiveValues);
-            group.OriginJson = display.OriginText;
-            group.TargetJson = display.TargetText;
-            group.HasPreview = true;
+            await _operations.RunAsync(async token =>
+            {
+                group.IsPreviewLoading = true;
+                group.PreviewError = null;
+                await InvokeAsync(StateHasChanged);
+                try
+                {
+                    var definition = await LoadDefinitionAsync(group.DefinitionKey);
+                    token.ThrowIfCancellationRequested();
+                    var originJson = await LoadOriginJsonAsync(group.DefinitionKey);
+                    token.ThrowIfCancellationRequested();
+                    var targetJson = ApplyChanges(definition, originJson, group.Changes);
+                    var display = ConfigurationJsonDisplayFormatter.Compare(originJson, targetJson, definition.Root, L, Visibility.ShowSensitiveValues);
+                    _operations.TryApply(() =>
+                    {
+                        group.OriginJson = display.OriginText;
+                        group.TargetJson = display.TargetText;
+                        group.HasPreview = true;
+                    });
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _operations.TryApply(() => group.PreviewError = ex.Message);
+                }
+                finally
+                {
+                    if (_operations.TryApply(() => group.IsPreviewLoading = false))
+                        await InvokeAsync(StateHasChanged);
+                }
+            });
         }
-        catch (Exception ex)
-        {
-            group.PreviewError = ex.Message;
-        }
-        finally
-        {
-            group.IsPreviewLoading = false;
-            await InvokeAsync(StateHasChanged);
-        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
+
+    public ValueTask DisposeAsync() => _operations.RetireAsync();
 
     private string DisplayNameForDefinition(string definitionKey)
     {
@@ -366,7 +413,8 @@ else
 
     private async Task<string> LoadOriginJsonAsync(string definitionKey)
     {
-        var result = await Facade.GetEffectiveValueAsync(definitionKey, LogicalPath.Root, Visibility.ShowSensitiveValues);
+        // A masked root drops ordinary siblings. Redact individual paths after assembling both complete snapshots.
+        var result = await Facade.GetEffectiveValueAsync(definitionKey, LogicalPath.Root, includeSensitive: true);
         var error = result;
         var value = result.Data;
         if (result.IsFailure() || value is null)
@@ -374,7 +422,7 @@ else
             throw new InvalidOperationException($"{L["Common:Errors:LoadFailed"]}: {error.Message}");
         }
 
-        return string.IsNullOrWhiteSpace(value.DisplayValue) ? "{}" : value.DisplayValue!;
+        return value.SnapshotValue?.Json ?? "{}";
     }
 
     private string ApplyChanges(

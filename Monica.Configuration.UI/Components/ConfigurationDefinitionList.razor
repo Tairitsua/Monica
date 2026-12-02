@@ -4,8 +4,10 @@
 
 <div class="configuration-definition-list-shell">
     <section class="configuration-definition-list">
-        <div class="configuration-catalog-heading"><h2>@L["Workbench:Catalog"]</h2><span>@L["Workbench:DefinitionCount", Definitions.Count]</span></div>
-        @Actions
+        <div class="configuration-catalog-heading">
+            <div><h2>@L["Workbench:Catalog"]</h2><span aria-label="@L["Workbench:DefinitionCount", Definitions.Count]">@FilteredDefinitions.Count() / @Definitions.Count</span></div>
+            @Actions
+        </div>
         <div class="configuration-definition-list-content">
             <div class="configuration-definition-list-toolbar">
                 <div class="configuration-definition-list-search" @onkeydown="ClearSearchOnEscape">
@@ -44,7 +46,7 @@
                     <MudList T="ConfigurationDefinitionSummary" Dense="true">
                         @foreach (var group in GroupedDefinitions)
                         {
-                            <MudListSubheader>@group.Key</MudListSubheader>
+                            <MudListSubheader><span class="cfg-definition-group-label">@group.Key <b aria-label="@L["Workbench:DefinitionCount", group.Count()]">@group.Count()</b></span></MudListSubheader>
                             @foreach (var definition in group.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
                             {
                                 @if (!definition.CanManage)

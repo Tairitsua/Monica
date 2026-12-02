@@ -9,8 +9,11 @@
 }
 
 .configuration-value-row-shell.modified-input {
-    border-inline-start: 3px solid var(--mud-palette-warning);
+    background: color-mix(in srgb, var(--mud-palette-warning) 5%, var(--mud-palette-surface));
 }
+
+.configuration-value-row-shell.cfg-row-invalid { background: color-mix(in srgb, var(--mud-palette-error) 5%, var(--mud-palette-surface)); }
+.configuration-value-row-shell:last-child { border-bottom: 0; }
 
 .configuration-value-row-shell.jump-highlight {
     outline: 2px solid var(--mud-palette-primary);
@@ -23,9 +26,9 @@
 
 .configuration-value-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
-    gap: 20px;
-    padding: 20px;
+    grid-template-columns: minmax(158px, 34%) minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 12px 14px;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -39,7 +42,8 @@
 .configuration-value-name {
     display: flex;
     gap: 8px;
-    align-items: flex-start;
+    align-items: baseline;
+    flex-wrap: wrap;
 }
 
 .configuration-value-name h4 {
@@ -47,7 +51,7 @@
     color: var(--mud-palette-text-primary);
     font-size: 14px;
     line-height: 1.5;
-    font-weight: 500;
+    font-weight: 600;
     overflow-wrap: anywhere;
 }
 
@@ -61,7 +65,7 @@
 }
 
 .configuration-value-description {
-    margin: 8px 0 0;
+    margin: 5px 0 0;
     color: var(--configuration-value-muted);
     font-size: 13px;
     line-height: 1.6;
@@ -142,7 +146,7 @@
     color: color-mix(in srgb, var(--mud-palette-error) 25%, var(--mud-palette-text-primary));
 }
 
-@container (max-width: 720px) {
+@container (max-width: 540px) {
     .configuration-value-row {
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 14px;
@@ -167,8 +171,8 @@
 
 @media (max-width: 600px) {
     .configuration-value-row {
-        padding: 16px;
-        gap: 12px;
+        padding: 12px;
+        gap: 10px;
     }
 
     .configuration-value-actions {
