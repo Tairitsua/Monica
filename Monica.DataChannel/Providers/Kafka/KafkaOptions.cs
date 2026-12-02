@@ -36,7 +36,7 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
     public KafkaInputPayloadFormat InputPayloadFormat { get; set; } = KafkaInputPayloadFormat.Utf8String;
     /// <summary>Gets or sets the maximum concurrent partition operations. Defaults to four.</summary>
     public int MaxConcurrentPartitions { get; set; } = 4;
-    /// <summary>Gets or sets the maximum retained records, including active/retired workers. Defaults to 64.</summary>
+    /// <summary>Gets or sets the application-wide input buffer limit, including queued records and active/retired work. Defaults to 64.</summary>
     public int MaxBufferedMessages { get; set; } = 64;
     /// <summary>Gets or sets the total processing attempts before applying the failure action. Defaults to three.</summary>
     public int ProcessingMaxAttempts { get; set; } = 3;
