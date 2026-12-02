@@ -4,82 +4,65 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent><MoDialogHeading Text="@L["Sources:Edit:Title"]" /></TitleContent>
-    <DialogContent>
-        <div class="configuration-source-edit">
-        <MudStack Spacing="3">
-            @if (!SourceValue.IsEffective)
+<section class="configuration-source-inline-edit" aria-busy="@(_saving || _previewing ? "true" : "false")">
+    <h4 tabindex="-1" @ref="_heading">@L["Sources:Edit:Title"]</h4>
+    @if (!SourceValue.IsEffective)
+    {
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Sources:Edit:LowerPriorityWarning"]</MoSemanticCallout>
+    }
+    <span class="configuration-source-field-label">@NodeLabel</span>
+    <ConfigurationScalarEditor Node="@Node" EffectiveValue="@EditorValue" Disabled="@(_saving || !CanEdit)" ValueChanged="OnValueChanged" />
+    <MudTextField T="string" @bind-Value="_reason" Label="@L["Group:Reason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+                  Immediate="true" Disabled="@(_saving || !CanEdit)" />
+    @if (_editResult is { IsValid: false })
+    {
+        <p class="configuration-source-inline-error" role="alert">@_editResult.ValidationError</p>
+    }
+    @if (_error is not null)
+    {
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@_error</MoSemanticCallout>
+    }
+    @if (_previewing)
+    {
+        <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Validation:PreviewPending"]</p></div>
+    }
+    else if (_validationPreview is { CanApply: false } preview)
+    {
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">
+            <strong>@L["Validation:PreviewBlocked"]</strong>
+            @foreach (var problem in preview.Problems.DistinctBy(problem => (problem.DefinitionKey, problem.Message)))
             {
-                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["Sources:Edit:LowerPriorityWarning"]</MudAlert>
+                <p>@problem.Message</p>
             }
-            <header class="configuration-source-identity">
-                <h3>@NodeLabel</h3>
-                <p>@Definition.DisplayName</p>
-                <dl>
-                    <div><dt>@L["Mutation:DefinitionKey"]</dt><dd><code>@Definition.DefinitionKey</code></dd></div>
-                    <div><dt>@L["Mutation:LogicalPath"]</dt><dd><code>@Node.RelativePath.ToCanonicalString()</code></dd></div>
-                    <div><dt>@L["Sources:Columns:Source"]</dt><dd>@SourceValue.Source.DisplayName<code>@SourceValue.Source.SourceKey</code><code>@(SourceValue.Source.PhysicalPath ?? SourceValue.Source.SourcePath ?? SourceValue.Source.ProviderType)</code></dd></div>
-                </dl>
-            </header>
-            <ConfigurationScalarEditor Node="@Node"
-                                       EffectiveValue="@EditorValue"
-                                       IsModified="@(_editResult is { IsValid: true })"
-                                       Disabled="@(_saving || !CanEdit)"
-                                       ValueChanged="OnValueChanged" />
-            @if (!CanEdit)
-            {
-                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@(SourceValue.Source.ReadOnlyReason ?? L["Sources:ReadOnly"].Value)</MudAlert>
-            }
-            @if (_editResult is { IsValid: false })
-            {
-                <MudText Typo="Typo.caption" Color="Color.Error">@_editResult.ValidationError</MudText>
-            }
-            @if (!string.IsNullOrWhiteSpace(_error))
-            {
-                <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert>
-            }
-            @if (_previewing)
-            {
-                <MudProgressLinear Indeterminate="true" />
-                <MudText Typo="Typo.caption">@L["Validation:PreviewPending"]</MudText>
-            }
-            else if (_validationPreview is not null)
-            {
-                <ConfigurationMutationValidationPreview Preview="_validationPreview" />
-            }
-            else
-            {
-                <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:PreviewRequired"]</MudAlert>
-            }
-            <MudTextField T="string"
-                          @bind-Value="_reason"
-                          Label="@L["Group:Reason"]"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Disabled="@(_saving || !CanEdit)"
-                          Lines="2" />
-        </MudStack>
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <div class="configuration-source-actions">
-        <MudButton OnClick="Cancel" Disabled="_saving">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton OnClick="RefreshValidationAsync" Disabled="@(_saving || _previewing || !CanEdit || _editResult?.IsValid != true)">
-            @L["Validation:PreviewRefresh"]
-        </MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   Disabled="@(!CanSave)"
-                   OnClick="SaveAsync">
-            @L["Common:Actions:Save"]
-        </MudButton>
-            </div>
-    </DialogActions>
-</MudDialog>
+        </MoSemanticCallout>
+        <ConfigurationValidationIssueList Issues="@PreviewIssues(preview)" ShowJump="false" />
+    }
+    <div class="configuration-source-actions">
+        <MudButton OnClick="Cancel" Variant="Variant.Outlined" Size="Size.Small" Disabled="_saving">@L["Common:Actions:Cancel"]</MudButton>
+        @if (_error is not null)
+        {
+            <MudButton OnClick="RefreshValidationAsync" Size="Size.Small" Disabled="@(_saving || _previewing || _editResult?.IsValid != true)">@L["Validation:PreviewRefresh"]</MudButton>
+        }
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" StartIcon="@MoIcons.Save"
+                   Disabled="@(!CanSave)" OnClick="SaveAsync">@L["Common:Actions:Save"]</MudButton>
+    </div>
+</section>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    /// <summary>Closes the inline editor and returns focus to its source row.</summary>
+    [Parameter] public EventCallback Cancelled { get; set; }
+    /// <summary>Disables drawer dismissal while the durable write is in flight.</summary>
+    [Parameter] public EventCallback<bool> SavingChanged { get; set; }
+    /// <summary>Reconciles the actual persisted outcome in the source chain.</summary>
+    [Parameter] public EventCallback<ConfigurationMutationGroupApplyResult> Applied { get; set; }
+
+    private ElementReference _heading;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || _operations.IsRetired) return;
+        try { await _heading.FocusAsync(preventScroll: true); }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    }
     /// <summary>Gets the authoritative schema owner used for complete aggregate validation.</summary>
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
     /// <summary>Gets the exact scalar logical path written by the reviewed mutation.</summary>
@@ -115,6 +98,12 @@
     private bool CanSave => CanEdit && !_saving && !_previewing
         && _editResult is { IsValid: true, StoredValue: not null }
         && _previewRequest is not null && _validationPreview?.CanApply == true;
+
+    private static ConfigurationValidationIssue[] PreviewIssues(ConfigurationMutationGroupValidationPreview preview) =>
+        preview.Definitions.SelectMany(report => report.Issues)
+            .Select(ConfigurationValidationPresentation.FromCandidate)
+            .DistinctBy(issue => (issue.DefinitionKey, issue.LogicalPath, issue.ValidationError))
+            .ToArray();
 
     private async Task OnValueChanged(ConfigurationScalarEditResult result)
     {
@@ -225,67 +214,49 @@
             Context = new ConfigurationMutationContext { Reason = _reason },
             ExpectedValidationFingerprint = _validationPreview.ValidationFingerprint
         };
-        var options = MudDialog.Options;
         _saving = true;
         _error = null;
+        ConfigurationMutationGroupApplyResult? applied = null;
         try
         {
+            await SavingChanged.InvokeAsync(true);
             await _operations.RunAsync(async token =>
             {
-                var closed = false;
-                try
+                token.ThrowIfCancellationRequested();
+                var result = await Facade.ApplyMutationGroupAsync(request);
+                if (_operations.IsRetired) return;
+                if (result.IsFailure() || result.Data is not { } outcome)
                 {
-                    // Keep ordinary native dismissal from discarding a persistence outcome mid-save.
-                    await MudDialog.SetOptionsAsync(options with { BackdropClick = false, CloseOnEscapeKey = false, CloseButton = false });
-                    token.ThrowIfCancellationRequested();
-                    // Apply is deliberately tokenless: retirement drains its actual durable outcome.
-                    var result = await Facade.ApplyMutationGroupAsync(request);
-                    if (_operations.IsRetired) return;
-                    var error = result;
-                    var applied = result.Data;
-                    if (result.IsFailure() || applied is null)
-                    {
-                        _operations.TryApply(() =>
-                        {
-                            _error = error.Message ?? L["Common:Errors:LoadFailed"].Value;
-                            _validationPreview = result.Data?.ValidationPreview;
-                            _previewRequest = null;
-                        });
-                        return;
-                    }
-                    if (!applied.Outcomes.Any(outcome => outcome.Status == ConfigurationMutationOutcomeStatus.Applied))
-                    {
-                        var notApplied = L["Validation:NotApplied"].Value;
-                        _operations.TryApply(() =>
-                        {
-                            _error = notApplied;
-                            _validationPreview = applied.ValidationPreview;
-                            _previewRequest = null;
-                        });
-                        return;
-                    }
-                    // Forward the complete outcome, including partial application and post-commit issues.
-                    MudDialog.Close(DialogResult.Ok(applied));
-                    closed = true;
+                    _error = result.Message ?? L["Common:Errors:LoadFailed"].Value;
+                    _validationPreview = result.Data?.ValidationPreview;
+                    _previewRequest = null;
+                    return;
                 }
-                finally
+                if (!outcome.Outcomes.Any(item => item.Status == ConfigurationMutationOutcomeStatus.Applied))
                 {
-                    if (!_operations.IsRetired && !closed)
-                    {
-                        _saving = false;
-                        await MudDialog.SetOptionsAsync(options);
-                    }
+                    _error = L["Validation:NotApplied"];
+                    _validationPreview = outcome.ValidationPreview;
+                    _previewRequest = null;
+                    return;
                 }
+                applied = outcome;
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
-        catch (Exception) when (!_operations.IsRetired) { _error = L["Validation:FailedNotice"].Value; }
+        catch (Exception) when (!_operations.IsRetired) { _error = L["Validation:FailedNotice"]; }
+        finally
+        {
+            if (!_operations.IsRetired)
+            {
+                _saving = false;
+                await SavingChanged.InvokeAsync(false);
+            }
+        }
+
+        if (applied is not null && !_operations.IsRetired) await Applied.InvokeAsync(applied);
     }
 
-    private void Cancel()
-    {
-        if (!_saving && !_operations.IsRetired) MudDialog.Cancel();
-    }
+    private Task Cancel() => !_saving && !_operations.IsRetired ? Cancelled.InvokeAsync() : Task.CompletedTask;
 
     /// <summary>Retires previews and joins every actual revision, validation and persistence operation.</summary>
     /// <remarks>A persisted facade operation is not cancelled or reversed; no UI is adopted after retirement.</remarks>

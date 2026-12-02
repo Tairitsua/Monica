@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
+using Monica.Configuration.Services;
 using Monica.Configuration.UI.Localization;
 using Monica.Configuration.UI.Models;
 using Monica.Configuration.UI.State;
@@ -15,6 +16,7 @@ namespace Monica.Configuration.UI.Support;
 /// </summary>
 internal sealed class ConfigurationParameterPackageService(
     ConfigurationFacade facade,
+    ConfigurationEffectiveStateReader effectiveStateReader,
     ConfigurationJsonDraftService draftService,
     IStringLocalizer<ConfigurationUIResource> localizer,
     ConfigurationValueVisibility visibility)
@@ -507,6 +509,48 @@ internal sealed class ConfigurationParameterPackageService(
         }
 
         return effectiveValue;
+    }
+
+    /// <summary>Loads a shape-preserving JSON editor baseline without disclosing masked values to the caller.</summary>
+    internal async Task<ConfigurationEffectiveValue> LoadJsonEditorValueAsync(
+        ConfigurationDefinition definition,
+        ConfigurationNodeDefinition scope,
+        ConfigurationEffectiveValue? alreadyLoaded = null)
+    {
+        var display = alreadyLoaded ?? await LoadEffectiveValueAsync(definition.DefinitionKey, scope.RelativePath);
+        if (visibility.ShowSensitiveValues || !display.IsSensitive || display.DisplayValue is not null
+            || definition.Kind != ConfigurationKind.Managed || scope.NodeKind == ConfigurationNodeKind.Scalar)
+            return display;
+
+        // Resolve the current schema once and use that same instance to read and redact the snapshot.
+        var current = await LoadDefinitionAsync(definition.DefinitionKey);
+        if (current.SchemaVersion != definition.SchemaVersion || current.DefinitionRevision != definition.DefinitionRevision
+            || !string.Equals(current.SchemaHash, definition.SchemaHash, StringComparison.Ordinal))
+            return display;
+
+        var disclosure = ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(current.Root, scope.RelativePath);
+        if (disclosure is null || disclosure.IsSensitive || disclosure.NodeKind != scope.NodeKind) return display;
+
+        var serverSnapshot = await effectiveStateReader.ReadValueAsync(current, scope.RelativePath, CancellationToken.None, includeSensitive: true);
+        if (serverSnapshot.SnapshotValue is not { } snapshot) return display;
+
+        try
+        {
+            var safe = draftService.RedactForExport(JsonNode.Parse(snapshot.Json), disclosure with { RelativePath = scope.RelativePath },
+                out _, knownPropertiesOnly: true);
+            // Keep optimistic-concurrency metadata from the same read. The raw snapshot stays in this method.
+            return display with
+            {
+                Version = serverSnapshot.Version,
+                IsUnpersisted = serverSnapshot.IsUnpersisted,
+                DisplayValue = safe?.ToJsonString() ?? "null",
+                SnapshotValue = null
+            };
+        }
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return display;
+        }
     }
 
     private static JsonNode? ParseJson(string? json)

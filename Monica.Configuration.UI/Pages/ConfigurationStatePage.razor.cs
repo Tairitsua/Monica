@@ -1231,7 +1231,7 @@ public partial class ConfigurationStatePage
 
         try
         {
-            var effectiveValue = await PackageService.LoadEffectiveValueAsync(definition.DefinitionKey, LogicalPath.Root);
+            var effectiveValue = await PackageService.LoadJsonEditorValueAsync(definition, definition.Root);
             if (route.IsRetired || !ReferenceEquals(definition, _selectedDefinition)) return;
             var scalarValues = await PackageService.LoadScalarEffectiveValuesAsync(
                 definition,
@@ -1245,11 +1245,7 @@ public partial class ConfigurationStatePage
             parameters.Add(dialog => dialog.ScalarEffectiveValues, scalarValues);
             parameters.Add(dialog => dialog.PendingChanges, StateStore.GetPending());
             parameters.Add(dialog => dialog.CompactChanges, false);
-            var result = await route.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, new DialogOptions
-            {
-                MaxWidth = MaxWidth.ExtraLarge,
-                FullWidth = true
-            }));
+            var result = await route.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options));
             if (route.IsRetired) return;
             if (result is { Canceled: false, Data: ConfigurationJsonEditResult edit })
             {

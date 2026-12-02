@@ -12,13 +12,14 @@ internal sealed class ConfigurationScrollInteropSession(IJSRuntime jsRuntime) : 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _disposeSync = new();
     private IJSObjectReference? _module;
+    private string? _selectionOwner;
     private Task? _disposeTask;
     private volatile bool _disposed;
 
     /// <summary>
     /// Scrolls the requested editor entry into view while the dialog still owns the module.
     /// </summary>
-    internal async Task<bool> ScrollIntoViewAsync(string elementId)
+    internal async Task<bool> ScrollIntoViewAsync(string elementId, string? preferredElementId = null, ConfigurationScrollSelection? selection = null)
     {
         await _gate.WaitAsync();
         try
@@ -40,7 +41,9 @@ internal sealed class ConfigurationScrollInteropSession(IJSRuntime jsRuntime) : 
                 _module = importedModule;
             }
 
-            await _module.InvokeVoidAsync("scrollElementIntoView", elementId);
+            if (selection is not null) _selectionOwner = selection.OwnerId;
+            await _module.InvokeVoidAsync("scrollElementIntoView", elementId, preferredElementId,
+                selection?.OwnerId, selection?.Frame, selection?.Observer);
             return !_disposed;
         }
         catch (JSDisconnectedException)
@@ -77,7 +80,16 @@ internal sealed class ConfigurationScrollInteropSession(IJSRuntime jsRuntime) : 
             _gate.Release();
         }
 
-        await DisposeReferenceAsync(module);
+        try
+        {
+            if (module is not null && _selectionOwner is { } owner)
+                await module.InvokeVoidAsync("releaseEntryScroll", owner);
+        }
+        catch (JSDisconnectedException) { }
+        finally
+        {
+            await DisposeReferenceAsync(module);
+        }
     }
 
     private static async ValueTask DisposeReferenceAsync(IJSObjectReference? reference)
@@ -99,3 +111,6 @@ internal sealed class ConfigurationScrollInteropSession(IJSRuntime jsRuntime) : 
         }
     }
 }
+
+/// <summary>Identifies the observed collection and its instance-scoped .NET callback reference.</summary>
+internal sealed record ConfigurationScrollSelection(string OwnerId, string Frame, object Observer);

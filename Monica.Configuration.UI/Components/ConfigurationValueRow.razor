@@ -452,11 +452,20 @@
         parameters.Add(dialog => dialog.Issues, FieldIssues);
         parameters.Add(dialog => dialog.EffectiveValue, effectiveValue);
         parameters.Add(dialog => dialog.PendingChanges, context.PendingChanges);
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters, EditorOptions));
-        if (result is not { Canceled: false, Data: IReadOnlyList<PendingChange> changes } || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
+        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters, ComplexValueEditorDialog.Options));
+        if (result is not { Canceled: false, Data: ConfigurationComplexEditorResult edit } || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
+        if (edit.EditJson)
+        {
+            var draft = context.PendingChanges.Where(change =>
+                !ConfigurationPendingValueDocumentBuilder.IsInScope(change, context.Definition.DefinitionKey, context.Node.RelativePath))
+                .Concat(edit.Changes).ToArray();
+            await OpenJsonEditDialogAsync(context with { PendingChanges = draft }, effectiveValue);
+            return;
+        }
+
         var scalarValues = await PackageService.LoadScalarEffectiveValuesAsync(context.Definition, context.Node, effectiveValue);
         if (!IsCurrent(context) || IsCurrentSourceReadOnly) return;
-        var compacted = ChangeCompactor.Compact(context.Definition, context.Node, effectiveValue, changes, scalarValues);
+        var compacted = ChangeCompactor.Compact(context.Definition, context.Node, effectiveValue, edit.Changes, scalarValues);
         if (!IsCurrent(context)) return;
         // StateStore notifies subscribers; invoke it outside the admission gate on the renderer.
         StateStore.ReplaceScope(context.Definition.DefinitionKey, context.Node.RelativePath, compacted);
@@ -481,12 +490,13 @@
     private Task EditComplexJsonAsync() => RunModalAsync(async context =>
     {
         if (context.CurrentValueReadOnly) return;
-        var effectiveValue = await LoadComplexEffectiveValueAsync(context);
-        if (effectiveValue is not null && IsCurrent(context)) await OpenJsonEditDialogAsync(context, effectiveValue);
+        await OpenJsonEditDialogAsync(context);
     });
 
-    private async Task OpenJsonEditDialogAsync(RowContext context, ConfigurationEffectiveValue effectiveValue)
+    private async Task OpenJsonEditDialogAsync(RowContext context, ConfigurationEffectiveValue? alreadyLoaded = null)
     {
+        var effectiveValue = await PackageService.LoadJsonEditorValueAsync(context.Definition, context.Node, alreadyLoaded);
+        if (!IsCurrent(context) || IsCurrentSourceReadOnly) return;
         var scalarValues = await PackageService.LoadScalarEffectiveValuesAsync(context.Definition, context.Node, effectiveValue);
         if (!IsCurrent(context) || IsCurrentSourceReadOnly) return;
         var parameters = new DialogParameters<ConfigurationJsonEditDialog>();
@@ -496,7 +506,7 @@
         parameters.Add(dialog => dialog.ScalarEffectiveValues, scalarValues);
         parameters.Add(dialog => dialog.PendingChanges, context.PendingChanges);
         parameters.Add(dialog => dialog.CompactChanges, false);
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, EditorOptions));
+        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options));
         if (result is not { Canceled: false, Data: ConfigurationJsonEditResult edit } || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
         // Borrowed store notifications must never run under the operation owner's gate.
         var replaced = StateStore.TryReplaceJsonEditorScope(edit);

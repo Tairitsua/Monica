@@ -1,99 +1,69 @@
-.configuration-json-edit-dialog {
-    --configuration-json-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
+.configuration-json-heading,
+.configuration-json-edit-dialog,
+.configuration-json-actions {
     min-width: 0;
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
     color: var(--mud-palette-text-primary);
 }
 
-.configuration-json-edit-dialog ::deep .mud-stack, .configuration-json-edit-dialog ::deep .mud-alert-message {
-    min-width: 0;
-    overflow-wrap: anywhere;
+.configuration-json-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--mud-palette-divider);
 }
 
-.configuration-json-edit-dialog ::deep .configuration-json-identity {
-    padding: 20px;
-    border-inline-start: 3px solid var(--mud-palette-primary);
-    background: color-mix(in srgb, var(--mud-palette-primary) 7%, var(--mud-palette-surface));
-}
+.configuration-json-heading ::deep .configuration-evidence-title { font-weight: 650; }
+.configuration-json-close { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 6px; color: var(--mud-palette-text-secondary); cursor: pointer; }
+.configuration-json-close:hover { background: var(--mud-palette-action-default-hover); }
 
-.configuration-json-edit-dialog ::deep .mud-typography-subtitle2 {
-    font-weight: 500;
-    overflow-wrap: anywhere;
-}
+.configuration-json-edit-dialog { display: grid; gap: 14px; padding: 16px 20px; }
 
-.configuration-json-path {
-    display: block;
-    margin-top: 4px;
-    font-size: 12px;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    color: var(--configuration-json-muted);
-}
-
-.configuration-json-edit-dialog ::deep .mud-input-control {
-    min-width: 0;
-}
-
+.configuration-json-identity,
+.configuration-json-identity > div,
 .configuration-json-summary {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px 20px;
-    padding: 14px 0;
-    border-block: 1px solid var(--mud-palette-lines-default);
-    font-size: 13px;
-    color: var(--configuration-json-muted);
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
 }
 
-.configuration-json-issues {
-    color: color-mix(in srgb, var(--mud-palette-error) 25%, var(--mud-palette-text-primary));
-}
-
-.configuration-json-edit-dialog ::deep .configuration-json-diagnostics {
-    padding: 20px;
-    background: var(--mud-palette-surface);
-    border: 1px solid var(--mud-palette-lines-default);
-}
+.configuration-json-identity { justify-content: space-between; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.configuration-json-identity code { font: 400 12px/1.5 var(--mo-font-family-mono); overflow-wrap: anywhere; }
+.configuration-json-edit-dialog ::deep .mo-json.is-editable { box-shadow: none; }
+.configuration-json-edit-dialog ::deep .mo-json textarea { font-family: var(--mo-font-family-mono); }
+.configuration-json-summary { padding-block: 7px; border-bottom: 1px dashed var(--mud-palette-divider); color: var(--mud-palette-text-secondary); font-size: 12px; }
+.configuration-json-summary strong { color: var(--mud-palette-text-primary); font-weight: 650; }
+.configuration-json-diagnostics { display: grid; gap: 7px; }
 
 .configuration-json-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
     justify-content: flex-end;
-    padding: 12px 20px 20px;
+    gap: 8px;
     width: 100%;
-    min-width: 0;
+    padding: 11px 20px;
+    border-top: 1px solid var(--mud-palette-divider);
 }
 
-.configuration-json-actions ::deep .mud-button-filled-primary:not(:disabled) {
-    background: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary)) !important;
-    color: var(--mud-palette-surface) !important;
-}
+.configuration-json-actions ::deep .mud-button { min-height: 30px; padding: 4px 10px; font-size: 12px; }
 
 @media (max-width: 600px) {
-    .configuration-json-edit-dialog {
-        padding: 16px;
-    }
-
-    .configuration-json-edit-dialog ::deep .configuration-json-identity, .configuration-json-edit-dialog ::deep .configuration-json-diagnostics {
-        padding: 16px;
-    }
-
-    .configuration-json-actions {
-        padding: 8px 16px 16px;
-    }
-
+    .configuration-json-heading,
+    .configuration-json-edit-dialog,
+    .configuration-json-actions { padding-inline: 12px; }
+    .configuration-json-identity { position: relative; }
+    .configuration-json-identity ::deep .configuration-schema-anchor { position: static; }
+    .configuration-json-identity ::deep .configuration-schema-pop { inset-block-start: calc(100% + 4px); inset-inline: 0; width: auto; }
 }
 
-@media (max-width: 600px) {
-    .configuration-json-edit-dialog ::deep .configuration-json-identity { position: relative; }
-    .configuration-json-edit-dialog ::deep .configuration-schema-anchor { position: static; }
-    .configuration-json-edit-dialog ::deep .configuration-schema-pop {
-        inset-block-start: calc(100% + 4px);
-        inset-inline: 12px;
-        width: auto;
-    }
-}
+
+.configuration-json-heading { border-bottom: 0; }
+.configuration-json-heading ::deep .mo-dialog-heading { font-size: 17px; font-weight: 650; }
+.configuration-json-edit-dialog { padding-block-start: 4px; }
+.configuration-json-edit-dialog ::deep .mo-json.is-editable { background: var(--mud-palette-surface); }
+.configuration-json-edit-dialog ::deep .json-highlight > span { color: inherit; }
+.configuration-json-actions { border-top: 0; padding-block: 4px 16px; }

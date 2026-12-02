@@ -1,418 +1,408 @@
 @inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent><MoDialogHeading Text="@L["Dialogs:ComplexEditor:Title"]" /></TitleContent>
+<style>
+    .mud-dialog.configuration-complex-modal {
+        width: min(1220px, 95vw);
+        height: min(860px, 90dvh);
+        max-height: 90dvh;
+        overflow: hidden;
+    }
+    .configuration-complex-modal .configuration-complex-titlebar,
+    .configuration-complex-modal .configuration-complex-footer { flex: none; padding: 0; }
+    .configuration-complex-modal .configuration-complex-content {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        padding: 0;
+        overflow: hidden;
+    }
+    @@media (max-width: 760px) {
+        .mud-dialog.configuration-complex-modal { width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+    }
+</style>
+
+<MudDialog Class="configuration-complex-modal" TitleClass="configuration-complex-titlebar" ContentClass="configuration-complex-content" ActionsClass="configuration-complex-footer">
+    <TitleContent>
+        <div class="configuration-complex-heading">
+            <div class="configuration-complex-identity">
+                <span class="configuration-complex-title-tile"><MoIcon Icon="@MoIcons.Layers" Size="17px" /></span>
+                <div>
+                    <div class="configuration-complex-heading-id">
+                        <MoDialogHeading Text="@($"{L["Dialogs:ComplexEditor:Title"]} · {DisplayName(Node)}")" />
+                        <ConfigurationSchemaMetadataChip SchemaVersion="@Definition.SchemaVersion" DefinitionRevision="@Definition.DefinitionRevision"
+                                                         SchemaHash="@Definition.SchemaHash" ValidationContract="@Definition.ValidationContract" />
+                        <span title="@ReloadBehaviorMessage">
+                            <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(EffectiveReloadBehavior)">
+                                @ConfigurationReloadBehaviorFormatter.Label(EffectiveReloadBehavior, L)
+                            </ConfigurationBadge>
+                        </span>
+                    </div>
+                    <code>@($"{Definition.DefinitionKey}:{Node.RelativePath.ToCanonicalString()}")</code>
+                </div>
+            </div>
+            <div class="configuration-complex-tools">
+                <div class="configuration-complex-segment" role="group" aria-label="@L["Dialogs:ComplexEditor:Modes:Label"]">
+                    <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Visual)" @onclick="() => SetMode(EditorMode.Visual)">@L["Dialogs:ComplexEditor:Modes:Visual"]</button>
+                    <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Diff)" @onclick="() => SetMode(EditorMode.Diff)">
+                        @L["Dialogs:ComplexEditor:Modes:Diff"] @if (_changes.Count > 0) { <span class="configuration-complex-count">@_changes.Count</span> }
+                    </button>
+                    <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Patch)" @onclick="() => SetMode(EditorMode.Patch)">
+                        @L["Dialogs:ComplexEditor:Modes:Patch"] @if (_changes.Count > 0) { <span class="configuration-complex-count">@_changes.Count</span> }
+                    </button>
+                </div>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Braces" Disabled="@(_validationErrors.Count > 0)" OnClick="SwitchToJson">
+                    @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
+                </MudButton>
+                <button type="button" class="configuration-complex-icon" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
+                    <MoIcon Icon="@MoIcons.Close" Size="17px" />
+                </button>
+            </div>
+        </div>
+    </TitleContent>
     <DialogContent>
         <div class="configuration-complex-editor">
-            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:FragmentNotice"]</MudAlert>
-            <MudStack Spacing="2">
-                <MudAlert Icon="@((ReloadSeverity) switch { Severity.Success => MoIcons.Success, Severity.Warning => MoIcons.Warning, Severity.Error => MoIcons.Error, _ => MoIcons.Info })" Severity="@ReloadSeverity" Variant="Variant.Outlined">
-                    @ReloadBehaviorMessage
-                </MudAlert>
-
-                <MudPaper Square="true" Elevation="0" Class="configuration-complex-identity">
-                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                        <MudStack Spacing="0">
-                            <MudText Typo="Typo.subtitle2">@Definition.DisplayName</MudText>
-                            <MudText Typo="Typo.caption">@L["Mutation:DefinitionKey"]: @Definition.DefinitionKey</MudText>
-                        </MudStack>
-                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                            <ConfigurationSchemaMetadataChip SchemaVersion="@Definition.SchemaVersion"
-                                                             DefinitionRevision="@Definition.DefinitionRevision"
-                                                             SchemaHash="@Definition.SchemaHash"
-                                                             ValidationContract="@Definition.ValidationContract" />
-                            <span class="configuration-complex-kind">@CollectionKindLabel</span>
-                        </MudStack>
-                    </MudStack>
-                    <div class="configuration-path-rail">
-                        <MudText Typo="Typo.caption">@L["Mutation:LogicalPath"]</MudText>
-                        <code>@ActivePathLabel</code>
-                    </div>
-                </MudPaper>
-
-                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1" Class="configuration-editor-modes">
-                    <MudButton Variant="@ModeVariant(EditorMode.Visual)"
-                               Color="@ModeColor(EditorMode.Visual)"
-                               StartIcon="@MoIcons.Workflow"
-                               aria-pressed="@(_mode == EditorMode.Visual ? "true" : "false")"
-                               OnClick="() => SetMode(EditorMode.Visual)">
-                        @L["Dialogs:ComplexEditor:Modes:Visual"]
-                    </MudButton>
-                    <MudButton Variant="@ModeVariant(EditorMode.Patch)"
-                               Color="@ModeColor(EditorMode.Patch)"
-                               StartIcon="@MoIcons.FileDiff"
-                               aria-pressed="@(_mode == EditorMode.Patch ? "true" : "false")"
-                               OnClick="() => SetMode(EditorMode.Patch)">
-                        @L["Dialogs:ComplexEditor:Modes:Patch"]
-                    </MudButton>
-                </MudStack>
-
-                @if (_mode == EditorMode.Visual)
-                {
-                    <div class="cfg-complex-modes">
-                        @foreach (var filter in new[] { ("All", "Console:State:All"), ("Modified", "Console:State:Modified"), ("Issues", "Console:State:Issues") })
-                        { <button type="button" aria-pressed="@((_entryFilter == filter.Item1) ? "true" : "false")" @onclick="() => ApplyEntryFilter(filter.Item1)">@L[filter.Item2]</button> }
-                        <button type="button" aria-pressed="@((!_singleFocus) ? "true" : "false")" @onclick="() => _singleFocus = false">@L["Console:State:Continuous"]</button>
-                        <button type="button" aria-pressed="@_singleFocus" @onclick="() => _singleFocus = true">@L["Console:State:Single"]</button>
-                        <select aria-label="@CollectionKindLabel" value="@_selectedEntryKey" @onchange="e => SelectEntry(e.Value?.ToString() ?? string.Empty)">
-                            @foreach (var entry in FilteredEntries) { <option value="@entry.SelectionKey">@entry.Title</option> }
-                        </select>
-                    </div>
-                }
-                @if (_mode == EditorMode.Visual)
-                {
-                    <div class="configuration-collection-grid-shell">
-                        <div class="configuration-collection-grid">
-                            <section class="configuration-collection-column configuration-collection-rail">
-                                <div class="configuration-collection-panel-shell">
-                                    <MudPaper Outlined="true" Square="true" Elevation="0" Class="configuration-collection-panel">
-                                <MudStack Spacing="2">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                                        <MudStack Spacing="0">
-                                            <MudText Typo="Typo.caption">@CollectionKindLabel</MudText>
-                                            <MudText Typo="Typo.subtitle2">@DisplayName(_focusNode)</MudText>
-                                        </MudStack>
-                                        @if (_navigationStack.Count > 0)
-                                        {
-                                            <MudTooltip Text="@L["Common:Actions:Back"]">
-                                                <MudIconButton aria-label="@L["Common:Actions:Back"]" Icon="@MoIcons.ArrowLeft"
-                                                               Size="Size.Small"
-                                                               OnClick="GoBack" />
-                                            </MudTooltip>
-                                        }
-                                    </MudStack>
-
-                                    @if (RequiresNewEntryKey)
-                                    {
-                                        <MudTextField T="string"
-                                                      @bind-Value="_newEntryKey"
-                                                      Label="@NewEntryKeyLabel"
-                                                      Variant="Variant.Outlined"
-                                                      Margin="Margin.Dense"
-                                                      Error="@(!string.IsNullOrWhiteSpace(_newEntryError))"
-                                                      ErrorText="@_newEntryError" />
-                                    }
-
-                                    <MudButton Variant="Variant.Outlined"
-                                               Color="Color.Primary"
-                                               StartIcon="@MoIcons.Add"
-                                               OnClick="AddEntry">
-                                        @AddEntryLabel
-                                    </MudButton>
-
-                                    <div class="configuration-entry-list">
-                                        @if (FilteredEntries.Count == 0)
-                                        {
-                                            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Dialogs:ComplexEditor:EmptyCollection"]</MudAlert>
-                                        }
-                                        else
-                                        {
-                                            @foreach (var entry in FilteredEntries)
-                                            {
-                                                <MudButton data-cfg-anchor="@entry.SelectionKey" aria-label="@entry.Title" Variant="Variant.Text"
-                                                           Color="Color.Default"
-                                                           aria-pressed="@(entry.IsSelected ? "true" : "false")"
-                                                           Class="@(entry.IsSelected ? "configuration-entry-button configuration-entry-button-selected" : "configuration-entry-button")"
-                                                           OnClick="() => SelectEntry(entry.SelectionKey)">
-                                                    <MudStack Spacing="0" Class="configuration-entry-text">
-                                                        <MudText Typo="Typo.body2">@entry.Title</MudText>
-                                                        @if (!string.IsNullOrWhiteSpace(entry.Subtitle))
-                                                        {
-                                                            <MudText Typo="Typo.caption">@entry.Subtitle</MudText>
-                                                        }
-                                                    </MudStack>
-                                                </MudButton>
-                                            }
-                                        }
-                                    </div>
-                                </MudStack>
-                                    </MudPaper>
-                                </div>
-                            </section>
-
-                            <section class="configuration-collection-column configuration-collection-fields">
-                                <div class="configuration-collection-panel-shell">
-                                    <MudPaper Outlined="true" Square="true" Elevation="0" Class="configuration-collection-panel">
-                                @if (FilteredEntries.Count == 0)
-                                {
-                                    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["Dialogs:ComplexEditor:SelectEntry"]</MudAlert>
-                                }
-                                else
-                                {
-                                    <div class="configuration-entry-editor-scroll" data-cfg-scroll="true">
-                                        @foreach (var entry in DisplayEntries)
-                                        {
-                                            var valueSchema = ValueSchemaFor(entry);
-                                            <div id="@EntryElementId(entry.SelectionKey)"
-                                                 data-cfg-entry="@entry.SelectionKey" class="@EntryEditorClass(entry)"
-                                                 @key="entry.SelectionKey">
-                                                <MudStack Spacing="3">
-                                                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                                                        <MudStack Spacing="0">
-                                                            <MudText Typo="Typo.subtitle1">@entry.Title</MudText>
-                                                            <MudText Typo="Typo.caption">@entry.Path.ToCanonicalString()</MudText>
-                                                        </MudStack>
-                                                        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                                                            @if (_focusNode.NodeKind == ConfigurationNodeKind.List)
-                                                            {
-                                                                <MudTooltip Text="@L["Dialogs:ComplexEditor:Actions:MoveUp"]">
-                                                                    <MudIconButton aria-label="@L["Dialogs:ComplexEditor:Actions:MoveUp"]" Icon="@MoIcons.ChevronUp"
-                                                                                   Size="Size.Small"
-                                                                                   OnClick="() => MoveListEntry(entry, -1)" />
-                                                                </MudTooltip>
-                                                                <MudTooltip Text="@L["Dialogs:ComplexEditor:Actions:MoveDown"]">
-                                                                    <MudIconButton aria-label="@L["Dialogs:ComplexEditor:Actions:MoveDown"]" Icon="@MoIcons.ChevronDown"
-                                                                                   Size="Size.Small"
-                                                                                   OnClick="() => MoveListEntry(entry, 1)" />
-                                                                </MudTooltip>
-                                                            }
-                                                            <MudTooltip Text="@L["Dialogs:ComplexEditor:Actions:Remove"]">
-                                                                <MudIconButton aria-label="@L["Dialogs:ComplexEditor:Actions:Remove"]" Icon="@MoIcons.Delete"
-                                                                               Size="Size.Small"
-                                                                               Color="Color.Error"
-                                                                               OnClick="() => RemoveEntry(entry)" />
-                                                            </MudTooltip>
-                                                        </MudStack>
-                                                    </MudStack>
-
-                                                    <div class="configuration-field-grid">
-                                                        @foreach (var field in EditableScalarFieldsFor(entry))
-                                                        {
-                                                            var fieldPath = FieldPath(field, entry.Path, valueSchema);
-                                                            var validationIssue = ValidationIssueFor(field, fieldPath);
-                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true ? "true" : "false")">
-                                                                <MudStack Spacing="1" @key="fieldPath.ToCanonicalString()">
-                                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                                        <MudText Typo="Typo.caption">@DisplayName(field)</MudText>
-                                                                        @if (!string.IsNullOrWhiteSpace(field.Description))
-                                                                        {
-                                                                            <MudTooltip Text="@field.Description">
-                                                                                <MudIconButton Icon="@MoIcons.Info"
-                                                                                               Size="Size.Small"
-                                                                                               Color="Color.Info"
-                                                                                               Variant="Variant.Text"
-                                                                                               Class="configuration-description-button" />
-                                                                            </MudTooltip>
-                                                                        }
-                                                                    </MudStack>
-                                                                    <ConfigurationScalarEditor Node="@ScalarEditorNode(field, fieldPath)"
-                                                                                               EffectiveValue="@ScalarEditorEffectiveValue(field, fieldPath)"
-                                                                                               OriginalText="@OriginalField(fieldPath, field)" IsModified="@IsFieldModified(fieldPath)"
-                                                                                               ValidationIssue="@validationIssue"
-                                                                                               ValueChanged="result => OnScalarFieldChanged(field, entry.Path, valueSchema, result)" />
-                                                                    @if (validationIssue is not null && !ScalarEditorShowsInlineError(field))
-                                                                    {
-                                                                        <MudText Typo="Typo.caption" Color="Color.Error">
-                                                                            @validationIssue.ValidationError
-                                                                        </MudText>
-                                                                    }
-                                                                </MudStack>
-                                                            </div>
-                                                        }
-                                                    </div>
-
-                                                    @foreach (var collectionSection in ScalarCollectionSectionsFor(entry))
-                                                    {
-                                                        var collectionPath = collectionSection.Path;
-                                                        var validationIssue = ValidationIssueFor(collectionSection.Node, collectionPath);
-                                                        <div class="configuration-inline-collection-section" @key="collectionPath.ToCanonicalString()">
-                                                            <MudStack Spacing="1">
-                                                                <MudStack Spacing="0">
-                                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                                        <MudText Typo="Typo.caption">@DisplayName(collectionSection.Node)</MudText>
-                                                                        @if (!string.IsNullOrWhiteSpace(collectionSection.Node.Description))
-                                                                        {
-                                                                            <MudTooltip Text="@collectionSection.Node.Description">
-                                                                                <MudIconButton Icon="@MoIcons.Info"
-                                                                                               Size="Size.Small"
-                                                                                               Color="Color.Info"
-                                                                                               Variant="Variant.Text"
-                                                                                               Class="configuration-description-button" />
-                                                                            </MudTooltip>
-                                                                        }
-                                                                    </MudStack>
-                                                                    <MudText Typo="Typo.caption">@collectionPath.ToCanonicalString()</MudText>
-                                                                </MudStack>
-                                                                <ConfigurationScalarCollectionEditor Node="@ScalarCollectionEditorNode(collectionSection.Node, collectionPath)"
-                                                                                                     EffectiveValue="@ScalarCollectionEffectiveValue(collectionSection.Node, collectionPath)"
-                                                                                                     PendingChange="@ScalarCollectionPendingChange(collectionSection.Node, collectionPath)"
-                                                                                                     ValidationIssue="@validationIssue"
-                                                                                                     ValueChanged="result => OnScalarCollectionChanged(collectionSection.Node, collectionPath, result)" />
-                                                            </MudStack>
-                                                        </div>
-                                                    }
-
-                                                    @foreach (var objectSection in NestedObjectSectionsFor(entry))
-                                                    {
-                                                        <div class="configuration-object-section">
-                                                            <MudStack Spacing="2">
-                                                                <MudStack Spacing="0">
-                                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                                        <MudText Typo="Typo.subtitle2">@DisplayName(objectSection.Node)</MudText>
-                                                                        @if (!string.IsNullOrWhiteSpace(objectSection.Node.Description))
-                                                                        {
-                                                                            <MudTooltip Text="@objectSection.Node.Description">
-                                                                                <MudIconButton Icon="@MoIcons.Info"
-                                                                                               Size="Size.Small"
-                                                                                               Color="Color.Info"
-                                                                                               Variant="Variant.Text"
-                                                                                               Class="configuration-description-button" />
-                                                                            </MudTooltip>
-                                                                        }
-                                                                    </MudStack>
-                                                                    <MudText Typo="Typo.caption">@objectSection.Path.ToCanonicalString()</MudText>
-                                                                </MudStack>
-
-                                                                @if (objectSection.ScalarFields.Count > 0)
-                                                                {
-                                                                    <div class="configuration-field-grid">
-                                                                        @foreach (var field in objectSection.ScalarFields)
-                                                                        {
-                                                                            var fieldPath = FieldPath(field, objectSection.Path, objectSection.Node);
-                                                                            var validationIssue = ValidationIssueFor(field, fieldPath);
-                                                                            <div class="configuration-field" data-focus="@(FocusPath?.Equals(fieldPath) == true ? "true" : "false")">
-                                                                                <MudStack Spacing="1" @key="fieldPath.ToCanonicalString()">
-                                                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                                                        <MudText Typo="Typo.caption">@DisplayName(field)</MudText>
-                                                                                        @if (!string.IsNullOrWhiteSpace(field.Description))
-                                                                                        {
-                                                                                            <MudTooltip Text="@field.Description">
-                                                                                                <MudIconButton Icon="@MoIcons.Info"
-                                                                                                               Size="Size.Small"
-                                                                                                               Color="Color.Info"
-                                                                                                               Variant="Variant.Text"
-                                                                                                               Class="configuration-description-button" />
-                                                                                            </MudTooltip>
-                                                                                        }
-                                                                                    </MudStack>
-                                                                                    <ConfigurationScalarEditor Node="@ScalarEditorNode(field, fieldPath)"
-                                                                                                               EffectiveValue="@ScalarEditorEffectiveValue(field, fieldPath)"
-                                                                                                               OriginalText="@OriginalField(fieldPath, field)" IsModified="@IsFieldModified(fieldPath)"
-                                                                                                               ValidationIssue="@validationIssue"
-                                                                                                               ValueChanged="result => OnScalarFieldChanged(field, objectSection.Path, objectSection.Node, result)" />
-                                                                                    @if (validationIssue is not null && !ScalarEditorShowsInlineError(field))
-                                                                                    {
-                                                                                        <MudText Typo="Typo.caption" Color="Color.Error">
-                                                                                            @validationIssue.ValidationError
-                                                                                        </MudText>
-                                                                                    }
-                                                                                </MudStack>
-                                                                            </div>
-                                                                        }
-                                                                    </div>
-                                                                }
-
-                                                                @foreach (var collectionSection in objectSection.ScalarCollections)
-                                                                {
-                                                                    var collectionPath = collectionSection.Path;
-                                                                    var validationIssue = ValidationIssueFor(collectionSection.Node, collectionPath);
-                                                                    <div class="configuration-inline-collection-section" @key="collectionPath.ToCanonicalString()">
-                                                                        <MudStack Spacing="1">
-                                                                            <MudStack Spacing="0">
-                                                                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                                                    <MudText Typo="Typo.caption">@DisplayName(collectionSection.Node)</MudText>
-                                                                                    @if (!string.IsNullOrWhiteSpace(collectionSection.Node.Description))
-                                                                                    {
-                                                                                        <MudTooltip Text="@collectionSection.Node.Description">
-                                                                                            <MudIconButton Icon="@MoIcons.Info"
-                                                                                                           Size="Size.Small"
-                                                                                                           Color="Color.Info"
-                                                                                                           Variant="Variant.Text"
-                                                                                                           Class="configuration-description-button" />
-                                                                                        </MudTooltip>
-                                                                                    }
-                                                                                </MudStack>
-                                                                                <MudText Typo="Typo.caption">@collectionPath.ToCanonicalString()</MudText>
-                                                                            </MudStack>
-                                                                            <ConfigurationScalarCollectionEditor Node="@ScalarCollectionEditorNode(collectionSection.Node, collectionPath)"
-                                                                                                                 EffectiveValue="@ScalarCollectionEffectiveValue(collectionSection.Node, collectionPath)"
-                                                                                                                 PendingChange="@ScalarCollectionPendingChange(collectionSection.Node, collectionPath)"
-                                                                                                                 ValidationIssue="@validationIssue"
-                                                                                                                 ValueChanged="result => OnScalarCollectionChanged(collectionSection.Node, collectionPath, result)" />
-                                                                        </MudStack>
-                                                                    </div>
-                                                                }
-                                                            </MudStack>
-                                                        </div>
-                                                    }
-
-                                                    @if (NestedCollectionsFor(entry).Count > 0)
-                                                    {
-                                                        <MudDivider />
-                                                        <MudStack Spacing="1">
-                                                            <MudText Typo="Typo.subtitle2">@L["Dialogs:ComplexEditor:NestedCollections"]</MudText>
-                                                            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-                                                                @foreach (var child in NestedCollectionsFor(entry))
-                                                                {
-                                                                    <MudButton Variant="Variant.Outlined"
-                                                                               StartIcon="@NestedCollectionIcon(child)"
-                                                                               OnClick="() => OpenNestedCollection(entry, child)">
-                                                                        @DisplayName(child)
-                                                                    </MudButton>
-                                                                }
-                                                            </MudStack>
-                                                        </MudStack>
-                                                    }
-                                                </MudStack>
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                                    </MudPaper>
-                                </div>
-                            </section>
-
-                            <section class="configuration-collection-column configuration-collection-preview">
-                                <div class="configuration-collection-panel-shell">
-                                    <MudPaper Outlined="true" Square="true" Elevation="0" Class="configuration-collection-panel">
-                                <MudStack Spacing="2">
-                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                                        <MudText Typo="Typo.subtitle2">@L["Dialogs:ComplexEditor:PatchPreview"]</MudText>
-                                        <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@_changes.Count</MudChip>
-                                    </MudStack>
-                                    <ConfigurationPendingPatchPreview Definition="@Definition" Changes="@_changes" />
-                                </MudStack>
-                                    </MudPaper>
-                                </div>
-                            </section>
+            @if (_baselineUnavailable)
+            {
+                <div class="configuration-complex-full">
+                    <MoSemanticCallout Severity="MoVisualRole.Warning">@L["ImportExport:JsonEditor:BaselineUnavailable"]</MoSemanticCallout>
+                </div>
+            }
+            else if (_mode == EditorMode.Visual)
+            {
+                var entries = CurrentEntries;
+                var visible = FilteredEntries;
+                <nav class="configuration-complex-breadcrumb" aria-label="@L["Dialogs:ComplexEditor:Breadcrumb"]">
+                    <ol>
+                        @for (var index = 0; index <= _navigationStack.Count; index++)
+                        {
+                            var frameIndex = index;
+                            var current = index == _navigationStack.Count;
+                            var frame = current ? new FocusFrame(_focusNode, _focusPath, _selectedEntryKey) : _navigationStack[index];
+                            <li>
+                                @if (index > 0) { <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /> }
+                                <button type="button" aria-current="@(current ? "location" : null)" @onclick="() => GoToFrame(frameIndex)">
+                                    <span>L@(index + 1)</span>
+                                    @DisplayName(frame.Node)
+                                    @if (frame.SelectedEntryKey is { } key && frame.Node.NodeKind != ConfigurationNodeKind.Object) { <code>@key</code> }
+                                </button>
+                            </li>
+                        }
+                    </ol>
+                    <div class="configuration-complex-tools">
+                        <div class="configuration-complex-segment" role="group" aria-label="@L["Dialogs:ComplexEditor:FilterEntries"]">
+                            @foreach (var filter in new[] { ("All", "Console:State:All"), ("Modified", "Console:State:Modified"), ("Issues", "Console:State:Issues") })
+                            {
+                                <button type="button" aria-pressed="@Pressed(_entryFilter == filter.Item1)" @onclick="() => ApplyEntryFilter(filter.Item1)">@L[filter.Item2]</button>
+                            }
                         </div>
+                        <div class="configuration-complex-segment" role="group" aria-label="@L["Dialogs:ComplexEditor:BrowseMode"]">
+                            <button type="button" aria-pressed="@Pressed(!_singleFocus)" @onclick="() => SetBrowseMode(false)">@L["Console:State:Continuous"]</button>
+                            <button type="button" aria-pressed="@Pressed(_singleFocus)" @onclick="() => SetBrowseMode(true)">@L["Console:State:Single"]</button>
+                        </div>
+                        @if (!_singleFocus && visible.Count > 1)
+                        {
+                            <button type="button" class="configuration-complex-text-action" @onclick="ToggleCollapseAll">
+                                @L[AllCollapsed ? "Dialogs:ComplexEditor:Actions:ExpandAll" : "Dialogs:ComplexEditor:Actions:CollapseAll"]
+                            </button>
+                        }
                     </div>
-                }
-                else if (_mode == EditorMode.Patch)
-                {
-                    <MudPaper Outlined="true" Square="true" Elevation="0" Class="configuration-patch-panel">
-                        <MudStack Spacing="2">
-                            <MudText Typo="Typo.subtitle2">@L["Dialogs:ComplexEditor:PatchPreview"]</MudText>
-                            <ConfigurationPendingPatchPreview Definition="@Definition" Changes="@_changes" Expanded="true" />
-                        </MudStack>
-                    </MudPaper>
-                }
-            </MudStack>
+                </nav>
+                <div class="configuration-complex-mobile">
+                    <select aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]" value="@_selectedEntryKey"
+                            disabled="@(entries.Count == 0)" @onchange="e => ActivateAnchor(e.Value?.ToString() ?? string.Empty)">
+                        @foreach (var entry in entries) { <option value="@entry.SelectionKey">@entry.Title</option> }
+                    </select>
+                    <button type="button" class="configuration-complex-text-action" aria-expanded="@Pressed(_showMobilePatch)" @onclick="() => _showMobilePatch = !_showMobilePatch">
+                        <MoIcon Icon="@MoIcons.ListChecks" Size="14px" /> @L["Dialogs:ComplexEditor:PatchPreview"] <span class="configuration-complex-count">@_changes.Count</span>
+                    </button>
+                    @EntryAdder
+                </div>
+                <div class="configuration-collection-grid">
+                    <aside class="configuration-collection-rail" aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]">
+                        <header class="configuration-complex-rail-head">
+                            <div><h3>@DisplayName(_focusNode)</h3><span class="configuration-complex-count">@entries.Count</span></div>
+                            @if (!string.IsNullOrEmpty(CollectionKindLabel)) { <ConfigurationBadge Outline="true">@CollectionKindLabel</ConfigurationBadge> }
+                            @if (!string.IsNullOrWhiteSpace(_focusNode.Description)) { <p>@_focusNode.Description</p> }
+                        </header>
+                        @EntryAdder
+                        <nav class="configuration-complex-anchors">
+                            @foreach (var entry in entries)
+                            {
+                                var dirty = ChangesUnder(entry.Path);
+                                var errors = ErrorsUnder(entry.Path);
+                                <button type="button" data-cfg-anchor="@entry.SelectionKey" aria-current="@Pressed(entry.IsSelected)"
+                                        data-filtered="@Pressed(!MatchesEntryFilter(entry))" data-error="@Pressed(errors > 0)"
+                                        @onclick="() => ActivateAnchor(entry.SelectionKey)" @key="entry.SelectionKey">
+                                    <span><code>@entry.Title</code>@Counts(dirty, errors)</span>
+                                    @if (!string.IsNullOrWhiteSpace(entry.Subtitle)) { <small>@entry.Subtitle</small> }
+                                </button>
+                            }
+                        </nav>
+                    </aside>
+                    <section class="configuration-entry-editor-scroll" data-cfg-scroll="true" tabindex="0" aria-label="@L["Dialogs:ComplexEditor:Modes:Visual"]">
+                        @if (visible.Count == 0)
+                        {
+                            <div class="configuration-complex-empty">
+                                <p>@L[entries.Count == 0 ? "Dialogs:ComplexEditor:EmptyCollection" : "Dialogs:ComplexEditor:NoEntryMatch"]</p>
+                                @if (entries.Count > 0) { <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ResetEntryFilter">@L["Console:State:All"]</MudButton> }
+                            </div>
+                        }
+                        @foreach (var entry in _singleFocus ? visible.Where(e => e.IsSelected).Take(1) : visible)
+                        {
+                            var collapsed = !_singleFocus && _collapsedEntries.Contains(entry.Path);
+                            <article id="@EntryElementId(entry.SelectionKey)" data-cfg-entry="@entry.SelectionKey" class="configuration-entry-editor-card"
+                                     data-active="@Pressed(entry.IsSelected)" data-error="@Pressed(ErrorsUnder(entry.Path) > 0)"
+                                     data-added="@Pressed(ReadOriginalNode(entry.Path) is null)" @key="entry.Path">
+                                <header class="configuration-entry-editor-head">
+                                    <div>
+                                        <div class="configuration-complex-entry-title">
+                                            @if (!_singleFocus)
+                                            {
+                                                <button type="button" class="configuration-complex-icon" aria-expanded="@Pressed(!collapsed)"
+                                                        aria-label="@L[collapsed ? "Dialogs:ComplexEditor:Actions:ExpandEntry" : "Dialogs:ComplexEditor:Actions:CollapseEntry"]"
+                                                        @onclick="() => ToggleEntry(entry.Path)">
+                                                    <MoIcon Icon="@(collapsed ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="14px" />
+                                                </button>
+                                            }
+                                            <h3>@entry.Title</h3>
+                                            @Counts(ChangesUnder(entry.Path), ErrorsUnder(entry.Path))
+                                        </div>
+                                        <div class="configuration-complex-entry-path">
+                                            <code>@entry.Path.ToCanonicalString()</code>
+                                            <MoCopyButton Value="@entry.Path.ToCanonicalString()" Label="@L["Common:Actions:Copy"]" />
+                                        </div>
+                                    </div>
+                                    <div class="configuration-complex-tools">
+                                        @if (_focusNode.NodeKind == ConfigurationNodeKind.List)
+                                        {
+                                            <button type="button" class="configuration-complex-icon" aria-label="@L["Dialogs:ComplexEditor:Actions:MoveUp"]"
+                                                    disabled="@(entry == entries.First())" @onclick="() => MoveListEntry(entry, -1)"><MoIcon Icon="@MoIcons.ChevronUp" Size="15px" /></button>
+                                            <button type="button" class="configuration-complex-icon" aria-label="@L["Dialogs:ComplexEditor:Actions:MoveDown"]"
+                                                    disabled="@(entry == entries.Last())" @onclick="() => MoveListEntry(entry, 1)"><MoIcon Icon="@MoIcons.ChevronDown" Size="15px" /></button>
+                                        }
+                                        @if (_focusNode.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
+                                        {
+                                            <button type="button" class="configuration-complex-icon configuration-complex-remove" title="@L["Dialogs:ComplexEditor:Actions:Remove"]"
+                                                    aria-label="@L["Dialogs:ComplexEditor:Actions:Remove"]" @onclick="() => RemoveEntry(entry)">
+                                                <MoIcon Icon="@MoIcons.Delete" Size="15px" /> @L["Dialogs:ComplexEditor:Actions:Remove"]
+                                            </button>
+                                        }
+                                    </div>
+                                </header>
+                                @if (!collapsed)
+                                {
+                                    @ObjectFields(ValueSchemaFor(entry), entry.Path)
+                                }
+                            </article>
+                        }
+                    </section>
+                    <aside class="configuration-complex-patch-rail" data-mobile-open="@Pressed(_showMobilePatch)" aria-label="@L["Dialogs:ComplexEditor:PatchPreview"]">
+                        <header class="configuration-complex-rail-head">
+                            <div><h3>@L["Dialogs:ComplexEditor:PatchPreview"]</h3><span class="configuration-complex-count">@_changes.Count</span></div>
+                        </header>
+                        <div class="configuration-complex-patch-body">
+                            @if (_validationErrors.Count > 0)
+                            {
+                                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">
+                                    <strong>@L["Dialogs:ComplexEditor:ValidationCount", _validationErrors.Count]</strong>
+                                    @foreach (var issue in _validationErrors.Take(8))
+                                    {
+                                        <button type="button" class="configuration-complex-path-button" @onclick="() => RevealPath(LogicalPath.Parse(issue.Key))">
+                                            <code>@issue.Key</code><span>@issue.Value.Message</span>
+                                        </button>
+                                    }
+                                </MoSemanticCallout>
+                            }
+                            @if (_changes.Count == 0)
+                            {
+                                <p class="configuration-complex-empty">@L["Dialogs:ComplexEditor:NoPatch"]</p>
+                            }
+                            @foreach (var change in OrderedChanges)
+                            {
+                                <button type="button" class="configuration-complex-patch-card" @onclick="() => RevealPath(change.LogicalPath)" @key="change.LogicalPath">
+                                    <span>@PatchKind(change)<code>@change.LogicalPath.ToCanonicalString()</code></span>
+                                    @PatchValues(change)
+                                </button>
+                            }
+                        </div>
+                        <p class="configuration-complex-advisory"><MoIcon Icon="@MoIcons.Info" Size="14px" /> @L["Dialogs:ComplexEditor:FragmentNotice"]</p>
+                    </aside>
+                </div>
+            }
+            else
+            {
+                var json = JsonComparison();
+                <div class="configuration-complex-full">
+                    @if (_mode == EditorMode.Diff)
+                    {
+                        <ConfigurationJsonDiff OriginText="@json.OriginText" NewText="@json.TargetText"
+                                               OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]" MaxBodyHeight="34rem" />
+                    }
+                    else
+                    {
+                        <div class="configuration-complex-full-heading">
+                            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Dialogs:ComplexEditor:FragmentNotice"]</MoSemanticCallout>
+                            <MoCopyButton Value="@json.TargetText" Label="@L["Dialogs:ComplexEditor:CopyJson"]" />
+                        </div>
+                        @if (_changes.Count == 0)
+                        {
+                            <p class="configuration-complex-empty">@L["Dialogs:ComplexEditor:NoPatch"]</p>
+                        }
+                        else
+                        {
+                            <div class="configuration-complex-table-wrap">
+                                <table>
+                                    <thead><tr><th>@L["History:Columns:Kind"]</th><th>@L["Mutation:LogicalPath"]</th><th>@L["Dialogs:ComplexEditor:Modes:Diff"]</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var change in OrderedChanges)
+                                        {
+                                            <tr @key="change.LogicalPath"><td>@PatchKind(change)</td>
+                                                <td><button class="configuration-complex-path-button" @onclick="() => RevealPath(change.LogicalPath)"><code>@change.LogicalPath.ToCanonicalString()</code></button></td>
+                                                <td>@PatchValues(change)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                        <pre class="configuration-complex-json">@json.TargetText</pre>
+                    }
+                </div>
+            }
         </div>
     </DialogContent>
     <DialogActions>
         <div class="configuration-complex-actions">
-        <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        @if (_mode == EditorMode.Visual)
-        {
-            <MudButton Color="Color.Default"
-                       Variant="Variant.Text"
-                       StartIcon="@MoIcons.Restore"
-                       Disabled="@(_changes.Count == 0)"
-                       OnClick="ResetVisualChanges">
-                @L["Dialogs:ComplexEditor:Actions:Reset"]
-            </MudButton>
-        }
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.Save"
-                   Disabled="@(!CanStage)"
-                   OnClick="Apply">
-            @StageButtonText
-        </MudButton>
+            <div role="status">
+                @if (_validationErrors.Count > 0)
+                {
+                    <ConfigurationBadge Role="MoVisualRole.Error">@L["Dialogs:ComplexEditor:ValidationCount", _validationErrors.Count]</ConfigurationBadge>
+                }
             </div>
+            <div>
+                <MudButton Variant="Variant.Outlined" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Disabled="@(_changes.Count == 0 && _validationErrors.Count == 0)" OnClick="ResetVisualChanges">
+                    @L["Dialogs:ComplexEditor:Actions:Reset"]
+                </MudButton>
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(!CanStage)" OnClick="Apply">@StageButtonText</MudButton>
+            </div>
+        </div>
     </DialogActions>
 </MudDialog>
+
+@code {
+    private RenderFragment EntryAdder => @<div class="configuration-complex-adder">
+        @if (_focusNode.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
+        {
+            <div>
+                @if (RequiresNewEntryKey)
+                {
+                    <input aria-label="@NewEntryKeyLabel" placeholder="@NewEntryKeyLabel" spellcheck="false"
+                           @bind="_newEntryKey" @bind:event="oninput" @onkeydown="OnAddEntryKeyDown" />
+                }
+                <button type="button" class="configuration-complex-add" aria-label="@AddEntryLabel" title="@AddEntryLabel"
+                        data-icon-only="@Pressed(RequiresNewEntryKey)" @onclick="AddEntry">
+                    <MoIcon Icon="@MoIcons.Add" Size="15px" /> @if (!RequiresNewEntryKey) { @AddEntryLabel }
+                </button>
+            </div>
+            @if (_newEntryError is not null) { <p role="alert">@_newEntryError</p> }
+        }
+    </div>;
+
+    private RenderFragment ObjectFields(ConfigurationNodeDefinition schema, LogicalPath ownerPath) => @<div class="configuration-complex-fields">
+        @foreach (var field in schema.NodeKind == ConfigurationNodeKind.Scalar ? new[] { schema } : schema.Children.Where(child => child.NodeKind == ConfigurationNodeKind.Scalar))
+        {
+            var path = FieldPath(field, ownerPath, schema);
+            var error = ValidationIssueFor(field, path);
+            var modified = IsFieldModified(path);
+            <div id="@FieldElementId(path)" class="configuration-complex-field" data-focus="@Pressed(path.Equals(_revealedPath))"
+                 data-modified="@Pressed(modified)" data-error="@Pressed(error is not null)" @key="path">
+                <header>@FieldLabel(field, modified, error is not null)</header>
+                @if (!string.IsNullOrWhiteSpace(field.Description)) { <p>@field.Description</p> }
+                <ConfigurationScalarEditor Node="@ScalarEditorNode(field, path)" EffectiveValue="@ScalarEditorEffectiveValue(field, path)"
+                                           OriginalText="@OriginalField(path, field)" IsModified="@modified" ValidationIssue="@error"
+                                           ValueChanged="result => OnScalarFieldChanged(field, ownerPath, schema, result)" />
+                @if (error is not null && !ScalarEditorShowsInlineError(field)) { <p class="configuration-complex-field-error">@error.ValidationError</p> }
+            </div>
+        }
+        @foreach (var field in schema.Children.Where(child => child.IsScalarCollection()))
+        {
+            var path = ownerPath.Append(new PropertySegment(field.Name));
+            var error = ValidationIssueFor(field, path);
+            <div id="@FieldElementId(path)" class="configuration-complex-field configuration-complex-wide" data-focus="@Pressed(path.Equals(_revealedPath))"
+                 data-modified="@Pressed(IsFieldModified(path))" data-error="@Pressed(error is not null)" @key="path">
+                <header>@FieldLabel(field, IsFieldModified(path), error is not null)</header>
+                @if (!string.IsNullOrWhiteSpace(field.Description)) { <p>@field.Description</p> }
+                <ConfigurationScalarCollectionEditor Node="@ScalarCollectionEditorNode(field, path)" EffectiveValue="@ScalarCollectionEffectiveValue(field, path)"
+                                                     PendingChange="@ScalarCollectionPendingChange(field, path)" ValidationIssue="@error"
+                                                     ValueChanged="result => OnScalarCollectionChanged(field, path, result)" />
+            </div>
+        }
+        @foreach (var field in schema.Children.Where(child => child.NodeKind == ConfigurationNodeKind.Object))
+        {
+            var path = ownerPath.Append(new PropertySegment(field.Name));
+            <section class="configuration-complex-object configuration-complex-wide" id="@FieldElementId(path)" @key="path">
+                <header><h4>@FieldLabel(field, false, false)</h4>@Counts(ChangesUnder(path), ErrorsUnder(path))</header>
+                @if (!string.IsNullOrWhiteSpace(field.Description)) { <p>@field.Description</p> }
+                @ObjectFields(field, path)
+            </section>
+        }
+        @if (schema.Children.Any(IsNestedCollection))
+        {
+            <section class="configuration-complex-nested configuration-complex-wide">
+                <h4>@L["Dialogs:ComplexEditor:NestedCollections"]</h4>
+                @foreach (var child in schema.Children.Where(IsNestedCollection))
+                {
+                    var path = ownerPath.Append(new PropertySegment(child.Name));
+                    var keys = ChildEntryLabels(child, path);
+                    <div class="configuration-complex-nested-card" id="@FieldElementId(path)" @key="path">
+                        <div>
+                            <header>
+                                <MoIcon Icon="@(child.NodeKind == ConfigurationNodeKind.Dictionary ? MoIcons.Layers : MoIcons.ListTree)" Size="15px" />
+                                @FieldLabel(child, false, false)
+                                <ConfigurationBadge Outline="true">@L["State:Collections:ItemCount", keys.Count]</ConfigurationBadge>
+                                @Counts(ChangesUnder(path), ErrorsUnder(path))
+                            </header>
+                            @if (!string.IsNullOrWhiteSpace(child.Description)) { <p>@child.Description</p> }
+                            @if (keys.Count > 0)
+                            {
+                                <div class="configuration-complex-nested-keys">
+                                    @foreach (var key in keys.Take(5)) { <code>@key</code> }
+                                    @if (keys.Count > 5) { <small>+@(keys.Count - 5)</small> }
+                                </div>
+                            }
+                        </div>
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight" OnClick="() => OpenNestedCollection(path, child)">
+                            @L["Dialogs:ComplexEditor:Actions:OpenNested"]
+                        </MudButton>
+                    </div>
+                }
+            </section>
+        }
+    </div>;
+
+    private RenderFragment Counts(int changes, int issues) => @<span class="configuration-complex-counts">
+        @if (issues > 0) { <ConfigurationBadge Role="MoVisualRole.Error">@issues</ConfigurationBadge> }
+        @if (changes > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">+@changes</ConfigurationBadge> }
+    </span>;
+
+    private RenderFragment FieldLabel(ConfigurationNodeDefinition node, bool modified, bool invalid) => @<text>
+        <strong>@DisplayName(node)</strong>
+        @if (!string.Equals(DisplayName(node), node.Name, StringComparison.Ordinal)) { <code>@node.Name</code> }
+        @if (node.ValidationRules.OfType<RequiredRule>().Any()) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
+        @if (modified) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Modified"]</ConfigurationBadge> }
+        @if (invalid) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:State:Issues"]</ConfigurationBadge> }
+    </text>;
+
+    private RenderFragment PatchKind(PendingChange change) => @<ConfigurationBadge Role="@(change.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">
+        @L[change.MutationKind == ConfigurationMutationKind.Remove ? "Mutation:Kinds:Remove" : "Mutation:Kinds:Set"]
+    </ConfigurationBadge>;
+
+    private RenderFragment PatchValues(PendingChange change) => @<span class="configuration-complex-values">
+        @if (change.OriginalValue is not null) { <del>@PatchValue(change, original: true)</del> }
+        @if (change.OriginalValue is not null && change.MutationKind != ConfigurationMutationKind.Remove) { <span>→</span> }
+        @if (change.MutationKind != ConfigurationMutationKind.Remove) { <ins>@PatchValue(change, original: false)</ins> }
+    </span>;
+}

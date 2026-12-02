@@ -1,38 +1,174 @@
+@using System.Diagnostics
 @using System.Text.RegularExpressions
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<details class="cfg-regex-test"><summary>@L["Console:State:RegexTester"]</summary>
-    <label>@L["Console:State:SampleText"]<input type="text" value="@_sample" @oninput="SetSample" /></label>
-    @if (_sample.Length > 0)
+<div class="configuration-regex-inspector">
+    <div class="configuration-regex-bar">
+        <button type="button" class="configuration-regex-mode" data-decoded="@_decoded.ToString().ToLowerInvariant()"
+                title="@L[_decoded ? "State:Editor:RegexPreviewShowEscaped" : "State:Editor:RegexPreviewShowDecoded"]"
+                @onclick="() => _decoded = !_decoded">
+            <MoIcon Icon="@MoIcons.Sigma" Size="13px" />
+            @L[_decoded ? "State:Editor:RegexPreviewDecoded" : "State:Editor:RegexPreviewEscaped"]
+        </button>
+        <code class="configuration-regex-stream" aria-label="@L["State:Editor:RegexPreview"]">@foreach (var token in ConfigurationRegexPatternHighlighter.Tokenize(Pattern, _decoded)) {<span class="@token.CssClass">@token.Text</span>}</code>
+        <div class="configuration-regex-tools">
+            <span class="configuration-regex-status" data-valid="@(_regex is not null ? "true" : "false")"
+                  role="img" aria-label="@L[_regex is not null ? "Console:State:RegexValid" : "Console:State:RegexInvalid"]"
+                  title="@L[_regex is not null ? "Console:State:RegexValid" : "Console:State:RegexInvalid"]">
+                <MoIcon Icon="@(_regex is not null ? MoIcons.Check : MoIcons.Error)" Size="13px" />
+            </span>
+            <button type="button" class="configuration-regex-test" aria-expanded="@(_testing ? "true" : "false")" @onclick="ToggleTester">
+                <MoIcon Icon="@MoIcons.Play" Size="12px" /> @L["Console:State:RegexTester"]
+            </button>
+            @if (AllowCopy)
+            {
+                <MoCopyButton Value="@Pattern" Label="@L["Console:State:CopyPattern"]" />
+            }
+        </div>
+    </div>
+    @if (_testing)
     {
-        <div aria-live="polite">@if (_status is not null) { <span>@L[_status]</span> }
-            @foreach (var group in _groups) { <span class="cfg-capture" title="@L["Console:State:Group"]"><b>@group.Name</b> <code>@group.Value</code></span> }
+        <div class="configuration-regex-sample">
+            <div class="configuration-regex-sample-input">
+                <input @ref="_sampleInput" aria-label="@L["Console:State:SampleText"]" placeholder="@L["Console:State:SampleText"]"
+                       maxlength="@MAX_SAMPLE_LENGTH" value="@_sample" @oninput="UpdateSample" />
+                @if (_sample.Length > 0)
+                {
+                    <ConfigurationBadge Role="@SampleRole">
+                        @(_sampleStatus is { } status ? L[status] : L["Console:State:RegexHits", _hits.Count])
+                    </ConfigurationBadge>
+                }
+            </div>
+            <div class="configuration-regex-results" aria-live="polite">
+                @if (_hits.Count > 0)
+                {
+                    <code class="configuration-regex-sample-output">@{ var end = 0; }@foreach (var hit in _hits)
+                    {
+                        @_sample[end..hit.Index]<mark>@hit.Value</mark>
+                        end = hit.Index + hit.Length;
+                    }@_sample[end..]</code>
+                }
+                @if (_groups.Count > 0)
+                {
+                    <div class="configuration-regex-groups">
+                        <span>@L["Console:State:Group"]</span>
+                        @foreach (var group in _groups)
+                        {
+                            <code><b>@group.Name</b> @group.Value</code>
+                        }
+                    </div>
+                }
+            </div>
         </div>
     }
-</details>
+</div>
 
 @code {
+    /// <summary>Gets the current pattern text, after the scalar editor has applied its disclosure policy.</summary>
     [Parameter, EditorRequired] public string Pattern { get; set; } = string.Empty;
+    /// <summary>Gets whether the pattern can be copied to the clipboard.</summary>
+    [Parameter] public bool AllowCopy { get; set; }
+
+    private const int MAX_SAMPLE_LENGTH = 4096;
+    private const int MAX_MATCHES = 64;
+
+    private Regex? _regex;
+    private string? _evaluatedPattern;
+    private bool _decoded = true;
+    private bool _testing;
+    private bool _focusSample;
+    private ElementReference _sampleInput;
     private string _sample = string.Empty;
-    private string? _status;
+    private string? _sampleStatus;
+    private readonly List<Match> _hits = [];
     private readonly List<(string Name, string Value)> _groups = [];
 
-    protected override void OnParametersSet() => Evaluate();
-    private void SetSample(ChangeEventArgs e) { _sample = e.Value?.ToString() ?? string.Empty; Evaluate(); }
+    private MoVisualRole SampleRole => _sampleStatus switch
+    {
+        "Console:State:NoMatch" => MoVisualRole.Neutral,
+        null => MoVisualRole.Success,
+        _ => MoVisualRole.Error
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (string.Equals(_evaluatedPattern, Pattern, StringComparison.Ordinal)) return;
+        _evaluatedPattern = Pattern;
+        try { _regex = new Regex(Pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)); }
+        catch (ArgumentException) { _regex = null; }
+
+        Evaluate();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_focusSample) return;
+        _focusSample = false;
+        try { await _sampleInput.FocusAsync(); }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    }
+
+    private void ToggleTester()
+    {
+        _testing = !_testing;
+        _focusSample = _testing;
+        if (_testing) Evaluate();
+    }
+
+    private void UpdateSample(ChangeEventArgs args)
+    {
+        var sample = args.Value?.ToString() ?? string.Empty;
+        _sample = sample[..Math.Min(sample.Length, MAX_SAMPLE_LENGTH)];
+        Evaluate();
+    }
+
     private void Evaluate()
     {
+        _hits.Clear();
         _groups.Clear();
-        _status = null;
-        if (_sample.Length == 0) return;
+        _sampleStatus = null;
+        if (!_testing || _sample.Length == 0) return;
+
+        if (_regex is null)
+        {
+            _sampleStatus = "Console:State:RegexInvalid";
+            return;
+        }
+
         try
         {
-            var regex = new Regex(Pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-            var match = regex.Match(_sample);
-            if (!match.Success) { _status = "Console:State:NoMatch"; return; }
-            foreach (var name in regex.GetGroupNames())
-                foreach (Capture capture in match.Groups[name].Captures) _groups.Add((name, capture.Value));
+            var timer = Stopwatch.StartNew();
+            var match = _regex.Match(_sample);
+            while (match.Success && _hits.Count < MAX_MATCHES && timer.ElapsedMilliseconds < 100)
+            {
+                _hits.Add(match);
+                if (_hits.Count == MAX_MATCHES) break;
+                match = match.NextMatch();
+            }
+
+            if (_hits.Count == 0)
+            {
+                _sampleStatus = "Console:State:NoMatch";
+                return;
+            }
+
+            if (timer.ElapsedMilliseconds >= 100)
+            {
+                _sampleStatus = "Console:State:Timeout";
+                return;
+            }
+
+            foreach (var name in _regex.GetGroupNames().Skip(1))
+            {
+                var group = _hits[0].Groups[name];
+                if (group.Success) _groups.Add((name, group.Value));
+            }
+
+            if (_hits.Count == MAX_MATCHES) _sampleStatus = "Console:State:RegexHitsCapped";
         }
-        catch (ArgumentException) { _status = "Console:State:RegexInvalid"; }
-        catch (RegexMatchTimeoutException) { _status = "Console:State:Timeout"; }
+        catch (RegexMatchTimeoutException)
+        {
+            _sampleStatus = "Console:State:Timeout";
+        }
     }
 }

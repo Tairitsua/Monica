@@ -12,31 +12,56 @@ export function downloadText(fileName, contentType, content) {
     URL.revokeObjectURL(url);
 }
 
-export function scrollElementIntoView(elementId) {
-    const element = document.getElementById(elementId);
-    if (!element) {
-        return;
+const entryScrollOwners = new Map();
+
+export function releaseEntryScroll(ownerId) {
+    entryScrollOwners.get(ownerId)?.controller.abort();
+    entryScrollOwners.delete(ownerId);
+}
+
+export function scrollElementIntoView(elementId, preferredElementId, ownerId, frame, observer) {
+    const entry = document.getElementById(elementId);
+    if (!entry) return;
+    const scroller = entry.closest("[data-cfg-scroll]");
+    const preferred = preferredElementId && document.getElementById(preferredElementId);
+    const element = preferred || entry;
+
+    if (scroller && observer) {
+        releaseEntryScroll(ownerId);
+        const controller = new AbortController();
+        entryScrollOwners.set(ownerId, { controller });
+        const options = { passive: true, signal: controller.signal };
+        let lastKey = entry.dataset.cfgEntry;
+        let manual = false;
+        let scheduled = false;
+        const track = () => { manual = true; };
+        for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+            scroller.addEventListener(event, track, options);
+        }
+        scroller.addEventListener("scroll", () => {
+            if (!manual || scheduled) return;
+            scheduled = true;
+            requestAnimationFrame(() => {
+                scheduled = false;
+                if (controller.signal.aborted) return;
+                const cards = [...scroller.querySelectorAll("[data-cfg-entry]")];
+                const end = scroller.scrollTop > 0 && scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+                const top = scroller.getBoundingClientRect().top;
+                const active = end ? cards.at(-1) : cards.find(card => card.getBoundingClientRect().bottom > top + 8);
+                const key = active?.dataset.cfgEntry;
+                if (!key || key === lastKey) return;
+                lastKey = key;
+                observer.invokeMethodAsync("OnEntryScrolled", frame, key).catch(() => {
+                    if (entryScrollOwners.get(ownerId)?.controller === controller) releaseEntryScroll(ownerId);
+                });
+            });
+        }, options);
     }
 
-    const scroller = element.closest("[data-cfg-scroll]");
-    if (scroller && !scroller.dataset.scrollSpy) {
-        scroller.dataset.scrollSpy = "true";
-        const updateRail = () => {
-            const top = scroller.getBoundingClientRect().top;
-            const cards = [...scroller.querySelectorAll("[data-cfg-entry]")];
-            const active = cards.find(card => card.getBoundingClientRect().bottom > top + 8);
-            if (!active) return;
-            for (const anchor of scroller.closest(".mud-dialog")?.querySelectorAll("[data-cfg-anchor]") ?? []) {
-                anchor.setAttribute("aria-current", String(anchor.dataset.cfgAnchor === active.dataset.cfgEntry));
-            }
-        };
-        scroller.addEventListener("scroll", updateRail, { passive: true });
-        updateRail();
-    }
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
     element.scrollIntoView({
         behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "center",
+        block: scroller && !preferred ? "start" : "center",
         inline: "nearest"
     });
 }

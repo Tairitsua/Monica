@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using MudBlazor;
 using Monica.Configuration.Models;
@@ -36,18 +37,76 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
     private string _entryFilter = "All";
     private bool _singleFocus;
-    private IReadOnlyList<CollectionEntry> FilteredEntries => CurrentEntries.Where(e => _entryFilter switch
+    private bool _showMobilePatch;
+    private bool _baselineUnavailable;
+    private LogicalPath? _revealedPath;
+    private readonly HashSet<LogicalPath> _collapsedEntries = [];
+
+    private IReadOnlyList<CollectionEntry> FilteredEntries => CurrentEntries.Where(MatchesEntryFilter).ToArray();
+    private bool AllCollapsed => FilteredEntries.All(entry => _collapsedEntries.Contains(entry.Path));
+    private IEnumerable<PendingChange> OrderedChanges => _changes.OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.Ordinal);
+
+    private bool MatchesEntryFilter(CollectionEntry entry) => _entryFilter switch
     {
-        "Modified" => _changes.Any(c => IsPrefix(e.Path, c.LogicalPath) || IsPrefix(c.LogicalPath, e.Path)),
-        "Issues" => Issues.Any(i => IsPrefix(e.Path, i.LogicalPath) || i.LogicalPaths.Any(p => IsPrefix(e.Path, p))) ||
-            _validationErrors.Keys.Any(k => IsPrefix(e.Path, LogicalPath.Parse(k))), _ => true
-    }).ToArray();
-    private IEnumerable<CollectionEntry> DisplayEntries => _singleFocus ? FilteredEntries.Where(e => e.IsSelected).Take(1) : FilteredEntries;
+        "Modified" => ChangesUnder(entry.Path) > 0,
+        "Issues" => ErrorsUnder(entry.Path) > 0,
+        _ => true
+    };
+
+    private int ChangesUnder(LogicalPath path) =>
+        _changes.Count(change => IsPrefix(path, change.LogicalPath) || IsPrefix(change.LogicalPath, path));
+
+    private int ErrorsUnder(LogicalPath path) =>
+        Issues.Count(issue => IsPrefix(path, issue.LogicalPath) || issue.LogicalPaths.Any(item => IsPrefix(path, item)))
+        + _validationErrors.Keys.Count(issue => IsPrefix(path, LogicalPath.Parse(issue)));
+
     private void ApplyEntryFilter(string filter)
     {
         _entryFilter = filter;
-        if (!FilteredEntries.Any(e => e.IsSelected)) _selectedEntryKey = FilteredEntries.FirstOrDefault()?.SelectionKey;
+        if (!FilteredEntries.Any(entry => entry.IsSelected)) _selectedEntryKey = FilteredEntries.FirstOrDefault()?.SelectionKey;
+        _pendingScrollEntryKey = _selectedEntryKey;
     }
+
+    private void ResetEntryFilter() => ApplyEntryFilter("All");
+
+    private void OnAddEntryKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") AddEntry();
+    }
+
+    private void ActivateAnchor(string key)
+    {
+        if (CurrentEntries.FirstOrDefault(entry => entry.SelectionKey == key) is not { } entry) return;
+        if (!MatchesEntryFilter(entry)) _entryFilter = "All";
+        _collapsedEntries.Remove(entry.Path);
+        _revealedPath = null;
+        SelectEntry(key);
+    }
+
+    private void SetBrowseMode(bool singleFocus)
+    {
+        _singleFocus = singleFocus;
+        _pendingScrollEntryKey = _selectedEntryKey;
+    }
+
+    private void ToggleEntry(LogicalPath path)
+    {
+        if (!_collapsedEntries.Remove(path)) _collapsedEntries.Add(path);
+    }
+
+    private void ToggleCollapseAll()
+    {
+        var collapse = !AllCollapsed;
+        foreach (var entry in FilteredEntries)
+        {
+            if (collapse) _collapsedEntries.Add(entry.Path);
+            else _collapsedEntries.Remove(entry.Path);
+        }
+    }
+
+    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
+
+    private static string Pressed(bool value) => value ? "true" : "false";
 
     private readonly ConfigurationOperationLifetime _operations = new();
     private readonly object _retirementGate = new();
@@ -65,14 +124,11 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
     private string? _newEntryError;
     private string? _pendingScrollEntryKey;
     private ConfigurationScrollInteropSession? _scrollInteropSession;
+    private DotNetObjectReference<ComplexValueEditorDialog>? _scrollObserver;
     private long? _valueVersion;
     private bool _startedWithScopedPendingChanges;
 
     private ConfigurationReloadBehavior EffectiveReloadBehavior => Node.ResolveEffectiveReloadBehavior(Definition);
-
-    private Severity ReloadSeverity => EffectiveReloadBehavior.RequiresProcessRestart()
-        ? Severity.Warning
-        : Severity.Info;
 
     private string ReloadBehaviorMessage =>
         ConfigurationReloadBehaviorFormatter.Description(EffectiveReloadBehavior, L);
@@ -101,19 +157,16 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
 
     private IReadOnlyList<CollectionEntry> CurrentEntries => BuildEntries();
 
-    private CollectionEntry? SelectedEntry => CurrentEntries.FirstOrDefault(entry => entry.SelectionKey == _selectedEntryKey);
-
-    private string ActivePathLabel => (_mode == EditorMode.Patch ? LogicalPath.Root : _focusPath).Depth == 0 && _mode == EditorMode.Patch
-        ? L["Dialogs:ComplexEditor:PendingMutationGroup"]
-        : _focusPath.ToCanonicalString();
+    private CollectionEntry? SelectedEntry => CurrentEntries.FirstOrDefault(entry => entry.IsSelected);
 
     private string StageButtonText => L["Dialogs:ComplexEditor:Actions:StageCount", _changes.Count];
 
-    private bool CanStage => !_operations.IsRetired && (_changes.Count > 0 || _startedWithScopedPendingChanges) && _validationErrors.Count == 0;
+    private bool CanStage => !_operations.IsRetired && !_baselineUnavailable && (_changes.Count > 0 || _startedWithScopedPendingChanges) && _validationErrors.Count == 0;
 
     protected override void OnInitialized()
     {
         _valueVersion = EffectiveValue?.Version;
+        _baselineUnavailable = EffectiveValue is { IsSensitive: true, DisplayValue: null } && !Visibility.ShowSensitiveValues;
         _focusNode = Node;
         _focusPath = Node.RelativePath;
         _originalDocumentNode = ParseInitialDocument();
@@ -128,20 +181,47 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
             .OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.Ordinal));
         _startedWithScopedPendingChanges = _changes.Count > 0;
         SelectFirstEntry();
-        RevealInitialPath();
+        if (FocusPath is { } target && !_baselineUnavailable) RevealPath(target);
     }
 
-    private void RevealInitialPath()
+    private void RevealPath(LogicalPath target)
     {
-        if (FocusPath is not { } target || !IsPrefix(_focusPath, target)) return;
-        while (CurrentEntries.FirstOrDefault(e => IsPrefix(e.Path, target)) is { } entry)
+        if (_operations.IsRetired || !IsPrefix(Node.RelativePath, target)) return;
+        _mode = EditorMode.Visual;
+        _showMobilePatch = false;
+        _entryFilter = "All";
+        _navigationStack.Clear();
+        _focusNode = Node;
+        _focusPath = Node.RelativePath;
+        _revealedPath = target;
+        SelectFirstEntry();
+
+        while (CurrentEntries.FirstOrDefault(entry => IsPrefix(entry.Path, target)) is { } entry)
         {
+            _collapsedEntries.Remove(entry.Path);
             SelectEntry(entry.SelectionKey);
-            var next = NestedCollectionsFor(entry).FirstOrDefault(c => IsPrefix(entry.Path.Append(new PropertySegment(c.Name)), target));
-            if (next is null) return;
-            OpenNestedCollection(entry, next);
+            var nested = FindNestedCollection(ValueSchemaFor(entry), entry.Path, target);
+            if (nested is not { } next) return;
+            OpenNestedCollection(next.Path, next.Node);
         }
     }
+
+    private static (ConfigurationNodeDefinition Node, LogicalPath Path)? FindNestedCollection(
+        ConfigurationNodeDefinition owner, LogicalPath ownerPath, LogicalPath target)
+    {
+        foreach (var child in owner.Children)
+        {
+            var path = ownerPath.Append(new PropertySegment(child.Name));
+            if (!IsPrefix(path, target)) continue;
+            if (IsNestedCollection(child)) return (child, path);
+            if (child.NodeKind == ConfigurationNodeKind.Object) return FindNestedCollection(child, path, target);
+        }
+
+        return null;
+    }
+
+    private static bool IsNestedCollection(ConfigurationNodeDefinition node) =>
+        node.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List && !node.IsScalarCollection();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -153,9 +233,17 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
             await _operations.RunAsync(async token =>
             {
                 ConfigurationScrollInteropSession? session = null;
-                if (!_operations.TryApply(() => session = _scrollInteropSession ??= new ConfigurationScrollInteropSession(JSRuntime))) return;
+                ConfigurationScrollSelection? selection = null;
+                if (!_operations.TryApply(() =>
+                    {
+                        session = _scrollInteropSession ??= new ConfigurationScrollInteropSession(JSRuntime);
+                        _scrollObserver ??= DotNetObjectReference.Create(this);
+                        selection = new ConfigurationScrollSelection(_domId, _focusPath.ToCanonicalString(), _scrollObserver);
+                    })) return;
                 token.ThrowIfCancellationRequested();
-                await session!.ScrollIntoViewAsync(EntryElementId(entryKey));
+                var targetField = _revealedPath is { } path && SelectedEntry is { } entry && IsPrefix(entry.Path, path)
+                    ? FieldElementId(path) : null;
+                await session!.ScrollIntoViewAsync(EntryElementId(entryKey), targetField, selection);
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
@@ -163,122 +251,68 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         catch (InvalidOperationException) { }
     }
 
+    /// <summary>Synchronizes the active entry after an operator scrolls the currently displayed collection.</summary>
+    [JSInvokable]
+    public Task OnEntryScrolled(string frame, string entryKey) => InvokeAsync(() =>
+    {
+        if (_operations.IsRetired || _mode != EditorMode.Visual || _singleFocus || _selectedEntryKey == entryKey
+            || !string.Equals(_focusPath.ToCanonicalString(), frame, StringComparison.Ordinal)
+            || !FilteredEntries.Any(entry => entry.SelectionKey == entryKey))
+            return;
+
+        _selectedEntryKey = entryKey;
+        _revealedPath = null;
+        StateHasChanged();
+    });
+
     private void SetMode(EditorMode mode)
     {
         if (_operations.IsRetired) return;
         _mode = mode;
+        if (mode == EditorMode.Visual) _pendingScrollEntryKey = _selectedEntryKey;
     }
 
-    private Variant ModeVariant(EditorMode mode)
+    private ConfigurationNodeDefinition ValueSchemaFor(CollectionEntry entry) => _focusNode.NodeKind switch
     {
-        return _mode == mode ? Variant.Filled : Variant.Outlined;
-    }
+        ConfigurationNodeKind.Dictionary => _focusNode.DictionaryTemplate!.ValueTemplate,
+        ConfigurationNodeKind.List => _focusNode.ListTemplate!.ItemTemplate,
+        _ => _focusNode
+    };
 
-    private Color ModeColor(EditorMode mode)
+    private IReadOnlyList<string> ChildEntryLabels(ConfigurationNodeDefinition child, LogicalPath path)
     {
-        return _mode == mode ? Color.Primary : Color.Default;
-    }
-
-    private ConfigurationNodeDefinition ValueSchemaFor(CollectionEntry? entry)
-    {
-        return _focusNode.NodeKind switch
+        if (Visibility.ShouldMask(IsSensitiveNode(child))) return [];
+        return ReadNode(path) switch
         {
-            ConfigurationNodeKind.Dictionary => _focusNode.DictionaryTemplate!.ValueTemplate,
-            ConfigurationNodeKind.List => _focusNode.ListTemplate!.ItemTemplate,
-            _ => _focusNode
+            JsonObject dictionary => dictionary.Select(item => item.Key).ToArray(),
+            JsonArray list => list.Select((item, index) => child.ListTemplate?.ItemKeyPropertyName is { } key
+                ? ReadObjectPropertyText(item, key) ?? index.ToString(CultureInfo.InvariantCulture)
+                : index.ToString(CultureInfo.InvariantCulture)).ToArray(),
+            _ => []
         };
     }
 
-    private IReadOnlyList<ConfigurationNodeDefinition> EditableScalarFieldsFor(CollectionEntry? entry)
-    {
-        if (entry is null)
-        {
-            return [];
-        }
+    private ConfigurationUnifiedVersionJsonDisplayPair JsonComparison() => ConfigurationJsonDisplayFormatter.Compare(
+        _originalDocumentNode?.ToJsonString(), _documentNode?.ToJsonString(), Node, L, Visibility.ShowSensitiveValues);
 
-        var valueSchema = ValueSchemaFor(entry);
-        return valueSchema.NodeKind == ConfigurationNodeKind.Scalar
-            ? [valueSchema]
-            : valueSchema.Children.Where(child => child.NodeKind == ConfigurationNodeKind.Scalar).ToArray();
+    private string PatchValue(PendingChange change, bool original)
+    {
+        var schema = ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(Definition.Root, change.LogicalPath);
+        if (Visibility.ShouldMask(change.IsSensitive || schema?.IsSensitive != false))
+            return L["State:Value:Sensitive"];
+
+        return (original ? change.OriginalDisplayValue : change.NewDisplayValue) ?? L["Value:States:Empty"];
     }
 
-    private IReadOnlyList<ConfigurationNodeDefinition> NestedCollectionsFor(CollectionEntry? entry)
-    {
-        if (entry is null)
-        {
-            return [];
-        }
+    private string FieldElementId(LogicalPath path) =>
+        $"configuration-complex-field-{_domId}-{Convert.ToHexString(Encoding.UTF8.GetBytes(path.ToCanonicalString()))}";
 
-        var valueSchema = ValueSchemaFor(entry);
-        return valueSchema.NodeKind == ConfigurationNodeKind.Scalar
-            ? []
-            : valueSchema.Children
-                .Where(child => child.NodeKind is ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List)
-                .Where(child => !child.IsScalarCollection())
-                .ToArray();
-    }
-
-    private IReadOnlyList<ScalarCollectionSection> ScalarCollectionSectionsFor(CollectionEntry? entry)
-    {
-        if (entry is null)
-        {
-            return [];
-        }
-
-        var valueSchema = ValueSchemaFor(entry);
-        return valueSchema.NodeKind == ConfigurationNodeKind.Scalar
-            ? []
-            : ScalarCollectionSectionsFor(valueSchema.Children, entry.Path);
-    }
-
-    private static IReadOnlyList<ScalarCollectionSection> ScalarCollectionSectionsFor(
-        IReadOnlyList<ConfigurationNodeDefinition> children,
-        LogicalPath ownerPath)
-    {
-        return children
-            .Where(child => child.IsScalarCollection())
-            .Select(child => new ScalarCollectionSection(
-                child,
-                ownerPath.Append(new PropertySegment(child.Name))))
-            .ToArray();
-    }
-
-    private IReadOnlyList<ObjectFieldSection> NestedObjectSectionsFor(CollectionEntry? entry)
-    {
-        if (entry is null)
-        {
-            return [];
-        }
-
-        var valueSchema = ValueSchemaFor(entry);
-        return valueSchema.NodeKind == ConfigurationNodeKind.Scalar
-            ? []
-            : valueSchema.Children
-                .Where(child => child.NodeKind == ConfigurationNodeKind.Object)
-                .Select(child =>
-                {
-                    var objectPath = entry.Path.Append(new PropertySegment(child.Name));
-                    return new ObjectFieldSection(
-                        child,
-                        objectPath,
-                        child.Children.Where(grandchild => grandchild.NodeKind == ConfigurationNodeKind.Scalar).ToArray(),
-                        ScalarCollectionSectionsFor(child.Children, objectPath));
-                })
-                .Where(section => section.ScalarFields.Count > 0 || section.ScalarCollections.Count > 0)
-                .ToArray();
-    }
-
-    private string EntryEditorClass(CollectionEntry entry)
-    {
-        return entry.IsSelected
-            ? "configuration-entry-editor-card configuration-entry-editor-card-selected"
-            : "configuration-entry-editor-card";
-    }
+    private readonly string _domId = Guid.NewGuid().ToString("N");
 
     private string EntryElementId(string selectionKey)
     {
         var identity = $"{_focusPath.ToCanonicalString()}::{selectionKey}";
-        return $"configuration-entry-editor-{Convert.ToHexString(Encoding.UTF8.GetBytes(identity))}";
+        return $"configuration-entry-editor-{_domId}-{Convert.ToHexString(Encoding.UTF8.GetBytes(identity))}";
     }
 
     private JsonNode ParseInitialDocument()
@@ -497,29 +531,29 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         StageSet(_focusPath, _focusNode, CloneNode(ReadOriginalNode(_focusPath)), CloneNode(list));
     }
 
-    private void OpenNestedCollection(CollectionEntry entry, ConfigurationNodeDefinition child)
+    private void OpenNestedCollection(LogicalPath path, ConfigurationNodeDefinition child)
     {
         if (_operations.IsRetired) return;
-        _navigationStack.Add(new FocusFrame(_focusNode, _focusPath, _selectedEntryKey));
+        var owner = CurrentEntries.FirstOrDefault(entry => IsPrefix(entry.Path, path));
+        _navigationStack.Add(new FocusFrame(_focusNode, _focusPath, owner?.SelectionKey ?? _selectedEntryKey));
         _focusNode = child;
-        _focusPath = entry.Path.Append(new PropertySegment(child.Name));
-        if (child.NodeKind != ConfigurationNodeKind.Object) EnsureCollectionExists(_focusPath, child);
+        _focusPath = path;
+        _entryFilter = "All";
+        EnsureCollectionExists(path, child);
         SelectFirstEntry();
     }
 
-    private void GoBack()
+    private void GoToFrame(int index)
     {
-        if (_operations.IsRetired) return;
-        if (_navigationStack.Count == 0)
-        {
-            return;
-        }
-
-        var frame = _navigationStack[^1];
-        _navigationStack.RemoveAt(_navigationStack.Count - 1);
+        if (_operations.IsRetired || index >= _navigationStack.Count) return;
+        var frame = _navigationStack[index];
+        _navigationStack.RemoveRange(index, _navigationStack.Count - index);
         _focusNode = frame.Node;
         _focusPath = frame.Path;
-        _selectedEntryKey = frame.SelectedEntryKey;
+        _entryFilter = "All";
+        _revealedPath = null;
+        SelectFirstEntry();
+        if (frame.SelectedEntryKey is { } key) ActivateAnchor(key);
     }
 
     private static LogicalPath FieldPath(
@@ -740,9 +774,18 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         _changes.Clear();
         _validationErrors.Clear();
         _navigationStack.Clear();
+        _collapsedEntries.Clear();
+        _entryFilter = "All";
+        _revealedPath = null;
         _focusNode = Node;
         _focusPath = Node.RelativePath;
         SelectFirstEntry();
+    }
+
+    private void SwitchToJson()
+    {
+        if (_operations.IsRetired || _validationErrors.Count > 0) return;
+        MudDialog.Close(DialogResult.Ok(new ConfigurationComplexEditorResult(true, _changes.ToArray())));
     }
 
     private void Apply()
@@ -752,7 +795,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(_changes.ToArray()));
+        MudDialog.Close(DialogResult.Ok(new ConfigurationComplexEditorResult(false, _changes.ToArray())));
     }
 
     private void Cancel()
@@ -788,6 +831,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         try { if (interop is not null) await interop; }
         catch (Exception exception) { failures.Add(exception); }
+        _scrollObserver?.Dispose();
         if (failures.Count == 0) completion.TrySetResult();
         else completion.TrySetException(new AggregateException("Configuration collection editor retirement failed.", failures));
     }
@@ -1216,16 +1260,10 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         return true;
     }
 
-    private string NestedCollectionIcon(ConfigurationNodeDefinition child)
-    {
-        return child.NodeKind == ConfigurationNodeKind.Dictionary
-            ? MoIcons.Braces
-            : MoIcons.List;
-    }
-
     private enum EditorMode
     {
         Visual,
+        Diff,
         Patch
     }
 
@@ -1236,16 +1274,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
         LogicalPath Path,
         bool IsSelected);
 
-    private sealed record ObjectFieldSection(
-        ConfigurationNodeDefinition Node,
-        LogicalPath Path,
-        IReadOnlyList<ConfigurationNodeDefinition> ScalarFields,
-        IReadOnlyList<ScalarCollectionSection> ScalarCollections);
-
-    private sealed record ScalarCollectionSection(
-        ConfigurationNodeDefinition Node,
-        LogicalPath Path);
-
     private sealed record FocusFrame(
         ConfigurationNodeDefinition Node,
         LogicalPath Path,
@@ -1253,3 +1281,6 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
 
     private sealed record ScalarValidationError(string DisplayValue, string Message);
 }
+
+/// <summary>Returns scoped draft changes and whether the operator opened the JSON editor.</summary>
+internal sealed record ConfigurationComplexEditorResult(bool EditJson, IReadOnlyList<PendingChange> Changes);

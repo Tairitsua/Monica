@@ -1,192 +1,142 @@
 .configuration-scalar-collection-editor {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
+    display: grid;
+    gap: 5px;
+    min-width: 0;
     width: 100%;
-    border-radius: var(--mud-default-borderradius);
 }
 
-.configuration-scalar-collection-editor.modified-input {
-    border-inline-start: 2px solid var(--mo-color-state-warning-soft-border);
-    padding-inline-start: 0.5rem;
-}
-
-.configuration-scalar-collection-editor.invalid-input ::deep .mud-input .mud-input-outlined-border,
-.configuration-scalar-collection-editor.invalid-input ::deep .mud-input.mud-input-focused .mud-input-outlined-border {
-    border-color: var(--mud-palette-error-darken) !important;
-    box-shadow: 0 0 0 1px var(--mud-palette-error-darken);
-}
-
-.configuration-scalar-list-items {
+.configuration-scalar-count,
+.configuration-scalar-count > div {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.375rem;
-    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
 }
+
+.configuration-scalar-count > div > span {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: var(--mo-font-family-mono);
+    font-weight: 650;
+}
+
+.configuration-scalar-list-items,
+.configuration-scalar-dictionary-items {
+    min-width: 0;
+    padding: 7px 9px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mo-button-border-radius, 6px);
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 2%, var(--mud-palette-surface));
+}
+
+.configuration-scalar-list-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.configuration-scalar-dictionary-items { display: grid; gap: 4px; padding: 5px 7px; }
 
 .configuration-scalar-list-item {
     display: inline-flex;
     align-items: center;
-    gap: 0.125rem;
+    gap: 4px;
     min-width: 0;
-    border-radius: var(--mud-default-borderradius);
+    max-width: 100%;
+    min-height: 27px;
+    padding: 2px 5px 2px 8px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mo-button-border-radius, 6px);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: 400 12px/1.4 var(--mo-font-family-mono);
 }
 
-.configuration-scalar-list-item.collection-item-added ::deep .configuration-scalar-list-chip {
-    border-color: var(--mo-color-state-success-soft-border);
-    background-color: var(--mo-color-state-success-soft-background);
-    color: var(--mo-color-state-success-soft-text);
+.collection-item-added { --item-fill: var(--mo-color-state-success-soft-background); --item-text: var(--mo-color-state-success-soft-text); --item-line: var(--mo-color-state-success-soft-border); }
+.collection-item-modified { --item-fill: var(--mo-color-state-warning-soft-background); --item-text: var(--mo-color-state-warning-soft-text); --item-line: var(--mo-color-state-warning-soft-border); }
+.collection-item-deleted { --item-fill: var(--mo-color-state-error-soft-background); --item-text: var(--mo-color-state-error-soft-text); --item-line: var(--mo-color-state-error-soft-border); }
+
+:is(.collection-item-added, .collection-item-modified, .collection-item-deleted) {
+    border-color: var(--item-line);
+    background: var(--item-fill);
+    color: var(--item-text);
 }
 
-.configuration-scalar-list-item.collection-item-modified ::deep .configuration-scalar-list-chip {
-    border-color: var(--mo-color-state-warning-soft-border);
-    background-color: var(--mo-color-state-warning-soft-background);
-    color: var(--mo-color-state-warning-soft-text);
+.configuration-scalar-list-item.editing {
+    border-color: var(--mud-palette-primary);
+    background: var(--mud-palette-surface);
 }
 
-.configuration-scalar-list-item.collection-item-deleted ::deep .configuration-scalar-list-chip {
-    border-color: var(--mo-color-state-error-soft-border);
-    background-color: var(--mo-color-state-error-soft-background);
-    color: var(--mo-color-state-error-soft-text);
+.configuration-scalar-list-item .configuration-scalar-chip-value {
+    max-width: 100%;
+    padding: 0;
+    color: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
 }
 
-.configuration-scalar-list-item.collection-item-deleted ::deep .configuration-scalar-list-chip .mud-chip-content {
-    text-decoration: line-through;
+button.configuration-scalar-chip-value { cursor: pointer; }
+.configuration-scalar-chip-sign { font-weight: 700; }
+.collection-item-deleted .configuration-scalar-chip-value { text-decoration: line-through; }
+
+.configuration-scalar-chip-action {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 19px;
+    min-height: 19px;
+    padding: 0;
+    border-radius: 4px;
+    color: inherit;
+    cursor: pointer;
 }
 
-.configuration-scalar-list-item ::deep .configuration-scalar-list-chip {
-    max-width: 16rem;
-}
+.configuration-scalar-chip-action:disabled { opacity: .35; cursor: default; }
+.configuration-scalar-chip-action:hover:not(:disabled) { background: var(--mud-palette-action-default-hover); }
+.configuration-scalar-chip-remove { opacity: .65; }
+.configuration-scalar-list-item:focus-within .configuration-scalar-chip-remove,
+.configuration-scalar-list-item:hover .configuration-scalar-chip-remove { opacity: 1; }
 
-.configuration-scalar-list-item ::deep .configuration-scalar-list-chip .mud-chip-content {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.configuration-scalar-list-actions {
-    display: inline-flex;
-    flex: 0 0 auto;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms ease;
-}
-
-.configuration-scalar-list-item:hover .configuration-scalar-list-actions,
-.configuration-scalar-list-item:focus-within .configuration-scalar-list-actions,
-.configuration-scalar-list-item.editing .configuration-scalar-list-actions,
-.configuration-scalar-list-item.invalid .configuration-scalar-list-actions {
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.configuration-scalar-list-actions ::deep .mud-icon-button {
-    padding: 0.125rem;
-}
+.configuration-scalar-list-inline { width: clamp(75px, 22vw, 120px); }
+.configuration-scalar-list-inline ::deep input.mud-input-slot { height: 24px; padding-inline: 5px; }
+.configuration-scalar-list-inline ::deep .mud-input-outlined-border { display: none; }
 
 .configuration-scalar-collection-draft,
 .configuration-scalar-dictionary-add-row,
 .configuration-scalar-dictionary-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content max-content;
+    grid-template-columns: minmax(0, 1fr) max-content;
     align-items: center;
-    gap: 0.5rem;
+    gap: 6px;
     min-width: 0;
 }
 
 .configuration-scalar-dictionary-row,
-.configuration-scalar-dictionary-add-row {
-    grid-template-columns: minmax(7rem, 0.8fr) minmax(9rem, 1.2fr) max-content;
-}
+.configuration-scalar-dictionary-add-row { grid-template-columns: minmax(55px, .75fr) minmax(55px, 1.25fr) max-content; }
+.configuration-scalar-dictionary-row { padding: 2px 4px; border-radius: 4px; }
 
-.configuration-scalar-dictionary-row {
-    padding: 0.25rem;
-    border-inline-start: 2px solid transparent;
-    border-radius: var(--mud-default-borderradius);
-}
-
-.configuration-scalar-dictionary-row.collection-item-added {
-    border-inline-start-color: var(--mo-color-state-success-soft-border);
-    background-color: var(--mo-color-state-success-soft-background);
-}
-
-.configuration-scalar-dictionary-row.collection-item-modified {
-    border-inline-start-color: var(--mo-color-state-warning-soft-border);
-    background-color: var(--mo-color-state-warning-soft-background);
-}
-
-.configuration-scalar-dictionary-row.collection-item-deleted {
-    border-inline-start-color: var(--mo-color-state-error-soft-border);
-    background-color: var(--mo-color-state-error-soft-background);
-}
-
-.configuration-scalar-dictionary-row.collection-item-deleted ::deep input {
-    color: var(--mo-color-state-error-soft-text);
-    text-decoration: line-through;
-}
-
-.configuration-scalar-dictionary-items {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-}
-
-.configuration-scalar-dictionary-error {
-    padding-inline-start: 0.25rem;
-}
-
-.configuration-scalar-collection-editor ::deep .mud-input-control {
-    margin-bottom: 0;
-}
-
-.configuration-scalar-collection-draft ::deep .configuration-scalar-collection-action,
-.configuration-scalar-dictionary-add-row ::deep .configuration-scalar-collection-action {
-    justify-self: start;
-    white-space: nowrap;
-}
-
-.configuration-scalar-collection-draft ::deep .configuration-scalar-collection-action .mud-button-label,
-.configuration-scalar-dictionary-add-row ::deep .configuration-scalar-collection-action .mud-button-label {
-    white-space: nowrap;
-}
-
-.configuration-scalar-dictionary-row ::deep .configuration-scalar-dictionary-delete {
-    align-self: center;
-}
-
-@media (max-width: 599.98px) {
-    .configuration-scalar-collection-draft,
-    .configuration-scalar-dictionary-add-row,
-    .configuration-scalar-dictionary-row {
-        grid-template-columns: 1fr;
-    }
-
-    .configuration-scalar-collection-draft ::deep .configuration-scalar-collection-action,
-    .configuration-scalar-dictionary-add-row ::deep .configuration-scalar-collection-action,
-    .configuration-scalar-dictionary-row ::deep .configuration-scalar-dictionary-delete {
-        justify-self: start;
-    }
-}
-
-@media (hover: none) {
-    .configuration-scalar-list-actions {
-        opacity: 1;
-        pointer-events: auto;
-    }
-}
-
-.cfg-collection-paste {margin-top:5px;font-size:12px;} .cfg-collection-paste summary {cursor:pointer;color:var(--mud-palette-primary);} .cfg-collection-paste label {display:grid;gap:3px;} .cfg-collection-paste textarea {border:1px solid var(--mud-palette-lines-inputs);border-radius:var(--mo-button-border-radius,6px);padding:5px;} .cfg-collection-paste p {color:var(--mud-palette-error);}
-
-[data-invalid=true] {box-shadow:inset 0 0 0 1px var(--mud-palette-error);} [tabindex="-1"]:focus-visible {outline:2px solid var(--mud-palette-primary);}
+.configuration-scalar-dictionary-row ::deep .configuration-scalar-dictionary-key:not(:focus-within) .mud-input-outlined-border { border-color: transparent; }
+.configuration-scalar-dictionary-row ::deep .configuration-scalar-dictionary-key input { padding-inline: 3px; color: var(--mud-palette-text-secondary); }
+.configuration-scalar-dictionary-row.collection-item-deleted ::deep input { text-decoration: line-through; color: var(--item-text); }
+.configuration-scalar-dictionary-original { grid-column: 2 / -1; font-size: 11px; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.configuration-scalar-dictionary-original del { margin-inline-start: 4px; color: var(--mo-color-state-error-soft-text); font-family: var(--mo-font-family-mono); }
 
 .configuration-scalar-collection-editor ::deep .mud-input-control { margin: 0; }
-.configuration-scalar-collection-editor ::deep .mud-input-slot { font: 400 13px/1.5 var(--mo-font-family-mono); }
+.configuration-scalar-collection-editor ::deep .mud-input-slot { min-width: 0; font: 400 13px/1.5 var(--mo-font-family-mono); }
 .configuration-scalar-collection-editor ::deep input.mud-input-slot { height: 34px; padding-block: 0; }
-.configuration-scalar-list-item ::deep .configuration-scalar-list-chip { height: 24px; margin: 0; }
-.configuration-scalar-list-item ::deep .configuration-scalar-list-chip .mud-chip-content { font: 400 12px/1.5 var(--mo-font-family-mono); }
-.configuration-scalar-collection-editor ::deep .configuration-scalar-collection-action {
-    min-height: 28px;
-    padding: 3px 8px;
-    border-color: var(--mud-palette-divider);
-    font-size: 12px;
+.configuration-scalar-collection-editor ::deep .configuration-scalar-collection-action { min-height: 28px; padding: 3px 8px; border-color: var(--mud-palette-divider); font-size: 12px; white-space: nowrap; }
+
+.configuration-scalar-collection-editor.invalid-input .configuration-scalar-list-items,
+.configuration-scalar-list-item:is([data-invalid="true"], .invalid),
+.configuration-scalar-dictionary-row[data-invalid="true"] { box-shadow: inset 0 0 0 1px var(--mud-palette-error); }
+
+.configuration-scalar-collection-editor :is(button, summary, [tabindex="-1"]):focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
+
+.cfg-collection-paste { margin-top: 4px; font-size: 12px; }
+.cfg-collection-paste summary { cursor: pointer; color: var(--mud-palette-primary); }
+.cfg-collection-paste label { display: grid; margin-block: 5px; gap: 4px; }
+.cfg-collection-paste textarea { border: 1px solid var(--mud-palette-lines-inputs); border-radius: var(--mo-button-border-radius, 6px); padding: 6px; font-family: var(--mo-font-family-mono); }
+.cfg-collection-paste p { color: var(--mud-palette-error); }
+
+@media (max-width: 430px) {
+    .configuration-scalar-dictionary-add-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .configuration-scalar-dictionary-add-row ::deep button { grid-column: 1 / -1; justify-self: start; }
 }

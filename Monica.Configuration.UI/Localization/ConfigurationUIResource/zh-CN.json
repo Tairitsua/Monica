@@ -218,11 +218,10 @@
       "OutOfRange": "值超出允许范围。",
       "TimeSpanPlaceholder": "00:15 或 00:15:00",
       "RegexPattern": "正则",
-      "RegexPatternTooltip": "该值会按正则表达式处理。Unicode 字符会保持为正则兼容的 \\uXXXX 转义形式。",
       "RegexPreview": "正则转义预览",
-      "RegexPreviewDecoded": "中文",
+      "RegexPreviewDecoded": "解码",
       "RegexPreviewEscaped": "转义",
-      "RegexPreviewShowDecoded": "点击显示中文等 Unicode 字符",
+      "RegexPreviewShowDecoded": "显示解码后的 Unicode 字符",
       "RegexPreviewShowEscaped": "点击显示 \\uXXXX 转义",
       "EditorHintTooltip": "应用声明该参数使用专用编辑器（{0}）。Monica 通用界面仍按普通文本编辑；业务前端会按此提示渲染专用选择控件。",
       "TooLong": "值过长。",
@@ -243,11 +242,17 @@
       "DuplicateKey": "不允许重复 Key。",
       "ItemError": "{0}: {1}",
       "EntryError": "{0}: {1}",
-      "ItemActions": "项操作",
       "RestoreItem": "恢复项",
       "RestoreEntry": "恢复条目",
       "MoveUp": "上移",
-      "MoveDown": "下移"
+      "MoveDown": "下移",
+      "ItemCount": "{0} 项",
+      "OriginalItem": "原值",
+      "ItemStates": {
+        "Added": "新增项",
+        "Modified": "已修改项",
+        "Deleted": "已移除项"
+      }
     }
   },
   "Value": {
@@ -769,8 +774,10 @@
       "Empty": "未找到此定义的来源贡献。"
     },
     "Chain": {
-      "Title": "来源链路",
-      "Empty": "没有配置来源提供该配置值。"
+      "Title": "来源优先级链路",
+      "Empty": "没有配置来源提供该配置值。",
+      "PrecedenceHelp": "按优先级从高到低排列。更高优先级的来源可覆盖低优先级值。",
+      "ShadowedBy": "被 {0}（P{1}）覆盖。"
     },
     "Columns": {
       "Priority": "优先级",
@@ -868,14 +875,16 @@
       "PendingDiffDirection": "当前值 -> 暂存值"
     },
     "ComplexEditor": {
-      "Title": "编辑复杂值",
+      "Title": "编辑复杂集合",
       "Modes": {
-        "Visual": "集合编辑",
-        "Patch": "修改预览"
+        "Visual": "可视编辑",
+        "Patch": "路径补丁",
+        "Label": "编辑视图",
+        "Diff": "JSON 对比"
       },
       "CollectionKinds": {
-        "Dictionary": "字典 Key",
-        "List": "列表项"
+        "Dictionary": "复合字典",
+        "List": "复合列表"
       },
       "Actions": {
         "AddKey": "新增 Key",
@@ -883,24 +892,36 @@
         "MoveUp": "上移",
         "MoveDown": "下移",
         "Remove": "移除",
-        "Reset": "重置",
-        "StageCount": "暂存 {0} 个修改"
+        "Reset": "重置本次修改",
+        "StageCount": "暂存 {0} 项变更",
+        "CollapseAll": "全部折叠",
+        "ExpandAll": "全部展开",
+        "CollapseEntry": "折叠条目",
+        "ExpandEntry": "展开条目",
+        "OpenNested": "进入集合",
+        "EditAsJson": "以 JSON 编辑"
       },
       "NewKey": "新 Key",
       "NewItemKey": "新项 Key",
       "EmptyCollection": "当前集合为空。",
       "SelectEntry": "选择一个条目进行编辑。",
       "NestedCollections": "嵌套集合",
-      "PatchPreview": "修改预览",
-      "NoPatch": "可视化编辑会在这里显示为逻辑路径修改。",
-      "PendingMutationGroup": "待暂存修改组",
+      "PatchPreview": "实时补丁预览",
+      "NoPatch": "在工作台中修改任意层级的字段或集合后，此处实时展示归并后的精确逻辑路径补丁。",
       "IndexSubtitle": "索引 {0}",
       "Errors": {
         "KeyRequired": "必须填写 Key。",
         "InvalidCollection": "选中的集合无法作为结构化 JSON 编辑。",
         "ColonNotAllowed": "字典 Key 不能包含 ':'。",
         "DuplicateKey": "这个 Key 已经存在。"
-      }
+      },
+      "Breadcrumb": "嵌套集合路径",
+      "BrowseMode": "浏览方式",
+      "FilterEntries": "筛选条目",
+      "CopyJson": "复制 JSON",
+      "NoEntryMatch": "没有符合筛选条件的条目。",
+      "ValidationCount": "{0} 项验证异常",
+      "FragmentNotice": "此处暂存路径补丁。保存变更组时会验证完整生效配置。"
     }
   },
   "PendingReview": {
@@ -970,12 +991,15 @@
       "Json": "JSON",
       "BaselineUnavailable": "无法安全确认当前对象或集合的结构，暂不可编辑 JSON。请改为逐项编辑已知的标量值。",
       "PendingStateUnavailable": "无法在此安全保留已暂存的敏感或结构修改。请先保存或撤销这些修改，再编辑 JSON。",
-      "NoState": "当前 JSON 不会产生暂存修改或验证异常。"
+      "NoState": "当前 JSON 不会产生暂存修改或验证异常。",
+      "Subtitle": "以脱敏后的已校验基线编辑 JSON，再分析并应用到草稿。",
+      "Apply": "应用到草稿",
+      "DefinitionTitle": "编辑定义 JSON",
+      "Analyze": "分析变更"
     },
     "Report": {
       "Changes": "{0} 个修改",
       "Issues": "{0} 个异常",
-      "Unchanged": "{0} 个未变化",
       "RedactedSkipped": "{0} 个脱敏值已跳过",
       "Diagnostics": "{0} 条诊断",
       "Definitions": "{0} 个配置定义"
@@ -1005,7 +1029,6 @@
   "Common": {
     "Actions": {
       "Refresh": "刷新",
-      "Back": "返回",
       "Jump": "跳转",
       "Cancel": "取消",
       "Close": "关闭",
@@ -1016,7 +1039,6 @@
       "Apply": "应用",
       "Copy": "复制",
       "Delete": "删除",
-      "Analyze": "分析",
       "EditJson": "编辑 JSON"
     },
     "States": {
@@ -1065,7 +1087,6 @@
     "RuleCode": "对象代码规则",
     "RuleContract": "验证契约失败",
     "RuleExecution": "验证执行失败",
-    "PreviewRequired": "请先验证最终分组再保存。修改草稿会使预览失效。",
     "PreviewPending": "正在验证最终生效的完整配置…",
     "PreviewBlocked": "此操作无法应用。请查看下方各配置的完整报告和执行计划问题。",
     "PreviewRefresh": "刷新验证",
@@ -1091,7 +1112,8 @@
     "SourceNotice": "这里显示当前生效来源堆栈的缓存验证结果。消费者 Configure 和 PostConfigure 回调的验证结果在观测选项中显示。",
     "UnobservedBadge": "未观测",
     "Aggregate": "生效来源报告",
-    "Skipped": "本宿主已跳过"
+    "Skipped": "本宿主已跳过",
+    "JsonFragmentNotice": "分析检查当前片段的可移植规则。保存变更组时会验证完整生效配置。"
   },
   "Manual": {
     "Unpersisted": "未持久化",
@@ -1334,7 +1356,7 @@
       "DriftCount": "{0} 项滞后",
       "Resolved": "已在预览中解决",
       "Original": "原值",
-      "RegexTester": "测试样本",
+      "RegexTester": "测试",
       "SampleText": "样本文本",
       "NoMatch": "无匹配",
       "RegexInvalid": "正则表达式无效",
@@ -1357,7 +1379,11 @@
       "StartupBaselines": "{0} 个启动基线",
       "AffectedDefinitions": "{0} 个受影响定义",
       "CollectionSummary": "复合集合（{0} 项条目）",
-      "Staged": "已暂存"
+      "Staged": "已暂存",
+      "RegexValid": "正则有效",
+      "CopyPattern": "复制正则",
+      "RegexHits": "{0} 处匹配",
+      "RegexHitsCapped": "64 处以上匹配"
     },
     "Crumb": "平台 / 配置管理",
     "Diff": {

@@ -5,112 +5,98 @@
 @inject ConfigurationStateStore StateStore
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent><MoDialogHeading Text="@L["ImportExport:JsonEditor:Title"]" /></TitleContent>
+<MudDialog Class="configuration-json-modal" Style="width:min(760px, 95vw);max-height:90dvh" ContentClass="pa-0" ActionsClass="pa-0" TitleClass="pa-0">
+    <TitleContent>
+        <div class="configuration-json-heading">
+            <ConfigurationEvidenceHeading Title="@($"{L[Node.RelativePath.Depth == 0 ? "ImportExport:JsonEditor:DefinitionTitle" : "ImportExport:JsonEditor:Title"]} · {Definition.DisplayName}")" Icon="@MoIcons.Braces" Role="MoVisualRole.Primary">
+                <Identity>@L["ImportExport:JsonEditor:Subtitle"]</Identity>
+            </ConfigurationEvidenceHeading>
+            <button type="button" class="configuration-json-close" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
+                <MoIcon Icon="@MoIcons.Close" Size="17px" />
+            </button>
+        </div>
+    </TitleContent>
     <DialogContent>
         <div class="configuration-json-edit-dialog">
-        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:FragmentNotice"]</MudAlert>
-        <MudStack Spacing="3">
-            <MudPaper Square="true" Elevation="0" Class="configuration-json-identity">
-                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.subtitle2">@Definition.DisplayName</MudText>
-                        <code class="configuration-json-path">@PathTitle</code>
-                        <code class="configuration-json-path">@Definition.DefinitionKey</code>
-                    </MudStack>
-                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                        <ConfigurationSchemaMetadataChip SchemaVersion="@Definition.SchemaVersion"
-                                                         DefinitionRevision="@Definition.DefinitionRevision"
-                                                         SchemaHash="@Definition.SchemaHash"
-                                                         ValidationContract="@Definition.ValidationContract" />
-                        @if (_editorDocument.RedactedPaths.Count > 0)
-                        {
-                            <MudChip T="int" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                                @L["ImportExport:RedactedCount", _editorDocument.RedactedPaths.Count]
-                            </MudChip>
-                        }
-                    </MudStack>
-                </MudStack>
-            </MudPaper>
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Validation:JsonFragmentNotice"]</MoSemanticCallout>
+            <div class="configuration-json-identity">
+                <div>
+                    <code>@Definition.DefinitionKey</code>
+                    @if (Node.RelativePath.Depth > 0) { <span>·</span><code>@PathTitle</code> }
+                    <ConfigurationSchemaMetadataChip SchemaVersion="@Definition.SchemaVersion" DefinitionRevision="@Definition.DefinitionRevision"
+                                                     SchemaHash="@Definition.SchemaHash" ValidationContract="@Definition.ValidationContract" />
+                </div>
+                @if (_editorDocument.RedactedPaths.Count > 0)
+                {
+                    <ConfigurationBadge Role="MoVisualRole.Neutral"><MoIcon Icon="@MoIcons.Lock" Size="12px" /> @L["ImportExport:RedactedCount", _editorDocument.RedactedPaths.Count]</ConfigurationBadge>
+                }
+            </div>
 
-            @if (_blockedByPendingState)
+            @if (_blockedByPendingState || !_editorDocument.CanAnalyze)
             {
-                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["ImportExport:JsonEditor:PendingStateUnavailable"]</MudAlert>
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
+                    @L[_blockedByPendingState ? "ImportExport:JsonEditor:PendingStateUnavailable" : "ImportExport:JsonEditor:BaselineUnavailable"]
+                </MoSemanticCallout>
             }
-            else if (!_editorDocument.CanAnalyze)
+            else
             {
-                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["ImportExport:JsonEditor:BaselineUnavailable"]</MudAlert>
-            }
-
-            @if (CanAnalyze)
-            {
-                <MoJson @bind-Value="_json" @bind-Value:after="InvalidateDraft" ReadOnly="false" Rows="18" Label="@L["ImportExport:JsonEditor:Json"]" />
+                <MoJson @bind-Value="_json" @bind-Value:after="InvalidateDraft" ReadOnly="false" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" Rows="12" MaxHeight="252px"
+                        Label="@L["ImportExport:JsonEditor:Json"]" />
             }
 
             @if (_draft is { IsJsonValid: false })
             {
-                <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_draft.ParseError</MudAlert>
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@_draft.ParseError</MoSemanticCallout>
             }
             else if (_draft is not null)
             {
-                <div class="configuration-json-summary">
-                    <span>@L["ImportExport:Report:Changes", _draft.Changes.Count]</span>
-                    <span class="configuration-json-issues">@L["ImportExport:Report:Issues", _draft.ValidationIssues.Count]</span>
-                    <span>@L["ImportExport:Report:Unchanged", _draft.UnchangedCount]</span>
-                    <span>@L["ImportExport:Report:RedactedSkipped", _draft.RedactedSkipCount]</span>
-                </div>
-
                 @if (_draft.Diagnostics.Count > 0)
                 {
-                    <MudPaper Square="true" Elevation="0" Class="configuration-json-diagnostics">
-                        <MudStack Spacing="1">
-                            <MudText Typo="Typo.subtitle2">@L["ImportExport:Diagnostics:Title"]</MudText>
-                            @foreach (var diagnostic in _draft.Diagnostics)
-                            {
-                                <MudAlert Icon="@((DiagnosticSeverity(diagnostic)) switch { Severity.Success => MoIcons.Success, Severity.Warning => MoIcons.Warning, Severity.Error => MoIcons.Error, _ => MoIcons.Info })" Severity="@DiagnosticSeverity(diagnostic)" Dense="true">
-                                    @diagnostic.Message
-                                </MudAlert>
-                            }
-                        </MudStack>
-                    </MudPaper>
+                    <div class="configuration-json-diagnostics">
+                        @foreach (var diagnostic in _draft.Diagnostics)
+                        {
+                            <MoSemanticCallout Compact="true" Severity="@DiagnosticRole(diagnostic)">@diagnostic.Message</MoSemanticCallout>
+                        }
+                    </div>
                 }
-
-                <ConfigurationValidationIssueList Issues="@_draft.ValidationIssues" ShowJump="false" />
-
-                @if (_draft.Changes.Count > 0)
+                @if (_draft.HasState)
                 {
-                    <ConfigurationPendingDefinitionDiffPreview Changes="@_draft.Changes"
-                                                               ValidationIssues="@_draft.ValidationIssues" />
+                    <div class="configuration-json-summary">
+                        <strong>@L["ImportExport:Report:Changes", _draft.Changes.Count]</strong>
+                        <span>@L["ImportExport:Report:RedactedSkipped", _draft.RedactedSkipCount]</span>
+                    </div>
+                    <ConfigurationValidationIssueList Issues="@_draft.ValidationIssues" ShowJump="false" />
+                    @if (_draft.Changes.Count > 0)
+                    {
+                        <ConfigurationPendingDefinitionDiffPreview Changes="@_draft.Changes" ValidationIssues="@_draft.ValidationIssues" />
+                    }
                 }
-                else if (_draft.ValidationIssues.Count == 0)
+                else
                 {
-                    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["ImportExport:JsonEditor:NoState"]</MudAlert>
+                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["ImportExport:JsonEditor:NoState"]</MoSemanticCallout>
                 }
             }
-        </MudStack>
         </div>
     </DialogContent>
     <DialogActions>
         <div class="configuration-json-actions">
-        <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Outlined"
-                   StartIcon="@MoIcons.ListChecks"
-                   Disabled="@(!CanAnalyze)"
-                   OnClick="Analyze">
-            @L["Common:Actions:Analyze"]
-        </MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.ListChecks"
-                   Disabled="@(!CanApply)"
-                   OnClick="Apply">
-            @L["Common:Actions:Apply"]
-        </MudButton>
-            </div>
+            <MudButton Variant="Variant.Outlined" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
+            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Search" Disabled="@(!CanAnalyze)" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Check" Disabled="@(!CanApply)" OnClick="Apply">
+                @L["ImportExport:JsonEditor:Apply"]
+            </MudButton>
+        </div>
     </DialogActions>
 </MudDialog>
 
 @code {
+    internal static DialogOptions Options => new()
+    {
+        MaxWidth = MaxWidth.False,
+        FullWidth = false,
+        CloseOnEscapeKey = true
+    };
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     /// <summary>Gets the authoritative schema owner of the JSON fragment.</summary>
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
@@ -132,9 +118,7 @@
     private IReadOnlyList<LogicalPath> _redactedPaths = [];
     private bool _blockedByPendingState;
 
-    private string PathTitle => Node.RelativePath.Depth == 0
-        ? L["State:Tree:Root"]
-        : Node.RelativePath.ToCanonicalString();
+    private string PathTitle => Node.RelativePath.ToCanonicalString();
 
     private bool CanAnalyze => _editorDocument.CanAnalyze && !_blockedByPendingState;
     private bool CanApply => CanAnalyze && _draft is { IsJsonValid: true, HasState: true };
@@ -182,13 +166,13 @@
         MudDialog.Cancel();
     }
 
-    private static Severity DiagnosticSeverity(ConfigurationImportDiagnostic diagnostic)
+    private static MoVisualRole DiagnosticRole(ConfigurationImportDiagnostic diagnostic)
     {
         return diagnostic.Severity switch
         {
-            ConfigurationImportDiagnosticSeverity.Error => Severity.Error,
-            ConfigurationImportDiagnosticSeverity.Warning => Severity.Warning,
-            _ => Severity.Info
+            ConfigurationImportDiagnosticSeverity.Error => MoVisualRole.Error,
+            ConfigurationImportDiagnosticSeverity.Warning => MoVisualRole.Warning,
+            _ => MoVisualRole.Info
         };
     }
 }

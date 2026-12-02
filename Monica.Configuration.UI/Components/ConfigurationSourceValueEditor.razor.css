@@ -1,0 +1,13 @@
+.configuration-source-inline-edit {
+    display: grid;
+    gap: 9px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 7px;
+    background: var(--mud-palette-background-gray);
+}
+.configuration-source-inline-edit h4, .configuration-source-inline-edit p { margin: 0; }
+.configuration-source-inline-edit h4 { font-size: 13px; font-weight: 650; }
+.configuration-source-inline-edit label { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.configuration-source-inline-error { color: var(--mud-palette-error); font-size: 12px; }
+.configuration-source-actions { display: flex; flex-wrap: wrap; gap: 7px; }

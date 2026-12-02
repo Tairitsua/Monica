@@ -218,7 +218,6 @@
       "OutOfRange": "Value is outside the allowed range.",
       "TimeSpanPlaceholder": "00:15 or 00:15:00",
       "RegexPattern": "Regex",
-      "RegexPatternTooltip": "This value is treated as a regular expression pattern. Unicode characters are preserved as regex-compatible \\uXXXX escapes.",
       "RegexPreview": "Regular expression escape preview",
       "RegexPreviewDecoded": "Decoded",
       "RegexPreviewEscaped": "Escaped",
@@ -243,11 +242,17 @@
       "DuplicateKey": "Duplicate keys are not allowed.",
       "ItemError": "{0}: {1}",
       "EntryError": "{0}: {1}",
-      "ItemActions": "Item actions",
       "RestoreItem": "Restore item",
       "RestoreEntry": "Restore entry",
       "MoveUp": "Move up",
-      "MoveDown": "Move down"
+      "MoveDown": "Move down",
+      "ItemCount": "{0} items",
+      "OriginalItem": "Original",
+      "ItemStates": {
+        "Added": "Added item",
+        "Modified": "Modified item",
+        "Deleted": "Removed item"
+      }
     }
   },
   "Value": {
@@ -769,8 +774,10 @@
       "Empty": "No source contributions were found for this definition."
     },
     "Chain": {
-      "Title": "Source chain",
-      "Empty": "No source supplies this configuration value."
+      "Title": "Source precedence chain",
+      "Empty": "No source supplies this configuration value.",
+      "PrecedenceHelp": "Sources are ordered from highest to lowest precedence. A higher-priority source can shadow a lower-priority value.",
+      "ShadowedBy": "Overridden by {0} (P{1})."
     },
     "Columns": {
       "Priority": "Priority",
@@ -868,14 +875,16 @@
       "PendingDiffDirection": "Current value -> staged value"
     },
     "ComplexEditor": {
-      "Title": "Edit Complex Value",
+      "Title": "Edit complex collection",
       "Modes": {
-        "Visual": "Collection",
-        "Patch": "Patch Preview"
+        "Visual": "Visual",
+        "Patch": "Path patches",
+        "Label": "Editor view",
+        "Diff": "JSON diff"
       },
       "CollectionKinds": {
-        "Dictionary": "Dictionary keys",
-        "List": "List items"
+        "Dictionary": "Dictionary",
+        "List": "List"
       },
       "Actions": {
         "AddKey": "Add key",
@@ -883,24 +892,36 @@
         "MoveUp": "Move up",
         "MoveDown": "Move down",
         "Remove": "Remove",
-        "Reset": "Reset",
-        "StageCount": "Stage {0} changes"
+        "Reset": "Reset edits",
+        "StageCount": "Stage {0} changes",
+        "CollapseAll": "Collapse all",
+        "ExpandAll": "Expand all",
+        "CollapseEntry": "Collapse entry",
+        "ExpandEntry": "Expand entry",
+        "OpenNested": "Open collection",
+        "EditAsJson": "Edit as JSON"
       },
       "NewKey": "New key",
       "NewItemKey": "New item key",
       "EmptyCollection": "This collection is empty.",
       "SelectEntry": "Select an entry to edit.",
       "NestedCollections": "Nested collections",
-      "PatchPreview": "Patch preview",
-      "NoPatch": "Visual edits will appear here as logical-path mutations.",
-      "PendingMutationGroup": "Pending mutation group",
+      "PatchPreview": "Live patch preview",
+      "NoPatch": "Logical path patches appear here as you edit fields or collections.",
       "IndexSubtitle": "Index {0}",
       "Errors": {
         "KeyRequired": "A key is required.",
         "InvalidCollection": "The selected collection cannot be edited as structured JSON.",
         "ColonNotAllowed": "Dictionary keys cannot contain ':'.",
         "DuplicateKey": "This key already exists."
-      }
+      },
+      "Breadcrumb": "Nested collection breadcrumbs",
+      "BrowseMode": "Browse mode",
+      "FilterEntries": "Filter entries",
+      "CopyJson": "Copy JSON",
+      "NoEntryMatch": "No entries match this filter.",
+      "ValidationCount": "{0} validation issues",
+      "FragmentNotice": "Draft changes are staged as path patches. The complete effective configuration is validated when the change group is saved."
     }
   },
   "PendingReview": {
@@ -970,12 +991,15 @@
       "Json": "JSON",
       "BaselineUnavailable": "The current object or collection structure cannot be established safely. JSON editing is unavailable; edit known scalar values individually instead.",
       "PendingStateUnavailable": "Staged sensitive or structural edits cannot be preserved safely here. Save or undo those edits before editing JSON.",
-      "NoState": "The JSON does not produce any staged changes or validation issues."
+      "NoState": "The JSON does not produce any staged changes or validation issues.",
+      "Subtitle": "Edit the verified redacted JSON baseline and analyze it before applying to drafts.",
+      "Apply": "Apply to drafts",
+      "DefinitionTitle": "Edit definition JSON",
+      "Analyze": "Analyze changes"
     },
     "Report": {
       "Changes": "{0} changes",
       "Issues": "{0} issues",
-      "Unchanged": "{0} unchanged",
       "RedactedSkipped": "{0} redacted skipped",
       "Diagnostics": "{0} diagnostics",
       "Definitions": "{0} definitions"
@@ -1005,7 +1029,6 @@
   "Common": {
     "Actions": {
       "Refresh": "Refresh",
-      "Back": "Back",
       "Jump": "Jump",
       "Cancel": "Cancel",
       "Close": "Close",
@@ -1016,7 +1039,6 @@
       "Apply": "Apply",
       "Copy": "Copy",
       "Delete": "Delete",
-      "Analyze": "Analyze",
       "EditJson": "Edit JSON"
     },
     "States": {
@@ -1065,7 +1087,6 @@
     "RuleCode": "Object code rule",
     "RuleContract": "Validation contract failure",
     "RuleExecution": "Validation execution failure",
-    "PreviewRequired": "Validate the final group before saving. Changing the draft invalidates the preview.",
     "PreviewPending": "Validating the final effective aggregate…",
     "PreviewBlocked": "This operation cannot be applied. Review all definition reports and plan problems below.",
     "PreviewRefresh": "Refresh validation",
@@ -1091,7 +1112,8 @@
     "SourceNotice": "Cached validation of the current effective source stack. Consumer Configure and PostConfigure callbacks are covered by observed options.",
     "UnobservedBadge": "Unobserved",
     "Aggregate": "Effective-source report",
-    "Skipped": "Skipped on this host"
+    "Skipped": "Skipped on this host",
+    "JsonFragmentNotice": "Analysis checks the portable rules for this fragment. The complete effective configuration is validated when the change group is saved."
   },
   "Manual": {
     "Unpersisted": "Not persisted",
@@ -1334,7 +1356,7 @@
       "DriftCount": "{0} drifted",
       "Resolved": "Resolved in preview",
       "Original": "Was",
-      "RegexTester": "Test a sample",
+      "RegexTester": "Test",
       "SampleText": "Sample text",
       "NoMatch": "No match",
       "RegexInvalid": "Invalid pattern",
@@ -1357,7 +1379,11 @@
       "StartupBaselines": "{0} frozen Startup baselines",
       "AffectedDefinitions": "{0} affected definitions",
       "CollectionSummary": "Structured collection ({0} entries)",
-      "Staged": "Staged"
+      "Staged": "Staged",
+      "RegexValid": "Valid pattern",
+      "CopyPattern": "Copy pattern",
+      "RegexHits": "{0} matches",
+      "RegexHitsCapped": "64+ matches"
     },
     "Crumb": "Platform / Configuration",
     "Diff": {
