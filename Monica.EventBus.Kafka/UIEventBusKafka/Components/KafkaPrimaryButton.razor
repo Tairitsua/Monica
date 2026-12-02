@@ -1,9 +1,7 @@
-<span class="kafka-primary-button">
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@Href"
-               StartIcon="@StartIcon" Disabled="@Disabled" OnClick="@OnClick">
-        @ChildContent
-    </MudButton>
-</span>
+<MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Href="@Href"
+           StartIcon="@StartIcon" Disabled="@Disabled" OnClick="@OnClick">
+    @ChildContent
+</MudButton>
 
 @code {
     /// <summary>Gets or sets the native button's localized content.</summary>

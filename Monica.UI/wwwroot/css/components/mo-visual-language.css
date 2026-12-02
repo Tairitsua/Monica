@@ -88,7 +88,7 @@
 .mo-vl-button.mud-button:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):active { transform: translateY(.5px); }
 .mo-vl-button.mud-button:disabled { opacity: .5; }
 
-.mo-vl-icon-button.mud-icon-button {
+:is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator) {
     flex: none;
     width: 24px;
     height: 24px;
@@ -98,12 +98,13 @@
     transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
         color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
 }
-.mo-vl-icon-button.mud-icon-button .mud-icon-root { width: 14px; height: 14px; }
-.mo-vl-icon-button.mud-icon-button:where(:not(:disabled, [aria-disabled="true"])):hover {
+:is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator) .mud-icon-root { width: 14px; height: 14px; }
+:is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator):where(:not(:disabled, [aria-disabled="true"])):hover {
     color: var(--mud-palette-text-primary);
     background: var(--mud-palette-action-default-hover);
 }
-:is(.mo-vl-button.mud-button, .mo-vl-icon-button.mud-icon-button):focus-visible {
+:is(.mo-vl-button.mud-button, .mo-vl-icon-button.mud-icon-button,
+    .mo-vl-icon-button > .mud-menu-icon-button-activator):focus-visible {
     outline: 2px solid var(--mud-palette-primary);
     outline-offset: -2px;
 }

@@ -23,7 +23,7 @@
 {
     <section class="mo-vl-panel"><MoContentState>
         <MoIcon Icon="@MoIcons.Server" Size="22px" /><h2>@L["Replica:ClusterState:none"]</h2><p>@L["Replica:ClusterGate:none"]</p>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="OnCreate">@L["Replica:NewCluster"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="OnCreate">@L["Replica:NewCluster"]</MudButton>
     </MoContentState></section>
 }
 else
@@ -38,8 +38,18 @@ else
                     <MoValueMark Role="MoVisualRole.Error" Href="@Inspect("cluster", broken.Config.ClusterId)">@broken.Config.DisplayName</MoValueMark>
                 }
             </p>
-            <MudButton Class="mo-vl-soft-action mo-vl-role--primary" StartIcon="@MoIcons.Cable" Size="Size.Small" Disabled="@(Busy || batch.Length == 0)"
-                       OnClick="@(() => OnBatch.InvokeAsync(batch))">@L[batchKey, batch.Length]</MudButton>
+            @if (pending.Length > 0)
+            {
+                <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@Busy"
+                        @onclick="() => OnBatch.InvokeAsync(batch)">
+                    <MoIcon Icon="@MoIcons.Cable" Size="15px" />@L[batchKey, batch.Length]
+                </button>
+            }
+            else
+            {
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Cable" Size="Size.Small" Disabled="@(Busy || batch.Length == 0)"
+                           OnClick="@(() => OnBatch.InvokeAsync(batch))">@L[batchKey, batch.Length]</MudButton>
+            }
         </header>
         <div class="kf-cluster-controls">
             <div class="kf-toolbar">
@@ -67,7 +77,7 @@ else
                 }
                 @if (q.Length + status.Length + owner.Length > 0)
                 {
-                    <button class="kf-plain" type="button" @onclick='() => Clear("q", "status", "owner")'>@L["Replica:ClearFilters"]</button>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick='() => Clear("q", "status", "owner")'>@L["Replica:ClearFilters"]</MudButton>
                 }
             </div>
             @if (overrides != 0)
@@ -122,13 +132,13 @@ else
                                     <div class="kf-row-actions">
                                         @if (!selected)
                                         {
-                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnSelect.InvokeAsync(cluster))">@L["Replica:UseCluster"]</MudButton>
+                                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnSelect.InvokeAsync(cluster))">@L["Replica:UseCluster"]</MudButton>
                                         }
-                                        <MudIconButton Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
+                                        <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
                                                        Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => OnTest.InvokeAsync(cluster))" />
-                                        <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" title="@L[locked ? "Replica:RuntimeLocked" : "Common:Actions:Edit"]" aria-label="@L["Common:Actions:Edit"]"
+                                        <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Edit" Size="Size.Small" title="@L[locked ? "Replica:RuntimeLocked" : "Common:Actions:Edit"]" aria-label="@L["Common:Actions:Edit"]"
                                                        Disabled="@(Busy || locked)" OnClick="@(() => OnEdit.InvokeAsync(cluster))" />
-                                        <MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error"
+                                        <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error"
                                                        title="@L[locked ? "Replica:RuntimeLocked" : cluster.Ownership == KafkaClusterOwnership.ModuleConfig ? "Replica:HostDefinition" : "Common:Actions:Delete"]"
                                                        aria-label="@L["Common:Actions:Delete"]" Disabled="@(Busy || cluster.Ownership != KafkaClusterOwnership.ConsoleManaged)" OnClick="@(() => OnDelete.InvokeAsync(cluster))" />
                                     </div>

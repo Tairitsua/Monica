@@ -88,6 +88,7 @@
 .kafka-workbench ::deep .kf-inventory { padding: 14px; }
 .kafka-workbench ::deep .kf-cluster-controls { display: grid; gap: 7px; border-top: 1px solid var(--mud-palette-divider); }
 .kafka-workbench ::deep .kf-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.kafka-workbench ::deep .mo-vl-chips > .mo-vl-button { align-self: center; }
 .kafka-workbench ::deep .kf-cluster-controls .kf-toolbar .kf-search { margin-inline-start: auto; }
 .kafka-workbench ::deep .kf-sort { min-width: 128px; margin-inline-start: auto; }
 .kafka-workbench ::deep .kf-active-filters { margin-top: 8px; }
@@ -99,8 +100,6 @@
 .kafka-workbench ::deep .kf-search input {
     width: 100%; min-width: 0; color: var(--mud-palette-text-primary); outline: none; border: 0; background: transparent; font: inherit;
 }
-.kafka-workbench ::deep .kf-plain { background: none; border: 0; color: color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary)); cursor: pointer; font: inherit; }
-.kafka-workbench ::deep .kf-plain:hover { text-decoration: underline; }
 .kafka-workbench ::deep .kf-inventory .kf-region-heading { margin-bottom: 12px; }
 
 .kafka-workbench ::deep .kf-dist-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px; align-items: baseline; margin-bottom: 5px; }

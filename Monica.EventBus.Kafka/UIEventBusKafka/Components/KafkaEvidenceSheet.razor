@@ -141,7 +141,7 @@
     private RenderFragment TitleBlock => @<div class="kf-evidence-title"><KafkaEvidenceHeading Identity="@Heading">
         @if (Drill is not null)
         {
-            <MudIconButton Icon="@MoIcons.ArrowLeft" title="@L["Replica:BackToTopic"]" aria-label="@L["Replica:BackToTopic"]"
+            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.ArrowLeft" title="@L["Replica:BackToTopic"]" aria-label="@L["Replica:BackToTopic"]"
                            OnClick='() => Set("group", null)' />
         }
         else
@@ -175,9 +175,11 @@
             <div class="kf-evidence-actions">
                 @if (!topic.IsInternal && topic.IsMetadataAvailable && State.CanAdminSelectedCluster)
                 {
-                    <MudButton StartIcon="@MoIcons.List" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnPartitions.InvokeAsync(topic))">@L["Replica:IncreasePartitions"]</MudButton>
-                    <MudButton StartIcon="@MoIcons.Clock" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnRetention.InvokeAsync(topic))">@L["Replica:EditRetention"]</MudButton>
-                    <MudButton Class="mo-vl-soft-action mo-vl-role--error" StartIcon="@MoIcons.ClearList" Size="Size.Small" Disabled="@Busy" OnClick="ClearMessagesAsync">@L["Topics:Actions:ClearMessages"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.List" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnPartitions.InvokeAsync(topic))">@L["Replica:IncreasePartitions"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Clock" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnRetention.InvokeAsync(topic))">@L["Replica:EditRetention"]</MudButton>
+                    <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Busy" @onclick="ClearMessagesAsync">
+                        <MoIcon Icon="@MoIcons.ClearList" Size="15px" />@L["Topics:Actions:ClearMessages"]
+                    </button>
                 }
                 <MoCopyButton AsCommand="true" Label="@L["Replica:CopyIdentity"]" Value="@Name" />
             </div>
@@ -201,7 +203,7 @@
             <div class="kf-evidence-body">
                 <div class="kf-evidence-controls">
                     <p>@(_messages is { } sample ? L["Topics:MessagesDialog:ReadHint", sample.MaxMessages, UiTime.Format(sample.CapturedAt)] : L["Replica:PreviewBound", PREVIEW_LIMIT])</p>
-                    <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(_loading || !State.CanAdminSelectedCluster)" OnClick="ReloadAsync">@L["Replica:ReloadSample"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(_loading || !State.CanAdminSelectedCluster)" OnClick="ReloadAsync">@L["Replica:ReloadSample"]</MudButton>
                 </div>
                 @ReadState(_messages is not null)
                 @if (_messages is { } batch) { @MessageBlock(batch) }
@@ -244,7 +246,7 @@
 
     private RenderFragment ClusterBlock(KafkaClusterSummary cluster) => @<text>
         <div class="kf-evidence-actions">
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
                        OnClick="@(() => OnTest.InvokeAsync(cluster))">@L["Clusters:Actions:Test"]</MudButton>
             <MoCopyButton AsCommand="true" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId" />
         </div>
@@ -360,7 +362,7 @@
             long? lag = metrics.Length > 0 && metrics.All(m => m.TotalLag.HasValue) ? metrics.Sum(m => m.TotalLag.GetValueOrDefault()) : null;
         }
         <div class="kf-evidence-actions">
-            <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@_loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@_loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
             <MoCopyButton AsCommand="true" Value="@groupId" Label="@L["Replica:CopyIdentity"]" />
         </div>
         <MoFactGrid Facts="@([

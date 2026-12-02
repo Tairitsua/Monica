@@ -77,7 +77,7 @@ else
                 }
                 @if (q.Length + scope.Length + topology.Length + ret.Length + sort.Length != 0)
                 {
-                    <button class="kf-plain" type="button" @onclick='() => Clear("q", "scope", "topo", "ret", "sort")'>@L["Replica:ClearFilters"]</button>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick='() => Clear("q", "scope", "topo", "ret", "sort")'>@L["Replica:ClearFilters"]</MudButton>
                 }
             </div>
             <div class="kf-sort">
@@ -102,7 +102,7 @@ else
         @if (rows.Length == 0)
         {
             <MoContentState><h2>@L[topics.Count == 0 ? "Topics:Empty" : "Replica:NoMatches"]</h2>
-                @if (topics.Count == 0) { <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@Busy" OnClick="OnCreate">@L["Replica:CreateTopic"]</MudButton> }
+                @if (topics.Count == 0) { <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@Busy" OnClick="OnCreate">@L["Replica:CreateTopic"]</MudButton> }
             </MoContentState>
         }
         else
@@ -141,8 +141,9 @@ else
                             <td data-label="@L["Workbench:Titles:ConsumerGroups"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName, "groups")">@groupCount</a></td>
                             <td data-label="@L["Replica:Commands"]">
                                 <div class="kf-row-actions">
-                                    <MudIconButton Size="Size.Small" Icon="@MoIcons.List" Href="@Inspect("topic", row.TopicName)" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" />
-                                    <MudMenu Icon="@MoIcons.MoreHorizontal" Size="Size.Small" Disabled="@(!mutable)" aria-label="@L["Replica:TopicActions", row.TopicName]">
+                                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Size="Size.Small" Icon="@MoIcons.List" Href="@Inspect("topic", row.TopicName)" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" />
+                                    <MudMenu Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.MoreHorizontal" Size="Size.Small"
+                                             Disabled="@(!mutable)" AriaLabel="@L["Replica:TopicActions", row.TopicName]">
                                         <MudMenuItem OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))">@L["Replica:IncreasePartitions"]</MudMenuItem>
                                         <MudMenuItem OnClick="@(() => OnUpdateRetention.InvokeAsync(row))">@L["Replica:EditRetention"]</MudMenuItem>
                                         <MudMenuItem OnClick="@(() => OnClearMessages.InvokeAsync(row))">@L["Topics:Actions:ClearMessages"]</MudMenuItem>

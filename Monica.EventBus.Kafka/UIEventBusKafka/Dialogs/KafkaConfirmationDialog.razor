@@ -4,8 +4,8 @@
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
     <DialogContent><p>@Message</p><code style="white-space:pre-line;overflow-wrap:anywhere">@Identity</code></DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@Action</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@Action</MudButton>
     </DialogActions>
 </MudDialog>
 

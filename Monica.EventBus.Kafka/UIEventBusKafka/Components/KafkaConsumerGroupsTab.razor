@@ -97,7 +97,7 @@ else
                 }
                 @if (q.Length + lifecycle.Length + lagTier.Length + sort.Length != 0)
                 {
-                    <button class="kf-plain" type="button" @onclick='() => Clear("q", "state", "lag", "sort")'>@L["Replica:ClearFilters"]</button>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick='() => Clear("q", "state", "lag", "sort")'>@L["Replica:ClearFilters"]</MudButton>
                 }
             </div>
             <div class="kf-sort">
@@ -144,7 +144,7 @@ else
                                 }
                                 @if (row.Metrics.Count == 0) { <span class="kf-muted">@L["Replica:Unavailable"]</span> }
                             </div></td>
-                            <td data-label="@L["Replica:Commands"]"><MudIconButton Size="Size.Small" Icon="@MoIcons.Info" Href="@url" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" /></td>
+                            <td data-label="@L["Replica:Commands"]"><MudIconButton Class="mo-vl-icon-button" Ripple="false" Size="Size.Small" Icon="@MoIcons.Info" Href="@url" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" /></td>
                         </tr>
                     }
                 </tbody>

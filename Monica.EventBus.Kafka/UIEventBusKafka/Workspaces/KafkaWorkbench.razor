@@ -22,22 +22,22 @@
             {
                 <div class="kf-captured"><small>@L["Replica:Captured"]</small><time datetime="@at.ToString("O")">@UiTime.FormatTime(at)</time></div>
             }
-            <MudButton Variant="@(Workspace == KafkaWorkspace.ConsumerGroups || (Workspace == KafkaWorkspace.Overview && State.CanAdminSelectedCluster) ? Variant.Filled : Variant.Outlined)"
-                       Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@IsWorking"
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="@(Workspace == KafkaWorkspace.ConsumerGroups || (Workspace == KafkaWorkspace.Overview && State.CanAdminSelectedCluster) ? Variant.Filled : Variant.Outlined)"
+                       Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@IsWorking"
                        OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
             @switch (Workspace)
             {
                 case KafkaWorkspace.Clusters:
-                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateClusterAsync">@L["Replica:NewCluster"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateClusterAsync">@L["Replica:NewCluster"]</MudButton>
                     break;
                 case KafkaWorkspace.Topics when State.CanAdminSelectedCluster:
-                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateTopicAsync">@L["Replica:CreateTopic"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateTopicAsync">@L["Replica:CreateTopic"]</MudButton>
                     break;
                 case KafkaWorkspace.Performance when State.CanAdminSelectedCluster:
-                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Camera" Disabled="@(IsWorking || State.IsPerformanceSampling)" OnClick="CapturePerformanceAsync">@L["Replica:CaptureNow"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Camera" Disabled="@(IsWorking || State.IsPerformanceSampling)" OnClick="CapturePerformanceAsync">@L["Replica:CaptureNow"]</MudButton>
                     break;
                 case KafkaWorkspace.Overview when State.SelectedCluster is { Config.HasDirectKafkaAccess: true, IsReachable: false } candidate:
-                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Cable" Disabled="@IsWorking" OnClick="@(() => TestClusterAsync(candidate))">@L["Clusters:Actions:Test"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Cable" Disabled="@IsWorking" OnClick="@(() => TestClusterAsync(candidate))">@L["Clusters:Actions:Test"]</MudButton>
                     break;
             }
         </Actions>
@@ -75,9 +75,9 @@
                 </MudSelect>
                 @if (State.SelectedCluster is { } cluster)
                 {
-                    <MudIconButton Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
+                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
                                    Disabled="@(IsWorking || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => TestClusterAsync(cluster))" />
-                    <MudIconButton Icon="@MoIcons.Info" Size="Size.Small" Href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)"
+                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Info" Size="Size.Small" Href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)"
                                    title="@L["Common:Actions:Details"]" aria-label="@L["Common:Actions:Details"]" />
                 }
             </div>
@@ -95,7 +95,7 @@
     {
         <section class="mo-vl-panel"><MoContentState>
             <MoIcon Icon="@MoIcons.Error" Size="20px" /><h2>@L["Replica:LoadFailed"]</h2><p>@State.ErrorMessage</p>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
         </MoContentState></section>
     }
     else
@@ -118,12 +118,12 @@
                 <p>@L[$"Replica:ClusterGate:{ClusterStatus}"]</p>
                 @if (State.SelectedCluster is { Config.HasDirectKafkaAccess: true } selected)
                 {
-                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@IsWorking"
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Disabled="@IsWorking"
                                OnClick="@(() => TestClusterAsync(selected))" StartIcon="@MoIcons.Cable">@L["Clusters:Actions:Test"]</MudButton>
                 }
                 else
                 {
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@WorkspaceUrl(KafkaWorkspace.Clusters)">@L["Workbench:Titles:Clusters"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Href="@WorkspaceUrl(KafkaWorkspace.Clusters)">@L["Workbench:Titles:Clusters"]</MudButton>
                 }
             </MoContentState></section>
         }
