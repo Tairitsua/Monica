@@ -1,113 +1,96 @@
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudTooltip Delay="300" Arrow="true" Placement="@Placement">
-    <ChildContent>
+<div class="configuration-schema-anchor" data-dismissed="@(_dismissed ? "true" : null)"
+     @onmouseenter="ResetTooltip" @onfocusin="ResetTooltip" @onkeydown="DismissOnEscape">
+    @if (OnClick.HasDelegate)
+    {
+        <button type="button" class="configuration-schema-trigger" aria-haspopup="dialog" aria-describedby="@_tooltipId" @onclick="OpenPublicationAsync">
+            <MoIcon Icon="@MoIcons.Layers" Size="12px" />@ChipLabel
+        </button>
+    }
+    else
+    {
+        <span class="configuration-schema-trigger" tabindex="0" aria-describedby="@_tooltipId">
+            <MoIcon Icon="@MoIcons.Layers" Size="12px" />@ChipLabel
+        </span>
+    }
+    <div id="@_tooltipId" class="configuration-schema-pop" role="tooltip">
+        <div class="configuration-schema-pop-heading">
+            <MoIcon Icon="@MoIcons.Layers" Size="13px" />
+            <strong>@L["State:Definitions:SchemaMetadataTitle"]</strong>
+        </div>
+        <dl>
+            <div>
+                <dt>@L["State:Definitions:SchemaVersionDetail", SchemaVersion]</dt>
+                <dd><code>@L["State:Definitions:DefinitionRevisionDetail", DefinitionRevision]</code></dd>
+            </div>
+            <div>
+                <dt>@L["State:Definitions:SchemaHashDetail"]</dt>
+                <dd><code aria-label="@SchemaHash" title="@SchemaHash">@ShortHash</code></dd>
+            </div>
+            @if (ValidationContract is not null)
+            {
+                <div>
+                    <dt>@L["State:Definitions:SchemaValidationCapability"]</dt>
+                    <dd>@L[CapabilityKey]</dd>
+                </div>
+                @if (ValidationContract.Revision is { Length: > 0 } revision)
+                {
+                    <div>
+                        <dt>@L["State:Definitions:SchemaValidationRevision"]</dt>
+                        <dd><code aria-label="@revision" title="@revision">@ConfigurationSchemaIdentity.ShortHash(revision)</code></dd>
+                    </div>
+                }
+            }
+        </dl>
         @if (OnClick.HasDelegate)
         {
-            <MudChip T="string"
-                     Size="@Size"
-                     Color="@Color"
-                     Variant="@Variant"
-                     OnClick="HandleClick">
-                @ChipLabel
-            </MudChip>
+            <div class="configuration-schema-pop-footer">
+                <MoIcon Icon="@MoIcons.History" Size="12px" />
+                <span>@L["State:Definitions:SchemaPublicationHint"]</span>
+            </div>
         }
-        else
-        {
-            <MudChip T="string"
-                     Size="@Size"
-                     Color="@Color"
-                     Variant="@Variant">
-                @ChipLabel
-            </MudChip>
-        }
-    </ChildContent>
-    <TooltipContent>
-        <div class="configuration-schema-metadata-tooltip">
-            <MudStack Spacing="1">
-                <MudText Typo="Typo.caption" Class="configuration-schema-metadata-title">
-                    @L["State:Definitions:SchemaMetadataTitle"]
-                </MudText>
-                <MudText Typo="Typo.caption">
-                    @L["State:Definitions:SchemaVersionDetail", SchemaVersion]
-                </MudText>
-                <MudText Typo="Typo.caption">
-                    @L["State:Definitions:DefinitionRevisionDetail", DefinitionRevision]
-                </MudText>
-                <MudText Typo="Typo.caption">@L["State:Definitions:SchemaHashDetail"]</MudText>
-                <MudText Typo="Typo.caption" Class="configuration-schema-hash-short">
-                    @ShortHash
-                </MudText>
-                <MudText Typo="Typo.caption" Class="configuration-schema-hash-value">
-                    @DisplayHash
-                </MudText>
-                @if (ValidationContract is not null)
-                {
-                    <MudText Typo="Typo.caption">@L["Validation:Capability", CapabilityText]</MudText>
-                    <MudText Typo="Typo.caption">
-                        @(string.IsNullOrWhiteSpace(ValidationContract.Revision)
-                            ? L["Validation:RevisionUnavailable"] : L["Validation:Revision", ValidationContract.Revision])
-                    </MudText>
-                }
-            </MudStack>
-        </div>
-    </TooltipContent>
-</MudTooltip>
+    </div>
+</div>
 
 @code {
+    private readonly string _tooltipId = $"configuration-schema-{Guid.NewGuid():N}";
+    private bool _dismissed;
+
+    /// <summary>Gets or sets the version of the structural schema.</summary>
     [Parameter] public int SchemaVersion { get; set; }
+    /// <summary>Gets or sets the definition revision including metadata changes.</summary>
     [Parameter] public int DefinitionRevision { get; set; }
+    /// <summary>Gets or sets the full schema hash. The hover card displays a shortened hash.</summary>
     [Parameter] public string? SchemaHash { get; set; }
-    /// <summary>Gets the owner's executable contract when full definition metadata is available.</summary>
+    /// <summary>Gets or sets the owner's validation contract when full metadata is available.</summary>
     [Parameter] public ConfigurationValidationContract? ValidationContract { get; set; }
-    [Parameter] public bool CompactLabel { get; set; }
-    [Parameter] public Size Size { get; set; } = Size.Small;
-    [Parameter] public Color Color { get; set; } = Color.Primary;
-    [Parameter] public Variant Variant { get; set; } = Variant.Outlined;
-    [Parameter] public Placement Placement { get; set; } = Placement.Bottom;
+    /// <summary>Gets or sets the optional action that opens publication history from the schema badge.</summary>
     [Parameter] public EventCallback OnClick { get; set; }
 
-    private string ChipLabel => CompactLabel
-        ? L["State:Definitions:SchemaVersionCompactChip", SchemaVersion]
-        : L["State:Definitions:SchemaVersionChip", SchemaVersion, DefinitionRevision];
+    private string ChipLabel => L["State:Definitions:SchemaVersionChip", SchemaVersion, DefinitionRevision];
 
-    private string CapabilityText => ValidationContract?.Capability switch
+    private string CapabilityKey => ValidationContract?.Capability switch
     {
-        ConfigurationValidationCapability.PortableOnly => L["Validation:CapabilityPortableOnly"].Value,
-        ConfigurationValidationCapability.ObjectCode => L["Validation:CapabilityObjectCode"].Value,
-        _ => L["Validation:CapabilityUnknown"].Value
+        ConfigurationValidationCapability.PortableOnly => "Validation:CapabilityPortableOnly",
+        ConfigurationValidationCapability.ObjectCode => "Validation:CapabilityObjectCode",
+        _ => "Validation:CapabilityUnknown"
     };
 
-    private string DisplayHash =>
-        string.IsNullOrWhiteSpace(SchemaHash)
-            ? L["State:Definitions:SchemaHashMissing"].Value
-            : SchemaHash;
+    private string ShortHash => string.IsNullOrWhiteSpace(SchemaHash)
+        ? L["State:Definitions:SchemaHashMissing"].Value
+        : ConfigurationSchemaIdentity.ShortHash(SchemaHash);
 
-    private string ShortHash
+    private void ResetTooltip() => _dismissed = false;
+
+    private void DismissOnEscape(KeyboardEventArgs args)
     {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(SchemaHash))
-            {
-                return L["State:Definitions:SchemaHashMissing"].Value;
-            }
-
-            var hash = SchemaHash;
-            if (hash.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) && hash.Length > 22)
-            {
-                return $"{hash[..14]}...{hash[^8..]}";
-            }
-
-            return hash.Length > 24 ? $"{hash[..12]}...{hash[^8..]}" : hash;
-        }
+        if (args.Key == "Escape") _dismissed = true;
     }
 
-    private async Task HandleClick()
+    private Task OpenPublicationAsync()
     {
-        if (OnClick.HasDelegate)
-        {
-            await OnClick.InvokeAsync();
-        }
+        _dismissed = true;
+        return OnClick.InvokeAsync();
     }
 }

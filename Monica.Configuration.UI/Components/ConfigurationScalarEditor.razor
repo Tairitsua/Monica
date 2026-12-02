@@ -7,8 +7,8 @@
     @if (Node.ValueKind == ConfigurationValueKind.Boolean)
     {
         <div class="cfg-bool-segment" role="group" aria-label="@EditorLabel">
-            <button type="button" aria-pressed="@(_boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(true)">@L["Console:State:TrueValue"]</button>
-            <button type="button" aria-pressed="@(_boolValue ? "false" : "true")" disabled="@Disabled" @onclick="() => OnBoolChanged(false)">@L["Console:State:FalseValue"]</button>
+            <button type="button" aria-pressed="@(_boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(true)">true</button>
+            <button type="button" aria-pressed="@(_boolValue ? "false" : "true")" disabled="@Disabled" @onclick="() => OnBoolChanged(false)">false</button>
         </div>
     }
     else if (IsNumeric)
@@ -168,7 +168,12 @@
         }
     }
     @if (IsModified && (OriginalText ?? PendingChange?.OriginalDisplayValue) is { } original)
-    { <small class="cfg-original">@L["Console:State:Original"] <del>@(Visibility.ShouldMask(Node.IsSensitive) ? L["State:Value:Sensitive"] : original)</del></small> }
+    {
+        <div class="cfg-original">
+            <span>@L["Console:State:Original"]</span>
+            <del>@FormatOriginal(original)</del>
+        </div>
+    }
 </div>
 
 @code {
@@ -236,9 +241,18 @@
     private string EditorClass => string.Join(' ', new[]
     {
         "configuration-scalar-editor",
-        IsModified ? "modified-input" : null,
-        HasError ? "invalid-input" : null
+        IsModified ? "is-staged" : null,
+        HasError ? "is-invalid" : null
     }.Where(static value => !string.IsNullOrWhiteSpace(value)));
+
+    private string FormatOriginal(string value)
+    {
+        if (Visibility.ShouldMask(Node.IsSensitive || PendingChange?.IsSensitive == true))
+            return L["State:Value:Hidden"];
+        if (Node.ValueKind == ConfigurationValueKind.Boolean && bool.TryParse(value, out var boolean))
+            return boolean ? "true" : "false";
+        return value.Length == 0 ? "—" : value;
+    }
 
     private string EditorInstanceKey => $"{Node.RelativePath.ToCanonicalString()}:{Node.ValueKind}:{_editorResetVersion}";
 

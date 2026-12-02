@@ -1,12 +1,8 @@
-@using Monica.Configuration.UI.Localization
 @inject ConfigurationFacade Facade
-@inject IDialogService DialogService
 @inject IStringLocalizer<ConfigurationUIResource> L
 @inject Microsoft.Extensions.Options.IOptions<Monica.Modules.ModuleConfigurationUIOption> UIOptions
 @implements IAsyncDisposable
-@using Monica.UI.Shared.Components.Dialogs
 
-@* The native dialog portal owns the viewport box. The inner form and preview use isolated styles. *@
 <style>
     .mud-dialog.configuration-save-group-dialog {
         width: min(1320px, 96vw);
@@ -17,130 +13,160 @@
     }
     .configuration-save-group-dialog .cfg-save-dialog-title,
     .configuration-save-group-dialog .cfg-save-dialog-actions { flex: none; }
-    .configuration-save-group-dialog .cfg-save-dialog-title {
-        padding: 14px 20px;
-        border-bottom: 1px solid var(--mud-palette-divider);
-    }
-    .configuration-save-group-dialog .cfg-save-dialog-content {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-        padding: 0;
-        overflow: hidden;
-    }
-    .configuration-save-group-dialog .cfg-save-dialog-actions {
-        flex-wrap: wrap;
-        border-top: 1px solid var(--mud-palette-divider);
-        padding: 10px 20px;
-    }
+    .configuration-save-group-dialog .cfg-save-dialog-title { padding: 15px 20px; border-bottom: 1px solid var(--mud-palette-divider); }
+    .configuration-save-group-dialog .cfg-save-dialog-content { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+    .configuration-save-group-dialog .cfg-save-dialog-actions { flex-wrap: wrap; border-top: 1px solid var(--mud-palette-divider); padding: 13px 20px; }
     @@media (max-width: 780px) {
-        .mud-dialog.configuration-save-group-dialog:has(.cfg-review-phone-tabs) {
+        .mud-dialog.configuration-save-group-dialog {
             width: 100vw;
             height: 100dvh;
             max-height: 100dvh;
             border-radius: 0 !important;
         }
-        .configuration-save-group-dialog .cfg-save-dialog-actions {
-            padding: 10px 12px max(10px, env(safe-area-inset-bottom));
-        }
+        .configuration-save-group-dialog .cfg-save-dialog-title { padding: 12px 16px; }
+        .configuration-save-group-dialog .cfg-save-dialog-actions { padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
     }
 </style>
+
 <MudDialog Class="configuration-save-group-dialog" TitleClass="cfg-save-dialog-title" ContentClass="cfg-save-dialog-content"
            ActionsClass="cfg-save-dialog-actions" Gutters="false" DefaultFocus="DefaultFocus.None">
-    <TitleContent><MoDialogHeading Text="@L["Workbench:Review"]" /></TitleContent>
+    <TitleContent>
+        <div class="cfg-save-heading">
+            <div class="cfg-save-identity">
+                <span class="cfg-save-tile @HeadingRole.ToCssClass()"><MoIcon Icon="@MoIcons.Save" Size="19px" /></span>
+                <div class="cfg-save-subject">
+                    <div class="cfg-save-title-line">
+                        <MoDialogHeading Text="@L["Dialogs:SaveGroup:Title"]" />
+                        <ConfigurationBadge Role="MoVisualRole.Primary">+@_review.Changes.Count</ConfigurationBadge>
+                        @if (BlockingCount > 0)
+                        {
+                            <ConfigurationBadge Role="MoVisualRole.Error">@L["PendingReview:IssueCount", BlockingCount]</ConfigurationBadge>
+                        }
+                        <ConfigurationBadge Outline="true">@L[_reviewingImpact ? "Dialogs:SaveGroup:ImpactStep" : "Dialogs:SaveGroup:ReviewStep"]</ConfigurationBadge>
+                    </div>
+                    <code>@L["Dialogs:SaveGroup:DefinitionCount", _review.Definitions.Count]</code>
+                </div>
+            </div>
+            <div class="cfg-save-header-actions">
+                @if (AllowDock && !_reviewingImpact)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Columns" Disabled="@_saving" OnClick="Dock">@L["Console:State:Dock"]</MudButton>
+                }
+                <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Common:Actions:Close"]" Disabled="@_saving" OnClick="Cancel" />
+            </div>
+        </div>
+    </TitleContent>
     <DialogContent>
-        <p class="configuration-save-group-intro">@L["Workbench:SaveHelp"]</p>
-        <div class="cfg-review-phone-tabs" role="group" aria-label="@L["Workbench:Review"]">
-            @foreach (var tab in new[] { "AuditDetails", "ChangeReview", "Validation" })
-        { <button type="button" aria-pressed="@((_phoneTab == tab) ? "true" : "false")" @onclick="() => _phoneTab = tab">@L["Workbench:" + tab]</button> }</div>
-        <div class="configuration-save-group-dialog-body" data-phone="@_phoneTab">
-            <section class="configuration-save-group-form" aria-label="@L["Workbench:AuditDetails"]">
-                <h3>@L["Workbench:AuditDetails"]</h3>
-                <MudStack Spacing="3">
-                    <MudTextField T="string"
-                                  @bind-Value="_label"
-                                  Label="@L["Group:Label"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Disabled="_saving"
-                                  Required="true"
-                                  RequiredError="@L["Workbench:LabelRequired"]" />
-                    <MudTextField T="string"
-                                  @bind-Value="_reason"
-                                  Label="@L["Group:Reason"]"
-                                  Variant="Variant.Outlined"
-                                  Disabled="_saving"
-                                  Lines="2" />
-
-                    @if (!string.IsNullOrWhiteSpace(_error))
-                    {
-                        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert>
-                    }
-                    @if (_review.ValidationIssues.Count > 0)
-                    {
-                        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">
-                            @L["Dialogs:SaveGroup:Validation:BlockedSummary", _review.ValidationIssues.Count]
-                        </MudAlert>
-                    }
+        @if (!_reviewingImpact)
+        {
+            <div class="cfg-review-phone-tabs" role="group" aria-label="@L["Workbench:Review"]">
+                <button type="button" aria-pressed="@(_mobilePane == ReviewPane.Audit ? "true" : "false")" @onclick="() => SelectPhonePane(ReviewPane.Audit)">@L["Workbench:AuditDetails"]</button>
+                <button type="button" aria-pressed="@(_mobilePane == ReviewPane.Diff ? "true" : "false")" @onclick="() => SelectPhonePane(ReviewPane.Diff)">@L["PendingReview:Tabs:DefinitionDiff"]</button>
+                <button type="button" aria-pressed="@(_mobilePane == ReviewPane.Items ? "true" : "false")" @onclick="() => SelectPhonePane(ReviewPane.Items)">@L["PendingReview:Tabs:ItemList"]</button>
+            </div>
+            <div class="configuration-save-group-dialog-body" data-phone="@_mobilePane">
+                <section class="configuration-save-group-form" aria-label="@L["Workbench:AuditDetails"]">
+                    <label class="cfg-save-field">
+                        <span>@L["Dialogs:SaveGroup:AuditLabel"]</span>
+                        <input type="text" @bind="_label" @bind:event="oninput" required disabled="@_saving" />
+                    </label>
+                    <label class="cfg-save-field">
+                        <span>@L["Dialogs:SaveGroup:AuditReason"]</span>
+                        <textarea @bind="_reason" @bind:event="oninput" rows="2" disabled="@_saving"></textarea>
+                    </label>
                     @if (ExternalChangeCount > 0)
                     {
-                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">
-                            @L["Dialogs:SaveGroup:ExternalTargetSummary", ExternalChangeCount]
-                        </MudAlert>
+                        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Dialogs:SaveGroup:ExternalTargetSummary", ExternalChangeCount]</MoSemanticCallout>
                     }
-                </MudStack>
-            </section>
-
-            <section class="configuration-save-group-preview" aria-label="@L["Workbench:ChangeReview"]">
-                <h3>@L["Workbench:ChangeReview"]</h3>
-                <ConfigurationPendingReviewTabs Review="_review"
-                                                ActionMode="ConfigurationPendingReviewActionMode.Undo"
-                                                ActionsDisabled="@(_saving || _previewing)"
-                                                JumpIssueRequested="JumpToIssue"
-                                                JumpChangeRequested="JumpToChange"
-                                                UndoRequested="UndoReviewAsync" />
-                <div class="cfg-review-validation">
-                @if (_previewing)
+                </section>
+                <section class="configuration-save-group-preview" aria-label="@L["Workbench:ChangeReview"]">
+                    @if (_previewing)
+                    {
+                        <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Validation:PreviewPending"]</p></div>
+                    }
+                    else if (_error is not null)
+                    {
+                        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@_error</MoSemanticCallout>
+                    }
+                    @if (_validationPreview is { CanApply: false } failed)
+                    {
+                        <section class="cfg-save-blockers" aria-label="@L["Dialogs:SaveGroup:Blocked"]">
+                            @foreach (var problem in failed.Problems)
+                            {
+                                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error" Title="@problem.DefinitionKey">@problem.Message</MoSemanticCallout>
+                            }
+                            <ConfigurationValidationIssueList Issues="@PreviewIssues" JumpRequested="JumpToIssue" />
+                        </section>
+                    }
+                    <ConfigurationPendingReviewTabs Review="_review" ActivePanelIndex="@_reviewTab" ActivePanelIndexChanged="SelectReviewTab"
+                                                    ActionMode="ConfigurationPendingReviewActionMode.Undo"
+                                                    ActionsDisabled="@(_saving || _previewing || _loadingImpact)"
+                                                    JumpIssueRequested="JumpToIssue" JumpChangeRequested="JumpToChange" UndoRequested="UndoReviewAsync" />
+                </section>
+            </div>
+        }
+        else
+        {
+            <ConfigurationAffectedServiceConfirmationDialog ChangeCount="@_review.Changes.Count" Impact="@_impact" AnalysisError="@_impactError" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <div class="cfg-save-footer">
+            <div role="status">
+                @if (_saving) { @L["Dialogs:SaveGroup:Saving"] }
+                else if (_loadingImpact) { @L["Common:States:Loading"] }
+                else if (BlockingCount > 0) { @L["Dialogs:SaveGroup:Blocked"] }
+            </div>
+            <div class="cfg-save-footer-actions">
+                @if (_reviewingImpact)
                 {
-                    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:PreviewPending"]</MudAlert>
-                    <MudProgressLinear Indeterminate="true" />
-                }
-                else if (_validationPreview is not null)
-                {
-                    <h3 class="configuration-validation-heading">@L["Workbench:Validation"]</h3>
-                    <ConfigurationMutationValidationPreview Preview="_validationPreview" JumpRequested="JumpToIssue" />
+                    <MudButton @ref="_backButton" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowLeft" OnClick="BackToReview" Disabled="@_saving">@L["Dialogs:SaveGroup:BackToReview"]</MudButton>
+                    <MudButton Color="@(_impact?.RequiresRestart != false ? Color.Warning : Color.Primary)"
+                               Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="SaveAsync" Disabled="@(!CanSave)">
+                        @L[_impact is null ? "Dialogs:SaveGroup:Impact:Actions:SaveAnyway" : "Dialogs:SaveGroup:Impact:Actions:ConfirmSave"]
+                    </MudButton>
                 }
                 else
                 {
-                    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:PreviewRequired"]</MudAlert>
+                    <MudButton @ref="_cancelButton" Variant="Variant.Outlined" OnClick="Cancel" Disabled="@_saving">@L["Common:Actions:Cancel"]</MudButton>
+                    @if (_error is not null && _review.Changes.Count > 0)
+                    {
+                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="RefreshValidationAsync" Disabled="@(_saving || _previewing)">@L["Validation:PreviewRefresh"]</MudButton>
+                    }
+                    @if (UIOptions.Value.EnableAffectedServiceConfirmation)
+                    {
+                        <MudButton @ref="_continueButton" Color="Color.Primary" Variant="Variant.Filled" EndIcon="@MoIcons.ArrowRight" OnClick="ReviewImpactAsync" Disabled="@(!CanSave)">
+                            @L["Dialogs:SaveGroup:ReviewAffectedServices"]
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="SaveAsync" Disabled="@(!CanSave)">
+                            @L["Group:SaveCount", _review.Changes.Count]
+                        </MudButton>
+                    }
                 }
-                </div>
-            </section>
-
-            @if (_saving)
-            {
-                <MudProgressLinear Indeterminate="true" />
-            }
+            </div>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton @ref="_cancelButton" OnClick="Cancel" Disabled="_saving">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Outlined" OnClick="RefreshValidationAsync" Disabled="@(_saving || _previewing)">
-            @L["Validation:PreviewRefresh"]
-        </MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.Save"
-                   OnClick="SaveAsync"
-                   Disabled="@(!CanSave)">
-            @L["Group:SaveCount", _review.Changes.Count]
-        </MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    private string _phoneTab = "AuditDetails";
+    private enum ReviewPane { Audit, Diff, Items }
+    private ReviewPane _mobilePane;
+    private int _reviewTab;
+    private bool _reviewingImpact;
+    private bool _loadingImpact;
+    private bool _focusStep;
+    private string? _impactError;
+    private ConfigurationDefinitionChangeImpact? _impact;
     private MudButton _cancelButton = null!;
+    private MudButton _backButton = null!;
+    private MudButton _continueButton = null!;
+
+    /// <summary>Gets or sets whether this review can be docked in the calling editor.</summary>
+    [Parameter] public bool AllowDock { get; set; }
+
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> ValidationIssues { get; set; } = [];
@@ -162,7 +188,15 @@
 
     private int ExternalChangeCount => _review.Changes.Count(change => change.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource);
 
-    private bool CanSave => !_disposed && !_saving && !_previewing
+    private IReadOnlyList<ConfigurationValidationIssue> PreviewIssues => _validationPreview?.Definitions
+        .SelectMany(report => report.Issues)
+        .Select(ConfigurationValidationPresentation.FromCandidate)
+        .DistinctBy(issue => (issue.DefinitionKey, issue.LogicalPath, issue.ValidationError)).ToArray() ?? [];
+
+    private int BlockingCount => _review.ValidationIssues.Count + PreviewIssues.Count + (_validationPreview?.Problems.Count ?? 0);
+    private MoVisualRole HeadingRole => BlockingCount > 0 || _error is not null ? MoVisualRole.Error : MoVisualRole.Primary;
+
+    private bool CanSave => !_disposed && !_saving && !_previewing && !_loadingImpact
         && _review.Changes.Count > 0 && _review.ValidationIssues.Count == 0
         && !string.IsNullOrWhiteSpace(_label) && _previewRequest is not null
         && _validationPreview?.CanApply == true;
@@ -183,9 +217,61 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || _disposed) return;
-        try { await _cancelButton.FocusAsync(); }
+        if (_disposed || (!firstRender && !_focusStep)) return;
+        _focusStep = false;
+        var target = firstRender ? _cancelButton : _reviewingImpact ? _backButton : _continueButton;
+        try { await target.FocusAsync(); }
         catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    }
+
+    private void SelectPhonePane(ReviewPane pane)
+    {
+        _mobilePane = pane;
+        if (pane != ReviewPane.Audit) _reviewTab = pane == ReviewPane.Items ? 1 : 0;
+    }
+
+    private void SelectReviewTab(int index)
+    {
+        _reviewTab = index;
+        _mobilePane = index == 1 ? ReviewPane.Items : ReviewPane.Diff;
+    }
+
+    private async Task ReviewImpactAsync()
+    {
+        if (!CanSave) return;
+        _loadingImpact = true;
+        _impact = null;
+        _impactError = null;
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                var targets = _review.Changes.Select(static change => new ConfigurationParameterChangeTarget
+                {
+                    DefinitionKey = change.DefinitionKey,
+                    LogicalPath = change.LogicalPath
+                }).ToArray();
+
+                var result = await Facade.GetDefinitionChangeImpactAsync(targets);
+                token.ThrowIfCancellationRequested();
+                _impact = result.Data;
+                if (result.IsFailure() || _impact is null)
+                    _impactError = result.Message ?? L["Common:Errors:LoadFailed"].Value;
+                _reviewingImpact = true;
+                _focusStep = true;
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally
+        {
+            if (!_disposed) _loadingImpact = false;
+        }
+    }
+
+    private void BackToReview()
+    {
+        _reviewingImpact = false;
+        _focusStep = true;
     }
 
     private async Task SaveAsync()
@@ -197,12 +283,12 @@
 
     private async Task SaveCoreAsync()
     {
-        if (!CanSave || _previewRequest is null || _validationPreview is null)
+        if (!CanSave || _previewRequest is null || _validationPreview is null
+            || UIOptions.Value.EnableAffectedServiceConfirmation && !_reviewingImpact)
         {
             return;
         }
 
-        var generation = _previewGeneration;
         var request = _previewRequest with
         {
             Label = _label,
@@ -218,17 +304,6 @@
 
         try
         {
-            if (UIOptions.Value.EnableAffectedServiceConfirmation
-                && !await ConfirmAffectedServicesAsync(capturedChanges))
-            {
-                return;
-            }
-
-            if (_disposed || generation != _previewGeneration)
-            {
-                return;
-            }
-
             await MudDialog.SetOptionsAsync(options with { CloseOnEscapeKey = false, BackdropClick = false, CloseButton = false });
             if (_disposed) return;
             // Persistence is admitted without a caller cancellation token. Retirement drains its actual result.
@@ -249,6 +324,7 @@
                 _error = applyError.Message ?? L["Common:Errors:LoadFailed"].Value;
                 _validationPreview = applyResult.Data?.ValidationPreview;
                 _previewRequest = null;
+                _reviewingImpact = false;
                 return;
             }
 
@@ -257,6 +333,7 @@
                 _error = L["Validation:NotApplied"].Value;
                 _validationPreview = result.ValidationPreview;
                 _previewRequest = null;
+                _reviewingImpact = false;
                 return;
             }
 
@@ -343,48 +420,9 @@
         }
     }
 
-    private async Task<bool> ConfirmAffectedServicesAsync(IReadOnlyList<PendingChange> changes)
-    {
-        var targets = changes
-            .Select(static change => new ConfigurationParameterChangeTarget
-            {
-                DefinitionKey = change.DefinitionKey,
-                LogicalPath = change.LogicalPath
-            })
-            .ToArray();
+    private void Cancel() => MudDialog.Cancel();
 
-        ConfigurationDefinitionChangeImpact? impact = null;
-        string? analysisError = null;
-        var impactResult = await Facade.GetDefinitionChangeImpactAsync(targets);
-        var impactError = impactResult;
-        impact = impactResult.Data;
-        if (impactResult.IsFailure() || impact is null)
-        {
-            analysisError = impactError.Message ?? L["Common:Errors:LoadFailed"].Value;
-        }
-
-        if (_disposed)
-        {
-            return false;
-        }
-
-        var parameters = new DialogParameters<ConfigurationAffectedServiceConfirmationDialog>();
-        parameters.Add(dialog => dialog.ChangeCount, changes.Count);
-        parameters.Add(dialog => dialog.Impact, impact);
-        parameters.Add(dialog => dialog.AnalysisError, analysisError);
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationAffectedServiceConfirmationDialog>(
-            L["Dialogs:SaveGroup:Impact:Title"],
-            parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true }));
-        return result is { Canceled: false } && result.Data is true;
-    }
-
-
-
-    private void Cancel()
-    {
-        MudDialog.Cancel();
-    }
+    private void Dock() => MudDialog.Close(DialogResult.Ok(new SaveMutationGroupDialogResult { DockReviewRequested = true }));
 
     private void JumpToIssue(ConfigurationValidationIssue issue)
     {
@@ -407,7 +445,7 @@
         await RefreshValidationAsync();
     }
 
-    /// <summary>Retires previews and native children, then drains admitted persistence and outcome reconciliation.</summary>
+    /// <summary>Retires previews and impact reads, then drains admitted persistence and outcome reconciliation.</summary>
     public ValueTask DisposeAsync()
     {
         _disposed = true;

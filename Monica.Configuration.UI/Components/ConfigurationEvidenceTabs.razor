@@ -1,0 +1,21 @@
+<div class="configuration-evidence-tabs">
+    <MudTabs Class="cfg-section-tabs" ActivePanelIndex="@ActivePanelIndex" ActivePanelIndexChanged="ActivePanelIndexChanged"
+             Elevation="0" Rounded="false" HideSlider="true" MinimumTabWidth="0"
+             PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
+        <ChildContent>@ChildContent</ChildContent>
+    </MudTabs>
+</div>
+
+@code {
+    /// <summary>Gets or sets the zero-based selected tab. Defaults to the first tab.</summary>
+    [Parameter] public int ActivePanelIndex { get; set; }
+    /// <summary>Gets or sets the callback for changes to the selected tab.</summary>
+    [Parameter] public EventCallback<int> ActivePanelIndexChanged { get; set; }
+    /// <summary>Gets or sets native MudTabPanel children for the scrolling evidence body.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    internal static RenderFragment Label(string text, int? count = null) => @<span class="cfg-section-tab-label">
+        @text
+        @if (count is { } total) { <code>@total</code> }
+    </span>;
+}

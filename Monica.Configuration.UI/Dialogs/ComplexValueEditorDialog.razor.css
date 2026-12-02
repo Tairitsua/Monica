@@ -253,3 +253,13 @@
 .cfg-complex-modes button[aria-pressed=true], [data-cfg-anchor][aria-current=true] {background:var(--mud-palette-primary-hover);color:var(--mud-palette-primary);}
 .cfg-complex-modes select {display:none;} .configuration-field[data-focus=true] {outline:2px solid var(--mud-palette-primary);}
 @media(max-width:720px){.cfg-complex-modes select{display:block;max-width:100%;}}
+
+@media (max-width: 600px) {
+    .configuration-complex-editor ::deep .configuration-complex-identity { position: relative; }
+    .configuration-complex-editor ::deep .configuration-schema-anchor { position: static; }
+    .configuration-complex-editor ::deep .configuration-schema-pop {
+        inset-block-start: calc(100% + 4px);
+        inset-inline: 12px;
+        width: auto;
+    }
+}

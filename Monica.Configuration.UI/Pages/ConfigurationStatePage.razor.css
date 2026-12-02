@@ -71,4 +71,28 @@
     .configuration-draft-dock { padding: 16px; bottom: 8px; }
 }
 
-.cfg-validation-summary { margin: 0 0 8px; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.6; }
+
+.cfg-reload-capsule {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 24px;
+    max-width: 100%;
+    padding: 2px 9px;
+    border-radius: 999px;
+    color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mud-palette-surface));
+    font: 500 12px/1.4 var(--mo-font-family-body);
+}
+.cfg-reload-capsule:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 55%, transparent); }
+.cfg-reload-capsule:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+    .configuration-definition-header { position: relative; }
+    .configuration-definition-header ::deep .configuration-schema-anchor { position: static; }
+    .configuration-definition-header ::deep .configuration-schema-pop {
+        inset-block-start: 108px;
+        inset-inline: 16px;
+        width: auto;
+    }
+}

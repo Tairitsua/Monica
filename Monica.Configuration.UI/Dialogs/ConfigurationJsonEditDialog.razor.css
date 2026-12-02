@@ -87,3 +87,13 @@
     }
 
 }
+
+@media (max-width: 600px) {
+    .configuration-json-edit-dialog ::deep .configuration-json-identity { position: relative; }
+    .configuration-json-edit-dialog ::deep .configuration-schema-anchor { position: static; }
+    .configuration-json-edit-dialog ::deep .configuration-schema-pop {
+        inset-block-start: calc(100% + 4px);
+        inset-inline: 12px;
+        width: auto;
+    }
+}

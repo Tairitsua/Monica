@@ -1,12 +1,30 @@
-.configuration-save-group-intro {
-    flex: none;
-    margin: 0;
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--mud-palette-divider);
-    color: var(--mud-palette-text-secondary);
-    font-size: 13px;
-    line-height: 1.55;
+.cfg-save-heading, .cfg-save-identity, .cfg-save-title-line, .cfg-save-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 10px;
+    min-width: 0;
 }
+.cfg-save-heading { justify-content: space-between; gap: 8px 16px; }
+.cfg-save-identity { flex: 1 1 320px; flex-wrap: nowrap; gap: 12px; }
+.cfg-save-tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 75%, var(--mud-palette-text-primary));
+}
+.cfg-save-subject { min-width: 0; }
+.cfg-save-title-line ::deep h2 { margin: 0; font-size: 16.5px; font-weight: 650; line-height: 1.45; }
+.cfg-save-title-line { gap: 5px 8px; }
+.cfg-save-subject > code { color: var(--mud-palette-text-secondary); font: 400 11.5px/1.45 var(--mo-font-family-mono); }
+.cfg-save-header-actions { justify-content: flex-end; margin-inline-start: auto; }
+.cfg-save-header-actions ::deep .mud-button { text-transform: none; border-color: var(--mud-palette-lines-default); }
+.cfg-save-header-actions ::deep .mud-icon-button { width: 30px; height: 30px; padding: 6px; }
+
 .configuration-save-group-dialog-body {
     display: grid;
     flex: 1 1 auto;
@@ -15,23 +33,36 @@
     min-height: 0;
 }
 .configuration-save-group-form, .configuration-save-group-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
     min-width: 0;
     min-height: 0;
     overflow: auto;
     padding: 16px 20px 24px;
 }
-.configuration-save-group-form {
-    padding-inline: 18px;
-    border-inline-end: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 1.5%, var(--mud-palette-surface));
+.configuration-save-group-form { padding-inline: 18px; border-inline-end: 1px solid var(--mud-palette-divider); background: color-mix(in srgb, var(--mud-palette-text-primary) 1.5%, var(--mud-palette-surface)); }
+.configuration-save-group-preview { position: relative; padding-top: 12px; }
+.configuration-save-group-preview p[role="status"] { margin: 0; }
+.cfg-save-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12px; color: var(--mud-palette-text-secondary); }
+.cfg-save-field > :is(input, textarea) {
+    min-height: 34px;
+    padding: 6px 9px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 6px;
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-surface);
+    font: 400 13px/1.45 var(--mo-font-family-body);
 }
-.configuration-save-group-preview { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.configuration-save-group-form h3, .configuration-save-group-preview h3 { margin: 0 0 10px; font-size: 13px; font-weight: 650; }
-.configuration-save-group-preview .configuration-validation-heading { margin-top: 14px; }
-.configuration-save-group-preview ::deep .mud-table-container { overflow-x: auto; }
-.configuration-save-group-preview ::deep .mud-table-cell { white-space: normal; overflow-wrap: anywhere; }
-.configuration-save-group-preview ::deep .mud-tabs { min-width: 0; }
-
+.cfg-save-field > textarea { resize: vertical; min-height: 58px; }
+.cfg-save-field > :is(input, textarea):focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -1px; }
+.cfg-save-blockers { display: grid; gap: 8px; }
+.cfg-save-footer, .cfg-save-footer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.cfg-save-footer { width: 100%; justify-content: space-between; }
+.cfg-save-footer > div:first-child { color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.cfg-save-footer-actions { margin-inline-start: auto; justify-content: flex-end; }
+.cfg-save-footer-actions ::deep .mud-button { font-size: 13px; text-transform: none; }
+.cfg-save-footer-actions ::deep .mud-button-outlined { border-color: var(--mud-palette-lines-default); }
 .cfg-review-phone-tabs { display: none; }
 @media (max-width: 960px) {
     .configuration-save-group-dialog-body { grid-template-columns: 300px minmax(0, 1fr); }
@@ -39,32 +70,22 @@
 @media (max-width: 780px) {
     .configuration-save-group-dialog-body { grid-template-columns: minmax(0, 1fr); }
     .configuration-save-group-form { border-inline-end: 0; }
+    .configuration-save-group-form, .configuration-save-group-preview { padding-inline: 14px; }
     .cfg-review-phone-tabs {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         justify-content: center;
-        gap: 4px;
+        gap: 3px;
         padding: 8px 12px;
         border-bottom: 1px solid var(--mud-palette-divider);
         background: var(--mud-palette-background-gray);
     }
-    .cfg-review-phone-tabs button {
-        padding: 6px 9px;
-        border: 1px solid transparent;
-        border-radius: var(--mo-button-border-radius, 6px);
-        font-size: 12px;
-        cursor: pointer;
-    }
-    .cfg-review-phone-tabs button[aria-pressed="true"] {
-        border-color: var(--mud-palette-divider);
-        background: var(--mud-palette-surface);
-        color: var(--mud-palette-text-primary);
-    }
+    .cfg-review-phone-tabs button { padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; min-height: 28px; font-size: 12px; }
+    .cfg-review-phone-tabs button[aria-pressed="true"] { border-color: var(--mud-palette-divider); background: var(--mud-palette-surface); }
     .cfg-review-phone-tabs button:focus-visible { outline: 2px solid var(--mud-palette-primary); }
-    [data-phone="AuditDetails"] .configuration-save-group-preview,
-    [data-phone="ChangeReview"] .configuration-save-group-form,
-    [data-phone="Validation"] .configuration-save-group-form,
-    [data-phone="ChangeReview"] .cfg-review-validation,
-    [data-phone="Validation"] .configuration-save-group-preview ::deep .configuration-pending-review-tabs,
-    [data-phone="Validation"] .configuration-save-group-preview > h3 { display: none; }
+    [data-phone="Audit"] .configuration-save-group-preview,
+    [data-phone="Diff"] .configuration-save-group-form,
+    [data-phone="Items"] .configuration-save-group-form,
+    .configuration-save-group-preview ::deep .configuration-pending-review-tabs .cfg-section-tabs > .mud-tabs-tabbar { display: none; }
 }

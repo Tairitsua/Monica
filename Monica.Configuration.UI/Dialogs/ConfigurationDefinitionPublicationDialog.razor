@@ -1,465 +1,283 @@
-@using Monica.Configuration.UI.Localization
 @using Monica.Configuration.Serialization
-@using Monica.UI.UIDiffHighlight.Models
+@inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
+@implements IAsyncDisposable
 
-<MoSideSheet Title="@Definition?.DisplayName" Width="860px" Compact="true" FocusCloseOnOpen="true">
+<MoSideSheet Open="true" DismissRequested="Dismissed" Width="860px" Compact="true" FocusHeadingOnOpen="true">
+    <TitleContent>
+        <div class="cfg-publication-heading">
+            <ConfigurationEvidenceHeading Title="@L["DefinitionPublication:Title", Definition.DisplayName]" Icon="@MoIcons.History">
+                <Identity>
+                    <code>@Definition.DefinitionKey</code>
+                    @if (_overview is { } published)
+                    {
+                        <div class="cfg-publication-chips">
+                            <span class="@Pill(published.LifecycleState == ConfigurationDefinitionLifecycleState.Active ? MoVisualRole.Success : MoVisualRole.Neutral)">
+                                @L[published.LifecycleState == ConfigurationDefinitionLifecycleState.Active ? "State:Definitions:Active" : "State:Definitions:Retired"]
+                            </span>
+                            <span class="cfg-publication-chip is-outline">@L["DefinitionPublication:CurrentVersions", published.SchemaVersion, published.DefinitionRevision]</span>
+                            <span class="@Pill(ConfigurationReloadBehaviorFormatter.Role(published.ReloadBehavior))">@ConfigurationReloadBehaviorFormatter.Label(published.ReloadBehavior, L)</span>
+                        </div>
+                    }
+                </Identity>
+            </ConfigurationEvidenceHeading>
+        </div>
+    </TitleContent>
     <ChildContent>
-        <div class="configuration-definition-publication-content">
-            <div class="configuration-definition-publication-header">
-                <div class="configuration-definition-publication-identity">
-                    <div class="configuration-definition-publication-title">
-                        <MudText Typo="Typo.subtitle1">@Definition?.DisplayName</MudText>
-                        @if (!string.IsNullOrWhiteSpace(Definition?.Description))
-                        {
-                            <MudTooltip Text="@Definition.Description">
-                                <span class="configuration-description-icon">
-                                    <MoIcon Icon="@MoIcons.Info"
-                                             Size="1.25rem"
-                                             Style="color:var(--mud-palette-info)" />
-                                </span>
-                            </MudTooltip>
-                        }
-                    </div>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@(Definition?.DefinitionKey ?? Overview?.DefinitionKey)</MudText>
-                </div>
-                @if (Overview is not null)
-                {
-                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                        <MudChip T="string"
-                                 Size="Size.Small"
-                                 Color="@LifecycleColor(Overview.LifecycleState)"
-                                 Variant="Variant.Filled"
-                                 Icon="@LifecycleIcon(Overview.LifecycleState)">
-                            @LifecycleText(Overview.LifecycleState)
-                        </MudChip>
-                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
-                            @L["DefinitionPublication:CurrentVersions", Overview.SchemaVersion, Overview.DefinitionRevision]
-                        </MudChip>
-                        <MudChip T="string"
-                                 Size="Size.Small"
-                                 Color="@ReloadBehaviorColor(Overview.ReloadBehavior)"
-                                 Variant="Variant.Outlined">
-                            @ConfigurationReloadBehaviorFormatter.Label(Overview.ReloadBehavior, L)
-                        </MudChip>
-                    </MudStack>
-                }
-            </div>
-
-            @if (Overview is null)
+        <div class="cfg-publication-body">
+            @if (_loading)
             {
-                <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["DefinitionPublication:Unavailable"]</MudAlert>
+                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+            }
+            else if (_overview is null)
+            {
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["DefinitionPublication:Unavailable"]</MoSemanticCallout>
             }
             else
             {
-                @if (Overview.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
+                @if (_overview.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                 {
-                    <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
-                        @L["DefinitionPublication:RetiredNotice"]
-                    </MudAlert>
+                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["DefinitionPublication:RetiredNotice"]</MoSemanticCallout>
                 }
-                <div class="configuration-definition-publication-tabs">
-                    <MudTabs PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-ActivePanelIndex="_activeTabIndex"
-                             Rounded="true"
-                             ApplyEffectsToContainer="true"
-                             TabPanelsClass="pa-3">
-                        <MudTabPanel Text="@L["DefinitionPublication:Tabs:RevisionHistory"]"
-                                     Icon="@MoIcons.History">
-                            @RevisionHistoryContent
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L["DefinitionPublication:Tabs:ReloadContributors"]"
-                                     Icon="@MoIcons.Workflow">
-                            @ReloadContributorsContent
-                        </MudTabPanel>
-                    </MudTabs>
-                </div>
+                <ConfigurationEvidenceTabs ActivePanelIndex="@((int)SelectedTab)" ActivePanelIndexChanged="SelectTab">
+                    <MudTabPanel Text="@L["DefinitionPublication:Tabs:RevisionHistory"]">
+                        <TabContent>@ConfigurationEvidenceTabs.Label(L["DefinitionPublication:Tabs:RevisionHistory"], _histories.Count)</TabContent>
+                        <ChildContent>
+                            @if (SelectedHistory is not { } selected)
+                            {
+                                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["DefinitionPublication:RevisionHistory:Empty"]</MoSemanticCallout>
+                            }
+                            else
+                            {
+                                var changes = ParseChanges(selected.ChangeSummaryJson);
+                                <div class="cfg-publication-layout">
+                                    <section class="cfg-publication-timeline" aria-label="@L["DefinitionPublication:RevisionHistory:Title"]">
+                                        <h3>@L["DefinitionPublication:RevisionHistory:Title"]</h3>
+                                        <ul>
+                                            @foreach (var revision in _histories)
+                                            {
+                                                <li @key="revision.HistoryId">
+                                                    <button type="button" class="cfg-publication-revision" aria-current="@(revision == selected ? "true" : null)"
+                                                            @onclick="() => RevisionChanged.InvokeAsync(revision.DefinitionRevision)">
+                                                        <span class="cfg-publication-revision-top">
+                                                            <code>r@(revision.DefinitionRevision)</code>
+                                                            <span class="@Pill(ChangeRole(revision.ChangeKind))">@ChangeLabel(revision.ChangeKind)</span>
+                                                        </span>
+                                                        <code>@SchemaTransition(revision)</code>
+                                                        <time datetime="@revision.PublishedTime.ToString("O")">@TimeDisplay.Format(revision.PublishedTime)</time>
+                                                        <small title="@revision.PublisherId">@revision.PublisherName</small>
+                                                    </button>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </section>
+                                    <section class="cfg-publication-detail" @key="selected.HistoryId">
+                                        <header class="cfg-publication-detail-head">
+                                            <div>
+                                                <h3>@L["DefinitionPublication:RevisionHistory:DetailTitle", selected.DefinitionRevision, selected.NewSchemaVersion]</h3>
+                                                <time datetime="@selected.PublishedTime.ToString("O")">@TimeDisplay.Format(selected.PublishedTime)</time>
+                                            </div>
+                                            <span class="@Pill(ChangeRole(selected.ChangeKind))">@ChangeLabel(selected.ChangeKind)</span>
+                                        </header>
+                                        <dl class="cfg-publication-facts">
+                                            <div><dt>@L["DefinitionPublication:RevisionHistory:Publisher"]</dt><dd><code title="@selected.PublisherId">@selected.PublisherName</code></dd></div>
+                                            <div><dt>@L["DefinitionPublication:RevisionHistory:PublisherVersion"]</dt><dd><code title="@selected.PublisherVersion">@PublisherVersion(selected.PublisherVersion)</code></dd></div>
+                                            <div><dt>@L["DefinitionPublication:RevisionHistory:SectionPath"]</dt><dd><code>@selected.SectionPath</code></dd></div>
+                                            <div><dt>@L["DefinitionPublication:RevisionHistory:FromProject"]</dt><dd>@selected.FromProject</dd></div>
+                                            @if (!string.IsNullOrWhiteSpace(selected.PreviousSchemaHash))
+                                            {
+                                                @HashFact(L["DefinitionPublication:RevisionHistory:PreviousHash"], selected.PreviousSchemaHash)
+                                            }
+                                            @HashFact(L["DefinitionPublication:RevisionHistory:NewHash"], selected.NewSchemaHash)
+                                        </dl>
+                                        @if (selected.ChangeKind == ConfigurationDefinitionPublishChangeKind.MetadataChanged)
+                                        {
+                                            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["DefinitionPublication:RevisionHistory:SchemaUnchanged", selected.NewSchemaVersion, selected.DefinitionRevision]</MoSemanticCallout>
+                                        }
+                                        <section class="cfg-publication-section">
+                                            <h4>@L["DefinitionPublication:RevisionHistory:ChangeSummary"]</h4>
+                                            @if (changes.Count == 0)
+                                            {
+                                                <p>@L["DefinitionPublication:RevisionHistory:NoSummary"]</p>
+                                            }
+                                            else
+                                            {
+                                                <div class="cfg-publication-table-wrap">
+                                                    <table class="cfg-publication-table cfg-publication-changes">
+                                                        <thead><tr><th scope="col">@L["DefinitionPublication:RevisionHistory:Field"]</th><th scope="col">@L["DefinitionPublication:RevisionHistory:ValueChange"]</th></tr></thead>
+                                                        <tbody>
+                                                            @foreach (var change in changes)
+                                                            {
+                                                                <tr>
+                                                                    <th scope="row"><code>@change.Field</code></th>
+                                                                    <td><del>@ValueOrDash(change.PreviousValue)</del><span aria-hidden="true"> → </span><ins>@ValueOrDash(change.NewValue)</ins></td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }
+                                        </section>
+                                        <section class="cfg-publication-section">
+                                            <div class="cfg-publication-detail-head">
+                                                <h4>@L["DefinitionPublication:RevisionHistory:SchemaDiff"]</h4>
+                                                <MoCopyButton Value="@selected.NewSchemaJson" Label="@L["DefinitionPublication:RevisionHistory:CopySchema"]">@L["DefinitionPublication:RevisionHistory:CopySchema"]</MoCopyButton>
+                                            </div>
+                                            <ConfigurationJsonDiff OriginText="@FormatJson(selected.PreviousSchemaJson)" NewText="@FormatJson(selected.NewSchemaJson)"
+                                                                   Options="@_diffOptions" ViewMode="EDiffViewMode.Split" MaxBodyHeight="22rem"
+                                                                   OriginalLabel="@(selected.PreviousSchemaVersion is { } old ? L["Console:Diff:Schema", old].Value : "—")"
+                                                                   UpdatedLabel="@L["Console:SchemaRevision", selected.NewSchemaVersion, selected.DefinitionRevision]" />
+                                        </section>
+                                    </section>
+                                </div>
+                            }
+                        </ChildContent>
+                    </MudTabPanel>
+                    <MudTabPanel Text="@L["DefinitionPublication:Tabs:ReloadContributors"]">
+                        <TabContent>@ConfigurationEvidenceTabs.Label(L["DefinitionPublication:Tabs:ReloadContributors"], _publishers.Count)</TabContent>
+                        <ChildContent>
+                            <div class="cfg-publication-contributors">
+                                <MoSemanticCallout Compact="true" Icon="@MoIcons.Refresh" Severity="@ConfigurationReloadBehaviorFormatter.Role(_overview.ReloadBehavior)"
+                                                   Title="@L["DefinitionPublication:ReloadContributors:EffectiveSummary", ConfigurationReloadBehaviorFormatter.Label(_overview.ReloadBehavior, L)]">
+                                    @L["DefinitionPublication:ReloadContributors:Precedence"]
+                                </MoSemanticCallout>
+                                @if (_publishers.Count == 0)
+                                {
+                                    <p>@L["DefinitionPublication:ReloadContributors:Empty"]</p>
+                                }
+                                else
+                                {
+                                    <div class="cfg-publication-table-wrap">
+                                        <table class="cfg-publication-table cfg-publication-services">
+                                            <thead>
+                                                <tr><th scope="col">@L["DefinitionPublication:ReloadContributors:LogicalService"]</th><th scope="col">@L["DefinitionPublication:ReloadContributors:EvidenceSource"]</th><th scope="col">@L["DefinitionPublication:ReloadContributors:ReportedBehavior"]</th></tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var publisher in _publishers)
+                                                {
+                                                    <tr @key="publisher.PublisherKey">
+                                                        <th scope="row">
+                                                            <strong>@publisher.PublisherKey</strong>
+                                                            @if (!string.IsNullOrWhiteSpace(publisher.PublisherVersion))
+                                                            {
+                                                                <code class="cfg-publication-service-version" title="@publisher.PublisherVersion">@PublisherVersion(publisher.PublisherVersion)</code>
+                                                            }
+                                                        </th>
+                                                        <td>
+                                                            <span class="@Pill(ObservationRole(publisher.ObservationKind))">@ConfigurationReloadBehaviorObservationFormatter.Label(publisher.ObservationKind, L)</span>
+                                                            <p>@ConfigurationReloadBehaviorObservationFormatter.Description(publisher.ObservationKind, L)</p>
+                                                        </td>
+                                                        <td>
+                                                            @if (publisher.ObservationKind == ConfigurationReloadBehaviorObservationKind.NotConsumed)
+                                                            {
+                                                                <span class="cfg-publication-chip is-outline">@L["DefinitionPublication:ReloadContributors:NotApplicable"]</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="@Pill(ConfigurationReloadBehaviorFormatter.Role(publisher.ReloadBehavior))">@ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</span>
+                                                            }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                }
+                            </div>
+                        </ChildContent>
+                    </MudTabPanel>
+                </ConfigurationEvidenceTabs>
             }
         </div>
     </ChildContent>
-    <FooterContent>
-        <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
-    </FooterContent>
 </MoSideSheet>
 
 @code {
+    private readonly ConfigurationOperationLifetime _lifetime = new();
     private readonly DiffHighlightOptions _diffOptions = new()
     {
-        Mode = EDiffHighlightMode.Line,
+        Mode = EDiffHighlightMode.Character,
         ContextLines = 4,
         MaxCharacterDiffLength = 5000
     };
+    private bool _loading = true;
+    private ConfigurationDefinitionPublicationOverview? _overview;
+    private IReadOnlyList<ConfigurationDefinitionPublishHistory> _histories = [];
+    private IReadOnlyList<ConfigurationDefinitionPublisherState> _publishers = [];
 
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    /// <summary>Gets or sets the selected definition. The caller keys the sheet by definition identity.</summary>
+    [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
+    /// <summary>Gets or sets the publication tab selected by the route.</summary>
+    [Parameter] public ConfigurationDefinitionPublicationTab SelectedTab { get; set; }
+    /// <summary>Gets or sets the callback that changes the active tab in the route.</summary>
+    [Parameter] public EventCallback<ConfigurationDefinitionPublicationTab> SelectedTabChanged { get; set; }
+    /// <summary>Gets or sets the optional selected definition revision.</summary>
+    [Parameter] public int? Revision { get; set; }
+    /// <summary>Gets or sets the callback that changes the selected revision in the route.</summary>
+    [Parameter] public EventCallback<int> RevisionChanged { get; set; }
+    /// <summary>Gets or sets the dismissal callback that clears the publication selection.</summary>
+    [Parameter, EditorRequired] public EventCallback Dismissed { get; set; }
 
-    [Parameter] public ConfigurationDefinition? Definition { get; set; }
-    [Parameter] public ConfigurationDefinitionPublicationOverview? Overview { get; set; }
-    [Parameter] public ConfigurationDefinitionPublicationTab InitialTab { get; set; }
+    private ConfigurationDefinitionPublishHistory? SelectedHistory =>
+        _histories.FirstOrDefault(item => item.DefinitionRevision == Revision) ?? _histories.FirstOrDefault();
 
-    private int _activeTabIndex;
-    private ConfigurationDefinitionPublishHistory? _selectedHistory;
-
-    private IReadOnlyList<ConfigurationDefinitionPublishHistory> OrderedHistories =>
-        Overview?.RevisionHistories
-            .OrderByDescending(history => history.DefinitionRevision)
-            .ThenByDescending(history => history.PublishedTime)
-            .ThenByDescending(history => history.HistoryId)
-            .ToArray()
-        ?? [];
-
-    private IReadOnlyList<ConfigurationDefinitionPublisherState> OrderedPublisherStates =>
-        Overview?.PublisherStates
-            .OrderBy(state => state.PublisherKey, StringComparer.OrdinalIgnoreCase)
-            .ToArray()
-        ?? [];
-
-    private IReadOnlyList<SchemaPublishChangeView> SelectedChanges =>
-        _selectedHistory is null
-            ? []
-            : ParseChanges(_selectedHistory.ChangeSummaryJson);
-
-    private RenderFragment RevisionHistoryContent => @<div class="configuration-definition-publication-tab-content">
-        <div class="configuration-definition-publication-tab-summary">
-            <MudText Typo="Typo.subtitle2">@L["DefinitionPublication:RevisionHistory:Title"]</MudText>
-            <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
-                @L["DefinitionPublication:RevisionHistory:Count", OrderedHistories.Count]
-            </MudChip>
-        </div>
-
-        @if (OrderedHistories.Count == 0)
+    protected override Task OnInitializedAsync() => _lifetime.RunAsync(async token =>
+    {
+        var result = await Facade.GetDefinitionPublicationOverviewAsync(Definition.DefinitionKey, 50);
+        token.ThrowIfCancellationRequested();
+        _overview = result.Data;
+        if (_overview is not null)
         {
-            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["DefinitionPublication:RevisionHistory:Empty"]</MudAlert>
+            _histories = _overview.RevisionHistories.OrderByDescending(item => item.DefinitionRevision)
+                .ThenByDescending(item => item.PublishedTime).ThenByDescending(item => item.HistoryId).ToArray();
+            _publishers = _overview.PublisherStates.OrderBy(item => item.PublisherKey, StringComparer.OrdinalIgnoreCase).ToArray();
         }
-        else
+        _loading = false;
+    });
+
+    private Task SelectTab(int index) =>
+        SelectedTabChanged.InvokeAsync(index == 0 ? ConfigurationDefinitionPublicationTab.RevisionHistory : ConfigurationDefinitionPublicationTab.ReloadContributors);
+
+    private static string Pill(MoVisualRole role) => $"cfg-publication-chip {role.ToCssClass()}";
+
+    private static MoVisualRole ChangeRole(ConfigurationDefinitionPublishChangeKind kind) => kind switch
+    {
+        ConfigurationDefinitionPublishChangeKind.Created => MoVisualRole.Info,
+        ConfigurationDefinitionPublishChangeKind.SchemaChanged => MoVisualRole.Warning,
+        _ => MoVisualRole.Neutral
+    };
+
+    private static MoVisualRole ObservationRole(ConfigurationReloadBehaviorObservationKind kind) =>
+        ConfigurationReloadBehaviorObservationFormatter.Color(kind) switch
         {
-            <div class="configuration-definition-publication-layout">
-                <div class="configuration-definition-publication-timeline-column">
-                    <MudPaper Outlined="true" Class="pa-3 configuration-definition-publication-panel">
-                        <MudText Typo="Typo.subtitle2" Class="mb-2">@L["DefinitionPublication:RevisionHistory:Timeline"]</MudText>
-                        <div class="configuration-definition-publication-timeline-scroll">
-                            <MudTimeline TimelinePosition="TimelinePosition.Left" TimelineOrientation="TimelineOrientation.Vertical">
-                                @foreach (var history in OrderedHistories)
-                                {
-                                    <MudTimelineItem Color="@ChangeKindColor(history.ChangeKind)"
-                                                     Icon="@ChangeKindIcon(history.ChangeKind)"
-                                                     Size="Size.Small">
-                                        <ItemContent>
-                                            <MudButton Variant="@(history == _selectedHistory ? Variant.Outlined : Variant.Text)"
-                                                       Color="Color.Primary"
-                                                       FullWidth="true"
-                                                       Class="configuration-definition-publication-timeline-button"
-                                                       OnClick="() => SelectHistory(history)">
-                                                <MudStack Spacing="1" AlignItems="AlignItems.Start">
-                                                    <MudText Typo="Typo.subtitle2">@ChangeKindText(history.ChangeKind)</MudText>
-                                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                        @RevisionTransition(history)
-                                                    </MudText>
-                                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                        @TimeDisplay.Format(history.PublishedTime)
-                                                    </MudText>
-                                                </MudStack>
-                                            </MudButton>
-                                        </ItemContent>
-                                    </MudTimelineItem>
-                                }
-                            </MudTimeline>
-                        </div>
-                    </MudPaper>
-                </div>
+            Color.Info => MoVisualRole.Info,
+            Color.Warning => MoVisualRole.Warning,
+            _ => MoVisualRole.Neutral
+        };
 
-                <div class="configuration-definition-publication-detail-column">
-                    <MudPaper Outlined="true" Class="pa-3 configuration-definition-publication-panel">
-                        <div class="configuration-definition-publication-detail-scroll">
-                            @if (_selectedHistory is not null)
-                            {
-                                <div class="configuration-definition-publication-detail">
-                                    <div class="configuration-definition-publication-detail-header">
-                                        <div class="configuration-definition-publication-identity">
-                                            <MudText Typo="Typo.subtitle1">@ChangeKindText(_selectedHistory.ChangeKind)</MudText>
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                @TimeDisplay.Format(_selectedHistory.PublishedTime)
-                                            </MudText>
-                                        </div>
-                                        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                                            <MudChip T="string"
-                                                     Size="Size.Small"
-                                                     Color="@ChangeKindColor(_selectedHistory.ChangeKind)"
-                                                     Variant="Variant.Outlined"
-                                                     Icon="@ChangeKindIcon(_selectedHistory.ChangeKind)">
-                                                @ChangeKindText(_selectedHistory.ChangeKind)
-                                            </MudChip>
-                                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
-                                                @RevisionTransition(_selectedHistory)
-                                            </MudChip>
-                                        </MudStack>
-                                    </div>
+    private string ChangeLabel(ConfigurationDefinitionPublishChangeKind kind) => L[kind switch
+    {
+        ConfigurationDefinitionPublishChangeKind.Created => "DefinitionPublication:RevisionHistory:Kinds:Created",
+        ConfigurationDefinitionPublishChangeKind.SchemaChanged => "DefinitionPublication:RevisionHistory:Kinds:SchemaChanged",
+        _ => "DefinitionPublication:RevisionHistory:Kinds:MetadataChanged"
+    }];
 
-                                    <div class="configuration-definition-publication-metadata">
-                                        <div class="configuration-definition-publication-metadata-item">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["DefinitionPublication:RevisionHistory:PublishingInstance"]</MudText>
-                                            <MudText Typo="Typo.body2">@PublisherText(_selectedHistory)</MudText>
-                                        </div>
-                                        <div class="configuration-definition-publication-metadata-item">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["DefinitionPublication:RevisionHistory:PublishingServiceVersion"]</MudText>
-                                            <MudText Typo="Typo.body2">@ValueOrEmpty(_selectedHistory.PublisherVersion)</MudText>
-                                        </div>
-                                        <div class="configuration-definition-publication-metadata-item">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["DefinitionPublication:RevisionHistory:SectionPath"]</MudText>
-                                            <MudText Typo="Typo.body2">@_selectedHistory.SectionPath</MudText>
-                                        </div>
-                                        <div class="configuration-definition-publication-metadata-item">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["DefinitionPublication:RevisionHistory:FromProject"]</MudText>
-                                            <MudText Typo="Typo.body2">@_selectedHistory.FromProject</MudText>
-                                        </div>
-                                        <div class="configuration-definition-publication-metadata-item">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["DefinitionPublication:RevisionHistory:PreviousHash"]</MudText>
-                                            <MudText Typo="Typo.body2">@ValueOrEmpty(_selectedHistory.PreviousSchemaHash)</MudText>
-                                        </div>
-                                        <div class="configuration-definition-publication-metadata-item">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["DefinitionPublication:RevisionHistory:NewHash"]</MudText>
-                                            <MudText Typo="Typo.body2">@_selectedHistory.NewSchemaHash</MudText>
-                                        </div>
-                                    </div>
+    private string SchemaTransition(ConfigurationDefinitionPublishHistory history) =>
+        history.PreviousSchemaVersion is { } previous && previous != history.NewSchemaVersion
+            ? L["DefinitionPublication:RevisionHistory:SchemaTransition", previous, history.NewSchemaVersion]
+            : L["Console:Diff:Schema", history.NewSchemaVersion];
 
-                                    <div class="configuration-definition-publication-section">
-                                        <MudText Typo="Typo.subtitle2">@L["DefinitionPublication:RevisionHistory:ChangeSummary"]</MudText>
-                                        @if (SelectedChanges.Count == 0)
-                                        {
-                                            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["DefinitionPublication:RevisionHistory:NoSummary"]</MudAlert>
-                                        }
-                                        else
-                                        {
-                                            <div class="configuration-definition-publication-table">
-                                                <MudTable T="SchemaPublishChangeView" Items="@SelectedChanges" Dense="true" Hover="true" Elevation="0">
-                                                    <HeaderContent>
-                                                        <MudTh>@L["DefinitionPublication:RevisionHistory:Field"]</MudTh>
-                                                        <MudTh>@L["DefinitionPublication:RevisionHistory:PreviousValue"]</MudTh>
-                                                        <MudTh>@L["DefinitionPublication:RevisionHistory:NewValue"]</MudTh>
-                                                    </HeaderContent>
-                                                    <RowTemplate>
-                                                        <MudTd DataLabel="@L["DefinitionPublication:RevisionHistory:Field"]">@context.Field</MudTd>
-                                                        <MudTd DataLabel="@L["DefinitionPublication:RevisionHistory:PreviousValue"]">@ValueOrEmpty(context.PreviousValue)</MudTd>
-                                                        <MudTd DataLabel="@L["DefinitionPublication:RevisionHistory:NewValue"]">@ValueOrEmpty(context.NewValue)</MudTd>
-                                                    </RowTemplate>
-                                                </MudTable>
-                                            </div>
-                                        }
-                                    </div>
-
-                                    <div class="configuration-definition-publication-section">
-                                        @if (_selectedHistory.ChangeKind == ConfigurationDefinitionPublishChangeKind.MetadataChanged)
-                                        {
-                                            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">
-                                                @L["DefinitionPublication:RevisionHistory:SchemaUnchanged", _selectedHistory.NewSchemaVersion, _selectedHistory.DefinitionRevision]
-                                            </MudAlert>
-                                        }
-                                        <div>
-                                            <MudText Typo="Typo.subtitle2">@L["DefinitionPublication:RevisionHistory:SchemaDiff"]</MudText>
-                                            <div class="configuration-definition-publication-diff">
-                                                <ConfigurationJsonDiff OriginText="@FormatJson(_selectedHistory.PreviousSchemaJson)"
-                                                            NewText="@FormatJson(_selectedHistory.NewSchemaJson)"
-                                                            Options="@_diffOptions"
-                                                            ViewMode="EDiffViewMode.Split" MaxBodyHeight="22rem"
-                                                            OriginalLabel="@(_selectedHistory.PreviousSchemaVersion is { } old ? L["Console:Diff:Schema", old].Value : "—")"
-                                                            UpdatedLabel="@L["Console:SchemaRevision", _selectedHistory.NewSchemaVersion, _selectedHistory.DefinitionRevision]" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    </MudPaper>
-                </div>
-            </div>
-        }
+    private RenderFragment HashFact(string label, string hash) => @<div>
+        <dt>@label</dt><dd><code title="@hash">@ConfigurationSchemaIdentity.ShortHash(hash)</code><MoCopyButton Value="@hash" Label="@L["Common:Actions:Copy"]" /></dd>
     </div>;
 
-    private RenderFragment ReloadContributorsContent => @<div class="configuration-definition-publication-tab-content">
-        <div class="configuration-definition-publication-contributor-summary">
-            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Variant="Variant.Outlined">
-                <MudText Typo="Typo.body2">
-                    @L["DefinitionPublication:ReloadContributors:EffectiveSummary", ConfigurationReloadBehaviorFormatter.Label(Overview!.ReloadBehavior, L)]
-                </MudText>
-                <MudText Typo="Typo.caption">
-                    @L["DefinitionPublication:ReloadContributors:Precedence"]
-                </MudText>
-            </MudAlert>
-        </div>
+    private static string PublisherVersion(string? version) => ValueOrDash(version?.Split('+', 2)[0]);
 
-        @if (OrderedPublisherStates.Count == 0)
-        {
-            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["DefinitionPublication:ReloadContributors:Empty"]</MudAlert>
-        }
-        else
-        {
-            <div class="configuration-definition-publication-contributor-table">
-                <MudTable T="ConfigurationDefinitionPublisherState"
-                          Items="@OrderedPublisherStates"
-                          Dense="true"
-                          Hover="true"
-                          Elevation="0">
-                    <HeaderContent>
-                        <MudTh>@L["DefinitionPublication:ReloadContributors:LogicalService"]</MudTh>
-                        <MudTh>@L["DefinitionPublication:ReloadContributors:EvidenceSource"]</MudTh>
-                        <MudTh>@L["DefinitionPublication:ReloadContributors:ReportedBehavior"]</MudTh>
-                    </HeaderContent>
-                    <RowTemplate>
-                        <MudTd DataLabel="@L["DefinitionPublication:ReloadContributors:LogicalService"]">
-                            <span class="configuration-definition-publication-publisher-key">@context.PublisherKey</span>
-                        </MudTd>
-                        <MudTd DataLabel="@L["DefinitionPublication:ReloadContributors:EvidenceSource"]">
-                            <MudStack Spacing="0">
-                                <MudChip T="string"
-                                         Size="Size.Small"
-                                         Color="@ConfigurationReloadBehaviorObservationFormatter.Color(context.ObservationKind)"
-                                         Variant="Variant.Outlined">
-                                    @ConfigurationReloadBehaviorObservationFormatter.Label(context.ObservationKind, L)
-                                </MudChip>
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                    @ConfigurationReloadBehaviorObservationFormatter.Description(context.ObservationKind, L)
-                                </MudText>
-                            </MudStack>
-                        </MudTd>
-                        <MudTd DataLabel="@L["DefinitionPublication:ReloadContributors:ReportedBehavior"]">
-                            <MudChip T="string"
-                                     Size="Size.Small"
-                                     Color="@ReportedBehaviorColor(context)"
-                                     Variant="Variant.Outlined">
-                                @ReportedBehaviorText(context)
-                            </MudChip>
-                        </MudTd>
-                    </RowTemplate>
-                </MudTable>
-            </div>
-        }
-    </div>;
-
-    protected override void OnInitialized()
-    {
-        _activeTabIndex = (int)InitialTab;
-        _selectedHistory = OrderedHistories.FirstOrDefault();
-    }
-
-    private void SelectHistory(ConfigurationDefinitionPublishHistory history)
-    {
-        _selectedHistory = history;
-    }
-
-    private void Close()
-    {
-        MudDialog.Close();
-    }
-
-    private string ChangeKindText(ConfigurationDefinitionPublishChangeKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationDefinitionPublishChangeKind.Created => L["DefinitionPublication:RevisionHistory:Kinds:Created"],
-            ConfigurationDefinitionPublishChangeKind.SchemaChanged => L["DefinitionPublication:RevisionHistory:Kinds:SchemaChanged"],
-            ConfigurationDefinitionPublishChangeKind.MetadataChanged => L["DefinitionPublication:RevisionHistory:Kinds:MetadataChanged"],
-            _ => kind.ToString()
-        };
-    }
-
-    private static Color ChangeKindColor(ConfigurationDefinitionPublishChangeKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationDefinitionPublishChangeKind.Created => Color.Success,
-            ConfigurationDefinitionPublishChangeKind.SchemaChanged => Color.Warning,
-            ConfigurationDefinitionPublishChangeKind.MetadataChanged => Color.Info,
-            _ => Color.Default
-        };
-    }
-
-    private static string ChangeKindIcon(ConfigurationDefinitionPublishChangeKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationDefinitionPublishChangeKind.Created => MoIcons.Add,
-            ConfigurationDefinitionPublishChangeKind.SchemaChanged => MoIcons.Braces,
-            ConfigurationDefinitionPublishChangeKind.MetadataChanged => MoIcons.Edit,
-            _ => MoIcons.ChartLine
-        };
-    }
-
-    private string RevisionTransition(ConfigurationDefinitionPublishHistory history)
-    {
-        if (history.ChangeKind == ConfigurationDefinitionPublishChangeKind.Created || history.PreviousSchemaVersion is null)
-        {
-            return L["DefinitionPublication:RevisionHistory:RevisionCreated", history.DefinitionRevision, history.NewSchemaVersion];
-        }
-
-        return history.ChangeKind == ConfigurationDefinitionPublishChangeKind.SchemaChanged
-            ? L[
-                "DefinitionPublication:RevisionHistory:RevisionSchemaChanged",
-                history.DefinitionRevision,
-                history.PreviousSchemaVersion,
-                history.NewSchemaVersion]
-            : L[
-                "DefinitionPublication:RevisionHistory:RevisionMetadataChanged",
-                history.DefinitionRevision,
-                history.NewSchemaVersion];
-    }
-
-    private static Color ReloadBehaviorColor(ConfigurationReloadBehavior behavior)
-    {
-        return behavior.RequiresProcessRestart() ? Color.Warning : Color.Info;
-    }
-
-    private string LifecycleText(ConfigurationDefinitionLifecycleState lifecycleState)
-    {
-        return lifecycleState == ConfigurationDefinitionLifecycleState.Retired
-            ? L["State:Definitions:Retired"]
-            : L["State:Definitions:Active"];
-    }
-
-    private static Color LifecycleColor(ConfigurationDefinitionLifecycleState lifecycleState)
-    {
-        return lifecycleState == ConfigurationDefinitionLifecycleState.Retired
-            ? Color.Warning
-            : Color.Success;
-    }
-
-    private static string LifecycleIcon(ConfigurationDefinitionLifecycleState lifecycleState)
-    {
-        return lifecycleState == ConfigurationDefinitionLifecycleState.Retired
-            ? MoIcons.Package
-            : MoIcons.Success;
-    }
-
-    private string ReportedBehaviorText(ConfigurationDefinitionPublisherState state)
-    {
-        return state.ObservationKind == ConfigurationReloadBehaviorObservationKind.NotConsumed
-            ? L["DefinitionPublication:ReloadContributors:NotApplicable"]
-            : ConfigurationReloadBehaviorFormatter.Label(state.ReloadBehavior, L);
-    }
-
-    private static Color ReportedBehaviorColor(ConfigurationDefinitionPublisherState state)
-    {
-        return state.ObservationKind == ConfigurationReloadBehaviorObservationKind.NotConsumed
-            ? Color.Default
-            : ReloadBehaviorColor(state.ReloadBehavior);
-    }
-
-    private static string PublisherText(ConfigurationDefinitionPublishHistory history)
-    {
-        return string.Equals(history.PublisherId, history.PublisherName, StringComparison.Ordinal)
-            ? history.PublisherName
-            : $"{history.PublisherName} ({history.PublisherId})";
-    }
-
-    private string ValueOrEmpty(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? L["Common:States:Empty"] : value;
-    }
+    private static string ValueOrDash(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
 
     private static string FormatJson(string? json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return "null";
-        }
-
+        if (string.IsNullOrWhiteSpace(json)) return string.Empty;
         try
         {
             using var document = JsonDocument.Parse(json);
@@ -471,19 +289,12 @@
         }
     }
 
-    private static IReadOnlyList<SchemaPublishChangeView> ParseChanges(string json)
+    private static IReadOnlyList<SchemaChange> ParseChanges(string json)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
+        if (string.IsNullOrWhiteSpace(json)) return [];
         try
         {
-            var summary = JsonSerializer.Deserialize<SchemaPublishChangeSummaryView>(
-                json,
-                ConfigurationPersistedJsonOptions.CompactSchema);
-            return summary?.Changes ?? [];
+            return JsonSerializer.Deserialize<SchemaChangeSummary>(json, ConfigurationPersistedJsonOptions.CompactSchema)?.Changes ?? [];
         }
         catch (JsonException)
         {
@@ -491,17 +302,9 @@
         }
     }
 
-    private sealed class SchemaPublishChangeSummaryView
-    {
-        public IReadOnlyList<SchemaPublishChangeView> Changes { get; init; } = [];
-    }
+    private sealed record SchemaChangeSummary(IReadOnlyList<SchemaChange> Changes);
+    private sealed record SchemaChange(string Field, string? PreviousValue, string? NewValue);
 
-    private sealed class SchemaPublishChangeView
-    {
-        public string Field { get; init; } = "";
-
-        public string? PreviousValue { get; init; }
-
-        public string? NewValue { get; init; }
-    }
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
 }

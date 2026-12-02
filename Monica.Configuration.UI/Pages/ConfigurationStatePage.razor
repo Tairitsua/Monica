@@ -66,79 +66,20 @@
     </ConfigurationSignature>
     @if (_runtimeValidationPopoverOpen)
     {
-        <MoSideSheet Open="true" OpenChanged="CloseGate" Width="640px" Compact="true" InsetHeader="true" TonalTabs="true" WrapTabs="true"
-                     FocusHeadingOnOpen="true" ActiveTabIndex="@_validationPanelIndex" ActiveTabIndexChanged="OpenGate">
-            <TitleContent><ConfigurationEvidenceHeading Title="@ValidationPopoverTitle" Icon="@MoIcons.ShieldCheck" Role="MoVisualRole.Info" /></TitleContent>
-            <HeaderContent><p class="cfg-validation-summary">@ValidationPopoverSummary</p></HeaderContent>
-            <TabPanels>
-            <MudTabPanel Text="@L["Validation:SourceTitle"].Value">
-                @if (_validationLoading) { <MudProgressLinear Indeterminate="true" /> }
-                else if (_runtimeValidationReport is null)
-                {
-                    <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@(_runtimeValidationError ?? L["State:RuntimeValidation:Unavailable"].Value)</MudAlert>
-                }
-                else if (_runtimeValidationReport.DefinitionReports.Count > 0)
-                {
-                    <MudExpansionPanels MultiExpansion="true">
-                        @foreach (var definition in _runtimeValidationReport.DefinitionReports)
-                        {
-                            <MudExpansionPanel Icon="@MoIcons.ChevronDown" Text="@ValidationDefinitionName(definition.DefinitionKey)">
-                                <ConfigurationValidationReportView Title="@definition.DefinitionKey"
-                                   Coverage="@definition.Coverage" Scope="@definition.Scope"
-                                   ValidationRevision="@definition.ValidationRevision"
-                                   IsValid="@definition.IsValid" IsSchemaValid="@definition.IsSchemaValid"
-                                   Issues="@RuntimeValidationIssues.Where(issue => string.Equals(issue.DefinitionKey, definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)).ToArray()"
-                                   ShowRuntimeMetadata="true" ShowSourceChain="true"
-                                   JumpRequested="JumpToRuntimeValidationIssueAsync"
-                                   SourceChainRequested="OpenRuntimeIssueSourceChainAsync" />
-                            </MudExpansionPanel>
-                        }
-                    </MudExpansionPanels>
-                }
-                else
-                {
-                    <ConfigurationValidationReportView Coverage="@_runtimeValidationReport.Coverage"
-                       Scope="@_runtimeValidationReport.Scope" ValidationRevision="@_runtimeValidationReport.ValidationRevision"
-                       IsValid="@_runtimeValidationReport.IsValid" IsSchemaValid="@_runtimeValidationReport.IsSchemaValid"
-                       Issues="@RuntimeValidationIssues" ShowRuntimeMetadata="true" ShowSourceChain="true"
-                       JumpRequested="JumpToRuntimeValidationIssueAsync" SourceChainRequested="OpenRuntimeIssueSourceChainAsync" />
-                }
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Validation:OptionsTitle"].Value">
-                <MudStack Spacing="2" Class="pt-2">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Validation:OptionsNotice"]</MudText>
-                    @if (_optionsValidationError is not null)
-                    {
-                        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_optionsValidationError</MudAlert>
-                    }
-                    else
-                    {
-                        @foreach (var definitionKey in UnobservedDefinitionKeys)
-                        {
-                            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@ValidationDefinitionName(definitionKey): @L["Validation:NoObserved"]</MudAlert>
-                        }
-                        @if (_optionsValidationReports.Count == 0 && !UnobservedDefinitionKeys.Any())
-                        {
-                            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Validation:NoObserved"]</MudAlert>
-                        }
-                        @foreach (var attempt in _optionsValidationReports)
-                        {
-                            <ConfigurationValidationReportView Title="@ValidationDefinitionName(attempt.DefinitionKey)"
-                               Coverage="@attempt.Coverage" Scope="@attempt.Scope"
-                               ValidationRevision="@attempt.ValidationRevision" IsValid="@attempt.IsValid"
-                               IsSchemaValid="@attempt.IsSchemaValid"
-                               Issues="@attempt.Issues.Select(issue => ConfigurationValidationPresentation.FromRuntime(issue, actualOptions: true)).ToArray()"
-                               JumpRequested="JumpToRuntimeValidationIssueAsync">
-                                <MudText Typo="Typo.caption">@L["Validation:ObservedAt", TimeDisplay.Format(attempt.AttemptedAt)]</MudText>
-                                <MudText Typo="Typo.caption">@L["Validation:Attempt", attempt.AttemptId]</MudText>
-                                <MudText Typo="Typo.caption">@(string.IsNullOrEmpty(attempt.OptionsName) ? L["Validation:DefaultName"].Value : attempt.OptionsName)</MudText>
-                            </ConfigurationValidationReportView>
-                        }
-                    }
-                </MudStack>
-            </MudTabPanel>
-            </TabPanels>
-        </MoSideSheet>
+        <ConfigurationValidationSheet ActivePanelIndex="@_validationPanelIndex" ActivePanelIndexChanged="OpenGate"
+                                      Dismissed="CloseRuntimeValidationPopover" Loading="@_validationLoading"
+                                      RuntimeReport="@_runtimeValidationReport" RuntimeIssues="@RuntimeValidationIssues"
+                                      RuntimeError="@_runtimeValidationError" OptionsReports="@_optionsValidationReports"
+                                      OptionsError="@_optionsValidationError" Definitions="@_definitions"
+                                      JumpRequested="JumpToRuntimeValidationIssueAsync" SourceChainRequested="OpenRuntimeIssueSourceChainAsync" />
+    }
+
+    @if (_selectedDefinition is { } publication && Sheet is "publication" or "contributors")
+    {
+        <ConfigurationDefinitionPublicationDialog @key="publication.DefinitionKey" Definition="@publication"
+                                                   SelectedTab="@PublicationTab" SelectedTabChanged="SelectPublicationTab"
+                                                   Revision="@PublicationRevision" RevisionChanged="SelectPublicationRevision"
+                                                   Dismissed="ClosePublication" />
     }
 
             @if (_loadingDefinitions)
@@ -222,21 +163,17 @@
                                                 <div class="cfg-editor-capsules">
                                                     @if (_selectedDefinition.Kind != ConfigurationKind.Startup)
                                                     {
-                                                        <MudTooltip Text="@L["State:Definitions:ReloadContributorsTooltip", ReloadBehaviorLabel(_selectedDefinition.ReloadBehavior)]">
-                                                            <MudChip T="string"
-                                                                     Size="Size.Small"
-                                                                     Color="@ReloadBehaviorColor(_selectedDefinition.ReloadBehavior)"
-                                                                     Variant="Variant.Text"
-                                                                     Icon="@(_selectedDefinition.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable ? MoIcons.Refresh : MoIcons.Lock)"
-                                                                     OnClick="() => OpenSelectedDefinitionPublication(ConfigurationDefinitionPublicationTab.ReloadContributors)">
-                                                                @ReloadBehaviorLabel(_selectedDefinition.ReloadBehavior)
-                                                            </MudChip>
-                                                        </MudTooltip>
+                                                        <button type="button" class="cfg-reload-capsule @ConfigurationReloadBehaviorFormatter.Role(_selectedDefinition.ReloadBehavior).ToCssClass()"
+                                                                aria-haspopup="dialog" title="@L["State:Definitions:ReloadContributorsTooltip", ReloadBehaviorLabel(_selectedDefinition.ReloadBehavior)]"
+                                                                @onclick='() => OpenDefinitionSheet("contributors")'>
+                                                            <MoIcon Icon="@(_selectedDefinition.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable ? MoIcons.Refresh : MoIcons.Lock)" Size="12px" />
+                                                            @ReloadBehaviorLabel(_selectedDefinition.ReloadBehavior)
+                                                        </button>
                                                         <ConfigurationSchemaMetadataChip SchemaVersion="@_selectedDefinition.SchemaVersion"
                                                                                          DefinitionRevision="@_selectedDefinition.DefinitionRevision"
                                                                                          SchemaHash="@_selectedDefinition.SchemaHash"
                                                                                          ValidationContract="@_selectedDefinition.ValidationContract"
-                                                                                         OnClick="() => OpenSelectedDefinitionPublication(ConfigurationDefinitionPublicationTab.RevisionHistory)" />
+                                                                                         OnClick='() => OpenDefinitionSheet("publication")' />
                                                     }
                                                 </div>
                                                 <div class="cfg-editor-icons" role="group" aria-label="@L["History:Workbench:Actions"]">

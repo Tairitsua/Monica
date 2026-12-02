@@ -4,13 +4,24 @@
 @inject ConfigurationFacade Facade
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
+@inject ConfigurationValueVisibility Visibility
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
 <MoSideSheet Width="@(FocusPath is not null || HistoryRequest is null && Group is null ? "640px" : "860px")" Compact="true" FocusHeadingOnOpen="true">
-    <TitleContent><ConfigurationEvidenceHeading Title="@DialogTitle" Icon="@MoIcons.History" Role="MoVisualRole.Info" /></TitleContent>
+    <TitleContent><ConfigurationEvidenceHeading Title="@DialogTitle" Icon="@MoIcons.History" Role="@(IsDefinitionHistory ? MoVisualRole.Primary : MoVisualRole.Info)">
+        <Identity>
+            @if (IsDefinitionHistory)
+            {
+                <code class="configuration-history-definition-key">
+                    @_definition?.DefinitionKey
+                    @if (DefinitionStoreVersion is { } version) { <text> · @L["Console:State:StoreDocument", version]</text> }
+                </code>
+            }
+        </Identity>
+    </ConfigurationEvidenceHeading></TitleContent>
     <ChildContent>
-        <div class="configuration-history-diff-dialog-content">
+        <div class="configuration-history-diff-dialog-content" aria-busy="@(_loadingMore ? "true" : "false")">
             @if (_group is not null || _focusPath is not null)
             {
                 <header class="configuration-history-diff-context">
@@ -26,15 +37,36 @@
                     }
                 </header>
             }
+            @if (IsDefinitionHistory)
+            {
+                <div class="configuration-history-toolbar">
+                    <div class="cfg-baseline" role="group" aria-label="@L["History:Filters:Target"]">
+                        <button type="button" disabled="@Busy" aria-pressed="@Pressed(_pagingRequest?.TargetKind is null)" @onclick="() => ChangeTargetAsync(null)">@L["History:Filters:TargetAll"]</button>
+                        <button type="button" disabled="@Busy" aria-pressed="@Pressed(_pagingRequest?.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore)" @onclick="() => ChangeTargetAsync(ConfigurationMutationTargetKind.MonicaEffectiveStore)">@L["History:Filters:TargetMonica"]</button>
+                        <button type="button" disabled="@Busy" aria-pressed="@Pressed(_pagingRequest?.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)" @onclick="() => ChangeTargetAsync(ConfigurationMutationTargetKind.ExternalConfigurationSource)">@L["History:Filters:TargetExternal"]</button>
+                    </div>
+                    @if (_selectedEntry is not null)
+                    {
+                        @BaselineControls
+                    }
+                </div>
+            }
+            @if (_loadingMore)
+            {
+                <MudProgressLinear Indeterminate="true" />
+            }
             @if (_entries.Count == 0)
             {
-                <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["History:Dialog:NoPreview"]</MudAlert>
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["History:Dialog:NoPreview"]</MoSemanticCallout>
             }
             else
             {
                 <div class="configuration-history-diff-layout">
                     <nav class="configuration-history-diff-navigation" aria-label="@L["History:Dialog:Timeline"]">
-                        <h3>@L["History:Dialog:Timeline"]</h3>
+                        @if (!IsDefinitionHistory)
+                        {
+                            <h3>@L["History:Dialog:Timeline"]</h3>
+                        }
                         <div class="configuration-history-diff-native-selection">
                             <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="HistoryTimelineEntry" Value="@_selectedEntry" ValueChanged="SelectEntry"
                                        Label="@L["History:Dialog:Timeline"]" Variant="Variant.Outlined" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
@@ -52,17 +84,56 @@
                             </MudSelect>
                         </div>
                         <div class="configuration-history-diff-entry-list">
-                            @foreach (var entry in _entries)
+                            @if (IsDefinitionHistory)
                             {
-                                <div class="configuration-history-diff-entry" data-tone="@TargetTone(entry.Rows)" data-selected="@(entry == _selectedEntry ? "true" : "false")" @key="entry.Id">
-                                    <MudButton Variant="Variant.Text" Color="Color.Default" FullWidth="true"
-                                               aria-pressed="@(entry == _selectedEntry ? "true" : "false")" OnClick="() => SelectEntry(entry)">
-                                        <div class="configuration-history-diff-entry-content">
-                                            <MoIcon Icon="@entry.Icon" Size="1.25rem" />
-                                            <div><strong>@entry.Title</strong><span>@entry.Subtitle</span><time datetime="@entry.Time.ToString("O")">@FormatTime(entry.Time)</time></div>
-                                        </div>
-                                    </MudButton>
-                                </div>
+                                @foreach (var group in _entries.GroupBy(entry => entry.Rows[0].MutationGroupId ?? entry.Id))
+                                {
+                                    var first = group.First();
+                                    var metadata = _groupMetadata.GetValueOrDefault(group.Key);
+                                    <article class="configuration-history-diff-group" @key="group.Key">
+                                        <header>
+                                            <div><strong>@(metadata?.Label ?? first.Rows[0].MutationGroupId ?? L["History:Dialog:IndividualChange"].Value)</strong>
+                                                <small>@FormatTime(metadata?.CreatedTime ?? first.Time) · @OperatorText(first.Rows[0])</small>
+                                            </div>
+                                            @if (metadata is { MutationCount: > 1 })
+                                            {
+                                                <button type="button" class="configuration-history-group-action"
+                                                        title="@L["Rollback:GroupTitle"]" aria-label="@L["Rollback:GroupTitle"]"
+                                                        disabled="@(!_allowRollback || Busy || metadata.Status == ConfigurationMutationGroupStatus.RolledBack)"
+                                                        @onclick="() => RollbackSelectedEntryAsync(group.Key)">
+                                                    <MoIcon Icon="@MoIcons.Restore" Size="14px" />
+                                                </button>
+                                            }
+                                        </header>
+                                        <ul>
+                                            @foreach (var entry in group)
+                                            {
+                                                <li @key="entry.Id">
+                                                    <button type="button" class="configuration-history-record" aria-current="@(entry == _selectedEntry ? "true" : null)"
+                                                            disabled="@_rollbackOpening" @onclick="() => SelectEntry(entry)">
+                                                        <span><code>@entry.Title</code><small>@RecordRevision(entry.Rows[0])</small></span>
+                                                        <span><span class="configuration-history-diff-badge" data-tone="@TargetTone(entry.Rows)">@TargetKindText(entry.Rows)</span><code class="configuration-history-value">@RecordValue(entry.Rows[0])</code></span>
+                                                    </button>
+                                                </li>
+                                            }
+                                        </ul>
+                                    </article>
+                                }
+                            }
+                            else
+                            {
+                                @foreach (var entry in _entries)
+                                {
+                                    <div class="configuration-history-diff-entry" data-tone="@TargetTone(entry.Rows)" data-selected="@(entry == _selectedEntry ? "true" : "false")" @key="entry.Id">
+                                        <MudButton Variant="Variant.Text" Color="Color.Default" FullWidth="true"
+                                                   aria-pressed="@(entry == _selectedEntry ? "true" : "false")" OnClick="() => SelectEntry(entry)">
+                                            <div class="configuration-history-diff-entry-content">
+                                                <MoIcon Icon="@entry.Icon" Size="1.25rem" />
+                                                <div><strong>@entry.Title</strong><span>@entry.Subtitle</span><time datetime="@entry.Time.ToString("O")">@FormatTime(entry.Time)</time></div>
+                                            </div>
+                                        </MudButton>
+                                    </div>
+                                }
                             }
                         </div>
                     </nav>
@@ -73,17 +144,22 @@
                                 <h3>@selected.Title</h3><p>@selected.Subtitle</p>
                                 <div class="configuration-history-diff-selection-actions">
                                     <span class="configuration-history-diff-badge" data-tone="@TargetTone(selected.Rows)"><MoIcon Icon="@TargetIcon(selected.Rows)" Size="1.25rem" />@TargetKindText(selected.Rows)</span>
-                                    <span class="configuration-history-diff-badge">@L["History:Dialog:Version", selected.Version]</span>
+                                    <span class="configuration-history-diff-badge">@RecordRevision(selected.Rows[0])</span>
                                     @if (selected.Id != GROUP_SUMMARY_ENTRY_ID)
                                     {
                                         <span class="configuration-history-diff-badge" data-tone="@(selected.MutationKind == ConfigurationMutationKind.Remove ? "warning" : "info")">@MutationText(selected.MutationKind)</span>
                                     }
                                     <MudTooltip Text="@SelectedRollbackTooltip">
                                         <MudButton Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore"
-                                                   Disabled="@(!CanRollbackSelectedEntry)" OnClick="RollbackSelectedEntryAsync">@L["Rollback:Confirm"]</MudButton>
+                                                   Disabled="@(!CanRollbackSelectedEntry)" OnClick="() => RollbackSelectedEntryAsync()">@L["Rollback:Confirm"]</MudButton>
                                     </MudTooltip>
                                 </div>
                             </header>
+                            @if (!IsDefinitionHistory)
+                            {
+                                @BaselineControls
+                            }
+                            <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" ViewMode="EDiffViewMode.Unified" RecordFocus="@IsDefinitionHistory" />
                             <dl class="configuration-history-diff-facts">
                                 <div><dt>@L["History:Columns:Time"]</dt><dd><time datetime="@selected.Time.ToString("O")">@FormatTime(selected.Time)</time></dd></div>
                                 <div><dt>@L["History:Dialog:Operator"]</dt><dd>@OperatorText(selected.Rows[0])<code>@ValueOrEmpty(selected.Rows[0].ModifierId)</code></dd></div>
@@ -115,9 +191,6 @@
                                     </section>
                                 }
                             </div>
-                            <div class="cfg-baseline"><button type="button" aria-pressed="@((!_live) ? "true" : "false")" @onclick="() => _live = false">@L["Console:Diff:Prior"]</button>
-                                <button type="button" aria-pressed="@_live" @onclick="() => _live = true">@L["Console:Diff:Live"]</button></div>
-                            <ConfigurationHistoryDiffPreview Rows="@selected.Rows" CompareWithLive="@_live" ViewMode="EDiffViewMode.Unified" />
                         </section>
                     }
                 </div>
@@ -132,7 +205,11 @@
         <div class="configuration-history-diff-dialog-actions">
             @if (_hasMore)
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ChevronDown" Disabled="@_loadingMore" OnClick="LoadMoreAsync">@L["History:Actions:LoadMore"]</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ChevronDown" Disabled="@Busy" OnClick="LoadMoreAsync">@L["History:Actions:LoadMore"]</MudButton>
+            }
+            @if (IsDefinitionHistory && _definition is { } definition)
+            {
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.History" EndIcon="@MoIcons.ArrowRight" Href="@($"configuration/history?definitionKey={Uri.EscapeDataString(definition.DefinitionKey)}")">@L["History:Dialog:OpenLedger"]</MudButton>
             }
             <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
         </div>
@@ -149,6 +226,8 @@
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
     /// <summary>Gets an optional authoritative definition for member history.</summary>
     [Parameter] public ConfigurationDefinition? Definition { get; set; }
+    /// <summary>Gets the store document version captured when the definition history was opened.</summary>
+    [Parameter] public long? DefinitionStoreVersion { get; set; }
     /// <summary>Gets whether the caller permits rollback; the default is true.</summary>
     [Parameter] public bool AllowRollback { get; set; } = true;
     /// <summary>Gets an optional persisted group whose exact identity is frozen on initialization.</summary>
@@ -174,11 +253,33 @@
     private string? _loadError;
     private readonly List<ConfigurationValueHistory> _loadedRows = [];
     private readonly List<HistoryTimelineEntry> _entries = [];
+    private readonly Dictionary<string, ConfigurationDefinition> _disclosureDefinitions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, ConfigurationMutationGroup> _groupMetadata = new(StringComparer.Ordinal);
     private ConfigurationHistoryPageRequest? _pagingRequest;
     private HistoryTimelineEntry? _selectedEntry;
     private ConfigurationHistoryCursor? _nextCursor;
     private bool _hasMore;
     private bool _loadingMore;
+
+    private bool IsDefinitionHistory => _pagingRequest?.DefinitionKey is not null && _focusPath is null && _group is null;
+    private bool Busy => _loadingMore || _rollbackOpening;
+    private static string Pressed(bool value) => value ? "true" : "false";
+
+    private RenderFragment BaselineControls => @<div class="cfg-baseline" role="group" aria-label="@L["History:Dialog:ComparisonBaseline"]">
+        <button type="button" aria-pressed="@Pressed(!_live)" @onclick="() => _live = false">@L["Console:Diff:Prior"]</button>
+        <button type="button" aria-pressed="@Pressed(_live)" @onclick="() => _live = true">@L["Console:Diff:Live"]</button>
+    </div>;
+
+    private string RecordRevision(ConfigurationValueHistory row) => row.TargetKind switch
+    {
+        ConfigurationMutationTargetKind.MonicaEffectiveStore => L["History:Dialog:Version", row.Version],
+        _ when !string.IsNullOrWhiteSpace(row.SourceRevisionAfter) => ConfigurationSchemaIdentity.ShortHash(row.SourceRevisionAfter),
+        _ => L["State:ReloadStatus:UnknownValue"]
+    };
+
+    private string RecordValue(ConfigurationValueHistory row) =>
+        ConfigurationHistoryValuePrivacy.IsSensitive(row, _disclosureDefinitions, Visibility.ShowSensitiveValues)
+            ? L["State:Value:Sensitive"] : row.NewValue.Json;
 
     private string DialogTitle => !string.IsNullOrWhiteSpace(_title)
         ? _title!
@@ -204,6 +305,7 @@
     {
         _definitions = Definitions.ToArray();
         _definition = Definition;
+        if (_definition is { } definition) _disclosureDefinitions.Add(definition.DefinitionKey, definition);
         _group = Group is null ? null : Group with { DefinitionKeys = Group.DefinitionKeys.ToArray() };
         _focusPath = FocusPath;
         _title = Title;
@@ -241,15 +343,15 @@
                 MoIcons.Folder));
         }
 
-        if (_group is null && _focusPath is null && _pagingRequest?.DefinitionKey is not null)
+        if (IsDefinitionHistory)
         {
-            foreach (var group in orderedRows.Where(r => !string.IsNullOrWhiteSpace(r.MutationGroupId)).GroupBy(r => r.MutationGroupId!))
+            foreach (var row in orderedRows)
             {
-                var first = group.First();
-                _entries.Add(new HistoryTimelineEntry("group/" + group.Key, first.Reason ?? group.Key, group.Key, first.ModifiedTime,
-                    group.ToArray(), first.MutationKind, first.Version, Color.Primary, MoIcons.Folder));
+                _entries.Add(new HistoryTimelineEntry(row.HistoryId, row.LogicalPath.ToCanonicalString(),
+                    TargetDisplay(row), row.ModifiedTime, [row], row.MutationKind, row.Version, TargetColor(row), TimelineIcon(row)));
             }
-            orderedRows = orderedRows.Where(r => string.IsNullOrWhiteSpace(r.MutationGroupId)).ToArray();
+            _selectedEntry = _entries.FirstOrDefault(entry => _selectedEntry?.Id == entry.Id) ?? _entries.FirstOrDefault();
+            return;
         }
 
         foreach (var displayRow in ConfigurationHistoryDisplayGrouper.Collapse(orderedRows))
@@ -269,37 +371,71 @@
         _selectedEntry = _entries.FirstOrDefault(entry => _selectedEntry?.Id == entry.Id) ?? _entries.FirstOrDefault();
     }
 
-    private async Task LoadMoreAsync()
+    protected override async Task OnInitializedAsync()
     {
-        if (_operations.IsRetired || _loadingMore || !_hasMore || _pagingRequest is null || _nextCursor is null) return;
-        var request = _pagingRequest with { Cursor = _nextCursor };
+        if (!IsDefinitionHistory) return;
+        _loadingMore = true;
+        try
+        {
+            await _operations.RunAsync(token => LoadGroupMetadataAsync(_loadedRows, token));
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { _operations.TryApply(() => _loadingMore = false); }
+    }
+
+    private async Task LoadGroupMetadataAsync(IReadOnlyList<ConfigurationValueHistory> rows, CancellationToken token)
+    {
+        var keys = rows.Select(row => row.MutationGroupId).OfType<string>()
+            .Where(key => key.Length != 0 && !_groupMetadata.ContainsKey(key)).Distinct(StringComparer.Ordinal);
+        foreach (var key in keys.ToArray())
+        {
+            var result = await Facade.GetMutationGroupAsync(key);
+            token.ThrowIfCancellationRequested();
+            if (!result.IsFailure() && result.Data is { } group)
+                _operations.TryApply(() => _groupMetadata[key] = group);
+        }
+    }
+
+    private Task LoadMoreAsync() => _hasMore && _pagingRequest is not null && _nextCursor is not null
+        ? LoadHistoryPageAsync(_pagingRequest with { Cursor = _nextCursor }, append: true)
+        : Task.CompletedTask;
+
+    private Task ChangeTargetAsync(ConfigurationMutationTargetKind? target) => _pagingRequest is not null && _pagingRequest.TargetKind != target
+        ? LoadHistoryPageAsync(_pagingRequest with { TargetKind = target, Cursor = null }, append: false)
+        : Task.CompletedTask;
+
+    private async Task LoadHistoryPageAsync(ConfigurationHistoryPageRequest request, bool append)
+    {
+        if (_operations.IsRetired || Busy) return;
         _loadingMore = true;
         _loadError = null;
         try
         {
             await _operations.RunAsync(async token =>
             {
-                try
+                var result = await Facade.QueryHistoryPageAsync(request);
+                token.ThrowIfCancellationRequested();
+                if (result.IsFailure() || result.Data is not { } page)
                 {
-                    var result = await Facade.QueryHistoryPageAsync(request);
-                    token.ThrowIfCancellationRequested();
-                    _operations.TryApply(() =>
-                    {
-                        var error = result;
-                        var page = result.Data;
-                        if (result.IsFailure() || page is null) { _loadError = error.Message ?? L["Common:Errors:LoadFailed"].Value; return; }
-                        var ids = _loadedRows.Select(row => row.HistoryId).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                        _loadedRows.AddRange(page.Items.Where(row => ids.Add(row.HistoryId)));
-                        _nextCursor = page.NextCursor;
-                        _hasMore = page.HasMore;
-                        RebuildEntries();
-                    });
+                    _operations.TryApply(() => _loadError = result.Message ?? L["Common:Errors:LoadFailed"].Value);
+                    return;
                 }
-                finally { _operations.TryApply(() => _loadingMore = false); }
+                if (IsDefinitionHistory) await LoadGroupMetadataAsync(page.Items, token);
+                _operations.TryApply(() =>
+                {
+                    if (!append) _loadedRows.Clear();
+                    var ids = _loadedRows.Select(row => row.HistoryId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    _loadedRows.AddRange(page.Items.Where(row => ids.Add(row.HistoryId)));
+                    _pagingRequest = request;
+                    _nextCursor = page.NextCursor;
+                    _hasMore = page.HasMore;
+                    RebuildEntries();
+                });
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
         catch (Exception exception) when (!_operations.IsRetired) { _loadError = exception.Message; }
+        finally { _operations.TryApply(() => _loadingMore = false); }
     }
 
     private void SelectEntry(HistoryTimelineEntry? entry)
@@ -457,10 +593,10 @@
         };
     }
 
-    private async Task RollbackSelectedEntryAsync()
+    private async Task RollbackSelectedEntryAsync(string? groupKey = null)
     {
-        if (_operations.IsRetired || _rollbackOpening || _selectedEntry is null) return;
-        if (!CanRollbackSelectedEntry)
+        if (_operations.IsRetired || Busy || _selectedEntry is null) return;
+        if (groupKey is null ? !CanRollbackSelectedEntry : !_allowRollback)
         {
             Snackbar.Add(_allowRollback ? L["History:Actions:RollbackBlockedMetadata"] : L["History:Actions:RollbackBlockedRetired"], Severity.Warning);
             return;
@@ -494,18 +630,17 @@
             {
                 try
                 {
-                    if (selected.Id.StartsWith("group/", StringComparison.Ordinal))
+                    if (groupKey is not null)
                     {
-                        var key = selected.Id["group/".Length..];
-                        var metadata = await Facade.GetMutationGroupAsync(key);
-                        var history = await Facade.GetGroupHistoryAsync(key);
+                        var metadata = await Facade.GetMutationGroupAsync(groupKey);
+                        var history = await Facade.GetGroupHistoryAsync(groupKey);
                         if (_operations.IsRetired) return;
                         if (metadata.IsFailure() || metadata.Data is null || history.IsFailure() || history.Data is not { Count: > 0 } all)
                         {
                             Snackbar.Add(L["Common:Errors:LoadFailed"], Severity.Error);
                             return;
                         }
-                        if (!all.All(CanRollbackRow)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
+                        if (metadata.Data.Status == ConfigurationMutationGroupStatus.RolledBack || !all.All(CanRollbackRow)) { Snackbar.Add(L["History:Actions:RollbackBlockedMetadata"], Severity.Warning); return; }
                         parameters = new DialogParameters<RollbackConfirmationDialog>();
                         parameters.Add(dialog => dialog.Group, metadata.Data);
                         parameters.Add(dialog => dialog.GroupRows, all);

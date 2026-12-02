@@ -61,11 +61,10 @@
       },
       "PublishedMetadata": "DB",
       "PublishedMetadataTooltip": "该配置定义来自数据库中发布的元数据。这里可以编辑 Monica 数据库有效值，但运行时来源链路只能在扫描到该 CLR 类型的服务中查看。",
-      "SchemaVersionCompactChip": "v{0}",
       "SchemaVersionChip": "Schema v{0} · r{1}",
-      "SchemaMetadataTitle": "配置定义版本",
-      "SchemaVersionDetail": "Schema v{0}：仅在配置结构变化时递增。",
-      "DefinitionRevisionDetail": "配置定义修订 r{0}：在有效 Schema 或元数据变化时递增。",
+      "SchemaMetadataTitle": "架构与验证契约元数据",
+      "SchemaVersionDetail": "Schema 版本 v{0}",
+      "DefinitionRevisionDetail": "定义修订号 r{0}",
       "SchemaHashDetail": "Hash",
       "SchemaHashMissing": "暂无 Hash",
       "ReloadContributorsTooltip": "当前生效方式：{0}。点击查看各发布服务的贡献。",
@@ -114,7 +113,10 @@
         "AccessDenied": "无读取权限",
         "IncompatibleSchema": "物理存储 Schema 不兼容",
         "ReadFailed": "读取目录失败"
-      }
+      },
+      "SchemaValidationCapability": "验证能力",
+      "SchemaValidationRevision": "验证契约修订",
+      "SchemaPublicationHint": "打开修订历史与 Schema JSON 差异"
     },
     "Tree": {
       "Root": "根节点"
@@ -145,7 +147,6 @@
       }
     },
     "ReloadStatus": {
-      "Title": "Reload 状态",
       "Unavailable": "Reload 状态不可用。",
       "NoManagedDefinitions": "本服务没有需要 Reload 的本地 Managed 配置。Startup 配置变更需要重启。",
       "ProviderInactive": "Monica 运行时配置 Provider 尚未激活。",
@@ -158,8 +159,6 @@
       "RuntimeVersion": "运行时版本",
       "StoreVersion": "存储版本",
       "StoreModifiedAt": "存储修改时间",
-      "DefinitionsCurrent": "所有本服务运行时配置版本均与有效值存储一致。",
-      "DriftDefinitions": "{0} 个配置定义需要 Reload 后才能与有效值存储一致。",
       "SaveBlockedPendingDefinitions": "保存已阻止：以下暂存配置的运行时版本与有效值存储不一致：{0}。请先手动 Reload，然后检查暂存修改后再保存。",
       "SaveBlockedDefinitionVersion": "{0}（运行时 {1}，存储 {2}）",
       "LastFailure": "上次失败：{0}，{1}",
@@ -186,19 +185,19 @@
         "Current": "一致",
         "Stale": "运行时滞后",
         "Ahead": "运行时超前"
-      }
+      },
+      "VersionComparison": "运行时与存储版本",
+      "BroadcastHelp": "广播会请求已注册的各项服务重新加载各自的运行时配置。",
+      "BroadcastUnavailable": "当前没有注册可用于跨服务 Reload 的变更通知器。"
     },
     "Actions": {
       "UndoAll": "撤销全部",
       "Undo": "撤销",
       "PreviewValue": "预览当前值",
-      "EditComplex": "编辑复杂值"
+      "EditComplex": "编辑复杂集合"
     },
     "Columns": {
-      "Definition": "配置定义",
-      "Path": "路径",
-      "OldValue": "旧值",
-      "NewValue": "新值"
+      "Definition": "配置定义"
     },
     "Value": {
       "Sensitive": "敏感",
@@ -281,7 +280,7 @@
     }
   },
   "DefinitionPublication": {
-    "Title": "配置定义发布 - {0}",
+    "Title": "配置定义发布与贡献者 · {0}",
     "Unavailable": "当前无法获取该配置定义的发布详情。",
     "RetiredNotice": "当前没有逻辑服务发布该配置定义。最后一次规范元数据和修订历史仍保留用于诊断。",
     "CurrentVersions": "Schema v{0} · r{1}",
@@ -291,11 +290,7 @@
     },
     "RevisionHistory": {
       "Title": "有效配置定义修订",
-      "Count": "最近 {0} 条修订",
       "Empty": "暂无持久化的配置定义修订历史。",
-      "Timeline": "修订时间线",
-      "PublishingInstance": "发布实例",
-      "PublishingServiceVersion": "发布服务版本",
       "SectionPath": "配置节",
       "FromProject": "项目",
       "PreviousHash": "旧 Hash",
@@ -303,18 +298,19 @@
       "ChangeSummary": "变更摘要",
       "NoSummary": "没有结构化变更摘要。",
       "Field": "字段",
-      "PreviousValue": "旧值",
-      "NewValue": "新值",
       "SchemaDiff": "已发布定义 JSON 差异",
       "SchemaUnchanged": "定义修订 r{1} 未改变结构 Schema v{0}；下方显示元数据或验证契约的实际差异。",
-      "RevisionCreated": "配置定义修订 r{0} · Schema v{1}",
-      "RevisionMetadataChanged": "配置定义修订 r{0} · Schema v{1} 未变化",
-      "RevisionSchemaChanged": "配置定义修订 r{0} · Schema v{1} → v{2}",
       "Kinds": {
         "Created": "创建配置定义",
         "SchemaChanged": "Schema 变化",
         "MetadataChanged": "元数据变化"
-      }
+      },
+      "DetailTitle": "r{0} · Schema v{1}",
+      "Publisher": "发布实例",
+      "PublisherVersion": "发布服务版本",
+      "SchemaTransition": "Schema v{0} → v{1}",
+      "CopySchema": "复制 JSON",
+      "ValueChange": "变更"
     },
     "ReloadContributors": {
       "EffectiveSummary": "当前有效 Reload 行为：{0}",
@@ -468,7 +464,11 @@
       "Definition": "定义",
       "LogicalPath": "逻辑路径",
       "HistoryRecord": "历史记录",
-      "MutationGroup": "变更组"
+      "MutationGroup": "变更组",
+      "IndividualChange": "单项变更",
+      "ComparisonBaseline": "对比基准",
+      "LiveDirection": "已保存值 → 当前生效值",
+      "OpenLedger": "打开变更记录"
     },
     "Workbench": {
       "Records": "变更账本",
@@ -770,10 +770,6 @@
       "Title": "来源链路",
       "Empty": "没有配置来源提供该配置值。"
     },
-    "EffectiveSource": {
-      "ExternalWritable": "当前生效值来自外部来源 {0}。保存修改时会写入该来源：{1}",
-      "ExternalReadOnly": "当前生效值来自外部来源 {0}，但该来源不支持人工修改。原因：{1}"
-    },
     "Columns": {
       "Priority": "优先级",
       "Source": "来源",
@@ -804,6 +800,9 @@
       "Title": "编辑来源值",
       "Saved": "来源值已保存。",
       "LowerPriorityWarning": "该来源当前不是生效来源。更高优先级的来源可能仍会覆盖运行时值。"
+    },
+    "EffectiveSource": {
+      "ExternalReadOnly": "当前生效值由只读来源 {0} 覆盖。"
     }
   },
   "Dialogs": {
@@ -823,27 +822,13 @@
       }
     },
     "SaveGroup": {
-      "Title": "保存配置修改组",
+      "Title": "审阅并保存配置修改组",
       "ExternalTargetSummary": "{0} 个暂存修改会写入当前生效的外部配置来源。",
       "MissingSourceTarget": "暂存修改缺少外部配置来源信息。",
       "Impact": {
         "Title": "确认受影响的服务",
         "Summary": "{0} 个暂存修改可能影响 {1} 个逻辑服务。",
         "Advisory": "这是配置发布元数据在当前时刻的快照，不能证明服务当前在线，也不能保证 Reload 通知一定送达。",
-        "Counts": {
-          "Online": "{0} 项可在线生效",
-          "Restart": "{0} 项需离线生效",
-          "Uncertain": "{0} 项影响待确认"
-        },
-        "RestartRequiredTitle": "保存后需重启 {0} 个受影响的逻辑服务",
-        "RestartRequiredSummary": "这些服务至少有一个修改参数无法在线生效。请重启下方标记的服务后再使用新配置。",
-        "UncertainImpactTitle": "无法确定受影响的服务及重启目标",
-        "UncertainImpactSummary": "至少有一个修改参数没有已知消费者，或无法确认是否可在线生效。请先确认参数归属，并按保守策略安排重启后再使用新配置。",
-        "AllOnlineTitle": "所有已知受影响参数均可在线生效",
-        "AllOnlineSummary": "根据当前发布方证据，受影响的逻辑服务没有需要重启的参数。",
-        "ParameterCount": "{0} 项参数影响",
-        "DefinitionParameterCount": "{0} 个参数",
-        "ConsumptionEvidence": "消费证据",
         "EffectiveBehavior": "最终生效策略",
         "ServiceStatus": {
           "Online": "在线生效",
@@ -852,23 +837,29 @@
         },
         "UnknownConsumersTitle": "{0} 个参数没有已知消费者",
         "UnknownConsumersSummary": "当前没有发布方报告正在使用这些参数，因此 Monica 无法确定具体服务及其消费策略。保存前请先确认归属。",
-        "UnknownConsumer": "消费者未知",
         "UnavailableTitle": "无法分析受影响的服务",
         "UnavailableSummary": "暂时无法确定服务影响范围，尚未保存任何配置。",
-        "TechnicalDetails": "技术详情",
-        "SaveAnywayNotice": "“仍然保存”只会跳过本次影响范围提示；配置验证和并发校验仍会正常执行。",
         "Actions": {
           "ConfirmSave": "确认并保存",
           "SaveAnyway": "仍然保存"
-        }
+        },
+        "Parameters": "配置参数"
       },
       "Actions": {
         "JumpFailed": "无法跳转到暂存修改配置项。"
       },
       "Validation": {
-        "BlockedSummary": "需要先修正或撤销 {0} 个验证异常，才能保存。",
         "JumpFailed": "无法跳转到验证异常配置项。"
-      }
+      },
+      "ReviewStep": "审阅配置变更",
+      "ImpactStep": "确认受影响服务",
+      "ReviewAffectedServices": "确认受影响服务",
+      "BackToReview": "返回审阅",
+      "Blocked": "处理列出的问题后可保存。",
+      "Saving": "正在保存配置变更",
+      "AuditLabel": "审计组标签（必填）",
+      "AuditReason": "变更原因（可选）",
+      "DefinitionCount": "{0} 个配置定义"
     },
     "CurrentValue": {
       "Title": "当前值",
@@ -916,7 +907,6 @@
       "ItemList": "待处理项"
     },
     "Empty": "已无待处理的修改或验证异常。",
-    "ChangeCount": "{0} 个修改",
     "IssueCount": "{0} 个异常",
     "Columns": {
       "Actions": "操作"
@@ -932,9 +922,13 @@
     },
     "Validation": {
       "InvalidValue": "异常值",
-      "Reason": "原因",
       "NoRuleTip": "没有可用的验证规则说明。",
       "NoSaveableChanges": "当前定义没有可保存的修改。"
+    },
+    "Filters": {
+      "All": "全部",
+      "Issues": "问题",
+      "Changes": "修改"
     }
   },
   "ImportExport": {
@@ -1084,14 +1078,18 @@
     "Pending": "等待验证。",
     "SchemaOnlySummary": "无法执行完整验证。",
     "FailedSummary": "验证执行失败。",
-    "Capability": "所有者验证能力：{0}",
     "CapabilityUnknown": "未知",
     "CapabilityPortableOnly": "仅可移植架构规则",
     "CapabilityObjectCode": "对象代码规则",
     "NotApplied": "提交的修改未能应用。请检查当前配置，并刷新预览后重试。",
     "StoredDocument": "物理目标中保存的文档",
     "EffectiveAggregate": "最终生效的完整配置",
-    "MaskedChange": "此写入被其他来源覆盖，或不会改变生效配置。保存的文档仍必须满足自身的完整契约。"
+    "MaskedChange": "此写入被其他来源覆盖，或不会改变生效配置。保存的文档仍必须满足自身的完整契约。",
+    "DiagnosticsTitle": "运行时验证诊断",
+    "SourceNotice": "这里显示当前生效来源堆栈的缓存验证结果。消费者 Configure 和 PostConfigure 回调的验证结果在观测选项中显示。",
+    "UnobservedBadge": "未观测",
+    "Aggregate": "生效来源报告",
+    "Skipped": "本宿主已跳过"
   },
   "Manual": {
     "Unpersisted": "未持久化",
@@ -1115,13 +1113,10 @@
     "PendingHelp": "先审阅并验证，再保存草稿中的变更。",
     "DraftIssues": "{0} 项草稿问题",
     "Review": "审阅并保存",
-    "SaveHelp": "审阅最终配置，填写审计标签，并在保存前完成验证。",
-    "LabelRequired": "请填写审计标签。",
     "ImportStage": "暂存所选变更",
     "ImportHelp": "分析 JSON 配置包，审阅变更与问题，将所选项目加入草稿。",
     "AuditDetails": "审计信息",
-    "ChangeReview": "变更审阅",
-    "Validation": "最终配置验证"
+    "ChangeReview": "变更审阅"
   },
   "Console": {
     "InvalidField": "验证未通过",
@@ -1308,10 +1303,6 @@
     },
     "State": {
       "Override": "覆盖",
-      "WritableOverride": "修改此值会写入 {0}。",
-      "ReadOnlyOverride": "有效值被只读来源 {0} 覆盖。",
-      "TrueValue": "真",
-      "FalseValue": "假",
       "CopyDefinition": "复制定义键",
       "StoreDocument": "存储文档 v{0}",
       "NoStoreDocument": "暂无存储版本",
@@ -1362,7 +1353,9 @@
       "CalmFinding": "目录包含 {0}，其中 {1}。",
       "ActiveDefinitions": "{0} 个有效定义",
       "StartupBaselines": "{0} 个启动基线",
-      "AffectedDefinitions": "{0} 个受影响定义"
+      "AffectedDefinitions": "{0} 个受影响定义",
+      "CollectionSummary": "复合集合（{0} 项条目）",
+      "Staged": "已暂存"
     },
     "Crumb": "平台 / 配置管理",
     "Diff": {

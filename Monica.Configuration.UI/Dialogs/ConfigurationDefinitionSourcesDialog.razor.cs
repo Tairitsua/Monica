@@ -14,8 +14,6 @@ namespace Monica.Configuration.UI.Dialogs;
 /// </remarks>
 public partial class ConfigurationDefinitionSourcesDialog
 {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
-
     /// <summary>Gets or sets the initial definition whose actual local source contributions are inspected.</summary>
     /// <remarks>
     /// The exact definition key and display name are captured during initialization. Changing this parameter
@@ -103,22 +101,6 @@ public partial class ConfigurationDefinitionSourcesDialog
                 _fileOpenerSourceKey = null;
             });
         }
-    }
-
-    private static string SourcePath(ConfigurationSourceDescriptor source) =>
-        source.PhysicalPath ?? source.SourcePath ?? source.ProviderType;
-
-    private async Task CloseAsync()
-    {
-        if (_operations.IsRetired) return;
-        // Begin closing owned children before joining work which awaits their actual native results.
-        var retirement = DisposeAsync().AsTask();
-        var failures = new List<Exception>();
-        try { MudDialog.Close(); }
-        catch (Exception exception) { failures.Add(exception); }
-        try { await retirement; }
-        catch (Exception exception) { failures.Add(exception); }
-        if (failures.Count != 0) throw new AggregateException("Configuration source inspector closure failed.", failures);
     }
 
     /// <summary>Stops new file admission and joins actual contribution work and nested native/file retirement.</summary>

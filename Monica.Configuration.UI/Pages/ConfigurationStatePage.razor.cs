@@ -200,32 +200,6 @@ public partial class ConfigurationStatePage
 
     private string OptionsValidationTooltip => $"{L["Validation:OptionsTitle"]}: {OptionsValidationSummary}";
 
-    private bool IsOptionsValidationPanel => _validationPanelIndex == OPTIONS_VALIDATION_PANEL;
-
-    private string ValidationPopoverTitle =>
-        L[IsOptionsValidationPanel ? "Validation:OptionsTitle" : "Validation:SourceTitle"].Value;
-
-    private string ValidationPopoverStatusIcon =>
-        IsOptionsValidationPanel ? OptionsValidationStatusIcon : RuntimeValidationStatusIcon;
-
-    private Color ValidationPopoverStatusColor =>
-        IsOptionsValidationPanel ? OptionsValidationStatusColor : RuntimeValidationStatusColor;
-
-    private string ValidationPopoverStatusIconStyle => ValidationPopoverStatusColor switch
-    {
-        Color.Info => "color:var(--mud-palette-info)",
-        Color.Success => "color:var(--mud-palette-success)",
-        Color.Warning => "color:var(--mud-palette-warning)",
-        Color.Error => "color:var(--mud-palette-error)",
-        _ => "color:var(--mud-palette-text-secondary)"
-    };
-
-    private int ValidationPopoverIssueCount =>
-        IsOptionsValidationPanel ? OptionsValidationIssueCount : RuntimeValidationIssueCount;
-
-    private string ValidationPopoverSummary =>
-        IsOptionsValidationPanel ? OptionsValidationSummary : RuntimeValidationSummary;
-
     private IEnumerable<string> UnobservedDefinitionKeys =>
         _definitions.Select(definition => definition.DefinitionKey)
             .Union((_runtimeValidationReport?.DefinitionReports ?? []).Select(report => report.DefinitionKey),
@@ -547,7 +521,6 @@ public partial class ConfigurationStatePage
     }
 
     private void OpenGate(int panelIndex) => SetQuery("sheet", panelIndex == OPTIONS_VALIDATION_PANEL ? "options" : "validation");
-    private void CloseGate(bool open) { if (!open) CloseRuntimeValidationPopover(); }
     private void CloseRuntimeValidationPopover()
     {
         _runtimeValidationPopoverOpen = false;
@@ -1094,6 +1067,7 @@ public partial class ConfigurationStatePage
         var parameters = new DialogParameters<SaveMutationGroupDialog>();
         parameters.Add(dialog => dialog.Changes, changes);
         parameters.Add(dialog => dialog.ValidationIssues, validationIssues);
+        parameters.Add(dialog => dialog.AllowDock, !Docked);
         var store = StateStore;
         parameters.Add(dialog => dialog.Applied,
             EventCallback.Factory.Create<ConfigurationMutationGroupApplyResult>(store, applied =>
@@ -1118,6 +1092,12 @@ public partial class ConfigurationStatePage
         if (route.IsRetired) return;
         if (result is not { Canceled: false })
         {
+            return;
+        }
+
+        if (result.Data is SaveMutationGroupDialogResult { DockReviewRequested: true })
+        {
+            if (!Docked) ToggleDock();
             return;
         }
 
@@ -1295,6 +1275,7 @@ public partial class ConfigurationStatePage
         var definition = _selectedDefinition;
         var allowRollback = CanMutateSelectedDefinition;
         var definitions = _definitions.ToArray();
+        var storeVersion = _selectedStoreVersion;
         if (definition is null)
         {
             return;
@@ -1319,6 +1300,7 @@ public partial class ConfigurationStatePage
         parameters.Add(dialog => dialog.InitialPage, page);
         parameters.Add(dialog => dialog.Definitions, definitions);
         parameters.Add(dialog => dialog.Definition, definition);
+        parameters.Add(dialog => dialog.DefinitionStoreVersion, storeVersion);
         parameters.Add(dialog => dialog.AllowRollback, allowRollback);
         parameters.Add(dialog => dialog.Title, L["History:Dialog:MutationTitle", definition.DisplayName]);
         var dialogResult = await route.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters, new DialogOptions
@@ -1340,41 +1322,6 @@ public partial class ConfigurationStatePage
             if (route.IsRetired) return;
             await RefreshPendingCount();
         }
-    }
-
-    private void OpenSelectedDefinitionPublication(ConfigurationDefinitionPublicationTab initialTab) =>
-        OpenDefinitionSheet(initialTab == ConfigurationDefinitionPublicationTab.ReloadContributors ? "contributors" : "publication");
-
-    private async Task OpenSelectedDefinitionPublicationAsyncCore(ConfigurationDefinitionPublicationTab initialTab, ConfigurationOperationLifetime route, CancellationToken token)
-    {
-        var definition = _selectedDefinition;
-        if (definition is null)
-        {
-            return;
-        }
-
-        var result = await Facade.GetDefinitionPublicationOverviewAsync(definition.DefinitionKey, 50);
-        if (route.IsRetired || !ReferenceEquals(definition, _selectedDefinition)) return;
-        var error = result;
-        var overview = result.Data;
-        if (result.IsFailure() || overview is null)
-        {
-            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
-            return;
-        }
-
-        var parameters = new DialogParameters<ConfigurationDefinitionPublicationDialog>();
-        parameters.Add(dialog => dialog.Definition, definition);
-        parameters.Add(dialog => dialog.Overview, overview);
-        parameters.Add(dialog => dialog.InitialTab, initialTab);
-        await route.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationDefinitionPublicationDialog>(
-            L["DefinitionPublication:Title", definition.DisplayName],
-            parameters,
-            new DialogOptions
-            {
-                MaxWidth = MaxWidth.ExtraLarge,
-                FullWidth = true
-            }));
     }
 
     private Task OpenSelectedDefinitionPurgeAsync() =>

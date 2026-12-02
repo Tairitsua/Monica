@@ -204,10 +204,18 @@ button.mo-vl-spine-node { cursor: pointer; }
 
 /* A soft semantic surface and icon tile separate the finding from its supporting evidence. */
 .mo-vl-callout { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 12px; min-width: 0; padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--mo-vl-role) 10%, var(--mud-palette-surface)); }
+.mo-vl-callout--compact {
+    grid-template-columns: 28px minmax(0, 1fr);
+    padding: 12px 14px;
+    background: color-mix(in srgb, var(--mo-vl-role) 8%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 20%, transparent);
+}
 .mo-vl-callout-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mud-palette-text-primary)); background: color-mix(in srgb, var(--mo-vl-role) 17%, var(--mud-palette-surface)); }
+.mo-vl-callout--compact .mo-vl-callout-mark { width: 28px; height: 28px; border-radius: 7px; }
 .mo-vl-callout-content { min-width: 0; }
 .mo-vl-callout-title { margin: 0; color: var(--mud-palette-text-primary); font-size: .84375rem; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
-.mo-vl-callout-body { margin-top: 3px; color: color-mix(in srgb, var(--mud-palette-text-secondary) 90%, var(--mud-palette-text-primary)); font-size: .78125rem; line-height: 1.65; overflow-wrap: anywhere; }
+.mo-vl-callout-title + .mo-vl-callout-body { margin-top: 3px; }
+.mo-vl-callout-body { color: color-mix(in srgb, var(--mud-palette-text-secondary) 90%, var(--mud-palette-text-primary)); font-size: .78125rem; line-height: 1.65; overflow-wrap: anywhere; }
 
 /* Native selects with workbench density, including the portaled listbox. */
 .mo-select-compact.mud-input-control, .mo-select-compact .mud-input-control { margin: 0; }

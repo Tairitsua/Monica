@@ -15,6 +15,19 @@ public partial class ConfigurationStatePage
     [SupplyParameterFromQuery(Name = "lifecycle")] private string? Lifecycle { get; set; }
     [SupplyParameterFromQuery(Name = "dock")] private bool? ReviewDock { get; set; }
     [SupplyParameterFromQuery(Name = "review")] private string? ReviewMode { get; set; }
+    [SupplyParameterFromQuery(Name = "revision")] private int? PublicationRevision { get; set; }
+
+    private ConfigurationDefinitionPublicationTab PublicationTab => Sheet == "contributors"
+        ? ConfigurationDefinitionPublicationTab.ReloadContributors : ConfigurationDefinitionPublicationTab.RevisionHistory;
+
+    private void SelectPublicationTab(ConfigurationDefinitionPublicationTab tab) =>
+        SetQuery("sheet", tab == ConfigurationDefinitionPublicationTab.ReloadContributors ? "contributors" : "publication");
+
+    private void SelectPublicationRevision(int revision) =>
+        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameter("revision", revision), replace: true);
+
+    private void ClosePublication() => NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(
+        new Dictionary<string, object?> { ["sheet"] = null, ["revision"] = null }), replace: true);
     private bool Docked => ReviewDock == true || ReviewMode == "docked";
     private bool _openingDefinitionSheet;
     private string? _selectionNotice;
@@ -23,25 +36,20 @@ public partial class ConfigurationStatePage
     {
         if (_selectedDefinition is null) return;
         NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
-            { ["definitionKey"] = _selectedDefinition.DefinitionKey, ["sheet"] = sheet }), replace: true);
+            { ["definitionKey"] = _selectedDefinition.DefinitionKey, ["sheet"] = sheet, ["revision"] = null }), replace: true);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_disposed || _openingDefinitionSheet || _loadingDefinitions || _selectedDefinition is null ||
-            Sheet is not ("history" or "sources" or "publication" or "contributors")) return;
+            Sheet is not ("history" or "sources")) return;
         var sheet = Sheet;
         var owner = _routeLifetime;
         _openingDefinitionSheet = true;
         try
         {
-            await RunOwnedAsync((route, token) => sheet switch
-            {
-                "history" => OpenSelectedDefinitionHistoryAsyncCore(route, token),
-                "sources" => OpenDefinitionSourcesAsyncCore(route, token),
-                _ => OpenSelectedDefinitionPublicationAsyncCore(sheet == "contributors"
-                    ? ConfigurationDefinitionPublicationTab.ReloadContributors : ConfigurationDefinitionPublicationTab.RevisionHistory, route, token)
-            });
+            await RunOwnedAsync((route, token) => sheet == "history"
+                ? OpenSelectedDefinitionHistoryAsyncCore(route, token) : OpenDefinitionSourcesAsyncCore(route, token));
         }
         finally
         {

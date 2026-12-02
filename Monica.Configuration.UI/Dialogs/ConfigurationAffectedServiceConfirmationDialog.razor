@@ -1,347 +1,84 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-affected-service-confirmation-dialog">
-    <DialogContent>
-        <div class="configuration-affected-service-confirmation-body">
-            <div class="configuration-affected-service-confirmation-scroll">
-                @if (Impact is null)
-                {
-                    <MudAlert Severity="Severity.Warning"
-                              Variant="Variant.Outlined"
-                              Icon="@MoIcons.Warning">
-                        <MudText Typo="Typo.subtitle2">@L["Dialogs:SaveGroup:Impact:UnavailableTitle"]</MudText>
-                        <MudText Typo="Typo.body2">@L["Dialogs:SaveGroup:Impact:UnavailableSummary"]</MudText>
-                    </MudAlert>
-
-                    <div class="configuration-affected-service-confirmation-detail">
-                        <MudPaper Outlined="true" Class="pa-3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                @L["Dialogs:SaveGroup:Impact:TechnicalDetails"]
-                            </MudText>
-                            <MudText Typo="Typo.body2">@AnalysisError</MudText>
-                        </MudPaper>
-                    </div>
-
-                    <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
-                        @L["Dialogs:SaveGroup:Impact:SaveAnywayNotice"]
-                    </MudAlert>
-                }
-                else
-                {
-                    <MudAlert Severity="Severity.Info"
-                              Variant="Variant.Outlined"
-                              Icon="@MoIcons.Network">
-                        <MudText Typo="Typo.subtitle2">
-                            @L["Dialogs:SaveGroup:Impact:Summary", ChangeCount, Impact.AffectedPublishers.Count]
-                        </MudText>
-                        <div class="configuration-affected-service-confirmation-summary-chips">
-                            <MudChip T="int" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">
-                                @L["Dialogs:SaveGroup:Impact:Counts:Online", OnlineImpactCount]
-                            </MudChip>
-                            <MudChip T="int" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                                @L["Dialogs:SaveGroup:Impact:Counts:Restart", RestartImpactCount]
-                            </MudChip>
-                            @if (UncertainImpactCount > 0)
-                            {
-                                <MudChip T="int" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                                    @L["Dialogs:SaveGroup:Impact:Counts:Uncertain", UncertainImpactCount]
-                                </MudChip>
-                            }
-                        </div>
-                    </MudAlert>
-
-                    @if (ConfirmedRestartServiceCount > 0)
-                    {
-                        <MudAlert Severity="Severity.Warning"
-                                  Variant="Variant.Filled"
-                                  Icon="@MoIcons.Restart">
-                            <MudText Typo="Typo.subtitle2">
-                                @L["Dialogs:SaveGroup:Impact:RestartRequiredTitle", ConfirmedRestartServiceCount]
-                            </MudText>
-                            <MudText Typo="Typo.body2">
-                                @L["Dialogs:SaveGroup:Impact:RestartRequiredSummary"]
-                            </MudText>
-                        </MudAlert>
-                    }
-
-                    @if (UncertainImpactCount > 0)
-                    {
-                        <MudAlert Severity="Severity.Warning"
-                                  Variant="Variant.Filled"
-                                  Icon="@MoIcons.Help">
-                            <MudText Typo="Typo.subtitle2">
-                                @L["Dialogs:SaveGroup:Impact:UncertainImpactTitle"]
-                            </MudText>
-                            <MudText Typo="Typo.body2">
-                                @L["Dialogs:SaveGroup:Impact:UncertainImpactSummary"]
-                            </MudText>
-                        </MudAlert>
-                    }
-
-                    @if (ConfirmedRestartServiceCount == 0 && UncertainImpactCount == 0)
-                    {
-                        <MudAlert Severity="Severity.Success"
-                                  Variant="Variant.Outlined"
-                                  Icon="@MoIcons.Success">
-                            <MudText Typo="Typo.subtitle2">@L["Dialogs:SaveGroup:Impact:AllOnlineTitle"]</MudText>
-                            <MudText Typo="Typo.body2">@L["Dialogs:SaveGroup:Impact:AllOnlineSummary"]</MudText>
-                        </MudAlert>
-                    }
-
-                    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">
-                        @L["Dialogs:SaveGroup:Impact:Advisory"]
-                    </MudAlert>
-
-                    @foreach (var publisher in Impact.AffectedPublishers)
-                    {
-                        <div class="configuration-affected-service-confirmation-publisher" @key="publisher.PublisherKey">
-                            <MudPaper Outlined="true" Class="pa-3">
-                                <div class="configuration-affected-service-confirmation-heading">
-                                    <div class="configuration-affected-service-confirmation-publisher-key">
-                                        <MoIcon Icon="@PublisherIcon(publisher)" Style="@PublisherIconStyle(publisher)" Size="1.5rem" />
-                                        <MudText Typo="Typo.subtitle2">@publisher.PublisherKey</MudText>
-                                    </div>
-                                    <div class="configuration-affected-service-confirmation-heading-chips">
-                                        <MudChip T="int" Size="Size.Small" Variant="Variant.Outlined">
-                                            @L["Dialogs:SaveGroup:Impact:ParameterCount", publisher.Parameters.Count]
-                                        </MudChip>
-                                        <MudChip T="string"
-                                                 Size="Size.Small"
-                                                 Color="@PublisherColor(publisher)"
-                                                 Variant="Variant.Filled">
-                                            @PublisherImpactLabel(publisher)
-                                        </MudChip>
-                                    </div>
-                                </div>
-
-                                <div class="configuration-affected-service-confirmation-definitions">
-                                    @foreach (var definitionGroup in publisher.Parameters.GroupBy(
-                                        static parameter => parameter.DefinitionKey,
-                                        StringComparer.OrdinalIgnoreCase))
-                                    {
-                                        var definition = definitionGroup.First();
-                                        <section class="configuration-affected-service-confirmation-definition"
-                                                 @key="definition.DefinitionKey">
-                                            <div class="configuration-affected-service-confirmation-definition-heading">
-                                                <div class="configuration-affected-service-confirmation-definition-identity">
-                                                    <MudText Typo="Typo.body2">@definition.DefinitionDisplayName</MudText>
-                                                    @if (!string.Equals(
-                                                        definition.DefinitionDisplayName,
-                                                        definition.DefinitionKey,
-                                                        StringComparison.Ordinal))
-                                                    {
-                                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                            @definition.DefinitionKey
-                                                        </MudText>
-                                                    }
-                                                </div>
-                                                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                    @L["Dialogs:SaveGroup:Impact:DefinitionParameterCount", definitionGroup.Count()]
-                                                </MudText>
-                                            </div>
-
-                                            <div class="configuration-affected-service-confirmation-parameters">
-                                                @foreach (var parameter in definitionGroup)
-                                                {
-                                                    <div class="configuration-affected-service-confirmation-parameter"
-                                                         @key="parameter.LogicalPath.ToCanonicalString()">
-                                                        <div class="configuration-affected-service-confirmation-parameter-identity">
-                                                            <MudText Typo="Typo.body2">@parameter.ParameterDisplayName</MudText>
-                                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                                @parameter.LogicalPath.ToCanonicalString()
-                                                            </MudText>
-                                                        </div>
-                                                        <div class="configuration-affected-service-confirmation-parameter-metadata">
-                                                            <div class="configuration-affected-service-confirmation-parameter-metadata-item">
-                                                                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                                    @L["Dialogs:SaveGroup:Impact:ConsumptionEvidence"]
-                                                                </MudText>
-                                                                <MudTooltip Text="@ConfigurationReloadBehaviorObservationFormatter.Description(parameter.ObservationKind, L)">
-                                                                    <MudChip T="string"
-                                                                             Size="Size.Small"
-                                                                             Color="@ConfigurationReloadBehaviorObservationFormatter.Color(parameter.ObservationKind)"
-                                                                             Variant="Variant.Outlined">
-                                                                        @ConfigurationReloadBehaviorObservationFormatter.Label(parameter.ObservationKind, L)
-                                                                    </MudChip>
-                                                                </MudTooltip>
-                                                            </div>
-                                                            <div class="configuration-affected-service-confirmation-parameter-metadata-item">
-                                                                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                                    @L["Dialogs:SaveGroup:Impact:EffectiveBehavior"]
-                                                                </MudText>
-                                                                <MudTooltip Text="@ConfigurationReloadBehaviorFormatter.Description(parameter.ReloadBehavior, L)">
-                                                                    <MudChip T="string"
-                                                                             Size="Size.Small"
-                                                                             Color="@ParameterImpactColor(parameter)"
-                                                                             Variant="Variant.Outlined">
-                                                                        @ConfigurationReloadBehaviorFormatter.Label(parameter.ReloadBehavior, L)
-                                                                    </MudChip>
-                                                                </MudTooltip>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                }
-                                            </div>
-                                        </section>
-                                    }
-                                </div>
-                            </MudPaper>
-                        </div>
-                    }
-
-                    @if (Impact.ParametersWithoutKnownConsumers.Count > 0)
-                    {
-                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
-                            <MudText Typo="Typo.subtitle2">
-                                @L[
-                                    "Dialogs:SaveGroup:Impact:UnknownConsumersTitle",
-                                    Impact.ParametersWithoutKnownConsumers.Count]
-                            </MudText>
-                            <MudText Typo="Typo.body2">
-                                @L["Dialogs:SaveGroup:Impact:UnknownConsumersSummary"]
-                            </MudText>
-                            <div class="configuration-affected-service-confirmation-unknown-list">
-                                @foreach (var definitionGroup in Impact.ParametersWithoutKnownConsumers.GroupBy(
-                                    static parameter => parameter.DefinitionKey,
-                                    StringComparer.OrdinalIgnoreCase))
-                                {
-                                    var definition = definitionGroup.First();
-                                    <section class="configuration-affected-service-confirmation-unknown-definition"
-                                             @key="definition.DefinitionKey">
-                                        <MudText Typo="Typo.body2">@definition.DefinitionDisplayName</MudText>
-                                        @if (!string.Equals(
-                                            definition.DefinitionDisplayName,
-                                            definition.DefinitionKey,
-                                            StringComparison.Ordinal))
+<section class="cfg-impact-review" aria-label="@L["Dialogs:SaveGroup:Impact:Title"]">
+    @if (Impact is not { } impact)
+    {
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Dialogs:SaveGroup:Impact:UnavailableTitle"]">
+            @L["Dialogs:SaveGroup:Impact:UnavailableSummary"]
+            @if (AnalysisError is not null) { <p>@AnalysisError</p> }
+        </MoSemanticCallout>
+    }
+    else
+    {
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info" Title="@L["Dialogs:SaveGroup:Impact:Summary", ChangeCount, impact.AffectedPublishers.Count]">
+            @L["Dialogs:SaveGroup:Impact:Advisory"]
+        </MoSemanticCallout>
+        @if (impact.AffectedPublishers.Count > 0)
+        {
+            <div class="cfg-impact-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["DefinitionPublication:ReloadContributors:LogicalService"]</th>
+                            <th scope="col">@L["Dialogs:SaveGroup:Impact:EffectiveBehavior"]</th>
+                            <th scope="col">@L["Dialogs:SaveGroup:Impact:Parameters"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var publisher in impact.AffectedPublishers)
+                        {
+                            var uncertain = publisher.Parameters.Any(IsUncertain);
+                            var role = uncertain || publisher.RequiresRestart ? MoVisualRole.Warning : MoVisualRole.Success;
+                            <tr @key="publisher.PublisherKey">
+                                <th scope="row">@publisher.PublisherKey</th>
+                                <td><span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L[PublisherStatus(publisher, uncertain)]</span></td>
+                                <td>
+                                    <ul>
+                                        @foreach (var parameter in publisher.Parameters)
                                         {
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                @definition.DefinitionKey
-                                            </MudText>
+                                            <li>
+                                                <code>@parameter.DefinitionKey · @PathLabel(parameter.LogicalPath)</code>
+                                                <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(parameter.ReloadBehavior)">@ConfigurationReloadBehaviorFormatter.Label(parameter.ReloadBehavior, L)</ConfigurationBadge>
+                                            </li>
                                         }
-                                        <div class="configuration-affected-service-confirmation-unknown-parameters">
-                                            @foreach (var parameter in definitionGroup)
-                                            {
-                                                <div class="configuration-affected-service-confirmation-unknown-parameter"
-                                                     @key="parameter.LogicalPath.ToCanonicalString()">
-                                                    <div class="configuration-affected-service-confirmation-parameter-identity">
-                                                        <MudText Typo="Typo.body2">@parameter.ParameterDisplayName</MudText>
-                                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                            @parameter.LogicalPath.ToCanonicalString()
-                                                        </MudText>
-                                                    </div>
-                                                    <MudChip T="string"
-                                                             Size="Size.Small"
-                                                             Color="Color.Warning"
-                                                             Variant="Variant.Outlined">
-                                                        @L["Dialogs:SaveGroup:Impact:UnknownConsumer"]
-                                                    </MudChip>
-                                                </div>
-                                            }
-                                        </div>
-                                    </section>
-                                }
-                            </div>
-                        </MudAlert>
-                    }
-                }
+                                    </ul>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
             </div>
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        @if (Impact is null)
-        {
-            <MudButton Color="Color.Warning"
-                       Variant="Variant.Filled"
-                       StartIcon="@MoIcons.Save"
-                       OnClick="Confirm">
-                @L["Dialogs:SaveGroup:Impact:Actions:SaveAnyway"]
-            </MudButton>
         }
-        else
+        @if (impact.ParametersWithoutKnownConsumers.Count > 0)
         {
-            <MudButton Color="@ConfirmColor"
-                       Variant="Variant.Filled"
-                       StartIcon="@MoIcons.Save"
-                       OnClick="Confirm">
-                @L["Dialogs:SaveGroup:Impact:Actions:ConfirmSave"]
-            </MudButton>
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Dialogs:SaveGroup:Impact:UnknownConsumersTitle", impact.ParametersWithoutKnownConsumers.Count]">
+                @L["Dialogs:SaveGroup:Impact:UnknownConsumersSummary"]
+                <ul>
+                    @foreach (var parameter in impact.ParametersWithoutKnownConsumers)
+                    {
+                        <li><code>@parameter.DefinitionKey · @PathLabel(parameter.LogicalPath)</code></li>
+                    }
+                </ul>
+            </MoSemanticCallout>
         }
-    </DialogActions>
-</MudDialog>
+    }
+</section>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
-
+    /// <summary>Gets or sets the number of staged configuration changes under review.</summary>
     [Parameter, EditorRequired] public int ChangeCount { get; set; }
+    /// <summary>Gets or sets the point-in-time known publisher impact.</summary>
     [Parameter] public ConfigurationDefinitionChangeImpact? Impact { get; set; }
+    /// <summary>Gets or sets the load failure when impact evidence is unavailable.</summary>
     [Parameter] public string? AnalysisError { get; set; }
 
-    private IEnumerable<ConfigurationAffectedParameter> AffectedParameters =>
-        Impact?.AffectedPublishers.SelectMany(static publisher => publisher.Parameters) ?? [];
+    private string PathLabel(LogicalPath path) => path.Depth == 0 ? L["State:Tree:Root"].Value : path.ToCanonicalString();
 
-    private int OnlineImpactCount => AffectedParameters.Count(static parameter =>
-        !parameter.RequiresRestart && !IsUncertain(parameter));
+    private static bool IsUncertain(ConfigurationAffectedParameter parameter) =>
+        parameter.ObservationKind == ConfigurationReloadBehaviorObservationKind.Unresolved
+        || parameter.ReloadBehavior is ConfigurationReloadBehavior.Inherit or ConfigurationReloadBehavior.Unknown;
 
-    private int RestartImpactCount => AffectedParameters.Count(static parameter =>
-        parameter.RequiresRestart && !IsUncertain(parameter));
-
-    private int UncertainImpactCount => AffectedParameters.Count(IsUncertain)
-        + (Impact?.ParametersWithoutKnownConsumers.Count ?? 0);
-
-    private int ConfirmedRestartServiceCount => Impact?.AffectedPublishers.Count(static publisher =>
-        publisher.Parameters.Any(static parameter => parameter.RequiresRestart && !IsUncertain(parameter))) ?? 0;
-
-    private Color ConfirmColor => Impact?.RequiresRestart is true ? Color.Warning : Color.Primary;
-
-    private static bool IsUncertain(ConfigurationAffectedParameter parameter)
-    {
-        return parameter.ObservationKind == ConfigurationReloadBehaviorObservationKind.Unresolved
-            || parameter.ReloadBehavior is ConfigurationReloadBehavior.Inherit or ConfigurationReloadBehavior.Unknown;
-    }
-
-    private string PublisherImpactLabel(ConfigurationAffectedPublisher publisher)
-    {
-        return publisher.Parameters.Any(IsUncertain)
-            ? L["Dialogs:SaveGroup:Impact:ServiceStatus:Uncertain"]
-            : publisher.RequiresRestart
-                ? L["Dialogs:SaveGroup:Impact:ServiceStatus:Restart"]
-                : L["Dialogs:SaveGroup:Impact:ServiceStatus:Online"];
-    }
-
-    private static Color PublisherColor(ConfigurationAffectedPublisher publisher)
-    {
-        return publisher.RequiresRestart || publisher.Parameters.Any(IsUncertain)
-            ? Color.Warning
-            : Color.Success;
-    }
-
-    private static string PublisherIconStyle(ConfigurationAffectedPublisher publisher) =>
-        PublisherColor(publisher) == Color.Warning
-            ? "color:var(--mud-palette-warning)"
-            : "color:var(--mud-palette-success)";
-
-    private static string PublisherIcon(ConfigurationAffectedPublisher publisher)
-    {
-        return publisher.RequiresRestart || publisher.Parameters.Any(IsUncertain)
-            ? MoIcons.Restart
-            : MoIcons.Refresh;
-    }
-
-    private static Color ParameterImpactColor(ConfigurationAffectedParameter parameter)
-    {
-        return parameter.RequiresRestart || IsUncertain(parameter)
-            ? Color.Warning
-            : Color.Success;
-    }
-
-    private void Cancel()
-    {
-        MudDialog.Cancel();
-    }
-
-    private void Confirm()
-    {
-        MudDialog.Close(DialogResult.Ok(true));
-    }
+    private static string PublisherStatus(ConfigurationAffectedPublisher publisher, bool uncertain) => uncertain
+        ? "Dialogs:SaveGroup:Impact:ServiceStatus:Uncertain"
+        : publisher.RequiresRestart ? "Dialogs:SaveGroup:Impact:ServiceStatus:Restart" : "Dialogs:SaveGroup:Impact:ServiceStatus:Online";
 }

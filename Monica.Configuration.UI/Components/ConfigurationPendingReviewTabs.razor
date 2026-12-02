@@ -1,26 +1,30 @@
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-pending-review-tabs">
-    <MudTabs PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" Elevation="0" Rounded="false" MinimumTabWidth="112px" TabPanelsClass="pt-4">
-        <MudTabPanel Text="@L["PendingReview:Tabs:DefinitionDiff"]" Icon="@MoIcons.FileDiff">
-            <ConfigurationPendingDefinitionDiffPreview Changes="@Review.Changes"
-                                                       ValidationIssues="@Review.ValidationIssues"
-                                                       ActionMode="ActionMode"
-                                                       ActionsDisabled="ActionsDisabled"
-                                                       JumpRequested="JumpIssueRequested"
-                                                       JumpChangeRequested="JumpChangeRequested"
-                                                       UndoRequested="UndoRequested" />
+    <ConfigurationEvidenceTabs ActivePanelIndex="@ActivePanelIndex" ActivePanelIndexChanged="SelectTabAsync">
+        <MudTabPanel Text="@L["PendingReview:Tabs:DefinitionDiff"]">
+            <TabContent>@ConfigurationEvidenceTabs.Label(L["PendingReview:Tabs:DefinitionDiff"], Review.Definitions.Count)</TabContent>
+            <ChildContent>
+                <ConfigurationPendingDefinitionDiffPreview Changes="@Review.Changes"
+                                                           ValidationIssues="@Review.ValidationIssues"
+                                                           ActionMode="ActionMode"
+                                                           ActionsDisabled="ActionsDisabled"
+                                                           JumpRequested="JumpIssueRequested"
+                                                           UndoRequested="UndoRequested" />
+            </ChildContent>
         </MudTabPanel>
-        <MudTabPanel Text="@L["PendingReview:Tabs:ItemList"]" Icon="@MoIcons.List">
-            <ConfigurationPendingReviewList Review="Review"
-                                            ActionMode="ActionMode"
-                                            ActionsDisabled="ActionsDisabled"
-                                            JumpIssueRequested="JumpIssueRequested"
-                                            JumpChangeRequested="JumpChangeRequested"
-                                            UndoRequested="UndoRequested" />
+        <MudTabPanel Text="@L["PendingReview:Tabs:ItemList"]">
+            <TabContent>@ConfigurationEvidenceTabs.Label(L["PendingReview:Tabs:ItemList"], Review.Changes.Count + Review.ValidationIssues.Count)</TabContent>
+            <ChildContent>
+                <ConfigurationPendingReviewList Review="Review"
+                                                ActionMode="ActionMode"
+                                                ActionsDisabled="ActionsDisabled"
+                                                JumpIssueRequested="JumpIssueRequested"
+                                                JumpChangeRequested="JumpChangeRequested"
+                                                UndoRequested="UndoRequested" />
+            </ChildContent>
         </MudTabPanel>
-    </MudTabs>
+    </ConfigurationEvidenceTabs>
 </div>
 
 @code {
@@ -30,4 +34,14 @@
     [Parameter] public EventCallback<ConfigurationValidationIssue> JumpIssueRequested { get; set; }
     [Parameter] public EventCallback<PendingChange> JumpChangeRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }
+    /// <summary>Gets or sets the selected review tab. Zero selects definition comparisons.</summary>
+    [Parameter] public int ActivePanelIndex { get; set; }
+    /// <summary>Gets or sets the optional notification used by the phone review rail.</summary>
+    [Parameter] public EventCallback<int> ActivePanelIndexChanged { get; set; }
+
+    private async Task SelectTabAsync(int index)
+    {
+        ActivePanelIndex = index;
+        await ActivePanelIndexChanged.InvokeAsync(index);
+    }
 }

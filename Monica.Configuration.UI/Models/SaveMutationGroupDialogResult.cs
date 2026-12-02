@@ -8,6 +8,9 @@ namespace Monica.Configuration.UI.Models;
 /// </summary>
 public sealed record SaveMutationGroupDialogResult
 {
+    /// <summary>Gets whether the operator chose to keep reviewing in the editor's dock.</summary>
+    public bool DockReviewRequested { get; init; }
+
     /// <summary>
     /// Gets the mutation-group application result when persistence was attempted successfully.
     /// </summary>

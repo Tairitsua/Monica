@@ -4,13 +4,9 @@
     box-sizing: border-box;
 }
 
-.configuration-scalar-editor.modified-input {
-    border-inline-start: 2px solid var(--mo-color-state-warning-soft-border);
-    padding-inline-start: 0.5rem;
-}
 
-.configuration-scalar-editor.invalid-input ::deep .mud-input .mud-input-outlined-border,
-.configuration-scalar-editor.invalid-input ::deep .mud-input.mud-input-focused .mud-input-outlined-border {
+.configuration-scalar-editor.is-invalid ::deep .mud-input .mud-input-outlined-border,
+.configuration-scalar-editor.is-invalid ::deep .mud-input.mud-input-focused .mud-input-outlined-border {
     border-color: var(--mud-palette-error-darken) !important;
     box-shadow: 0 0 0 1px var(--mud-palette-error-darken);
 }
@@ -21,6 +17,9 @@
 
 .configuration-time-span-input {
     flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
     min-width: 0;
 }
 
@@ -171,7 +170,22 @@
     }
 }
 
-.cfg-original {font-size:12px;color:var(--mud-palette-text-secondary);overflow-wrap:anywhere;}
+.cfg-original {
+    margin-top: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+.cfg-original del {
+    color: color-mix(in srgb, var(--mud-palette-error) 64%, var(--mud-palette-text-secondary));
+    font: 400 11.5px/1.5 var(--mo-font-family-mono);
+    text-decoration-thickness: 1px;
+}
+.configuration-scalar-editor.is-staged:not(.is-invalid) ::deep .mud-input-outlined-border { border-color: var(--mud-palette-primary); }
 
 .configuration-scalar-editor ::deep .mud-input-control { margin: 0; }
 .configuration-scalar-editor ::deep .mud-input-slot {
@@ -185,6 +199,7 @@
 .configuration-scalar-editor ::deep input[type="number"] { appearance: textfield; }
 .configuration-scalar-editor ::deep input::-webkit-inner-spin-button { appearance: none; }
 .cfg-bool-segment {
+    justify-self: start;
     display: inline-flex;
     align-items: center;
     min-height: 34px;
@@ -195,11 +210,11 @@
     background: var(--mud-palette-background-gray);
 }
 .cfg-bool-segment button {
-    min-width: 56px;
-    padding: 4px 10px;
+    min-height: 28px;
+    padding: 0 14px;
     border-radius: 6px;
     color: var(--mud-palette-text-secondary);
-    font: 400 12px/1.5 var(--mo-font-family-mono);
+    font: 400 12.5px/1.5 var(--mo-font-family-mono);
     cursor: pointer;
 }
 .cfg-bool-segment button[aria-pressed="true"] {

@@ -17,6 +17,7 @@
                 <h4>@DisplayName</h4>
                 @if (Node.ValidationRules.OfType<RequiredRule>().Any()) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
                 @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
+                @if (Node.IsRegexPatternText) { <ConfigurationBadge Role="MoVisualRole.Info">@L["State:Editor:RegexPattern"]</ConfigurationBadge> }
                 @if (NonScalarEditorHint is { } editorHint)
                 {
                     <MudTooltip Text="@L["State:Editor:EditorHintTooltip", editorHint]">
@@ -27,12 +28,14 @@
                 { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:RestartNeeded"]</ConfigurationBadge> }
                 @if (IsExternalEffectiveSource && EffectiveSourceForDisplay is { } source)
                 {
-                    <ConfigurationBadge Role="@(source.IsWritable ? MoVisualRole.Info : MoVisualRole.Warning)">
-                        <span>@L["Console:State:Override"]</span><span aria-hidden="true">·</span><span>@source.DisplayName</span>
-                    </ConfigurationBadge>
+                    <span class="configuration-override-badge" title="@source.ReadOnlyReason">
+                        <ConfigurationBadge Role="@(source.IsWritable ? MoVisualRole.Info : MoVisualRole.Warning)">
+                            <span>@L["Console:State:Override"]</span><span aria-hidden="true">·</span><span>@source.DisplayName</span>
+                        </ConfigurationBadge>
+                    </span>
                 }
                 @if (EffectiveValue?.IsUnpersisted == true) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Manual:Unpersisted"]</ConfigurationBadge> }
-                @if (PendingChange is not null || ScopedPendingChanges.Count > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Modified"]</ConfigurationBadge> }
+                @if (PendingChange is not null || ScopedPendingChanges.Count > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Staged"]</ConfigurationBadge> }
                 @if (ValidationIssue is not null) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }
             </div>
             <code class="configuration-value-path">@PathLabel</code>
@@ -40,30 +43,9 @@
             {
                 <p class="configuration-value-description">@Node.Description</p>
             }
-            @if (IsExternalEffectiveSource && EffectiveSourceForDisplay is { } provider)
+            @if (IsExternalEffectiveSource && EffectiveSourceForDisplay is { IsWritable: false } external)
             {
-                <p class="configuration-value-source-note">
-                    @if (provider.IsWritable)
-                    {
-                        var file = provider.SourcePath ?? provider.PhysicalPath;
-                        @if (!string.IsNullOrEmpty(file) && file != provider.DisplayName)
-                        {
-                            @L["Sources:EffectiveSource:ExternalWritable", provider.DisplayName, file]
-                        }
-                        else
-                        {
-                            @L["Console:State:WritableOverride", provider.DisplayName]
-                        }
-                    }
-                    else if (provider.ReadOnlyReason is { Length: > 0 } reason)
-                    {
-                        @L["Sources:EffectiveSource:ExternalReadOnly", provider.DisplayName, reason]
-                    }
-                    else
-                    {
-                        @L["Console:State:ReadOnlyOverride", provider.DisplayName]
-                    }
-                </p>
+                <p class="configuration-value-readonly">@L["Sources:EffectiveSource:ExternalReadOnly", external.DisplayName] @external.ReadOnlyReason</p>
             }
         </header>
         <div class="configuration-value-work">
@@ -86,26 +68,29 @@
                 }
                 else
                 {
-                    @if (ComplexCollection is { } collection)
-                    {
-                        <div class="configuration-value-collection-summary">
-                            <span>@L["Sources:Inventory:ItemCount", collection.Count]</span>
-                            @foreach (var key in collection.Keys)
+                    var isCollection = Node.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List;
+                    <div class="configuration-value-complex @(isCollection ? "is-collection" : null)">
+                        @if (ComplexCollection is { } collection)
+                        {
+                            <div class="configuration-value-collection-summary">
+                                <span>@L["Console:State:CollectionSummary", collection.Count]</span>
+                                @foreach (var key in collection.Keys)
+                                {
+                                    <code>@key</code>
+                                }
+                            </div>
+                        }
+                        <div class="configuration-value-complex-actions">
+                            @if (isCollection && !IsCurrentSourceReadOnly)
                             {
-                                <ConfigurationBadge>@key</ConfigurationBadge>
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Layers" OnClick="EditComplexValue">@L["State:Actions:EditComplex"]</MudButton>
+                            }
+                            <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@MoIcons.Eye" OnClick="PreviewComplexValue">@L["State:Actions:PreviewValue"]</MudButton>
+                            @if (!IsCurrentSourceReadOnly)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@MoIcons.Braces" OnClick="EditComplexJsonAsync">@L["Common:Actions:EditJson"]</MudButton>
                             }
                         </div>
-                    }
-                    <div class="configuration-value-complex-actions">
-                        @if (Node.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List)
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Layers" Disabled="@IsCurrentSourceReadOnly" OnClick="EditComplexValue">@L["State:Actions:EditComplex"]</MudButton>
-                        }
-                        else
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Braces" Disabled="@IsCurrentSourceReadOnly" OnClick="EditComplexJsonAsync">@L["Common:Actions:EditJson"]</MudButton>
-                        }
-                        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@MoIcons.Eye" OnClick="PreviewComplexValue">@L["State:Actions:PreviewValue"]</MudButton>
                     </div>
                 }
             </div>
@@ -120,7 +105,7 @@
                 }
                 @if (HasPendingChanges)
                 {
-                    <MudTooltip Text="@L["State:Actions:Undo"]"><MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]" OnClick="Undo" /></MudTooltip>
+                    <MudTooltip Text="@L["State:Actions:Undo"]"><MudIconButton Class="configuration-value-undo" Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]" OnClick="Undo" /></MudTooltip>
                 }
             </div>
         </div>
@@ -185,7 +170,7 @@
         "configuration-value-row-shell",
         IsHighlighted ? "jump-highlight" : null,
         FieldIssues.Count > 0 || ValidationIssue is not null ? "cfg-row-invalid" : null,
-        IsComplexNode && HasPendingChanges ? "modified-input" : null
+        PendingChange is not null || ScopedPendingChanges.Count > 0 ? "is-staged" : null
     }.Where(static value => !string.IsNullOrWhiteSpace(value)));
 
     private bool IsHighlighted =>
