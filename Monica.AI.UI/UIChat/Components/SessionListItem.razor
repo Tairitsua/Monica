@@ -4,8 +4,8 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="session-row @(Selected ? "selected" : null) @(Session.IsPinned ? "pinned" : null)" data-session-id="@Session.SessionId">
-    <MudButton @ref="_selectButton" Variant="Variant.Text" Color="Color.Default" Class="session-select" Disabled="@Disabled"
-               aria-current="@(Selected ? "true" : "false")" title="@($"{Session.Title} · {UiTime.Format(Session.UpdatedAt)}")" OnClick="@OnSelect">
+    <button @ref="_selectButton" type="button" class="session-select" disabled="@Disabled"
+            aria-current="@(Selected ? "true" : "false")" title="@($"{Session.Title} · {UiTime.Format(Session.UpdatedAt)}")" @onclick="OnSelect">
         <span class="session-title">
             @if (AwaitingApproval)
             {
@@ -19,12 +19,12 @@
                 <span class="mo-vl-badge @(ratio >= .9 ? "mo-vl-role--error" : "mo-vl-role--warning")" title="@L["Workbench:Context"]">@ratio.ToString("P0")</span>
             }
         </span>
-    </MudButton>
+    </button>
     <span class="session-actions">
         <MudIconButton @ref="_pinButton" Icon="@MoIcons.Pin" aria-pressed="@(Session.IsPinned ? "true" : "false")"
-                       Size="Size.Small" Disabled="@Disabled" aria-label="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])"
+                       Size="Size.Small" Ripple="false" Disabled="@Disabled" aria-label="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])"
                        title="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])" OnClick="@OnPin" />
-        <MudIconButton Icon="@MoIcons.Archive" Size="Size.Small" Disabled="@Disabled"
+        <MudIconButton Icon="@MoIcons.Archive" Size="Size.Small" Ripple="false" Disabled="@Disabled"
                        aria-label="@L["Session:Archive:Action"]" title="@L["Session:Archive:Action"]" OnClick="@OnArchive" />
     </span>
 </div>
@@ -41,14 +41,14 @@
     [Parameter] public bool FocusPin { get; set; }
     private int _focusedRequest;
     private MudIconButton? _pinButton;
-    private MudButton? _selectButton;
+    private ElementReference _selectButton;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (FocusRequest == 0 || FocusRequest == _focusedRequest || Disabled) return;
         _focusedRequest = FocusRequest;
         if (FocusPin && _pinButton is { } pin) await pin.FocusAsync();
-        else if (_selectButton is { } select) await select.FocusAsync();
+        else await _selectButton.FocusAsync();
     }
 
 }
