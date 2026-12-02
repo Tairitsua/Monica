@@ -11,7 +11,6 @@
     margin-block-end: .75rem;
     padding: .75rem 1rem;
     border: 1px solid color-mix(in srgb, var(--mud-palette-error) 35%, var(--mud-palette-lines-default));
-    border-inline-start: 3px solid var(--mud-palette-error);
     border-radius: var(--mud-default-borderradius);
     color: var(--mud-palette-text-primary);
     background: color-mix(in srgb, var(--mud-palette-error) 8%, var(--mud-palette-surface) 92%);

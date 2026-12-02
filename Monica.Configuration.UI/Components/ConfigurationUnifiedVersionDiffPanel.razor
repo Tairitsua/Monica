@@ -36,28 +36,32 @@
                 </MudStack>
             }
 
-            <div class="cfg-diff-filters">
-                <button type="button" aria-pressed="@((ActiveFilter is null) ? "true" : "false")" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
-                @foreach (var kind in prepared.Rows.Select(r => r.ChangeKind).Distinct())
-                { <button type="button" aria-pressed="@((ActiveFilter == kind.ToString()) ? "true" : "false")" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
+            <div class="cfg-diff-comparison-controls">
+                <div class="cfg-diff-filters" role="group">
+                    <button type="button" aria-pressed="@((ActiveFilter is null) ? "true" : "false")" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
+                    @foreach (var kind in prepared.Rows.Select(r => r.ChangeKind).Distinct())
+                    { <button type="button" aria-pressed="@((ActiveFilter == kind.ToString()) ? "true" : "false")" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
+                </div>
+                <div class="cfg-diff-views" role="group" aria-label="@L["Console:Diff:View"]">
+                    <button type="button" aria-pressed="@(!DisplayJson ? "true" : "false")" @onclick="() => SetJson(false)">@L["Console:Diff:Structured"]</button>
+                    <button type="button" aria-pressed="@(DisplayJson ? "true" : "false")" @onclick="() => SetJson(true)">@L["Console:Diff:Json"]</button>
+                </div>
             </div>
             @foreach (var row in prepared.Rows.Where(r => ActiveFilter is null || r.ChangeKind.ToString() == ActiveFilter))
             {
                 <section class="configuration-unified-version-diff-definition" @key="row.DefinitionKey">
-                    <MudStack Spacing="2">
-                        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                                <MudChip T="string" Size="Size.Small" Color="@ChangeColor(row.ChangeKind)" Variant="Variant.Outlined">
-                                    @ChangeKindText(row.ChangeKind)
-                                </MudChip>
-                                <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName</a>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Class="configuration-unified-version-diff-key">@row.DefinitionKey</MudChip>
-                            </MudStack>
-                            <MudText Typo="Typo.caption">
-                                @L["Versions:Diff:Direction", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]
-                            </MudText>
-                        </MudStack>
-
+                    <header class="cfg-diff-card-heading">
+                        <div class="cfg-diff-card-title">
+                            <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a>
+                            <code>· @row.DefinitionKey</code>
+                        </div>
+                        <MudChip T="string" Size="Size.Small" Color="@ChangeColor(row.ChangeKind)" Variant="Variant.Text">
+                            @ChangeKindText(row.ChangeKind)
+                        </MudChip>
+                    </header>
+                    @if (row.HasSchemaDrift && !Visibility.ShowSensitiveValues || row.HasHiddenChanges)
+                    {
+                    <div class="cfg-diff-card-notices">
                         @if (row.HasSchemaDrift && !Visibility.ShowSensitiveValues)
                         {
                             <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
@@ -71,11 +75,14 @@
                             </MudAlert>
                         }
 
-                        <ConfigurationJsonDiff OriginText="@row.OriginText"
+                    </div>
+                    }
+                    <ConfigurationJsonDiff OriginText="@row.OriginText"
                                     NewText="@row.TargetText"
                                     Options="@_diffOptions"
-                                    ViewMode="EDiffViewMode.Split" />
-                    </MudStack>
+                                    ViewMode="EDiffViewMode.Split" OriginalLabel="@VersionLabel(prepared.OriginVersion)"
+                                    UpdatedLabel="@VersionLabel(prepared.TargetVersion)" Structured="@(!DisplayJson)" ShowJson="() => SetJson(true)"
+                                    Flush="true" MaxBodyHeight="22rem" />
                 </section>
             }
         </MudStack>
@@ -91,6 +98,18 @@
     };
     [Parameter] public string? ChangeFilter { get; set; }
     [Parameter] public EventCallback<string?> ChangeFilterChanged { get; set; }
+    /// <summary>Whether to show the embedded JSON reader in each snapshot card.</summary>
+    [Parameter] public bool ShowJson { get; set; }
+    /// <summary>Lets the page persist the selected comparison view in its route.</summary>
+    [Parameter] public EventCallback<bool> ShowJsonChanged { get; set; }
+    private bool _localJson;
+    private bool DisplayJson => ShowJsonChanged.HasDelegate ? ShowJson : _localJson;
+    private Task SetJson(bool value)
+    {
+        _localJson = value;
+        return ShowJsonChanged.InvokeAsync(value);
+    }
+
     private string? _localFilter;
     private string? ActiveFilter => ChangeFilterChanged.HasDelegate ? ChangeFilter : _localFilter;
     private Task SetFilter(string? filter)
@@ -138,7 +157,7 @@
     private static Color ChangeColor(ConfigurationUnifiedVersionDefinitionChangeKind kind) => kind switch
     {
         ConfigurationUnifiedVersionDefinitionChangeKind.Added => Color.Success,
-        ConfigurationUnifiedVersionDefinitionChangeKind.Removed => Color.Warning,
+        ConfigurationUnifiedVersionDefinitionChangeKind.Removed => Color.Error,
         _ => Color.Info
     };
 

@@ -16,7 +16,7 @@ Use `AddDiffHighlight()` when only the facade/service or module-governed endpoin
 | Ignore whitespace | Trims leading and trailing whitespace for line equality; it does not remove or collapse internal whitespace. Returned source text remains raw. |
 | Ignore case | Uses invariant case normalization for line equality. Returned text and character-range content remain raw. |
 | Character limit | The configured maximum gates line pairing. The selected SimpleMyers algorithm additionally caps matching at 1000 UTF-16 code units per nonempty side. Raising the configured maximum does not lift that fixed cap. Longer changed lines retain line-level added/deleted evidence. |
-| ContextLines | Retained in options but currently ignored by the built-in algorithms and renderers. All lines are available; do not promise context trimming. |
+| ContextLines | Algorithms and service renderers return all lines. The interactive HTML reader uses this value for its own reversible unchanged-line folding. |
 | Output | HTML, Markdown source and plain text. Serialized Markdown/plain text are strings, not a request to execute embedded markup. |
 
 Deleted character ranges use UTF-16 positions in the original text; added ranges use positions in the updated text. A final inserted/deleted suffix is part of the returned ranges. Positions do not describe grapheme clusters, and repeated characters can admit more than one valid LCS alignment. Do not assume a particular prefix match when the original string occurs more than once.
@@ -25,7 +25,7 @@ The selected algorithm uses quadratic LCS matching. `HighlightAsync` schedules r
 
 ## Embed a computing viewer
 
-Register `AddDiffHighlightUI()` in the normal Monica UI host and use the existing component inputs:
+Use the normal Monica UI host and register `AddDiffHighlightUI()`. An owning card, dialog, or drawer supplies the comparison's purpose and uses `Embedded="true"` to render the compact deck:
 
 ```razor
 @using Monica.UI.UIDiffHighlight.Components
@@ -34,20 +34,34 @@ Register `AddDiffHighlightUI()` in the normal Monica UI host and use the existin
 <DiffViewer OriginText="@original"
             NewText="@updated"
             Options="@options"
-            ViewMode="EDiffViewMode.Split" />
+            ViewMode="EDiffViewMode.Split"
+            Embedded="true"
+            OriginalLabel="@originalLabel"
+            UpdatedLabel="@updatedLabel"
+            PathTargets="@targets" />
 
 @code {
-    private string original = "before";
-    private string updated = "after";
-    private readonly DiffHighlightOptions options = new() { Mode = EDiffHighlightMode.Line };
+    private readonly string original = "{\n  \"BatchSize\": 40\n}";
+    private readonly string updated = "{\n  \"BatchSize\": 60\n}";
+    private readonly string originalLabel = "v4";
+    private readonly string updatedLabel = "v5";
+    private readonly DiffHighlightOptions options = new() { Mode = EDiffHighlightMode.Character };
+    private readonly DiffPathTarget[] targets =
+    [
+        new("BatchSize", "BatchSize", EDiffLineType.Modified, new DiffSourceLines(2, 2), new DiffSourceLines(2, 2))
+    ];
 }
 ```
 
-`Options = null` uses configured module defaults; `AutoRefresh` defaults to true. The viewer owns comparison work for its visit and borrows its scoped facade. Keep Configuration's prepared JSON, redaction and rollback direction in Configuration; the viewer compares the supplied strings rather than reconstructing those snapshots.
+Path targets use one-based inclusive source line intervals in the exact admitted documents. Use null for an absent side and `SelectedPath` to reveal a target from a structured list. Each path jumps into the complete accepted comparison. Callers own document normalization, redaction, and rollback direction. Building ranges before formatting the final strings can target the wrong line, especially for nested properties or escaped names.
 
-Changed draft text or settings and re-enabling `AutoRefresh` request comparison. With `AutoRefresh = false`, changes mark retained evidence as belonging to earlier supplied inputs; call and await `RefreshDiffAsync()` to compare deliberately. Each request captures text, options and styles by value. Actual work runs serially, with the latest pending draft replacing older pending requests. An obsolete completion cannot replace current evidence. A failed attempt retains the previous whole result and reports the failure separately. Both-empty inputs clear embedded evidence without invoking the facade.
+The compact deck shares the HTML line renderer with standalone results. Split, Unified, Updated only, and Original only are reader choices. Character and Line in the compact computing viewer request a new comparison through its existing controller. The hunk strip represents contiguous changed lines, and kind toggles emphasize their portions without removing source rows. The reader folds unchanged gaps locally using `ContextLines` and exposes individual expanded gaps. Search accesses the displayed sides and reveals matches inside folded spans. Wrap and whitespace markers preserve the source text, and the copy action exports the accepted comparison. The serialized formats remain encoded literal output with their own copy action.
 
-`ViewMode` defaults to Unified. A genuinely changed parent value resets the reader layout; unrelated parent rerenders preserve the reader's local choice. HTML readers offer direct Unified/Split and original/updated display choices without recomputation. Side-by-side rows share logical row height and stack locally below the reader's own width threshold. Markdown and plain text remain encoded literal output. The shared reader has a 38rem reading bound; the standalone workspace uses continuous shell scrolling. The result-only `DiffResultPresentation` defaults to neutral localized provenance captions: "Content compared" for current inputs and "Inputs changed — showing the last comparison" for earlier inputs. Optional `CurrentInputsLabel` and `EarlierInputsLabel` parameters supply caller-owned contextual captions without changing currentness or comparison behavior; null preserves those defaults. The standalone workspace supplies its draft captions explicitly.
+Embedded Split remains side by side above 620 px of reader width and shows unchanged lines once when stacked. The embedded code viewport defaults to 26rem and accepts `MaxBodyHeight`. `Flush` lets an enclosing card own the border. Non-embedded readers default to a 38rem bound and stack below 760 px. Standalone results can opt into continuous shell scrolling.
+
+Changed draft text or settings and re-enabling `AutoRefresh` request comparison. With `AutoRefresh = false`, changes mark retained evidence as belonging to earlier supplied inputs; call and await `RefreshDiffAsync()` to compare deliberately. Each request captures text, options and styles by value. Actual work runs serially, with the latest pending draft replacing older pending requests. An obsolete completion cannot replace current evidence. A failed attempt retains the previous whole result and reports the failure separately. Both-empty inputs clear retained evidence without invoking the facade. With embedded chrome the reader shows an explicit both-empty notice.
+
+`ViewMode` defaults to Unified. Changing the parent value resets the reader layout. The result-only `DiffResultPresentation` defaults to neutral localized provenance captions: "Content compared" for current inputs and "Inputs changed — showing the last comparison" for earlier inputs. Optional `CurrentInputsLabel` and `EarlierInputsLabel` parameters supply caller-owned contextual captions without changing currentness or comparison behavior; null preserves those defaults. The standalone workspace supplies its draft captions explicitly.
 
 Disposal stops admission and drains already admitted noncancelable comparison work. The scoped facade remains borrowed. Page-only sample loading, draft editors and compact focus behavior belong to the workspace rather than the shared computing wrapper. The page compares both-empty drafts deliberately and distinguishes that accepted empty pair from an uncomputed state.
 

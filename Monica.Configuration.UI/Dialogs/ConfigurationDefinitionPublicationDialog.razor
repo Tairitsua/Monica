@@ -258,7 +258,9 @@
                                                 <ConfigurationJsonDiff OriginText="@FormatJson(_selectedHistory.PreviousSchemaJson)"
                                                             NewText="@FormatJson(_selectedHistory.NewSchemaJson)"
                                                             Options="@_diffOptions"
-                                                            ViewMode="EDiffViewMode.Unified" />
+                                                            ViewMode="EDiffViewMode.Split" MaxBodyHeight="22rem"
+                                                            OriginalLabel="@(_selectedHistory.PreviousSchemaVersion is { } old ? L["Console:Diff:Schema", old].Value : "—")"
+                                                            UpdatedLabel="@L["Console:SchemaRevision", _selectedHistory.NewSchemaVersion, _selectedHistory.DefinitionRevision]" />
                                             </div>
                                         </div>
                                     </div>

@@ -1,63 +1,31 @@
-.configuration-unified-version-diff-panel {
-    min-width: 0;
-}
-
+.configuration-unified-version-diff-panel { min-width: 0; }
 .configuration-unified-version-diff-definition {
-    border: 1px solid var(--mud-palette-lines-default);
+    overflow: clip;
+    min-width: 0;
+    border: 1px solid var(--mud-palette-divider);
     border-radius: var(--mud-default-borderradius);
-    padding: 0.875rem;
     background: var(--mud-palette-surface);
 }
-
-.configuration-unified-version-diff-panel ::deep .mud-typography,
-.configuration-unified-version-diff-panel ::deep .configuration-unified-version-diff-key {
-    overflow-wrap: anywhere;
+.cfg-diff-card-heading, .cfg-diff-card-title, .cfg-diff-comparison-controls, .cfg-diff-filters, .cfg-diff-views {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 6px 10px;
 }
-
-.configuration-unified-version-diff-panel ::deep .configuration-unified-version-diff-key {
-    max-width: 100%;
-    height: auto;
-    min-height: 24px;
-}
-
-.configuration-unified-version-diff-panel ::deep .diff-viewer {
-    width: 100%;
-}
-
-.configuration-unified-version-diff-panel ::deep .diff-content {
-    max-height: min(54vh, 620px);
-}
-
-.configuration-unified-version-diff-panel ::deep .diff-viewer .line-number,
-.configuration-unified-version-diff-panel ::deep .diff-viewer .line-old-number,
-.configuration-unified-version-diff-panel ::deep .diff-viewer .line-new-number {
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
-}
-
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-outlined.mud-chip-color-info {
-    color: color-mix(in srgb, var(--mud-palette-info) 40%, var(--mud-palette-text-primary));
-}
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-outlined.mud-chip-color-success {
-    color: color-mix(in srgb, var(--mud-palette-success) 40%, var(--mud-palette-text-primary));
-}
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-outlined.mud-chip-color-error {
-    color: color-mix(in srgb, var(--mud-palette-error) 40%, var(--mud-palette-text-primary));
-}
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-filled.mud-chip-color-success {
-    color: color-mix(in srgb, var(--mud-palette-success) 40%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--mud-palette-success) 9%, var(--mud-palette-surface));
-}
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-filled.mud-chip-color-error {
-    color: color-mix(in srgb, var(--mud-palette-error) 40%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--mud-palette-error) 9%, var(--mud-palette-surface));
-}
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-outlined.mud-chip-color-warning {
-    color: color-mix(in srgb, var(--mud-palette-warning) 40%, var(--mud-palette-text-primary));
-}
-.configuration-unified-version-diff-panel ::deep .mud-chip.mud-chip-filled.mud-chip-color-warning {
-    color: color-mix(in srgb, var(--mud-palette-warning) 40%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--mud-palette-warning) 9%, var(--mud-palette-surface));
-}
-
-.cfg-diff-filters { display:flex; flex-wrap:wrap; gap:6px; } .cfg-diff-filters button { border-radius:20px; padding:4px 10px; border:1px solid var(--mud-palette-divider); }
-.cfg-diff-filters button[aria-pressed=true] { background:var(--mud-palette-primary-hover); color:var(--mud-palette-primary); }
+.cfg-diff-card-heading { justify-content: space-between; padding: 10px 16px; background: color-mix(in srgb, var(--mud-palette-text-primary) 3%, var(--mud-palette-surface)); }
+.cfg-diff-card-heading ::deep .mud-chip { margin: 0; height: 20px; padding-inline: 6px; font-weight: 500; }
+.cfg-diff-card-title { font-size: 13px; overflow-wrap: anywhere; }
+.cfg-diff-card-title a { display: inline-flex; align-items: center; gap: 5px; color: var(--mud-palette-text-primary); font-weight: 600; }
+.cfg-diff-card-title a:hover { color: var(--mud-palette-primary); text-decoration: underline; }
+.cfg-diff-card-title code { font: 400 11.5px/1.4 var(--mo-font-family-mono); color: var(--mud-palette-text-secondary); }
+.cfg-diff-card-notices:not(:empty) { display: grid; gap: 6px; padding: 8px 16px; }
+.cfg-diff-comparison-controls { justify-content: space-between; }
+.cfg-diff-filters button, .cfg-diff-views button { min-height: 24px; padding: 2px 9px; color: var(--mud-palette-text-secondary); font-size: 12px; cursor: pointer; }
+.cfg-diff-filters button { border-radius: 999px; border: 1px solid var(--mud-palette-divider); }
+.cfg-diff-filters button[aria-pressed="true"] { color: var(--mud-palette-primary); background: var(--mud-palette-primary-hover); border-color: color-mix(in srgb, var(--mud-palette-primary) 30%, var(--mud-palette-divider)); }
+.cfg-diff-views { gap: 2px; padding: 2px; border-radius: 7px; background: var(--mud-palette-background-gray); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); }
+.cfg-diff-views button { border-radius: 5px; }
+.cfg-diff-views button[aria-pressed="true"] { color: var(--mud-palette-text-primary); background: var(--mud-palette-surface); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); }
+.cfg-diff-filters button:hover, .cfg-diff-views button:hover { color: var(--mud-palette-primary); }
+.cfg-diff-filters button:focus-visible, .cfg-diff-views button:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }

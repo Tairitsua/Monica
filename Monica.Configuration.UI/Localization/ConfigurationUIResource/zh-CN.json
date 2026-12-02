@@ -567,7 +567,6 @@
       "ChangedDefinitions": "{0} 个配置定义变化",
       "NoChanges": "这两个版本之间没有配置定义值变化。",
       "UnifiedView": "全部定义",
-      "Direction": "{0} -> {1}",
       "Kinds": {
         "Added": "新增",
         "Removed": "移除",
@@ -1274,9 +1273,13 @@
     },
     "Crumb": "平台 / 配置管理",
     "Diff": {
+      "View": "比较视图",
       "Structured": "变更路径",
       "Json": "JSON 差异",
-      "Full": "完整文档",
+      "Current": "当前值",
+      "Staged": "草稿",
+      "Rollback": "回滚目标",
+      "Schema": "Schema v{0}",
       "Before": "变更前",
       "After": "变更后",
       "Absent": "不存在",

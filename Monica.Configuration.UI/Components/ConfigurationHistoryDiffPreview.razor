@@ -22,7 +22,9 @@
     {
         <p class="configuration-history-diff-direction">@(IsRollbackPreview ? L["History:Dialog:RollbackDirection"] : L["History:Dialog:DiffDirection"])</p>
         <div class="configuration-history-diff-paint-owner">
-            <ConfigurationJsonDiff OriginText="@_originText" NewText="@_targetText" Options="@_diffOptions" ViewMode="@ViewMode" />
+            <ConfigurationJsonDiff OriginText="@_originText" NewText="@_targetText" Options="@_diffOptions" ViewMode="@ViewMode"
+                                   OriginalLabel="@(IsRollbackPreview ? L["Console:Diff:Current"] : L["Console:Diff:Before"])"
+                                   UpdatedLabel="@(IsRollbackPreview ? L["Console:Diff:Rollback"] : L["Console:Diff:After"])" MaxBodyHeight="22rem" />
         </div>
     }
 </div>

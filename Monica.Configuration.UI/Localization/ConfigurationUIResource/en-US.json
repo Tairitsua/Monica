@@ -567,7 +567,6 @@
       "ChangedDefinitions": "{0} changed definitions",
       "NoChanges": "No definition values changed between these versions.",
       "UnifiedView": "All definitions",
-      "Direction": "{0} -> {1}",
       "Kinds": {
         "Added": "Added",
         "Removed": "Removed",
@@ -1274,9 +1273,13 @@
     },
     "Crumb": "Platform / Configuration",
     "Diff": {
+      "View": "Comparison view",
       "Structured": "Changed paths",
       "Json": "JSON diff",
-      "Full": "Full document",
+      "Current": "Current",
+      "Staged": "Staged",
+      "Rollback": "Rollback target",
+      "Schema": "Schema v{0}",
       "Before": "Before",
       "After": "After",
       "Absent": "Absent",

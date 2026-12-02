@@ -138,7 +138,7 @@ else
                                     <ConfigurationJsonDiff OriginText="@group.OriginJson"
                                                 NewText="@group.TargetJson"
                                                 Options="@DiffOptions"
-                                                ViewMode="EDiffViewMode.Split" />
+                                                ViewMode="EDiffViewMode.Split" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]" MaxBodyHeight="20rem" />
                                 }
                             }
                             else

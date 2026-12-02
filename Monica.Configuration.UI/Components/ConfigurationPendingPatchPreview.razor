@@ -14,15 +14,8 @@ else
         <ConfigurationJsonDiff OriginText="@_before"
                     NewText="@_after"
                     Options="@DiffOptions"
-                    ViewMode="@(Expanded ? EDiffViewMode.Split : EDiffViewMode.Unified)" />
-        <div class="configuration-patch-paths">
-            @foreach (var change in OrderedChanges)
-        {
-                <MudChip T="string" Size="Size.Small" Color="@PatchColor(change.MutationKind)" Variant="Variant.Outlined">
-                    @L[$"Mutation:Kinds:{change.MutationKind}"]&nbsp;@change.LogicalPath.ToCanonicalString()
-                </MudChip>
-        }
-        </div>
+                    ViewMode="@(Expanded ? EDiffViewMode.Split : EDiffViewMode.Unified)"
+                    OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]" MaxBodyHeight="20rem" />
     </div>
 }
 
@@ -62,12 +55,4 @@ else
         _after = after.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
     }
 
-    private static Color PatchColor(ConfigurationMutationKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationMutationKind.Remove => Color.Error,
-            _ => Color.Info
-        };
-    }
 }

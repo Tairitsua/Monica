@@ -81,7 +81,7 @@
                             </MudSelect></div>
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.ArrowLeftRight" Disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" OnClick="SwapAsync">@L["Console:Versions:SwapPair"]</MudButton>
                         </div>
-                        <ConfigurationUnifiedVersionComparisonPanel ChangeFilter="@ChangeFilter" Title="@State.ComparisonTitle" Subtitle="@L["Versions:Workbench:PairHelp"]" HasSelection="@(State.OriginVersion is not null && State.TargetVersion is not null)" Loading="@State.ComparisonLoading" ErrorText="@State.ComparisonError" Comparison="@State.SelectedComparison" />
+                        <ConfigurationUnifiedVersionComparisonPanel ChangeFilter="@ChangeFilter" ShowJson="@(ComparisonView == "json")" Title="@State.ComparisonTitle" Subtitle="@L["Versions:Workbench:PairHelp"]" HasSelection="@(State.OriginVersion is not null && State.TargetVersion is not null)" Loading="@State.ComparisonLoading" ErrorText="@State.ComparisonError" Comparison="@State.SelectedComparison" />
                     </section>
 
     }
