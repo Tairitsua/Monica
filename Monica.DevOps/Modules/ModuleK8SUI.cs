@@ -8,15 +8,14 @@ using Monica.DevOps.K8S.State;
 using Monica.DevOps.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
-/// <summary>Composes localized Inventory and process runtime-configuration workbenches.</summary>
+/// <summary>Composes localized resource, Pod and process runtime configuration workbenches.</summary>
 /// <remarks>Requires K8S infrastructure, localization and the shell. Uses the host's existing access
 /// configuration. Each routed visit owns and drains its actual provider and dialog work; circuit state
-/// retains only nonsecret namespace, kind and search preferences.</remarks>
+/// retains nonsecret navigation state and the last complete namespace capture.</remarks>
 public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
 {
     /// <inheritdoc />
@@ -46,12 +45,20 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
                     navOrder: 35,
                     descriptionKey: "Workbench:Inventory:Subtitle");
                 registry.RegisterLocalizedPage<UIK8SPage, K8SResource>(
+                    UIK8SPage.PODS_URL,
+                    "Workspace:Titles:Pods",
+                    MoIcons.Layers,
+                    category,
+                    addToNav: true,
+                    navOrder: 36,
+                    descriptionKey: "Workspace:PlacementDesc");
+                registry.RegisterLocalizedPage<UIK8SPage, K8SResource>(
                     UIK8SRuntimeConfigPage.PAGE_URL,
                     "Workbench:Config:Title",
                     MoIcons.Sliders,
                     category,
                     addToNav: true,
-                    navOrder: 35,
+                    navOrder: 37,
                     descriptionKey: "Workbench:Config:Subtitle");
             }));
     }
@@ -62,7 +69,7 @@ public static class ModuleK8SUIBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
-        /// <summary>Adds Inventory and runtime configuration UI with the host's existing access semantics.</summary>
+        /// <summary>Adds resource inventory, Pod placement and runtime configuration UI with the host's existing access semantics.</summary>
         /// <param name="action">Optional UI module configuration; omission uses module defaults.</param>
         /// <returns>The host-bound UI module registration.</returns>
         public ModuleRegistration<ModuleK8SUI, ModuleK8SUIOption> AddK8SUI(Action<ModuleK8SUIOption>? action = null)

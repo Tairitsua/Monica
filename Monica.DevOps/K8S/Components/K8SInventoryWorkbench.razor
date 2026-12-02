@@ -1,465 +1,303 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.DevOps.K8S.Dialogs
-@using Monica.DevOps.K8S.Facades
-@using Monica.DevOps.K8S.Models
-@using Monica.DevOps.K8S.State
-@using Monica.DevOps.K8S.Support
-@using Monica.DevOps.Localization
-@using Monica.UI.Shell.Support
-@using Monica.UI.Shared.Components.Visual
+@using Microsoft.AspNetCore.Components.Routing
 @implements IAsyncDisposable
 @inject K8SFacade Facade
-@inject K8SNavigationState NavigationContext
-@inject IBrowserStorage Storage
-@inject IDialogService DialogService
+@inject K8SNavigationState NavigationState
+@inject NavigationManager Navigation
 @inject IStringLocalizer<K8SResource> L
+@inject MoTimeFormatter Time
+@inject IDialogService DialogService
 
-<div class="k8s-workbench">
-    <K8SFamilyHeader>
-        <Meta><span class="k8s-capture-status @(Visit.ContextFailure is not null || Visit.ReadFailure is not null ? "is-error" : Visit.Capture is not null ? "is-success" : null)"></span><span>@ReadStatus</span>@if (Visit.Capture is { } statusCapture) { <span>@L["Redesign:CapturedAt", FormatTime(statusCapture.FetchedAtUtc)]</span> }</Meta>
-        <Actions><MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@Visit.IsBusy" OnClick="Visit.RefreshAllAsync">@L["Workbench:Inventory:RefreshAll"]</MudButton></Actions>
-    </K8SFamilyHeader>
-    <section class="k8s-board">
-        <div class="k8s-scope">
-            <div class="k8s-scope-identity">
-                <MoIcon Icon="@MoIcons.Cube" Size="1.5rem" />
-                <div class="k8s-namespace-field">
-                    <MudSelect T="string" Label="@L["Forms:Namespace"]" Value="@Visit.Namespace" ValueChanged="ChangeNamespaceAsync" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Visit.IsBusy" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" SelectionOnEnter="true">
-                        @if (!string.IsNullOrEmpty(Visit.Namespace) && Visit.Namespaces?.Any(x => x.Name == Visit.Namespace) != true)
-                        { <MudSelectItem T="string" Value="@Visit.Namespace"><span class="k8s-select-option-label">@Visit.Namespace</span></MudSelectItem> }
-                        @foreach (var item in Visit.Namespaces ?? [])
-                        { <MudSelectItem T="string" Value="@item.Name"><span class="k8s-select-option-label">@(item.Exists ? item.Name : L["Forms:NamespaceMissingDisplay", item.Name].Value)</span></MudSelectItem> }
-                    </MudSelect>
-                    @if (Visit.ContextMatchesNamespaceCapture && Visit.NamespaceCapture is { } bandCapture) { <div class="k8s-scope-counts">@L["Redesign:NamespaceCounts", bandCapture.Items.Count(x => x.ResourceType == K8SResourceType.Service), bandCapture.Items.Count(x => x.ResourceType != K8SResourceType.Service)]</div> }
-                    <div class="k8s-execution-context">@L["Workbench:Inventory:ExecutionNode"]: <span>@(Visit.ExecutionNode is { Length: > 0 } node ? node : L["Workbench:Inventory:NotConfigured"].Value)</span></div>
-                </div>
-            </div>
-            <div class="k8s-namespace-actions">
-                <MudMenu Label="@L["Workbench:Inventory:NamespaceOperations"]" Variant="Variant.Outlined" Disabled="@IsOperationLaunchDisabled(OperationLaunchKind.NamespaceMenu)" EndIcon="@MoIcons.ChevronDown">
-                    <MudMenuItem Icon="@MoIcons.Restart" Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.Restart, K8SOperationScope.Namespace, OperationLaunchKind.NamespaceMenu))">@L["Workbench:Inventory:NamespaceRestart"]</MudMenuItem>
-                    <MudMenuItem Icon="@MoIcons.ChevronDown" Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleDown, K8SOperationScope.Namespace, OperationLaunchKind.NamespaceMenu))">@L["Workbench:Inventory:NamespaceDown"]</MudMenuItem>
-                    <MudMenuItem Icon="@MoIcons.ChevronUp" Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleUp, K8SOperationScope.Namespace, OperationLaunchKind.NamespaceMenu))">@L["Workbench:Inventory:NamespaceUp"]</MudMenuItem>
-                </MudMenu>
-                <p>@NamespaceOperationScope</p>
-            </div>
-        </div>
-        @if (Visit.LatestOperation is { } outcome)
-        { <K8SOperationEvidence Restart="@outcome.Restart" Scale="@outcome.Scale" Failure="@outcome.Failure" Namespace="@outcome.Namespace" Scope="@GetOutcomeScope(outcome)" CompletedAt="@outcome.CompletedAtUtc" /> }
-        @if (Visit.NamespaceCapture is { } overviewCapture)
-        {
-            @if (!Visit.ContextMatchesNamespaceCapture) { <p class="k8s-read-status">@L["Redesign:RetainedOverview", overviewCapture.Namespace, FormatTime(overviewCapture.FetchedAtUtc)]</p> }
-            <fieldset class="k8s-overview-controls" disabled="@(!Visit.ContextMatchesNamespaceCapture || Visit.IsBusy && Visit.Activity != K8SInventoryActivity.Inspecting)"><K8SNamespaceOverview Items="@overviewCapture.Items" SelectedRestartWindow="@_restartWindow" OnInspect="InspectAsync" OnExposureSelected="FilterExposureAsync" OnAttentionSelected="FilterAttentionAsync" OnRestartSelected="FilterRestartAsync" /></fieldset>
-        }
-    </section>
-    <section class="k8s-inventory">
-        <div class="k8s-inventory-tools">
-            <fieldset disabled="@Visit.IsBusy" class="k8s-kind-buttons" role="group" aria-label="@L["Workbench:Inventory:Kind"]">
-                @foreach (var kind in Kinds)
-                {
-                    <button type="button" class="k8s-kind-button @K8SInventoryPresentation.KindRole(kind).ToCssClass()" aria-pressed="@(Visit.ResourceType == kind ? "true" : "false")" @onclick="() => ChangeKindAsync(kind)">
-                        <i aria-hidden="true"></i><span>@KindLabel(kind)</span>
-                        @if (KindCount(kind) is { } count) { <span class="k8s-kind-count">@count</span> }
-                    </button>
-                }
-            </fieldset>
-            <MudButton Variant="Variant.Text" StartIcon="@MoIcons.Refresh" Disabled="@(Visit.IsBusy || !Visit.NamespaceExists)" OnClick="Visit.RefreshListAsync">@L["Workbench:Inventory:RefreshList"]</MudButton>
-            <div class="k8s-search"><MudTextField T="string" @ref="_searchField" Disabled="@Visit.IsBusy" Placeholder="@L["Redesign:Search"]" aria-label="@L["Forms:SearchCurrentList"]" Value="@Visit.Search" ValueChanged="SearchAsync" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" ClearIcon="@MoIcons.Close" /></div>
-        </div>
-        @if (Visit.Capture is { } filterCapture)
-        {
-            <fieldset disabled="@Visit.IsBusy" class="k8s-inventory-filters" role="group" aria-label="@L["Redesign:Filters"]">
-                <div class="k8s-filter-chips">
-                @if (filterCapture.ResourceType == K8SResourceType.Service)
-                {
-                    @foreach (var exposure in ExposureKinds)
-                    { <MoFilterChip Label="@L[$"Redesign:{exposure}"]" Count="@filterCapture.Items.Count(x => K8SInventoryPresentation.Exposure(x) == exposure)" Role="@(exposure == "Sidecar" ? MoVisualRole.Neutral : MoVisualRole.Info)" Selected="@(_exposureFilter == exposure)" ShowDot="true" SelectedChanged="@(_ => ToggleExposure(exposure))" /> }
-                }
-                <MoFilterChip Label="@L["Redesign:Attention"]" Count="@filterCapture.Items.Count(K8SInventoryPresentation.NeedsAttention)" Role="@K8SInventoryPresentation.AttentionRole(filterCapture.Items)" ShowDot="true" Selected="@_attentionOnly" SelectedChanged="SetAttention" />
-                @if (filterCapture.ResourceType == K8SResourceType.Service)
-                { <MoFilterChip Label="@L["Redesign:Unbound"]" Count="@filterCapture.Items.Count(x => x.RelatedWorkloads.Count == 0)" ShowDot="true" Selected="@_unboundOnly" SelectedChanged="SetUnbound" /> }
-                @if (_restartWindow is not null) { <MoFilterChip Label="@L["Redesign:RestartFilter"]" Role="MoVisualRole.Warning" Selected="true" SelectedChanged="@(_ => ClearRestartFilter())" /> }
-                <MudButton Class="k8s-clear-filters" Variant="Variant.Text" Color="Color.Primary" aria-disabled="@(!_filterWork.IsCompleted ? "true" : null)" OnClick="@(() => ClearFiltersAsync())">@L["Redesign:ClearFilters"]</MudButton>
-                </div>
-                <span class="k8s-filter-spacer"></span>
-                @if (filterCapture.ResourceType == K8SResourceType.Service && filterCapture.Items.Any(K8SInventoryPresentation.IsSidecar))
-                { <button class="k8s-fold-sidecars" aria-pressed="@(_hideSidecars ? "true" : "false")" @onclick="ToggleSidecars">@L[_hideSidecars ? "Redesign:ShowSidecars" : "Redesign:HideSidecars", filterCapture.Items.Count(K8SInventoryPresentation.IsSidecar)]</button> }
-            </fieldset>
-        }
-        @if (Visit.IsBusy && Visit.Activity != K8SInventoryActivity.None)
-        { <div class="k8s-read-status" role="status"><MudProgressLinear Indeterminate="true" Color="Color.Primary" /><span>@ActivityLabel()</span> <span>@Visit.ActivityIdentity</span></div> }
-        @if (Visit.ContextFailure is { } failure) { <div class="k8s-read-status"><MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["Workbench:Inventory:ReadFailure", Visit.Namespace, KindLabel(Visit.ResourceType), failure] @if (Visit.Capture is null) { <p>@L["Workbench:Inventory:FirstReadFailed"]</p> }</MudAlert></div> }
-        @if (Visit.ReadFailure is { } readFailure) { <div class="k8s-read-status"><MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["Workbench:Inventory:ReadFailure", readFailure.Namespace, KindLabel(readFailure.ResourceType), readFailure.Message]</MudAlert></div> }
-        @if (!string.IsNullOrEmpty(Visit.Namespace) && Visit.Namespaces is not null && !Visit.NamespaceExists) { <div class="k8s-read-status"><MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["Workbench:Inventory:MissingNamespace", Visit.Namespace]</MudAlert></div> }
-        @if (Visit.Capture is { } capture)
-        {
-            @if (!Visit.ContextMatchesCapture) { <div class="k8s-read-status"><MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["Workbench:Inventory:Retained", Visit.Namespace, KindLabel(Visit.ResourceType)]</MudAlert></div> }
-            @if (capture.Items.Count == 0)
-            { <MoContentState Compact="true"><p>@CaptureLabel(capture)</p><p>@L["Workbench:Inventory:Empty", KindLabel(capture.ResourceType)]</p></MoContentState> }
-            else
+<CascadingValue Value="this">
+    <K8SFamilyHeader Route="@Route" Title="@L[IsPods ? "Workspace:Titles:Pods" : "Pages:K8S:Title"]"
+                     Icon="@(IsPods ? MoIcons.Layers : MoIcons.Server)" CaptureTime="@Evidence?.Capture.FetchedAtUtc"
+                     PodTotal="@Evidence?.Pods.Length" PodAttention="@(Evidence?.PodAttention ?? 0)"
+                     StatusKey="@Status.Key" StatusRole="@Status.Role" Retained="@Retained" Busy="@Visit.IsBusy">
+        <Actions>
+            <MudButton Class="k8-button" Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small"
+                       StartIcon="@MoIcons.Refresh" Disabled="@Visit.IsBusy" OnClick="Visit.RefreshAllAsync">
+                @(Visit.Activity == K8SInventoryActivity.Reading ? L["Workspace:Refreshing"] : L["Workspace:RefreshAll"])
+            </MudButton>
+        </Actions>
+        <ChildContent>
+            @if (ReadError is { } error)
             {
-                <MudDataGrid @key="capture.ResourceType" @ref="_grid" T="K8SResourceSummary" Items="capture.Items" QuickFilter="MatchesSearch" SortMode="SortMode.Multiple" Filterable="true" ShowColumnOptions="false" Dense="true" Hover="true" MultiSelection="true" SelectOnRowClick="false" RowsPerPage="20" Comparer="@K8SResourceIdentity.Comparer" SelectedItems="@Visit.SelectedRows" SelectedItemsChanged="SelectRows" FixedHeader="true" Height="auto" Breakpoint="Breakpoint.Xs" Class="k8s-resource-grid" SortIcon="@MoIcons.ArrowUp" DragIndicatorIcon="@MoIcons.GripVertical" FilterIconEmpty="@MoIcons.Filter" FilterIconFilled="@MoIcons.Filter" FilterIconClear="@MoIcons.FilterOff" ColumnOptionsIcon="@MoIcons.MoreVertical">
-                    <ToolBarContent>
-                        <div class="k8s-list-metadata"><p>@CaptureLabel(capture)</p><span>@L["Workbench:Inventory:TimeExplanation"]</span></div>
-                        @if (Visit.SelectedCount > 0)
-                        {
-                            <div class="k8s-selection">
-                                <MudMenu Label="@L["Workbench:Selection:Count", Visit.SelectedCount]" Variant="Variant.Text" MaxHeight="280">
-                                    @foreach (var row in Visit.SelectedRows.OrderBy(x => x.Name)) { <MudMenuItem>@row.Name</MudMenuItem> }
-                                </MudMenu>
-                                <MudButton Variant="Variant.Text" Disabled="@Visit.IsBusy" OnClick="ClearSelection">@L["Workbench:Selection:Clear"]</MudButton>
-                                <span class="k8s-selection-spacer"></span>
-                                <div class="k8s-selected-wide">
-                                    <MudButton Color="Color.Warning" Variant="Variant.Outlined" Disabled="@IsOperationLaunchDisabled(OperationLaunchKind.SelectedRestartButton)" aria-disabled="@(Visit.IsBusy && IsOperationLaunchOrigin(OperationLaunchKind.SelectedRestartButton) ? "true" : null)" OnClick="@(() => OperateAsync(K8SInventoryOperation.Restart, K8SOperationScope.Selected, OperationLaunchKind.SelectedRestartButton))">@L["Workbench:Selection:Restart"]</MudButton>
-                                    <MudMenu Label="@L["Workbench:Selection:ReplicaActions"]" Disabled="@IsOperationLaunchDisabled(OperationLaunchKind.SelectedReplicaMenu)" EndIcon="@MoIcons.ChevronDown">
-                                        <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleDown, K8SOperationScope.Selected, OperationLaunchKind.SelectedReplicaMenu))">@L["Workbench:Selection:Down"]</MudMenuItem>
-                                        <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleUp, K8SOperationScope.Selected, OperationLaunchKind.SelectedReplicaMenu))">@L["Workbench:Selection:Up"]</MudMenuItem>
-                                    </MudMenu>
-                                </div>
-                                <div class="k8s-selected-compact"><MudMenu Label="@L["Workbench:Selection:Actions"]" Disabled="@IsOperationLaunchDisabled(OperationLaunchKind.CompactSelectedMenu)" EndIcon="@MoIcons.ChevronDown">
-                                    <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.Restart, K8SOperationScope.Selected, OperationLaunchKind.CompactSelectedMenu))">@L["Workbench:Selection:Restart"]</MudMenuItem>
-                                    <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleDown, K8SOperationScope.Selected, OperationLaunchKind.CompactSelectedMenu))">@L["Workbench:Selection:Down"]</MudMenuItem>
-                                    <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleUp, K8SOperationScope.Selected, OperationLaunchKind.CompactSelectedMenu))">@L["Workbench:Selection:Up"]</MudMenuItem>
-                                </MudMenu></div>
-                                @if (Visit.HiddenSelectionCount(_grid?.FilteredItems ?? capture.Items) is > 0 and var hidden) { <p class="k8s-hidden-selection">@L["Workbench:Selection:Hidden", hidden]</p> }
-                            </div>
-                        }
-                    </ToolBarContent>
-                    <Columns>
-                        <SelectColumn T="K8SResourceSummary" AriaLabelFunc="@(row => L["Workbench:Selection:SelectRow", row.Name].Value)" DisabledFunc="@(_ => Visit.IsBusy || !Visit.ContextMatchesCapture)" ShowInHeader="@(!Visit.IsBusy && Visit.ContextMatchesCapture)" />
-                        <PropertyColumn Property="x => x.Name" Title="@L["Columns:Name"]" HeaderClass="k8s-resource-name" CellClass="k8s-resource-name">
-                            <CellTemplate><div class="k8s-name-cell"><button class="k8s-name-link" disabled="@(Visit.IsBusy && !IsInspectionOrigin(context.Item))" aria-disabled="@(Visit.IsBusy && IsInspectionOrigin(context.Item) ? "true" : null)" @onclick="() => InspectAsync(context.Item)" @onclick:stopPropagation="true">@context.Item.Name</button><div class="k8s-row-meta">@if (K8SInventoryPresentation.IsSidecar(context.Item)) { <span>@L["Redesign:Sidecar"]</span> } else { @foreach (var label in context.Item.Selector.Take(2)) { <span title="@context.Item.SelectorDisplay">@label.Key=@label.Value</span> } }</div></div></CellTemplate>
-                        </PropertyColumn>
-                        @if (capture.ResourceType == K8SResourceType.Service)
-                        {
-                            <PropertyColumn Property="x => x.Type" Title="@L["Redesign:Exposure"]">
-                                <CellTemplate><div class="k8s-exposure-cell"><MoValueMark Role="@(K8SInventoryPresentation.IsSidecar(context.Item) ? MoVisualRole.Neutral : MoVisualRole.Info)">@ExposureLabel(context.Item)</MoValueMark><span>@context.Item.ClusterIp</span></div></CellTemplate>
-                            </PropertyColumn>
-                            <PropertyColumn Property="x => x.PortsDisplay" Title="@L["Columns:Ports"]">
-                                <CellTemplate><div class="k8s-ports-cell">@foreach (var port in context.Item.Ports.Take(2)) { <div class="k8s-port"><span>@(string.IsNullOrEmpty(port.Name) ? port.Protocol : port.Name)</span><b>@port.Port</b>@if (port.NodePort is { } nodePort) { <mark>@L["Redesign:NodePortValue", nodePort]</mark> }</div> } @if (context.Item.Ports.Count > 2) { <button class="k8s-inline-link" @onclick="() => InspectAsync(context.Item)">@L["Redesign:MorePorts", context.Item.Ports.Count - 2]</button> }</div></CellTemplate>
-                            </PropertyColumn>
-                            <PropertyColumn Property="x => x.ReadyReplicas" Title="@L["Redesign:BackingWorkloads"]">
-                                <CellTemplate><div class="k8s-backing-cell">@if (context.Item.RelatedWorkloads.Count == 0) { <span class="k8s-muted">@L["Redesign:Unbound"]</span> } else { @foreach (var workload in context.Item.RelatedWorkloads.Take(2)) { <span class="k8s-workload-ref"><i class="@(workload.Kind == "StatefulSet" ? "is-stateful" : workload.Kind == "DaemonSet" ? "is-daemon" : null)"></i><span title="@workload.DisplayName">@(workload.Name == context.Item.Name ? L["Redesign:SameName", workload.Kind].Value : workload.Name)</span><b class="@(workload.DesiredReplicas > workload.ReadyReplicas ? "is-error" : null)">@workload.ReadyReplicas/@workload.DesiredReplicas</b></span> } }</div></CellTemplate>
-                            </PropertyColumn>
-                        }
-                        else
-                        {
-                            <PropertyColumn Property="x => x.ImagesDisplay" Title="@L["Columns:Images"]"><CellTemplate><div class="k8s-images-cell">@foreach (var image in context.Item.Images) { <span title="@image">@image</span> }</div></CellTemplate></PropertyColumn>
-                            <PropertyColumn Property="x => x.ReadyReplicas" Title="@L["Columns:Replicas"]"><CellTemplate><div class="k8s-replica-cell"><MoValueMark Role="@K8SInventoryPresentation.HealthRole(context.Item)">@context.Item.ReadyReplicas/@context.Item.DesiredReplicas</MoValueMark><span>@L[context.Item.DesiredReplicas == 0 ? "Redesign:Stopped" : K8SInventoryPresentation.NeedsAttention(context.Item) ? "Redesign:Attention" : "Redesign:Ready"]</span></div></CellTemplate></PropertyColumn>
-                        }
-                        <PropertyColumn Property="x => x.LastRestartedAtUtc" Title="@L[capture.ResourceType == K8SResourceType.Service ? "Workbench:Inventory:BackingTime" : "Workbench:Inventory:WorkloadTime"]">
-                            <HeaderTemplate><span title="@L[capture.ResourceType == K8SResourceType.Service ? "Workbench:Inventory:BackingTime" : "Workbench:Inventory:WorkloadTime"]">@L["Redesign:RestartedAt"]</span></HeaderTemplate>
-                            <CellTemplate><span class="k8s-time-cell">@UiTime.Format(context.Item.LastRestartedAtUtc)</span></CellTemplate>
-                        </PropertyColumn>
-                        <TemplateColumn Title="@L["Columns:Actions"]" Sortable="false" Filterable="false">
-                            <CellTemplate><div class="k8s-row-actions" @onclick:stopPropagation="true">
-                                <MudIconButton Icon="@MoIcons.Eye" Size="Size.Small" aria-label="@L["Redesign:InspectResource", context.Item.Name]" Disabled="@(_retired || Visit.IsRetired || Visit.IsBusy && !IsInspectionOrigin(context.Item))" aria-disabled="@(Visit.IsBusy && IsInspectionOrigin(context.Item) ? "true" : null)" OnClick="@(() => InspectAsync(context.Item))" />
-                                <MudMenu Icon="@MoIcons.MoreHorizontal" AriaLabel="@L["Workbench:Selection:RowActions", context.Item.Name]" Disabled="@IsOperationLaunchDisabled(OperationLaunchKind.RowMenu, context.Item)">
-                                    <MudMenuItem Icon="@MoIcons.Restart" Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.Restart, K8SOperationScope.Single, OperationLaunchKind.RowMenu, context.Item))">@L[context.Item.ResourceType == K8SResourceType.Service ? "Actions:RestartBackingWorkloads" : "Actions:Restart"]</MudMenuItem>
-                                    <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleDown, K8SOperationScope.Single, OperationLaunchKind.RowMenu, context.Item))">@L["Workbench:Operation:ScaleToZero"]</MudMenuItem>
-                                    <MudMenuItem Disabled="@Visit.IsBusy" OnClick="@(() => OperateAsync(K8SInventoryOperation.ScaleUp, K8SOperationScope.Single, OperationLaunchKind.RowMenu, context.Item))">@L["Workbench:Operation:RestoreReplicas"]</MudMenuItem>
-                                </MudMenu>
-                            </div></CellTemplate>
-                        </TemplateColumn>
-                    </Columns>
-                    <NoRecordsContent><MoContentState Compact="true"><p>@L["Workbench:Inventory:NoMatches"]</p><MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="@(Visit.IsBusy || !_filterWork.IsCompleted)" OnClick="@(() => ClearFiltersAsync(true))">@L["Redesign:ClearFilters"]</MudButton></MoContentState></NoRecordsContent>
-                    <PagerContent><div class="k8s-pager">
-                        <MudDataGridPager T="K8SResourceSummary" PageSizeOptions="PageSizes" RowsPerPageString="@L["Workbench:Pager:Rows"]" InfoFormat="@L["Workbench:Pager:Info"]" ShowNavigation="false" />
-                        <div class="k8s-pager-buttons">
-                            <MudIconButton Icon="@MoIcons.FirstPage" aria-label="@L["Workbench:Pager:First"]" Disabled="@(_grid?.CurrentPage is null or 0)" OnClick="@(() => _grid?.NavigateTo(Page.First))" />
-                            <MudIconButton Icon="@MoIcons.ChevronLeft" aria-label="@L["Workbench:Pager:Previous"]" Disabled="@(_grid?.CurrentPage is null or 0)" OnClick="@(() => _grid?.NavigateTo(Page.Previous))" />
-                            <MudIconButton Icon="@MoIcons.ChevronRight" aria-label="@L["Workbench:Pager:Next"]" Disabled="@LastPage" OnClick="@(() => _grid?.NavigateTo(Page.Next))" />
-                            <MudIconButton Icon="@MoIcons.LastPage" aria-label="@L["Workbench:Pager:Last"]" Disabled="@LastPage" OnClick="@(() => _grid?.NavigateTo(Page.Last))" />
-                        </div>
-                    </div></PagerContent>
-                </MudDataGrid>
+                <MoSemanticCallout Compact="true" Title="@L[Evidence is null ? "Workspace:FirstFailTitle" : "Workspace:StaleTitle"]"
+                                   Severity="@(Evidence is null ? MoVisualRole.Error : MoVisualRole.Warning)">
+                    @if (Evidence is { } retained)
+                    {
+                        @L["Workspace:RetainedRead", Visit.CaptureFailure?.Namespace ?? Visit.Namespace, error,
+                            retained.Capture.Namespace, Time.Format(retained.Capture.FetchedAtUtc)]
+                    }
+                    else
+                    {
+                        @L["Workspace:FirstFailBody", error]
+                        <a class="k8-inline-link" href="@ConfigHref">@L["Workspace:OpenConfig"]</a>
+                    }
+                </MoSemanticCallout>
             }
-        }
-        else if (!Visit.IsBusy && Visit.ContextFailure is null && Visit.ReadFailure is null)
-        { <MoContentState Compact="true">@L[Visit.Namespaces?.Count == 0 ? "Workbench:Inventory:NoNamespaces" : "Page:SelectNamespace"]</MoContentState> }
-    </section>
-    @if (_inspectedDetails is { } details)
-    {
-        <K8SResourceInspector @ref="_inspector" Details="@details" Open="true" OpenChanged="CloseInspectorAsync" CapturedAt="@_inspectedAt" LifetimeToken="@Visit.CancellationToken" CanOperate="@(Visit.CanOperate && details.Summary.Namespace == Visit.Namespace)" IsBusy="@Visit.IsBusy" RelatedServices="@InspectorServices" ShowServiceRelations="@(Visit.NamespaceCapture?.Namespace == details.Summary.Namespace)" OnRestart="@(row => OperateAsync(K8SInventoryOperation.Restart, K8SOperationScope.Single, OperationLaunchKind.Inspector, row))" OnScaleDown="@(row => OperateAsync(K8SInventoryOperation.ScaleDown, K8SOperationScope.Single, OperationLaunchKind.Inspector, row))" OnScaleUp="@(row => OperateAsync(K8SInventoryOperation.ScaleUp, K8SOperationScope.Single, OperationLaunchKind.Inspector, row))" OnInspectRelated="InspectAsync" />
-    }
-</div>
+            @if (NamespaceMissing)
+            {
+                <MoSemanticCallout Compact="true" Title="@L["Workspace:MissingNsTitle", Visit.Namespace]" Severity="MoVisualRole.Warning">
+                    @(Evidence is { } retained
+                        ? L["Workspace:MissingNsRetained", retained.Capture.Namespace, Time.Format(retained.Capture.FetchedAtUtc)]
+                        : L["Workspace:MissingNsNoCapture"])
+                </MoSemanticCallout>
+            }
+            @if (Evidence is not null && !Visit.CaptureMatchesConnection && ReadError is null)
+            {
+                <MoSemanticCallout Compact="true" Title="@L["Workspace:StatusStale"]" Severity="MoVisualRole.Warning">
+                    @L["Workspace:CaptureEndpointChanged"]
+                </MoSemanticCallout>
+            }
+            @if (Visit.Execution is { AllowedNamespaces.Count: 0, Keywords.Count: 0 })
+            {
+                <MoSemanticCallout Compact="true" Title="@L["Workspace:UnrestrictedTitle"]" Severity="MoVisualRole.Warning">
+                    @L["Workspace:UnrestrictedBody"]
+                </MoSemanticCallout>
+            }
+            @if (Visit.ReadFailure is { } operationError && !ReferenceEquals(operationError, Visit.CaptureFailure))
+            {
+                <MoSemanticCallout Compact="true" Title="@L["Workspace:PreviewFailed"]" Severity="MoVisualRole.Error">@operationError.Message</MoSemanticCallout>
+            }
+            @if (Visit.LatestOperation is { } outcome && outcome.Namespace == Visit.Namespace)
+            {
+                <K8SOperationEvidence Restart="@outcome.Restart" Scale="@outcome.Scale" Namespace="@outcome.Namespace"
+                                      CompletedAt="@outcome.CompletedAtUtc" Scope="@ScopeLabel(outcome.Request)" Failure="@outcome.Failure"
+                                      Dismiss="Visit.DismissOperation" />
+            }
+
+            @if (Evidence is not null || Visit.Namespaces is { Count: > 0 })
+            {
+                var evidence = Evidence;
+                <section class="k8-sig" aria-label="@L[IsPods ? "Workspace:PodsReadinessLabel" : "Workspace:ReadinessLabel"]">
+                    <div class="k8-ns-strip">
+                        <div class="k8-ns-left">
+                            <label class="k8-ns-field">
+                                <span class="k8-ns-label"><MoIcon Icon="@MoIcons.Cube" Size="14px" />@L["Workspace:NsLabel"]</span>
+                                <select class="k8-select mono" value="@Visit.Namespace" disabled="@Visit.IsBusy"
+                                        @onchange="e => ChangeNamespace(e.Value?.ToString() ?? string.Empty)">
+                                    @if (Visit.Namespaces?.Any(ns => ns.Name == Visit.Namespace) != true)
+                                    {
+                                        <option value="@Visit.Namespace">@L["Workspace:NsMissing", Visit.Namespace]</option>
+                                    }
+                                    @foreach (var ns in Visit.Namespaces ?? [])
+                                    {
+                                        <option value="@ns.Name">@(ns.Exists ? ns.Name : L["Workspace:NsMissing", ns.Name].Value)</option>
+                                    }
+                                </select>
+                            </label>
+                            <div class="k8-ns-meta">
+                                @if (evidence is not null)
+                                {
+                                    <span class="k8-ns-counts">@L["Workspace:NsSummary", evidence.Services.Length, evidence.Workloads.Length, evidence.Pods.Length]</span>
+                                }
+                                @if (!IsPods && (evidence is not null || NamespaceMissing))
+                                {
+                                    <span class="k8-ns-scope @(NamespaceMissing ? "is-warn" : null)">
+                                        @(NamespaceMissing ? L["Workspace:NsNoValid"] : L["Workspace:NsScopeNote", evidence!.Workloads.Length - evidence.Orphans, evidence.Orphans])
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                        @if (!IsPods)
+                        {
+                            <K8SOperationMenu NamespaceMenu="true" Disabled="@(!Visit.CanOperate)" Unavailable="@(evidence is null || evidence.Workloads.Length == evidence.Orphans)"
+                                              Requested="value => OperateAsync((K8SInventoryOperation)value, K8SOperationScope.Namespace)" />
+                        }
+                    </div>
+                    @if (evidence is not null)
+                    {
+                        @if (IsPods) { <K8SPodPlacement /> }
+                        else { <K8SNamespaceOverview /> }
+                    }
+                </section>
+            }
+            @if (IsPods) { <K8SPodsLedger /> }
+            else { <K8SResourceInventory /> }
+        </ChildContent>
+    </K8SFamilyHeader>
+    <K8SResourceInspector />
+</CascadingValue>
 
 @code {
-    /// <summary>The portable requested namespace, revalidated against current discovery.</summary>
-    [Parameter] public string? NamespaceHint { get; set; }
-    /// <summary>The portable resource-kind preference.</summary>
-    [Parameter] public string? KindHint { get; set; }
-    /// <summary>The local search preference.</summary>
-    [Parameter] public string? SearchHint { get; set; }
-    private static readonly K8SResourceType[] Kinds = [K8SResourceType.Service, K8SResourceType.Deployment, K8SResourceType.StatefulSet, K8SResourceType.DaemonSet];
-    private static readonly int[] PageSizes = [10, 20, 50, 100];
-    private K8SInventoryVisitController Visit = null!;
-    private K8SDialogOwner _dialogs = null!;
-    private MudDataGrid<K8SResourceSummary>? _grid;
-    private MudTextField<string>? _searchField;
-    private Task _initialization = Task.CompletedTask;
-    private Task _browserWork = Task.CompletedTask;
-    private Task _parameterWork = Task.CompletedTask;
-    private Task _inspectionWork = Task.CompletedTask;
-    private Task _operationWork = Task.CompletedTask;
-    private Task _filterWork = Task.CompletedTask;
-    private K8SResourceIdentity? _inspectionOrigin;
-    private OperationLaunchOrigin? _operationOrigin;
+    [Parameter] public bool IsPods { get; set; }
 
-    private enum OperationLaunchKind
+    internal string Route => IsPods ? UIK8SPage.PODS_URL : UIK8SPage.PAGE_URL;
+    internal K8SInventoryVisitController Visit { get; private set; } = null!;
+    internal K8SNamespaceEvidence? Evidence
     {
-        SelectedRestartButton,
-        SelectedReplicaMenu,
-        CompactSelectedMenu,
-        NamespaceMenu,
-        RowMenu,
-        Inspector
+        get
+        {
+            if (Visit.NamespaceCapture is not { } capture) return null;
+            if (!ReferenceEquals(_evidence?.Capture, capture)) _evidence = new(capture);
+            return _evidence;
+        }
+    }
+    internal IReadOnlyList<string> Keywords => Visit.Execution?.Keywords ?? [];
+    internal string? ReadError => Visit.ContextFailure ?? Visit.CaptureFailure?.Message;
+    internal bool NamespaceMissing => Visit.IsInitialized && Visit.ContextFailure is null && Visit.Namespace.Length > 0 && !Visit.NamespaceExists;
+    internal bool Retained => Evidence is not null && (ReadError is not null || NamespaceMissing || !Visit.ContextMatchesNamespaceCapture || !Visit.CaptureMatchesConnection);
+
+    private K8SNamespaceEvidence? _evidence;
+    private K8SDialogOwner _dialogs = null!;
+    private Dictionary<string, Microsoft.Extensions.Primitives.StringValues> _query = [];
+    private string? _observedUri;
+    private Task _navigationWork = Task.CompletedTask;
+    private Task _initialization = Task.CompletedTask;
+    private Task? _retirement;
+    private bool _retired;
+
+    private (string Key, MoVisualRole Role) Status =>
+        ReadError is not null && Evidence is null ? ("Workspace:StatusFailed", MoVisualRole.Error) :
+        ReadError is not null ? ("Workspace:StatusStale", MoVisualRole.Warning) :
+        NamespaceMissing ? ("Workspace:StatusMissingNs", MoVisualRole.Warning) :
+        Retained ? ("Workspace:StatusStale", MoVisualRole.Warning) :
+        Visit.IsBusy && Evidence is null ? ("Workspace:Refreshing", MoVisualRole.Info) :
+        Evidence is null ? ("Workspace:NoCapture", MoVisualRole.Neutral) :
+        ("Workspace:StatusLive", MoVisualRole.Success);
+
+    internal string Query(string key) => _query.TryGetValue(key, out var value) ? value.FirstOrDefault() ?? "" : "";
+    internal bool Flag(string key) => Query(key) == "1";
+    internal int Page => ReadNumber("page", 1);
+    internal int PageSize(int defaultSize, int[] choices) =>
+        ReadNumber("size", defaultSize) is var value && choices.Contains(value) ? value : defaultSize;
+
+    private int ReadNumber(string key, int defaultValue) =>
+        int.TryParse(Query(key), NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value > 0 ? value : defaultValue;
+
+    internal string Href(params (string Key, object? Value)[] updates) =>
+        Navigation.GetUriWithQueryParameters(updates.ToDictionary(pair => pair.Key, pair => pair.Value));
+    internal void Set(bool push, params (string Key, object? Value)[] updates)
+    {
+        var uri = Href(updates);
+        if (uri != Navigation.Uri) Navigation.NavigateTo(uri, replace: !push);
     }
 
-    private readonly record struct OperationLaunchOrigin(OperationLaunchKind Kind, K8SResourceIdentity? Row = null);
-    private K8SResourceDetails? _inspectedDetails;
-    private DateTimeOffset? _inspectedAt;
-    private K8SResourceInspector? _inspector;
-    private static readonly string[] ExposureKinds = ["NodePort", "ClusterIP", "Headless", "Sidecar", "Other"];
-    private string? _exposureFilter;
-    private bool _attentionOnly, _unboundOnly, _hideSidecars = true;
-    private (DateTimeOffset Start, DateTimeOffset End)? _restartWindow;
-    private IReadOnlyList<K8SResourceSummary> InspectorServices => _inspectedDetails is { } details
-        ? Visit.NamespaceCapture?.Items.Where(x => x.ResourceType == K8SResourceType.Service && x.Namespace == details.Summary.Namespace &&
-            x.RelatedWorkloads.Any(workload => workload.Name == details.Summary.Name && workload.Kind == details.Summary.Kind)).ToArray() ?? [] : [];
-    private string ReadStatus => Visit.IsBusy ? ActivityLabel() : L[Visit.ContextFailure is not null || Visit.ReadFailure is not null ? "Redesign:ReadFailed" : Visit.Capture is not null ? "Redesign:ReadSucceeded" : "Redesign:AwaitingRead"];
-    private int? KindCount(K8SResourceType kind) => Visit.ContextMatchesNamespaceCapture ? Visit.NamespaceCapture?.Items.Count(x => x.ResourceType == kind) : null;
-    private string NamespaceOperationScope => Visit.ContextMatchesNamespaceCapture && Visit.NamespaceCapture is { } capture
-        ? L["Redesign:OperationScope", capture.Items.Count(x => x.ResourceType != K8SResourceType.Service && x.RelatedServices.Count > 0), capture.Items.Count(x => x.ResourceType != K8SResourceType.Service && x.RelatedServices.Count == 0)]
-        : L["Workbench:Inventory:Scope"];
-    private string ExposureLabel(K8SResourceSummary row) => ExposureKinds.Contains(K8SInventoryPresentation.Exposure(row)) ? L[$"Redesign:{K8SInventoryPresentation.Exposure(row)}"] : row.Type;
-    private bool _retired;
-    private bool _browserReady;
-    private Task? _retirement;
-    private (string?, string?, string?) _hints;
-    private bool LastPage => _grid is null || (_grid.CurrentPage + 1) * _grid.RowsPerPage >= _grid.GetFilteredItemsCount();
+    internal void OpenResource(string key) => Set(true, ("inspect", key), ("pod", null), ("tab", null));
+    internal void OpenPod(string name) => Set(true, ("pod", name), ("inspect", null), ("tab", null));
+    internal void ClearInspector() => Set(false, ("inspect", null), ("pod", null), ("tab", null));
+    internal string ConfigHref => QueryHelpers.AddQueryString(
+        Navigation.ToAbsoluteUri(UIK8SRuntimeConfigPage.PAGE_URL.TrimStart('/')).AbsoluteUri, "ns", Visit.Namespace);
 
     protected override Task OnInitializedAsync()
     {
-        ApplyHints();
-        _hints = (NamespaceHint, KindHint, SearchHint);
-        Visit = new(Facade, NavigationContext, PublishAsync);
-        _dialogs = new(DialogService, action => InvokeAsync(action));
-        return _initialization = Visit.InitializeAsync();
+        ReadQuery();
+        NavigationState.Namespace = Query("ns");
+        NavigationState.ResourceType = InventoryKind();
+        NavigationState.Search = Query("q");
+        NavigationState.HasContext = NavigationState.Namespace.Length > 0;
+        Visit = new(Facade, NavigationState, () => _retired ? Task.CompletedTask : InvokeAsync(StateHasChanged));
+        _dialogs = new(DialogService, InvokeAsync);
+        Navigation.LocationChanged += LocationChanged;
+        _initialization = Visit.InitializeAsync();
+        return _initialization;
     }
 
-    protected override Task OnParametersSetAsync()
-    {
-        var hints = (NamespaceHint, KindHint, SearchHint);
-        if (hints == _hints || _retired) return Task.CompletedTask;
-        _hints = hints;
-        var previous = _parameterWork;
-        return _parameterWork = SynchronizeAsync();
+    protected override Task OnParametersSetAsync() => ObserveLocationAsync();
 
-        async Task SynchronizeAsync()
+    private K8SResourceType InventoryKind() => IsPods ? K8SResourceType.Service :
+        ResourceKinds.FirstOrDefault(kind => kind.ToString().Equals(Query("kind"), StringComparison.OrdinalIgnoreCase));
+
+    private void ReadQuery()
+    {
+        _observedUri = Navigation.Uri;
+        _query = QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(_observedUri).Query);
+        var path = Navigation.ToAbsoluteUri(_observedUri).AbsolutePath.TrimEnd('/');
+        if (path.EndsWith(UIK8SPage.PODS_URL, StringComparison.OrdinalIgnoreCase))
         {
-            await Task.WhenAll(_initialization, previous);
-            await Visit.WhenIdleAsync();
-            if (_retired || hints != _hints) return;
-            await CloseInspectorAsync(false);
-            ResetFilters();
-            ApplyHints();
-            Visit.SetSearch(NavigationContext.Search);
-            await Visit.ChangeContextAsync(NavigationContext.Namespace, NavigationContext.ResourceType);
+            NavigationState.PodsQuery = new Uri(Href(("inspect", null), ("pod", null), ("tab", null))).Query;
+        }
+        else if (path.EndsWith(UIK8SPage.PAGE_URL, StringComparison.OrdinalIgnoreCase))
+        {
+            NavigationState.InventoryQuery = new Uri(Href(("inspect", null), ("pod", null), ("tab", null))).Query;
         }
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (!firstRender || _retired) return;
-        await _initialization;
+        var absolutePath = Navigation.ToAbsoluteUri(args.Location).AbsolutePath.TrimEnd('/');
+        if (!absolutePath.EndsWith(UIK8SPage.PAGE_URL, StringComparison.OrdinalIgnoreCase) &&
+            !absolutePath.EndsWith(UIK8SPage.PODS_URL, StringComparison.OrdinalIgnoreCase)) return;
+        _navigationWork = InvokeAsync(ObserveLocationAsync);
+    }
+
+    private async Task ObserveLocationAsync()
+    {
         if (_retired) return;
-        await (_browserWork = Visit.RestoreBrowserAsync(Storage));
-        if (!_retired) _browserReady = true;
-    }
+        var location = Navigation.Uri;
+        if (location != _observedUri) ReadQuery();
+        await _initialization;
+        if (_retired || Navigation.Uri != location) return;
 
-    private void ApplyHints()
-    {
-        if (NamespaceHint is null && KindHint is null && SearchHint is null) return;
-        NavigationContext.Namespace = NamespaceHint ?? NavigationContext.Namespace;
-        if (K8SResourceTypeExtensions.TryParse(KindHint, out var kind) && Enum.IsDefined(kind)) NavigationContext.ResourceType = kind;
-        NavigationContext.Search = SearchHint ?? NavigationContext.Search;
-        NavigationContext.HasContext = true;
-    }
-
-    private Task PublishAsync() => _retired ? Task.CompletedTask : InvokeAsync(() => { if (!_retired) StateHasChanged(); });
-    private async Task ChangeNamespaceAsync(string value) { await CloseInspectorAsync(false); ResetFilters(); await Visit.ChangeContextAsync(value, Visit.ResourceType); await PersistAsync(); }
-    private async Task ChangeKindAsync(K8SResourceType value) { if (Visit.IsBusy || value == Visit.ResourceType) return; ResetFilters(); await Visit.ChangeContextAsync(Visit.Namespace, value); await PersistAsync(); }
-    private async Task SearchAsync(string value) { Visit.SetSearch(value); ResetPage(); await PersistAsync(); }
-    private Task PersistAsync() => !_browserReady || _retired ? Task.CompletedTask : Visit.PersistBrowserAsync(Storage);
-    private void SelectRows(HashSet<K8SResourceSummary>? rows) => Visit.SetSelected(rows ?? []);
-    private void ClearSelection() => Visit.ClearSelected();
-    private bool MatchesSearch(K8SResourceSummary row) =>
-        (string.IsNullOrWhiteSpace(Visit.Search) || row.SearchText.Contains(Visit.Search, StringComparison.OrdinalIgnoreCase)) &&
-        (!_hideSidecars || _exposureFilter == "Sidecar" || !K8SInventoryPresentation.IsSidecar(row)) &&
-        (_exposureFilter is null || K8SInventoryPresentation.Exposure(row) == _exposureFilter) &&
-        (!_attentionOnly || K8SInventoryPresentation.NeedsAttention(row)) &&
-        (!_unboundOnly || row.RelatedWorkloads.Count == 0) &&
-        MatchesRestartWindow(row);
-    private bool MatchesRestartWindow(K8SResourceSummary row)
-    {
-        if (_restartWindow is not { } window) return true;
-        return row.ResourceType == K8SResourceType.Service
-            ? row.RelatedWorkloads.Any(workload => workload.LastRestartedAtUtc is { } time && time >= window.Start && time <= window.End)
-            : row.LastRestartedAtUtc is { } time && time >= window.Start && time <= window.End;
-    }
-    private void ResetPage() => _grid?.NavigateTo(Page.First);
-    private void ResetFilters() { _exposureFilter = null; _attentionOnly = false; _unboundOnly = false; _restartWindow = null; ResetPage(); }
-    private Task ClearFiltersAsync(bool focusSearch = false)
-    {
-        if (_retired || Visit.IsRetired || Visit.IsBusy || !_filterWork.IsCompleted) return Task.CompletedTask;
-        return _filterWork = ClearCoreAsync();
-
-        async Task ClearCoreAsync()
+        var ns = Query("ns");
+        if (ns.Length == 0) ns = Visit.Namespaces?.FirstOrDefault(item => item.Exists && item.IsInScope)?.Name ?? "";
+        var kind = InventoryKind();
+        Visit.SetSearch(Query("q"));
+        if (ns != Visit.Namespace || kind != Visit.ResourceType)
         {
-            // Move focus before the recovery button disappears when records return.
-            if (focusSearch && _searchField is { } search) await search.FocusAsync();
-            if (_retired || Visit.IsRetired || Visit.IsBusy) return;
-            Visit.SetSearch(string.Empty);
-            ResetFilters();
-            var grid = _grid;
-            if (grid is not null) await grid.ClearFiltersAsync();
-            if (_retired || Visit.IsRetired) return;
-            if (ReferenceEquals(grid, _grid)) ResetPage();
-            await PersistAsync();
+            await Visit.WhenIdleAsync();
+            if (_retired || Navigation.Uri != location) return;
+            await Visit.ChangeContextAsync(ns, kind);
         }
-    }
-    private void SetAttention(bool selected) { _attentionOnly = selected; ResetPage(); }
-    private void SetUnbound(bool selected) { _unboundOnly = selected; ResetPage(); }
-    private void ToggleExposure(string exposure) { _exposureFilter = _exposureFilter == exposure ? null : exposure; ResetPage(); }
-    private void ToggleSidecars() { _hideSidecars = !_hideSidecars; if (_hideSidecars && _exposureFilter == "Sidecar") _exposureFilter = null; ResetPage(); }
-    private void ClearRestartFilter() { _restartWindow = null; ResetPage(); }
-    private async Task FilterExposureAsync(string exposure) { if (Visit.IsBusy || !Visit.ContextMatchesNamespaceCapture) return; await ChangeKindAsync(K8SResourceType.Service); _exposureFilter = exposure; ResetPage(); }
-    private Task FilterAttentionAsync(bool selected) { if (!Visit.IsBusy && Visit.ContextMatchesNamespaceCapture) SetAttention(selected); return Task.CompletedTask; }
-    private void FilterRestartAsync((DateTimeOffset Start, DateTimeOffset End) window) { if (Visit.IsBusy || !Visit.ContextMatchesNamespaceCapture) return; _restartWindow = window; ResetPage(); }
-    private async Task CloseInspectorAsync(bool open)
-    {
-        if (open) return;
-        var inspector = _inspector;
-        _inspectedDetails = null;
-        _inspector = null;
-        if (inspector is not null) await inspector.DisposeAsync();
-    }
-    private string KindLabel(K8SResourceType kind) => L[$"ResourceTypes:{kind.ToPluralDisplayName()}"];
-    private string ActivityLabel() => L[Visit.Activity switch
-    {
-        K8SInventoryActivity.Reading => "Workbench:Activity:Reading",
-        K8SInventoryActivity.Previewing => "Workbench:Activity:Previewing",
-        K8SInventoryActivity.Reviewing => "Workbench:Activity:Reviewing",
-        K8SInventoryActivity.Inspecting => "Workbench:Activity:Inspecting",
-        K8SInventoryActivity.Executing => "Workbench:Activity:Executing",
-        _ => "Workbench:Activity:Reading"
-    }];
-    private string CaptureLabel(K8SResourceListResult capture) => L["Workbench:Inventory:Capture", KindLabel(capture.ResourceType), capture.Namespace, capture.Items.Count, FormatTime(capture.FetchedAtUtc)];
-    private string FormatTime(DateTimeOffset value) => UiTime.Format(value);
-
-    private string GetOutcomeScope(K8SOperationOutcome outcome)
-    {
-        if (outcome.Failure is null) return outcome.ScopeName;
-        var request = outcome.Request;
-        var operation = L[request.Operation switch
+        if (_retired || Navigation.Uri != location) return;
+        if (!IsPods && !Visit.IsBusy)
         {
-            K8SInventoryOperation.Restart => "Actions:Restart",
-            K8SInventoryOperation.ScaleDown => "Workbench:Operation:ScaleToZero",
-            K8SInventoryOperation.ScaleUp => "Workbench:Operation:RestoreReplicas",
-            _ => throw new ArgumentOutOfRangeException(nameof(outcome))
-        }].Value;
-        return request.Scope switch
-        {
-            K8SOperationScope.Namespace => L["Workbench:Operation:AttemptedNamespace", operation],
-            K8SOperationScope.Single => L["Workbench:Operation:AttemptedSingle", operation,
-                L[$"ResourceTypes:{request.ResourceType.ToDisplayName()}"].Value, string.Join(", ", request.Names)],
-            K8SOperationScope.Selected => L["Workbench:Operation:AttemptedSelected", operation,
-                request.Names.Count, KindLabel(request.ResourceType), string.Join(", ", request.Names)],
-            _ => throw new ArgumentOutOfRangeException(nameof(outcome))
-        };
+            var selected = _query.TryGetValue("sel", out var values) ? values.ToHashSet(StringComparer.Ordinal) : [];
+            Visit.SetSelected(Visit.Capture?.Items.Where(row => selected.Contains(row.Name)) ?? []);
+        }
+        StateHasChanged();
     }
 
-    private bool IsOperationLaunchOrigin(OperationLaunchKind kind, K8SResourceSummary? row = null) =>
-        _operationOrigin == new OperationLaunchOrigin(kind, row is null ? null : K8SResourceIdentity.From(row));
-
-    private bool IsOperationLaunchDisabled(OperationLaunchKind kind, K8SResourceSummary? row = null) =>
-        _retired || Visit.IsRetired || !Visit.CanOperate && !(Visit.IsBusy && IsOperationLaunchOrigin(kind, row));
-
-    private Task OperateAsync(K8SInventoryOperation operation, K8SOperationScope scope,
-        OperationLaunchKind launchKind, K8SResourceSummary? row = null)
+    private void ChangeNamespace(string ns)
     {
-        if (_retired || Visit.IsRetired || _operationOrigin.HasValue) return Task.CompletedTask;
+        NavigationState.InventoryQuery = null;
+        NavigationState.PodsQuery = null;
+        Set(false, ("ns", ns), ("q", null), ("kind", null), ("exp", null), ("attn", null), ("podAlert", null), ("stopped", null),
+            ("unbound", null), ("orphan", null), ("elig", null), ("wave", null), ("pstate", null), ("node", null),
+            ("page", null), ("inspect", null), ("pod", null), ("tab", null), ("sel", null));
+    }
+
+    internal void SelectRows(IEnumerable<K8SResourceSummary> rows)
+    {
+        Visit.SetSelected(rows);
+        var names = Visit.SelectedRows.Select(row => row.Name).Order(StringComparer.Ordinal).ToArray();
+        Set(false, ("sel", names.Length > 0 ? names : null));
+    }
+
+    internal bool CanUse(K8SResourceSummary row) =>
+        Visit.CanOperate && row.Namespace == Visit.Namespace && NameAllowed(row.Name, Keywords) && row.RestartSupported;
+
+    internal Task OperateAsync(K8SInventoryOperation operation, K8SOperationScope scope, K8SResourceSummary? row = null)
+    {
         var request = Visit.CreateRequest(operation, scope, row);
-        if (request is null) return Task.CompletedTask;
-        // Native menus focus their built-in activator before invoking this handler.
-        _operationOrigin = new(launchKind, row is null ? null : K8SResourceIdentity.From(row));
-        return _operationWork = OperateCoreAsync();
-
-        async Task OperateCoreAsync()
-        {
-            try
-            {
-                var previousOutcome = Visit.LatestOperation;
-                await Visit.OperateAsync(request, ConfirmRestartAsync, ConfirmScaleAsync);
-                if (!_retired && !ReferenceEquals(previousOutcome, Visit.LatestOperation) && Visit.LatestOperation?.Failure is null &&
-                    _inspectedDetails is { } inspected && inspected.Summary.Namespace == request.Namespace)
-                    await Visit.DescribeAsync(inspected.Summary, ShowDescribeAsync);
-            }
-            finally { _operationOrigin = null; }
-        }
+        return request is null ? Task.CompletedTask : Visit.OperateAsync(request,
+            (preview, target, token) => ConfirmAsync(preview, null, ScopeLabel(target), token),
+            (preview, target, token) => ConfirmAsync(null, preview, ScopeLabel(target), token));
     }
 
-    private bool IsInspectionOrigin(K8SResourceSummary row) =>
-        _inspectionOrigin is { } origin && origin == K8SResourceIdentity.From(row);
-
-    private Task InspectAsync(K8SResourceSummary row)
-    {
-        if (_retired || Visit.IsRetired || Visit.IsBusy || _inspectionOrigin.HasValue) return Task.CompletedTask;
-        // Preserve the exact native opener while its inspection drains, including focus restoration.
-        _inspectionOrigin = K8SResourceIdentity.From(row);
-        return _inspectionWork = InspectCoreAsync();
-
-        async Task InspectCoreAsync()
-        {
-            try { await Visit.DescribeAsync(row, ShowDescribeAsync); }
-            finally { _inspectionOrigin = null; }
-        }
-    }
-
-    private async Task ShowDescribeAsync(K8SResourceDetails details, CancellationToken token)
+    private async Task<bool> ConfirmAsync(K8SRestartPreview? restart, K8SScalePreview? scale, string scope, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        _inspectedDetails = details;
-        _inspectedAt = DateTimeOffset.UtcNow;
-        await PublishAsync();
-    }
-
-    private async Task<bool> ConfirmRestartAsync(K8SRestartPreview preview, K8SOperationRequest request, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var result = await _dialogs.ShowAsync<K8SRestartConfirmDialog>(L["Workbench:Operation:RestartTitle", request.Namespace],
-            new DialogParameters<K8SRestartConfirmDialog> { { x => x.Preview, preview } },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true });
+        var result = await _dialogs.ShowAsync<K8SOperationReviewDialog>(string.Empty,
+            new DialogParameters<K8SOperationReviewDialog> { { x => x.Restart, restart }, { x => x.Scale, scale }, { x => x.ScopeName, scope } },
+            new DialogOptions { MaxWidth = MaxWidth.False, CloseButton = true, BackdropClick = true, CloseOnEscapeKey = true });
         return result is { Canceled: false };
     }
 
-    private async Task<bool> ConfirmScaleAsync(K8SScalePreview preview, K8SOperationRequest request, CancellationToken token)
+    private string ScopeLabel(K8SOperationRequest request) => request.Scope switch
     {
-        token.ThrowIfCancellationRequested();
-        var result = await _dialogs.ShowAsync<K8SScaleConfirmDialog>(L[request.Operation == K8SInventoryOperation.ScaleDown ? "Workbench:Operation:DownTitle" : "Workbench:Operation:UpTitle", request.Namespace],
-            new DialogParameters<K8SScaleConfirmDialog> { { x => x.Preview, preview } },
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, BackdropClick = false, CloseOnEscapeKey = true });
-        return result is { Canceled: false };
-    }
+        K8SOperationScope.Namespace => L["Workspace:ScopeNamespace"],
+        K8SOperationScope.Single => $"{request.ResourceType}/{request.Names.Single()}",
+        _ when request.ResourceType == K8SResourceType.Service => L["Workspace:ScopeSelectedServices"],
+        _ => L["Workspace:ScopeSelectedKind", request.ResourceType]
+    };
 
     public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
+
     private async Task RetireAsync()
     {
         _retired = true;
-        var inspector = _inspector?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-        var dialogs = _dialogs.DisposeAsync().AsTask();
-        var visit = Visit.DisposeAsync().AsTask();
-        try { await Task.WhenAll(inspector, dialogs, visit, _initialization, _browserWork, _parameterWork, _inspectionWork, _operationWork, _filterWork); }
-        finally { _inspectionOrigin = null; _operationOrigin = null; }
+        Navigation.LocationChanged -= LocationChanged;
+        await Task.WhenAll(_dialogs.DisposeAsync().AsTask(), Visit.DisposeAsync().AsTask(), _initialization, _navigationWork);
     }
 }
