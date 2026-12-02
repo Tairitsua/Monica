@@ -16,6 +16,4 @@ description: Compose Monica Web API, typed CRUD, ModelQuery, Swagger, authentica
 | Configure JWT authentication, permission checks, or CORS | [Access control](references/access-control.md) |
 | Configure Swagger documents or control the visibility of module routes | [API documentation and visibility](references/api-documentation-and-visibility.md) |
 
-For application request and handler design, use Building Block development in `$monica-application-building-block-development`. For module implementation, use `$monica-framework`, then `$monica-development`.
-
-If a named skill is unavailable, use `$monica-guide` to resolve the verified Monica checkout (`source resolve --repository monica --json`) and read its canonical `skills/<name>/SKILL.md` and specified reference.
+For application request and handler design, use `$monica-application-building-block-development`. For module implementation, use `$monica-framework`, then `$monica-development`.

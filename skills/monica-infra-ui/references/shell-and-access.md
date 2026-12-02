@@ -82,4 +82,4 @@ module.Require<ModuleShellUI, ModuleShellUIOption>(static options =>
 - Refresh reads the startup composition snapshot and `ModuleDiagnosticsFacade.GetResourceActivations()` without rerunning callbacks or rescanning assemblies.
 - Resource activation records show `Manual`/`Disabled` resources by default (toggle `All` for `Automatic`) and describe startup admission only, not runtime readiness; see [host composition](../../monica-infra-hosting/references/host-composition.md).
 - Baseline export/import (up to 10 MiB JSON) compares startup timing within the page session without exporting option values, assembly paths, or stack traces.
-- For Service Discovery diagnostics UI (`AddServiceDiscoveryUI()`), see `$monica-infra-hosting` (`references/service-discovery.md`).
+- For Service Discovery diagnostics UI (`AddServiceDiscoveryUI()`), see `$monica-infra-hosting` (`references/service-discovery-workbench.md`).

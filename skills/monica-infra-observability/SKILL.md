@@ -10,13 +10,11 @@ Health, logging, execution timing, tracing, and metrics have independent registr
 | Task | Read |
 | --- | --- |
 | Decide whether the host and its dependencies are ready or live | [Health checks](references/health-checks.md) |
-| Record events and failures or inspect local log files | [Logging](references/logging.md) |
+| Configure Serilog sinks, request logging, or local log-file inspection | [Logging](references/logging.md) |
 | Measure slow or running business operations | [Execution timing](references/execution-timing.md) |
 | Follow a controller, execution, database, or remote call chain | [Tracing](references/tracing.md) |
-| Inspect standard process, GC and coordination metrics | [Runtime and lease metrics](references/metrics.md) |
-| Export metrics, traces or logs, or inspect exact local OpenTelemetry series | [OpenTelemetry](references/opentelemetry-metrics.md) |
+| Inspect standard process, GC, and coordination metrics | [Runtime and lease metrics](references/metrics.md) |
+| Export OpenTelemetry signals or inspect exact local series | [OpenTelemetry](references/opentelemetry-metrics.md) |
 | Read a current-process memory snapshot and the latest completed GC | [Memory analysis](references/memory-analysis.md) |
 
 For module-graph and worker-state diagnostics, use [hosting](../monica-infra-hosting/SKILL.md); for authoring module instruments, use `$monica-opentelemetry`.
-
-If a named skill is unavailable, use `$monica-guide` to resolve the verified Monica checkout (`source resolve --repository monica --json`) and read its canonical `skills/<name>/SKILL.md` and specified reference.
