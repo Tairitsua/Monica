@@ -26,6 +26,8 @@ public sealed class KafkaClusterServiceTests
         var privateConfiguration = await service.GetRequiredClusterAsync("runtime", TestContext.Current.CancellationToken);
 
         Assert.Equal("runtime.example:9092", summary.Config.BootstrapServers);
+        Assert.Equal(KafkaClusterOwnership.RuntimeOwned, summary.Ownership);
+        Assert.True(summary.OverridesDefinition);
         Assert.Null(summary.Config.SaslUsername);
         Assert.Null(summary.Config.SaslPassword);
         Assert.DoesNotContain("private-kafka-user", JsonSerializer.Serialize(summaries), StringComparison.Ordinal);

@@ -79,7 +79,7 @@
             <section class="kf-stage">
                 <header>
                     <span class="kf-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Server" Size="18px" /></span>
-                    <div><small>@L["Replica:HostCluster"]</small><h3>@State.Integration.ActiveProviderName</h3></div>
+                    <div><small>@L["Replica:HostCluster"]</small><h3>@(State.Integration.Mode == KafkaIntegrationMode.NotConfigured ? L["Replica:ClusterState:none"].Value : State.Integration.ActiveProviderName)</h3></div>
                     <a class="mo-vl-badge mo-vl-role--primary" href="@ClustersUrl">@L["Workbench:Titles:Clusters"]</a>
                 </header>
                 @if (cluster is not null)
@@ -163,10 +163,6 @@
             @Fact("Replica:Jmx", L["Replica:NotCollected"])
         </div>
         <a class="mo-vl-link" href="@PerformanceUrl">@L["Workbench:Titles:Performance"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
-        @foreach (var message in State.Integration.Messages)
-        {
-            <p class="kf-muted">@message</p>
-        }
     </section>
 </div>
 

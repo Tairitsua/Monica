@@ -394,7 +394,6 @@ public static class ModuleEventBusKafkaRegistrationExtensions
         {
             options.DirectEventBusCluster = normalized;
             options.PrimaryClusterId = normalized.ClusterId;
-            options.AddOrReplaceConfiguredCluster(normalized);
         });
 
         module.ConfigureServices(context =>
@@ -416,7 +415,8 @@ public sealed class ModuleEventBusKafkaOption : MinimalApiModuleOptions<ModuleEv
     /// </summary>
     /// <remarks>
     /// These clusters are visible in the console even when they are not persisted through the
-    /// runtime cluster management page.
+    /// runtime cluster management page. The transport cluster is registered separately through
+    /// <see cref="DirectEventBusCluster"/>.
     /// </remarks>
     public List<KafkaClusterConfig> ConfiguredClusters { get; } = [];
 

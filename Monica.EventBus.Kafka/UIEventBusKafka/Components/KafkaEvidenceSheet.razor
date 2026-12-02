@@ -44,6 +44,13 @@
     private KafkaTopicSummary? Topic => Kind == "topic" ? State.Topics.FirstOrDefault(t => t.TopicName == Name) : null;
     private KafkaConsumerGroupSummary? Group => State.ConsumerGroups.FirstOrDefault(g => g.GroupId == (Drill ?? Name));
 
+    private int? TopicGroupCount => _topicGroups?.Count ?? (State.LatestPerformance switch
+    {
+        { ConsumerGroupCount: 0 } => 0,
+        { TotalLag: not null } capture => capture.ConsumerGroupMetrics.Count(metric => metric.TopicName == Name),
+        _ => null
+    });
+
     protected override Task OnParametersSetAsync() => LoadAsync(force: false);
 
     private Task SheetVisibilityChanged(bool open) => open ? Task.CompletedTask : OnDismiss.InvokeAsync();
@@ -177,19 +184,20 @@
             <div class="kf-evidence-fact-grid"><MoFactGrid Facts="@([
                 new(L["Replica:TopologyLabel"], topic.IsMetadataAvailable ? $"{topic.Partitions}P / RF {topic.ReplicationFactor}" : Number(null)),
                 new(L["Replica:Retained"], Number(_backlog?.TotalRetainedMessageCount ?? topic.RetainedMessageCount)),
-                new(L["Replica:Retention"], Retention(topic.RetentionMs, L)),
-                new(L["Workbench:Titles:ConsumerGroups"], Number(_topicGroups?.Count))
+                new(L["Replica:Retention"], Retention(topic.RetentionMs, L),
+                    topic.RetentionMs is { } ms ? L["Replica:Milliseconds", Number(ms)].Value : null),
+                new(L["Workbench:Titles:ConsumerGroups"], Number(TopicGroupCount))
             ])" /></div>
         }
     </text>;
 
     private RenderFragment TabsBlock => @<text>
-        <MudTabPanel Text="@L["Replica:PartitionBacklog"]">
+        <MudTabPanel Text="@L["Replica:PartitionBacklog"]" BadgeData="@(_backlog?.Partitions.Count ?? (Topic is { IsMetadataAvailable: true } topic ? topic.Partitions : (int?)null))" BadgeColor="Color.Default">
             <div class="kf-evidence-body">@ReadState(_backlog is not null)
                 @if (_backlog is { } backlog) { @BacklogBlock(backlog) }
             </div>
         </MudTabPanel>
-        <MudTabPanel Text="@L["Replica:RecentMessages"]">
+        <MudTabPanel Text="@L["Replica:RecentMessages"]" BadgeData="@(_messages?.Messages.Count)" BadgeColor="Color.Default">
             <div class="kf-evidence-body">
                 <div class="kf-evidence-controls">
                     <p>@(_messages is { } sample ? L["Topics:MessagesDialog:ReadHint", sample.MaxMessages, UiTime.Format(sample.CapturedAt)] : L["Replica:PreviewBound", PREVIEW_LIMIT])</p>
@@ -199,7 +207,7 @@
                 @if (_messages is { } batch) { @MessageBlock(batch) }
             </div>
         </MudTabPanel>
-        <MudTabPanel Text="@L["Workbench:Titles:ConsumerGroups"]">
+        <MudTabPanel Text="@L["Workbench:Titles:ConsumerGroups"]" BadgeData="@TopicGroupCount" BadgeColor="Color.Default">
             <div class="kf-evidence-body">@ReadState(_topicGroups is not null)
                 @if (_topicGroups is { } groups) { @GroupLinks(groups) }
             </div>

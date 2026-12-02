@@ -158,9 +158,7 @@ public sealed class KafkaClusterService(
             : [];
         foreach (var configuredCluster in configuration.ConfiguredClusters.Concat(additionalClusters))
         {
-            // UseKafkaProvider also registers the same configuration with the console.
-            if (!ReferenceEquals(configuredCluster, configuration.DirectEventBusCluster))
-                Set(configuredCluster, KafkaClusterOwnership.ModuleConfig);
+            Set(configuredCluster, KafkaClusterOwnership.ModuleConfig);
         }
 
         foreach (var persistedCluster in await repository.GetClustersAsync(cancellationToken))

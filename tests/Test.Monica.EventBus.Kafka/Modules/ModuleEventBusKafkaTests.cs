@@ -90,6 +90,25 @@ public sealed class ModuleEventBusKafkaTests
         declaredError.TraceId.Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public async Task UseKafkaProvider_WhenOnlyTheRuntimeClusterIsDeclared_ShouldReportNoOverride()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var application = await new KafkaApiTestApplicationFactory(includeRuntimeCluster: true)
+            .CreateAsync(cancellationToken: cancellationToken);
+        using var client = CreateTestServerClient(application);
+        using var response = await client.GetAsync("/eventbus-kafka/clusters", cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var envelope = await ReadEnvelopeAsync<KafkaClusterSummary[]>(application, response, cancellationToken);
+        envelope.Status.Should().Be(ResultStatus.Ok);
+        envelope.Message.Should().BeNullOrEmpty();
+        var cluster = envelope.Data.Should().ContainSingle().Which;
+        cluster.Config.ClusterId.Should().Be("runtime-kafka");
+        cluster.Ownership.Should().Be(KafkaClusterOwnership.RuntimeOwned);
+        cluster.OverridesDefinition.Should().BeFalse();
+    }
+
     private static HttpClient CreateTestServerClient(MonicaTestApplication application) =>
         ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
 
@@ -105,7 +124,7 @@ public sealed class ModuleEventBusKafkaTests
         return envelope!;
     }
 
-    private sealed class KafkaApiTestApplicationFactory(bool includeExternalCluster = false)
+    private sealed class KafkaApiTestApplicationFactory(bool includeExternalCluster = false, bool includeRuntimeCluster = false)
         : MonicaTestApplicationFactory<ModuleEventBusKafka>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
@@ -116,6 +135,16 @@ public sealed class ModuleEventBusKafkaTests
                 options.EnableMinimalApiByDefault = false;
             });
             var kafka = builder.AddEventBusKafka(options => options.EnableMinimalApi = true);
+            if (includeRuntimeCluster)
+            {
+                kafka.UseKafkaProvider(new KafkaClusterConfig
+                {
+                    ClusterId = "runtime-kafka",
+                    DisplayName = "Runtime Kafka",
+                    BootstrapServers = "127.0.0.1:1"
+                });
+            }
+
             if (includeExternalCluster)
             {
                 kafka.AddConfiguredCluster(new KafkaClusterConfig

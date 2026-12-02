@@ -10,7 +10,7 @@
     var application = topics.Count(t => !t.IsInternal);
     var faults = topics.Where(t => !t.IsMetadataAvailable).ToArray();
     var risky = topics.Where(IsSingleReplica).ToArray();
-    var skewed = topics.Where(IsSkewed).ToArray();
+    var skewed = topics.Where(topic => !topic.IsInternal && IsSkewed(topic)).ToArray();
     var scale = topics.Select(t => t.RetainedMessageCount.GetValueOrDefault()).DefaultIfEmpty().Max();
     var text = topics.Where(t => Match(q, t.TopicName)).ToArray();
     var possible = text.Where(t => Topology(t, topology) && (ret.Length == 0 || RetentionBucket(t.RetentionMs) == ret)).ToArray();
@@ -175,13 +175,13 @@ else
         "rf1" => IsSingleReplica(t),
         "unavailable" => !t.IsMetadataAvailable,
         "healthy" => t.IsMetadataAvailable && !t.IsInternal && !IsSingleReplica(t),
-        "skewed" => IsSkewed(t),
+        "skewed" => !t.IsInternal && IsSkewed(t),
         _ => true
     };
 
     private static bool Topology(KafkaTopicSummary row, string key) => key.Length == 0 || (row.IsMetadataAvailable && key switch
     {
-        "skewed" => IsSkewed(row),
+        "skewed" => !row.IsInternal && IsSkewed(row),
         "large" => row.Partitions >= 4,
         "medium" => row.Partitions is 2 or 3,
         "single" => row.Partitions == 1,
