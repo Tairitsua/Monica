@@ -161,6 +161,9 @@ public sealed class QueryHandlerReadTransaction(TransactionPrimaryContext db)
     }
 }
 
+// This private query runs on the test's receiving scope, which already tracks an unrelated change.
+public sealed record QueryConsistentRead : IQuery<QueryTransactionReceipt>;
+
 public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db)
     : ApplicationRequestHandler<QueryConsistentRead, Result<QueryTransactionReceipt>>
 {

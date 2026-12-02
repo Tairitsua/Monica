@@ -28,7 +28,7 @@ When adding or refactoring application EventBus events and consumers, including 
 - A request is published for generated API clients only when it is attributed source in the exact namespace `*.PublishedLanguages.Domain{DomainName}.Requests`. Attributed requests outside that boundary remain local HTTP endpoints.
 - Generate interfaces in Protocol independently of placement. The complete `[ApplicationHost]` generates per-operation clients and owned receivers; ordinary calls prefer Local and RunOnRole is reserved for a real execution requirement. See [unified architecture](../monica-application/references/03-unified-architecture.md) and [API generation](../monica-infra-messaging/references/invocation.md).
 - Do not add MVC `[Http*]`, `[Route]`, or `[From*]` attributes to generated `ApplicationRequestHandler` endpoints. The request contract is the single endpoint authority.
-- Use transport-independent ApplicationRequestHandler for use cases. `[ApiEndpoint(ApiHttpMethod, route)]` publishes a domain interface for UI and application callers while retaining HTTP metadata without exposing receivers. Unattributed requests and plain IRequestHandler remain internal mediator operations.
+- Use transport-independent ApplicationRequestHandler for use cases. Cross-domain callers must use the generated command or query API, including for local Shared calls. Publish a missing operation with `[ApiEndpoint(ApiHttpMethod, route)]`. Keep unpublished mediator requests inside their owning domain.
 - For capability setup and runtime behavior, use `$monica-infra-configuration`, `$monica-infra-jobs`, `$monica-infra-messaging`, and `$monica-infra-web` as applicable. This skill owns the application building block's shape and placement.
 
 ## Reference Navigation

@@ -44,10 +44,6 @@ public sealed record QueryTransactionScope(bool Cancel = false) : IQuery<Guid>;
 public sealed record QueryReadTransaction(global::Monica.Core.Results.ResultStatus? Rejection = null,
     QueryFault Fault = QueryFault.None) : IQuery<QueryTransactionReceipt>;
 
-/// <summary>Reads through an explicitly selected consistency transaction.</summary>
-[ApiEndpoint(ApiHttpMethod.Post, "transactions/ConsistentRead")]
-public sealed record QueryConsistentRead : IQuery<QueryTransactionReceipt>;
-
 public enum QueryFault { None, Exception, Cancellation, CaughtSql }
 public sealed record QueryTransactionReceipt(bool HasTransaction, int Rows);
 
