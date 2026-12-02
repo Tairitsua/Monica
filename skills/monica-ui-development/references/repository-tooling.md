@@ -58,6 +58,8 @@ The catalog covers variables emitted by `MudThemeProvider`; component-local
 variables such as `--mud-drawer-width` have separate source owners. Review a
 reported name against that component before treating it as invalid. Scan the
 owning style root rather than archived browser evidence or bundled vendor CSS.
+See [MudBlazor CSS variables reference](mudblazor-css-variables.md) for the
+static quick reference alongside the generated catalog.
 
 ## Font subset defaults and explicit paths
 

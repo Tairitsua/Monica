@@ -1,44 +1,42 @@
 # Monica visual language
 
-This reference owns the shared visual grammar of every Monica operational page: the signature region, color roles, scale tiers, surface layers, and the reusable component vocabulary. It applies under every selectable theme. The [working-interface language](monica-workbench-design-language.md) owns task analysis, evidence honesty, responsive containment, and acceptance; [Precision Default](monica-precision-design-language.md), [Grove](monica-grove-design-language.md), and the other theme definitions own the actual paint and fonts.
+This reference owns the shared visual grammar of every Monica operational page: the signature region, color roles, scale tiers, surface layers, and reusable component vocabulary. It applies across all selectable themes. The [working-interface language](monica-workbench-design-language.md) owns task analysis, evidence honesty, responsive containment, and acceptance; [Precision Default](monica-precision-design-language.md), [Grove](monica-grove-design-language.md), and other theme definitions own concrete paint and fonts.
 
-A page built from neutral bordered panels, small muted labels, and one accent fails this language even when it is contained, accessible, and correct. Restraint is not the baseline. Each page should look deliberately designed: a strong subject, several meaningful colors, clear scale contrast, and varied but related element shapes.
+A page made of neutral bordered panels, small muted labels, and one accent fails this language even when contained and accessible. Every operational view should present a clear subject, meaningful multi-role color, deliberate scale contrast, and varied related surface shapes.
 
 ## Five principles
 
-1. **One signature per page.** Give each view one feature region built from its real evidence and sized to own the first viewport. It might be a timeline, topology, distribution, ordered sequence, matrix, comparison, or a decisive statement with its supporting facts. A row of equal KPI boxes is not a signature.
-2. **Color carries meaning, and there is more than one.** Before styling, write a role map that assigns palette roles to the page's real categories. Apply the same mapping in the signature, ledger meters, legends, path nodes, and inspector so a reader learns it once.
-3. **Scale contrast.** Use one display-scale value or statement per view, structural titles, readable evidence, and comfortable metadata, as described under [scale tiers](#scale-tiers). Contrast comes from size and weight differences, not from bolding everything.
-4. **Say the finding.** Under the feature value, write one sentence that states what the evidence means, with inline value marks and a link to the responsible record. Generate it from facade data, and omit it when the data supports no conclusion.
-5. **Layered surfaces.** Use canvas, then ordinary surface, then a tinted feature wash, then soft semantic panels, then a raised overlay. Hairline dividers separate rows. Resting shadows stay nearly flat; pronounced depth belongs to overlays.
-
-Choose the signature by task:
+1. **One signature per page.** Build one feature region from real evidence that owns the first viewport (timeline, topology, distribution, ordered sequence, matrix, comparison, or decisive statement with supporting facts). A row of equal KPI boxes is not a signature.
+2. **Multi-role color with consistent meaning.** Map the page's real categories to palette roles before styling and apply that exact map across the signature, meters, legends, nodes, and inspector.
+3. **Scale contrast.** Use one display-scale value or statement per view, structural titles, readable evidence, and comfortable metadata ([scale tiers](#scale-tiers)). Create hierarchy via scale and weight contrast rather than bolding everything.
+4. **Say the finding.** Place one data-backed finding sentence under the feature value with inline value marks and a link to the responsible record; omit it when data supports no conclusion.
+5. **Layered surfaces.** Layer canvas, ordinary surface, tinted feature wash, soft semantic panels, and raised overlays. Use hairline dividers between rows; keep resting shadows nearly flat and reserve pronounced depth for overlays.
 
 | Page task | Signature to consider |
 | --- | --- |
-| Startup, execution, timing | Lanes on a real time axis with scope brackets, a threshold marker, and selectable spans |
-| Schedules, recurring work | Lanes per definition with retained history before the capture instant and the projected plan after it, pruned history hatched |
-| Topology, dependencies, routing | Graph or layered map with role-colored nodes and a selected-context column |
-| Inventory, registry | Distribution strip, ranked contribution ledger with proportional meters, or a composition matrix of two real categories with one mark per record |
-| Health, readiness, diagnostics | Decisive state statement with a contiguous fact grid and linked affected records |
-| Configuration, editing | A selected-object identity band on a tonal wash above grouped fields; no invented chart |
-| Logs, events, messages | A volume or severity strip over the real interval, above the ordered records; outcome lanes on stated peaks when states differ greatly in volume, with retention marks where history is pruned |
+| Startup, execution, timing | Lanes on a real time axis with scope brackets, threshold marker, and selectable spans |
+| Schedules, recurring work | Per-definition lanes with retained history before capture instant, projected plan after, pruned history hatched |
+| Topology, dependencies, routing | Graph or layered map with role-colored nodes and selected-context column |
+| Inventory, registry | Distribution strip, ranked ledger with proportional meters, or two-category composition matrix |
+| Health, readiness, diagnostics | Decisive state statement with contiguous fact grid and linked affected records |
+| Configuration, editing | Selected-object identity band on a tonal wash above grouped fields (never an invented chart) |
+| Logs, events, messages | Volume/severity strip over real interval, or per-state outcome lanes on stated peaks with retention marks |
 
-If the facade has no quantitative evidence, make the signature structural: identity, grouping, and composition. Never fabricate a chart to fill the slot.
+When the facade exposes no quantitative data, make the signature structural (identity, grouping, composition)—never fabricate a chart.
 
 ## Color system
 
-Every page uses the neutral role plus at least two categorical palette roles whenever its data has categories. Map categories to palette roles; never color by index or build a rainbow. Adjacent segments of one category alternate between the solid role and its lighter mix rather than taking new hues.
+Use neutral plus at least two categorical palette roles whenever data has real categories. Map by category meaning, never by index or rainbow palette. Alternate solid and lighter mixes for adjacent segments within one category.
 
 | Role | Typical palette source | Use |
 | --- | --- | --- |
-| Identity / first category | `--mud-palette-primary` | Signature emphasis, selected state, the page's main category |
-| Second category | `--mud-palette-info` or `--mud-palette-secondary` | A distinct contributing category, a second meter segment |
-| Third category | `--mud-palette-secondary` when Info is already used, or a theme-supplied solid role | Only when the data has a third real category. Default's Tertiary is a soft tint, not a solid category color |
-| Host / baseline | `--mud-palette-lines-inputs`, `--mud-palette-text-secondary` | Context not owned by the subject |
-| States | Success, Warning, Error, with `--mo-color-state-*-soft-*` tokens | Only actual states, such as a budget exceeded or a failure |
+| Identity / first category | `--mud-palette-primary` | Signature emphasis, selected state, primary category |
+| Second category | `--mud-palette-info` or `--mud-palette-secondary` | Second contributing category or meter segment |
+| Third category | `--mud-palette-secondary` (when Info is used) or theme solid role | Third real category only (Default's `Tertiary` is a soft tint, not a solid role) |
+| Host / baseline | `--mud-palette-lines-inputs`, `--mud-palette-text-secondary` | Non-subject baseline context |
+| States | `Success`, `Warning`, `Error` + `--mo-color-state-*-soft-*` | Genuine states (failures, warnings, exceeded budgets) only |
 
-Derive tonal variants from palette variables, never from literals:
+Derive tonal variants from palette variables—never literals:
 
 ```css
 /* Solid: bars, marks, selected indicators */
@@ -47,89 +45,80 @@ background: var(--mud-palette-info);
 background: color-mix(in srgb, var(--mud-palette-info) 14%, var(--mud-palette-surface));
 /* Wash: feature-region background tint */
 background: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface));
-/* Ink on soft: readable small text inside a soft fill (measure 4.5:1) */
+/* Ink on soft: small text inside soft fill (verify >= 4.5:1) */
 color: color-mix(in srgb, var(--mud-palette-info) 70%, var(--mud-palette-text-primary));
 ```
 
-Percentages are starting points; measure the rendered pair in both modes and every theme. Preserve the accepted prototype's solid or soft fill when correcting contrast: adjust the foreground/background pair and interaction or ripple layers instead of globally removing fill or converting controls to outlines. Derive a semantic marker's dot, ring, halo, and soft surface from the same mapped role so a warning or error cannot retain a success halo. Keep native disabled treatment. A theme may supply named soft or wash tokens when a mix fails its palette.
-
-When a component derives fills and inks from a shared role variable such as `--mo-vl-role`, declare the fallback default with `:where()` so its specificity stays zero and any single-class role modifier (`mo-vl-role--info`, `mo-vl-role--warning`, …) wins regardless of rule order. An `:is()` default carries class-level specificity and silently repaints every mark, callout, chip, and status dot of a page in the primary hue, flattening the role map the page was designed around.
+- Measure rendered pairs in both modes and every theme. When fixing contrast, preserve the prototype's solid/soft fill by tuning foreground, background, or ripple layers instead of stripping fills into outlines.
+- Derive a semantic marker's dot, ring, halo, and soft surface from the same mapped role so warnings or errors never inherit a success halo. Keep native disabled treatment intact.
+- When deriving fills/inks from a shared role variable such as `--mo-vl-role`, declare the fallback default inside `:where()` (zero specificity) so single-class role modifiers (`mo-vl-role--info`, `mo-vl-role--warning`, …) win regardless of order. An `:is()` default carries class specificity and silently repaints every mark in the primary hue.
 
 ### Gradient policy
 
 Allowed:
 
-- A single-hue tonal wash, derived from one palette role and fading to the surface, behind a feature region or identity masthead.
-- Gradients in visualizations that encode a continuous scale, with the mapping documented.
+- A single-hue tonal wash derived from one palette role fading into surface behind a feature region or identity masthead.
+- Continuous-scale data visualization gradients with a documented mapping.
 - Theme-owned brand marks and illustrations.
-- A neutral hatch over intervals without retained or observed evidence. It is a meaningful pattern, not a decorative gradient.
+- Neutral hatching over unretained or unobserved intervals (a data pattern, not decorative gradient).
 
-Not allowed: multi-hue decorative gradients, and gradients on controls, filters, table rows, dialogs, text, or behind dense evidence.
+Disallowed: multi-hue decorative gradients, and gradients on controls, filters, table rows, dialogs, text, or dense evidence surfaces.
 
 ### Selection and surface edge accents
 
-Never combine a thickened left or inline-start accent border (`border-left` / `border-inline-start` of `2px` or more, or `box-shadow: inset 2px+ 0 0`) with a rounded corner (`border-radius > 0`), or on the first/last row inside a rounded `overflow: hidden` container where corner clipping turns the accent bar into curved slivers. This ban covers selected list items, option pickers, cards, callouts, notices, and highlighted form rows.
+Never pair a thickened inline-start accent border (`border-left` / `border-inline-start` >= `2px`, or `box-shadow: inset 2px+ 0 0`) with a rounded corner (`border-radius > 0`) or with the first/last row of a rounded `overflow: hidden` container where clipping creates curved slivers. This applies to selected list items, pickers, cards, callouts, notices, and highlighted form rows.
 
-The ban rules out that distorted geometry rather than prescribing a single replacement recipe. Pick whichever corner-clean treatment best fits the component's role, hierarchy, and density — for example:
+Choose a corner-clean alternative suited to component density:
 
-- A soft tonal fill paired with role-tinted label ink, a check mark, status dot, or icon (for lightweight lists, menus, and rails).
-- An elevated surface with a uniform full-perimeter hairline ring (`inset 0 0 0 1px color-mix(...)`) and optional subtle elevation (`--mo-shadow-rest`) (for pickers, cards, callouts, or emphasized form rows).
-- A detached inset vertical pill (`::before`) kept clear of corner radii (as in the shell tree), or an internal status badge, swatch, icon tile, or header tint when encoding category or state on an object card.
-- A straight flush left accent bar strictly on square (`border-radius: 0`) table or ledger rows that never meet a rounded corner.
+- Soft tonal fill with role-tinted ink and a check mark, status dot, or icon (lists, menus, rails).
+- Elevated surface with a uniform full-perimeter hairline ring (`inset 0 0 0 1px color-mix(...)`) and optional `--mo-shadow-rest` (pickers, cards, callouts, emphasized rows).
+- Detached inset vertical pill (`::before`) kept clear of corner radii (shell tree), or an internal badge, swatch, icon tile, or header tint.
+- Straight flush left accent bar strictly on square (`border-radius: 0`) rows that never touch a rounded corner.
 
 ## Scale tiers
 
 | Tier | Starting treatment |
 | --- | --- |
-| Display | One feature value per view: 56–84px, weight 250–350, tight negative tracking, tabular numerals, unit at roughly a third of the size in secondary ink |
-| Page title | 26–32px, weight 600, tracking about −0.02em |
+| Display | One feature value per view: 56–84px, weight 250–350, tight negative tracking, tabular numerals, unit at ~1/3 size in secondary ink |
+| Page title | 26–32px, weight 600, tracking ~−0.02em |
 | Section title | 16–18px, weight 600 |
-| Lede and evidence | 13–14px, weight 400; record names 13.5px at weight 500 |
-| Metadata | 11.5–12.5px in secondary or tertiary ink; never below 11.5px Latin or 12px CJK |
-| Diagnostic values | Durations, IDs, offsets, and ranks in the theme's diagnostic family at about 0.92em, right-aligned in columns |
+| Lede and evidence | 13–14px, weight 400; record names 13.5px weight 500 |
+| Metadata | 11.5–12.5px in secondary/tertiary ink (never below 11.5px Latin or 12px CJK) |
+| Diagnostic values | Durations, IDs, offsets, ranks in diagnostic monospace at ~0.92em, right-aligned in columns |
 
-Use the theme's interface, display, and diagnostic families. A theme with an editorial display role, such as Grove, may set the page title in that family. Display numerals stay in the interface family at a light weight so they read as data.
+Use the theme's interface, display, and diagnostic font roles; keep display numerals in the interface family at light weight so they read as data.
 
 ## Component vocabulary
 
-Select existing implementations from the [shared visual component guide](../../monica-ui-components/references/visual-components.md) before adding one; page-local copies drift. Build missing reusable contracts once in their shared owner, using the [prototype replication workflow](prototype-replication.md) to migrate callers and remove replaced code. Keep native interaction primitives and use solid, tonal, outlined, or text paint to express action hierarchy. Soft semantic badges and operation buttons are the baseline when the accepted prototype uses them; outlined and text treatments remain deliberate choices for secondary or neutral actions, rather than universal defaults. This does not require every control to be filled.
+Reuse existing shared implementations in the [shared visual component guide](../../monica-ui-components/references/visual-components.md) before introducing page-local copies; consolidate missing reusable contracts once using [prototype replication](prototype-replication.md). Keep native interaction primitives and match the prototype's solid/tonal/outlined/text action hierarchy without turning outlined/text into a blanket default.
 
-- **Masthead:** crumb, page title, a status line (status dot with a soft halo, revision, a copyable identity chip, capture time), and an action group with exactly one filled primary action.
-- **Signature surface:** one surface that holds, in order, the controls that scope it, the feature value with its lede, and the signature. A control that scopes only part of the surface, such as a state filter over outcome lanes, sits directly above that part. Working evidence such as an inventory or a records table follows as a separate surface.
-- **Feature value and lede:** display numeral and unit, followed by the one-sentence finding with inline **value marks**: compact soft-fill chips with role ink around the key numbers.
-- **Fact grid:** two-by-two or one-by-four contiguous facts sharing one border, with hairline internal separators, a short label, and a light 24px value. These are not separate cards.
-- **Lanes:** a label column with name and duration, a track on a real axis with tick labels and faint grid lines, scope brackets naming aggregate intervals, a dashed marker line with an inverse flag for a threshold or ready instant, a hover crosshair with an exact readout, keyboard-selectable lanes, and a caption bar reporting the selected lane.
-- **Outcome lanes:** counts per clock-aligned bucket, one lane per state, each on its own peak stated beside the lane, so a rare state is not flattened under a common one. A partial bucket is lighter so it never reads as a dip, rare active states are drawn per record as distinctly shaped marks, and a bucket table carries every count without hover. Dragging selects a range, a click zooms into a bucket, and arrow keys move between buckets.
-- **Retention marks:** a neutral hatch over intervals whose records are not retained or not observed, and a dashed boundary with a flag on its own axis line at the instant from which the records are complete. Counts beside them say "retained".
-- **Composition matrix:** two real categories of the records as rows and columns, such as owner and cadence, with one mark per record in the role of its most severe current state and the count in each head. A head filters the list below and a mark opens its record. The marks form one roving-tabindex grid; at phone width each row becomes labelled lines.
-- **Two-role meter:** a 6px stacked bar against one stated shared scale, with role values captioned beneath in the diagnostic family.
-- **Ranked ledger:** mono rank, record name, provenance metadata with capability badges, meter, right-aligned total, and a chevron affordance. Show the top N with an explicit expand control, and summarize the remainder in the footer. Supply a stable record key independently of display names and provenance; simple type names can collide within one assembly. State such as a disabled module must not disable inspection of its evidence.
-- **Spine:** compact ring nodes with role-colored dots, a fine separate connector, a readable subject with one informative sublabel, and a right-aligned duration. Match the selected prototype's row rhythm and scale. Use the actual operation or work name to distinguish repeated steps, with owning module and activity as provenance. Wrap long identities and omit repeated subjects; extra numbered badges or category rows must not displace the prototype's compact hierarchy.
-- **Dot distribution:** small squares per counted item, tinted by role intensity, with the exact count beside each row.
-- **Semantic callout:** soft state fill, a tinted icon tile, a title, and a body that links the responsible record.
-- **Provenance table:** for each policy field, the declared value, the operator override and the effective value side by side, with the revision that produced them. It stacks into labelled rows at narrow widths.
-- **Filter chips:** pill toggles; pressed uses the option's mapped role in a soft fill. Status filters keep the [semantic filter contract](monica-workbench-design-language.md#preserve-semantic-color-in-status-filters).
-- **Inspector sheet:** a full-height temporary panel attached to the right viewport edge, with a square outer frame and a lightly blurred scrim. Pad the real content wrapper in every tab; native boxless tab panels cannot own an inset. Inside: a display total, a split meter with a legend, a key–value identity group, and relation chips that navigate to related records.
-- **Icons:** 1.5px stroke outlines at 16–18px, consistent across shell and page.
-
-Use MudBlazor pickers for themed record selection. Styling an HTML `select` field does not style its operating-system popup. When committing a selection opens another context, use `SelectionOnEnter="true"` so arrow keys only move the highlight and Enter commits the selection; verify that Escape dismisses the popup without changing the selected record. Inspect the open popup, selected-value presenter, long labels, keyboard selection and dismissal in the browser, including the exact intermediate width reported by the user.
+- **Masthead:** Crumb, page title, status line (dot + soft halo, revision, copyable identity chip, capture time), and action group with one filled primary action.
+- **Signature surface:** Scoping controls, feature value + lede, and signature in one surface; working evidence follows as a separate surface.
+- **Feature value & lede:** Display numeral/unit plus one-sentence finding with soft-fill inline **value marks**.
+- **Fact grid:** Contiguous `2×2` or `1×4` facts sharing one outer border and hairline internal dividers (not separate cards).
+- **Lanes & outcome lanes:** Real-axis time lanes with scope brackets, threshold flag, hover crosshair readout, and keyboard selection; for skewed state counts, per-state outcome lanes on stated peaks with lighter partial buckets, distinct rare-state marks, hover-free bucket table, drag-range/zoom, and arrow-key navigation.
+- **Retention marks:** Neutral hatch over unretained intervals plus dashed boundary flag marking completeness start; label adjacent counts "retained".
+- **Composition matrix:** Two real categories as rows/columns with one worst-severity mark per record and header counts; clicking headers filters and clicking marks opens the record (roving-tabindex grid; labelled lines on phone).
+- **Two-role meter & dot distribution:** 6px stacked bar on one shared scale with diagnostic captions beneath; or small role-tinted squares with exact row counts.
+- **Ranked ledger:** Mono rank, record name, provenance metadata/capability badges, meter, right-aligned total, chevron, Top-N expand control, and remainder footer. Supply stable keys independent of simple type names; disabled status must never disable inspection.
+- **Spine:** Compact ring nodes with role dots, fine connector, subject + single sublabel (using concrete operation/work name with module/activity provenance), and right-aligned duration; wrap long identities without adding competing badge rows.
+- **Semantic callout & provenance table:** Soft state fill + tinted icon tile + title + linked body; provenance table compares declared, override, and effective values with revision (stacking on narrow widths).
+- **Filter chips & inspector sheet:** Pill toggles obeying the [semantic filter contract](monica-workbench-design-language.md#preserve-semantic-color-in-status-filters); full-height right-edge square `MoSideSheet` with blurred scrim and padded tab content wrapper.
+- **Icons & pickers:** Consistent 1.5px stroke outlines at 16–18px. Use MudBlazor pickers (not native `<select>`) for themed record selection; when selection opens another context, set `SelectionOnEnter="true"` and verify Escape dismissal without changing selection.
 
 ## Theme mapping
 
-The grammar is theme-independent and the paint is theme-owned. Components consume palette variables and `--mo-color-*` tokens only. Default supplies violet and info blue over cool surfaces, with Zinc and Indigo in dark mode. Grove supplies forest over warm stone. Expressive themes may restyle radius, border, and texture through theme CSS, but they keep the signature, the role map, and the scale tiers. Verify each page in Default and Grove in both modes, plus at least one expressive theme.
+Visual grammar is theme-independent; paint is theme-owned via MudBlazor palette variables and `--mo-color-*` tokens. Default pairs violet/info over cool light or Zinc/Indigo dark surfaces; Grove pairs forest over warm stone; expressive themes customize radius, borders, and texture while preserving the signature, role map, and scale tiers. Verify Default and Grove in both modes plus an expressive theme.
 
 ## Richness review
 
-Before treating a page as done, compare its capture with the previous version and confirm each item:
+Compare each updated page side by side against its previous capture before completion:
 
-- The first viewport shows the signature region populated with real evidence.
-- At least two categorical roles plus neutral are used consistently across regions, with a legend where the mapping is not self-evident.
-- Exactly one display-scale value or statement appears per view.
-- A one-sentence finding is present wherever the data supports one.
-- Repeated facts appear as rows, strips, or ledgers rather than card grids, and empty states stay compact.
-- Shared vocabulary components are reused, not reimplemented.
-- Side by side with the old capture, the page does not read as the same panels holding different numbers.
+- First viewport displays a real-evidence signature region.
+- At least two categorical roles plus neutral apply consistently across regions (with legend when non-obvious).
+- Exactly one display-scale value or statement appears per view, with a data-backed finding sentence where supported.
+- Repeated facts use rows, strips, or ledgers rather than card grids; empty states stay compact.
+- Shared vocabulary components are reused rather than duplicated.
+- The page reads as a deliberately composed workspace for its domain rather than generic panels swapping numbers.
 
-These checks add to the contrast, containment, honesty, and accessibility checks in the working-interface language; they never replace them.
-
-For a timing signature, group detailed records into a small set of meaningful lanes before exposing individual stages through an explicit inspection control. Draw every interval from its actual offsets, including concurrent intervals. An aggregate sum is not an elapsed envelope. Values with independent origins, such as application startup duration and composition-relative trace offsets, cannot share an axis without a verified origin translation; present the independent duration separately when that translation is unavailable.
+For timing signatures, group detailed records into a small set of meaningful lanes before exposing individual stages on demand, drawing intervals from real offsets (including concurrency). Never treat an aggregate sum as elapsed wall time or plot values with incompatible origins on one axis without verified origin translation.

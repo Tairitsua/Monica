@@ -5,24 +5,44 @@ description: Implement Monica Blazor and MudBlazor v9 components, faithfully rep
 
 # Monica UI Development
 
-For framework modules use `$monica-architecture` for UI boundaries and decomposition. For business application pages use `$monica-application-ui` and `$monica-application-ui-development`; reuse the mechanics here without importing module/Facade placement or the default Shell geometry. For a focused UI change, inspect the owning component, its CSS, and the rendered DOM. Use `$monica-ui-audit` when the task asks for a compliance review or the change has a concrete cross-cutting risk. Use `$monica-ui-localization` for user-facing strings, resources, or registry keys; use `$monica-infra-ui` for consumer registration.
+Use `$monica-architecture` for framework UI module boundaries, `$monica-application-ui` + `$monica-application-ui-development` for business application pages (reusing mechanics here without framework module/Facade or Shell geometry), `$monica-ui-localization` for strings/resources, `$monica-ui-audit` for compliance reviews, and `$monica-infra-ui` for host registration.
 
-For a page redesign, apply the shared [visual language](references/monica-visual-language.md) for the signature region, color role map, scale tiers, and component vocabulary, and the [working-interface language](references/monica-workbench-design-language.md) for task analysis, evidence honesty, responsive containment, and review. A neutral, single-accent page does not meet the visual language.
+## Core Rules
 
-For accepted prototype implementation or reusable asset consolidation, follow [prototype replication](references/prototype-replication.md) and select existing [shared visual components](../monica-ui-components/references/visual-components.md) before creating page-local variants.
+- **Reuse before creating:** Check shared components in `$monica-ui-components` (`MoSideSheet`, `MoContentState`, `MoTimeFormatter`, `MoJson`, `MoIcons`, etc.) before creating local variants.
+- **Scoped CSS & MudBlazor v9:** Put layout/presentation in `.razor.css`; cross component boundaries from a real HTML wrapper with `::deep`. Use MudBlazor primitives for dialogs, menus, drawers, and popovers with v9 async APIs (`ShowAsync`, `ShowMessageBoxAsync`).
+- **Tokens & offline assets:** Use MudBlazor palette variables and approved `--mo-color-*` tokens only (no hardcoded colors); validate with `scripts/validate_ui_theme_tokens.py`. Ship all runtime assets locally as WOFF2 (never TTF/OTF or external CDNs).
+- **Safe async lifecycle:** Load data in `OnInitializedAsync`/`OnParametersSetAsync`, run DOM interop in `OnAfterRenderAsync`, cancel and drain owned tasks on retirement, observe late JS imports/dialog opens, and never mutate DOM from `DisposeAsync`. Persist UI state via `IBrowserStorage` (`mo:` prefix).
 
-For icon rendering, catalog additions, SVG source imports, and generation, follow [MoIcon authoring](references/moicon-authoring.md). Public component and MudBlazor-slot usage belongs to the [icon consumer contract](../monica-ui-components/references/icons.md).
+## Task Routing
 
-Put component layout and local presentation in `.razor.css`. A Blazor isolation selector does not automatically reach a child MudBlazor component root: scope a real HTML wrapper and use `::deep`. Compare compiled `*.bundle.scp.css` selectors with the live DOM when a class exists but a rule does not apply. Prefer MudBlazor primitives for menus, dialogs, drawers, and popovers. Use v9 async APIs (`ShowAsync`, `ShowMessageBoxAsync`) and the v9 converter contract. Read [CSS isolation workflow](references/css-isolation-fix-workflow.md) or [v9 migration](references/migration-guide-v9.md) when those issues arise.
+### Design Language & Prototype Replication
 
-For a loading, empty, or unavailable block replacing results, reuse `MoContentState` and its [content-state contract](../monica-ui-components/references/content-states.md). Keep native empty rows out of responsive data-cell label grids and percentage widths. Verify centering against the entire painted results region, not only the state's own narrowed box.
+| Task | Read |
+| --- | --- |
+| Signature region, color roles, scale tiers, visual vocabulary | [Visual language](references/monica-visual-language.md) |
+| Task analysis, evidence honesty, responsive/scroll ownership, acceptance | [Working-interface language](references/monica-workbench-design-language.md) |
+| Replicating accepted prototypes & consolidating shared UI assets | [Prototype replication](references/prototype-replication.md) |
+| Selecting existing shared visual components, states, time, JSON, icons | [Visual components](../monica-ui-components/references/visual-components.md), [Content states](../monica-ui-components/references/content-states.md), [Time display](../monica-ui-components/references/time-display.md), [JSON](../monica-ui-components/references/json.md), [Icons](../monica-ui-components/references/icons.md) |
 
-Format page timestamps through the shell-owned `MoTimeFormatter`; follow [page time display](../monica-ui-components/references/time-display.md) for Clock conversion, host-configurable formats, source `DateTimeKind` semantics and the schedule-calendar exception. Do not use OS-local conversions or duplicate UTC strings in ordinary rows.
+### Blazor, MudBlazor v9 & State Mechanics
 
-Keep data initialization in `OnInitializedAsync` or `OnParametersSetAsync` and DOM-dependent interop in `OnAfterRenderAsync`. An incomplete await permits re-entry and disposal. Cancel component-owned work, observe late resource-producing tasks, stop JavaScript callbacks before disposing their .NET targets, and avoid interop that mutates DOM from `DisposeAsync`. Read [Blazor lifecycle guidance](references/blazor-best-practices.md) for ownership/interleaving, [auto-refresh pattern](references/auto-refresh-page-pattern.md) for polling, and [browser storage](references/browser-storage-guide.md) when persisting UI state. `IBrowserStorage` owns local/session storage; its runtime keys have the `mo:` prefix.
+| Task | Read |
+| --- | --- |
+| Component bindings, dialogs, async lifetime, JS interop, ARIA, focus | [Blazor best practices](references/blazor-best-practices.md) |
+| Polling / auto-refresh page ownership | [Auto-refresh pattern](references/auto-refresh-page-pattern.md) |
+| Persisting UI preferences (`IBrowserStorage`, `mo:` keys) | [Browser storage guide](references/browser-storage-guide.md) |
+| Adaptive `MudTable`/`MudDataGrid` columns, ellipsis, responsive reflow | [Adaptive list/table pattern](references/adaptive-mudblazor-list-table-pattern.md) |
+| Scoped `.razor.css` / `::deep` selectors not matching live DOM | [CSS isolation workflow](references/css-isolation-fix-workflow.md) |
+| MudBlazor v9 breaking API & converter changes | [v9 migration guide](references/migration-guide-v9.md) |
 
-Use MudBlazor palette variables first and the approved `--mo-color-*` tokens for roles the palette cannot express. Keep supplemental semantic tokens small and reusable across modules; do not introduce hardcoded colors in UI Razor, CSS, JS, or C# visualization payloads. `mo-theme-main.css` composes theme resources and token defaults; put new component styling in its owning stylesheet rather than adding it there during color cleanup. Keep component-specific selectors in the owning CSS, shared MudBlazor visuals in theme CSS, and shell sizing in layout CSS. The shell owns AppBar height and viewport scrolling; page CSS should use available parent height and local overflow. Runtime fonts and static resources stay local; ship WOFF2 rather than source TTF/OTF. Read [theme CSS](references/theme-css-guide.md), [offline assets](references/offline-requirements.md), and the selected theme's contract: [Precision Default](references/monica-precision-design-language.md) or [optional Grove](references/monica-grove-design-language.md). For theme regressions use [theme pitfalls](references/theme-authoring-pitfalls.md); for dense tables use [adaptive list/table](references/adaptive-mudblazor-list-table-pattern.md).
+### Theming, Icons, Offline Assets & Tooling
 
-Reuse `MoJson` for JSON previews and drafts instead of a module-local tokenizer, formatter or multiline text field. Follow the [JSON component contract](../monica-ui-components/references/json.md); callers retain schema validation, redaction and save ownership. Use ordinary text or a specialized viewer for logs, stack traces, SQL, Markdown and diffs.
-
-When MudBlazor API or DOM behavior is uncertain, inspect source matching the project's resolved package version. Use `inspect-dependency-source` when available; otherwise use a verified exact checkout. Read [source and repository tooling](references/repository-tooling.md) for explicit source inputs, CSS variable catalogs, and font subset defaults. Use `scripts/font_downloader.py` for local font downloads and [offline assets](references/offline-requirements.md) for packaging constraints. Validate theme colors with the repository's `scripts/validate_ui_theme_tokens.py` when styling changes.
+| Task | Read |
+| --- | --- |
+| Theme C#/CSS architecture, scrollbars, drawers, typography, layout hooks | [Theme CSS guide](references/theme-css-guide.md) |
+| Precision Default or Grove theme contracts | [Precision Default](references/monica-precision-design-language.md), [Grove](references/monica-grove-design-language.md) |
+| Known theme regressions (`MudTabs`, `MudDataGrid`, `mo-self-painted`, ripples) | [Theme authoring pitfalls](references/theme-authoring-pitfalls.md) |
+| Adding icons to `MoIcons` / importing Lucide snapshots | [MoIcon authoring](references/moicon-authoring.md) |
+| Offline/intranet assets, WOFF2 fonts, provenance, font subsetting | [Offline requirements](references/offline-requirements.md) |
+| MudBlazor dependency source lookup, CSS variable catalog, skill scripts | [Repository tooling](references/repository-tooling.md), [MudBlazor CSS variables](references/mudblazor-css-variables.md) |
