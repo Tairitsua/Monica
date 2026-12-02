@@ -2,26 +2,18 @@
 
 `monica.AddConfigurationUI()` adds the Configuration management workspaces along with Shell and Localization dependencies. Complete a web host with `app.UseMonica()` and `app.MapMonica()`.
 
-## Enable and configure disclosure
-
-Annotated sensitive values are masked across editors, previews, comparisons, diagnostics, and exports by default. Enable host-wide raw display only when explicitly authorized:
+## Register the workbench and control access
 
 ```csharp
-builder.AddMonica(monica =>
-{
-    monica.AddConfigurationUI(options =>
-    {
-        options.ShowSensitiveValues = true;
-        options.EnableAffectedServiceConfirmation = true; // default
-    });
-});
+builder.AddMonica(monica => monica.AddConfigurationUI());
 ```
+
+The six Configuration pages register with the Shell without a page access policy. The Shell's `OperationalPageAccess.AuthorizationPolicy` therefore does not restrict these pages, including outside Development. Before exposing the workbench, verify that the host's own authorization protects direct navigation and the administrative operations it exposes. Sensitive-value masking controls what an admitted user sees.
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `ShowSensitiveValues` | `false` | Disables UI masking across values, JSON editors, history, version diffs, sources, diagnostics, and exports. Does not bypass validation coverage or write authorization. |
-| `EnableAffectedServiceConfirmation` | `true` | Adds a point-in-time affected-service confirmation step during shared-store saves (does not prove live replica adoption). |
-| `OperationalPageAccess.AuthorizationPolicy` | Allowed in Development; denied outside Development unless set | Controls access to all Configuration workspaces; see `$monica-infra-ui` (`references/shell-and-access.md`). |
+| `ShowSensitiveValues` | `false` | Keeps sensitive values masked. Enabling it reveals values across editors, previews, history, source diagnostics and exports for the whole host. |
+| `EnableAffectedServiceConfirmation` | `true` | Adds a point-in-time affected-service confirmation step during shared-store saves. This cannot establish live replica adoption. |
 
 ## Workspaces and routes
 

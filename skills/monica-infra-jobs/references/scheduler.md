@@ -27,7 +27,7 @@ Derive recurring jobs from `RecurringJob` with a six-field (second-precision) cr
 
 ```csharp
 [JobConfig(CronSchedule = "0 */5 * * * *", MaxConcurrency = 1)]
-public sealed class RefreshOrdersJob(ILogger<RefreshOrdersJob> logger) : RecurringJob(logger)
+public sealed class WorkerRefreshOrders(ILogger<WorkerRefreshOrders> logger) : RecurringJob(logger)
 {
     public override Task ExecuteAsync(CancellationToken cancellationToken)
     {
@@ -48,7 +48,7 @@ public sealed class RefreshOrderArgs
     public long OrderId { get; init; }
 }
 
-public sealed class RefreshOrderJob(ILogger<RefreshOrderJob> logger)
+public sealed class JobRefreshOrder(ILogger<JobRefreshOrder> logger)
     : TriggeredJob<RefreshOrderArgs>(logger)
 {
     public override Task ExecuteAsync(RefreshOrderArgs args, CancellationToken cancellationToken)

@@ -133,7 +133,7 @@ Monica.UI 之上还提供多个运维型 Blazor UI：JobScheduler、Configuratio
 
 Monica 自有 Skill 的唯一源码位于 `skills/`；`.claude/skills/` 与 `.agents/skills/` 中对应的受管 Monica 子目录是面向仓库内发现的生成投影（本地按需生成、不进入 git），不应直接编辑或提交。
 
-九个 `monica-infra-*` Skill 是基础设施使用知识的唯一维护位置：[`persistence`](skills/monica-infra-persistence)、[`messaging`](skills/monica-infra-messaging)、[`jobs`](skills/monica-infra-jobs)、[`configuration`](skills/monica-infra-configuration)、[`hosting`](skills/monica-infra-hosting)、[`observability`](skills/monica-infra-observability)、[`ai`](skills/monica-infra-ai)、[`web`](skills/monica-infra-web) 和 [`ui`](skills/monica-infra-ui)。应用架构、框架开发、测试和 UI 实现分别由其他 Skill 负责。
+UI 任务可按用途选择 [宿主与 Shell 集成](skills/monica-infra-ui)、[共享 Blazor 组件](skills/monica-ui-components) 或 [DevOps 工作台](skills/monica-infra-devops)。完整的基础设施、应用架构、框架开发、测试与贡献技能及其归属见 [Skill 目录](.monica/agent-skill-catalog.json)。
 
 [Monica.Docs](https://monica.dpdns.org/) 从不可变发布资产 `monica-knowledge.json` 及其校验值发布这些 Skill，并维护稳定的中英文编辑文档；本地网站开发可预览当前源码。
 

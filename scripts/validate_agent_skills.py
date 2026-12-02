@@ -30,6 +30,7 @@ try:
         audit_reference_health,
         validate_entrypoint_budget,
         validate_reference_navigation,
+        validate_named_skill_references,
     )
 except ModuleNotFoundError:  # pragma: no cover - supports import-by-path test runners
     from scripts.agent_skill_release_contract import (
@@ -43,6 +44,7 @@ except ModuleNotFoundError:  # pragma: no cover - supports import-by-path test r
         audit_reference_health,
         validate_entrypoint_budget,
         validate_reference_navigation,
+        validate_named_skill_references,
     )
 
 
@@ -586,6 +588,9 @@ def validate_catalog(validation: Validation, catalog: dict[str, Any]) -> None:
         frontmatter_name, _ = parse_frontmatter(skill_file, validation)
         validation.check(frontmatter_name == skill_name, f"{skill_file}: name must match directory")
         parse_openai_yaml(skill_path / "agents" / "openai.yaml", skill_name, validation)
+        route_errors, route_warnings = validate_named_skill_references(skill_path, REPOSITORY_ROOT)
+        validation.errors.extend(route_errors)
+        validation.warnings.extend(route_warnings)
         if skill_name.startswith("monica-infra-") or skill_name == "monica-troubleshooting" or publication:
             budget = (
                 MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS

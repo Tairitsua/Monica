@@ -19,10 +19,6 @@ MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS = 600
 REFERENCE_HEADING_REQUIRED_WORDS = 600
 REFERENCE_MAX_PARAGRAPH_WORDS = 180
 REFERENCE_SPLIT_WARNING_WORDS = 2500
-NAMED_SKILL_FRAGMENT_PATTERN = re.compile(
-    r"`\$(monica-[a-z0-9-]+)`\s*\(`(references/[^`]+?\.(?:md|markdown))#([^`]+)`\)"
-)
-FENCED_CODE_BLOCK = re.compile(r"```.*?```", re.DOTALL)
 
 
 def validate_entrypoint_budget(
@@ -85,6 +81,51 @@ def _gfm_slug(text: str) -> str:
     lowered = text.strip().lower()
     cleaned = re.sub(r"[^\w\s-]", "", lowered)
     return cleaned.replace(" ", "-")
+
+
+def named_skill_targets(children):
+    """Read inline routes such as `$monica-name` → `references/a.md` or `references/b.md`."""
+    skill = None
+    for token in children:
+        if token.type == "code_inline":
+            if re.fullmatch(r"\$monica-[a-z0-9-]+", token.content):
+                skill = token.content[1:]
+                continue
+            if skill and token.content.startswith("references/"):
+                path, _, fragment = token.content.partition("#")
+                if Path(path).suffix.lower() in MARKDOWN_SUFFIXES:
+                    yield skill, unquote(path), unquote(fragment).lower()
+                    continue
+        elif token.type == "softbreak":
+            continue
+        elif token.type == "text" and re.fullmatch(r"[\s(,:→]*(?:(?:and|or)\s+)?", token.content):
+            continue
+        skill = None
+
+
+def validate_named_skill_references(skill_root: Path, repository_root: Path) -> tuple[list[str], list[str]]:
+    """Resolve optional-skill routes in the canonical pool, independently of installed profiles."""
+    if MarkdownIt is None:
+        return ["The markdown-it-py package is required to validate named skill routes."], []
+    errors: list[str] = []
+    warnings: list[str] = []
+    slug_cache: dict[Path, set[str]] = {}
+    parser = MarkdownIt("commonmark").enable("table")
+    for source in [skill_root / "SKILL.md", *markdown_documents(skill_root / "references")]:
+        body = FRONTMATTER.sub("", source.read_text(encoding="utf-8-sig"), count=1)
+        for block in parser.parse(body):
+            for skill, path, fragment in named_skill_targets(block.children or []):
+                owner = repository_root / "skills" / skill
+                target = (owner / path).resolve()
+                route = f"${skill} ({path})"
+                if not target.is_relative_to((owner / "references").resolve()) or not target.is_file():
+                    errors.append(f"{source.relative_to(repository_root)}: missing or nonlocal named skill reference: {route}")
+                elif fragment:
+                    if target not in slug_cache:
+                        slug_cache[target] = github_heading_slugs(target.read_text(encoding="utf-8-sig"))
+                    if fragment not in slug_cache[target]:
+                        warnings.append(f"{source.relative_to(repository_root)}: missing heading anchor in named skill reference: {route}#{fragment}")
+    return errors, warnings
 
 
 def validate_reference_navigation(skill_root: Path, repository_root: Path) -> list[str]:
@@ -196,15 +237,6 @@ def audit_reference_health(skill_root: Path, repository_root: Path) -> list[str]
                 if fragment not in slugs_for(target):
                     warnings.append(f"{label}: missing heading anchor in link: {href}")
 
-        stripped = FENCED_CODE_BLOCK.sub("", raw_body)
-        for match in NAMED_SKILL_FRAGMENT_PATTERN.finditer(stripped):
-            skill_name, rel_ref, frag = match.groups()
-            target = (repository_root / "skills" / skill_name / rel_ref).resolve()
-            if target.is_file() and unquote(frag).lower() not in slugs_for(target):
-                warnings.append(
-                    f"{label}: missing heading anchor in named skill reference: "
-                    f"${skill_name} ({rel_ref}#{frag})"
-                )
 
     for reference in references:
         label = reference.relative_to(repository_root).as_posix()

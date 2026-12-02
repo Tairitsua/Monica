@@ -16,6 +16,7 @@ from scripts.agent_skill_references import (
     github_heading_slugs,
     validate_entrypoint_budget,
     validate_reference_navigation,
+    validate_named_skill_references,
 )
 
 
@@ -184,10 +185,27 @@ description: '[Overview](references/overview.md)'
         )
         warnings = audit_reference_health(self.skill, self.root)
         self.assertTrue(any("missing heading anchor in link" in w for w in warnings), warnings)
-        self.assertTrue(any("missing heading anchor in named skill reference" in w for w in warnings), warnings)
+        route_errors, route_warnings = validate_named_skill_references(self.skill, self.root)
+        self.assertEqual([], route_errors)
+        self.assertTrue(any("missing heading anchor in named skill reference" in w for w in route_warnings))
         self.assertTrue(any("no '##' headings" in w for w in warnings), warnings)
         self.assertTrue(any("longest prose paragraph" in w for w in warnings), warnings)
         self.assertTrue(any(f"advisory threshold {REFERENCE_SPLIT_WARNING_WORDS}" in w for w in warnings), warnings)
+
+    def test_named_skill_routes_resolve_in_canonical_pool_across_inline_forms(self) -> None:
+        self.write("../monica-other/references/present.md", "## Valid\n")
+        self.write("SKILL.md", (
+            "See `$monica-other` (`references/present.md#valid`, “Title”).\n\n"
+            "| Task | Route |\n| --- | --- |\n"
+            "| Retry | `$monica-other` → `references/present.md` or `references/absent.md` |\n\n"
+            "See `$monica-other`, `references/moved.md`.\n\n"
+            "```text\n`$monica-other` (`references/example.md`)\n```\n"
+        ))
+        errors, warnings = validate_named_skill_references(self.skill, self.root)
+        self.assertEqual(2, len(errors), errors)
+        self.assertTrue(any("references/absent.md" in error for error in errors))
+        self.assertTrue(any("references/moved.md" in error for error in errors))
+        self.assertEqual([], warnings)
 
     def test_audit_reference_health_is_clean_for_structured_references_with_valid_anchors(self) -> None:
         self.write(

@@ -785,17 +785,8 @@
           "ui"
         ],
         "sourcePaths": [
-          "Monica.UI/Hosting",
-          "Monica.UI/Shell",
-          "Monica.UI/Theming",
-          "Monica.UI/Localization",
-          "Monica.UI/Pages",
-          "Monica.UI/Modules/ModuleUI.cs",
-          "Monica.UI/Modules/ModuleUIHost.cs",
-          "Monica.UI/Modules/ModuleShellUI.cs",
-          "Monica.UI/Modules/ModuleSystemUI.cs",
-          "Monica.UI/Modules/OperationalPageAccessOption.cs",
-          "Monica.UI/UIModuleSystem",
+          "Monica.UI",
+          "Monica.UI/wwwroot/css/components/mo-navigation-search.css",
           "Monica.Application.UI"
         ]
       }
@@ -857,7 +848,11 @@
           "Monica.UI/Modules/ModuleDiffHighlight.cs",
           "Monica.UI/Modules/ModuleDiffHighlightUI.cs",
           "Monica.UI/Modules/ModuleStackTraceUI.cs",
-          "Monica.Markdown"
+          "Monica.Markdown",
+          "Monica.UI/wwwroot/UIDiffHighlight",
+          "Monica.UI/wwwroot/css/components",
+          "Monica.UI/wwwroot/css/markdown",
+          "Monica.UI/wwwroot/lib/mermaid"
         ]
       }
     },

@@ -25,9 +25,8 @@ For operator commands through `JobSchedulerFacade`:
 
 ## Inspect runtime, history, and analytics
 
-- `GetRuntimeOverviewAsync()` reports this host's configuration, store identity, local scheduling/worker readiness, and published owners.
+- Call `JobSchedulerFacade.GetRuntimeOverviewAsync()` to inspect configuration, store identity, local readiness and published owners. On success, `result.Data.Coordination` contains the retained grants and the store's observation time when available. A null snapshot means no observation was captured. Reading the snapshot does not acquire or renew leases or expose fencing tokens.
 - `GetOverviewAsync()` returns a scope summary; `QueryOperationalSummariesAsync(new JobDefinitionQuery())` and `GetOperationalSummaryAsync(new JobId(ownerKey, jobKey))` show each definition's cursor, suspension state, latest execution, and active queue counts.
-- `GetCoordinatorSnapshotAsync(scope)` reads retained coordinator grants using store-authoritative time without acquiring or renewing leases and without exposing fencing tokens.
 - `QueryExecutionsAsync(query)` returns bounded pages (max 200) **without** attempt history; `GetExecutionAsync(instanceId)` returns the full retained attempt history for one instance.
 - `GetExecutionSampleAsync(query)` reads up to 2,000 newest matching records in one bounded operation and explicitly reports truncation.
 - `GetExecutionDistributionAsync(query, bucketCount: 48)` (`bucketCount` 1–200) aggregates the full matching retained population before paging. It intentionally ignores `States`, sorting, and pagination so state facets remain comparable; `CompletedAfterUtc`/`CompletedBeforeUtc` switches bucketing from creation time to completion time.

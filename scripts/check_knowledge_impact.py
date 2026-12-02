@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -44,8 +45,7 @@ def repository_path(value: str, root: Path) -> str:
     return "/".join(part for part in parts if part != ".")
 
 
-def load_owners(root: Path) -> tuple[KnowledgeOwner, ...]:
-    catalog = json.loads((root / CATALOG_PATH).read_text(encoding="utf-8"))
+def catalog_owners(root: Path, catalog: dict) -> tuple[KnowledgeOwner, ...]:
     return tuple(
         KnowledgeOwner(
             name,
@@ -55,6 +55,29 @@ def load_owners(root: Path) -> tuple[KnowledgeOwner, ...]:
         for name, entry in sorted(catalog["skills"].items())
         if entry.get("publication", {}).get("sourcePaths")
     )
+
+
+def lost_source_coverage(root: Path, base: str, current: Sequence[KnowledgeOwner]) -> list[str]:
+    """Compare surviving files from the base tree when publication ownership changes."""
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(["git", "-C", str(root), *args])
+
+    if not git("ls-tree", base, "--", CATALOG_PATH.as_posix()):
+        return []
+    previous = catalog_owners(root, json.loads(git("show", f"{base}:{CATALOG_PATH.as_posix()}")))
+    prefixes = {p for owner in current for p in owner.source_paths}
+    narrowed = sorted({p for owner in previous for p in owner.source_paths
+                       if not any(_is_within(p, prefix) for prefix in prefixes)})
+    if not narrowed:
+        return []
+    candidates = git("ls-tree", "-r", "-z", "--name-only", base, "--", *narrowed)
+    lost = []
+    for raw in candidates.split(b"\0"):
+        if raw:
+            path = raw.decode("utf-8", "surrogateescape")
+            if not any(_is_within(path, prefix) for prefix in prefixes) and (root / path).is_file():
+                lost.append(path)
+    return sorted(lost)
 
 
 def changed_paths_from_git(root: Path, base: str) -> tuple[str, ...]:
@@ -184,12 +207,15 @@ def main(argv: Sequence[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> 
         parser.error("--no-impact requires a nonempty reason")
 
     try:
-        owners = load_owners(root)
+        owners = catalog_owners(root, json.loads((root / CATALOG_PATH).read_bytes()))
         paths = (
             changed_paths_from_git(root, args.base)
             if args.base is not None
             else tuple(sorted({repository_path(path, root) for path in args.paths}))
         )
+        lost = []
+        if args.base and CATALOG_PATH.as_posix() in paths:
+            lost = lost_source_coverage(root, args.base, owners)
     except (OSError, ValueError, KeyError, json.JSONDecodeError, subprocess.CalledProcessError) as exception:
         print(f"[error] Cannot check knowledge impact: {exception}", file=sys.stderr)
         return 2
@@ -197,15 +223,10 @@ def main(argv: Sequence[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> 
     impacts = assess_impacts(paths, owners)
     if not impacts:
         print("[ok] No catalog-owned infrastructure source paths changed.")
-        return 0
-
-    all_knowledge_paths = sorted(
-        {path for impact in impacts.values() for path in impact.knowledge_changes}
-    )
-    deltas = knowledge_word_deltas(root, args.base, all_knowledge_paths)
+    for path in lost:
+        print(f"[missing] Previously owned source has no publication owner: {path}")
 
     missing = []
-    growth_warnings = []
     for name, impact in sorted(impacts.items()):
         updated = bool(impact.knowledge_changes)
         print(f"[{ 'ok' if updated else 'missing' }] {name}: {len(impact.source_changes)} source file(s); "
@@ -213,29 +234,28 @@ def main(argv: Sequence[str] | None = None, *, root: Path = REPOSITORY_ROOT) -> 
         for path in impact.source_changes:
             print(f"  source: {path}")
         for path in impact.knowledge_changes:
-            if path in deltas:
-                before, after = deltas[path]
-                delta = after - before
-                sign = "+" if delta >= 0 else ""
-                print(f"  knowledge: {path} (net {sign}{delta} words: {before} -> {after})")
-                if delta >= KNOWLEDGE_GROWTH_WARNING_WORDS:
-                    growth_warnings.append((path, delta, before, after))
-            else:
-                print(f"  knowledge: {path}")
+            print(f"  knowledge: {path}")
         if not updated:
             missing.append(name)
 
-    for path, delta, before, after in growth_warnings:
-        print(
-            f"[warn] {path}: net +{delta} words ({before} -> {after}); "
-            "confirm this updates an existing contract rather than appending PR or internal UI details"
-        )
+    # The previous owner may itself have been removed or renamed in this change.
+    knowledge_paths = [path for path in paths
+                       if re.fullmatch(r"skills/[^/]+/(?:SKILL\.md|references/.+)", path)]
+    for path, (before, after) in knowledge_word_deltas(root, args.base, knowledge_paths).items():
+        delta = after - before
+        print(f"  {path} (net {delta:+d} words: {before} -> {after})")
+        if delta >= KNOWLEDGE_GROWTH_WARNING_WORDS:
+            print(f"[warn] {path}: net +{delta} words; review the change for duplicated guidance")
 
+    if lost and args.no_impact is None:
+        print("[error] Restore publication coverage for the listed files or explain its retirement "
+              "with --no-impact REASON.", file=sys.stderr)
+        return 1
     if missing and args.no_impact is None:
         print(f"[error] Update canonical knowledge for {', '.join(missing)}, or pass "
               "--no-impact REASON explaining why no update is needed.", file=sys.stderr)
         return 1
-    if missing:
+    if missing or lost:
         print(f"[no-impact] {args.no_impact.strip()}")
     return 0
 
