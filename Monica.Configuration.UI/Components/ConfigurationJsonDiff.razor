@@ -1,0 +1,80 @@
+@using Monica.UI.UIDiffHighlight.Models
+@using Monica.Configuration.UI.Support
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<div class="cfg-json-diff">
+    @if (Structured && _comparison.Changes.Count > 0)
+    {
+        <div class="cfg-diff-list">
+            @foreach (var change in _comparison.Changes)
+            {
+                <button type="button" @key="change.Target.Path" class="cfg-diff-row" @onclick="() => ShowHunkAsync(change.Target.Path)">
+                    <code>@change.Target.Label</code>
+                    <span class="cfg-old"><small>@L["Console:Diff:Before"]</small>@(change.Before ?? L["Console:Diff:Absent"])</span>
+                    <span class="cfg-new"><small>@L["Console:Diff:After"]</small>@(change.After ?? L["Console:Diff:Absent"])</span>
+                    <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
+                </button>
+            }
+        </div>
+    }
+    else
+    {
+        <DiffViewer OriginText="@_comparison.Original" NewText="@_comparison.Updated"
+                    Options="@EffectiveOptions" ViewMode="@ViewMode" Embedded="true" Flush="@Flush" MaxBodyHeight="@MaxBodyHeight"
+                    OriginalLabel="@OriginalLabel" UpdatedLabel="@UpdatedLabel" PathTargets="@(ShowPaths ? _targets : [])" SelectedPath="@_selectedPath" />
+    }
+</div>
+
+@code {
+    /// <summary>Original document after the owning configuration workflow has applied its redaction policy.</summary>
+    [Parameter, EditorRequired] public string OriginText { get; set; } = string.Empty;
+    /// <summary>Updated document after the owning configuration workflow has applied its redaction policy.</summary>
+    [Parameter, EditorRequired] public string NewText { get; set; } = string.Empty;
+    /// <summary>Optional accepted comparison rules. Embedded comparisons start with character detail.</summary>
+    [Parameter] public DiffHighlightOptions? Options { get; set; }
+    /// <summary>Initial reader layout; defaults to Split.</summary>
+    [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Split;
+    /// <summary>Optional original source identity, such as a snapshot version number.</summary>
+    [Parameter] public string? OriginalLabel { get; set; }
+    /// <summary>Optional updated source identity, such as a snapshot version number.</summary>
+    [Parameter] public string? UpdatedLabel { get; set; }
+    /// <summary>Show the structured change list in place of the complete JSON view.</summary>
+    [Parameter] public bool Structured { get; set; }
+    /// <summary>Receives a request to show the JSON view after a structured field is selected.</summary>
+    [Parameter] public EventCallback ShowJson { get; set; }
+    /// <summary>The surrounding card owns the outer border.</summary>
+    [Parameter] public bool Flush { get; set; }
+    /// <summary>Optional maximum CSS height of the code viewport.</summary>
+    [Parameter] public string? MaxBodyHeight { get; set; }
+    /// <summary>Gets whether to display document path navigation. Defaults to true.</summary>
+    [Parameter] public bool ShowPaths { get; set; } = true;
+
+    private (string, string)? _input;
+    private ConfigurationJsonComparison _comparison = null!;
+    private DiffPathTarget[] _targets = [];
+    private string? _selectedPath;
+
+    private DiffHighlightOptions EffectiveOptions => new()
+    {
+        Mode = EDiffHighlightMode.Character,
+        ContextLines = Options?.ContextLines ?? 3,
+        MaxCharacterDiffLength = Options?.MaxCharacterDiffLength ?? 1000,
+        IgnoreWhitespace = Options?.IgnoreWhitespace ?? false,
+        IgnoreCase = Options?.IgnoreCase ?? false
+    };
+
+    protected override void OnParametersSet()
+    {
+        if (_input == (OriginText, NewText)) return;
+        _input = (OriginText, NewText);
+        _selectedPath = null;
+        _comparison = ConfigurationJsonComparison.Create(OriginText, NewText);
+        _targets = _comparison.Changes.Select(change => change.Target).ToArray();
+    }
+
+    private async Task ShowHunkAsync(string path)
+    {
+        _selectedPath = path;
+        await ShowJson.InvokeAsync();
+    }
+}

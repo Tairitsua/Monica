@@ -3,7 +3,7 @@
 @inject IStringLocalizer<K8SResource> L
 
 <PageTitle>@L["Workbench:Config:Title"]</PageTitle>
-<K8SRuntimeConfigWorkbench NamespaceHint="@NamespaceHint" KindHint="@KindHint" SearchHint="@SearchHint" />
+<K8SRuntimeConfigWorkbench NamespaceHint="@NamespaceHint" KindHint="@KindHint" SearchHint="@SearchHint" PreviewPath="@PreviewPath" />
 
 @code {
     /// <summary>The runtime configuration route owned by the shared K8S page family.</summary>
@@ -14,4 +14,5 @@
     [Parameter] public string? KindHint { get; set; }
     /// <summary>The nonsecret return search preference.</summary>
     [Parameter] public string? SearchHint { get; set; }
+    [Parameter] public string? PreviewPath { get; set; }
 }

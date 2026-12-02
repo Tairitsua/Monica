@@ -1,0 +1,10 @@
+.k8-menu-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.k8-menu-label ::deep .mo-icon {
+    flex: none;
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mud-palette-text-primary));
+}

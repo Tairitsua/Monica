@@ -62,9 +62,11 @@ public sealed partial class ChatPageState
         });
 
     /// <summary>Compacts context while preserving the transcript and execution records.</summary>
-    public Task CompactAsync() => RunOperationAsync(async ct =>
+    public Task CompactAsync() => RunOperationAsync(ct => CurrentSession is { } session
+        ? CompactContextAsync(session, ct) : Task.CompletedTask);
+
+    private async Task CompactContextAsync(ChatSession session, CancellationToken ct)
     {
-        if (CurrentSession is not { } session) return;
         var result = await chatFacade.CompactAsync(session, ct);
         var error = result.WithoutData();
         var compacted = result.Data;
@@ -72,7 +74,7 @@ public sealed partial class ChatPageState
         else if (!_disposed) snackbar.Add(compacted.Applied
             ? localizer["Workbench:CompactionSummary", compacted.BeforeTokens, compacted.AfterTokens]
             : compacted.Reason ?? localizer["Workbench:NothingToCompact"], Severity.Info);
-    });
+    }
 
     /// <summary>Requests cancellation; the recorded interrupted work remains inspectable.</summary>
     public async Task CancelAsync()

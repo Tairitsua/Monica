@@ -1,0 +1,29 @@
+<div class="k8-decision @Wash">
+    <div>
+        <p class="k8-display-label @Role.ToCssClass()"><i class="k8-dot" aria-hidden="true"></i>@Label @if (Badge is not null) { <span class="k8-badge @MoVisualRole.Warning.ToCssClass()">@Badge</span> }</p>
+        <MoDisplayValue Value="@Value" Unit="@Unit" Compact="true" Class="@DisplayClass" />
+        @if (Reasons is not null)
+        {
+            <div class="k8-reasons">@Reasons</div>
+        }
+    </div>
+    <div class="k8-lede">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public string? Badge { get; set; }
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public string? DisplayClass { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+    [Parameter] public RenderFragment? Reasons { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private string Wash => Role switch
+    {
+        MoVisualRole.Error => "is-wash-error",
+        MoVisualRole.Warning => "is-wash-warning",
+        _ => "is-wash-primary"
+    };
+}

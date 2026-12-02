@@ -1,20 +1,19 @@
 .configuration-pending-change-value {
     display: inline-block;
     max-width: 100%;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0;
-    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
-    line-height: 1.45;
+    padding: 2px 5px;
+    border-radius: 4px;
+    font: 400 12px/1.45 var(--mo-font-family-mono);
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
 
 .configuration-pending-change-value-old {
-    background-color: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background-color: color-mix(in srgb, var(--mud-palette-error) 10%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mud-palette-error) 78%, var(--mud-palette-text-primary));
 }
 
 .configuration-pending-change-value-new {
-    background-color: var(--mo-color-state-warning-soft-background);
-    color: var(--mud-palette-text-primary);
+    background-color: color-mix(in srgb, var(--mud-palette-success) 11%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mud-palette-success) 80%, var(--mud-palette-text-primary));
 }

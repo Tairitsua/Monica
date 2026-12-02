@@ -1,0 +1,11 @@
+@{ var name = SplitName(Name, Namespace); }
+<span class="k8-rname" title="@Name" aria-label="@Name">
+    @if (!Compact && name.Prefix.Length > 0) { <span class="k8-rname-pre">@name.Prefix</span> }
+    <span class="k8-rname-stem">@name.Stem</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Namespace { get; set; } = string.Empty;
+    [Parameter] public bool Compact { get; set; }
+}

@@ -10,11 +10,14 @@ namespace Monica.Configuration.UI.Support;
 /// drains actual producers; no cancellation wrapper abandons a tokenless read.
 /// </remarks>
 internal sealed class ConfigurationReadState<T>(ConfigurationOperationLifetime lifetime, string unavailableText,
-    TimeProvider? timeProvider = null) where T : class
+    TimeProvider? timeProvider = null, Func<T, T>? staleCopy = null) where T : class
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private long _requestId;
 
+    /// <summary>Last accepted observation retained solely for explicitly labelled stale presentation.</summary>
+    internal T? StaleValue { get; private set; }
+    internal DateTimeOffset? StaleAt { get; private set; }
     internal bool Loading { get; private set; }
     internal bool HasLoaded { get; private set; }
     internal T? Value { get; private set; }
@@ -30,7 +33,7 @@ internal sealed class ConfigurationReadState<T>(ConfigurationOperationLifetime l
             requestId = ++_requestId;
             Loading = true;
             Error = null;
-            if (discardAccepted) ClearAccepted();
+            if (discardAccepted) { ClearAccepted(); StaleValue = null; StaleAt = null; }
         });
         return requestId;
     }
@@ -71,9 +74,14 @@ internal sealed class ConfigurationReadState<T>(ConfigurationOperationLifetime l
             if (requestId != _requestId) return;
             Loading = false;
             Error = error;
-            if (accepted is null) ClearAccepted();
+            if (accepted is null)
+            {
+                if (Value is not null && staleCopy is not null) { StaleValue = staleCopy(Value); StaleAt = ObservedAtUtc; }
+                ClearAccepted();
+            }
             else
             {
+                StaleValue = null; StaleAt = null;
                 Value = accepted;
                 HasLoaded = true;
                 ObservedAtUtc = observedAtUtc;

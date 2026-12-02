@@ -40,7 +40,7 @@
   },
   "State": {
     "Subtitle": "Inspect configuration values and sources, and review managed changes before saving.",
-    "SearchPlaceholder": "Search definitions or options",
+    "SearchPlaceholder": "Search definitions, keys, CLR types, or options…",
     "Definitions": {
       "Empty": "No configuration definitions were found.",
       "NoMatches": "No definitions match the current search.",
@@ -61,11 +61,10 @@
       },
       "PublishedMetadata": "DB",
       "PublishedMetadataTooltip": "This definition was loaded from published database metadata. Monica database values can be edited here, but runtime source-chain inspection is available only in the service that scanned the CLR type.",
-      "SchemaVersionCompactChip": "v{0}",
       "SchemaVersionChip": "Schema v{0} · r{1}",
-      "SchemaMetadataTitle": "Definition versions",
-      "SchemaVersionDetail": "Schema v{0}: advances only when the configuration structure changes.",
-      "DefinitionRevisionDetail": "Definition revision r{0}: advances when the effective schema or metadata changes.",
+      "SchemaMetadataTitle": "Schema & Validation Contract Metadata",
+      "SchemaVersionDetail": "Schema version v{0}",
+      "DefinitionRevisionDetail": "Definition revision r{0}",
       "SchemaHashDetail": "Hash",
       "SchemaHashMissing": "No hash available",
       "ReloadContributorsTooltip": "Effective behavior: {0}. Click to inspect publishing-service contributions.",
@@ -114,7 +113,10 @@
         "AccessDenied": "access denied",
         "IncompatibleSchema": "physical store schema is incompatible",
         "ReadFailed": "catalog read failed"
-      }
+      },
+      "SchemaValidationCapability": "Validation capability",
+      "SchemaValidationRevision": "Validation revision",
+      "SchemaPublicationHint": "Open revision history and Schema JSON diff"
     },
     "Tree": {
       "Root": "Root"
@@ -130,9 +132,6 @@
     "RuntimeValidation": {
       "ValidSummary": "No runtime validation issues were found.",
       "InvalidSummary": "{0} runtime validation issues across {1} definitions.",
-      "WarningTitle": "Runtime configuration requires attention",
-      "WarningMessage": "{0} validation issues affect {1} configuration definitions. The service is running, but affected features may fail until the configuration is corrected.",
-      "ViewIssues": "View issues",
       "Unavailable": "Runtime validation diagnostics are unavailable.",
       "DefinitionIssueCount": "Runtime validation issues for this definition",
       "CurrentValue": "Current value",
@@ -143,14 +142,11 @@
       "MissingValue": "<missing>",
       "SourceChainUnavailable": "Source-chain diagnostics are unavailable for this issue.",
       "JumpFailed": "Failed to jump to the runtime validation issue.",
-      "OpenDetails": "View runtime validation status",
       "Actions": {
         "SourceChain": "View source chain"
       }
     },
     "ReloadStatus": {
-      "Title": "Reload status",
-      "OpenDetails": "View reload status",
       "Unavailable": "Reload status is unavailable.",
       "NoManagedDefinitions": "This service has no local Managed configuration to reload. Startup configuration changes require a restart.",
       "ProviderInactive": "The Monica runtime configuration provider is not active.",
@@ -163,8 +159,6 @@
       "RuntimeVersion": "Runtime version",
       "StoreVersion": "Store version",
       "StoreModifiedAt": "Store modified",
-      "DefinitionsCurrent": "Every runtime configuration version in this service matches the effective value store.",
-      "DriftDefinitions": "{0} configuration definitions need reload before matching the effective value store.",
       "SaveBlockedPendingDefinitions": "Save blocked because pending changes depend on definitions whose runtime version differs from the effective value store: {0}. Reload now, then review the pending changes before saving.",
       "SaveBlockedDefinitionVersion": "{0} (runtime {1}, store {2})",
       "LastFailure": "Last failure: {0}, {1}",
@@ -191,19 +185,19 @@
         "Current": "Current",
         "Stale": "Runtime stale",
         "Ahead": "Runtime ahead"
-      }
+      },
+      "VersionComparison": "Runtime and store versions",
+      "BroadcastHelp": "Broadcast asks every registered service to reload its own runtime projection.",
+      "BroadcastUnavailable": "No change notifier is registered for a cross-service reload."
     },
     "Actions": {
       "UndoAll": "Undo all",
       "Undo": "Undo",
       "PreviewValue": "Preview value",
-      "EditComplex": "Edit complex value"
+      "EditComplex": "Edit collection"
     },
     "Columns": {
-      "Definition": "Definition",
-      "Path": "Path",
-      "OldValue": "Old value",
-      "NewValue": "New value"
+      "Definition": "Definition"
     },
     "Value": {
       "Sensitive": "Sensitive",
@@ -224,7 +218,6 @@
       "OutOfRange": "Value is outside the allowed range.",
       "TimeSpanPlaceholder": "00:15 or 00:15:00",
       "RegexPattern": "Regex",
-      "RegexPatternTooltip": "This value is treated as a regular expression pattern. Unicode characters are preserved as regex-compatible \\uXXXX escapes.",
       "RegexPreview": "Regular expression escape preview",
       "RegexPreviewDecoded": "Decoded",
       "RegexPreviewEscaped": "Escaped",
@@ -249,15 +242,20 @@
       "DuplicateKey": "Duplicate keys are not allowed.",
       "ItemError": "{0}: {1}",
       "EntryError": "{0}: {1}",
-      "ItemActions": "Item actions",
       "RestoreItem": "Restore item",
       "RestoreEntry": "Restore entry",
       "MoveUp": "Move up",
-      "MoveDown": "Move down"
+      "MoveDown": "Move down",
+      "ItemCount": "{0} items",
+      "OriginalItem": "Original",
+      "ItemStates": {
+        "Added": "Added item",
+        "Modified": "Modified item",
+        "Deleted": "Removed item"
+      }
     }
   },
   "Value": {
-    "Path": "Logical path",
     "States": {
       "Empty": "No value."
     }
@@ -287,7 +285,7 @@
     }
   },
   "DefinitionPublication": {
-    "Title": "Definition Publication - {0}",
+    "Title": "Definition Publication · {0}",
     "Unavailable": "Publication details are unavailable for this definition.",
     "RetiredNotice": "No logical service currently publishes this definition. Its last canonical metadata and revision history remain available for diagnosis.",
     "CurrentVersions": "Schema v{0} · r{1}",
@@ -297,11 +295,7 @@
     },
     "RevisionHistory": {
       "Title": "Effective definition revisions",
-      "Count": "Latest {0} revisions",
       "Empty": "No persisted definition revision history is available.",
-      "Timeline": "Revision timeline",
-      "PublishingInstance": "Publishing instance",
-      "PublishingServiceVersion": "Publishing service version",
       "SectionPath": "Configuration section",
       "FromProject": "Project",
       "PreviousHash": "Previous hash",
@@ -309,18 +303,19 @@
       "ChangeSummary": "Change summary",
       "NoSummary": "No structured change summary is available.",
       "Field": "Field",
-      "PreviousValue": "Previous value",
-      "NewValue": "New value",
       "SchemaDiff": "Published definition JSON diff",
       "SchemaUnchanged": "Structural schema v{0} is unchanged in revision r{1}. Metadata or validation contract changes are shown below.",
-      "RevisionCreated": "Definition revision r{0} · Schema v{1}",
-      "RevisionMetadataChanged": "Definition revision r{0} · Schema v{1} unchanged",
-      "RevisionSchemaChanged": "Definition revision r{0} · Schema v{1} → v{2}",
       "Kinds": {
         "Created": "Definition created",
         "SchemaChanged": "Schema changed",
         "MetadataChanged": "Metadata changed"
-      }
+      },
+      "DetailTitle": "r{0} · Schema v{1}",
+      "Publisher": "Publishing instance",
+      "PublisherVersion": "Publishing service version",
+      "SchemaTransition": "Schema v{0} → v{1}",
+      "CopySchema": "Copy JSON",
+      "ValueChange": "Change"
     },
     "ReloadContributors": {
       "EffectiveSummary": "Effective reload behavior: {0}",
@@ -474,22 +469,23 @@
       "Definition": "Definition",
       "LogicalPath": "Logical path",
       "HistoryRecord": "History record",
-      "MutationGroup": "Mutation group"
+      "MutationGroup": "Mutation group",
+      "IndividualChange": "Individual change",
+      "ComparisonBaseline": "Comparison baseline",
+      "LiveDirection": "Saved value → current effective value",
+      "OpenLedger": "Open change history",
+      "FieldTimelineTitle": "Configuration History Timeline · {0}",
+      "FieldTimelineOpenFull": "Open in Change history"
     },
     "Workbench": {
-      "Evidence": "PERSISTED CHANGE EVIDENCE",
       "Records": "Change ledger",
-      "EvidenceHelp": "Follow what changed, where it was written, and the audit context that connects each change to its saved group.",
-      "Scope": "Persisted records · current host",
       "Filters": "History filters",
-      "FilterHelp": "Search applies these filters. Path and target affect mutations only; definition and dates also filter groups.",
       "Changes": "Individual changes",
       "Groups": "Saved change groups",
       "LoadedChanges": "{0} records loaded · {1} display rows",
       "LoadedGroups": "{0} groups loaded",
       "EmptyHelp": "There are no persisted records in this query. Review the filters or return after saving a configuration change.",
       "Configuration": "Changed configuration",
-      "Audit": "Time & audit context",
       "MutationCount": "{0} successful mutations",
       "Root": "Entire definition",
       "UnknownOperator": "Operator not recorded",
@@ -558,7 +554,8 @@
       "ViewAll": "View complete definition list",
       "Search": "Find a definition",
       "NoMatches": "No matching definitions.",
-      "FullIdentity": "Full definition identity"
+      "CollapseScope": "Hide scope",
+      "ScopeUnavailable": "This snapshot’s captured definitions could not be loaded."
     },
     "Actions": {
       "ComparePrevious": "Compare with preceding retained snapshot",
@@ -578,7 +575,6 @@
       "ChangedDefinitions": "{0} changed definitions",
       "NoChanges": "No definition values changed between these versions.",
       "UnifiedView": "All definitions",
-      "Direction": "{0} -> {1}",
       "Kinds": {
         "Added": "Added",
         "Removed": "Removed",
@@ -658,21 +654,16 @@
       }
     },
     "Workbench": {
-      "LatestHelp": "Automatically captured after an included configuration change. This saved evidence is separate from current effective values.",
       "CapturedAt": "Captured at",
       "CaptureGroup": "Capture group",
       "OperatorId": "Operator identity",
       "CapturedDefinitions": "Captured scope",
       "TriggeredBy": "Triggered by",
-      "RetainedEvidence": "RETAINED EVIDENCE",
-      "LedgerHelp": "Compare saved snapshots, review their scope, and expand identities when needed.",
       "Loaded": "{0} snapshots loaded",
       "Filter": "Filter loaded snapshots",
       "Matched": "Showing {0} / {1} loaded",
       "Snapshot": "Snapshot",
-      "Audit": "Capture audit",
       "Actions": "Actions",
-      "LatestBadge": "Latest capture",
       "CompareSnapshot": "Compare with latest saved snapshot",
       "LatestProtected": "The latest saved snapshot cannot be deleted.",
       "NoMatches": "No matching saved snapshots",
@@ -680,27 +671,16 @@
       "LoadedLimit": "This view loads the newest 200 retained snapshots. The loaded count is not a total retained count.",
       "EmptyHelp": "Snapshots are captured automatically after successful mutation groups affecting definitions included in the host's capture configuration. There is no manual capture action here.",
       "Comparison": "Comparison",
-      "SavedEvidence": "SAVED SNAPSHOT COMPARISON",
-      "ComparisonHelp": "Choose two retained snapshots and compare their captured effective values. Origin and target order controls the direction.",
-      "Compare": "Compare snapshots",
       "PairHelp": "This compares saved values only. Definitions and sensitivity are checked against the currently loaded schemas."
     }
   },
   "Debug": {
     "Policy": {
-      "Title": "Application debug mode",
-      "Description": "Application:DebugMode controls detailed client errors, API diagnostics and expression logs for registered capabilities. Authorization, sensitive-value reveal and autonomous work remain independent. Change deployment inputs and restart the host to apply this policy.",
-      "Actual": "Running value",
-      "ActualSource": "Startup source",
-      "Candidate": "Deployment candidate",
-      "CandidateSource": "Candidate source",
       "Enabled": "Enabled",
       "Disabled": "Disabled",
       "Unavailable": "Unavailable",
       "SourceCode": "Host code",
-      "SourceDefault": "Default (disabled)",
-      "InvalidCandidate": "The candidate is invalid or unavailable. Supply a boolean consistent with explicit host code; the running value is unchanged.",
-      "RestartRequired": "The deployment candidate differs from the running value. Restart is required."
+      "SourceDefault": "Default (disabled)"
     },
     "Subtitle": "View the current Microsoft configuration debug output.",
     "SearchPlaceholder": "Search debug view",
@@ -711,14 +691,8 @@
     "RevealSensitiveAria": "Reveal sensitive configuration value for {0}",
     "HideSensitiveAria": "Hide sensitive configuration value for {0}",
     "Workbench": {
-      "Scope": "Raw host configuration with provider provenance. Credential-like masking does not cover every sensitive value.",
-      "FullVisibilityScope": "Raw host configuration with provider provenance. Full value display is enabled for this host.",
       "FullVisibilitySearchLabel": "Search raw debug text",
       "FullVisibilitySearchHelp": "Search includes all displayed configuration values.",
-      "LoadedLines": "Loaded lines",
-      "SensitiveLines": "Credential-like lines",
-      "MatchingLines": "Matching lines",
-      "AcceptedAt": "Accepted at",
       "SearchLabel": "Search safe debug text",
       "SearchHelp": "Hidden credential values are excluded from search. Revealing a line does not change that search boundary.",
       "NoMatches": "No debug lines match this search."
@@ -750,25 +724,18 @@
     },
     "Workbench": {
       "AcceptedAt": "Accepted at",
-      "SourceCount": "{0} runtime sources",
-      "OverviewHelp": "Registration describes capabilities. Recorded operations describe their last reported outcome.",
       "Supported": "Supported",
       "NotSupported": "Not supported",
       "StoreKey": "Store key",
-      "Kind": "Technology kind",
-      "WriteAccess": "Write access",
       "LatestOperation": "Latest recorded operation",
       "OperationTime": "Recorded at",
       "OperationError": "Recorded failure detail",
       "NotAvailable": "Not available",
-      "SourceOptional": "File requirement",
-      "Reload": "Reload behavior",
       "ReadOnlyReason": "Read-only reason",
-      "Description": "Registration description",
       "RowsPerPage": "Values per page",
       "Optional": "Optional",
       "Required": "Required",
-      "SearchSources": "Search sources",
+      "SearchSources": "Search provider name, key, type, or path",
       "SourcesShowing": "Showing {0} / {1} loaded sources",
       "NoSourcesMatch": "No sources match this search.",
       "OperationEvidenceHelp": "Recorded outcomes are shown independently of store registration details."
@@ -782,11 +749,10 @@
     "Unmanaged": "Unmanaged",
     "Effective": "Effective",
     "Runtime": {
-      "Title": "Runtime configuration sources",
+      "Title": "Runtime Configuration Sources",
       "Subtitle": "Providers are ordered by priority. Supplied values remain inspectable even when a higher source or container barrier prevents them from being effective."
     },
     "Inventory": {
-      "SuppliedCount": "Supplies {0}",
       "EffectiveCount": "Effective {0}",
       "ManagedCount": "Managed {0}",
       "UnmanagedCount": "Unmanaged {0}",
@@ -810,12 +776,10 @@
       "Empty": "No source contributions were found for this definition."
     },
     "Chain": {
-      "Title": "Source chain",
-      "Empty": "No source supplies this configuration value."
-    },
-    "EffectiveSource": {
-      "ExternalWritable": "The current effective value comes from external source {0}. Saving this edit writes that source: {1}",
-      "ExternalReadOnly": "The current effective value comes from external source {0}, but that source cannot be edited manually. Reason: {1}"
+      "Title": "Source precedence chain",
+      "Empty": "No source supplies this configuration value.",
+      "PrecedenceHelp": "Sources are ordered from highest to lowest precedence. A higher-priority source can shadow a lower-priority value.",
+      "ShadowedBy": "Overridden by {0} (P{1})."
     },
     "Columns": {
       "Priority": "Priority",
@@ -847,6 +811,9 @@
       "Title": "Edit Source Value",
       "Saved": "Source value saved.",
       "LowerPriorityWarning": "This source is not currently effective. A higher-priority source may continue to override the runtime value."
+    },
+    "EffectiveSource": {
+      "ExternalReadOnly": "The effective value comes from the read-only source {0}."
     }
   },
   "Dialogs": {
@@ -866,27 +833,13 @@
       }
     },
     "SaveGroup": {
-      "Title": "Save Configuration Group",
+      "Title": "Review & Save Mutation Group",
       "ExternalTargetSummary": "{0} staged changes will write the currently effective external configuration source.",
       "MissingSourceTarget": "The staged change is missing external source target metadata.",
       "Impact": {
         "Title": "Confirm Affected Services",
         "Summary": "{0} staged changes may affect {1} logical services.",
         "Advisory": "This is a point-in-time view of configuration publisher metadata. It does not prove that a service is currently running or that reload delivery will succeed.",
-        "Counts": {
-          "Online": "{0} online impacts",
-          "Restart": "{0} offline impacts",
-          "Uncertain": "{0} uncertain impacts"
-        },
-        "RestartRequiredTitle": "Restart {0} affected logical services after saving",
-        "RestartRequiredSummary": "At least one changed parameter for these services cannot take effect online. Restart each service marked below before relying on its new value.",
-        "UncertainImpactTitle": "The affected service and restart target cannot be determined",
-        "UncertainImpactSummary": "At least one changed parameter has no known consumer or proven online behavior. Confirm its owner and plan a conservative restart before relying on the new value.",
-        "AllOnlineTitle": "All known affected parameters can take effect online",
-        "AllOnlineSummary": "Current publisher evidence does not report a restart requirement for the affected logical services.",
-        "ParameterCount": "{0} parameter impacts",
-        "DefinitionParameterCount": "{0} parameters",
-        "ConsumptionEvidence": "Consumption evidence",
         "EffectiveBehavior": "Effective behavior",
         "ServiceStatus": {
           "Online": "Online",
@@ -895,37 +848,45 @@
         },
         "UnknownConsumersTitle": "{0} parameters have no known consumers",
         "UnknownConsumersSummary": "No current publisher reports consuming these parameters, so Monica cannot identify a service or consumption strategy. Confirm ownership before saving.",
-        "UnknownConsumer": "Consumer unknown",
         "UnavailableTitle": "Affected-service analysis is unavailable",
         "UnavailableSummary": "The service impact could not be determined. No configuration has been saved.",
-        "TechnicalDetails": "Technical details",
-        "SaveAnywayNotice": "Saving anyway bypasses only this advisory check. Configuration validation and concurrency checks still apply.",
         "Actions": {
           "ConfirmSave": "Confirm and save",
           "SaveAnyway": "Save anyway"
-        }
+        },
+        "Parameters": "Parameters"
       },
       "Actions": {
         "JumpFailed": "Failed to jump to the staged change."
       },
       "Validation": {
-        "BlockedSummary": "{0} validation issues must be fixed or undone before saving.",
         "JumpFailed": "Failed to jump to the validation issue."
-      }
+      },
+      "ReviewStep": "Review changes",
+      "ImpactStep": "Confirm affected services",
+      "ReviewAffectedServices": "Review affected services",
+      "BackToReview": "Back to review",
+      "Blocked": "Resolve the reported issues before saving.",
+      "Saving": "Saving changes",
+      "AuditLabel": "Audit label (required)",
+      "AuditReason": "Reason (optional)",
+      "DefinitionCount": "Configuration definitions · {0}"
     },
     "CurrentValue": {
       "Title": "Current Value",
       "PendingDiffDirection": "Current value -> staged value"
     },
     "ComplexEditor": {
-      "Title": "Edit Complex Value",
+      "Title": "Edit complex collection",
       "Modes": {
-        "Visual": "Collection",
-        "Patch": "Patch Preview"
+        "Visual": "Visual",
+        "Patch": "Path patches",
+        "Label": "Editor view",
+        "Diff": "JSON diff"
       },
       "CollectionKinds": {
-        "Dictionary": "Dictionary keys",
-        "List": "List items"
+        "Dictionary": "Dictionary",
+        "List": "List"
       },
       "Actions": {
         "AddKey": "Add key",
@@ -933,24 +894,36 @@
         "MoveUp": "Move up",
         "MoveDown": "Move down",
         "Remove": "Remove",
-        "Reset": "Reset",
-        "StageCount": "Stage {0} changes"
+        "Reset": "Reset edits",
+        "StageCount": "Stage {0} changes",
+        "CollapseAll": "Collapse all",
+        "ExpandAll": "Expand all",
+        "CollapseEntry": "Collapse entry",
+        "ExpandEntry": "Expand entry",
+        "OpenNested": "Open collection",
+        "EditAsJson": "Edit as JSON"
       },
       "NewKey": "New key",
       "NewItemKey": "New item key",
       "EmptyCollection": "This collection is empty.",
       "SelectEntry": "Select an entry to edit.",
       "NestedCollections": "Nested collections",
-      "PatchPreview": "Patch preview",
-      "NoPatch": "Visual edits will appear here as logical-path mutations.",
-      "PendingMutationGroup": "Pending mutation group",
+      "PatchPreview": "Live patch preview",
+      "NoPatch": "Logical path patches appear here as you edit fields or collections.",
       "IndexSubtitle": "Index {0}",
       "Errors": {
         "KeyRequired": "A key is required.",
         "InvalidCollection": "The selected collection cannot be edited as structured JSON.",
         "ColonNotAllowed": "Dictionary keys cannot contain ':'.",
         "DuplicateKey": "This key already exists."
-      }
+      },
+      "Breadcrumb": "Nested collection breadcrumbs",
+      "BrowseMode": "Browse mode",
+      "FilterEntries": "Filter entries",
+      "CopyJson": "Copy JSON",
+      "NoEntryMatch": "No entries match this filter.",
+      "ValidationCount": "{0} validation issues",
+      "FragmentNotice": "Draft changes are staged as path patches. The complete effective configuration is validated when the change group is saved."
     }
   },
   "PendingReview": {
@@ -959,7 +932,6 @@
       "ItemList": "Review items"
     },
     "Empty": "No pending changes or validation issues remain.",
-    "ChangeCount": "{0} changes",
     "IssueCount": "{0} issues",
     "Columns": {
       "Actions": "Actions"
@@ -975,9 +947,13 @@
     },
     "Validation": {
       "InvalidValue": "Invalid value",
-      "Reason": "Reason",
       "NoRuleTip": "No validation rule details are available.",
       "NoSaveableChanges": "No saveable changes are available for this definition."
+    },
+    "Filters": {
+      "All": "All",
+      "Issues": "Issues",
+      "Changes": "Changes"
     }
   },
   "ImportExport": {
@@ -1017,12 +993,15 @@
       "Json": "JSON",
       "BaselineUnavailable": "The current object or collection structure cannot be established safely. JSON editing is unavailable; edit known scalar values individually instead.",
       "PendingStateUnavailable": "Staged sensitive or structural edits cannot be preserved safely here. Save or undo those edits before editing JSON.",
-      "NoState": "The JSON does not produce any staged changes or validation issues."
+      "NoState": "The JSON does not produce any staged changes or validation issues.",
+      "Subtitle": "Edit the verified redacted JSON baseline and analyze it before applying to drafts.",
+      "Apply": "Apply to drafts",
+      "DefinitionTitle": "Edit definition JSON",
+      "Analyze": "Analyze changes"
     },
     "Report": {
       "Changes": "{0} changes",
       "Issues": "{0} issues",
-      "Unchanged": "{0} unchanged",
       "RedactedSkipped": "{0} redacted skipped",
       "Diagnostics": "{0} diagnostics",
       "Definitions": "{0} definitions"
@@ -1052,8 +1031,6 @@
   "Common": {
     "Actions": {
       "Refresh": "Refresh",
-      "Back": "Back",
-      "Search": "Search",
       "Jump": "Jump",
       "Cancel": "Cancel",
       "Close": "Close",
@@ -1064,7 +1041,6 @@
       "Apply": "Apply",
       "Copy": "Copy",
       "Delete": "Delete",
-      "Analyze": "Analyze",
       "EditJson": "Edit JSON"
     },
     "States": {
@@ -1113,7 +1089,6 @@
     "RuleCode": "Object code rule",
     "RuleContract": "Validation contract failure",
     "RuleExecution": "Validation execution failure",
-    "PreviewRequired": "Validate the final group before saving. Changing the draft invalidates the preview.",
     "PreviewPending": "Validating the final effective aggregate…",
     "PreviewBlocked": "This operation cannot be applied. Review all definition reports and plan problems below.",
     "PreviewRefresh": "Refresh validation",
@@ -1128,21 +1103,25 @@
     "Pending": "Validation is pending.",
     "SchemaOnlySummary": "Complete validation is unavailable.",
     "FailedSummary": "Validation execution failed.",
-    "Capability": "Owner validation capability: {0}",
     "CapabilityUnknown": "Unknown",
     "CapabilityPortableOnly": "Portable schema only",
     "CapabilityObjectCode": "Object code rules",
     "NotApplied": "The submitted changes were not applied. Review the current configuration and retry with a fresh preview.",
     "StoredDocument": "Stored document at the physical target",
     "EffectiveAggregate": "Final effective aggregate",
-    "MaskedChange": "This write is masked by another source or produces no effective change. The stored document must still satisfy its own complete contract."
+    "MaskedChange": "This write is masked by another source or produces no effective change. The stored document must still satisfy its own complete contract.",
+    "DiagnosticsTitle": "Runtime Validation Diagnostics",
+    "SourceNotice": "Cached validation of the current effective source stack. Consumer Configure and PostConfigure callbacks are covered by observed options.",
+    "UnobservedBadge": "Unobserved",
+    "Aggregate": "Effective-source report",
+    "Skipped": "Skipped on this host",
+    "JsonFragmentNotice": "Analysis checks the portable rules for this fragment. The complete effective configuration is validated when the change group is saved."
   },
   "Manual": {
     "Unpersisted": "Not persisted",
     "UnpersistedDescription": "This process uses a validated temporary value because no managed document exists. It has no stored version. Its deployed owner must publish and initialize the document before it can be edited here."
   },
   "Workbench": {
-    "Eyebrow": "MONICA / CONFIGURATION",
     "Navigation": "Configuration workspace",
     "State": "Values",
     "History": "Change history",
@@ -1160,12 +1139,270 @@
     "PendingHelp": "Drafts stay here until you review and save them.",
     "DraftIssues": "{0} draft issues",
     "Review": "Review & save",
-    "SaveHelp": "Review the final configuration, provide an audit label, and validate before saving.",
-    "LabelRequired": "Enter an audit label.",
     "ImportStage": "Stage selected changes",
     "ImportHelp": "Analyze a JSON package, inspect its changes and issues, then add the selected items to your drafts.",
     "AuditDetails": "Audit details",
-    "ChangeReview": "Change review",
-    "Validation": "Final configuration validation"
+    "ChangeReview": "Change review"
+  },
+  "Console": {
+    "InvalidField": "Invalid",
+    "ClearSearch": "Clear search",
+    "QuickView": {
+      "Heading": "Definition Quick View",
+      "Spotlight": "Focused field live posture",
+      "WinningSource": "Winning source",
+      "Project": "Project",
+      "Category": "Category",
+      "Type": "Options type",
+      "Validation": "Validation capability",
+      "Runtime": "Runtime / Store version",
+      "RuntimeVersions": "Runtime {0} · Store {1}",
+      "RuntimeAligned": "v{0} aligned",
+      "RuntimeLagging": "Runtime {0} · Store {1} (lagging)",
+      "MissingBadge": "Not in active catalog",
+      "MissingDefinition": "Definition {0} is absent from the current catalog. Any retained audit records are shown below.",
+      "Draft": "Pending draft value",
+      "IssueCount": "{0} issues",
+      "EffectiveValue": "Live effective value",
+      "InspectChain": "Inspect source chain",
+      "FilterHistory": "Filter field history",
+      "FieldPath": "Field & path",
+      "SourceStatus": "Source & status",
+      "Valid": "Valid",
+      "ValidationUnavailable": "Validation unavailable",
+      "NoFields": "This definition has no fields to inspect.",
+      "Sources": "Sources",
+      "ChainHeading": "Source precedence chain for {0}",
+      "Contributions": "Provider contributions for this definition",
+      "Supplied": "Supplied",
+      "Publishers": "Current publishers",
+      "NoPublishers": "No service currently publishes this definition.",
+      "Revisions": "Definition revisions",
+      "History": "History",
+      "AllFields": "All fields",
+      "OnlyField": "Only {0}",
+      "MoreHistory": "View more in Change history",
+      "FooterNote": "Read-only quick view · preserves current page filters and scroll",
+      "OpenHistory": "Filter in Change history",
+      "OpenReadOnly": "Open in Values",
+      "Collection": "{0} entries ({1})",
+      "ListCount": "{0} items",
+      "LiveValidation": "Live validation"
+    },
+    "Host": "Host",
+    "Zone": "Clock zone",
+    "Captured": "Captured",
+    "Manual": "Manual · maintenance read-only",
+    "StartupOnly": "Startup inputs only",
+    "Masked": "Secrets masked",
+    "Visible": "Sensitive values visible",
+    "Governance": "Governance",
+    "Live": "Live values",
+    "MissingField": "Field {0} is unavailable in the current definition.",
+    "OpenEditor": "Open in Values editor",
+    "NoPublication": "No publication evidence is available.",
+    "SchemaRevision": "Schema v{0} · r{1}",
+    "Sources": {
+      "CopyKey": "Copy source key",
+      "Expand": "Expand",
+      "Collapse": "Collapse",
+      "ScopeLabel": "Runtime configuration providers by precedence",
+      "PostureUnit": "runtime providers",
+      "PostureNote": "Higher priority numbers win. Purple shows effective Monica-managed keys, teal shows effective unmanaged host keys, and hatched segments show shadowed values.",
+      "LadderTitle": "Aligned precedence waterfall (shared scale · click or use ↑↓ keys to jump)",
+      "FilterAll": "All providers",
+      "FilterWritable": "Writable",
+      "FilterOverridden": "Has overrides",
+      "FilterManaged": "Managed",
+      "ManagedEffective": "Managed effective",
+      "UnmanagedEffective": "Unmanaged effective",
+      "Shadowed": "Overridden",
+      "Barrier": "Container barrier at {0} · {1}",
+      "Finding": "{0} stacked under highest-precedence {1}: {2}, {3}, and {4}.",
+      "FindingWithStore": "{0} stacked under highest-precedence {1}: {2}, {3}, and {4} ({5} in Monica store).",
+      "FindingProviders": "{0} providers",
+      "FindingManaged": "{0} managed effective",
+      "FindingUnmanaged": "{0} unmanaged effective",
+      "FindingShadowed": "{0} shadowed",
+      "FindingMaskedStore": "{0} overridden"
+    },
+    "Storage": {
+      "CopyKey": "Copy store key",
+      "OwnedRoles": "Owned roles",
+      "Capabilities": "Registered capabilities",
+      "NotifierProvider": "Notifier bridge",
+      "NotifierChannel": "Broadcast topic / channel",
+      "CopyChannel": "Copy notification channel",
+      "ScopeLabel": "Registered storage backends (consolidated by StoreKey)",
+      "PostureUnit": "consolidated stores",
+      "PostureNote": "Roles sharing one StoreKey consolidate into one dossier. Capabilities describe registration and recorded operations are not continuous health probes.",
+      "TopologyTitle": "Configuration Role → Store Backend Ownership",
+      "OverviewAccepted": "Overview accepted at",
+      "OpsAccepted": "Operations accepted at",
+      "Finding": "{0} back {1}. Change notifier is {2}.",
+      "FindingWithOperations": "{0} back {1}, with latest recorded operations {2}. Change notifier is {3}.",
+      "FindingWithFailures": "{0} back {1}, with {2} its latest recorded operation. Change notifier is {3}.",
+      "FindingStores": "{0} store(s)",
+      "FindingRoles": "{0} configuration roles",
+      "OperationsSucceeded": "all succeeded",
+      "FailedStores": "{0} store(s) failing"
+    },
+    "Debug": {
+      "Stream": "Raw host configuration debug output",
+      "LoadedLines": "Loaded lines",
+      "ScopeLabel": "Raw host configuration debug output",
+      "PostureUnit": "raw debug lines",
+      "PolicyTitle": "Application Debug Mode (Application:DebugMode)",
+      "PolicyDesc": "Controls detailed client errors, API diagnostics, and expression logs for registered capabilities. Authorization, sensitive reveal, and autonomous work stay independent. Change deployment inputs and restart to apply.",
+      "PolicyActual": "Running value (frozen at startup)",
+      "PolicyCandidate": "Deployment candidate",
+      "PolicyRestart": "Candidate differs from running value · restart required",
+      "PolicySynced": "Matches startup snapshot",
+      "PolicyInvalid": "Candidate invalid or unavailable · running value unchanged",
+      "ProviderStripTitle": "Distribution by provider (click to filter debug stream)",
+      "FilterAllProviders": "All providers",
+      "FilterSensitiveOnly": "Credential-like only",
+      "MatchingLines": "Matching lines",
+      "CopySafe": "Copy safe output",
+      "VisibleFinding": "Loaded {0} across {1} with {2}.",
+      "MaskedFinding": "Loaded {0} across {1}. Heuristic masking covers {2}.",
+      "Reveal": "Reveal",
+      "Hide": "Hide",
+      "FindingLines": "{0} raw lines",
+      "FindingProviders": "{0} providers",
+      "PlaintextFinding": "full plaintext visibility",
+      "CredentialLines": "{0} credential-like lines",
+      "PolicyFinding": " Application:DebugMode · {0}."
+    },
+    "History": {
+      "MeterSummary": "{0} mutations in the Monica store and {1} in external sources, out of {2} total",
+      "AllDefinitions": "All definitions",
+      "PathScope": "Logical path (mutations only)",
+      "PathExample": "e.g. Routing:PreferredRegion",
+      "HostDate": "{0} date ({1})",
+      "ScopeLabel": "Persisted mutations in current query",
+      "PostureUnit": "persisted mutations",
+      "PostureNote": "Audit rows record the target and revision at write time; they do not establish the currently winning runtime source.",
+      "BatchClear": "Clear selection",
+      "All": "All dates",
+      "Today": "Today",
+      "Week": "Last 7 days",
+      "Month": "Last 30 days",
+      "Batch": "Roll back {0} selected",
+      "Select": "Select change for {0}",
+      "More": "More records are available",
+      "RevisionAudit": "Revision & audit context",
+      "Finding": "Loaded {0} across {1}: {2} and {3}. Most active definition is {4}.",
+      "EmptyFinding": "No persisted mutations match the active query.",
+      "FindingMonicaOnly": "Loaded {0} across {1}, all written to {2}. Most active definition is {3}.",
+      "FindingMutations": "{0} mutations",
+      "FindingGroups": "{0} groups",
+      "FindingMonica": "{0} to Monica store",
+      "FindingExternal": "{0} to external sources"
+    },
+    "Versions": {
+      "SavedComparison": "Saved Snapshot Comparison",
+      "Catalog": "Saved Snapshots Catalog",
+      "ScopeAndTrigger": "Captured scope & trigger",
+      "GroupAndOperator": "Capture group & operator",
+      "VsLatest": "vs Latest",
+      "VsPreceding": "vs Preceding",
+      "Delete": "Delete",
+      "ScopeLabel": "Loaded retained snapshots (200 max)",
+      "PostureUnit": "/ 200 cap",
+      "PostureNote": "Snapshots capture automatically after eligible managed commits when unified version control is enabled; there is no manual capture action.",
+      "TimelineTitle": "Retained snapshot ruler (use ←/→ keys; click a version to set comparison origin)",
+      "LatestBadge": "Latest capture",
+      "OriginBadge": "Origin",
+      "TargetBadge": "Target",
+      "SwapPair": "Swap direction",
+      "DiffFilterAll": "All diffs",
+      "Gap": "Missing {0}",
+      "Disabled": "Unified version capture is disabled for this host.",
+      "Finding": "Loaded {0} (latest {1}). Saved snapshots capture the effective configuration at the time of each save.",
+      "RestorePreview": "Restore preview",
+      "LatestDossier": "Latest Captured Snapshot (separate from live values)",
+      "CopyGroup": "Copy capture group",
+      "FindingWithGaps": "Loaded {0} (latest {1}) with {2} on the ruler. Saved snapshots capture the effective configuration at the time of each save.",
+      "FindingSnapshots": "{0} newest snapshots",
+      "FindingGaps": "{0} deleted version gap(s)"
+    },
+    "State": {
+      "Override": "Override",
+      "CopyDefinition": "Copy definition key",
+      "StoreDocument": "Store doc v{0}",
+      "NoStoreDocument": "No stored version",
+      "AttentionLabel": "Definitions needing attention",
+      "OfRegistered": "/ {0} registered definitions",
+      "Validation": "Validation issues",
+      "Faults": "Metadata faults",
+      "Drift": "Reload drift",
+      "Restart": "Startup restart pending",
+      "Drafts": "Staged drafts",
+      "Dock": "Dock review",
+      "DockTitle": "Docked Review Workbench",
+      "DockHelp": "Fix issues in the editor and review the updated result here.",
+      "DockWork": "Issues & changes",
+      "DockEmpty": "No staged changes or active validation issues.",
+      "DockReady": "Ready for save review",
+      "GateSourceVal": "Effective source validation",
+      "GateOptionsVal": "Observed default options",
+      "GateReload": "Runtime reload sync",
+      "GateValid": "Valid",
+      "GateSchemaOnly": "Schema-only",
+      "GateObservedOk": "All observed valid",
+      "GateReloadCurrent": "Current with store",
+      "GateReloadNone": "No local managed defs",
+      "IssueCount": "{0} issue(s)",
+      "Unobserved": "{0} unobserved",
+      "DriftCount": "{0} drifted",
+      "Resolved": "Resolved in preview",
+      "Original": "Was",
+      "RegexTester": "Test",
+      "SampleText": "Sample text",
+      "NoMatch": "No match",
+      "RegexInvalid": "Invalid pattern",
+      "Timeout": "Match timed out",
+      "Group": "Capture group",
+      "Paste": "Paste multiple",
+      "PasteList": "Comma- or newline-separated values",
+      "PasteDict": "Comma- or newline-separated key=value pairs",
+      "Duplicate": "Duplicate entry: {0}",
+      "PasteError": "Expected key=value: {0}",
+      "MatchValues": "Match values",
+      "Continuous": "Continuous",
+      "Single": "Single focus",
+      "Modified": "Modified",
+      "Issues": "Issues",
+      "All": "All",
+      "ReasonFinding": "{0} needs attention for {1} ({2}). ",
+      "CalmFinding": "The catalog contains {0}, including {1}.",
+      "ActiveDefinitions": "{0} active definitions",
+      "StartupBaselines": "{0} frozen Startup baselines",
+      "AffectedDefinitions": "{0} affected definitions",
+      "CollectionSummary": "Structured collection ({0} entries)",
+      "Staged": "Staged",
+      "RegexValid": "Valid pattern",
+      "CopyPattern": "Copy pattern",
+      "RegexHits": "{0} matches",
+      "RegexHitsCapped": "64+ matches"
+    },
+    "Crumb": "Platform / Configuration",
+    "Diff": {
+      "View": "Comparison view",
+      "Structured": "Changed paths",
+      "Json": "JSON diff",
+      "Current": "Current",
+      "Staged": "Staged",
+      "Rollback": "Rollback target",
+      "Schema": "Schema v{0}",
+      "Before": "Before",
+      "After": "After",
+      "Absent": "Absent",
+      "Prior": "Vs prior revision",
+      "Live": "Vs current effective"
+    },
+    "Stale": "Refresh failed. Showing the last accepted evidence from {0}.",
+    "ManualNote": "Inspection is available. The host restricts configuration maintenance and snapshot deletion in manual mode."
   }
 }

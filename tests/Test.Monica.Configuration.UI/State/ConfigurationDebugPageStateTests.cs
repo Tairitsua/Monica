@@ -7,6 +7,27 @@ namespace Test.Monica.Configuration.UI.State;
 public sealed class ConfigurationDebugPageStateTests
 {
     [Fact]
+    public async Task FailedRefresh_ShouldRetainOnlyMaskedStaleEvidence()
+    {
+        var calls = 0;
+        await using var state = new ConfigurationDebugPageState(() => Task.FromResult(++calls == 1
+            ? Result.Success<string>("Credentials:Password=old-test-secret")
+            : Result.Failure<string>("unavailable")), "unavailable");
+
+        await ObserveAsync(state.LoadAsync());
+        state.ToggleSensitiveLine(0);
+        var observed = state.Read.ObservedAtUtc;
+        await ObserveAsync(state.LoadAsync());
+        state.ToggleSensitiveLine(0);
+
+        Assert.Null(state.Read.Value);
+        Assert.Equal(observed, state.Read.StaleAt);
+        var stale = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<ConfigurationDebugLine>>(state.Read.StaleValue));
+        Assert.DoesNotContain("old-test-secret", stale.GetDisplayText(true));
+        Assert.Empty(state.RevealedLines);
+    }
+
+    [Fact]
     public async Task Refresh_ShouldRemaskAcceptedLinesAndNeverCarryRevealIntoReplacementData()
     {
         var pending = NewCompletion<Result<string>>();

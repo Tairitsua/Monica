@@ -170,15 +170,17 @@ internal sealed class ConfigurationJsonDraftService(
     /// <param name="node">The concrete JSON document.</param>
     /// <param name="schema">The schema for the document.</param>
     /// <param name="redactedPaths">Canonical paths redacted in the returned document.</param>
+    /// <param name="knownPropertiesOnly">Limits editor disclosure to data described by the current schema.</param>
     /// <returns>A redacted clone of <paramref name="node"/>.</returns>
     public JsonNode? RedactForExport(
         JsonNode? node,
         ConfigurationNodeDefinition schema,
-        out IReadOnlyList<string> redactedPaths)
+        out IReadOnlyList<string> redactedPaths,
+        bool knownPropertiesOnly = false)
     {
         var paths = new List<string>();
         var clone = ConfigurationRegexTextCodec.NormalizeJsonNode(schema, node);
-        var redacted = visibility.ShowSensitiveValues ? clone : RedactConcreteNode(clone, schema, schema.RelativePath, paths);
+        var redacted = visibility.ShowSensitiveValues ? clone : RedactConcreteNode(clone, schema, schema.RelativePath, paths, knownPropertiesOnly);
         redactedPaths = paths;
         return redacted;
     }
@@ -245,7 +247,8 @@ internal sealed class ConfigurationJsonDraftService(
         JsonNode? node,
         ConfigurationNodeDefinition schema,
         LogicalPath path,
-        List<string> redactedPaths)
+        List<string> redactedPaths,
+        bool knownPropertiesOnly)
     {
         if (node is null)
         {
@@ -261,17 +264,27 @@ internal sealed class ConfigurationJsonDraftService(
         switch (node)
         {
             case JsonObject jsonObject when schema.NodeKind == ConfigurationNodeKind.Object:
-                foreach (var child in schema.Children)
+                foreach (var pair in jsonObject.ToArray())
                 {
-                    var current = jsonObject[child.Name];
-                    var redacted = RedactConcreteNode(
-                        current,
-                        child,
-                        path.Append(new PropertySegment(child.Name)),
-                        redactedPaths);
-                    if (!ReferenceEquals(current, redacted))
+                    var child = schema.Children.FirstOrDefault(candidate =>
+                        string.Equals(candidate.Name, pair.Key, StringComparison.OrdinalIgnoreCase));
+                    if (child is null)
                     {
-                        jsonObject[child.Name] = redacted;
+                        if (knownPropertiesOnly) jsonObject.Remove(pair.Key);
+                        continue;
+                    }
+
+                    var redacted = RedactConcreteNode(pair.Value, child, path.Append(new PropertySegment(child.Name)),
+                        redactedPaths, knownPropertiesOnly);
+                    if (knownPropertiesOnly && !string.Equals(pair.Key, child.Name, StringComparison.Ordinal))
+                    {
+                        if (jsonObject.ContainsKey(child.Name)) throw new JsonException("Ambiguous configuration property.");
+                        jsonObject.Remove(pair.Key);
+                        jsonObject.Add(child.Name, redacted);
+                    }
+                    else if (!ReferenceEquals(pair.Value, redacted))
+                    {
+                        jsonObject[pair.Key] = redacted;
                     }
                 }
                 break;
@@ -282,7 +295,7 @@ internal sealed class ConfigurationJsonDraftService(
                         pair.Value,
                         dictionaryTemplate.ValueTemplate,
                         path.Append(new DictionaryKeySegment(pair.Key)),
-                        redactedPaths);
+                        redactedPaths, knownPropertiesOnly);
                     if (!ReferenceEquals(pair.Value, redacted))
                     {
                         jsonObject[pair.Key] = redacted;
@@ -294,13 +307,16 @@ internal sealed class ConfigurationJsonDraftService(
                 {
                     var current = jsonArray[index];
                     var itemPath = ResolveConcreteListItemPath(path, listTemplate, index, current);
-                    var redacted = RedactConcreteNode(current, listTemplate.ItemTemplate, itemPath, redactedPaths);
+                    var redacted = RedactConcreteNode(current, listTemplate.ItemTemplate, itemPath, redactedPaths, knownPropertiesOnly);
                     if (!ReferenceEquals(current, redacted))
                     {
                         jsonArray[index] = redacted;
                     }
                 }
                 break;
+            case not JsonValue when schema.NodeKind == ConfigurationNodeKind.Scalar && schema.ValueKind != ConfigurationValueKind.Json && knownPropertiesOnly:
+            case not null when schema.NodeKind != ConfigurationNodeKind.Scalar && knownPropertiesOnly:
+                throw new JsonException("The configuration value does not match its declared shape.");
         }
 
         return node;

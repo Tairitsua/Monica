@@ -26,7 +26,7 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
             isSensitive,
             definitionDisplay,
             targetDisplay,
-            redactedLabel);
+            _ => redactedLabel);
     }
 
     private static ConfigurationStoredValue? CurrentValue(
@@ -52,7 +52,30 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
             isSensitive,
             definitionDisplay,
             targetDisplay,
-            redactedLabel);
+            _ => redactedLabel);
+    }
+
+    internal static (string Before, string After) BuildComparison(IReadOnlyList<ConfigurationValueHistory> rows,
+        bool rollback, bool live, IReadOnlyDictionary<string, ConfigurationStoredValue?> current,
+        Func<ConfigurationValueHistory, bool> sensitive, Func<string, string> definitionDisplay,
+        Func<ConfigurationValueHistory, string> targetDisplay, string hidden, string hiddenBefore, string hiddenAfter, bool singleValue = false)
+    {
+        ConfigurationStoredValue? Before(HistoryPathGroup group) => rollback ? CurrentValue(group.Latest, current)
+            : live ? group.Latest.NewValue : group.Earliest.OldValue;
+        ConfigurationStoredValue? After(HistoryPathGroup group) => rollback ? group.Earliest.OldValue
+            : live ? CurrentValue(group.Latest, current) : group.Latest.NewValue;
+        bool HasHiddenChange(HistoryPathGroup group)
+        {
+            var left = Before(group);
+            var right = After(group);
+            // An undisclosed live value supplies no equality evidence.
+            if (live && right is null) return false;
+            if (left is null || right is null) return left != right;
+            try { return !JsonNode.DeepEquals(JsonNode.Parse(left.Json), JsonNode.Parse(right.Json)); }
+            catch (JsonException) { return !string.Equals(left.Json, right.Json, StringComparison.Ordinal); }
+        }
+        return (BuildSnapshot(rows, Before, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenBefore : hidden, singleValue),
+            BuildSnapshot(rows, After, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenAfter : hidden, singleValue));
     }
 
     private static string BuildSnapshot(
@@ -61,7 +84,8 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
         Func<ConfigurationValueHistory, bool> isSensitive,
         Func<string, string> definitionDisplay,
         Func<ConfigurationValueHistory, string> targetDisplay,
-        string redactedLabel)
+        Func<HistoryPathGroup, string> redactedLabel,
+        bool singleValue = false)
     {
         var groups = CollapseByPath(rows, isSensitive).ToArray();
         if (groups.Length == 0)
@@ -69,9 +93,9 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
             return "null";
         }
 
-        if (groups.Length == 1 && groups[0].Earliest.LogicalPath.Depth == 0)
+        if (groups.Length == 1 && (singleValue || groups[0].Earliest.LogicalPath.Depth == 0))
         {
-            return FormatJson(CreateNode(selectValue(groups[0]), groups[0].IsSensitive, redactedLabel));
+            return FormatJson(CreateNode(selectValue(groups[0]), groups[0].IsSensitive, redactedLabel(groups[0])));
         }
 
         var includeDefinitionRoot = groups
@@ -89,7 +113,7 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
         foreach (var group in groups)
         {
             var row = group.Earliest;
-            var node = CreateNode(selectValue(group), group.IsSensitive, redactedLabel);
+            var node = CreateNode(selectValue(group), group.IsSensitive, redactedLabel(group));
             var destinationRoot = root;
             if (includeTargetRoot)
             {

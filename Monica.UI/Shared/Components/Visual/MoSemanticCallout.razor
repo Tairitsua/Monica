@@ -1,10 +1,10 @@
 @* Semantic annotation: a soft state surface, an icon tile, and evidence linked to the responsible record. *@
-<div class="mo-vl-callout @Severity.ToCssClass() @Class" role="note">
+<div class="mo-vl-callout @Severity.ToCssClass() @(Compact ? "mo-vl-callout--compact" : null) @Class" role="note">
     <span class="mo-vl-callout-mark" aria-hidden="true">
-        <MoIcon Icon="@ResolvedIcon" Size="20px" />
+        <MoIcon Icon="@ResolvedIcon" Size="@(Compact ? "16px" : "20px")" />
     </span>
     <div class="mo-vl-callout-content">
-        <p class="mo-vl-callout-title">@Title</p>
+        @if (!string.IsNullOrWhiteSpace(Title)) { <p class="mo-vl-callout-title">@Title</p> }
         <div class="mo-vl-callout-body">@ChildContent</div>
     </div>
 </div>
@@ -13,8 +13,11 @@
     /// <summary>Gets or sets the state severity; use Info, Success, Warning, or Error so the fill stays semantic.</summary>
     [Parameter, EditorRequired] public MoVisualRole Severity { get; set; } = MoVisualRole.Info;
 
-    /// <summary>Gets or sets the callout title.</summary>
-    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    /// <summary>Gets or sets the optional callout title. A body-only note omits the title line.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>Gets or sets whether to use the shorter inset evidence-note layout. Defaults to false.</summary>
+    [Parameter] public bool Compact { get; set; }
 
     /// <summary>Gets or sets the body; link the responsible record with a mo-vl-link control.</summary>
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;

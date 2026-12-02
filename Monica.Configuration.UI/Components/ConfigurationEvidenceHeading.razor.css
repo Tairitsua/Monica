@@ -1,0 +1,5 @@
+.cfg-evidence-heading { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.cfg-evidence-name { min-width: 0; }
+.cfg-evidence-name > p { margin: 0 0 3px; color: color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary)); font-size: 11px; font-weight: 650; letter-spacing: .025em; }
+.cfg-evidence-name ::deep h2 { overflow-wrap: anywhere; }
+.cfg-evidence-tile { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface)); color: color-mix(in srgb, var(--mo-vl-role) 75%, var(--mud-palette-text-primary)); }

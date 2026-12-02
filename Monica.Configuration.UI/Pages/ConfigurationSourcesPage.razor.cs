@@ -1,8 +1,8 @@
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Monica.Configuration.Models;
-using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
-using MudBlazor;
 
 namespace Monica.Configuration.UI.Pages;
 
@@ -14,12 +14,14 @@ public partial class ConfigurationSourcesPage
     public const string PAGE_URL = ConfigurationUiRoutes.SOURCES_ROUTE;
     private readonly ConfigurationOperationLifetime _operations = new();
     private ConfigurationSourcesPageState? _state;
-    private bool _fileDialogOpen;
-    private IReadOnlyList<ConfigurationSourceInventory> _sourceInventories => _state?.SourceInventories.Value ?? [];
+    [SupplyParameterFromQuery(Name = "file")] private string? FileKey { get; set; }
+    private ConfigurationScrollInteropSession? _scroll;
+    private int? _scrollToPriority;
+    private IReadOnlyList<ConfigurationSourceInventory> _sourceInventories => _state?.SourceInventories.Value ?? _state?.SourceInventories.StaleValue ?? [];
     private bool _loading => _state?.Loading ?? true;
-    private bool _hasLoadedSourceInventories => _state?.SourceInventories.HasLoaded ?? false;
+    private bool _hasLoadedSourceInventories => _state?.SourceInventories.HasLoaded == true || _state?.SourceInventories.StaleValue is not null;
     private string? _sourceInventoryLoadError => _state?.SourceInventories.Error;
-    private DateTimeOffset? _sourceInventoriesObservedAtUtc => _state?.SourceInventories.ObservedAtUtc;
+    private DateTimeOffset? _sourceInventoriesObservedAtUtc => _state?.SourceInventories.ObservedAtUtc ?? _state?.SourceInventories.StaleAt;
 
     protected override async Task OnInitializedAsync()
     {
@@ -34,33 +36,23 @@ public partial class ConfigurationSourcesPage
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    private async Task ViewFileAsync(ConfigurationSourceDescriptor source)
+    private void ShowFile(string? key) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("file", key), replace: true);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var sourceKey = source.SourceKey;
-        var title = L["Sources:File:Title", source.DisplayName].Value;
-        var admitted = false;
-        if (!_operations.TryApply(() =>
-            {
-                if (_fileDialogOpen) return;
-                _fileDialogOpen = admitted = true;
-            }) || !admitted) return;
-        try
-        {
-            var parameters = new DialogParameters<ConfigurationSourceFileDialog>();
-            parameters.Add(dialog => dialog.SourceKey, sourceKey);
-            await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationSourceFileDialog>(title, parameters,
-                new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }));
-        }
-        catch (OperationCanceledException) when (_operations.IsRetired) { }
-        catch (Exception exception) when (!_operations.IsRetired)
-        {
-            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {exception.Message}", Severity.Error);
-        }
-        finally { _operations.TryApply(() => _fileDialogOpen = false); }
+        if (_scrollToPriority is not { } priority || _operations.IsRetired) return;
+        _scrollToPriority = null;
+        _scroll ??= new(JS);
+        await _scroll.ScrollIntoViewAsync($"cfg-source-dossier-{priority}");
     }
 
-    /// <summary>Closes owned file dialogs and joins actual reads and native results before releasing the page.</summary>
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    /// <summary>Drains inventory reads and retires the page's scrolling interop module.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _operations.RetireAsync();
+        if (_scroll is not null) await _scroll.DisposeAsync();
+    }
 
     private string SourcePath(ConfigurationSourceDescriptor source)
     {
@@ -140,7 +132,7 @@ public partial class ConfigurationSourcesPage
             return null;
         }
 
-        return _sourceInventories
+        return item.OverridingSource ?? _sourceInventories
             .OrderByDescending(static inventory => inventory.Source.PriorityIndex)
             .FirstOrDefault(inventory =>
                 !string.Equals(inventory.Source.SourceKey, currentSource.SourceKey, StringComparison.Ordinal)
@@ -169,11 +161,66 @@ public partial class ConfigurationSourcesPage
         int EffectiveCount,
         int UnmanagedCount);
 
-    private string _sourceSearchText = string.Empty;
-    private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => string.IsNullOrWhiteSpace(_sourceSearchText)
-        ? _sourceInventories : _sourceInventories.Where(inventory => SourceMatches(inventory.Source));
+    [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }
+    [SupplyParameterFromQuery(Name = "filter")] private string? Filter { get; set; }
+    [SupplyParameterFromQuery(Name = "provider")] private string? Provider { get; set; }
+    private static readonly (string Id, string Label)[] SourceFilters =
+        [("All", "Console:Sources:FilterAll"), ("Writable", "Console:Sources:FilterWritable"),
+         ("Overridden", "Console:Sources:FilterOverridden"), ("Managed", "Console:Sources:FilterManaged")];
+    private readonly Dictionary<string, ElementReference> _ladder = [];
+    private readonly Dictionary<string, bool> _opened = [];
+    private string? ActiveKey => Provider ?? _sourceInventories.FirstOrDefault()?.Source.SourceKey;
+    private int Effective => _sourceInventories.Sum(i => i.EffectiveValueCount);
+    private int ManagedEffective => _sourceInventories.Sum(i => i.Items.Count(v => v.IsManagedByMonica && v.IsEffective));
+    private int Shadowed => _sourceInventories.Sum(i => i.SuppliedValueCount - i.EffectiveValueCount);
+    private string BarWidth(int count) => FormattableString.Invariant($"width:{100d * count / Math.Max(1, _sourceInventories.Max(i => i.SuppliedValueCount)):0.###}%");
 
-    private bool SourceMatches(ConfigurationSourceDescriptor source) =>
-        new[] { source.DisplayName, source.SourceKey, source.PhysicalPath, source.SourcePath, source.ProviderType, source.Kind.ToString() }
-            .Any(value => value?.Contains(_sourceSearchText, StringComparison.OrdinalIgnoreCase) == true);
+    private bool IsExpanded(string key) => _opened.TryGetValue(key, out var expanded) ? expanded :
+        Provider == key || _sourceInventories.Take(3).Any(i => i.Source.SourceKey == key);
+
+    private void SelectProvider(string key)
+    {
+        _opened[key] = true;
+        _scrollToPriority = _sourceInventories.FirstOrDefault(item => item.Source.SourceKey == key)?.Source.PriorityIndex;
+        var target = FilteredSourceInventories.Any(item => item.Source.SourceKey == key)
+            ? Navigation.GetUriWithQueryParameter("provider", key)
+            : Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["provider"] = key, ["q"] = null, ["filter"] = null });
+        Navigation.NavigateTo(target, replace: true);
+    }
+
+    private async Task MoveProviderAsync(KeyboardEventArgs args, string key)
+    {
+        var keys = _sourceInventories.Select(i => i.Source.SourceKey).ToArray();
+        var index = Array.IndexOf(keys, key);
+        if (index < 0) return;
+        var target = args.Key switch
+        {
+            "ArrowDown" => Math.Min(keys.Length - 1, index + 1),
+            "ArrowUp" => Math.Max(0, index - 1),
+            "Home" => 0,
+            "End" => keys.Length - 1,
+            _ => -1
+        };
+        if (target < 0) return;
+        var next = keys[target];
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", next), replace: true);
+        if (_ladder.TryGetValue(next, out var element)) await element.FocusAsync();
+    }
+
+    private void SelectFilter(string filter) => SetQuery(nameof(Filter), filter == "All" ? null : filter);
+    private void SetQuery(string name, string? value) => Navigation.NavigateTo(
+        Navigation.GetUriWithQueryParameter(name == nameof(Search) ? "q" : "filter", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
+
+    private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => _sourceInventories.Where(inventory =>
+        (Filter switch { "Writable" => inventory.Source.IsWritable, "Managed" => inventory.Source.IsManagedByMonica,
+            "Overridden" => inventory.SuppliedValueCount > inventory.EffectiveValueCount, _ => true }) && SourceMatches(inventory));
+
+    private bool SourceMatches(ConfigurationSourceInventory inventory)
+    {
+        if (string.IsNullOrWhiteSpace(Search)) return true;
+        bool Matches(string? text) => text?.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase) == true;
+        var source = inventory.Source;
+        return new[] { source.DisplayName, source.SourceKey, source.PhysicalPath, source.SourcePath, source.ProviderType, source.Kind.ToString() }.Any(Matches)
+            || inventory.Items.Any(i => Matches(i.ConfigurationPath) || Matches(i.DefinitionKey) || Matches(i.DefinitionDisplayName) || Matches(i.NodeLabel));
+    }
 }

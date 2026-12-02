@@ -9,9 +9,9 @@
 @inject IJSRuntime JSRuntime
 @inject IBrowserStorage BrowserStorage
 <div class="chat-container" @ref="_root">
-    <div class="reading-resize-guides @(ShowTrajectory ? "hidden-guides" : null)">
-        <div class="reading-resize-handle left-handle" data-reading-resize="left" role="separator" tabindex="0" aria-orientation="vertical" aria-label="@L["Workbench:ResizeReadingWidth"]" title="@L["Workbench:ResizeReadingWidthHint"]"></div>
-        <div class="reading-resize-handle right-handle" data-reading-resize="right" role="separator" tabindex="0" aria-orientation="vertical" aria-label="@L["Workbench:ResizeReadingWidth"]" title="@L["Workbench:ResizeReadingWidthHint"]"></div>
+    <div class="reading-resize-guides" hidden="@ShowTrajectory">
+        @ReadingGuide("left")
+        @ReadingGuide("right")
     </div>
     @if (State.HasHistoryConflict)
     {
@@ -114,13 +114,34 @@
 
     private Task UseStarterAsync(string text) => _composer?.UseStarterAsync(text) ?? Task.CompletedTask;
 
+    private RenderFragment ReadingGuide(string side) => @<div class="reading-resize-handle @(side)-handle"
+        data-reading-resize="@side" role="separator" tabindex="0" aria-orientation="vertical"
+        aria-label="@L["Workbench:ResizeReadingWidth"]" title="@L["Workbench:ResizeReadingWidthHint"]">
+        <span class="reading-resize-line" aria-hidden="true"></span>
+        <span class="reading-resize-thumb" aria-hidden="true"></span>
+        <span class="reading-resize-badge" aria-hidden="true"></span>
+    </div>;
+
     internal async Task OpenSettingsAsync()
     {
-        if (_disposed || _readingWidth is null) return;
-        if (await State.OpenConversationSettingsAsync(_readingWidth.CurrentWidth) is { } width && !_disposed)
-            await _readingWidth.ApplyPreferredAsync(width);
+        if (_disposed || _settingsOpen || _readingWidth is not { } readingWidth) return;
+        _settingsOpen = true;
+        try
+        {
+            var current = await readingWidth.GetPreferredAsync();
+            if (_disposed) return;
+            if (await State.OpenConversationSettingsAsync(current, width => readingWidth.PreviewAsync(width)) is { } width && !_disposed)
+                await readingWidth.ApplyPreferredAsync(width);
+        }
+        finally
+        {
+            if (!_disposed) await readingWidth.PreviewAsync(null);
+            _settingsOpen = false;
+        }
     }
+
     private ChatReadingWidthSession? _readingWidth;
+    private bool _settingsOpen;
     private bool _disposed;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

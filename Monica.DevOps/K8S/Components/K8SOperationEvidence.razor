@@ -1,74 +1,69 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.DevOps.K8S.Models
-@using Monica.DevOps.Localization
 @inject IStringLocalizer<K8SResource> L
+@inject MoTimeFormatter Time
 
-<div class="k8s-operation-evidence">
-    <section class="evidence-panel @(Failure is null ? "evidence--completed" : "evidence--failed")" role="status" aria-live="polite">
-        <div class="evidence-summary">
-            <span class="evidence-icon"><MoIcon Icon="@(Failure is null ? MoIcons.Success : MoIcons.Error)" Size="1.25rem" /></span>
-            <div>
-                <h2>@L[Failure is null ? "Workbench:Operation:Completed" : "Workbench:Operation:Failed"]</h2>
-                <p class="operation-context">@Namespace · @Scope · @UiTime.Format(CompletedAt)</p>
-                <p class="evidence-finding">@(Failure ?? L["Workbench:Operation:Readiness"].Value)</p>
-                @if (Failure is not null) { <p class="evidence-warning">@L["Workbench:Operation:Partial"]</p> }
-            </div>
+<section class="k8-receipt @(Failure is null ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Error.ToCssClass())" aria-live="polite">
+    <div class="k8-receipt-top">
+        <span class="k8-receipt-icon"><MoIcon Icon="@(Failure is null ? MoIcons.Success : MoIcons.Error)" Size="17px" /></span>
+        <div class="k8-receipt-main">
+            <h2>@L[Failure is null ? "Workspace:OpCompleted" : "Workspace:OpFailed"]</h2>
+            <p class="k8-receipt-prov"><b class="mono">@Namespace</b> · @Scope · <time class="mono">@Time.Format(CompletedAt)</time></p>
+            <p class="k8-receipt-note">@(Failure ?? L["Workspace:OpReadinessNote"].Value)</p>
+            @if (Failure is not null) { <p class="k8-receipt-note">@L["Workspace:OpPartialNote"]</p> }
         </div>
-        @if (Failure is null)
-        {
-            <details class="evidence-disclosure">
-                <summary>@L["Workbench:Operation:Details"]</summary>
-                <div class="operation-details">
-                    <dl class="evidence-facts">
-                        <div><dt>@L["Workbench:Operation:Targets"]</dt><dd>@(Restart?.AffectedTargets.Count ?? Scale?.AffectedTargets.Count ?? 0)</dd></div>
-                        <div><dt>@L["Workbench:Operation:Workloads"]</dt><dd>@(Restart?.Workloads.Count ?? Scale?.Workloads.Count ?? 0)</dd></div>
-                        <div><dt>@L["Workbench:Operation:Commands"]</dt><dd>@(Restart?.ExecutedCommands.Count ?? Scale?.ExecutedCommands.Count ?? 0)</dd></div>
-                    </dl>
+        <button type="button" class="k8-icon-button" aria-label="@L["Workspace:OpDismiss"]" title="@L["Workspace:OpDismiss"]" @onclick="Dismiss"><MoIcon Icon="@MoIcons.Close" Size="15px" /></button>
+    </div>
+    @if (Failure is null)
+    {
+        var targets = Restart?.AffectedTargets ?? Scale?.AffectedTargets ?? [];
+        var commands = Restart?.ExecutedCommands ?? Scale?.ExecutedCommands ?? [];
+        var count = Restart?.Workloads.Count ?? Scale?.Workloads.Count ?? 0;
+        var commandText = string.Join(Environment.NewLine, commands);
+        <details class="k8-receipt-detail">
+            <summary>@L["Workspace:OpDetailsToggle"]</summary>
+            <div class="k8-receipt-body">
+                <div class="k8-receipt-grid">
                     <section>
-                        <h3>@L["Workbench:Operation:Targets"]</h3>
-                        <ul class="evidence-list">@foreach (var target in Restart?.AffectedTargets ?? Scale?.AffectedTargets ?? []) { <li>@target</li> }</ul>
+                        <h3>@L["Workspace:ReceiptTargets", targets.Count]</h3>
+                        <ul>@foreach (var target in targets) { <li class="mono">@target</li> }</ul>
                     </section>
                     <section>
-                        <h3>@L["Workbench:Operation:Workloads"]</h3>
-                        <ul class="evidence-list evidence-list--workloads">
-                            @foreach (var workload in Restart?.Workloads ?? []) { <li><span>@workload.DisplayName</span><span class="workload-replicas">@workload.ReplicaStatus</span></li> }
+                        <h3>@L["Workspace:ReceiptWorkloads", count]</h3>
+                        <ul>
+                            @foreach (var workload in Restart?.Workloads ?? [])
+                            { <li class="mono">@workload.DisplayName · @workload.ReadyReplicas/@workload.DesiredReplicas</li> }
                             @foreach (var workload in Scale?.Workloads ?? [])
                             {
-                                <li><span>@workload.Kind/@workload.Name</span><span class="workload-replicas">@L["OperationReview:ReplicaChange"]: @workload.CurrentReplicas → @workload.TargetReplicas<small>@L["OperationReview:RecordedReplicas"]: @(workload.PreviousReplicas?.ToString() ?? L["Common:Empty"].Value)</small></span></li>
+                                <li class="mono">@workload.DisplayName · @workload.CurrentReplicas → @workload.TargetReplicas
+                                    @if (workload.PreviousReplicas is { } previous)
+                                    { <MoValueMark Role="MoVisualRole.Primary">@L["Workspace:OpPrevTag", previous]</MoValueMark> }
+                                </li>
                             }
                         </ul>
                     </section>
-                    @if ((Restart?.IgnoredTargets.Count ?? Scale?.IgnoredTargets.Count ?? 0) > 0)
-                    {
-                        <section>
-                            <h3>@L["Workbench:Operation:Ignored"]</h3>
-                            <ul class="evidence-list">
-                                @foreach (var target in Restart?.IgnoredTargets ?? []) { <li><span>@target.DisplayName</span><small>@target.Reason</small></li> }
-                                @foreach (var target in Scale?.IgnoredTargets ?? []) { <li><span>@target.DisplayName</span><small>@target.Reason</small></li> }
-                            </ul>
-                        </section>
-                    }
-                    <section>
-                        <h3>@L["Workbench:Operation:Commands"]</h3>
-                        <div class="executed-commands"><pre>@string.Join(Environment.NewLine, Restart?.ExecutedCommands ?? Scale?.ExecutedCommands ?? [])</pre></div>
-                    </section>
                 </div>
-            </details>
-        }
-    </section>
-</div>
+                @if ((Restart?.IgnoredTargets.Count ?? Scale?.IgnoredTargets.Count ?? 0) is > 0 and var ignored)
+                {
+                    <h3>@L["Workspace:ReceiptIgnored", ignored]</h3>
+                    <ul>
+                        @foreach (var reason in Restart?.IgnoredTargets ?? []) { <li><span class="mono">@reason.DisplayName</span> · @reason.Reason</li> }
+                        @foreach (var reason in Scale?.IgnoredTargets ?? []) { <li><span class="mono">@reason.DisplayName</span> · @reason.Reason</li> }
+                    </ul>
+                }
+                <div class="k8-receipt-command-head"><h3>@L["Workspace:ReceiptCommands", commands.Count]</h3>
+                    <MoCopyButton Value="@commandText" Label="@L["Workspace:CopyCommands"]" />
+                </div>
+                <pre class="k8-code">@commandText</pre>
+            </div>
+        </details>
+    }
+</section>
 
 @code {
-    /// <summary>The actual completed restart result, when this operation restarted workloads.</summary>
     [Parameter] public K8SRestartResult? Restart { get; set; }
-    /// <summary>The actual completed scale result, when this operation changed replicas.</summary>
     [Parameter] public K8SScaleResult? Scale { get; set; }
-    /// <summary>The actual failed command envelope message; partial effects are unknown.</summary>
     [Parameter] public string? Failure { get; set; }
-    /// <summary>The captured operation namespace.</summary>
     [Parameter] public string Namespace { get; set; } = string.Empty;
-    /// <summary>The actual backend scope for completed commands, or localized attempted request scope on failure.</summary>
     [Parameter] public string Scope { get; set; } = string.Empty;
-    /// <summary>The backend completion time or failed attempt completion time.</summary>
     [Parameter] public DateTimeOffset CompletedAt { get; set; }
+    [Parameter] public EventCallback Dismiss { get; set; }
 }

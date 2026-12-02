@@ -21,11 +21,15 @@
     @if (_projection is { } result && _projectionEvidence is { } evidence)
     {
         <DiffResultPresentation Result="@result" IsCurrent="@(evidence.Input == state.Draft)"
-                                InputsEmpty="@evidence.Input.IsEmpty" ComparedAt="@evidence.ReceivedAt" ViewMode="@ViewMode" />
+                                InputsEmpty="@evidence.Input.IsEmpty" ComparedAt="@evidence.ReceivedAt" ViewMode="@ViewMode"
+                                Embedded="@Embedded" Flush="@Flush" MaxBodyHeight="@MaxBodyHeight"
+                                OriginalLabel="@OriginalLabel" UpdatedLabel="@UpdatedLabel"
+                                PathTargets="@(evidence.Input.OriginText == OriginText && evidence.Input.NewText == NewText ? PathTargets : null)"
+                                SelectedPath="@SelectedPath" ModeChanged="@ModeSelection" />
     }
     else if (!state.IsBusy && state.Failure is null)
     {
-        <p class="diff-viewer__uncomputed">@L["DiffViewer:Uncomputed"]</p>
+        <p class="diff-viewer__uncomputed">@L[Embedded && state.Draft?.IsEmpty == true ? "DiffViewer:BothEmpty" : "DiffViewer:Uncomputed"]</p>
     }
 </div>
 
@@ -50,6 +54,27 @@
     /// unrelated parent rerenders; a different parent value resets the local effective layout.
     /// </summary>
     [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Unified;
+
+    /// <summary>Use the compact comparison deck whose title and scope are provided by the owning surface.</summary>
+    [Parameter] public bool Embedded { get; set; }
+    /// <summary>Let an enclosing card frame the embedded reader without a nested border.</summary>
+    [Parameter] public bool Flush { get; set; }
+    /// <summary>Optional bound for the code viewport. Embedded mode defaults to 26rem.</summary>
+    [Parameter] public string? MaxBodyHeight { get; set; }
+    /// <summary>Optional original source label shown in the comparison.</summary>
+    [Parameter] public string? OriginalLabel { get; set; }
+    /// <summary>Optional updated source label shown in the comparison.</summary>
+    [Parameter] public string? UpdatedLabel { get; set; }
+    /// <summary>Optional domain targets with line ranges in the exact admitted input documents.</summary>
+    [Parameter] public IReadOnlyList<DiffPathTarget>? PathTargets { get; set; }
+    /// <summary>Optional path key to reveal in the accepted full comparison.</summary>
+    [Parameter] public string? SelectedPath { get; set; }
+
+    private EDiffHighlightMode? _localMode;
+    private EDiffHighlightMode? _previousMode;
+    private EventCallback<EDiffHighlightMode> ModeSelection => Embedded
+        ? EventCallback.Factory.Create<EDiffHighlightMode>(this, ChangeModeAsync)
+        : default;
 
     private DiffComparisonController _comparison = null!;
     private DiffComparisonEvidence? _projectionEvidence;
@@ -97,7 +122,26 @@
         StateHasChanged();
     }
 
-    private DiffComparisonInput CaptureDraft() => DiffComparisonInput.Capture(OriginText, NewText, Options);
+    private DiffComparisonInput CaptureDraft()
+    {
+        if (_previousMode != Options?.Mode)
+        {
+            _previousMode = Options?.Mode;
+            _localMode = null;
+        }
+
+        var input = DiffComparisonInput.Capture(OriginText, NewText, Options);
+        return _localMode is { } mode
+            ? input with { Options = (input.Options ?? DiffComparisonOptions.Capture(new())) with { Mode = mode } }
+            : input;
+    }
+
+    private async Task ChangeModeAsync(EDiffHighlightMode mode)
+    {
+        if (_projection?.Options.Mode == mode) return;
+        _localMode = mode;
+        await RefreshDiffAsync();
+    }
     private void SynchronizeProjection()
     {
         var accepted = _comparison.State.Accepted;

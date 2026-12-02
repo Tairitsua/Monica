@@ -1,0 +1,180 @@
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<MoSideSheet Open="true" DismissRequested="Dismissed" Width="640px" Compact="true" FocusHeadingOnOpen="true">
+    <TitleContent>
+        <div class="configuration-validation-sheet-heading">
+            <ConfigurationEvidenceHeading Title="@L["Validation:DiagnosticsTitle"]" Icon="@MoIcons.ShieldCheck" Role="@HeaderRole" />
+        </div>
+    </TitleContent>
+    <ChildContent>
+        <div class="configuration-validation-sheet">
+            <ConfigurationEvidenceTabs ActivePanelIndex="@ActivePanelIndex" ActivePanelIndexChanged="ActivePanelIndexChanged">
+                <MudTabPanel Text="@L["Validation:SourceTitle"]">
+                    <TabContent>@ConfigurationEvidenceTabs.Label(L["Validation:SourceTitle"], RuntimeReport?.IssueCount)</TabContent>
+                    <ChildContent>
+                        <div class="configuration-validation-sheet-body">
+                            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Validation:SourceNotice"]</MoSemanticCallout>
+                            @if (Loading)
+                            {
+                                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Validation:Pending"]</p></div>
+                            }
+                            else if (RuntimeReport is not { } runtime)
+                            {
+                                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@((RuntimeError ?? L["State:RuntimeValidation:Unavailable"].Value))</MoSemanticCallout>
+                            }
+                            else if (runtime.DefinitionReports.Count > 0)
+                            {
+                                @foreach (var report in runtime.DefinitionReports)
+                                {
+                                    @RuntimeCard(DefinitionName(report.DefinitionKey), report.DefinitionKey, report.ValidationRevision,
+                                        report.Coverage, report.IsValid, RuntimeIssues.Where(issue => SameKey(issue.DefinitionKey, report.DefinitionKey)).ToArray())
+                                }
+                            }
+                            else
+                            {
+                                @RuntimeCard(L["Validation:Aggregate"], null, runtime.ValidationRevision,
+                                    runtime.Coverage, runtime.IsValid, RuntimeIssues)
+                            }
+                        </div>
+                    </ChildContent>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["Validation:OptionsTitle"]">
+                    <TabContent>@ConfigurationEvidenceTabs.Label(L["Validation:OptionsTitle"], OptionsError is null && !Loading ? OptionsCount : null)</TabContent>
+                    <ChildContent>
+                        <div class="configuration-validation-sheet-body">
+                            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["Validation:OptionsNotice"]</MoSemanticCallout>
+                            @if (Loading)
+                            {
+                                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Validation:Pending"]</p></div>
+                            }
+                            else if (OptionsError is not null)
+                            {
+                                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@OptionsError</MoSemanticCallout>
+                            }
+                            else if (OptionsKeys.Count == 0)
+                            {
+                                <p class="configuration-validation-empty">@L["Validation:NoObserved"]</p>
+                            }
+                            else
+                            {
+                                @foreach (var key in OptionsKeys)
+                                {
+                                    var attempt = OptionsReports.FirstOrDefault(item => SameKey(item.DefinitionKey, key));
+                                    <section class="configuration-validation-sheet-card" @key="key">
+                                        <header class="configuration-validation-sheet-card-head">
+                                            <div><h3>@DefinitionName(key)</h3><code>@key</code></div>
+                                            @if (attempt is null)
+                                            {
+                                                @Status(MoVisualRole.Neutral, L["Validation:UnobservedBadge"])
+                                            }
+                                            else
+                                            {
+                                                @Status(ReportRole(attempt.Coverage, attempt.IsValid, attempt.IssueCount), L[CoverageKey(attempt.Coverage, attempt.IsValid)])
+                                            }
+                                        </header>
+                                        @if (attempt is null)
+                                        {
+                                            <p>@L["Validation:NoObserved"]</p>
+                                        }
+                                        else
+                                        {
+                                            <div class="configuration-validation-attempt">
+                                                <span>@L["Validation:ObservedAt", TimeDisplay.Format(attempt.AttemptedAt)]</span>
+                                                <span>@L["Validation:Attempt", attempt.AttemptId]</span>
+                                                <span>@(string.IsNullOrEmpty(attempt.OptionsName) ? L["Validation:DefaultName"].Value : attempt.OptionsName)</span>
+                                            </div>
+                                            <ConfigurationValidationIssueList Issues="@attempt.Issues.Select(issue => ConfigurationValidationPresentation.FromRuntime(issue, actualOptions: true)).ToArray()"
+                                                                              ShowDefinition="false" JumpRequested="JumpRequested" />
+                                        }
+                                    </section>
+                                }
+                            }
+                        </div>
+                    </ChildContent>
+                </MudTabPanel>
+            </ConfigurationEvidenceTabs>
+        </div>
+    </ChildContent>
+</MoSideSheet>
+
+@code {
+    /// <summary>Gets or sets the active diagnostics tab represented by the caller's route.</summary>
+    [Parameter] public int ActivePanelIndex { get; set; }
+    /// <summary>Gets or sets the callback that changes the route's tab.</summary>
+    [Parameter] public EventCallback<int> ActivePanelIndexChanged { get; set; }
+    /// <summary>Gets or sets the dismissal callback owned by the calling route.</summary>
+    [Parameter, EditorRequired] public EventCallback Dismissed { get; set; }
+    /// <summary>Gets or sets whether the caller is loading the diagnostics.</summary>
+    [Parameter] public bool Loading { get; set; }
+    /// <summary>Gets or sets the accepted effective-source report.</summary>
+    [Parameter] public ConfigurationValidationReport? RuntimeReport { get; set; }
+    /// <summary>Gets or sets the load error for effective-source evidence.</summary>
+    [Parameter] public string? RuntimeError { get; set; }
+    /// <summary>Gets or sets the typed source diagnostics adapted by the caller.</summary>
+    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> RuntimeIssues { get; set; } = [];
+    /// <summary>Gets or sets the latest observed options reports.</summary>
+    [Parameter] public IReadOnlyList<ConfigurationOptionsValidationReport> OptionsReports { get; set; } = [];
+    /// <summary>Gets or sets the load error for observed options.</summary>
+    [Parameter] public string? OptionsError { get; set; }
+    /// <summary>Gets or sets the catalog used to label reports and identify unobserved options.</summary>
+    [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
+    /// <summary>Gets or sets the action that selects a field in the editor.</summary>
+    [Parameter] public EventCallback<ConfigurationValidationIssue> JumpRequested { get; set; }
+    /// <summary>Gets or sets the action that opens an issue's runtime source chain.</summary>
+    [Parameter] public EventCallback<ConfigurationValidationIssue> SourceChainRequested { get; set; }
+
+    private IReadOnlyList<string> OptionsKeys { get; set; } = [];
+    private int OptionsCount => OptionsKeys.Count;
+    private MoVisualRole HeaderRole => RuntimeReport?.IssueCount > 0 || OptionsReports.Any(attempt => !attempt.IsSchemaValid || attempt.IssueCount > 0)
+        ? MoVisualRole.Error
+        : RuntimeReport?.IsValid == true ? MoVisualRole.Success : MoVisualRole.Neutral;
+
+    protected override void OnParametersSet()
+    {
+        OptionsKeys = Definitions.Select(item => item.DefinitionKey)
+            .Concat((RuntimeReport?.DefinitionReports ?? []).Select(item => item.DefinitionKey))
+            .Concat(OptionsReports.Select(item => item.DefinitionKey))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private string DefinitionName(string key) => Definitions.FirstOrDefault(item => SameKey(item.DefinitionKey, key))?.DisplayName ?? key;
+    private static bool SameKey(string left, string right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static string CoverageKey(ConfigurationValidationCoverage coverage, bool valid) => coverage switch
+    {
+        ConfigurationValidationCoverage.Complete when valid => "Validation:Complete",
+        ConfigurationValidationCoverage.SchemaOnly => "Validation:SchemaOnly",
+        ConfigurationValidationCoverage.NotApplicable => "Validation:Skipped",
+        _ => "Validation:Failed"
+    };
+
+    private static MoVisualRole ReportRole(ConfigurationValidationCoverage coverage, bool valid, int issueCount) => coverage switch
+    {
+        ConfigurationValidationCoverage.NotApplicable => MoVisualRole.Neutral,
+        _ when issueCount > 0 => MoVisualRole.Error,
+        ConfigurationValidationCoverage.SchemaOnly => MoVisualRole.Warning,
+        ConfigurationValidationCoverage.Complete when valid => MoVisualRole.Success,
+        _ => MoVisualRole.Error
+    };
+
+    private static RenderFragment Status(MoVisualRole role, string label) => @<span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()">
+        <i class="mo-vl-status-dot" aria-hidden="true"></i>@label
+    </span>;
+
+    private RenderFragment RuntimeCard(string name, string? key, string? revision,
+        ConfigurationValidationCoverage coverage, bool valid, IReadOnlyList<ConfigurationValidationIssue> issues) =>
+        @<section class="configuration-validation-sheet-card">
+            <header class="configuration-validation-sheet-card-head">
+                <div>
+                    <h3>@name</h3>
+                    @if (key is not null)
+                    {
+                        <code>@key @if (!string.IsNullOrWhiteSpace(revision)) { <span title="@revision">· @ConfigurationSchemaIdentity.ShortHash(revision)</span> }</code>
+                    }
+                </div>
+                @Status(ReportRole(coverage, valid, issues.Count), L[issues.Count > 0 ? "Validation:Failed" : CoverageKey(coverage, valid)])
+            </header>
+            <ConfigurationValidationIssueList Issues="@issues" ShowDefinition="false" ShowRuntimeMetadata="true" ShowSourceChain="true"
+                                              JumpRequested="JumpRequested" SourceChainRequested="SourceChainRequested" />
+        </section>;
+}

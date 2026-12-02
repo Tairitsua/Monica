@@ -27,7 +27,7 @@ public class K8SClusterService(
         ArgumentNullException.ThrowIfNull(runtimeConfig);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(runtimeConfig.ExecutionNode))
+        if (string.IsNullOrWhiteSpace(runtimeConfig.ResolvedExecutionNode))
         {
             throw K8SOperationException.ExecutionNodeRequired();
         }
@@ -40,14 +40,17 @@ public class K8SClusterService(
         runtimeConfigStore.Update(runtimeConfig);
         logger.LogInformation(
             "Updated K8S runtime configuration. Execution node: {ExecutionNode}. Namespace scope count: {NamespaceCount}. Restriction count: {RestrictionCount}",
-            runtimeConfig.ExecutionNode,
+            runtimeConfig.ResolvedExecutionNode,
             runtimeConfig.NamespaceScope.Count,
             runtimeConfig.SensitiveOperationNameRestrictions.Count);
 
         return Task.CompletedTask;
     }
 
-    public async Task<IReadOnlyList<K8SNamespaceInfo>> ListNamespacesAsync(CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<K8SNamespaceInfo>> ListNamespacesAsync(CancellationToken cancellationToken = default) =>
+        (await DiscoverNamespaceScopeAsync(cancellationToken)).InScope;
+
+    internal async Task<K8SNamespaceDiscovery> DiscoverNamespaceScopeAsync(CancellationToken cancellationToken)
     {
         var runtimeConfig = runtimeConfigStore.GetCurrent();
 
@@ -62,27 +65,15 @@ public class K8SClusterService(
                 .ToList()
             : [];
 
-        if (runtimeConfig.NamespaceScope.Count == 0)
+        var observed = actualNamespaces.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var scope = runtimeConfig.NamespaceScope.Count == 0 ? actualNamespaces : runtimeConfig.NamespaceScope;
+        var inScope = scope.Select(name => new K8SNamespaceInfo
         {
-            return actualNamespaces
-                .Select(namespaceName => new K8SNamespaceInfo
-                {
-                    Name = namespaceName,
-                    Exists = true,
-                    IsInScope = true
-                })
-                .ToList();
-        }
-
-        var actualSet = actualNamespaces.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return runtimeConfig.NamespaceScope
-            .Select(namespaceName => new K8SNamespaceInfo
-            {
-                Name = namespaceName,
-                Exists = actualSet.Contains(namespaceName),
-                IsInScope = true
-            })
-            .ToList();
+            Name = name,
+            Exists = observed.Contains(name),
+            IsInScope = true
+        }).ToArray();
+        return new(inScope, observed, runtimeConfig.ResolvedExecutionNode, runtimeConfig.UserName);
     }
 
     public async Task<IReadOnlyList<K8SServiceSummary>> ListServicesAsync(string namespaceName, CancellationToken cancellationToken = default)
@@ -134,6 +125,8 @@ public class K8SClusterService(
         return new K8SNamespaceInventoryResult
         {
             Namespace = namespaceName,
+            ExecutionNode = runtimeConfig.ResolvedExecutionNode,
+            ExecutionUserName = runtimeConfig.UserName,
             Items = items,
             FetchedAtUtc = DateTimeOffset.UtcNow
         };

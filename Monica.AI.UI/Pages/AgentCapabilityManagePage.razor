@@ -278,47 +278,97 @@
     }
 
     private RenderFragment SkillInventory() => @<div class="aiw-table-wrap">
-        <table class="aiw-table">
-            <thead><tr>
-                <th scope="col">@L["Administration:Skills"]</th><th scope="col">@L["Capabilities:Administration:SourceFilter"]</th>
-                <th scope="col">@L["Workspace:AccessGates"]</th>
-                <th scope="col">@L["Workspace:ToolsAndResources"]</th><th scope="col">@L["Workspace:ExposedAsMcp"]</th><th scope="col">@L["Capabilities:Administration:EntrySetting"]</th>
-            </tr></thead>
+        <table class="aiw-table aiw-skill-inventory">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Workspace:SkillInventoryIdentity"]</th>
+                    <th scope="col" class="skill-source-column">@L["Workspace:SkillInventorySource"]</th>
+                    <th scope="col" class="skill-access-column">@L["Workspace:AccessGates"]</th>
+                    <th scope="col" class="skill-count-column is-num">@L["Workspace:ToolsAndResources"]</th>
+                    <th scope="col" class="skill-exposure-column">@L["Workspace:ExposedAsMcp"]</th>
+                    <th scope="col" class="skill-entry-column">@L["Capabilities:Administration:EntrySetting"]</th>
+                </tr>
+            </thead>
             <tbody>
                 @foreach (var entry in VisibleEntries)
                 {
                     var related = Related(entry);
                     <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
                         <td>@Identity(entry)</td>
-                        <td data-label="@L["Capabilities:Administration:SourceFilter"]"><div>
-                            <span class="mo-vl-badge @(entry.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span>
-                            <code class="aiw-sub-code">@(entry.RequiredModules.Count > 0 ? string.Join(", ", entry.RequiredModules) : L["Capabilities:Administration:NoRequiredModules"].Value)</code>
-                        </div></td>
-                        <td data-label="@L["Workspace:AccessGates"]"><div class="aiw-gate-triplet">
-                            @MiniGate("Workspace:CatalogCode", L["Capabilities:Administration:CatalogGate"], entry.IsCatalogEnabled, MoVisualRole.Primary)
-                            <i class="aiw-gate-sep">·</i>
-                            @MiniGate("Workspace:EntryCode", L["Capabilities:Administration:EntrySetting"], entry.IsEntryEnabled, MoVisualRole.Neutral)
-                            <i class="aiw-gate-sep">·</i>
-                            @MiniGate("Workspace:ImplementationCode", L["Workspace:ImplementationModules"], IsSkillImplementationReady(entry), MoVisualRole.Warning)
-                            @Status(entry)
-                        </div>
-                        <div>
-                            @if (FormatDisabledReason(L, entry) is { } reason) { <span class="aiw-sub-reason">@reason</span> }</div></td>
-                        <td data-label="@L["Workspace:ToolsAndResources"]"><div><code>@entry.Tools.Count</code>
-                            @if (entry.Resources.Count > 0) { <span class="aiw-sub-meta">@L["Workspace:ResourceCount", entry.Resources.Count]</span> }
-                        </div></td>
-                        <td data-label="@L["Workspace:ExposedAsMcp"]"><div class="aiw-mcp-expose-cell">
+                        <td data-label="@L["Workspace:SkillInventorySource"]">
+                            <div>
+                                <span class="mo-vl-capsule @(entry.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span>
+                                @if (entry.RequiredModules.Count > 0)
+                                {
+                                    <code class="aiw-sub-code">@string.Join(", ", entry.RequiredModules)</code>
+                                }
+                                else
+                                {
+                                    <small class="aiw-sub-meta">@L["Capabilities:Administration:NoRequiredModules"]</small>
+                                }
+                            </div>
+                        </td>
+                        <td data-label="@L["Workspace:AccessGates"]">
+                            <div>
+                                <div class="skill-access-line">
+                                    <span class="skill-gate-sequence">
+                                        @MiniGate("Workspace:CatalogCode", L["Capabilities:Administration:CatalogGate"], entry.IsCatalogEnabled, MoVisualRole.Neutral)
+                                        <span class="aiw-gate-sep" aria-hidden="true">·</span>
+                                        @MiniGate("Workspace:EntryCode", L["Capabilities:Administration:EntrySetting"], entry.IsEntryEnabled, MoVisualRole.Neutral)
+                                        <span class="aiw-gate-sep" aria-hidden="true">·</span>
+                                        @MiniGate("Workspace:ImplementationCode", L["Workspace:ImplementationModules"], IsSkillImplementationReady(entry), MoVisualRole.Warning)
+                                    </span>
+                                    @Status(entry)
+                                </div>
+                                @if (FormatDisabledReason(L, entry) is { } reason)
+                                {
+                                    <small class="aiw-sub-reason">@reason</small>
+                                }
+                            </div>
+                        </td>
+                        <td class="is-num" data-label="@L["Workspace:ToolsAndResources"]">
+                            <div class="aiw-cap-cell-stack">
+                                <strong><code>@entry.Tools.Count</code></strong>
+                                @if (entry.Resources.Count > 0)
+                                {
+                                    <small>@L["Workspace:ResourceCount", entry.Resources.Count]</small>
+                                }
+                            </div>
+                        </td>
+                        <td data-label="@L["Workspace:ExposedAsMcp"]">
                             @if (entry.CanExposeAsMcpServer)
                             {
-                                <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
-                                    Disabled="@Busy" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]" />
-                                @if (IsExposurePending(entry, _state.Management!.McpEntries)) { <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:RestartRequired"]</span> }
-                                @if (related is not null) { <a class="aiw-inline-link" href="@InspectHref(related)">@L["Workspace:InspectMcp"]</a> }
+                                <div class="aiw-mcp-expose-cell">
+                                    <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled"
+                                                       ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
+                                                       Disabled="@Busy" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]"
+                                                       Label="@L[entry.IsMcpServerExposureEnabled ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]" />
+                                    @if (IsExposurePending(entry, _state.Management!.McpEntries))
+                                    {
+                                        <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:RestartRequired"]</span>
+                                    }
+                                    @if (related is not null)
+                                    {
+                                        <a class="aiw-inline-link" href="@InspectHref(related)">@L["Workspace:InspectMcp"]</a>
+                                    }
+                                </div>
                             }
-                            else { <span>—</span> }
-                        </div></td>
-                        <td data-label="@L["Capabilities:Administration:EntrySetting"]"><AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled" ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
-                            Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" /><a class="aiw-inline-link" href="@InspectHref(entry)">@L["Workspace:Inspect"] <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /></a></td>
+                            else
+                            {
+                                <span class="skill-exposure-unavailable">@L["Workspace:SkillMcpUnsupported"]</span>
+                            }
+                        </td>
+                        <td data-label="@L["Capabilities:Administration:EntrySetting"]">
+                            <div class="skill-entry-actions">
+                                <AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
+                                                   ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
+                                                   Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" />
+                                <a class="skill-inspect-link" href="@InspectHref(entry)">
+                                    @L["Workspace:Inspect"]
+                                    <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                                </a>
+                            </div>
+                        </td>
                     </tr>
                 }
             </tbody>
@@ -440,8 +490,13 @@
         </div>
     </div>;
 
-    private RenderFragment MiniGate(string code, string label, bool active, MoVisualRole role) =>
-        @<span class="aiw-mini-gate @(active ? "is-on" : "is-off") @role.ToCssClass()" title="@L["Workspace:PipLabel", label, L[active ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]]">@L[code]</span>;
+    private RenderFragment MiniGate(string code, string label, bool active, MoVisualRole blockedRole)
+    {
+        var role = active ? MoVisualRole.Success : blockedRole;
+        var description = L["Workspace:PipLabel", label, L[active ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]];
+        return @<span class="aiw-mini-gate @(active ? "is-on" : "is-off") @role.ToCssClass()"
+                      role="img" aria-label="@description" title="@description">@L[code]</span>;
+    }
 
     private static RenderFragment Issues(IReadOnlyList<string> issues) => @<MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
         <ul class="aiw-err-list">@foreach (var issue in issues) { <li>@issue</li> }</ul></MudAlert>;

@@ -1,138 +1,219 @@
-@using Monica.DevOps.K8S.Models
-@using Monica.DevOps.K8S.Support
-@using Monica.DevOps.Localization
-@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<K8SResource> L
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@inject MoTimeFormatter Time
 
-<div class="k8s-overview">
-    <section class="k8s-health @K8SInventoryPresentation.AttentionRole(_attention).ToCssClass()" aria-label="@L["Redesign:Readiness"]">
-        <p class="k8s-eyebrow"><span class="k8s-state-dot @(_attention.Count > 0 ? "is-attention" : _ready > 0 ? "is-success" : "is-neutral")"></span>@L["Redesign:Readiness"]</p>
-        <div class="k8s-ready-value"><MoDisplayValue Value="@_ready.ToString()" Unit="@($"/{_workloads.Count}")" /><span>@L["Redesign:Ready"]</span></div>
-        @if (_workloads.Count == 0)
-        { <p class="k8s-finding">@L["Redesign:NoWorkloads"]</p> }
-        else if (_attention.Count > 0)
+@{
+    var evidence = Workspace.Evidence!;
+    var unavailable = evidence.Capture.Items.Where(row => !IsService(row) && WorkloadHealth(row) == K8SWorkloadHealth.Unavailable).ToArray();
+    var degraded = evidence.Capture.Items.Where(row => !IsService(row) && WorkloadHealth(row) == K8SWorkloadHealth.Degraded).ToArray();
+    var unstable = evidence.Workloads.Where(row => WorkloadHealth(row) == K8SWorkloadHealth.PodAlert).ToArray();
+    var stopped = evidence.Workloads.Count(row => WorkloadHealth(row) == K8SWorkloadHealth.Stopped);
+    var ready = evidence.Workloads.Length - evidence.WorkloadAttention - stopped;
+    var role = unavailable.Length > 0 ? MoVisualRole.Error : evidence.WorkloadAttention > 0 ? MoVisualRole.Warning : MoVisualRole.Success;
+    var eligible = evidence.Services.Count(row => NameAllowed(row.Name, Workspace.Keywords));
+    var ns = evidence.Capture.Namespace;
+}
+<K8SDecision Label="@L["Workspace:ReadinessLabel"]" Value="@((evidence.WorkloadAttention > 0 ? evidence.WorkloadAttention : ready).ToString())"
+             Unit="@L[evidence.WorkloadAttention > 0 ? "Workspace:AttentionUnit" : "Workspace:ReadyUnit", evidence.Workloads.Length]" Role="@role">
+    <Reasons>
+        <K8SReason Role="MoVisualRole.Error" Label="@L["Workspace:ReasonUnavailable"]" Value="@unavailable.Length.ToString()" Zero="@(unavailable.Length == 0)" />
+        <K8SReason Role="MoVisualRole.Warning" Label="@L["Workspace:ReasonDegraded"]" Value="@degraded.Length.ToString()" Zero="@(degraded.Length == 0)" />
+        <K8SReason Role="MoVisualRole.Info" Label="@L["Workspace:ReasonPodAlert"]" Value="@unstable.Length.ToString()" Zero="@(unstable.Length == 0)" />
+        <K8SReason Role="MoVisualRole.Neutral" Label="@L["Workspace:ReasonStopped"]" Value="@stopped.ToString()" Zero="@(stopped == 0)" />
+        <K8SReason Role="MoVisualRole.Success" Label="@L["Workspace:ReasonReady"]" Value="@ready.ToString()" Zero="@(ready == 0)" />
+    </Reasons>
+    <ChildContent>
+        @if (evidence.Workloads.Length == 0)
         {
-            <p class="k8s-finding"><button class="k8s-inline-link" @onclick="() => OnAttentionSelected.InvokeAsync(true)">@L["Redesign:AttentionFinding", _attention.Count]</button>
-                @foreach (var row in _attention.Take(2))
-                { <button class="k8s-finding-target @K8SInventoryPresentation.HealthRole(row).ToCssClass()" @onclick="() => OnInspect.InvokeAsync(row)">@row.Name <span>@row.ReadyReplicas/@row.DesiredReplicas</span></button> }
-                <span>@L["Redesign:AffectedServices", _affectedServices]</span>
-            </p>
+            @L["Workspace:OpsFindingEmpty"]
+        }
+        else if (evidence.WorkloadAttention == 0)
+        {
+            @L["Workspace:ReadyFinding", ready]
+            @if (stopped > 0) { <MoValueMark Role="MoVisualRole.Neutral">@L["Workspace:OpsFindingStoppedTag", stopped]</MoValueMark> }
+            @MoRichFinding.Compose(L["Workspace:OrphanFinding"], Mark(MoVisualRole.Neutral, L["Workspace:OpsFindingOrphansTag", evidence.Orphans]))
         }
         else
-        { <p class="k8s-finding">@L["Redesign:ReadyFinding", _ready, _stopped]</p> }
-        <div class="k8s-workload-matrix" role="group" aria-label="@L["Redesign:WorkloadMap"]">
-            @foreach (var row in _workloads.OrderByDescending(K8SInventoryPresentation.NeedsAttention).ThenBy(x => x.ResourceType).ThenBy(x => x.Name))
+        {
+            @if (unavailable.FirstOrDefault() is { } failed)
             {
-                <button type="button" class="k8s-workload-dot @K8SInventoryPresentation.KindRole(row.ResourceType).ToCssClass() @(K8SInventoryPresentation.NeedsAttention(row) ? row.ReadyReplicas == 0 ? "needs-attention is-unavailable" : "needs-attention is-degraded" : row.DesiredReplicas == 0 ? "is-stopped" : null)"
-                        title="@($"{row.Kind}/{row.Name} · {row.ReadyReplicas}/{row.DesiredReplicas}")"
-                        aria-label="@L["Redesign:InspectWorkload", row.Kind, row.Name, row.ReadyReplicas, row.DesiredReplicas]" @onclick="() => OnInspect.InvokeAsync(row)"></button>
+                @MoRichFinding.Compose(L["Workspace:FailedFinding", "{0}", Replica(failed)], WorkloadLink(failed))
             }
-        </div>
-        <div class="k8s-matrix-legend">
-            @foreach (var kind in _workloads.Select(x => x.ResourceType).Distinct().Order())
-            { <span class="@K8SInventoryPresentation.KindRole(kind).ToCssClass()"><i></i>@L[$"ResourceTypes:{kind.ToDisplayName()}"] @_workloads.Count(x => x.ResourceType == kind)</span> }
-            @if (_attention.Count > 0) { <button class="k8s-attention-legend" @onclick="() => OnAttentionSelected.InvokeAsync(true)"><i></i>@L["Redesign:Attention"] @_attention.Count</button> }
-        </div>
-        <p class="k8s-overview-help">@L["Redesign:MatrixHelp"]</p>
-    </section>
-    <div class="k8s-overview-side">
-        <section class="k8s-restart-waves">
-            <div class="k8s-section-heading"><h2>@L["Redesign:RestartHistory"]</h2><span>@L["Redesign:RestartSource"]</span></div>
-            @if (_waves.Count == 0) { <p class="k8s-overview-help">@L["Redesign:NoRestartEvidence"]</p> }
+            @if (degraded.MaxBy(row => row.RestartCount) is { } limited)
+            {
+                @MoRichFinding.Compose(L["Workspace:DegradedFinding", "{0}", Replica(limited)], WorkloadLink(limited))
+            }
+            @if (unavailable.Length + degraded.Length > 0)
+            {
+                var deficits = unavailable.Concat(degraded).Sum(row => row.DesiredReplicas - row.ReadyReplicas);
+                var affected = evidence.Services.Count(NeedsAttention);
+                @MoRichFinding.Compose(L["Workspace:DeficitFinding"], Mark(MoVisualRole.Warning, L["Workspace:OpsFindingDeficitsTag", deficits]),
+                    Mark(MoVisualRole.Warning, L["Workspace:OpsFindingAffectedTag", affected],
+                         Workspace.Href(("kind", null), ("attn", "1"), ("exp", null), ("wave", null), ("page", null))))
+            }
+            @if (unstable.OrderByDescending(row => row.RestartCount).FirstOrDefault() is { } warning)
+            {
+                @MoRichFinding.Compose(L["Workspace:UnstableFinding", "{0}", warning.RestartCount], WorkloadLink(warning))
+            }
+            @if (stopped > 0)
+            {
+                @MoRichFinding.Compose(L["Workspace:StoppedFinding"], Mark(MoVisualRole.Neutral, stopped.ToString()))
+            }
+        }
+        @if (evidence.Workloads.Length > 0)
+        {
+            @if (Workspace.Keywords.Count > 0)
+            {
+                @MoRichFinding.Compose(L["Workspace:GuardFinding"], Mark(MoVisualRole.Info, $"{eligible}/{evidence.Services.Length}"),
+                    @<code>@string.Join(", ", Workspace.Keywords)</code>)
+            }
             else
             {
-                <ol class="k8s-wave-spine" aria-label="@L["Redesign:RestartHistory"]">
-                    @foreach (var wave in _waves.Take(_showAllWaves ? _waves.Count : 3))
+                <MoValueMark Role="MoVisualRole.Warning">@L["Workspace:OpsFindingUnrestrictedTag"]</MoValueMark>
+            }
+        }
+    </ChildContent>
+</K8SDecision>
+
+@if (evidence.Workloads.Length > 0)
+{
+    var focused = evidence.Workloads.FirstOrDefault(row => ResourceKey(row) == _focused);
+    var clean = evidence.Workloads.Where(row => WorkloadHealth(row) == K8SWorkloadHealth.Ready).ToArray();
+    var foldedCount = _foldReady ? clean.Count(row => !_expanded.Contains(row.ResourceType)) : 0;
+    var first = true;
+    <section class="k8-atlas" data-k8-roving @onpointerleave="() => _focused = null" @onkeydown="ClearReadout">
+        <div class="k8-atlas-head">
+            <div><h2>@L["Workspace:AtlasTitle"]</h2><p>@L["Workspace:AtlasDesc"]</p></div>
+            <div class="k8-atlas-actions">
+                <div class="k8-legend k8-atlas-legend">
+                    @foreach (var kind in WorkloadKinds)
                     {
-                        <li @key="(wave.Start, wave.End)">
-                            <button type="button" class="k8s-wave @(wave.Count >= 5 ? "is-big" : null)"
-                                    aria-label="@WaveDescription(wave)" aria-pressed="@(IsWaveSelected(wave) ? "true" : "false")"
-                                    @onclick="() => OnRestartSelected.InvokeAsync((wave.Start, wave.End))">
-                                <span class="k8s-wave-node" aria-hidden="true"></span>
-                                <span class="k8s-wave-copy"><strong>@wave.Label</strong><span title="@wave.Names">@wave.Names</span></span>
-                                <span class="k8s-wave-comparison" aria-hidden="true">
-                                    <span class="k8s-wave-segments" style="width: @WaveWidth(wave)">
-                                        @foreach (var segment in wave.Segments)
-                                        { <i class="@K8SInventoryPresentation.KindRole(segment.Kind).ToCssClass()" style="flex-grow: @segment.Count"></i> }
+                        <span class="@KindRole(kind).ToCssClass()"><i class="k8-swatch"></i>@kind</span>
+                    }
+                    <span><MoIcon Icon="@MoIcons.Unlink" Size="12px" />@L["Workspace:LegendOrphan"]</span>
+                    <span><MoIcon Icon="@MoIcons.Shield" Size="12px" />@L["Workspace:LegendProtected"]</span>
+                </div>
+                @if (clean.Length >= 8 || evidence.Workloads.Length > ATLAS_AUTO_FOLD_THRESHOLD && clean.Length > 0)
+                {
+                    <button type="button" class="k8-native-button is-small" @onclick="() => ToggleAll(foldedCount == 0)">
+                        @(foldedCount > 0 ? L["Workspace:AtlasExpandAll", evidence.Workloads.Length] : L["Workspace:AtlasFoldReady", clean.Length])
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="k8-atlas-groups">
+            @foreach (var kind in WorkloadKinds)
+            {
+                var rows = evidence.Workloads.Where(row => row.ResourceType == kind).ToArray();
+                if (rows.Length == 0) continue;
+                var cleanRows = clean.Where(row => row.ResourceType == kind).ToArray();
+                var collapsed = _foldReady && !_expanded.Contains(kind) && cleanRows.Length > 0;
+                var groupLabel = L[$"Workspace:Kinds:{kind}"];
+                <div class="k8-atlas-group">
+                    <div class="k8-atlas-ghead">
+                        <span class="k8-atlas-gname @KindRole(kind).ToCssClass()"><i class="k8-swatch"></i>@groupLabel</span>
+                        <span class="k8-count">@rows.Length</span>
+                        @if (_foldReady && _expanded.Contains(kind))
+                        {
+                            <button type="button" class="k8-inline-link k8-group-fold" @onclick="() => ToggleKind(kind)">@L["Workspace:AtlasCollapseGroup", cleanRows.Length]</button>
+                        }
+                    </div>
+                    <div class="k8-atlas-grid" role="group" aria-label="@groupLabel">
+                        @foreach (var row in rows.Where(row => !collapsed || WorkloadHealth(row) != K8SWorkloadHealth.Ready))
+                        {
+                            var key = ResourceKey(row);
+                            var state = WorkloadHealth(row);
+                            var tileRole = WorkloadRole(state);
+                            var podIssues = row.RelatedPods.Count(pod => pod.HasIssue);
+                            var pips = Math.Clamp(row.DesiredReplicas, 1, 6);
+                            var readyPips = row.DesiredReplicas == 0 ? 0 :
+                                Math.Min(pips, (int)Math.Round(row.ReadyReplicas * (double)pips / row.DesiredReplicas, MidpointRounding.AwayFromZero));
+                            <button @key="key" type="button" data-k8-tile tabindex="@(_tabTile == key || _tabTile is null && first ? 0 : -1)"
+                                    class="k8-wl-tile @tileRole.ToCssClass() @TileClass(state) @(Workspace.Query("inspect") == key ? "is-selected" : null)"
+                                    aria-label="@Readout(row)" @onfocus="() => Focus(key)" @onpointerenter="() => _focused = key" @onclick="() => Workspace.OpenResource(key)">
+                                <span class="k8-wl-tile-top">
+                                    <i class="k8-dot"></i><K8SResourceName Name="@row.Name" Namespace="@ns" Compact="true" />
+                                    <span class="k8-wl-tile-rep mono">@Replica(row)</span>
+                                </span>
+                                <span class="k8-wl-tile-bot">
+                                    <span class="k8-pips" aria-hidden="true">
+                                        @for (var index = 0; index < pips; index++)
+                                        {
+                                            <i class="k8-pip @(state == K8SWorkloadHealth.Stopped ? "is-stopped" : index < readyPips ? "is-ready" : "is-missing")"></i>
+                                        }
+                                    </span>
+                                    <span class="k8-wl-tile-tags">
+                                        @if (podIssues > 0) { <span class="k8-micro-tag @MoVisualRole.Warning.ToCssClass()">@L["Workspace:BadgePodIssue", podIssues]</span> }
+                                        else if (row.RestartCount > 0) { <span class="k8-micro-tag @MoVisualRole.Info.ToCssClass()">@L["Workspace:BadgeRestarts", row.RestartCount]</span> }
+                                        @if (state == K8SWorkloadHealth.Stopped && PreviousReplicas(row) is { } previous)
+                                        { <span class="k8-micro-tag @MoVisualRole.Primary.ToCssClass()">@L["Workspace:BadgePrev", previous]</span> }
+                                        @if (IsOrphan(row)) { <span class="k8-micro-ico" title="@L["Workspace:LegendOrphan"]"><MoIcon Icon="@MoIcons.Unlink" Size="12px" /></span> }
+                                        @if (!NameAllowed(row.Name, Workspace.Keywords))
+                                        { <span class="k8-micro-ico" title="@L["Workspace:LegendProtected"]"><MoIcon Icon="@MoIcons.Shield" Size="12px" /></span> }
                                     </span>
                                 </span>
-                                <span class="k8s-wave-count">@wave.Count</span>
                             </button>
-                        </li>
-                    }
-                </ol>
-                @if (_waves.Count > 3) { <button class="k8s-inline-link k8s-more-waves" @onclick="() => _showAllWaves = !_showAllWaves">@L[_showAllWaves ? "Redesign:FewerWaves" : "Redesign:MoreWaves", _waves.Count - 3]</button> }
+                            first = false;
+                        }
+                        @if (collapsed)
+                        {
+                            var allowed = cleanRows.Count(row => NameAllowed(row.Name, Workspace.Keywords));
+                            <button type="button" class="k8-wl-fold-tile @MoVisualRole.Success.ToCssClass()" @onclick="() => ToggleKind(kind)">
+                                <span class="k8-wl-fold-top"><i class="k8-dot"></i><strong>@L["Workspace:AtlasReadySummary", cleanRows.Length]</strong><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span>
+                                <small>@L["Workspace:AtlasReadySub", allowed, cleanRows.Length - allowed]</small>
+                            </button>
+                        }
+                    </div>
+                </div>
             }
-        </section>
-        <section class="k8s-exposure">
-            <div class="k8s-section-heading"><h2>@L["Redesign:Exposure"]</h2><span>@L["Redesign:NodePorts", _services.Count(x => x.Type == "NodePort"), _services.Sum(x => x.Ports.Count(p => p.NodePort.HasValue))]</span></div>
-            <div class="k8s-exposure-meter" aria-hidden="true">
-                @foreach (var category in Exposures)
-                { @if (Count(category) > 0) { <span class="exposure-@category.ToLowerInvariant()" style="flex-grow: @Count(category)"></span> } }
-            </div>
-            <div class="k8s-exposure-legend">
-                @foreach (var category in Exposures)
-                { @if (category == "Other" && Count(category) == 0) { continue; } <button class="exposure-@category.ToLowerInvariant()" @onclick="() => OnExposureSelected.InvokeAsync(category)"><i></i><span>@L[$"Redesign:{category}"]<b>@Count(category)</b><small>@L[$"Redesign:{category}Help"]</small></span></button> }
-            </div>
-        </section>
-    </div>
-</div>
+        </div>
+        <p class="k8-caption @(focused is null ? null : "is-active")" aria-live="polite">
+            <i class="k8-caption-dot"></i>
+            <span>@(focused is not null ? Readout(focused) : foldedCount > 0 ? L["Workspace:AtlasFoldedHint", foldedCount].Value : L["Workspace:AtlasHint"].Value)</span>
+        </p>
+    </section>
+}
+<K8SCompanionEvidence />
 
 @code {
-    /// <summary>Gets or sets one complete namespace inventory from a successful read.</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<K8SResourceSummary> Items { get; set; } = [];
-    /// <summary>Opens the selected workload's current inspection evidence.</summary>
-    [Parameter] public EventCallback<K8SResourceSummary> OnInspect { get; set; }
-    /// <summary>Filters the inventory to resources requiring replica attention.</summary>
-    [Parameter] public EventCallback<bool> OnAttentionSelected { get; set; }
-    /// <summary>Filters the Service inventory by the selected exposure category.</summary>
-    [Parameter] public EventCallback<string> OnExposureSelected { get; set; }
-    /// <summary>Filters by the inclusive interval of one captured restart/start group.</summary>
-    [Parameter] public EventCallback<(DateTimeOffset Start, DateTimeOffset End)> OnRestartSelected { get; set; }
-    /// <summary>Gets or sets the parent's active inclusive restart/start filter, or null when cleared.</summary>
-    [Parameter] public (DateTimeOffset Start, DateTimeOffset End)? SelectedRestartWindow { get; set; }
-    private static readonly string[] Exposures = ["NodePort", "ClusterIP", "Headless", "Sidecar", "Other"];
-    private List<K8SResourceSummary> _workloads = [], _services = [], _attention = [];
-    private readonly List<RestartWave> _waves = [];
-    private int _ready, _stopped, _affectedServices;
-    private int _maximumWaveCount = 1;
-    private bool _showAllWaves;
-
-    private sealed record RestartWave(DateTimeOffset Start, DateTimeOffset End, string Label,
-        string Names, int Count, IReadOnlyList<RestartWaveSegment> Segments);
-    private sealed record RestartWaveSegment(K8SResourceType Kind, int Count);
+    [CascadingParameter] public K8SInventoryWorkbench Workspace { get; set; } = null!;
+    private const int ATLAS_AUTO_FOLD_THRESHOLD = 20;
+    private bool _foldReady;
+    private readonly HashSet<K8SResourceType> _expanded = [];
+    private (string? Namespace, int Count) _population;
+    private string? _tabTile;
+    private string? _focused;
 
     protected override void OnParametersSet()
     {
-        _workloads = Items.Where(x => x.ResourceType != K8SResourceType.Service).ToList();
-        _services = Items.Where(x => x.ResourceType == K8SResourceType.Service).ToList();
-        _attention = _workloads.Where(K8SInventoryPresentation.NeedsAttention).ToList();
-        _ready = _workloads.Count(x => x.DesiredReplicas > 0 && x.ReadyReplicas >= x.DesiredReplicas);
-        _stopped = _workloads.Count(x => x.DesiredReplicas == 0);
-        _affectedServices = _services.Count(K8SInventoryPresentation.NeedsAttention);
-        _waves.Clear();
-        var timed = _workloads.Where(x => x.LastRestartedAtUtc.HasValue).OrderByDescending(x => x.LastRestartedAtUtc).ToList();
-        for (var index = 0; index < timed.Count;)
-        {
-            var end = timed[index].LastRestartedAtUtc!.Value;
-            var group = timed.Skip(index).TakeWhile(x => end - x.LastRestartedAtUtc!.Value <= TimeSpan.FromMinutes(2)).ToList();
-            var start = group[^1].LastRestartedAtUtc!.Value;
-            var label = start == end ? UiTime.Format(end) : $"{UiTime.Format(start)} – {UiTime.Format(end)}";
-            var names = string.Join(", ", group.Take(3).Select(x => x.Name));
-            if (group.Count > 3) names = L["Redesign:WaveOthers", names, group.Count - 3];
-            var segments = group.GroupBy(x => x.ResourceType).OrderBy(x => x.Key)
-                .Select(x => new RestartWaveSegment(x.Key, x.Count())).ToArray();
-            _waves.Add(new(start, end, label, names, group.Count, segments));
-            index += group.Count;
-        }
-        _maximumWaveCount = _waves.Count == 0 ? 1 : _waves.Max(x => x.Count);
+        if (Workspace.Evidence is not { } evidence) return;
+        var population = (evidence.Capture.Namespace, evidence.Workloads.Length);
+        if (_population == population) return;
+        _population = population;
+        ToggleAll(population.Length > ATLAS_AUTO_FOLD_THRESHOLD);
     }
-    private int Count(string category) => _services.Count(x => K8SInventoryPresentation.Exposure(x) == category);
-    private bool IsWaveSelected(RestartWave wave) => SelectedRestartWindow is { } selected &&
-        selected.Start == wave.Start && selected.End == wave.End;
-    private string WaveWidth(RestartWave wave) =>
-        (100d * wave.Count / _maximumWaveCount).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "%";
-    private string WaveDescription(RestartWave wave) => $"{wave.Label}; {wave.Names}; " +
-        string.Join("; ", wave.Segments.Select(segment => $"{L[$"ResourceTypes:{segment.Kind.ToDisplayName()}"]}: {segment.Count}"));
+
+    private void ToggleAll(bool fold) { _foldReady = fold; _expanded.Clear(); _tabTile = _focused = null; }
+    private void ToggleKind(K8SResourceType kind) { if (!_expanded.Add(kind)) _expanded.Remove(kind); _tabTile = _focused = null; }
+    private void Focus(string key) => _tabTile = _focused = key;
+    private void ClearReadout(KeyboardEventArgs args) { if (args.Key == "Escape") _focused = null; }
+    private static string Replica(K8SResourceSummary row) => $"{row.ReadyReplicas}/{row.DesiredReplicas}";
+    private static string TileClass(K8SWorkloadHealth state) => state switch
+    {
+        K8SWorkloadHealth.PodAlert => "is-podAlert",
+        K8SWorkloadHealth.Stopped => "is-stopped",
+        K8SWorkloadHealth.Unavailable => "is-unavailable",
+        K8SWorkloadHealth.Degraded => "is-degraded",
+        _ => ""
+    };
+    private string Readout(K8SResourceSummary row) => L["Workspace:AtlasItem", row.Kind, row.Name, Replica(row),
+        row.RelatedServices.Count, row.RelatedPods.Count(pod => pod.HasIssue), row.RestartCount,
+        L[NameAllowed(row.Name, Workspace.Keywords) ? "Workspace:Allowed" : "Workspace:LegendProtected"],
+        PreviousReplicas(row) is { } previous ? L["Workspace:BadgePrev", previous].Value : "—"];
+
+    private RenderFragment WorkloadLink(K8SResourceSummary row) =>
+        Mark(WorkloadRole(WorkloadHealth(row)), SplitName(row.Name, row.Namespace).Stem,
+            Workspace.Href(("inspect", ResourceKey(row)), ("pod", null), ("tab", "pods")));
+
+    private static RenderFragment Mark(MoVisualRole role, string text, string? href = null) =>
+        @<MoValueMark Role="@role" Href="@href">@text</MoValueMark>;
 }

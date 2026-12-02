@@ -1,0 +1,39 @@
+@inject IStringLocalizer<K8SResource> L
+
+<nav class="k8-pager" aria-label="@L["Workspace:PagerRows"]">
+    <div class="k8-pager-size">
+        <span>@L["Workspace:PagerRows"]</span>
+        <MudSelect T="int" Value="@Size" ValueChanged="SizeChanged" aria-label="@L["Workspace:PagerRows"]"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                   OuterClass="k8-page-size-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                   OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+            @foreach (var choice in Sizes)
+            {
+                <MudSelectItem T="int" Value="@choice">@choice</MudSelectItem>
+            }
+        </MudSelect>
+    </div>
+    <span class="k8-pager-info mono" role="status">@L["Workspace:PagerInfo", (Page - 1L) * Size + 1, Math.Min((long)Page * Size, Total), Total]</span>
+    <div class="k8-pager-btns">
+        @Button(MoIcons.FirstPage, L["Workspace:PagerFirst"], 1, Page <= 1)
+        @Button(MoIcons.ChevronLeft, L["Workspace:PagerPrev"], Page - 1, Page <= 1)
+        @Button(MoIcons.ChevronRight, L["Workspace:PagerNext"], Page + 1, Page >= Pages)
+        @Button(MoIcons.LastPage, L["Workspace:PagerLast"], Pages, Page >= Pages)
+    </div>
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public int Page { get; set; }
+    [Parameter, EditorRequired] public int Size { get; set; }
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter, EditorRequired] public int[] Sizes { get; set; } = [];
+    [Parameter, EditorRequired] public EventCallback<int> PageChanged { get; set; }
+    [Parameter, EditorRequired] public EventCallback<int> SizeChanged { get; set; }
+    private int Pages => 1 + (Total - 1) / Size;
+
+    private RenderFragment Button(string icon, string label, int page, bool disabled) => @<button
+        type="button" class="k8-icon-button" aria-label="@label" title="@label" disabled="@disabled" @onclick="() => PageChanged.InvokeAsync(page)">
+        <MoIcon Icon="@icon" Size="16px" />
+    </button>;
+
+}

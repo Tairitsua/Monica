@@ -1,0 +1,23 @@
+@using Monica.UI.Shared.Components.Dialogs
+
+<div class="cfg-evidence-heading">
+    <span class="cfg-evidence-tile @Role.ToCssClass()"><MoIcon Icon="@Icon" Size="17px" /></span>
+    <div class="cfg-evidence-name">
+        @if (Eyebrow is not null) { <p>@Eyebrow</p> }
+        <MoDialogHeading Text="@Title" />
+        @Identity
+    </div>
+</div>
+
+@code {
+    /// <summary>Localized name of the admitted evidence.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    /// <summary>Monica icon for the subject of the sheet.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    /// <summary>Semantic role of the identity tile.</summary>
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+    /// <summary>Optional visible context above the subject.</summary>
+    [Parameter] public string? Eyebrow { get; set; }
+    /// <summary>Optional subject key and status marks.</summary>
+    [Parameter] public RenderFragment? Identity { get; set; }
+}

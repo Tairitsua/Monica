@@ -1,0 +1,35 @@
+@inject IStringLocalizer<K8SResource> L
+<MudMenu Class="@(NamespaceMenu ? "k8-namespace-menu" : "k8-row-menu")" Dense="true"
+         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" ListClass="k8-operation-menu"
+         Label="@(NamespaceMenu ? L["Workspace:NsActions"].Value : null)"
+         AriaLabel="@L[NamespaceMenu ? "Workspace:NsActions" : "Workspace:ActMore"]"
+         title="@(NamespaceMenu ? null : L["Workspace:ActMore"].Value)"
+         Icon="@(NamespaceMenu ? null : MoIcons.MoreHorizontal)"
+         StartIcon="@(NamespaceMenu ? MoIcons.Zap : null)" EndIcon="@(NamespaceMenu ? MoIcons.ChevronDown : null)"
+         Variant="@(NamespaceMenu ? Variant.Outlined : Variant.Text)" Size="Size.Small" Disabled="@Disabled">
+    <ChildContent>
+        @MenuItem(L[NamespaceMenu ? "Workspace:NsRestart" : Service ? "Workspace:ActRestartBacking" : "Workspace:ActRestart"],
+            MoIcons.Restart, MoVisualRole.Warning, Unavailable, 0)
+        @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleDown" : "Workspace:ActScaleDown"],
+            MoIcons.ArrowDown, MoVisualRole.Error, Unavailable || Daemon, 1)
+        @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleUp" : "Workspace:ActScaleUp"],
+            MoIcons.ArrowUp, MoVisualRole.Primary, Unavailable || Daemon, 2)
+    </ChildContent>
+</MudMenu>
+
+@code {
+    [Parameter] public bool NamespaceMenu { get; set; }
+    [Parameter] public bool Service { get; set; }
+    [Parameter] public bool Daemon { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Unavailable { get; set; }
+    [Parameter, EditorRequired] public EventCallback<int> Requested { get; set; }
+
+    private RenderFragment MenuItem(string label, string icon, MoVisualRole role, bool disabled, int action) =>
+        @<MudMenuItem Label="@label" Disabled="@disabled" OnClick="() => Requested.InvokeAsync(action)">
+            <span class="k8-menu-label @role.ToCssClass()">
+                <MoIcon Icon="@icon" Size="15px" />
+                <span>@label</span>
+            </span>
+        </MudMenuItem>;
+}

@@ -1,0 +1,23 @@
+<section class="cfg-signature">
+    <div class="cfg-decision">
+        <div class="cfg-metric">
+            <p>@Label</p>
+            <MoDisplayValue Value="@Value" Unit="@Unit" Compact="true" />
+            @Reasons
+        </div>
+        <div class="cfg-finding">@Finding</div>
+    </div>
+    @ChildContent
+</section>
+
+@code {
+    internal static RenderFragment Mark(object value, MoVisualRole role, string? href = null) =>
+        @<MoValueMark Role="@role" Href="@href">@value</MoValueMark>;
+
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Unit { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? Reasons { get; set; }
+    [Parameter] public RenderFragment? Finding { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

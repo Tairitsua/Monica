@@ -104,7 +104,20 @@ public class K8SRuntimeConfig
 
     public List<string> WorkerNodes { get; set; } = [];
 
+    /// <summary>Gets or sets the explicitly configured SSH address. A blank value selects the node pool fallback.</summary>
     public string ExecutionNode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the first configured SSH address from the explicit override, masters, and then workers.
+    /// Returns an empty string when no address is configured.
+    /// </summary>
+    public string ResolvedExecutionNode => ExecutionTarget.Address;
+
+    internal (string Address, K8SExecutionNodeSource Source) ExecutionTarget =>
+        !string.IsNullOrWhiteSpace(ExecutionNode) ? (ExecutionNode.Trim(), K8SExecutionNodeSource.Explicit) :
+        MasterNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } master ? (master.Trim(), K8SExecutionNodeSource.Master) :
+        WorkerNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } worker ? (worker.Trim(), K8SExecutionNodeSource.Worker) :
+        (string.Empty, K8SExecutionNodeSource.Missing);
 
     public string UserName { get; set; } = "root";
 
@@ -138,11 +151,6 @@ public class K8SRuntimeConfig
         ExecutionNode = ExecutionNode.Trim();
         UserName = UserName.Trim();
 
-        if (string.IsNullOrWhiteSpace(ExecutionNode))
-        {
-            ExecutionNode = MasterNodes.FirstOrDefault() ?? WorkerNodes.FirstOrDefault() ?? string.Empty;
-        }
-
         if (string.IsNullOrWhiteSpace(UserName))
         {
             UserName = "root";
@@ -153,7 +161,7 @@ public class K8SRuntimeConfig
 
     public void ValidateForConnection()
     {
-        if (string.IsNullOrWhiteSpace(ExecutionNode))
+        if (string.IsNullOrWhiteSpace(ResolvedExecutionNode))
         {
             throw K8SOperationException.ExecutionNodeRequired();
         }
@@ -234,6 +242,11 @@ public class K8SRuntimeConfig
         return ParseMultiValue(combined);
     }
 }
+
+internal enum K8SExecutionNodeSource { Explicit, Master, Worker, Missing }
+
+internal sealed record K8SNamespaceDiscovery(IReadOnlyList<K8SNamespaceInfo> InScope,
+    IReadOnlySet<string> Observed, string Node, string UserName);
 
 public class K8SNamespaceInfo
 {
@@ -574,6 +587,9 @@ public class K8SNamespaceInventoryResult
 {
     /// <summary>Gets the exact namespace captured by this read.</summary>
     public string Namespace { get; init; } = string.Empty;
+
+    internal string ExecutionNode { get; init; } = string.Empty;
+    internal string ExecutionUserName { get; init; } = string.Empty;
 
     /// <summary>Gets all captured Services, Deployments, StatefulSets and DaemonSets.</summary>
     public List<K8SResourceSummary> Items { get; init; } = [];

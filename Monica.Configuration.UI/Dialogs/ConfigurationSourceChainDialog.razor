@@ -7,97 +7,91 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
-    <TitleContent><MoDialogHeading Text="@L["Sources:Chain:Title"]" /></TitleContent>
-    <DialogContent>
-        <div class="configuration-source-chain">
-        @if (_loading)
-        {
-            <MudProgressLinear Indeterminate="true" />
-        }
-        else if (_error is not null)
-        {
-            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert>
-        }
-        else if (_chain is null || (_chain.Values.Count == 0 && _chain.StartupActualValue is null))
-        {
-            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["Sources:Chain:Empty"]</MudAlert>
-        }
-        else
-        {
-            <MudStack Spacing="2">
-                <code class="configuration-source-chain-path">@_chain.ConfigurationPath</code>
+<MoSideSheet Width="640px" Compact="true" FocusHeadingOnOpen="true" Dismissible="@(!_saving)" DismissRequested="Dismiss">
+    <TitleContent>
+        <ConfigurationEvidenceHeading Title="@($"{L["Sources:Chain:Title"]} · {FieldName}")" Icon="@MoIcons.Workflow" Role="MoVisualRole.Info">
+            <Identity><code class="configuration-source-chain-identity" title="@_chain?.ConfigurationPath">@FieldIdentity</code></Identity>
+        </ConfigurationEvidenceHeading>
+    </TitleContent>
+    <ChildContent>
+        <div class="configuration-source-chain" aria-busy="@(_loading || _saving ? "true" : "false")">
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Sources:Chain:PrecedenceHelp"]</MoSemanticCallout>
+            @if (_loading)
+            {
+                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+            }
+            else if (_error is not null)
+            {
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@_error</MoSemanticCallout>
+            }
+            else if (_chain is null || (_chain.Values.Count == 0 && _chain.StartupActualValue is null))
+            {
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["Sources:Chain:Empty"]</MoSemanticCallout>
+            }
+            else
+            {
                 @if (_chain.Kind == ConfigurationKind.Startup)
                 {
                     <ConfigurationStartupStatus Candidate="@_chain.StartupActualValue?.StartupCandidate" Admission="@_chain.StartupActualValue?.StartupStatus" />
-                    <ConfigurationStartupValues Value="@_chain.StartupActualValue" />
                 }
                 @foreach (var group in SourceGroups)
                 {
-                    @if (group.Label is not null)
-                    {
-                        <MudText Typo="Typo.subtitle2">@group.Label</MudText>
-                    }
-                    @if (group.Values.Count == 0)
-                    {
-                        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Sources:Chain:Empty"]</MudAlert>
-                    }
-                    @foreach (var value in group.Values)
-                    {
-                        <div class="@SourceCardClass(value)">
-                        <MudPaper Square="true" Elevation="0" Class="configuration-source-card">
-                            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                                <MudStack Spacing="0">
-                                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                                        <MudText Typo="Typo.subtitle2">@value.Source.DisplayName</MudText>
-                                        @if (value.IsUnpersisted)
-                                        {
-                                            <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@L["Manual:Unpersisted"]</MudChip>
-                                        }
+                    <section class="configuration-source-chain-group">
+                        @if (group.Label is not null) { <h3>@group.Label</h3> }
+                        @if (group.Values.Count == 0) { <p>@L["Sources:Chain:Empty"]</p> }
+                        @foreach (var value in group.Values.OrderByDescending(value => value.Source.PriorityIndex))
+                        {
+                            var editable = CanEdit(value);
+                            var editing = _editingKey == value.Source.SourceKey;
+                            var winner = group.Values.FirstOrDefault(item => item.IsEffective);
+                            <article class="configuration-source-card-shell @(value.IsEffective ? "effective-source" : null)" @key="value.Source.SourceKey">
+                                <header class="configuration-source-card-head">
+                                    <code class="configuration-source-priority">@($"P{value.Source.PriorityIndex}")</code>
+                                    <div>
+                                        <strong>@value.Source.DisplayName</strong>
+                                        <code class="configuration-source-chain-path">@SourcePath(value.Source)</code>
+                                    </div>
+                                    <div class="configuration-source-card-badges">
                                         @if (value.IsEffective)
                                         {
-                                            <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="configuration-source-effective">@L[_chain.Kind == ConfigurationKind.Startup ? "Startup:WinningInput" : "Sources:Effective"]</MudChip>
+                                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L["Startup:WinningInput"]</span>
                                         }
-                                        <MudChip T="int" Size="Size.Small" Variant="Variant.Outlined">@value.Source.PriorityIndex</MudChip>
-                                    </MudStack>
-                                    <code class="configuration-source-chain-path">@SourcePath(value.Source)</code>
-                                </MudStack>
-                                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                                    <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" Class="@(_chain.Kind != ConfigurationKind.Startup && value.Source.IsWritable ? "configuration-source-writable" : null)">
-                                        @(_chain.Kind != ConfigurationKind.Startup && value.Source.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])
-                                    </MudChip>
-                                    @if (CanEdit(value))
-                                    {
-                                        <MudTooltip Text="@L["Sources:Actions:EditSource"]">
-                                            <MudIconButton Icon="@MoIcons.Edit"
-                                                           aria-label="@L["Sources:Actions:EditSource"]"
-                                                           Size="Size.Small"
-                                                           Color="Color.Default"
-                                                           OnClick="() => EditSourceAsync(value)" />
-                                        </MudTooltip>
-                                    }
-                                </MudStack>
-                            </MudStack>
-                            <MudDivider Class="my-2" />
-                            <p class="configuration-source-chain-value">@DisplayValue(value)</p>
-                            @if (!value.Source.IsWritable && !string.IsNullOrWhiteSpace(value.Source.ReadOnlyReason))
-                            {
-                                <p class="configuration-source-chain-reason">@value.Source.ReadOnlyReason</p>
-                            }
-                        </MudPaper>
-                        </div>
-                    }
+                                        <span class="configuration-source-access">@L[_chain.Kind != ConfigurationKind.Startup && value.Source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</span>
+                                        @if (value.IsUnpersisted) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Manual:Unpersisted"]</ConfigurationBadge> }
+                                    </div>
+                                </header>
+                                <code class="configuration-source-chain-value">@DisplayValue(value)</code>
+                                @if (!value.IsEffective && winner is not null && winner.Source.PriorityIndex > value.Source.PriorityIndex)
+                                {
+                                    <p class="configuration-source-chain-note">@L["Sources:Chain:ShadowedBy", winner.Source.DisplayName, winner.Source.PriorityIndex]</p>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(value.Source.ReadOnlyReason))
+                                {
+                                    <p class="configuration-source-chain-note">@value.Source.ReadOnlyReason</p>
+                                }
+                                @if (editable)
+                                {
+                                    <div class="configuration-source-inline-controls">
+                                        <MudButton @ref="_editButtons[value.Source.SourceKey]" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Edit"
+                                                   aria-expanded="@(editing ? "true" : "false")" Disabled="@(_saving && !editing)"
+                                                   OnClick="() => BeginEdit(value)">
+                                            @L["Sources:Actions:EditSource"]
+                                        </MudButton>
+                                        @if (editing)
+                                        {
+                                            <ConfigurationSourceValueEditor @key="value.Source.SourceKey" Definition="_definition" Node="_node" SourceValue="value"
+                                                                            Cancelled="CancelEdit" SavingChanged="SetSaving" Applied="OnAppliedAsync" />
+                                        }
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </section>
                 }
-            </MudStack>
-        }
+            }
         </div>
-    </DialogContent>
-    <DialogActions>
-        <div class="configuration-source-chain-actions">
-        <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
-            </div>
-    </DialogActions>
-</MudDialog>
+    </ChildContent>
+</MoSideSheet>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
@@ -119,7 +113,13 @@
     private ConfigurationSourceChain? _chain;
     private string? _error;
     private bool _loading = true;
-    private bool _editing;
+    private string? _editingKey;
+    private bool _saving;
+    private string? _focusEditButton;
+    private readonly Dictionary<string, MudButton> _editButtons = new(StringComparer.Ordinal);
+    private string FieldName => _node.RelativePath.Equals(_path) && !string.IsNullOrWhiteSpace(_node.DisplayName)
+        ? _node.DisplayName : _path.ToCanonicalString();
+    private string FieldIdentity => $"{_definition.DefinitionKey}:{_path.ToCanonicalString()}";
     private long _loadGeneration;
 
     protected override async Task OnInitializedAsync()
@@ -134,7 +134,7 @@
 
     private bool CanEdit(ConfigurationSourceValue value) => !_operations.IsRetired && _allowSourceEdit
         && _definition.Kind != ConfigurationKind.Startup
-        && _node.RelativePath.Equals(_path) && value.Source.IsWritable
+        && _node.RelativePath.Equals(_path) && _node.NodeKind == ConfigurationNodeKind.Scalar && value.Source.IsWritable
         && value.Source.Kind == ConfigurationSourceKind.JsonFile;
 
     private IEnumerable<(string? Label, IReadOnlyList<ConfigurationSourceValue> Values)> SourceGroups
@@ -181,52 +181,58 @@
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    private async Task EditSourceAsync(ConfigurationSourceValue value)
+    private void BeginEdit(ConfigurationSourceValue value)
     {
-        if (!CanEdit(value) || _editing) return;
-        var definition = _definition;
-        var node = _node;
-        var capturedValue = value;
-        _editing = true; // Admission only; keep the native opener available for focus restoration.
+        if (!_saving && CanEdit(value)) _editingKey = value.Source.SourceKey;
+    }
+
+    private void SetSaving(bool saving) => _saving = saving;
+
+    private void CancelEdit()
+    {
+        if (_saving) return;
+        _focusEditButton = _editingKey;
+        _editingKey = null;
+    }
+
+    private void Dismiss()
+    {
+        if (_saving || _operations.IsRetired) return;
+        if (_editingKey is not null) CancelEdit();
+        else MudDialog.Close();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusEditButton is not { } id || _operations.IsRetired || _loading) return;
+        _focusEditButton = null;
         try
         {
-            await _operations.RunAsync(async _ =>
-            {
-                var parameters = new DialogParameters<ConfigurationSourceValueEditDialog>();
-                parameters.Add(dialog => dialog.Definition, definition);
-                parameters.Add(dialog => dialog.Node, node);
-                parameters.Add(dialog => dialog.SourceValue, capturedValue);
-                var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationSourceValueEditDialog>(
-                    L["Sources:Edit:Title"], parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true }));
-                if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied }) return;
-                var issues = applied.PostCommitIssues;
-                Snackbar.Add(applied.Status == ConfigurationMutationGroupApplyStatus.PartiallyApplied
-                        ? L["Group:PartiallyApplied"] : L["Sources:Edit:Saved"],
-                    issues.Count == 0 && applied.Status == ConfigurationMutationGroupApplyStatus.Applied ? Severity.Success : Severity.Warning);
-                await LoadAsync();
-                if (_operations.IsRetired || issues.Count == 0) return;
-                var issueParameters = new DialogParameters<ConfigurationPostCommitIssuesDialog>();
-                issueParameters.Add(dialog => dialog.Issues, issues);
-                await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationPostCommitIssuesDialog>(
-                    L["Dialogs:PostCommitIssues:Title"], issueParameters, ConfigurationPostCommitIssuesDialog.DefaultOptions));
-            });
+            if (_editButtons.TryGetValue(id, out var button)) await button.FocusAsync();
         }
-        catch (OperationCanceledException) when (_operations.IsRetired) { }
-        finally { _editing = false; }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
+    }
+
+    private async Task OnAppliedAsync(ConfigurationMutationGroupApplyResult applied)
+    {
+        if (_operations.IsRetired) return;
+        _saving = false;
+        CancelEdit();
+        Snackbar.Add(applied.Status == ConfigurationMutationGroupApplyStatus.PartiallyApplied
+                ? L["Group:PartiallyApplied"] : L["Sources:Edit:Saved"],
+            applied.PostCommitIssues.Count == 0 && applied.Status == ConfigurationMutationGroupApplyStatus.Applied ? Severity.Success : Severity.Warning);
+        await LoadAsync();
+        if (_operations.IsRetired || applied.PostCommitIssues.Count == 0) return;
+        var issueParameters = new DialogParameters<ConfigurationPostCommitIssuesDialog>();
+        issueParameters.Add(dialog => dialog.Issues, applied.PostCommitIssues);
+        await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationPostCommitIssuesDialog>(
+            L["Dialogs:PostCommitIssues:Title"], issueParameters, ConfigurationPostCommitIssuesDialog.DefaultOptions));
     }
 
     private static string SourcePath(ConfigurationSourceDescriptor source) => source.PhysicalPath ?? source.SourcePath ?? source.ProviderType;
 
     private string DisplayValue(ConfigurationSourceValue value) => Visibility.ShouldMask(value.IsSensitive)
         ? L["State:Value:Sensitive"] : value.DisplayValue ?? L["Value:States:Empty"];
-
-    private static string SourceCardClass(ConfigurationSourceValue value) => value.IsEffective
-        ? "configuration-source-card-shell effective-source" : "configuration-source-card-shell";
-
-    private void Close()
-    {
-        if (!_operations.IsRetired) MudDialog.Close();
-    }
 
     /// <summary>Closes and drains actual nested native results and in-flight source reads exactly once.</summary>
     /// <remarks>Facade, dialog service and snackbar are borrowed; retirement never disposes them.</remarks>

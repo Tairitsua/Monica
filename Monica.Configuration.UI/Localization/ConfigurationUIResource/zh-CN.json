@@ -40,7 +40,7 @@
   },
   "State": {
     "Subtitle": "查看配置值及其来源，并在保存前审阅受管配置修改。",
-    "SearchPlaceholder": "搜索配置定义或配置项",
+    "SearchPlaceholder": "搜索定义、标识、CLR 类型或配置项…",
     "Definitions": {
       "Empty": "未找到配置定义。",
       "NoMatches": "没有配置定义匹配当前搜索。",
@@ -61,11 +61,10 @@
       },
       "PublishedMetadata": "DB",
       "PublishedMetadataTooltip": "该配置定义来自数据库中发布的元数据。这里可以编辑 Monica 数据库有效值，但运行时来源链路只能在扫描到该 CLR 类型的服务中查看。",
-      "SchemaVersionCompactChip": "v{0}",
       "SchemaVersionChip": "Schema v{0} · r{1}",
-      "SchemaMetadataTitle": "配置定义版本",
-      "SchemaVersionDetail": "Schema v{0}：仅在配置结构变化时递增。",
-      "DefinitionRevisionDetail": "配置定义修订 r{0}：在有效 Schema 或元数据变化时递增。",
+      "SchemaMetadataTitle": "架构与验证契约元数据",
+      "SchemaVersionDetail": "Schema 版本 v{0}",
+      "DefinitionRevisionDetail": "定义修订号 r{0}",
       "SchemaHashDetail": "Hash",
       "SchemaHashMissing": "暂无 Hash",
       "ReloadContributorsTooltip": "当前生效方式：{0}。点击查看各发布服务的贡献。",
@@ -114,7 +113,10 @@
         "AccessDenied": "无读取权限",
         "IncompatibleSchema": "物理存储 Schema 不兼容",
         "ReadFailed": "读取目录失败"
-      }
+      },
+      "SchemaValidationCapability": "验证能力",
+      "SchemaValidationRevision": "验证契约修订",
+      "SchemaPublicationHint": "打开修订历史与 Schema JSON 差异"
     },
     "Tree": {
       "Root": "根节点"
@@ -130,9 +132,6 @@
     "RuntimeValidation": {
       "ValidSummary": "未发现运行时验证异常。",
       "InvalidSummary": "发现 {0} 个运行时验证异常，涉及 {1} 个配置定义。",
-      "WarningTitle": "运行时配置需要处理",
-      "WarningMessage": "发现 {0} 个验证异常，涉及 {1} 个配置定义。服务仍在运行，但在修正配置前，受影响的功能可能无法正常工作。",
-      "ViewIssues": "查看问题",
       "Unavailable": "运行时验证诊断不可用。",
       "DefinitionIssueCount": "该配置定义的运行时验证异常",
       "CurrentValue": "当前值",
@@ -143,14 +142,11 @@
       "MissingValue": "<缺失>",
       "SourceChainUnavailable": "该异常无法查看来源链路诊断。",
       "JumpFailed": "无法跳转到运行时验证异常配置项。",
-      "OpenDetails": "查看运行时验证状态",
       "Actions": {
         "SourceChain": "查看来源链路"
       }
     },
     "ReloadStatus": {
-      "Title": "Reload 状态",
-      "OpenDetails": "查看 Reload 状态",
       "Unavailable": "Reload 状态不可用。",
       "NoManagedDefinitions": "本服务没有需要 Reload 的本地 Managed 配置。Startup 配置变更需要重启。",
       "ProviderInactive": "Monica 运行时配置 Provider 尚未激活。",
@@ -163,8 +159,6 @@
       "RuntimeVersion": "运行时版本",
       "StoreVersion": "存储版本",
       "StoreModifiedAt": "存储修改时间",
-      "DefinitionsCurrent": "所有本服务运行时配置版本均与有效值存储一致。",
-      "DriftDefinitions": "{0} 个配置定义需要 Reload 后才能与有效值存储一致。",
       "SaveBlockedPendingDefinitions": "保存已阻止：以下暂存配置的运行时版本与有效值存储不一致：{0}。请先手动 Reload，然后检查暂存修改后再保存。",
       "SaveBlockedDefinitionVersion": "{0}（运行时 {1}，存储 {2}）",
       "LastFailure": "上次失败：{0}，{1}",
@@ -191,19 +185,19 @@
         "Current": "一致",
         "Stale": "运行时滞后",
         "Ahead": "运行时超前"
-      }
+      },
+      "VersionComparison": "运行时与存储版本",
+      "BroadcastHelp": "广播会请求已注册的各项服务重新加载各自的运行时配置。",
+      "BroadcastUnavailable": "当前没有注册可用于跨服务 Reload 的变更通知器。"
     },
     "Actions": {
       "UndoAll": "撤销全部",
       "Undo": "撤销",
       "PreviewValue": "预览当前值",
-      "EditComplex": "编辑复杂值"
+      "EditComplex": "编辑复杂集合"
     },
     "Columns": {
-      "Definition": "配置定义",
-      "Path": "路径",
-      "OldValue": "旧值",
-      "NewValue": "新值"
+      "Definition": "配置定义"
     },
     "Value": {
       "Sensitive": "敏感",
@@ -224,11 +218,10 @@
       "OutOfRange": "值超出允许范围。",
       "TimeSpanPlaceholder": "00:15 或 00:15:00",
       "RegexPattern": "正则",
-      "RegexPatternTooltip": "该值会按正则表达式处理。Unicode 字符会保持为正则兼容的 \\uXXXX 转义形式。",
       "RegexPreview": "正则转义预览",
-      "RegexPreviewDecoded": "中文",
+      "RegexPreviewDecoded": "解码",
       "RegexPreviewEscaped": "转义",
-      "RegexPreviewShowDecoded": "点击显示中文等 Unicode 字符",
+      "RegexPreviewShowDecoded": "显示解码后的 Unicode 字符",
       "RegexPreviewShowEscaped": "点击显示 \\uXXXX 转义",
       "EditorHintTooltip": "应用声明该参数使用专用编辑器（{0}）。Monica 通用界面仍按普通文本编辑；业务前端会按此提示渲染专用选择控件。",
       "TooLong": "值过长。",
@@ -249,15 +242,20 @@
       "DuplicateKey": "不允许重复 Key。",
       "ItemError": "{0}: {1}",
       "EntryError": "{0}: {1}",
-      "ItemActions": "项操作",
       "RestoreItem": "恢复项",
       "RestoreEntry": "恢复条目",
       "MoveUp": "上移",
-      "MoveDown": "下移"
+      "MoveDown": "下移",
+      "ItemCount": "{0} 项",
+      "OriginalItem": "原值",
+      "ItemStates": {
+        "Added": "新增项",
+        "Modified": "已修改项",
+        "Deleted": "已移除项"
+      }
     }
   },
   "Value": {
-    "Path": "逻辑路径",
     "States": {
       "Empty": "没有值。"
     }
@@ -287,7 +285,7 @@
     }
   },
   "DefinitionPublication": {
-    "Title": "配置定义发布 - {0}",
+    "Title": "配置定义发布与贡献者 · {0}",
     "Unavailable": "当前无法获取该配置定义的发布详情。",
     "RetiredNotice": "当前没有逻辑服务发布该配置定义。最后一次规范元数据和修订历史仍保留用于诊断。",
     "CurrentVersions": "Schema v{0} · r{1}",
@@ -297,11 +295,7 @@
     },
     "RevisionHistory": {
       "Title": "有效配置定义修订",
-      "Count": "最近 {0} 条修订",
       "Empty": "暂无持久化的配置定义修订历史。",
-      "Timeline": "修订时间线",
-      "PublishingInstance": "发布实例",
-      "PublishingServiceVersion": "发布服务版本",
       "SectionPath": "配置节",
       "FromProject": "项目",
       "PreviousHash": "旧 Hash",
@@ -309,18 +303,19 @@
       "ChangeSummary": "变更摘要",
       "NoSummary": "没有结构化变更摘要。",
       "Field": "字段",
-      "PreviousValue": "旧值",
-      "NewValue": "新值",
       "SchemaDiff": "已发布定义 JSON 差异",
       "SchemaUnchanged": "定义修订 r{1} 未改变结构 Schema v{0}；下方显示元数据或验证契约的实际差异。",
-      "RevisionCreated": "配置定义修订 r{0} · Schema v{1}",
-      "RevisionMetadataChanged": "配置定义修订 r{0} · Schema v{1} 未变化",
-      "RevisionSchemaChanged": "配置定义修订 r{0} · Schema v{1} → v{2}",
       "Kinds": {
         "Created": "创建配置定义",
         "SchemaChanged": "Schema 变化",
         "MetadataChanged": "元数据变化"
-      }
+      },
+      "DetailTitle": "r{0} · Schema v{1}",
+      "Publisher": "发布实例",
+      "PublisherVersion": "发布服务版本",
+      "SchemaTransition": "Schema v{0} → v{1}",
+      "CopySchema": "复制 JSON",
+      "ValueChange": "变更"
     },
     "ReloadContributors": {
       "EffectiveSummary": "当前有效 Reload 行为：{0}",
@@ -474,22 +469,23 @@
       "Definition": "定义",
       "LogicalPath": "逻辑路径",
       "HistoryRecord": "历史记录",
-      "MutationGroup": "变更组"
+      "MutationGroup": "变更组",
+      "IndividualChange": "单项变更",
+      "ComparisonBaseline": "对比基准",
+      "LiveDirection": "已保存值 → 当前生效值",
+      "OpenLedger": "打开变更记录",
+      "FieldTimelineTitle": "配置变更时间线 · {0}",
+      "FieldTimelineOpenFull": "在变更记录中打开"
     },
     "Workbench": {
-      "Evidence": "持久化变更证据",
       "Records": "变更账本",
-      "EvidenceHelp": "查看修改内容、写入目标和审计上下文，追踪每次变更与保存组之间的关系。",
-      "Scope": "持久化记录 · 当前主机",
       "Filters": "历史筛选",
-      "FilterHelp": "点击查询应用筛选。路径与目标仅筛选修改记录；定义与日期同时筛选修改组。",
       "Changes": "修改记录",
       "Groups": "保存的修改组",
       "LoadedChanges": "已加载 {0} 条记录 · {1} 个展示行",
       "LoadedGroups": "已加载 {0} 个修改组",
       "EmptyHelp": "当前查询范围内没有持久化记录。可调整筛选，或在保存配置修改后返回查看。",
       "Configuration": "修改配置",
-      "Audit": "时间与审计上下文",
       "MutationCount": "{0} 条成功修改",
       "Root": "完整定义",
       "UnknownOperator": "未记录操作人",
@@ -558,7 +554,8 @@
       "ViewAll": "查看完整定义清单",
       "Search": "查找定义",
       "NoMatches": "没有匹配的定义。",
-      "FullIdentity": "完整定义标识"
+      "CollapseScope": "收起范围",
+      "ScopeUnavailable": "无法加载此快照捕获的定义。"
     },
     "Actions": {
       "ComparePrevious": "与前一个保留快照比较",
@@ -578,7 +575,6 @@
       "ChangedDefinitions": "{0} 个配置定义变化",
       "NoChanges": "这两个版本之间没有配置定义值变化。",
       "UnifiedView": "全部定义",
-      "Direction": "{0} -> {1}",
       "Kinds": {
         "Added": "新增",
         "Removed": "移除",
@@ -658,21 +654,16 @@
       }
     },
     "Workbench": {
-      "LatestHelp": "纳入捕获范围的配置变更完成后自动保存。这份历史快照与当前生效值是不同的数据。",
       "CapturedAt": "捕获时间",
       "CaptureGroup": "捕获变更组",
       "OperatorId": "操作人标识",
       "CapturedDefinitions": "捕获范围",
       "TriggeredBy": "触发定义",
-      "RetainedEvidence": "已保留证据",
-      "LedgerHelp": "比较历史快照、了解捕获范围，需要时展开查看完整标识。",
       "Loaded": "已加载 {0} 个快照",
       "Filter": "筛选已加载快照",
       "Matched": "显示 {0} / {1} 个已加载快照",
       "Snapshot": "快照",
-      "Audit": "捕获审计",
       "Actions": "操作",
-      "LatestBadge": "最新捕获",
       "CompareSnapshot": "与最新保存的快照比较",
       "LatestProtected": "最新保存的快照不能删除。",
       "NoMatches": "没有匹配的快照",
@@ -680,27 +671,16 @@
       "LoadedLimit": "此视图加载最新的 200 个保留快照。已加载数量不代表全部保留数量。",
       "EmptyHelp": "主机配置纳入捕获范围的定义，在其变更组成功保存后自动生成快照。此处不提供手动捕获操作。",
       "Comparison": "快照比较",
-      "SavedEvidence": "已保存快照比较",
-      "ComparisonHelp": "选择两个保留快照，比较其中捕获的生效值。原始和目标的顺序决定比较方向。",
-      "Compare": "比较快照",
       "PairHelp": "仅比较已保存的值。定义和敏感性依据当前加载的架构检查。"
     }
   },
   "Debug": {
     "Policy": {
-      "Title": "应用调试模式",
-      "Description": "Application:DebugMode 统一控制已注册能力的客户端详细错误、API 诊断和表达式日志。授权、敏感值显示与自主执行仍独立配置。修改部署输入并重启宿主后生效。",
-      "Actual": "当前生效值",
-      "ActualSource": "启动来源",
-      "Candidate": "部署候选值",
-      "CandidateSource": "候选值来源",
       "Enabled": "已开启",
       "Disabled": "已关闭",
       "Unavailable": "不可用",
       "SourceCode": "宿主代码",
-      "SourceDefault": "默认值（关闭）",
-      "InvalidCandidate": "候选值无效或不可用。请提供与宿主显式代码配置一致的布尔值；当前运行值保持不变。",
-      "RestartRequired": "部署候选值与当前生效值不同，需要重启宿主。"
+      "SourceDefault": "默认值（关闭）"
     },
     "Subtitle": "查看当前 Microsoft configuration debug 输出。",
     "SearchPlaceholder": "搜索调试视图",
@@ -711,14 +691,8 @@
     "RevealSensitiveAria": "显示 {0} 的敏感配置值",
     "HideSensitiveAria": "隐藏 {0} 的敏感配置值",
     "Workbench": {
-      "Scope": "主机原始配置及提供程序来源。凭据特征隐藏不能覆盖所有敏感值。",
-      "FullVisibilityScope": "原始宿主配置及其提供方来源。当前宿主已启用完整值显示。",
       "FullVisibilitySearchLabel": "搜索原始调试内容",
       "FullVisibilitySearchHelp": "搜索包含所有已显示的配置值。",
-      "LoadedLines": "已加载行",
-      "SensitiveLines": "疑似凭据行",
-      "MatchingLines": "匹配行",
-      "AcceptedAt": "接收时间",
       "SearchLabel": "搜索安全调试文本",
       "SearchHelp": "隐藏的凭据值不参与搜索。显示某行不会改变搜索范围。",
       "NoMatches": "没有调试行匹配此搜索。"
@@ -750,25 +724,18 @@
     },
     "Workbench": {
       "AcceptedAt": "接收时间",
-      "SourceCount": "{0} 个运行时来源",
-      "OverviewHelp": "注册信息描述能力；操作记录描述最近报告的结果。",
       "Supported": "支持",
       "NotSupported": "不支持",
       "StoreKey": "存储标识",
-      "Kind": "技术类型",
-      "WriteAccess": "写入能力",
       "LatestOperation": "最近记录的操作",
       "OperationTime": "记录时间",
       "OperationError": "记录的失败信息",
       "NotAvailable": "不可用",
-      "SourceOptional": "文件要求",
-      "Reload": "重载行为",
       "ReadOnlyReason": "只读原因",
-      "Description": "注册描述",
       "RowsPerPage": "每页值数量",
       "Optional": "可选",
       "Required": "必需",
-      "SearchSources": "搜索来源",
+      "SearchSources": "搜索提供程序名称、标识、类型或路径",
       "SourcesShowing": "显示 {0} / {1} 个已加载来源",
       "NoSourcesMatch": "没有来源匹配此搜索。",
       "OperationEvidenceHelp": "操作结果独立于存储注册详情显示。"
@@ -786,7 +753,6 @@
       "Subtitle": "提供程序按优先级排列。即使更高优先级来源或容器屏障使值不再生效，仍可查看其提供的值。"
     },
     "Inventory": {
-      "SuppliedCount": "提供 {0}",
       "EffectiveCount": "生效 {0}",
       "ManagedCount": "受管 {0}",
       "UnmanagedCount": "非受管 {0}",
@@ -810,12 +776,10 @@
       "Empty": "未找到此定义的来源贡献。"
     },
     "Chain": {
-      "Title": "来源链路",
-      "Empty": "没有配置来源提供该配置值。"
-    },
-    "EffectiveSource": {
-      "ExternalWritable": "当前生效值来自外部来源 {0}。保存修改时会写入该来源：{1}",
-      "ExternalReadOnly": "当前生效值来自外部来源 {0}，但该来源不支持人工修改。原因：{1}"
+      "Title": "来源优先级链路",
+      "Empty": "没有配置来源提供该配置值。",
+      "PrecedenceHelp": "按优先级从高到低排列。更高优先级的来源可覆盖低优先级值。",
+      "ShadowedBy": "被 {0}（P{1}）覆盖。"
     },
     "Columns": {
       "Priority": "优先级",
@@ -847,6 +811,9 @@
       "Title": "编辑来源值",
       "Saved": "来源值已保存。",
       "LowerPriorityWarning": "该来源当前不是生效来源。更高优先级的来源可能仍会覆盖运行时值。"
+    },
+    "EffectiveSource": {
+      "ExternalReadOnly": "当前生效值由只读来源 {0} 覆盖。"
     }
   },
   "Dialogs": {
@@ -866,27 +833,13 @@
       }
     },
     "SaveGroup": {
-      "Title": "保存配置修改组",
+      "Title": "审阅并保存配置修改组",
       "ExternalTargetSummary": "{0} 个暂存修改会写入当前生效的外部配置来源。",
       "MissingSourceTarget": "暂存修改缺少外部配置来源信息。",
       "Impact": {
         "Title": "确认受影响的服务",
         "Summary": "{0} 个暂存修改可能影响 {1} 个逻辑服务。",
         "Advisory": "这是配置发布元数据在当前时刻的快照，不能证明服务当前在线，也不能保证 Reload 通知一定送达。",
-        "Counts": {
-          "Online": "{0} 项可在线生效",
-          "Restart": "{0} 项需离线生效",
-          "Uncertain": "{0} 项影响待确认"
-        },
-        "RestartRequiredTitle": "保存后需重启 {0} 个受影响的逻辑服务",
-        "RestartRequiredSummary": "这些服务至少有一个修改参数无法在线生效。请重启下方标记的服务后再使用新配置。",
-        "UncertainImpactTitle": "无法确定受影响的服务及重启目标",
-        "UncertainImpactSummary": "至少有一个修改参数没有已知消费者，或无法确认是否可在线生效。请先确认参数归属，并按保守策略安排重启后再使用新配置。",
-        "AllOnlineTitle": "所有已知受影响参数均可在线生效",
-        "AllOnlineSummary": "根据当前发布方证据，受影响的逻辑服务没有需要重启的参数。",
-        "ParameterCount": "{0} 项参数影响",
-        "DefinitionParameterCount": "{0} 个参数",
-        "ConsumptionEvidence": "消费证据",
         "EffectiveBehavior": "最终生效策略",
         "ServiceStatus": {
           "Online": "在线生效",
@@ -895,37 +848,45 @@
         },
         "UnknownConsumersTitle": "{0} 个参数没有已知消费者",
         "UnknownConsumersSummary": "当前没有发布方报告正在使用这些参数，因此 Monica 无法确定具体服务及其消费策略。保存前请先确认归属。",
-        "UnknownConsumer": "消费者未知",
         "UnavailableTitle": "无法分析受影响的服务",
         "UnavailableSummary": "暂时无法确定服务影响范围，尚未保存任何配置。",
-        "TechnicalDetails": "技术详情",
-        "SaveAnywayNotice": "“仍然保存”只会跳过本次影响范围提示；配置验证和并发校验仍会正常执行。",
         "Actions": {
           "ConfirmSave": "确认并保存",
           "SaveAnyway": "仍然保存"
-        }
+        },
+        "Parameters": "配置参数"
       },
       "Actions": {
         "JumpFailed": "无法跳转到暂存修改配置项。"
       },
       "Validation": {
-        "BlockedSummary": "需要先修正或撤销 {0} 个验证异常，才能保存。",
         "JumpFailed": "无法跳转到验证异常配置项。"
-      }
+      },
+      "ReviewStep": "审阅配置变更",
+      "ImpactStep": "确认受影响服务",
+      "ReviewAffectedServices": "确认受影响服务",
+      "BackToReview": "返回审阅",
+      "Blocked": "处理列出的问题后可保存。",
+      "Saving": "正在保存配置变更",
+      "AuditLabel": "审计组标签（必填）",
+      "AuditReason": "变更原因（可选）",
+      "DefinitionCount": "{0} 个配置定义"
     },
     "CurrentValue": {
       "Title": "当前值",
       "PendingDiffDirection": "当前值 -> 暂存值"
     },
     "ComplexEditor": {
-      "Title": "编辑复杂值",
+      "Title": "编辑复杂集合",
       "Modes": {
-        "Visual": "集合编辑",
-        "Patch": "修改预览"
+        "Visual": "可视编辑",
+        "Patch": "路径补丁",
+        "Label": "编辑视图",
+        "Diff": "JSON 对比"
       },
       "CollectionKinds": {
-        "Dictionary": "字典 Key",
-        "List": "列表项"
+        "Dictionary": "复合字典",
+        "List": "复合列表"
       },
       "Actions": {
         "AddKey": "新增 Key",
@@ -933,24 +894,36 @@
         "MoveUp": "上移",
         "MoveDown": "下移",
         "Remove": "移除",
-        "Reset": "重置",
-        "StageCount": "暂存 {0} 个修改"
+        "Reset": "重置本次修改",
+        "StageCount": "暂存 {0} 项变更",
+        "CollapseAll": "全部折叠",
+        "ExpandAll": "全部展开",
+        "CollapseEntry": "折叠条目",
+        "ExpandEntry": "展开条目",
+        "OpenNested": "进入集合",
+        "EditAsJson": "以 JSON 编辑"
       },
       "NewKey": "新 Key",
       "NewItemKey": "新项 Key",
       "EmptyCollection": "当前集合为空。",
       "SelectEntry": "选择一个条目进行编辑。",
       "NestedCollections": "嵌套集合",
-      "PatchPreview": "修改预览",
-      "NoPatch": "可视化编辑会在这里显示为逻辑路径修改。",
-      "PendingMutationGroup": "待暂存修改组",
+      "PatchPreview": "实时补丁预览",
+      "NoPatch": "在工作台中修改任意层级的字段或集合后，此处实时展示归并后的精确逻辑路径补丁。",
       "IndexSubtitle": "索引 {0}",
       "Errors": {
         "KeyRequired": "必须填写 Key。",
         "InvalidCollection": "选中的集合无法作为结构化 JSON 编辑。",
         "ColonNotAllowed": "字典 Key 不能包含 ':'。",
         "DuplicateKey": "这个 Key 已经存在。"
-      }
+      },
+      "Breadcrumb": "嵌套集合路径",
+      "BrowseMode": "浏览方式",
+      "FilterEntries": "筛选条目",
+      "CopyJson": "复制 JSON",
+      "NoEntryMatch": "没有符合筛选条件的条目。",
+      "ValidationCount": "{0} 项验证异常",
+      "FragmentNotice": "此处暂存路径补丁。保存变更组时会验证完整生效配置。"
     }
   },
   "PendingReview": {
@@ -959,7 +932,6 @@
       "ItemList": "待处理项"
     },
     "Empty": "已无待处理的修改或验证异常。",
-    "ChangeCount": "{0} 个修改",
     "IssueCount": "{0} 个异常",
     "Columns": {
       "Actions": "操作"
@@ -975,9 +947,13 @@
     },
     "Validation": {
       "InvalidValue": "异常值",
-      "Reason": "原因",
       "NoRuleTip": "没有可用的验证规则说明。",
       "NoSaveableChanges": "当前定义没有可保存的修改。"
+    },
+    "Filters": {
+      "All": "全部",
+      "Issues": "问题",
+      "Changes": "修改"
     }
   },
   "ImportExport": {
@@ -1017,12 +993,15 @@
       "Json": "JSON",
       "BaselineUnavailable": "无法安全确认当前对象或集合的结构，暂不可编辑 JSON。请改为逐项编辑已知的标量值。",
       "PendingStateUnavailable": "无法在此安全保留已暂存的敏感或结构修改。请先保存或撤销这些修改，再编辑 JSON。",
-      "NoState": "当前 JSON 不会产生暂存修改或验证异常。"
+      "NoState": "当前 JSON 不会产生暂存修改或验证异常。",
+      "Subtitle": "以脱敏后的已校验基线编辑 JSON，再分析并应用到草稿。",
+      "Apply": "应用到草稿",
+      "DefinitionTitle": "编辑定义 JSON",
+      "Analyze": "分析变更"
     },
     "Report": {
       "Changes": "{0} 个修改",
       "Issues": "{0} 个异常",
-      "Unchanged": "{0} 个未变化",
       "RedactedSkipped": "{0} 个脱敏值已跳过",
       "Diagnostics": "{0} 条诊断",
       "Definitions": "{0} 个配置定义"
@@ -1052,8 +1031,6 @@
   "Common": {
     "Actions": {
       "Refresh": "刷新",
-      "Back": "返回",
-      "Search": "搜索",
       "Jump": "跳转",
       "Cancel": "取消",
       "Close": "关闭",
@@ -1064,7 +1041,6 @@
       "Apply": "应用",
       "Copy": "复制",
       "Delete": "删除",
-      "Analyze": "分析",
       "EditJson": "编辑 JSON"
     },
     "States": {
@@ -1113,7 +1089,6 @@
     "RuleCode": "对象代码规则",
     "RuleContract": "验证契约失败",
     "RuleExecution": "验证执行失败",
-    "PreviewRequired": "请先验证最终分组再保存。修改草稿会使预览失效。",
     "PreviewPending": "正在验证最终生效的完整配置…",
     "PreviewBlocked": "此操作无法应用。请查看下方各配置的完整报告和执行计划问题。",
     "PreviewRefresh": "刷新验证",
@@ -1128,21 +1103,25 @@
     "Pending": "等待验证。",
     "SchemaOnlySummary": "无法执行完整验证。",
     "FailedSummary": "验证执行失败。",
-    "Capability": "所有者验证能力：{0}",
     "CapabilityUnknown": "未知",
     "CapabilityPortableOnly": "仅可移植架构规则",
     "CapabilityObjectCode": "对象代码规则",
     "NotApplied": "提交的修改未能应用。请检查当前配置，并刷新预览后重试。",
     "StoredDocument": "物理目标中保存的文档",
     "EffectiveAggregate": "最终生效的完整配置",
-    "MaskedChange": "此写入被其他来源覆盖，或不会改变生效配置。保存的文档仍必须满足自身的完整契约。"
+    "MaskedChange": "此写入被其他来源覆盖，或不会改变生效配置。保存的文档仍必须满足自身的完整契约。",
+    "DiagnosticsTitle": "运行时验证诊断",
+    "SourceNotice": "这里显示当前生效来源堆栈的缓存验证结果。消费者 Configure 和 PostConfigure 回调的验证结果在观测选项中显示。",
+    "UnobservedBadge": "未观测",
+    "Aggregate": "生效来源报告",
+    "Skipped": "本宿主已跳过",
+    "JsonFragmentNotice": "分析检查当前片段的可移植规则。保存变更组时会验证完整生效配置。"
   },
   "Manual": {
     "Unpersisted": "未持久化",
     "UnpersistedDescription": "托管配置文档尚不存在，当前进程使用经过完整校验的临时值，没有存储版本。需要由部署中的所属服务发布并初始化文档后，才能在此编辑。"
   },
   "Workbench": {
-    "Eyebrow": "MONICA / 配置管理",
     "Navigation": "配置工作区",
     "State": "配置值",
     "History": "变更记录",
@@ -1160,12 +1139,270 @@
     "PendingHelp": "先审阅并验证，再保存草稿中的变更。",
     "DraftIssues": "{0} 项草稿问题",
     "Review": "审阅并保存",
-    "SaveHelp": "审阅最终配置，填写审计标签，并在保存前完成验证。",
-    "LabelRequired": "请填写审计标签。",
     "ImportStage": "暂存所选变更",
     "ImportHelp": "分析 JSON 配置包，审阅变更与问题，将所选项目加入草稿。",
     "AuditDetails": "审计信息",
-    "ChangeReview": "变更审阅",
-    "Validation": "最终配置验证"
+    "ChangeReview": "变更审阅"
+  },
+  "Console": {
+    "InvalidField": "验证未通过",
+    "ClearSearch": "清除搜索",
+    "QuickView": {
+      "Heading": "配置定义速览",
+      "Spotlight": "定位字段实时状态",
+      "WinningSource": "当前生效来源",
+      "Project": "所属项目",
+      "Category": "所属分类",
+      "Type": "选项类型",
+      "Validation": "验证能力",
+      "Runtime": "运行时 / 存储版本",
+      "RuntimeVersions": "运行时 {0} · 存储 {1}",
+      "RuntimeAligned": "v{0} 已同步",
+      "RuntimeLagging": "运行时 {0} · 存储 {1}（滞后）",
+      "MissingBadge": "不在当前目录",
+      "MissingDefinition": "定义 {0} 不在当前目录中。下方显示仍保留的审计记录。",
+      "Draft": "存在未保存草稿",
+      "IssueCount": "{0} 项问题",
+      "EffectiveValue": "当前生效值",
+      "InspectChain": "查看该字段来源链路",
+      "FilterHistory": "仅看该字段变更",
+      "FieldPath": "字段与路径",
+      "SourceStatus": "来源与状态",
+      "Valid": "符合当前规则",
+      "ValidationUnavailable": "验证不可用",
+      "NoFields": "该定义没有可检查的字段。",
+      "Sources": "来源优先级",
+      "ChainHeading": "字段 {0} 的来源优先级链路",
+      "Contributions": "该定义涉及的运行时来源贡献",
+      "Supplied": "提供",
+      "Publishers": "当前发布者",
+      "NoPublishers": "当前没有服务发布此定义。",
+      "Revisions": "定义修订记录",
+      "History": "变更记录",
+      "AllFields": "全部字段",
+      "OnlyField": "仅 {0}",
+      "MoreHistory": "在变更记录中查看更多",
+      "FooterNote": "只读速览 · 保持当前页面筛选与浏览位置",
+      "OpenHistory": "在变更记录中筛选",
+      "OpenReadOnly": "在配置值中查看",
+      "Collection": "{0} 个条目（{1}）",
+      "ListCount": "{0} 个条目",
+      "LiveValidation": "实时验证"
+    },
+    "Host": "宿主",
+    "Zone": "时钟时区",
+    "Captured": "捕获于",
+    "Manual": "手动模式 · 维护只读",
+    "StartupOnly": "仅启动输入",
+    "Masked": "敏感值默认隐藏",
+    "Visible": "敏感值可见",
+    "Governance": "治理",
+    "Live": "实时值",
+    "MissingField": "当前定义中没有字段 {0}。",
+    "OpenEditor": "在配置编辑器中打开",
+    "NoPublication": "暂无发布证据。",
+    "SchemaRevision": "架构 v{0} · r{1}",
+    "Sources": {
+      "CopyKey": "复制来源键",
+      "Expand": "展开",
+      "Collapse": "收起",
+      "ScopeLabel": "按优先级排列的运行时提供程序",
+      "PostureUnit": "个运行时提供程序",
+      "PostureNote": "优先级数字越大越优先。紫色表示 Monica 受管配置项生效，青色表示非受管宿主配置项生效，斜纹表示被更高优先级或空容器屏障遮蔽。",
+      "LadderTitle": "优先级瀑布标尺（共享标尺 · 点击或 ↑↓ 键定位提供程序）",
+      "FilterAll": "全部来源",
+      "FilterWritable": "仅可写",
+      "FilterOverridden": "含被覆盖项",
+      "FilterManaged": "仅受管",
+      "ManagedEffective": "受管生效",
+      "UnmanagedEffective": "非受管生效",
+      "Shadowed": "被覆盖",
+      "Barrier": "容器屏障 {0} · {1}",
+      "Finding": "共加载 {0} 提供程序，由最高优先级 {1} 领衔；合计 {2}、{3}、{4}。",
+      "FindingWithStore": "共加载 {0} 提供程序，由最高优先级 {1} 领衔；合计 {2}、{3}、{4}（其中 Monica 有效值存储有 {5}）。",
+      "FindingProviders": "{0} 个",
+      "FindingManaged": "{0} 项受管生效",
+      "FindingUnmanaged": "{0} 项非受管生效",
+      "FindingShadowed": "{0} 项被遮蔽",
+      "FindingMaskedStore": "{0} 项被覆盖"
+    },
+    "Storage": {
+      "CopyKey": "复制存储键",
+      "OwnedRoles": "承担的角色",
+      "Capabilities": "已注册能力",
+      "NotifierProvider": "通知桥接器",
+      "NotifierChannel": "广播主题 / 通道",
+      "CopyChannel": "复制通知通道",
+      "ScopeLabel": "已注册存储后端（按 StoreKey 归并）",
+      "PostureUnit": "个归并存储",
+      "PostureNote": "共用同一 StoreKey 的职责归并为同一档案。注册信息仅描述组合能力，最近操作记录不代表持续健康探针或跨进程历史。",
+      "TopologyTitle": "配置职责 → 存储后端归属映射",
+      "OverviewAccepted": "注册概览接收于",
+      "OpsAccepted": "操作状态接收于",
+      "Finding": "{0} 承载 {1}。变更通知器当前 {2}。",
+      "FindingWithOperations": "{0} 承载 {1}，最近记录的操作 {2}。变更通知器当前 {3}。",
+      "FindingWithFailures": "{0} 承载 {1}，其中 {2}。变更通知器当前 {3}。",
+      "FindingStores": "{0} 个存储后端",
+      "FindingRoles": "{0} 项配置职责",
+      "OperationsSucceeded": "均已成功",
+      "FailedStores": "{0} 个存储最近一次操作失败"
+    },
+    "Debug": {
+      "Stream": "宿主配置原始诊断输出",
+      "LoadedLines": "已加载",
+      "ScopeLabel": "原始宿主配置调试视图",
+      "PostureUnit": "行原始配置",
+      "PolicyTitle": "应用调试模式（Application:DebugMode）",
+      "PolicyDesc": "统一控制已注册能力的客户端详细错误、API 诊断与表达式日志。授权、敏感值显示与自主执行保持独立；修改部署输入并重启宿主后生效。",
+      "PolicyActual": "当前运行值（启动冻结）",
+      "PolicyCandidate": "部署候选值",
+      "PolicyRestart": "部署候选值与运行值不一致 · 需要重启宿主",
+      "PolicySynced": "与启动快照一致",
+      "PolicyInvalid": "候选值无效或不可用 · 当前运行值不变",
+      "ProviderStripTitle": "按提供程序分布（点击筛选调试流）",
+      "FilterAllProviders": "全部提供程序",
+      "FilterSensitiveOnly": "仅疑似凭据",
+      "MatchingLines": "匹配行",
+      "CopySafe": "复制当前安全输出",
+      "VisibleFinding": "共加载 {0}，覆盖 {1}，当前启用 {2}。",
+      "MaskedFinding": "共加载 {0}，覆盖 {1}。启发式遮蔽适用于 {2}。",
+      "Reveal": "显示",
+      "Hide": "隐藏",
+      "FindingLines": "{0} 行原始配置",
+      "FindingProviders": "{0} 个提供程序",
+      "PlaintextFinding": "完整明文显示",
+      "CredentialLines": "{0} 行疑似凭据",
+      "PolicyFinding": " Application:DebugMode · {0}。"
+    },
+    "History": {
+      "MeterSummary": "共 {2} 条变更，Monica 存储 {0} 条，外部来源 {1} 条",
+      "AllDefinitions": "全部定义",
+      "PathScope": "逻辑路径（仅筛选修改）",
+      "PathExample": "例如 Routing:PreferredRegion",
+      "HostDate": "{0}日期（{1}）",
+      "ScopeLabel": "当前查询范围内的持久化变更",
+      "PostureUnit": "条持久化变更",
+      "PostureNote": "变更账本记录写入时刻的持久化目标与版本，不代表该目标当前仍为最高优先级生效来源。",
+      "BatchClear": "取消选择",
+      "All": "全部日期",
+      "Today": "今天",
+      "Week": "最近 7 天",
+      "Month": "最近 30 天",
+      "Batch": "回滚已选 {0} 项",
+      "Select": "选择 {0} 的变更",
+      "More": "可继续加载记录",
+      "RevisionAudit": "版本与审计上下文",
+      "Finding": "共加载 {0}，归属 {1}，其中 {2}、{3}。修改最频繁的定义为 {4}。",
+      "EmptyFinding": "当前筛选范围内没有已持久化的变更。",
+      "FindingMonicaOnly": "共加载 {0}，归属 {1}，全部写入 {2}。修改最频繁的定义为 {3}。",
+      "FindingMutations": "{0} 条变更",
+      "FindingGroups": "{0} 个修改组",
+      "FindingMonica": "{0} 条写入 Monica 存储",
+      "FindingExternal": "{0} 条写入外部配置源"
+    },
+    "Versions": {
+      "SavedComparison": "已保存快照对比",
+      "Catalog": "已保存快照目录",
+      "ScopeAndTrigger": "捕获范围与触发定义",
+      "GroupAndOperator": "捕获批次与操作人",
+      "VsLatest": "与最新对比",
+      "VsPreceding": "与上一份对比",
+      "Delete": "删除",
+      "ScopeLabel": "已加载保留快照（上限 200）",
+      "PostureUnit": "/ 200 上限",
+      "PostureNote": "仅在启用统一版本控制且纳入范围的受管变更成功提交后自动生成快照，不提供手动捕获按钮。",
+      "TimelineTitle": "保留快照时间尺（支持 ←/→ 键盘导航，点击选为比对源）",
+      "LatestBadge": "最新捕获",
+      "OriginBadge": "原始",
+      "TargetBadge": "目标",
+      "SwapPair": "交换方向",
+      "DiffFilterAll": "全部变化",
+      "Gap": "缺少 {0}",
+      "Disabled": "当前宿主未启用统一版本捕获。",
+      "Finding": "已加载最近 {0}（最新为 {1}）。每个快照记录捕获时的生效配置。",
+      "RestorePreview": "恢复预览",
+      "LatestDossier": "最新捕获快照（非实时配置）",
+      "CopyGroup": "复制捕获组",
+      "FindingWithGaps": "已加载最近 {0}（最新为 {1}），时间尺上存在 {2}。每个快照记录捕获时的生效配置。",
+      "FindingSnapshots": "{0} 个快照",
+      "FindingGaps": "{0} 处已删除空缺"
+    },
+    "State": {
+      "Override": "覆盖",
+      "CopyDefinition": "复制定义键",
+      "StoreDocument": "存储文档 v{0}",
+      "NoStoreDocument": "暂无存储版本",
+      "AttentionLabel": "需关注的配置定义",
+      "OfRegistered": "/ {0} 个已注册定义",
+      "Validation": "验证异常",
+      "Faults": "元数据异常",
+      "Drift": "Reload 滞后",
+      "Restart": "启动候选待重启",
+      "Drafts": "暂存修改",
+      "Dock": "固定审阅面板",
+      "DockTitle": "停靠审阅工作台",
+      "DockHelp": "在编辑器中修复问题，在这里查看最新审阅结果。",
+      "DockWork": "问题与变更",
+      "DockEmpty": "当前无待保存变更或活跃异常。",
+      "DockReady": "可进入保存审阅",
+      "GateSourceVal": "生效来源验证",
+      "GateOptionsVal": "最近观测默认选项",
+      "GateReload": "运行时 Reload 同步",
+      "GateValid": "通过",
+      "GateSchemaOnly": "仅架构检查",
+      "GateObservedOk": "已观测均有效",
+      "GateReloadCurrent": "与存储一致",
+      "GateReloadNone": "无本地受管项",
+      "IssueCount": "{0} 项异常",
+      "Unobserved": "{0} 项未观测",
+      "DriftCount": "{0} 项滞后",
+      "Resolved": "已在预览中解决",
+      "Original": "原值",
+      "RegexTester": "测试",
+      "SampleText": "样本文本",
+      "NoMatch": "无匹配",
+      "RegexInvalid": "正则表达式无效",
+      "Timeout": "匹配超时",
+      "Group": "捕获组",
+      "Paste": "批量粘贴",
+      "PasteList": "以逗号或换行分隔的值",
+      "PasteDict": "以逗号或换行分隔的键值对（key=value）",
+      "Duplicate": "重复项：{0}",
+      "PasteError": "应为 key=value：{0}",
+      "MatchValues": "匹配值",
+      "Continuous": "连续滚动",
+      "Single": "单项聚焦",
+      "Modified": "已修改",
+      "Issues": "有异常",
+      "All": "全部",
+      "ReasonFinding": "{0} 存在{1}（{2}）。",
+      "CalmFinding": "目录包含 {0}，其中 {1}。",
+      "ActiveDefinitions": "{0} 个有效定义",
+      "StartupBaselines": "{0} 个启动基线",
+      "AffectedDefinitions": "{0} 个受影响定义",
+      "CollectionSummary": "复合集合（{0} 项条目）",
+      "Staged": "已暂存",
+      "RegexValid": "正则有效",
+      "CopyPattern": "复制正则",
+      "RegexHits": "{0} 处匹配",
+      "RegexHitsCapped": "64 处以上匹配"
+    },
+    "Crumb": "平台 / 配置管理",
+    "Diff": {
+      "View": "比较视图",
+      "Structured": "变更路径",
+      "Json": "JSON 差异",
+      "Current": "当前值",
+      "Staged": "草稿",
+      "Rollback": "回滚目标",
+      "Schema": "Schema v{0}",
+      "Before": "变更前",
+      "After": "变更后",
+      "Absent": "不存在",
+      "Prior": "与上一修订对比",
+      "Live": "与当前生效值对比"
+    },
+    "Stale": "刷新失败，当前显示上次于 {0} 接收的记录。",
+    "ManualNote": "可以检查配置。手动模式下，宿主限制配置维护和快照删除。"
   }
 }

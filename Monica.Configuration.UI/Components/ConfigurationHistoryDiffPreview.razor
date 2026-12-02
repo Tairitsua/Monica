@@ -20,16 +20,21 @@
     }
     else
     {
-        <p class="configuration-history-diff-direction">@(IsRollbackPreview ? L["History:Dialog:RollbackDirection"] : L["History:Dialog:DiffDirection"])</p>
+        @if (!RecordFocus)
+        {
+            <p class="configuration-history-diff-direction">@L[IsRollbackPreview ? "History:Dialog:RollbackDirection" : CompareWithLive ? "History:Dialog:LiveDirection" : "History:Dialog:DiffDirection"]</p>
+        }
         <div class="configuration-history-diff-paint-owner">
-            <DiffViewer OriginText="@_originText" NewText="@_targetText" Options="@_diffOptions" ViewMode="@ViewMode" />
+            <ConfigurationJsonDiff OriginText="@_originText" NewText="@_targetText" Options="@DiffOptions" ViewMode="@ViewMode" ShowPaths="@(!RecordFocus)"
+                                   OriginalLabel="@(OriginalLabel ?? (IsRollbackPreview ? L["Console:Diff:Current"] : CompareWithLive ? L["Console:Diff:After"] : L["Console:Diff:Before"].Value))"
+                                   UpdatedLabel="@(UpdatedLabel ?? (IsRollbackPreview ? L["Console:Diff:Rollback"] : CompareWithLive ? L["Console:Diff:Current"] : L["Console:Diff:After"].Value))" MaxBodyHeight="@(RecordFocus ? "19rem" : "22rem")" />
         </div>
     }
 </div>
 
 @code {
     private readonly ConfigurationOperationLifetime _operations = new();
-    private readonly DiffHighlightOptions _diffOptions = new()
+    private static readonly DiffHighlightOptions DiffOptions = new()
     {
         Mode = EDiffHighlightMode.Line,
         ContextLines = 4,
@@ -47,7 +52,14 @@
     /// <summary>Gets immutable history rows used to construct a redacted comparison.</summary>
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> Rows { get; set; } = [];
     /// <summary>Gets whether the comparison shows the current target against a rollback target.</summary>
+    [Parameter] public bool CompareWithLive { get; set; }
     [Parameter] public bool IsRollbackPreview { get; set; }
+    /// <summary>Gets whether the surrounding focused record supplies context for a compact diff reader.</summary>
+    [Parameter] public bool RecordFocus { get; set; }
+    /// <summary>Gets the optional display label for the left side of a focused record comparison.</summary>
+    [Parameter] public string? OriginalLabel { get; set; }
+    /// <summary>Gets the optional display label for the right side of a focused record comparison.</summary>
+    [Parameter] public string? UpdatedLabel { get; set; }
     /// <summary>Gets the initial native diff view; the default is unified.</summary>
     [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Unified;
     /// <summary>Gets authoritative current target values bound to the supplied rollback preview identity.</summary>
@@ -63,7 +75,9 @@
         if (_operations.IsRetired) return;
         var rows = Rows.ToArray();
         var rollback = IsRollbackPreview;
-        var identity = $"{rollback}:{PreviewIdentity}:{string.Join('\u001f', rows.Select(static row => row.HistoryId))}";
+        var live = CompareWithLive;
+        var singleValue = RecordFocus;
+        var identity = $"{live}:{rollback}:{singleValue}:{PreviewIdentity}:{string.Join('\u001f', rows.Select(static row => row.HistoryId))}";
         if (string.Equals(_inputIdentity, identity, StringComparison.Ordinal)) return;
         var current = new Dictionary<string, ConfigurationStoredValue?>(CurrentValuesByHistoryId, StringComparer.OrdinalIgnoreCase);
         var definitions = new Dictionary<string, ConfigurationDefinition>(_definitions, StringComparer.OrdinalIgnoreCase);
@@ -94,8 +108,18 @@
                     // Schema age alone does not make a known ordinary path sensitive.
                     bool Sensitive(ConfigurationValueHistory row) => ConfigurationHistoryValuePrivacy.IsSensitive(row, definitions, Visibility.ShowSensitiveValues);
                     string Display(string key) => definitions.TryGetValue(key, out var definition) ? definition.DisplayName : key;
-                    var origin = ConfigurationHistoryDiffSnapshotBuilder.BuildOriginSnapshot(rows, rollback, current, Sensitive, Display, TargetDisplay, L["State:Value:Sensitive"]);
-                    var target = ConfigurationHistoryDiffSnapshotBuilder.BuildTargetSnapshot(rows, rollback, Sensitive, Display, TargetDisplay, L["State:Value:Sensitive"]);
+                    if (live)
+                    {
+                        foreach (var row in rows)
+                        {
+                            var effective = await Facade.GetEffectiveValueAsync(row.DefinitionKey, row.LogicalPath, Visibility.ShowSensitiveValues);
+                            token.ThrowIfCancellationRequested();
+                            if (effective.IsFailure() || effective.Data is null) throw new InvalidOperationException(effective.Message ?? L["Common:Errors:LoadFailed"]);
+                            current[row.HistoryId] = effective.Data.SnapshotValue;
+                        }
+                    }
+                    var (origin, target) = ConfigurationHistoryDiffSnapshotBuilder.BuildComparison(rows, rollback, live, current, Sensitive, Display,
+                        TargetDisplay, L["State:Value:Sensitive"], L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"], singleValue);
                     token.ThrowIfCancellationRequested();
                     _operations.TryApply(() =>
                     {

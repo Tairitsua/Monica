@@ -1,3 +1,4 @@
+using Monica.UI.Shared.Components.Visual;
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Localization;
@@ -9,6 +10,13 @@ namespace Monica.Configuration.UI.Support;
 /// </summary>
 internal static class ConfigurationReloadBehaviorFormatter
 {
+    internal static MoVisualRole Role(ConfigurationReloadBehavior behavior) => behavior switch
+    {
+        ConfigurationReloadBehavior.OnlineReloadable => MoVisualRole.Success,
+        ConfigurationReloadBehavior.RequiresRestart or ConfigurationReloadBehavior.StaticAfterStartup => MoVisualRole.Warning,
+        _ => MoVisualRole.Neutral
+    };
+
     /// <summary>
     /// Formats a reload behavior as a compact display label.
     /// </summary>

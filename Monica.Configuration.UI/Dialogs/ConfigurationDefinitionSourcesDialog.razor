@@ -5,30 +5,26 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog ContentClass="pa-0" ActionsClass="pa-0">
+<MoSideSheet Width="640px" Compact="true" FocusHeadingOnOpen="true">
     <TitleContent>
-        <MoDialogHeading Text="@L["Sources:Definition:Title"]" />
+        <div class="configuration-sources-heading">
+            <ConfigurationEvidenceHeading Title="@(L["Sources:Definition:Title"] + " · " + _definitionDisplayName)" Icon="@MoIcons.Workflow" Role="MoVisualRole.Info">
+                <Identity><code dir="auto">@_definitionKey</code></Identity>
+            </ConfigurationEvidenceHeading>
+        </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-sources" aria-busy="@((_loading || _fileDialogOpen) ? "true" : "false")">
-            <header class="configuration-sources-identity">
-                <h3>@_definitionDisplayName</h3>
-                <dl>
-                    <div>
-                        <dt>@L["Mutation:DefinitionKey"]</dt>
-                        <dd><code dir="auto">@_definitionKey</code></dd>
-                    </div>
-                </dl>
-            </header>
-
-            <div class="configuration-sources-explanation">
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">
                 @if (_definitionKind == ConfigurationKind.Startup)
                 {
-                    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Startup:SourceContributions"]</MudAlert>
+                    @L["Startup:SourceContributions"]
                 }
-                <p>@L["Sources:Definition:PriorityHelp"]</p>
-                <p>@L["Sources:Definition:CountsHelp"]</p>
-            </div>
+                else
+                {
+                    @L["Sources:Definition:PriorityHelp"] @L["Sources:Definition:CountsHelp"]
+                }
+            </MoSemanticCallout>
 
             @if (_fileError is not null)
             {
@@ -60,72 +56,42 @@
             else
             {
                 <div class="configuration-sources-evidence">
-                    <MudTable T="ConfigurationDefinitionSourceContribution"
-                              Items="@_contributions"
-                              TableAttributes="@(new Dictionary<string, object?> { ["aria-label"] = L["Sources:Definition:Subtitle", _definitionDisplayName].Value })"
-                              Breakpoint="Breakpoint.Xs"
-                              Dense="false"
-                              Hover="true"
-                              Square="true"
-                              Elevation="0">
-                        <ColGroup>
-                            <col class="configuration-sources-source-column" />
-                            <col class="configuration-sources-number-column" />
-                            <col class="configuration-sources-number-column" />
-                            <col class="configuration-sources-number-column" />
-                        </ColGroup>
-                        <HeaderContent>
-                            <MudTh>@L["Sources:Columns:Source"]</MudTh>
-                            <MudTh Class="configuration-sources-number-cell">@L["Sources:Columns:Priority"]</MudTh>
-                            <MudTh Class="configuration-sources-number-cell">@L["Sources:Columns:Supplied"]</MudTh>
-                            <MudTh Class="configuration-sources-number-cell">@L["Sources:Columns:Effective"]</MudTh>
-                        </HeaderContent>
-                        <RowTemplate>
-                            <MudTd Class="configuration-sources-source-cell" DataLabel="@L["Sources:Columns:Source"]">
-                                <div class="configuration-sources-source">
-                                    <div class="configuration-sources-source-heading">
-                                        <p class="configuration-sources-source-name" dir="auto">@context.Source.DisplayName</p>
-                                        <div class="configuration-sources-source-actions">
-                                            <span class="configuration-sources-access" data-tone="@(context.Source.IsWritable ? "info" : "neutral")">
-                                                @(context.Source.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])
-                                            </span>
-                                            @if (context.Source.Kind == ConfigurationSourceKind.JsonFile)
-                                            {
-                                                <MudButton @key="context.Source.SourceKey" Class="configuration-sources-file-action"
-                                                           Color="Color.Primary"
-                                                           Variant="Variant.Text"
-                                                           Size="Size.Small"
-                                                           StartIcon="@MoIcons.FileText"
-                                                           aria-label="@L["Sources:Actions:ViewFileFor", context.Source.DisplayName]"
-                                                           Disabled="@FileButtonDisabled(context.Source)"
-                                                           aria-disabled="@(_fileDialogOpen ? "true" : "false")"
-                                                           OnClick="() => ViewFileAsync(context.Source)">
-                                                    @L["Sources:Actions:ViewFile"]
-                                                </MudButton>
-                                            }
-                                        </div>
-                                    </div>
-                                    <code class="configuration-sources-location" dir="auto">@SourcePath(context.Source)</code>
-                                </div>
-                            </MudTd>
-                            <MudTd Class="configuration-sources-number-cell configuration-sources-priority-cell" DataLabel="@L["Sources:Columns:Priority"]">
-                                <span class="configuration-sources-number">@context.Source.PriorityIndex</span>
-                            </MudTd>
-                            <MudTd Class="configuration-sources-number-cell" DataLabel="@L["Sources:Columns:Supplied"]">
-                                <span class="configuration-sources-number">@context.SuppliedValueCount</span>
-                            </MudTd>
-                            <MudTd Class="configuration-sources-number-cell configuration-sources-effective-cell" DataLabel="@L["Sources:Columns:Effective"]">
-                                <span class="configuration-sources-number">@context.EffectiveValueCount</span>
-                            </MudTd>
-                        </RowTemplate>
-                    </MudTable>
+                    <table aria-label="@L["Sources:Definition:Subtitle", _definitionDisplayName]">
+                        <thead><tr>
+                            <th scope="col" title="@L["Sources:Definition:PriorityHelp"]" aria-label="@L["Sources:Columns:Priority"]">P</th>
+                            <th scope="col">@L["Sources:Columns:Source"]</th>
+                            <th scope="col" class="is-number">@L["Sources:Columns:Supplied"]</th>
+                            <th scope="col" class="is-number">@L["Sources:Columns:Effective"]</th>
+                            <th scope="col" class="is-number">@L["PendingReview:Columns:Actions"]</th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach (var contribution in _contributions)
+                            {
+                                var source = contribution.Source;
+                                <tr @key="source.SourceKey">
+                                    <td><code class="configuration-sources-priority">@($"P{source.PriorityIndex}")</code></td>
+                                    <td>
+                                        <strong dir="auto">@source.DisplayName</strong>
+                                        <code class="configuration-sources-location" dir="auto" title="@(source.PhysicalPath ?? source.SourcePath)">@(source.SourcePath ?? source.PhysicalPath ?? source.ProviderType)</code>
+                                    </td>
+                                    <td class="is-number"><code>@contribution.SuppliedValueCount</code></td>
+                                    <td class="is-number"><code>@contribution.EffectiveValueCount</code></td>
+                                    <td class="is-number">
+                                        @if (source.Kind == ConfigurationSourceKind.JsonFile)
+                                        {
+                                            <MudButton Class="configuration-sources-file-action" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
+                                                       aria-label="@L["Sources:Actions:ViewFileFor", source.DisplayName]" Disabled="@FileButtonDisabled(source)"
+                                                       aria-disabled="@(_fileDialogOpen ? "true" : "false")" OnClick="() => ViewFileAsync(source)">
+                                                @L["Sources:Actions:ViewFile"]
+                                            </MudButton>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
-        <div class="configuration-sources-actions">
-            <MudButton OnClick="CloseAsync">@L["Common:Actions:Close"]</MudButton>
-        </div>
-    </DialogActions>
-</MudDialog>
+    </ChildContent>
+</MoSideSheet>

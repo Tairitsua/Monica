@@ -136,8 +136,10 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
         var lowerInventory = inventories.Single(inventory => inventory.Source.PriorityIndex == 0);
         lowerInventory.SuppliedValueCount.Should().Be(4);
         lowerInventory.EffectiveValueCount.Should().Be(lowerEffectiveCount);
-        lowerInventory.Items.Single(item => item.ConfigurationPath == chain.ConfigurationPath)
-            .IsEffective.Should().BeFalse();
+        var shadowed = lowerInventory.Items.Single(item => item.ConfigurationPath == chain.ConfigurationPath);
+        shadowed.IsEffective.Should().BeFalse();
+        shadowed.BarrierPath.Should().Be(chain.ConfigurationPath[..chain.ConfigurationPath.LastIndexOf(':')]);
+        shadowed.OverridingSource.Should().Be(inventories.Last(i => i.Source.PriorityIndex > lower.Source.PriorityIndex).Source);
     }
 
     [Theory]

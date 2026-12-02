@@ -3,8 +3,8 @@
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-post-commit-issues-dialog">
-    <DialogContent>
+<MoSideSheet Title="@L["Dialogs:PostCommitIssues:Title"]" Width="860px" Compact="true" FocusCloseOnOpen="true">
+    <ChildContent>
         <div class="configuration-post-commit-issues-dialog-body">
             <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
                 @Summary
@@ -32,8 +32,8 @@
                 }
             </MudExpansionPanels>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <MudButton Variant="Variant.Text"
                    StartIcon="@MoIcons.Copy"
                    OnClick="CopyAllAsync">
@@ -42,8 +42,8 @@
         <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="Close">
             @L["Common:Actions:Close"]
         </MudButton>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoSideSheet>
 
 @code {
     private readonly ConfigurationOperationLifetime _operations = new();

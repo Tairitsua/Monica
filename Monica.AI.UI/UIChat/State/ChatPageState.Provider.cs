@@ -1,3 +1,4 @@
+using Monica.AI.Chat.Models;
 using Monica.AI.Models;
 using Monica.AI.UI.UIChat.Support;
 using Monica.AI.UI.UIChat.Components;
@@ -54,7 +55,7 @@ public sealed partial class ChatPageState
         return await SaveSettingsCoreAsync(session, capturedSettings with { SystemPrompt = result.Data as string });
     });
 
-    internal async Task<int?> OpenConversationSettingsAsync(int readingWidth)
+    internal async Task<int?> OpenConversationSettingsAsync(int readingWidth, Func<int, Task> previewWidth)
     {
         int? selectedWidth = null;
         await RunCommandAsync(async () =>
@@ -65,7 +66,11 @@ public sealed partial class ChatPageState
             var result = await ShowDialogAsync<ConversationSettingsDialog>(localizer["Workbench:ConversationSettings"], new()
             {
                 [nameof(ConversationSettingsDialog.Settings)] = settings,
-                [nameof(ConversationSettingsDialog.Width)] = readingWidth
+                [nameof(ConversationSettingsDialog.Width)] = readingWidth,
+                [nameof(ConversationSettingsDialog.ContextUsage)] = session?.ContextUsage,
+                [nameof(ConversationSettingsDialog.OnPreviewWidth)] = previewWidth,
+                [nameof(ConversationSettingsDialog.OnCompact)] = session is not null && CurrentModel is not null
+                    ? (Func<Task<ChatContextUsage?>>)CompactInSettingsAsync : null
             }, new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }, _lifetime.Token);
             if (_disposed || CurrentSession != session || session?.Settings != settings || session?.PersistenceRevision != revision
                 || result is not { Canceled: false, Data: ConversationSettingsEdit edit }) return false;
@@ -73,6 +78,19 @@ public sealed partial class ChatPageState
                 && !await SaveSettingsCoreAsync(session, edit.Settings)) return false;
             selectedWidth = edit.ReadingWidth;
             return true;
+
+            async Task<ChatContextUsage?> CompactInSettingsAsync()
+            {
+                if (session is null || _disposed || IsSending || HasHistoryConflict || HasHistoryLoadFailure
+                    || CurrentSession != session || session.Settings != settings || session.PersistenceRevision != revision)
+                    return session?.ContextUsage;
+
+                // The settings command already owns the chat operation slot.
+                await RunOperationCoreAsync(ct => CompactContextAsync(session, ct));
+                revision = session.PersistenceRevision;
+                if (!_disposed && ErrorMessage is { } error) snackbar.Add(error, Severity.Error);
+                return session.ContextUsage;
+            }
         });
         return selectedWidth;
     }

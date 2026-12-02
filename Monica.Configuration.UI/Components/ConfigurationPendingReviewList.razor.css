@@ -1,76 +1,16 @@
-.configuration-pending-review-list,
-.configuration-pending-review-definition,
-.configuration-pending-review-change-table {
-    min-width: 0;
-}
-
-.configuration-pending-review-definition-header {
-    align-items: center;
-    display: flex;
-    gap: 0.75rem;
-    justify-content: space-between;
-    min-width: 0;
-}
-
-.configuration-pending-review-change-table {
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: var(--mud-default-borderradius);
-    overflow: clip;
-}
-
-.configuration-pending-review-definition-key {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-size: 11px;
-    color: var(--mud-palette-text-secondary);
-}
-
-.configuration-pending-review-definition-header ::deep .configuration-pending-review-definition-identity,
-.configuration-pending-review-definition-header ::deep .mud-button-label {
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    white-space: normal;
-}
-
-.configuration-pending-review-change-table ::deep .mud-table {
-    border-radius: 0;
-}
-
-.configuration-pending-review-change-table ::deep .mud-table-container {
-    border-radius: 0;
-}
-
-.configuration-pending-review-change-table ::deep .mud-table-cell {
-    overflow-wrap: anywhere;
-    vertical-align: middle;
-}
-
-.configuration-pending-review-change-table ::deep .configuration-pending-review-actions-column,
-.configuration-pending-review-change-table ::deep .configuration-pending-review-actions-cell {
-    min-width: 7.5rem;
-    text-align: center;
-    width: 7.5rem;
-    white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-    .configuration-pending-review-definition-header {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .configuration-pending-review-change-table ::deep .mud-table-cell {
-        flex-wrap: wrap;
-        gap: 6px;
-        min-width: 0;
-        padding-inline: 16px;
-        width: 100%;
-        text-align: start;
-    }
-
-    .configuration-pending-review-change-table ::deep .mud-table-cell > * {
-        min-width: 0;
-        max-width: 100%;
-    }
-}
+.configuration-pending-review-list, .configuration-pending-review-issues { display: grid; gap: 12px; min-width: 0; }
+.configuration-pending-review-issues h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.configuration-review-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.configuration-review-filters button { display: inline-flex; gap: 5px; align-items: center; min-height: 24px; padding: 2px 8px; border: 1px solid var(--mud-palette-lines-default); border-radius: 999px; font-size: 12px; cursor: pointer; }
+.configuration-review-filters button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--mud-palette-primary) 42%, var(--mud-palette-divider)); color: var(--mud-palette-primary); background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface)); }
+.configuration-review-filters button:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.configuration-review-filters b { color: var(--mud-palette-text-secondary); font: 500 11px/1.35 var(--mo-font-family-mono); }
+.configuration-pending-review-table { min-width: 0; overflow: auto; border: 1px solid var(--mud-palette-lines-default); border-radius: 8px; }
+.configuration-pending-review-table table { width: 100%; min-width: 330px; border-collapse: collapse; font-size: 13px; }
+.configuration-pending-review-table :is(th, td) { padding: 7px 9px; border-bottom: 1px solid var(--mud-palette-lines-default); text-align: start; overflow-wrap: anywhere; }
+.configuration-pending-review-table th { background: var(--mud-palette-background-gray); font-size: 12px; font-weight: 650; }
+.configuration-pending-review-table tr:last-child td { border-bottom: 0; }
+.configuration-pending-review-table td > code { display: block; color: var(--mud-palette-text-secondary); font: 400 11px/1.45 var(--mo-font-family-mono); }
+.configuration-pending-review-table .is-actions { text-align: end; }
+.configuration-pending-review-table .is-actions > div { display: inline-flex; gap: 3px; }
+.configuration-pending-diff-pair { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }

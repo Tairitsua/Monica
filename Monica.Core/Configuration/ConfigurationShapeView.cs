@@ -100,18 +100,23 @@ public sealed class ConfigurationShapeView(IConfiguration configuration)
     /// Source inspection shares this rule with binding rather than treating masked lower values as winners.
     /// </summary>
     public static bool HasBarrier(IConfigurationProvider provider, string path, bool includeSelf = false)
+        => FindBarrierPath(provider, path, includeSelf) is not null;
+
+    /// <summary>Gets the closest explicit null or empty-container ancestor hiding this key in a provider.
+    /// An empty string identifies the root. Null means this provider declares no such barrier.</summary>
+    public static string? FindBarrierPath(IConfigurationProvider provider, string path, bool includeSelf = false)
     {
-        if (provider is not IConfigurationValueShapeProvider shapes) return false;
+        if (provider is not IConfigurationValueShapeProvider shapes) return null;
         var current = includeSelf ? path : Parent(path);
         while (current is not null)
         {
             if (shapes.TryGetShape(current, out var shape)
                 && (shape == ConfigurationValueShape.Null
                     || shape is ConfigurationValueShape.List or ConfigurationValueShape.Object
-                    && !provider.GetChildKeys([], current.Length == 0 ? null : current).Any())) return true;
+                    && !provider.GetChildKeys([], current.Length == 0 ? null : current).Any())) return current;
             current = Parent(current);
         }
-        return false;
+        return null;
     }
 
     private static string? Parent(string path)

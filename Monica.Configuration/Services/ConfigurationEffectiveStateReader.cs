@@ -196,6 +196,7 @@ public sealed class ConfigurationEffectiveStateReader(
                 DefinitionKey = definition.DefinitionKey,
                 LogicalPath = logicalPath,
                 ConfigurationPath = configurationPath,
+                SnapshotValue = !includeSensitive && (isSensitive || runtimeSourceValue.IsSensitive) ? null : snapshotStoredValue,
                 DisplayValue = !includeSensitive && (isSensitive || runtimeSourceValue.IsSensitive)
                     ? null
                     : runtimeSourceValue.DisplayValue,
@@ -213,6 +214,7 @@ public sealed class ConfigurationEffectiveStateReader(
             DefinitionKey = definition.DefinitionKey,
             LogicalPath = logicalPath,
             ConfigurationPath = configurationPath,
+            SnapshotValue = isSensitive && !includeSensitive ? null : snapshotStoredValue,
             DisplayValue = isSensitive && !includeSensitive ? null : ToDisplayValue(snapshotStoredValue, targetNode),
             IsSensitive = isSensitive,
             IsUnpersisted = IsUnpersisted(definition),

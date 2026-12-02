@@ -1,0 +1,353 @@
+@inject IStringLocalizer<K8SResource> L
+@inject MoTimeFormatter Time
+
+@{
+    var evidence = Workspace.Evidence;
+    var kind = Workspace.Visit.ResourceType;
+    var service = kind == K8SResourceType.Service;
+    var rows = evidence?.Capture.Items.Where(row => row.ResourceType == kind).ToArray() ?? [];
+    var search = Workspace.Query("q");
+    var exposure = service && Exposures.Contains(Workspace.Query("exp")) ? Workspace.Query("exp") : null;
+    var wave = evidence?.Waves.FirstOrDefault(item => item.Id == Workspace.Query("wave"));
+    var folded = service && Workspace.Query("sidecars") != "show" && exposure != "Sidecar";
+    var filters = service ? ServiceFilters : WorkloadFilters;
+    var hasFilters = search.Length > 0 || exposure is not null || wave is not null || filters.Any(filter => Workspace.Flag(filter.Key));
+    var sidecars = rows.Count(IsSidecar);
+    var sort = Sorts.Contains(Workspace.Query("sort")) ? Workspace.Query("sort") : "attention";
+    var filtered = Sort(rows.Where(row => MatchesSearch(row, search) &&
+        (!folded || !IsSidecar(row)) && (exposure is null || Exposure(row) == exposure) &&
+        (wave is null || MatchesWave(row, wave)) &&
+        filters.All(filter => !Workspace.Flag(filter.Key) || MatchesFilter(row, filter.Key))), sort).ToArray();
+    var pageSize = Workspace.PageSize(20, Sizes);
+    var page = Math.Min(Workspace.Page, Math.Max(1, (filtered.Length + pageSize - 1) / pageSize));
+    var pageRows = filtered.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+    var chosen = Workspace.Visit.SelectedRows;
+    var selectedOnPage = pageRows.Count(chosen.Contains);
+    var checkState = selectedOnPage == 0 ? "false" : selectedOnPage == pageRows.Length ? "true" : "mixed";
+    var hidden = Workspace.Visit.HiddenSelectionCount(filtered);
+}
+<section class="k8-surface k8-inv" aria-label="@L["Workspace:InvTitle"]">
+    <div class="k8-inv-top">
+        <div class="k8-kind-tabs" role="group" aria-label="@L["Workspace:InvTitle"]">
+            @foreach (var resourceKind in ResourceKinds)
+            {
+                <button type="button" class="k8-kind-tab @KindRole(resourceKind).ToCssClass()" aria-pressed="@Bool(kind == resourceKind)" @onclick="() => ChangeKind(resourceKind)">
+                    <i class="k8-swatch"></i><span>@L[$"Workspace:Kinds:{resourceKind}"]</span>
+                    @if (evidence is not null)
+                    { <span class="k8-kind-cnt mono">@evidence.Capture.Items.Count(row => row.ResourceType == resourceKind)</span> }
+                </button>
+            }
+        </div>
+        <div class="k8-inv-controls">
+            <div class="k8-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
+                <input value="@search" @ref="_searchInput" type="search" aria-label="@L["Workspace:SearchPlaceholder"]" placeholder="@L["Workspace:SearchPlaceholder"]"
+                       spellcheck="false" autocomplete="off" @oninput='@(e => Filter("q", e.Value?.ToString()))' />
+            </div>
+            <MudSelect T="string" Value="@sort" ValueChanged='value => Filter("sort", value == "attention" ? null : value)'
+                       aria-label="@L["Workspace:SortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       OuterClass="k8-sort-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                @foreach (var entry in Sorts)
+                {
+                    <MudSelectItem T="string" Value="@entry">@L[$"Workspace:SortFields:{char.ToUpperInvariant(entry[0]) + entry[1..]}"]</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+    </div>
+    @if (evidence is not null)
+    {
+        <div class="k8-filter-bar">
+            <div class="k8-inv-filters" role="group" aria-label="@L["Workspace:InvTitle"]">
+                @foreach (var filter in filters)
+                {
+                    var on = Workspace.Flag(filter.Key);
+                    var count = rows.Count(row => MatchesFilter(row, filter.Key));
+                    <button type="button" class="k8-filter @filter.Role.ToCssClass() @(count == 0 ? "is-zero" : null)" aria-pressed="@Bool(on)"
+                            @onclick='@(() => Filter(filter.Key, on ? null : "1"))'>
+                        <i class="k8-swatch"></i>@L[filter.Label]<b class="mono">@count</b>
+                    </button>
+                }
+                @if (exposure is not null)
+                {
+                    <button type="button" class="k8-filter @ExposureRole(exposure).ToCssClass()" aria-pressed="true" @onclick='@(() => Filter("exp", null))'>
+                        @L["Workspace:FilterExposure", L[$"Workspace:ExpLabels:{exposure}"]]<MoIcon Icon="@MoIcons.Close" Size="12px" />
+                    </button>
+                }
+                @if (wave is not null)
+                {
+                    <button type="button" class="k8-filter @MoVisualRole.Primary.ToCssClass()" aria-pressed="true" @onclick='@(() => Filter("wave", null))'>
+                        @L["Workspace:FilterWave", wave.Start == wave.End ? Time.Format(wave.End) : Time.FormatRange(wave.Start, wave.End)]<MoIcon Icon="@MoIcons.Close" Size="12px" />
+                    </button>
+                }
+                @if (hasFilters) { <button type="button" class="k8-inline-link" @onclick="ClearFilters">@L["Workspace:ClearFilters"]</button> }
+            </div>
+            @if (sidecars > 0)
+            {
+                <button type="button" class="k8-sidecar-toggle" aria-pressed="@Bool(folded)" @onclick="() => ToggleSidecars(folded, exposure)">
+                    @L[folded ? "Workspace:ShowSidecars" : "Workspace:FoldSidecars", sidecars]
+                </button>
+            }
+        </div>
+        <div class="k8-inv-meta">
+            <span>@L[$"Workspace:Kinds:{kind}"] · <b class="mono">@evidence.Capture.Namespace</b> · @filtered.Length / @rows.Length</span>
+            <span>@L["Workspace:InvTimeNote"]</span>
+        </div>
+    }
+    @if (chosen.Count > 0)
+    {
+        <div class="k8-batch" role="region" aria-label="@L["Workspace:SelCount", chosen.Count]">
+            <div class="k8-batch-row">
+                <strong>@L["Workspace:SelCount", chosen.Count]</strong>
+                <button type="button" class="k8-inline-link" @onclick="() => ClearSelectionAsync(pageRows.Length > 0)">@L["Workspace:SelClear"]</button>
+                <div class="k8-batch-acts">
+                    @BatchButton(K8SInventoryOperation.Restart, MoVisualRole.Warning, MoIcons.Refresh, L["Workspace:SelRestart"], false)
+                    @BatchButton(K8SInventoryOperation.ScaleDown, MoVisualRole.Error, MoIcons.ArrowDown, L["Workspace:SelScaleDown"], kind == K8SResourceType.DaemonSet)
+                    @BatchButton(K8SInventoryOperation.ScaleUp, MoVisualRole.Primary, MoIcons.ArrowUp, L["Workspace:SelScaleUp"], kind == K8SResourceType.DaemonSet)
+                </div>
+            </div>
+            @if (hidden > 0) { <p class="k8-batch-note">@L["Workspace:SelHidden", hidden]</p> }
+            @if (kind == K8SResourceType.DaemonSet) { <p class="k8-batch-note">@L["Workspace:SelDaemonScaleHint"]</p> }
+        </div>
+    }
+    @if (pageRows.Length > 0)
+    {
+        <div class="k8-table-wrap">
+            <table class="k8-table">
+                <thead><tr>
+                    <th class="k8-col-check" scope="col">
+                        <input type="checkbox" class="k8-check" data-k8-check aria-checked="@checkState" checked="@(checkState == "true")"
+                               @ref="_selectAll" disabled="@(!Workspace.Visit.CanOperate)" aria-label="@L["Workspace:ColSelectAll"]"
+                               @onchange="e => Select(pageRows, e.Value is true)" />
+                    </th>
+                    <th scope="col"><button type="button" class="k8-col-sort" @onclick='@(() => SortBy("name"))'>@L["Workspace:ColName"]@SortArrow(sort, "name")</button></th>
+                    @foreach (var key in service ? ServiceColumns : WorkloadColumns)
+                    {
+                        <th scope="col">
+                            @if (key == "Workspace:ColReplicas")
+                            { <button type="button" class="k8-col-sort" @onclick='@(() => SortBy("replicas"))'>@L[key]@SortArrow(sort, "replicas")</button> }
+                            else { @L[key] }
+                        </th>
+                    }
+                    <th scope="col"><button type="button" class="k8-col-sort" @onclick='@(() => SortBy("restarted"))'>@L["Workspace:ColRestarted"]@SortArrow(sort, "restarted")</button></th>
+                    <th scope="col" class="k8-col-act"><span class="k8-sr-only">@L["Workspace:ColActions"]</span></th>
+                </tr></thead>
+                <tbody>
+                    @foreach (var row in pageRows)
+                    {
+                        var key = ResourceKey(row);
+                        var isSelected = chosen.Contains(row);
+                        <tr @key="key" class="@(isSelected ? "is-checked" : null) @(Workspace.Query("inspect") == key ? "is-inspected" : null)">
+                            <td class="k8-col-check" data-label="@L["Workspace:ColSelectAll"]">
+                                <input type="checkbox" class="k8-check" checked="@isSelected" disabled="@(!Workspace.Visit.CanOperate)" aria-label="@row.Name"
+                                       @onchange="e => Select([row], e.Value is true)" />
+                            </td>
+                            <td data-label="@L["Workspace:ColName"]">
+                                <div class="k8-name-cell">
+                                    <button type="button" class="k8-name-btn" @onclick="() => Workspace.OpenResource(key)"><K8SResourceName Name="@row.Name" Namespace="@row.Namespace" /></button>
+                                    <div class="k8-sub-tags">
+                                        @if (IsSidecar(row)) { <span class="k8-badge @MoVisualRole.Neutral.ToCssClass()">@L["Workspace:ExpLabels:Sidecar"]</span> }
+                                        @if (!NameAllowed(row.Name, Workspace.Keywords)) { <span class="k8-badge @MoVisualRole.Neutral.ToCssClass()">@L["Workspace:BadgeProtected"]</span> }
+                                        @if (!IsSidecar(row))
+                                        {
+                                            @foreach (var label in row.Selector.Take(2))
+                                            { <span class="k8-sel-kv mono" title="@($"{label.Key}={label.Value}")">@label.Key=@label.Value</span> }
+                                        }
+                                    </div>
+                                </div>
+                            </td>
+                            @if (service)
+                            {
+                                var category = Exposure(row);
+                                <td data-label="@L["Workspace:ColExposure"]"><div class="k8-exp-cell">
+                                    <MoValueMark Role="@ExposureRole(category)">@L[$"Workspace:ExpLabels:{category}"]</MoValueMark>
+                                    <small class="mono k8-muted">@(row.ClusterIp.Length > 0 ? row.ClusterIp : "—")</small>
+                                </div></td>
+                                <td data-label="@L["Workspace:ColPorts"]"><div class="k8-ports-cell">
+                                    @foreach (var port in row.Ports.Take(2))
+                                    {
+                                        <span class="k8-port-pill mono">
+                                            <span class="k8-port-name">@(port.Name.Length > 0 ? port.Name : port.Protocol)</span><b>@port.Port</b>
+                                            @if (port.NodePort is { } nodePort) { <mark>@L["Workspace:NodePortTag", nodePort]</mark> }
+                                        </span>
+                                    }
+                                    @if (row.Ports.Count > 2)
+                                    { <button type="button" class="k8-inline-link" @onclick="() => Workspace.OpenResource(key)">@L["Workspace:MorePorts", row.Ports.Count - 2]</button> }
+                                </div></td>
+                                <td data-label="@L["Workspace:ColBacking"]"><div class="k8-backing-cell">
+                                    @if (row.RelatedWorkloads.Count == 0) { <span class="k8-muted">@L["Workspace:UnboundText"]</span> }
+                                    @foreach (var workload in row.RelatedWorkloads.Take(2))
+                                    {
+                                        var tone = KindRole(ResourceKinds.FirstOrDefault(kind => kind.ToString() == workload.Kind));
+                                        <button type="button" class="k8-wl-link @tone.ToCssClass()" @onclick="() => Workspace.OpenResource(workload.DisplayName)">
+                                            <i class="k8-swatch"></i><span>@(workload.Name == row.Name ? L["Workspace:SameName", workload.Kind].Value : workload.Name)</span>
+                                            <b class="mono @(workload.ReadyReplicas < workload.DesiredReplicas ? "is-deficit" : null)">@workload.ReadyReplicas/@workload.DesiredReplicas</b>
+                                        </button>
+                                    }
+                                    @if (row.RelatedWorkloads.Count > 2) { <span class="k8-muted mono">+@(row.RelatedWorkloads.Count - 2)</span> }
+                                </div></td>
+                            }
+                            else
+                            {
+                                var state = WorkloadHealth(row);
+                                var issues = row.RelatedPods.Count(pod => pod.HasIssue);
+                                <td data-label="@L["Workspace:ColImages"]"><div class="k8-img-cell">
+                                    @foreach (var image in row.Images.Take(2)) { <K8SImageName Image="@image" /> }
+                                </div></td>
+                                <td data-label="@L["Workspace:ColReplicas"]"><div class="k8-rep-cell">
+                                    <MoValueMark Role="@HealthRole(row)">@row.ReadyReplicas/@row.DesiredReplicas</MoValueMark>
+                                    <span class="k8-rep-txt">@ReplicaLabel(state)</span>
+                                    @if (state == K8SWorkloadHealth.Stopped && PreviousReplicas(row) is { } previous)
+                                    { <span class="k8-badge @MoVisualRole.Primary.ToCssClass()">@L["Workspace:BadgePrev", previous]</span> }
+                                    @if (issues > 0 || row.RestartCount > 0)
+                                    {
+                                        <button type="button" class="k8-badge @(issues > 0 ? MoVisualRole.Warning.ToCssClass() : MoVisualRole.Info.ToCssClass())"
+                                                @onclick="() => OpenPods(key)">@L[issues > 0 ? "Workspace:BadgePodIssue" : "Workspace:BadgeRestarts", issues > 0 ? issues : row.RestartCount]</button>
+                                    }
+                                </div></td>
+                                <td data-label="@L["Workspace:ColServices"]"><div class="k8-backing-cell">
+                                    @if (IsOrphan(row)) { <span class="k8-muted">@L["Workspace:OrphanText"]</span> }
+                                    @foreach (var link in row.RelatedServices.Take(2))
+                                    {
+                                        <button type="button" class="k8-wl-link @MoVisualRole.Info.ToCssClass()" @onclick='() => Workspace.OpenResource($"Service/{link.Name}")'>
+                                            <i class="k8-swatch"></i><span>@(link.Name == row.Name ? L["Workspace:SameName", K8SResourceType.Service].Value : link.Name)</span><small class="mono">@link.Type</small>
+                                        </button>
+                                    }
+                                    @if (row.RelatedServices.Count > 2) { <span class="k8-muted mono">+@(row.RelatedServices.Count - 2)</span> }
+                                </div></td>
+                            }
+                            <td class="mono k8-col-time" data-label="@L["Workspace:ColRestarted"]">@Time.Format(row.LastRestartedAtUtc)</td>
+                            <td class="k8-col-act" data-label="@L["Workspace:ColActions"]">
+                                <div class="k8-row-acts">
+                                    <button type="button" class="k8-native-button is-small is-plain" @onclick="() => Workspace.OpenResource(key)">@L["Workspace:ActInspect"]</button>
+                                    <K8SOperationMenu Service="@service" Daemon="@(kind == K8SResourceType.DaemonSet)"
+                                                      Disabled="@(!Workspace.Visit.CanOperate)" Unavailable="@(!Workspace.CanUse(row))"
+                                                      Requested="action => Workspace.OperateAsync((K8SInventoryOperation)action, K8SOperationScope.Single, row)" />
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <K8SPager Page="@(page)" Size="@pageSize" Total="@filtered.Length" Sizes="@Sizes"
+                      PageChanged='@(next => Workspace.Set(false, ("page", next == 1 ? null : next)))'
+                      SizeChanged='@(size => Filter("size", size == 20 ? null : size))' />
+        </div>
+    }
+    else if (evidence is null && Workspace.Visit.IsBusy)
+    { <K8SFilteredEmpty Title="@L["Workspace:Refreshing"]" Loading="true" /> }
+    else if (evidence is null && Workspace.ReadError is { } failure)
+    { <K8SFilteredEmpty Title="@L["Workspace:FirstFailTitle"]" Description="@failure" Role="MoVisualRole.Error" ActionLabel="@L["Workspace:RefreshAll"]" Action="Workspace.Visit.RefreshAllAsync" /> }
+    else if (evidence is null || evidence.Capture.Items.Count == 0)
+    { <K8SFilteredEmpty Title="@L["Workspace:EmptyNsTitle"]" Description="@L["Workspace:EmptyNsBody"]" Icon="@MoIcons.Inbox" /> }
+    else if (rows.Length == 0)
+    { <K8SFilteredEmpty Title="@L["Workspace:EmptyKindTitle", L[$"Workspace:Kinds:{kind}"]]" Description="@L["Workspace:EmptyKindBody"]" Icon="@MoIcons.Inbox" /> }
+    else
+    { <K8SFilteredEmpty Title="@L["Workspace:NoMatchTitle"]" Description="@L["Workspace:NoMatchBody"]" ActionLabel="@L["Workspace:ClearFilters"]" Action="ClearFilters" Icon="@MoIcons.Search" /> }
+</section>
+
+@code {
+    [CascadingParameter] public K8SInventoryWorkbench Workspace { get; set; } = null!;
+    private static readonly int[] Sizes = [10, 20, 50];
+    private static readonly string[] Sorts = ["attention", "name", "restarted", "replicas"];
+    private static readonly string[] ServiceColumns = ["Workspace:ColExposure", "Workspace:ColPorts", "Workspace:ColBacking"];
+    private static readonly string[] WorkloadColumns = ["Workspace:ColImages", "Workspace:ColReplicas", "Workspace:ColServices"];
+    private static readonly (string Key, string Label, MoVisualRole Role)[] CommonFilters =
+    [
+        ("attn", "Workspace:FilterAttention", MoVisualRole.Error),
+        ("podAlert", "Workspace:FilterPodAlert", MoVisualRole.Info),
+        ("stopped", "Workspace:FilterStopped", MoVisualRole.Neutral)
+    ];
+    private static readonly (string Key, string Label, MoVisualRole Role)[] ServiceFilters =
+        [.. CommonFilters, ("unbound", "Workspace:FilterUnbound", MoVisualRole.Neutral), ("elig", "Workspace:FilterEligible", MoVisualRole.Success)];
+    private static readonly (string Key, string Label, MoVisualRole Role)[] WorkloadFilters =
+        [.. CommonFilters, ("orphan", "Workspace:FilterOrphan", MoVisualRole.Neutral), ("elig", "Workspace:FilterEligible", MoVisualRole.Success)];
+    private ElementReference _selectAll;
+    private ElementReference _searchInput;
+
+    private void Filter(string key, object? value) => Workspace.Set(false, (key, value is "" ? null : value), ("page", null));
+
+    private async Task ClearFilters()
+    {
+        Workspace.Set(false, ("q", null), ("exp", null), ("attn", null), ("podAlert", null), ("stopped", null),
+            ("unbound", null), ("orphan", null), ("elig", null), ("wave", null), ("page", null));
+        await _searchInput.FocusAsync();
+    }
+
+    private void ChangeKind(K8SResourceType kind) => Workspace.Set(false,
+        ("kind", kind == K8SResourceType.Service ? null : kind.ToString()), ("exp", null), ("attn", null),
+        ("podAlert", null), ("stopped", null), ("unbound", null), ("orphan", null), ("elig", null), ("page", null), ("sel", null));
+
+    private void ToggleSidecars(bool folded, string? exposure) => Workspace.Set(false,
+        ("sidecars", folded ? "show" : null), ("exp", exposure == "Sidecar" ? null : exposure), ("page", null));
+
+    private static string Bool(bool value) => value ? "true" : "false";
+
+    private void Select(K8SResourceSummary[] rows, bool include)
+    {
+        var chosen = Workspace.Visit.SelectedRows;
+        if (include) chosen.UnionWith(rows);
+        else chosen.ExceptWith(rows);
+        Workspace.SelectRows(chosen);
+    }
+
+    private async Task ClearSelectionAsync(bool rowsVisible)
+    {
+        Workspace.SelectRows([]);
+        try { await (rowsVisible ? _selectAll : _searchInput).FocusAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void OpenPods(string key) => Workspace.Set(true, ("inspect", key), ("pod", null), ("tab", "pods"));
+
+    private bool MatchesFilter(K8SResourceSummary row, string key) => key switch
+    {
+        "attn" => NeedsAttention(row),
+        "podAlert" => HasPodAlert(row),
+        "stopped" => row.RelatedWorkloads.Count > 0 && row.DesiredReplicas == 0,
+        "unbound" => row.RelatedWorkloads.Count == 0,
+        "orphan" => IsOrphan(row),
+        _ => NameAllowed(row.Name, Workspace.Keywords)
+    };
+
+    private static bool MatchesSearch(K8SResourceSummary row, string search)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return true;
+        var needle = search.Trim();
+        return row.SearchText.Contains(needle, StringComparison.OrdinalIgnoreCase) ||
+            row.RelatedPods.Any(pod => pod.NodeName.Contains(needle, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private IEnumerable<K8SResourceSummary> Sort(IEnumerable<K8SResourceSummary> rows, string sort)
+    {
+        var ascending = Workspace.Query("dir") != "desc";
+        var ordered = sort switch
+        {
+            "name" => rows.OrderBy(row => row.Name, StringComparer.Ordinal),
+            "restarted" => rows.OrderByDescending(row => row.LastRestartedAtUtc),
+            "replicas" => rows.OrderBy(row => row.ReadyReplicas),
+            _ => rows.OrderByDescending(Score)
+        };
+        var result = ordered.ThenBy(row => row.Name, StringComparer.Ordinal);
+        return ascending ? result : result.Reverse();
+    }
+
+    private static int Score(K8SResourceSummary row) => NeedsAttention(row) ? (HealthRole(row) == MoVisualRole.Error ? 4 : 3) :
+        HasPodAlert(row) ? 2 : row.RelatedWorkloads.Count > 0 && row.DesiredReplicas == 0 ? 1 : 0;
+
+    private void SortBy(string key) => Workspace.Set(false, ("sort", key),
+        ("dir", Workspace.Query("sort") == key && Workspace.Query("dir") != "desc" ? "desc" : null), ("page", null));
+
+    private string SortArrow(string sort, string key) => sort == key ? (Workspace.Query("dir") == "desc" ? " ↓" : " ↑") : "";
+
+    private string ReplicaLabel(K8SWorkloadHealth state) => L[state switch
+    {
+        K8SWorkloadHealth.Stopped => "Workspace:StateStopped",
+        K8SWorkloadHealth.Unavailable => "Workspace:StateUnavailable",
+        K8SWorkloadHealth.Degraded => "Workspace:StateDegraded",
+        _ => "Workspace:StateReady"
+    }];
+
+    private RenderFragment BatchButton(K8SInventoryOperation operation, MoVisualRole role, string icon, string label, bool unsupported) =>
+        @<button type="button" class="k8-native-button is-small is-soft @role.ToCssClass()" disabled="@(!Workspace.Visit.CanOperate || unsupported)"
+                 @onclick="() => Workspace.OperateAsync(operation, K8SOperationScope.Selected)"><MoIcon Icon="@icon" Size="14px" />@label</button>;
+}

@@ -26,6 +26,9 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     public Result<ApplicationDebugModeState> GetDebugModeState() =>
         Result.Success(services.GetRequiredService<MonicaApplication>().GetDebugModeState());
 
+    /// <summary>Indicates whether the host registers storage for managed values. Startup-only hosts do not require one.</summary>
+    public bool HasManagedStore => services.GetRequiredService<IServiceProviderIsService>().IsService(typeof(IConfigurationEffectiveValueStore));
+
     private ConfigurationDefinitionResolver definitionResolver => services.GetRequiredService<ConfigurationDefinitionResolver>();
     private IConfigurationDefinitionRegistry definitionRegistry => services.GetRequiredService<IConfigurationDefinitionRegistry>();
     private IConfigurationDefinitionMaintenanceStore definitionMaintenanceStore => services.GetRequiredService<IConfigurationDefinitionMaintenanceStore>();
@@ -413,12 +416,15 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     {
         try
         {
+            var notifiers = changeNotifiers.Select(notifier => new ConfigurationNotifierDescriptor(
+                notifier.GetType().Name, notifier.Channel)).ToArray();
             return Task.FromResult(Result.Success(new ConfigurationStorageOverview
             {
                 EffectiveValueStore = effectiveValueStore.Descriptor,
                 HistoryStore = historyStore.Descriptor,
                 MetadataStore = metadataStore.Descriptor,
-                HasChangeNotifier = changeNotifiers.Any()
+                HasChangeNotifier = notifiers.Length > 0,
+                Notifiers = notifiers
             }));
         }
         catch (Exception ex)
@@ -705,6 +711,49 @@ public sealed class ConfigurationFacade(IServiceProvider services)
         catch (Exception ex)
         {
             return Task.FromResult<Result<string>>(Result.Failure<string>($"Failed to get configuration debug view: {ex.GetMessageRecursively()}"));
+        }
+    }
+
+    /// <summary>Captures debug values with the actual winning provider and local definition identity.</summary>
+    /// <remarks>Contains raw host data for deliberate operator inspection. Mask credentials before rendering,
+    /// indexing or copying. A host without a configuration root cannot report per-value provenance.</remarks>
+    public Result<IReadOnlyList<ConfigurationDebugEntry>> GetDebugEntries()
+    {
+        try
+        {
+            var entries = new List<ConfigurationDebugEntry>();
+            var definitions = definitionRegistry.GetAll().OrderByDescending(d => d.SectionPath.Length).ToArray();
+            void Capture(string path, string? value, ConfigurationSourceDescriptor? source)
+            {
+                var matches = definitions.Where(d => d.SectionPath.Length == 0 ||
+                    path.Equals(d.SectionPath, StringComparison.OrdinalIgnoreCase) ||
+                    path.StartsWith(d.SectionPath + ":", StringComparison.OrdinalIgnoreCase)).ToArray();
+                entries.Add(new(path, value, source, matches.FirstOrDefault()?.DefinitionKey,
+                    matches.Any(d => ConfigurationSourceInspector.IsSensitiveConfigurationPath(d, path))));
+            }
+
+            if (runtimeContext.Root is { } root)
+            {
+                var providers = root.Providers.ToArray();
+                var sources = sourceInspector.GetSources().ToDictionary(s => s.PriorityIndex);
+                root.GetDebugView(context =>
+                {
+                    var index = Array.LastIndexOf(providers, context.ConfigurationProvider);
+                    Capture(context.Path, context.Value, sources.GetValueOrDefault(index));
+                    return string.Empty;
+                });
+            }
+            else
+            {
+                foreach (var item in runtimeContext.Configuration.AsEnumerable().OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+                    if (item.Value is not null) Capture(item.Key, item.Value, null);
+            }
+
+            return Result.Success<IReadOnlyList<ConfigurationDebugEntry>>(entries);
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure<IReadOnlyList<ConfigurationDebugEntry>>($"Failed to capture configuration debug entries: {ex.GetMessageRecursively()}");
         }
     }
 

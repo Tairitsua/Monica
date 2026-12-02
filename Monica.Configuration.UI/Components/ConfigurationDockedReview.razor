@@ -1,0 +1,261 @@
+@implements IAsyncDisposable
+@inject ConfigurationFacade Facade
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+<aside class="cfg-docked-review" aria-label="@L["Console:State:DockTitle"]">
+    <header class="cfg-dock-heading">
+        <div>
+            <div class="cfg-dock-title">
+                <h2>@L["Console:State:DockTitle"]</h2>
+                @if (ActiveIssueCount > 0)
+                {
+                    <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:State:IssueCount", ActiveIssueCount]</ConfigurationBadge>
+                }
+                @if (Changes.Count > 0)
+                {
+                    <ConfigurationBadge Role="MoVisualRole.Primary">+@Changes.Count</ConfigurationBadge>
+                }
+            </div>
+            <p>@L["Console:State:DockHelp"]</p>
+        </div>
+        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" OnClick="Closed" aria-label="@L["Common:Actions:Close"]" />
+    </header>
+
+    <div class="cfg-dock-controls">
+        <div class="cfg-dock-segment" role="tablist" aria-label="@L["Workbench:ChangeReview"]" @onkeydown="OnTabKeyAsync">
+            <button type="button" id="cfg-review-work" role="tab" aria-controls="cfg-review-body"
+                    aria-selected="@(!_showDiff ? "true" : "false")" tabindex="@(_showDiff ? -1 : 0)"
+                    @ref="_workTab" @onclick="() => SelectTab(false)">
+                @L["Console:State:DockWork"] <span>@(Issues.Count + Changes.Count)</span>
+            </button>
+            <button type="button" id="cfg-review-diff" role="tab" aria-controls="cfg-review-body"
+                    aria-selected="@(_showDiff ? "true" : "false")" tabindex="@(_showDiff ? 0 : -1)" disabled="@(Changes.Count == 0)"
+                    @ref="_diffTab" @onclick="() => SelectTab(true)">
+                @L["Console:Diff:Json"]
+            </button>
+        </div>
+    </div>
+
+    <div class="cfg-dock-body" id="cfg-review-body" role="tabpanel"
+         aria-labelledby="@(_showDiff ? "cfg-review-diff" : "cfg-review-work")" aria-busy="@(_loading ? "true" : "false")">
+        @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
+        @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
+        @if (_preview is not null)
+        {
+            @foreach (var problem in _preview.Problems)
+            {
+                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">@problem.Message</MudAlert>
+            }
+            @if (CandidateIssues is { Count: > 0 } candidates)
+            {
+                <ConfigurationValidationIssueList Issues="candidates" ShowDefinition="true" ShowJump="true" JumpRequested="JumpIssue" />
+            }
+        }
+
+        @if (_showDiff)
+        {
+            <ConfigurationPendingDefinitionDiffPreview Changes="Changes" Compact="true" />
+        }
+        else if (Issues.Count == 0 && Changes.Count == 0)
+        {
+            <p class="cfg-dock-empty">@L["Console:State:DockEmpty"]</p>
+        }
+        else
+        {
+            @if (Issues.Count > 0)
+            {
+                <section class="cfg-dock-section">
+                    <h3>@L["Console:State:Validation"] (@ActiveIssueCount)</h3>
+                    @foreach (var issue in Issues)
+                    {
+                        var resolved = IsResolved(issue);
+                        <article class="cfg-dock-card cfg-dock-issue" data-resolved="@(resolved ? "true" : "false")">
+                            <div class="cfg-dock-card-top">
+                                <button type="button" class="cfg-dock-jump" @onclick="() => JumpIssue.InvokeAsync(issue)">
+                                    <strong>@issue.DefinitionDisplayName</strong><code>@issue.LogicalPath.ToCanonicalString()</code>
+                                </button>
+                                <ConfigurationBadge Role="@(resolved ? MoVisualRole.Success : issue.Kind == ConfigurationValidationIssueKind.Code ? MoVisualRole.Warning : MoVisualRole.Error)">
+                                    @(resolved ? L["Console:State:Resolved"] : RuleLabel(issue.Kind))
+                                </ConfigurationBadge>
+                            </div>
+                            <p>@issue.ValidationError</p>
+                            <div class="cfg-dock-row-actions">
+                                <MudButton Size="Size.Small" StartIcon="@MoIcons.ArrowRight" OnClick="() => JumpIssue.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
+                                @if (DraftIssues.Any(draft => SameIssue(draft, issue)))
+                                {
+                                    <MudButton Size="Size.Small" StartIcon="@MoIcons.Undo" OnClick="() => Undo.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))">
+                                        @L["PendingReview:Actions:UndoIssue"]
+                                    </MudButton>
+                                }
+                            </div>
+                        </article>
+                    }
+                </section>
+            }
+            @if (Changes.Count > 0)
+            {
+                <section class="cfg-dock-section">
+                    <h3>@L["Console:State:Drafts"] (@Changes.Count)</h3>
+                    @foreach (var change in Changes)
+                    {
+                        <article class="cfg-dock-card" @key="change.RequestId">
+                            <div class="cfg-dock-card-top">
+                                <button type="button" class="cfg-dock-jump" @onclick="() => JumpChange.InvokeAsync(change)">
+                                    <strong>@change.DefinitionDisplayName</strong><code>@change.LogicalPath.ToCanonicalString()</code>
+                                </button>
+                                <div class="cfg-dock-row-actions">
+                                    <MudIconButton Icon="@MoIcons.ArrowRight" Size="Size.Small" OnClick="() => JumpChange.InvokeAsync(change)"
+                                                   aria-label="@L["PendingReview:Actions:JumpToChange"]" />
+                                    <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" OnClick="() => Undo.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))"
+                                                   aria-label="@L["PendingReview:Actions:UndoChange"]" />
+                                </div>
+                            </div>
+                            <div class="cfg-dock-change">
+                                <del><ConfigurationPendingChangeValue Change="change" Value="@change.OriginalDisplayValue" /></del>
+                                <span aria-hidden="true">→</span>
+                                <ins><ConfigurationPendingChangeValue Change="change" Value="@change.NewDisplayValue" IsNewValue="true" /></ins>
+                            </div>
+                        </article>
+                    }
+                </section>
+            }
+        }
+    </div>
+
+    <footer class="cfg-dock-footer">
+        <ConfigurationBadge Role="@GateRole">@GateText</ConfigurationBadge>
+        <div class="cfg-dock-footer-actions">
+            @if (Changes.Count > 0)
+            {
+                <MudButton Size="Size.Small" StartIcon="@MoIcons.Undo" OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
+            }
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" EndIcon="@MoIcons.ArrowRight"
+                       Disabled="@(Changes.Count == 0 || !CanReview)" OnClick="Review">@L["Workbench:Review"]</MudButton>
+        </div>
+    </footer>
+</aside>
+
+@code {
+    /// <summary>Gets the current staged mutations for this circuit.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
+    /// <summary>Gets the unified current issue list shown throughout the Values workbench.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
+    /// <summary>Gets the editable draft issues eligible for Undo.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ConfigurationValidationIssue> DraftIssues { get; set; } = [];
+    /// <summary>Gets the effective-source issues whose resolution can be evaluated by the candidate preview.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ConfigurationValidationIssue> RuntimeIssues { get; set; } = [];
+    /// <summary>Gets whether the parent may open final review for the current definitions.</summary>
+    [Parameter] public bool CanReview { get; set; }
+    /// <summary>Requests navigation to an issue's logical path.</summary>
+    [Parameter] public EventCallback<ConfigurationValidationIssue> JumpIssue { get; set; }
+    /// <summary>Requests navigation to a staged change's logical path.</summary>
+    [Parameter] public EventCallback<PendingChange> JumpChange { get; set; }
+    /// <summary>Requests Undo for one staged item.</summary>
+    [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> Undo { get; set; }
+    /// <summary>Requests Undo for the current draft.</summary>
+    [Parameter] public EventCallback UndoAll { get; set; }
+    /// <summary>Requests the native save-group review.</summary>
+    [Parameter] public EventCallback Review { get; set; }
+    /// <summary>Requests dismissal through the parent-owned route.</summary>
+    [Parameter] public EventCallback Closed { get; set; }
+
+    private readonly ConfigurationOperationLifetime _lifetime = new();
+    private PendingChange[]? _previous;
+    private ConfigurationMutationGroupValidationPreview? _preview;
+    private string? _error;
+    private bool _loading;
+    private bool _showDiff;
+    private ElementReference _workTab;
+    private ElementReference _diffTab;
+    private long _generation;
+
+    private int ActiveIssueCount => Issues.Count(issue => !IsResolved(issue));
+
+    private IReadOnlyList<ConfigurationValidationIssue> CandidateIssues =>
+        _preview?.Definitions.SelectMany(report => report.Issues)
+            .Select(ConfigurationValidationPresentation.FromCandidate)
+            .Where(issue => !Issues.Any(existing => SameIssue(existing, issue)))
+            .DistinctBy(issue => (issue.DefinitionKey, issue.LogicalPath, issue.ValidationError)).ToArray() ?? [];
+
+    private MoVisualRole GateRole => _loading ? MoVisualRole.Info
+        : _error is not null || _preview is { CanApply: false } || DraftIssues.Count > 0 ? MoVisualRole.Error
+        : _preview is { CanApply: true } ? MoVisualRole.Success
+        : MoVisualRole.Neutral;
+
+    private string GateText => GateRole switch
+    {
+        MoVisualRole.Info => L["Validation:PreviewPending"],
+        MoVisualRole.Error => L["Validation:PreviewBlocked"],
+        MoVisualRole.Success => L["Console:State:DockReady"],
+        _ => Issues.Count == 0 ? L["Console:State:DockEmpty"] : L["PendingReview:Validation:NoSaveableChanges"]
+    };
+
+    private LocalizedString RuleLabel(ConfigurationValidationIssueKind kind) => kind switch
+    {
+        ConfigurationValidationIssueKind.Code => L["Validation:RuleCode"],
+        ConfigurationValidationIssueKind.Schema => L["Validation:RuleSchema"],
+        ConfigurationValidationIssueKind.Contract => L["Validation:RuleContract"],
+        _ => L["Validation:RuleExecution"]
+    };
+
+    private void SelectTab(bool diff) => _showDiff = diff && Changes.Count > 0;
+
+    private async Task OnTabKeyAsync(KeyboardEventArgs args)
+    {
+        if (args.Key is not ("ArrowLeft" or "ArrowRight" or "Home" or "End")) return;
+        SelectTab(args.Key == "End" || args.Key != "Home" && !_showDiff);
+        var tab = _showDiff ? _diffTab : _workTab;
+        await tab.FocusAsync();
+    }
+
+    private static bool SameIssue(ConfigurationValidationIssue left, ConfigurationValidationIssue right) =>
+        string.Equals(left.DefinitionKey, right.DefinitionKey, StringComparison.OrdinalIgnoreCase) &&
+        left.LogicalPath.Equals(right.LogicalPath) && left.Kind == right.Kind &&
+        string.Equals(left.ValidationError, right.ValidationError, StringComparison.Ordinal);
+
+    private bool IsResolved(ConfigurationValidationIssue issue)
+    {
+        if (_preview is null || _preview.Problems.Count > 0 ||
+            !RuntimeIssues.Any(runtime => SameIssue(runtime, issue)) || DraftIssues.Any(draft => SameIssue(draft, issue))) return false;
+        var reports = _preview.Definitions.Where(report => report.Target == ConfigurationCandidateValidationTarget.EffectiveAggregate &&
+            string.Equals(report.DefinitionKey, issue.DefinitionKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (reports.Length == 0 || reports.Any(report => report.Coverage != ConfigurationValidationCoverage.Complete)) return false;
+        var paths = issue.LogicalPaths.Append(issue.LogicalPath).ToHashSet();
+        return !reports.SelectMany(report => report.Issues).Any(candidate => candidate.Kind == issue.Kind &&
+            (paths.Contains(candidate.LogicalPath) || candidate.LogicalPaths.Any(paths.Contains)));
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        if (Changes.Count == 0) _showDiff = false;
+        if (_previous is not null && _previous.SequenceEqual(Changes)) return Task.CompletedTask;
+        var changes = _previous = Changes.ToArray();
+        var generation = ++_generation;
+        _error = null;
+        _preview = null;
+        _loading = changes.Length > 0;
+        if (!_loading) return Task.CompletedTask;
+
+        return _lifetime.RunAsync(async token =>
+        {
+            try
+            {
+                var commands = await ConfigurationReviewCommands.BuildCommandsAsync(Facade, changes, L["Dialogs:SaveGroup:MissingSourceTarget"]);
+                token.ThrowIfCancellationRequested();
+                if (generation != _generation) return;
+                if (commands.IsFailure()) { _error = commands.Message; return; }
+                var result = await Facade.PreviewMutationGroupAsync(new() { Label = L["Workbench:ChangeReview"], Commands = commands.Data! }, token);
+                token.ThrowIfCancellationRequested();
+                if (generation != _generation) return;
+                _preview = result.Data;
+                if (result.IsFailure()) _error = result.Message;
+            }
+            finally
+            {
+                if (generation == _generation && !_lifetime.IsRetired) _loading = false;
+            }
+        });
+    }
+
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}

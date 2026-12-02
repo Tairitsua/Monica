@@ -4,109 +4,74 @@
 
 @if (Issues.Count > 0)
 {
-    <div class="configuration-validation-issue-list">
-        <MudStack Spacing="1">
-            @foreach (var issue in OrderedIssues)
-            {
-                <div class="configuration-validation-issue-card">
-                    <MudPaper Outlined="true" Class="pa-3">
-                        <MudStack Spacing="2">
-                            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                                <MudStack Spacing="0">
-                                    <MudText Typo="Typo.subtitle2">@Title(issue)</MudText>
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@PathLabel(issue.LogicalPath)</MudText>
-                                    @foreach (var relatedPath in RelatedLocations(issue))
-                                    {
-                                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@PathLabel(relatedPath)</MudText>
-                                            @if (ShowJump && JumpRequested.HasDelegate)
-                                            {
-                                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="ActionsDisabled"
-                                                           OnClick="() => JumpRequested.InvokeAsync(issue with { LogicalPath = relatedPath })">
-                                                    @L["Common:Actions:Jump"]
-                                                </MudButton>
-                                            }
-                                        </MudStack>
-                                    }
-                                    @if (ShowSourceFor(issue) && !string.IsNullOrWhiteSpace(issue.ConfigurationPath))
-                                    {
-                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                            @L["State:RuntimeValidation:ConfigurationPath"]: @issue.ConfigurationPath
-                                        </MudText>
-                                    }
-                                </MudStack>
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                    <MudTooltip Text="@RuleTip(issue)" Placement="Placement.Left">
-                                        <MudIconButton Icon="@MoIcons.Info"
-                                                       Size="Size.Small"
-                                                       aria-label="@RuleTip(issue)"
-                                                       Color="Color.Info" />
-                                    </MudTooltip>
-                                    @if (ShowSourceChain && ShowSourceFor(issue) && !string.IsNullOrWhiteSpace(issue.ConfigurationPath))
-                                    {
-                                        <MudTooltip Text="@L["State:RuntimeValidation:Actions:SourceChain"]">
-                                            <MudIconButton Icon="@MoIcons.Workflow"
-                                                           Size="Size.Small"
-                                                           Color="Color.Primary"
-                                                           Variant="Variant.Outlined"
-                                                           aria-label="@L["State:RuntimeValidation:Actions:SourceChain"]"
-                                                           Disabled="ActionsDisabled"
-                                                           OnClick="() => SourceChainRequested.InvokeAsync(issue)" />
-                                        </MudTooltip>
-                                    }
-                                    @if (ShowJump && JumpRequested.HasDelegate)
-                                    {
-                                        <MudButton Variant="Variant.Outlined"
-                                                   Color="Color.Primary"
-                                                   Size="Size.Small"
-                                                   StartIcon="@MoIcons.Navigation"
-                                                   Disabled="ActionsDisabled"
-                                                   OnClick="() => JumpRequested.InvokeAsync(issue)">
-                                            @L["Common:Actions:Jump"]
-                                        </MudButton>
-                                    }
-                                    @if (UndoRequested.HasDelegate)
-                                    {
-                                        <MudTooltip Text="@UndoLabelText">
-                                            <MudIconButton Icon="@UndoIcon"
-                                                           Size="Size.Small"
-                                                           Color="@UndoColor"
-                                                           aria-label="@UndoLabelText"
-                                                           Disabled="ActionsDisabled"
-                                                           OnClick="@(() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue)))" />
-                                        </MudTooltip>
-                                    }
-                                </MudStack>
-                            </MudStack>
-
-                            <MudGrid Spacing="2">
-                                @if (issue.HasDisplayValue)
+    <ul class="configuration-validation-issue-list">
+        @foreach (var issue in OrderedIssues)
+        {
+            <li class="configuration-validation-issue-card">
+                <div class="configuration-validation-issue-copy">
+                    <div class="configuration-validation-issue-identity">
+                        @if (ShowDefinition) { <strong>@issue.DefinitionDisplayName</strong> }
+                        <code title="@issue.NodeDisplayName">@PathLabel(issue.LogicalPath)</code>
+                        <MudTooltip Text="@RuleTip(issue)" Placement="Placement.Top">
+                            <ConfigurationBadge Role="@(issue.Kind == ConfigurationValidationIssueKind.Code ? MoVisualRole.Warning : MoVisualRole.Error)">@L[RuleKey(issue.Kind)]</ConfigurationBadge>
+                        </MudTooltip>
+                    </div>
+                    <p>
+                        @if (ReasonLabel is not null) { <span class="configuration-validation-reason-label">@ReasonLabel</span> }
+                        @issue.ValidationError
+                    </p>
+                    @if (issue.HasDisplayValue || ShowSourceFor(issue))
+                    {
+                        <dl class="configuration-validation-issue-facts">
+                            @if (issue.HasDisplayValue)
+                            {
+                                <div><dt>@ValueLabelText</dt><dd><code>@DisplayInvalidValue(issue)</code></dd></div>
+                            }
+                            @if (ShowSourceFor(issue))
+                            {
+                                <div><dt>@L["State:RuntimeValidation:EffectiveSource"]</dt><dd>@DisplayEffectiveSource(issue)</dd></div>
+                                @if (!string.IsNullOrWhiteSpace(issue.ConfigurationPath))
                                 {
-                                    <MudItem xs="12" md="@(ShowSourceFor(issue) ? 4 : 5)">
-                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@ValueLabelText</MudText>
-                                        <div class="configuration-validation-issue-value">
-                                            <MudText Typo="Typo.body2">@DisplayInvalidValue(issue)</MudText>
-                                        </div>
-                                    </MudItem>
+                                    <div><dt>@L["State:RuntimeValidation:ConfigurationPath"]</dt><dd><code>@issue.ConfigurationPath</code></dd></div>
                                 }
-                                <MudItem xs="12" md="@(ShowSourceFor(issue) ? 4 : issue.HasDisplayValue ? 7 : 12)">
-                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@ReasonLabelText</MudText>
-                                    <MudText Typo="Typo.body2" Color="Color.Error">@issue.ValidationError</MudText>
-                                </MudItem>
-                                @if (ShowSourceFor(issue))
-                                {
-                                    <MudItem xs="12" md="4">
-                                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:RuntimeValidation:EffectiveSource"]</MudText>
-                                        <MudText Typo="Typo.body2">@DisplayEffectiveSource(issue)</MudText>
-                                    </MudItem>
-                                }
-                            </MudGrid>
-                        </MudStack>
-                    </MudPaper>
+                            }
+                        </dl>
+                    }
+                    @foreach (var relatedPath in RelatedLocations(issue))
+                    {
+                        <div class="configuration-validation-related">
+                            <code>@PathLabel(relatedPath)</code>
+                            @if (ShowJump && JumpRequested.HasDelegate)
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="ActionsDisabled"
+                                           OnClick="() => JumpRequested.InvokeAsync(issue with { LogicalPath = relatedPath })">
+                                    @L["Common:Actions:Jump"]
+                                </MudButton>
+                            }
+                        </div>
+                    }
                 </div>
-            }
-        </MudStack>
-    </div>
+                <div class="configuration-validation-issue-actions">
+                    @if (ShowSourceChain && ShowSourceFor(issue) && !string.IsNullOrWhiteSpace(issue.ConfigurationPath))
+                    {
+                        <MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
+                                       title="@L["State:RuntimeValidation:Actions:SourceChain"]" aria-label="@L["State:RuntimeValidation:Actions:SourceChain"]"
+                                       Disabled="ActionsDisabled" OnClick="() => SourceChainRequested.InvokeAsync(issue)" />
+                    }
+                    @if (ShowJump && JumpRequested.HasDelegate)
+                    {
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowRight" Disabled="ActionsDisabled"
+                                   OnClick="() => JumpRequested.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
+                    }
+                    @if (UndoRequested.HasDelegate)
+                    {
+                        <MudIconButton Icon="@UndoIcon" Size="Size.Small" Color="@UndoColor" title="@UndoLabelText" aria-label="@UndoLabelText"
+                                       Disabled="ActionsDisabled" OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))" />
+                    }
+                </div>
+            </li>
+        }
+    </ul>
 }
 
 @code {
@@ -127,8 +92,6 @@
 
     private string ValueLabelText => ValueLabel ?? L["PendingReview:Validation:InvalidValue"].Value;
 
-    private string ReasonLabelText => ReasonLabel ?? L["PendingReview:Validation:Reason"].Value;
-
     private string UndoLabelText => UndoLabel ?? L["PendingReview:Actions:UndoIssue"].Value;
 
     private bool ShowSourceFor(ConfigurationValidationIssue issue) =>
@@ -144,13 +107,6 @@
         Issues
             .OrderBy(issue => issue.DefinitionDisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(issue => issue.LogicalPath.ToCanonicalString(), StringComparer.OrdinalIgnoreCase);
-
-    private string Title(ConfigurationValidationIssue issue)
-    {
-        return ShowDefinition
-            ? $"{issue.DefinitionDisplayName} · {issue.NodeDisplayName}"
-            : issue.NodeDisplayName;
-    }
 
     private string DisplayInvalidValue(ConfigurationValidationIssue issue)
     {
@@ -176,24 +132,21 @@
             : issue.EffectiveSource.DisplayName;
     }
 
+    private static string RuleKey(ConfigurationValidationIssueKind kind) => kind switch
+    {
+        ConfigurationValidationIssueKind.Schema => "Validation:RuleSchema",
+        ConfigurationValidationIssueKind.Code => "Validation:RuleCode",
+        ConfigurationValidationIssueKind.Contract => "Validation:RuleContract",
+        _ => "Validation:RuleExecution"
+    };
+
     private string RuleTip(ConfigurationValidationIssue issue)
     {
-        if (issue.Kind != ConfigurationValidationIssueKind.Schema)
-        {
-            return issue.Kind switch
-            {
-                ConfigurationValidationIssueKind.Code => L["Validation:RuleCode"].Value,
-                ConfigurationValidationIssueKind.Contract => L["Validation:RuleContract"].Value,
-                _ => L["Validation:RuleExecution"].Value
-            };
-        }
+        var label = L[RuleKey(issue.Kind)].Value;
+        if (issue.Kind != ConfigurationValidationIssueKind.Schema) return label;
+        if (issue.ValidationRules.Count == 0) return L["PendingReview:Validation:NoRuleTip"];
 
-        if (issue.ValidationRules.Count == 0)
-        {
-            return L["PendingReview:Validation:NoRuleTip"].Value;
-        }
-
-        return L["Validation:RuleSchema"].Value + Environment.NewLine + string.Join(
+        return label + Environment.NewLine + string.Join(
             Environment.NewLine,
             issue.ValidationRules.Select(rule => ConfigurationValidationRuleFormatter.Format(rule, L)));
     }

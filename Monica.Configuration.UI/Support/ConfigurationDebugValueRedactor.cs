@@ -1,3 +1,5 @@
+using Monica.Configuration.Models;
+
 namespace Monica.Configuration.UI.Support;
 
 /// <summary>
@@ -164,6 +166,18 @@ internal static class ConfigurationDebugValueRedactor
         return new ConfigurationDebugLine(index, rawText, key, isSensitive, maskedText);
     }
 
+    internal static ConfigurationDebugLine FromEntry(ConfigurationDebugEntry entry, int index)
+    {
+        var value = entry.Value ?? string.Empty;
+        var sensitive = entry.IsSensitive || IsSensitiveKey(entry.Path) || IsSensitiveValue(value);
+        var raw = $"{entry.Path}={value.ReplaceLineEndings("\\n")}";
+        return new(index, raw, entry.Path, sensitive, sensitive ? $"{entry.Path}={REDACTION_MARKER}" : raw)
+        {
+            Source = entry.Source,
+            DefinitionKey = entry.DefinitionKey
+        };
+    }
+
     private static string Normalize(string value)
     {
         return string.Concat(value.Where(char.IsLetterOrDigit)).ToLowerInvariant();
@@ -215,6 +229,9 @@ internal sealed record ConfigurationDebugLine(
     bool IsSensitive,
     string MaskedText)
 {
+    internal ConfigurationSourceDescriptor? Source { get; init; }
+    internal string? DefinitionKey { get; init; }
+
     /// <summary>
     /// Gets text that can be searched without using a hidden sensitive value as an oracle.
     /// </summary>

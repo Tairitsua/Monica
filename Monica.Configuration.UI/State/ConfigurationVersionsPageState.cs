@@ -31,7 +31,8 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
 
     public ConfigurationVersionsPageState(ConfigurationFacade facade, ISnackbar snackbar,
         IStringLocalizer<ConfigurationUIResource> localizer)
-        : this(() => facade.GetUnifiedVersionsAsync(limit: 200), facade.CompareUnifiedVersionsAsync,
+        : this(() => facade.HasManagedStore ? facade.GetUnifiedVersionsAsync(limit: 200)
+            : Task.FromResult(Result.Success<IReadOnlyList<ConfigurationUnifiedVersionSummary>>([])), facade.CompareUnifiedVersionsAsync,
             message => snackbar.Add(message, Severity.Error), localizer) { }
 
     internal ConfigurationVersionsPageState(
@@ -53,6 +54,9 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
     /// until the newest request succeeds or fails; an accepted failure clears the list and this flag.
     /// </summary>
     public bool HasLoadedVersions { get; private set; }
+    internal DateTimeOffset? ObservedAt { get; private set; }
+
+    internal IReadOnlyList<ConfigurationUnifiedVersionSummary> StaleVersions { get; private set; } = [];
     public bool HasLoadFailure => ErrorText is not null;
     public string? ErrorText { get; private set; }
     public string? ComparisonError { get; private set; }
@@ -87,7 +91,7 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
         ? _localizer["Versions:Compare:PreviousPair"] : _localizer["Versions:Compare:CurrentOnly"];
 
     /// <summary>
-    /// Reloads the bounded list and compares the retained selection, or the newest available pair.
+    /// Reloads the bounded list and compares the retained selection, or the third newest available capture against the latest.
     /// The accepted list remains available while refreshing; only the newest request can replace or invalidate it.
     /// </summary>
     public Task LoadAsync() => _lifetime.RunAsync(async _ =>
@@ -122,17 +126,20 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
             if (result.IsFailure() || versions is null)
             {
                 failure = ErrorText = string.IsNullOrWhiteSpace(error.Message) ? _loadFailedText : error.Message;
+                if (_versions.Count > 0) StaleVersions = _versions;
                 _versions = [];
                 HasLoadedVersions = false;
                 ResetSelection();
                 return;
             }
+            StaleVersions = [];
+            ObservedAt = DateTimeOffset.UtcNow;
             _versions = Array.AsReadOnly(versions.OrderByDescending(static version => version.Version).ToArray());
             HasLoadedVersions = true;
             if (CurrentVersion is not { } current) { ResetSelection(); return; }
             var selected = SelectedHistoryVersion is { } selectedVersion
                 ? _versions.FirstOrDefault(version => version.Version == selectedVersion) : null;
-            selected ??= _versions.Skip(1).FirstOrDefault() ?? current;
+            selected ??= _versions[Math.Min(2, _versions.Count - 1)];
             if (_comparisonMode == ConfigurationVersionComparisonMode.Explicit
                 && OriginVersion is { } retainedOrigin && TargetVersion is { } retainedTarget
                 && _versions.Any(version => version.Version == retainedOrigin)

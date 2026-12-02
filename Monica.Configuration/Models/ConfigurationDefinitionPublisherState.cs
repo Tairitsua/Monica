@@ -11,6 +11,11 @@ public sealed record ConfigurationDefinitionPublisherState
     public required string PublisherKey { get; init; }
 
     /// <summary>
+    /// Gets the publisher application version reported with this contribution when the metadata store retains it.
+    /// </summary>
+    public string? PublisherVersion { get; init; }
+
+    /// <summary>
     /// Gets how the publishing service obtained its reload-behavior evidence.
     /// </summary>
     public ConfigurationReloadBehaviorObservationKind ObservationKind { get; init; }

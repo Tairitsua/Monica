@@ -1,190 +1,122 @@
+@using Monica.Configuration.UI.Pages
 @inject ConfigurationFacade Facade
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<span class="configuration-reload-status-anchor">
-    <ConfigurationStatusIconButton Icon="@StatusIcon"
-                                   Color="@StatusColor"
-                                   Count="@DriftCount"
-                                   ShowCount="@(DriftCount > 0)"
-                                   Disabled="@_loading"
-                                   Tooltip="@StatusTooltip"
-                                   AriaLabel="@L["State:ReloadStatus:OpenDetails"].Value"
-                                   OnClick="TogglePopover" />
-
-    <MudPopover Open="@_popoverOpen"
-                AnchorOrigin="Origin.BottomLeft"
-                TransformOrigin="Origin.TopLeft"
-                OverflowBehavior="OverflowBehavior.FlipAlways"
-                Class="configuration-reload-status-popover"
-                Style="width: min(44rem, calc(100vw - 48px)); box-sizing: border-box;"
-                Paper="false">
-        <div class="configuration-reload-status-popover-content">
-        <MudPaper Elevation="6" Class="pa-3">
-            <MudStack Spacing="2">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        <MoIcon Icon="@StatusIcon" Style="@StatusIconStyle" Size="1.5rem" />
-                        <MudStack Spacing="0">
-                            <MudText Typo="Typo.subtitle1">@L["State:ReloadStatus:Title"]</MudText>
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">@StatusSummary</MudText>
-                        </MudStack>
-                    </MudStack>
-                    <MudTooltip Text="@L["Common:Actions:Close"]">
-                        <MudIconButton Icon="@MoIcons.Close"
-                                       Size="Size.Small"
-                                       OnClick="ClosePopover"
-                                       aria-label="@L["Common:Actions:Close"]" />
-                    </MudTooltip>
-                </MudStack>
-
+@inject NavigationManager Navigation
+<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@ConfigurationStatePage.VisualRole(StatusColor)" OnClick="TogglePopover" />
+@if (_popoverOpen)
+{
+    <MoSideSheet Open="true" OpenChanged="SheetChanged" Width="640px" Compact="true" FocusHeadingOnOpen="true">
+        <TitleContent>
+            <ConfigurationEvidenceHeading Title="@L["Console:State:GateReload"]" Icon="@MoIcons.Refresh" Role="@ConfigurationStatePage.VisualRole(StatusColor)" />
+        </TitleContent>
+        <ChildContent>
+            <div class="configuration-reload-evidence" aria-busy="@(_loading ? "true" : "false")">
                 @if (_loading && _report is null)
                 {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
-                        <MudText Typo="Typo.body2">@L["Common:States:Loading"]</MudText>
-                    </MudStack>
+                    <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
                 }
-                else if (_report is null)
+                else if (_report is not { } report)
                 {
-                    <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["State:ReloadStatus:Unavailable"]</MudAlert>
+                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["State:ReloadStatus:Unavailable"]</MoSemanticCallout>
                 }
                 else
                 {
-                    <MudGrid Spacing="2">
-                        <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:ReloadCount"]</MudText>
-                            <MudText Typo="Typo.body2">@_report.Runtime.ReloadCount</MudText>
-                        </MudItem>
-                        <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:LastReloadedAt"]</MudText>
-                            <MudText Typo="Typo.body2">@FormatTime(_report.Runtime.LastReloadedAt)</MudText>
-                        </MudItem>
-                        <MudItem xs="6" sm="3">
-                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:LastReloadDuration"]</MudText>
-                            <MudText Typo="Typo.body2">@FormatDuration(_report.Runtime.LastReloadDuration)</MudText>
-                        </MudItem>
-                        @if (_report.EffectiveValueStore is { } effectiveStore)
+                    <dl class="configuration-reload-facts">
+                        <div><dt>@L["State:ReloadStatus:ReloadCount"]</dt><dd><code>@report.Runtime.ReloadCount</code></dd></div>
+                        <div><dt>@L["State:ReloadStatus:LastReloadedAt"]</dt><dd><code>@FormatTime(report.Runtime.LastReloadedAt)</code></dd></div>
+                        <div><dt>@L["State:ReloadStatus:LastReloadDuration"]</dt><dd><code>@FormatDuration(report.Runtime.LastReloadDuration)</code></dd></div>
+                        <div><dt>@L["State:ReloadStatus:EffectiveStore"]</dt><dd>@(report.EffectiveValueStore?.DisplayName ?? L["State:ReloadStatus:UnknownValue"].Value)</dd></div>
+                    </dl>
+
+                    @if (!string.IsNullOrWhiteSpace(report.Runtime.LastFailureMessage))
+                    {
+                        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
+                            @L["State:ReloadStatus:LastFailure", FormatTime(report.Runtime.LastFailedAt), report.Runtime.LastFailureMessage]
+                        </MoSemanticCallout>
+                    }
+                    @if (!report.IsCurrent && HasManagedStore)
+                    {
+                        <MoSemanticCallout Compact="true" Severity="@ConfigurationStatePage.VisualRole(StatusColor)">@StatusSummary</MoSemanticCallout>
+                    }
+
+                    <section class="configuration-reload-versions">
+                        <h3>@L["State:ReloadStatus:VersionComparison"]</h3>
+                        @if (report.Definitions.Count == 0)
                         {
-                            <MudItem xs="6" sm="3">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:EffectiveStore"]</MudText>
-                                <MudText Typo="Typo.body2">@effectiveStore.DisplayName</MudText>
-                            </MudItem>
+                            <p>@L["State:ReloadStatus:NoManagedDefinitions"]</p>
                         }
-                    </MudGrid>
-
-                    @if (!HasManagedStore)
-                    {
-                        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["State:ReloadStatus:NoManagedDefinitions"]</MudAlert>
-                    }
-                    else if (!_report.Runtime.IsProviderActive)
-                    {
-                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["State:ReloadStatus:ProviderInactive"]</MudAlert>
-                    }
-                    else if (_report.IsCurrent)
-                    {
-                        <MudAlert Icon="@MoIcons.Success" Severity="Severity.Success">@L["State:ReloadStatus:DefinitionsCurrent"]</MudAlert>
-                    }
-                    else
-                    {
-                        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@L["State:ReloadStatus:DriftDefinitions", DriftCount]</MudAlert>
-                        <div class="configuration-reload-version-list">
-                            @foreach (var item in DriftDefinitions)
-                            {
-                                <div class="configuration-reload-version-row">
-                                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                                        <MudStack Spacing="0" Class="configuration-reload-definition-copy">
-                                            <MudText Typo="Typo.subtitle2">@item.DisplayName</MudText>
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@item.DefinitionKey</MudText>
-                                        </MudStack>
-                                        <MudChip T="string"
-                                                 Size="Size.Small"
-                                                 Color="@VersionStatusColor(item.Status)"
-                                                 Variant="Variant.Outlined">
-                                            @VersionStatusLabel(item.Status)
-                                        </MudChip>
-                                    </MudStack>
-                                    <MudGrid Spacing="2">
-                                        <MudItem xs="4">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:RuntimeVersion"]</MudText>
-                                            <MudText Typo="Typo.body2">@FormatVersion(item.RuntimeLoadedVersion)</MudText>
-                                        </MudItem>
-                                        <MudItem xs="4">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:StoreVersion"]</MudText>
-                                            <MudText Typo="Typo.body2">@FormatVersion(item.EffectiveStoreVersion)</MudText>
-                                        </MudItem>
-                                        <MudItem xs="4">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:ReloadStatus:StoreModifiedAt"]</MudText>
-                                            <MudText Typo="Typo.body2">@FormatTime(item.EffectiveLastModifiedAt)</MudText>
-                                        </MudItem>
-                                    </MudGrid>
-                                </div>
-                            }
-                        </div>
-                    }
-
-                    @if (!string.IsNullOrWhiteSpace(_report.Runtime.LastFailureMessage))
-                    {
-                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">
-                            @L["State:ReloadStatus:LastFailure", FormatTime(_report.Runtime.LastFailedAt), _report.Runtime.LastFailureMessage]
-                        </MudAlert>
-                    }
+                        else
+                        {
+                            <div class="configuration-reload-table">
+                                <table>
+                                    <thead><tr>
+                                        <th scope="col">@L["State:Columns:Definition"]</th>
+                                        <th scope="col" class="is-number">@L["State:ReloadStatus:RuntimeVersion"]</th>
+                                        <th scope="col" class="is-number">@L["State:ReloadStatus:StoreVersion"]</th>
+                                        <th scope="col">@L["Group:Status"]</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        @foreach (var item in report.Definitions.OrderBy(definition => definition.DisplayName, StringComparer.OrdinalIgnoreCase))
+                                        {
+                                            <tr @key="item.DefinitionKey">
+                                                <td><strong>@item.DisplayName</strong><code>@item.DefinitionKey</code></td>
+                                                <td class="is-number"><code>@FormatVersion(item.RuntimeLoadedVersion)</code></td>
+                                                <td class="is-number" title="@(item.EffectiveLastModifiedAt is { } modified ? L["State:ReloadStatus:StoreModifiedAt"] + " " + FormatTime(modified) : null)"><code>@FormatVersion(item.EffectiveStoreVersion)</code></td>
+                                                <td><span class="mo-vl-status mo-vl-status--pill @VersionStatusRole(item.Status).ToCssClass()"><i class="mo-vl-status-dot" aria-hidden="true"></i>@VersionStatusLabel(item.Status)</span></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </section>
                 }
-
-                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.FlexEnd" Spacing="1">
-                    <MudButton Variant="Variant.Text"
-                               Size="Size.Small"
-                               StartIcon="@MoIcons.Refresh"
-                               Disabled="@(_loading || _reloading)"
-                               OnClick="RefreshAsync">
-                        @L["State:ReloadStatus:RefreshStatus"]
-                    </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Small"
-                               StartIcon="@MoIcons.Refresh"
-                               Disabled="@(_loading || _reloading || _broadcasting || !HasManagedStore)"
-                               OnClick="ReloadAsync">
+            </div>
+        </ChildContent>
+        <FooterContent>
+            <div class="configuration-reload-work">
+                <div>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Refresh"
+                               Disabled="@(!CanReload)" OnClick="ReloadAsync">
                         @(_reloading ? L["State:ReloadStatus:Reloading"] : L["State:ReloadStatus:ManualReload"])
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Secondary"
-                               Size="Size.Small"
-                               StartIcon="@MoIcons.Megaphone"
-                               Disabled="@(_loading || _reloading || _broadcasting || !HasManagedStore)"
-                               OnClick="BroadcastReloadAllAsync">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Megaphone"
+                               Disabled="@(!CanReload || !_hasChangeNotifier)" OnClick="BroadcastReloadAllAsync">
                         @(_broadcasting ? L["State:ReloadStatus:Broadcasting"] : L["State:ReloadStatus:BroadcastReloadAll"])
                     </MudButton>
-                </MudStack>
-            </MudStack>
-        </MudPaper>
-        </div>
-    </MudPopover>
-    <MudOverlay Visible="@_popoverOpen"
-                AutoClose="true"
-                OnClosed="ClosePopover"
-                LockScroll="false"
-                Modal="false" />
-</span>
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(_loading || _reloading || _broadcasting)" OnClick="RefreshAsync">
+                        @L["State:ReloadStatus:RefreshStatus"]
+                    </MudButton>
+                </div>
+                <p>@L[_hasChangeNotifier ? "State:ReloadStatus:BroadcastHelp" : "State:ReloadStatus:BroadcastUnavailable"]</p>
+            </div>
+        </FooterContent>
+    </MoSideSheet>
+}
 
 @code {
+    [SupplyParameterFromQuery(Name = "sheet")] private string? RouteSheet { get; set; }
+    [Parameter] public EventCallback<ConfigurationReloadStatusReport?> ReportChanged { get; set; }
+    protected override void OnParametersSet() => _popoverOpen = RouteSheet == "reload";
+    private void SheetChanged(bool open) { if (!open) ClosePopover(); }
     [Parameter] public EventCallback Reloaded { get; set; }
 
     private ConfigurationReloadStatusReport? _report;
     private bool _loading;
     private bool _reloading;
     private bool _broadcasting;
+    private bool _hasChangeNotifier;
     private bool _popoverOpen;
 
     private int DriftCount => _report?.DriftCount ?? 0;
 
     private bool HasManagedStore => _report?.EffectiveValueStore is not null;
 
-    private IEnumerable<ConfigurationDefinitionReloadStatus> DriftDefinitions =>
-        (_report?.Definitions ?? [])
-        .Where(static definition => definition.HasVersionDrift)
-        .OrderBy(static definition => definition.DisplayName, StringComparer.OrdinalIgnoreCase);
+    private bool CanReload => !_loading && !_reloading && !_broadcasting
+        && HasManagedStore && _report?.Runtime.IsProviderActive == true;
 
     private Color StatusColor =>
         _report is null
@@ -196,14 +128,6 @@
                 : _report.IsCurrent
                     ? Color.Success
                     : Color.Error;
-
-    private string StatusIconStyle => StatusColor switch
-    {
-        Color.Success => "color:var(--mud-palette-success)",
-        Color.Error => "color:var(--mud-palette-error)",
-        Color.Info => "color:var(--mud-palette-info)",
-        _ => "color:var(--mud-palette-warning)"
-    };
 
     private string StatusIcon =>
         _report is null
@@ -227,7 +151,8 @@
                     ? L["State:ReloadStatus:CurrentSummary"].Value
                     : L["State:ReloadStatus:DriftSummary", DriftCount].Value;
 
-    private string StatusTooltip => $"{L["State:ReloadStatus:Title"]}: {StatusSummary}";
+    private string GateSummary => _report is null ? L["Validation:Unavailable"] : !HasManagedStore ? L["Console:State:GateReloadNone"] :
+        DriftCount > 0 ? L["Console:State:DriftCount", DriftCount] : _report.IsCurrent ? L["Console:State:GateReloadCurrent"] : StatusSummary;
 
     protected override async Task OnInitializedAsync()
     {
@@ -239,6 +164,8 @@
         _loading = true;
         try
         {
+            var capability = await Facade.GetStorageOverviewAsync();
+            _hasChangeNotifier = !capability.IsFailure() && capability.Data?.HasChangeNotifier == true;
             var result = await Facade.GetRuntimeReloadStatusAsync();
             var error = result;
             var report = result.Data;
@@ -254,19 +181,21 @@
         finally
         {
             _loading = false;
+            await ReportChanged.InvokeAsync(_report);
         }
     }
 
     public async Task OpenAsync(ConfigurationReloadStatusReport report)
     {
         _report = report;
-        _popoverOpen = true;
+        ToggleSheet(true);
+        await ReportChanged.InvokeAsync(report);
         await InvokeAsync(StateHasChanged);
     }
 
     private async Task ReloadAsync()
     {
-        if (!HasManagedStore) return;
+        if (!CanReload) return;
         _reloading = true;
         try
         {
@@ -291,7 +220,7 @@
 
     private async Task BroadcastReloadAllAsync()
     {
-        if (!HasManagedStore) return;
+        if (!CanReload || !_hasChangeNotifier) return;
         _broadcasting = true;
         try
         {
@@ -330,12 +259,18 @@
 
     private void TogglePopover()
     {
-        _popoverOpen = !_popoverOpen;
+        ToggleSheet(!_popoverOpen);
     }
 
     private void ClosePopover()
     {
-        _popoverOpen = false;
+        ToggleSheet(false);
+    }
+
+    private void ToggleSheet(bool open)
+    {
+        _popoverOpen = open;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sheet", open ? "reload" : null), replace: true);
     }
 
     private string FormatVersion(long? version)
@@ -360,16 +295,16 @@
         return L[$"State:ReloadStatus:Statuses:{status}"];
     }
 
-    private static Color VersionStatusColor(ConfigurationReloadVersionStatus status)
+    private static MoVisualRole VersionStatusRole(ConfigurationReloadVersionStatus status)
     {
         return status switch
         {
-            ConfigurationReloadVersionStatus.Current => Color.Success,
-            ConfigurationReloadVersionStatus.Stale => Color.Error,
-            ConfigurationReloadVersionStatus.Ahead => Color.Warning,
-            ConfigurationReloadVersionStatus.NotLoaded => Color.Warning,
-            ConfigurationReloadVersionStatus.MissingEffectiveValue => Color.Warning,
-            _ => Color.Default
+            ConfigurationReloadVersionStatus.Current => MoVisualRole.Success,
+            ConfigurationReloadVersionStatus.Stale => MoVisualRole.Warning,
+            ConfigurationReloadVersionStatus.Ahead => MoVisualRole.Warning,
+            ConfigurationReloadVersionStatus.NotLoaded => MoVisualRole.Warning,
+            ConfigurationReloadVersionStatus.MissingEffectiveValue => MoVisualRole.Warning,
+            _ => MoVisualRole.Neutral
         };
     }
 }

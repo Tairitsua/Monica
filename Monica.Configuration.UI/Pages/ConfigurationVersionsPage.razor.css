@@ -1,18 +1,91 @@
-.configuration-versions-page { --configuration-versions-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); display: grid; gap: 24px; width: 100%; min-width: 0; padding: clamp(20px, 3vw, 36px); color: var(--mud-palette-text-primary); }
-.configuration-versions-eyebrow { display: block; margin-bottom: 10px; color: color-mix(in srgb, var(--mud-palette-primary) 60%, var(--mud-palette-text-primary)); font-size: 11px; font-weight: 600; letter-spacing: .09em; }
-.configuration-versions-comparison header p { margin: 12px 0 0; color: var(--configuration-versions-muted); line-height: 1.6; }
-.configuration-versions-tabs, .configuration-versions-comparison { min-width: 0; }
-.configuration-versions-tabs ::deep .mud-tabs-toolbar { margin-bottom: 20px; background: transparent; border-bottom: 1px solid var(--mud-palette-lines-default); }
-.configuration-versions-tabs ::deep .mud-tab { text-transform: none; color: var(--configuration-versions-muted); }
-.configuration-versions-tabs ::deep .mud-tab-active { color: color-mix(in srgb, var(--mud-palette-primary) 40%, var(--mud-palette-text-primary)); background: color-mix(in srgb, var(--mud-palette-primary) 7%, var(--mud-palette-surface)); }
-.configuration-versions-comparison { border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); }
-.configuration-versions-comparison header { padding: 24px 28px 0; }
-.configuration-versions-comparison header h2 { margin: 0; font-size: 20px; font-weight: 600; }
-.configuration-versions-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 20px 28px 24px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.configuration-versions-page { display: grid; gap: 20px; min-width: 0; color: var(--mud-palette-text-primary); }
+.configuration-versions-comparison { min-width: 0; padding: 16px 20px 18px; border: 1px solid var(--mud-palette-divider); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); }
+.cfg-versions-comparison-heading { display: flex; align-items: center; gap: 10px; }
+.cfg-versions-comparison-heading h2 { margin: 0; font-size: 15px; font-weight: 640; }
+.cfg-versions-comparison-heading p { margin: 2px 0 0; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.cfg-version-tile { display: inline-grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: color-mix(in srgb, var(--mo-vl-role) 77%, var(--mud-palette-text-primary)); background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface)); }
+.configuration-versions-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: end; padding-block: 14px 12px; }
 .configuration-versions-pair > div { min-width: 0; }
 .configuration-versions-pair ::deep .mud-select-input { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.configuration-versions-pair ::deep .mud-button-filled-primary:not(:disabled) { background: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary)) !important; color: var(--mud-palette-surface) !important; --mud-ripple-color: var(--mud-palette-surface); }
-.configuration-versions-empty { display: grid; justify-items: center; gap: 16px; padding: 56px 24px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); text-align: center; }
+.configuration-versions-pair ::deep .cfg-snapshot-swap { min-height: var(--mo-compact-select-height,34px); padding: 3px 10px; border-color: var(--mud-palette-divider); font-size: 12px; }
+.configuration-versions-pair ::deep .cfg-snapshot-swap .mud-button-start-icon { margin-inline-end: 5px; }
+.configuration-versions-pair ::deep .cfg-snapshot-swap svg { width: 15px; height: 15px; }
+.configuration-versions-empty { display: grid; justify-items: center; gap: 14px; padding: 42px 24px; border: 1px solid var(--mud-palette-divider); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); text-align: center; }
 .configuration-versions-empty h2, .configuration-versions-empty p { margin: 0; }
-.configuration-versions-empty p { color: var(--configuration-versions-muted); line-height: 1.7; }
-@media (max-width: 800px) { .configuration-versions-page { padding: 20px; gap: 20px; } .configuration-versions-pair { grid-template-columns: minmax(0, 1fr); padding: 20px; } .configuration-versions-pair ::deep .mud-button-root { justify-self: start; } .configuration-versions-comparison header { padding: 20px 20px 0; } }
+.configuration-versions-empty p { color: var(--mud-palette-text-secondary); line-height: 1.6; }
+@container page (max-width: 720px) {
+    .configuration-versions-comparison { padding-inline: 14px; }
+    .configuration-versions-pair { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .configuration-versions-pair ::deep .cfg-snapshot-swap { justify-self: start; }
+}
+
+.cfg-ruler-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 28px 18px;
+    box-shadow: inset 0 1px 0 var(--mud-palette-divider);
+}
+.cfg-ruler-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cfg-ruler-head code { color: var(--mud-palette-text-secondary); font: 500 11.5px/1.5 var(--mo-font-family-mono); }
+.cfg-ruler-title { color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 600; }
+.cfg-ruler-track {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr));
+    gap: 8px;
+}
+.cfg-ruler-node {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    min-width: 0;
+    padding: 9px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
+}
+.cfg-ruler-node:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.cfg-ruler-node:hover { box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs); }
+.cfg-ruler-node.is-origin {
+    background: color-mix(in srgb, var(--mud-palette-info) 9%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mud-palette-info) 52%, transparent);
+}
+.cfg-ruler-node.is-target {
+    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mud-palette-primary) 52%, transparent);
+}
+.cfg-ruler-ver { font-size: 14px; font-weight: 650; }
+.cfg-ruler-node small { color: var(--mud-palette-text-secondary); font: 400 11.5px/1.55 var(--mo-font-family-mono); }
+.cfg-ruler-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; min-height: 20px; }
+
+.cfg-ruler-gap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 8px 5px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-secondary);
+    font-size: 11px;
+}
+
+.cfg-ruler-gap { background:repeating-linear-gradient(135deg, color-mix(in srgb, var(--mud-palette-text-secondary) 46%, transparent) 0 1.5px, transparent 1.5px 5px), color-mix(in srgb, var(--mud-palette-text-secondary) 8%, transparent); }
+.cfg-ruler-gap span {
+    padding: 2px 5px;
+    border-radius: 999px;
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    font: 500 10.5px/1.45 var(--mo-font-family-mono);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.cfg-ruler-wrap > small { font-size:12px;color:var(--mud-palette-text-secondary); }
+@container page (max-width: 540px) { .cfg-ruler-wrap { padding: 14px; } }

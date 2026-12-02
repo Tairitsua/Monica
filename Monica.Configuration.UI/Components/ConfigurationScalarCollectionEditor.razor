@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Components.Web
 @inject ConfigurationValueVisibility Visibility
 @using System.Text.Json.Nodes
 @using System.Text.RegularExpressions
@@ -8,6 +9,7 @@
     @if (Node.IsScalarList())
     {
         <MudStack Spacing="1">
+            @CollectionSummary(_listItems.Select(GetListItemChangeState))
             @if (_listItems.Count == 0)
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:Collections:EmptyList"]</MudText>
@@ -19,104 +21,67 @@
                     {
                         var itemId = item.Id;
                         var itemIndex = _listItems.IndexOf(item);
-                        <div class="@ListItemClass(item)" @key="item.Id">
-                            <MudChip T="int"
-                                     Value="@item.Id"
-                                     Color="@ListChipColor(item)"
-                                     Variant="@(itemId == _editingListItemId ? Variant.Filled : Variant.Outlined)"
-                                     Size="Size.Small"
-                                     Class="configuration-scalar-list-chip"
-                                     OnClick="@(() => BeginEditListItem(itemId))">
-                                @DisplayListItem(item)
-                            </MudChip>
-                            <div class="configuration-scalar-list-actions">
-                                <MudMenu Icon="@MoIcons.MoreHorizontal"
-                                         Size="Size.Small"
-                                         Color="Color.Default"
-                                         Disabled="@Disabled"
-                                         AnchorOrigin="Origin.BottomRight"
-                                         TransformOrigin="Origin.TopRight"
-                                         title="@L["State:Collections:ItemActions"]">
-                                    <MudMenuItem Icon="@MoIcons.ChevronUp"
-                                                 Disabled="@(item.IsDeleted || itemIndex == 0)"
-                                                 OnClick="@(() => MoveListItem(itemId, -1))">
-                                        @L["State:Collections:MoveUp"]
-                                    </MudMenuItem>
-                                    <MudMenuItem Icon="@MoIcons.ChevronDown"
-                                                 Disabled="@(item.IsDeleted || itemIndex == _listItems.Count - 1)"
-                                                 OnClick="@(() => MoveListItem(itemId, 1))">
-                                        @L["State:Collections:MoveDown"]
-                                    </MudMenuItem>
-                                    @if (item.IsDeleted)
-                                    {
-                                        <MudMenuItem Icon="@MoIcons.Restore"
-                                                     OnClick="@(() => RestoreListItem(itemId))">
-                                            @L["State:Collections:RestoreItem"]
-                                        </MudMenuItem>
-                                    }
-                                    else
-                                    {
-                                        <MudMenuItem Icon="@MoIcons.Delete"
-                                                     OnClick="@(() => RemoveListItem(itemId))">
-                                            @L["Common:Actions:Delete"]
-                                        </MudMenuItem>
-                                    }
-                                </MudMenu>
-                            </div>
+                        var itemPath = Node.RelativePath.Append(new ListIndexSegment(itemIndex));
+                        var change = GetListItemChangeState(item);
+                        <div class="@ListItemClass(item)" tabindex="-1" @ref="_chips[itemPath]" data-invalid="@HasItemIssue(itemPath)" @key="item.Id">
+                            @if (_editingListItemId == itemId)
+                            {
+                                <div class="configuration-scalar-list-inline">@ListDraftField</div>
+                                <button type="button" class="configuration-scalar-chip-action" title="@L["Common:Actions:Apply"]" aria-label="@L["Common:Actions:Apply"]" @onclick="ApplyListDraftAsync">
+                                    <MoIcon Icon="@MoIcons.Check" Size="14px" />
+                                </button>
+                                <button type="button" class="configuration-scalar-chip-action" title="@L["Common:Actions:Cancel"]" aria-label="@L["Common:Actions:Cancel"]" @onclick="CancelListEdit">
+                                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                                </button>
+                                <button type="button" class="configuration-scalar-chip-action" title="@L["State:Collections:MoveUp"]" aria-label="@L["State:Collections:MoveUp"]"
+                                        disabled="@(itemIndex == 0)" @onclick="() => MoveListItem(itemId, -1)">
+                                    <MoIcon Icon="@MoIcons.ChevronUp" Size="14px" />
+                                </button>
+                                <button type="button" class="configuration-scalar-chip-action" title="@L["State:Collections:MoveDown"]" aria-label="@L["State:Collections:MoveDown"]"
+                                        disabled="@(itemIndex == _listItems.Count - 1)" @onclick="() => MoveListItem(itemId, 1)">
+                                    <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
+                                </button>
+                            }
+                            else
+                            {
+                                @if (change != CollectionItemChangeState.Unchanged)
+                                {
+                                    <span class="configuration-scalar-chip-sign" aria-label="@ChangeName(change)">@ChangeSign(change)</span>
+                                }
+                                @if (Disabled || item.IsDeleted)
+                                {
+                                    <span class="configuration-scalar-chip-value">@DisplayListItem(item)</span>
+                                }
+                                else
+                                {
+                                    <button type="button" class="configuration-scalar-chip-value" @ref="_listButtons[itemId]"
+                                            title="@L["State:Collections:EditItemPlaceholder"]" @onclick="() => BeginEditListItem(itemId)">@DisplayListItem(item)</button>
+                                }
+                                @if (!Disabled)
+                                {
+                                    var action = item.IsDeleted ? L["State:Collections:RestoreItem"] : L["Common:Actions:Delete"];
+                                    <button type="button" class="configuration-scalar-chip-action configuration-scalar-chip-remove"
+                                            title="@action" aria-label="@action"
+                                            @onclick="() => item.IsDeleted ? RestoreListItem(itemId) : RemoveListItem(itemId)">
+                                        <MoIcon Icon="@(item.IsDeleted ? MoIcons.Restore : MoIcons.Close)" Size="13px" />
+                                    </button>
+                                }
+                            }
                         </div>
                     }
                 </div>
             }
 
-            <div class="configuration-scalar-collection-draft">
-                @if (ListChoices.Count > 0)
-                {
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                               Value="@_listDraftValue"
-                               ValueChanged="OnListDraftChanged"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Dense="true"
-                               Error="@(!string.IsNullOrWhiteSpace(_listDraftError))"
-                               Disabled="@Disabled">
-                        @foreach (var value in ListChoices)
-                        {
-                            <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
-                        }
-                    </MudSelect>
-                }
-                else
-                {
-                    <MudTextField T="string"
-                                  Value="@_listDraftValue"
-                                  ValueChanged="OnListDraftChanged"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Immediate="true"
-                                  Placeholder="@ListDraftPlaceholder"
-                                  Error="@(!string.IsNullOrWhiteSpace(_listDraftError))"
-                                  Disabled="@Disabled" />
-                }
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           Class="configuration-scalar-collection-action"
-                           StartIcon="@(_editingListItemId is null ? MoIcons.Add : MoIcons.Check)"
-                           Disabled="@Disabled"
-                           OnClick="ApplyListDraftAsync">
-                    @(_editingListItemId is null ? L["State:Collections:AddItem"] : L["Common:Actions:Apply"])
-                </MudButton>
-                @if (_editingListItemId is not null)
-                {
-                    <MudButton Variant="Variant.Text"
-                               Size="Size.Small"
-                               Class="configuration-scalar-collection-action"
-                               Disabled="@Disabled"
-                               OnClick="CancelListEdit">
-                        @L["Common:Actions:Cancel"]
+            @if (_editingListItemId is null)
+            {
+                <div class="configuration-scalar-collection-draft">
+                    @ListDraftField
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="configuration-scalar-collection-action"
+                               StartIcon="@MoIcons.Add" Disabled="@Disabled" OnClick="ApplyListDraftAsync">
+                        @L["State:Collections:AddItem"]
                     </MudButton>
-                }
-            </div>
+                </div>
+            }
 
             @if (!string.IsNullOrWhiteSpace(_listDraftError))
             {
@@ -131,6 +96,7 @@
     else if (Node.IsScalarDictionary())
     {
         <MudStack Spacing="1">
+            @CollectionSummary(_dictionaryItems.Select(GetDictionaryItemChangeState))
             @if (_dictionaryItems.Count == 0)
             {
                 <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:Collections:EmptyDictionary"]</MudText>
@@ -141,8 +107,11 @@
                     @foreach (var item in _dictionaryItems)
                     {
                         var itemId = item.Id;
-                        <div class="@DictionaryRowClass(item)" @key="item.Id">
-                            <MudTextField T="string"
+                        var itemPath = Node.RelativePath.Append(new DictionaryKeySegment(item.Key));
+                        <div class="@DictionaryRowClass(item)" tabindex="-1" @ref="_chips[itemPath]" data-invalid="@HasItemIssue(itemPath)" @key="item.Id">
+                            <MudTextField T="string" Class="configuration-scalar-dictionary-key"
+                                          aria-label="@L["State:Collections:Key"]"
+                                          title="@L["State:Collections:Key"]"
                                           Value="@item.Key"
                                           ValueChanged="@((string? value) => OnDictionaryKeyChanged(itemId, value))"
                                           Variant="Variant.Outlined"
@@ -184,9 +153,14 @@
                                                Size="Size.Small"
                                                Color="@(item.IsDeleted ? Color.Success : Color.Error)"
                                                Class="configuration-scalar-dictionary-delete"
+                                               aria-label="@(item.IsDeleted ? L["State:Collections:RestoreEntry"] : L["Common:Actions:Delete"])"
                                                Disabled="@Disabled"
                                                OnClick="@(() => ToggleDictionaryItemDeletedAsync(itemId))" />
                             </MudTooltip>
+                            @if (GetDictionaryItemChangeState(item) == CollectionItemChangeState.Modified && !Visibility.ShouldMask(DictionaryValueNode.IsSensitive) && item.OriginalStoredJson is { } original)
+                            {
+                                <p class="configuration-scalar-dictionary-original">@L["State:Collections:OriginalItem"] <del>@FormatDictionaryOriginal(original)</del></p>
+                            }
                         </div>
                         @if (!item.IsDeleted && (!string.IsNullOrWhiteSpace(item.KeyError) || !string.IsNullOrWhiteSpace(item.ValueError)))
                         {
@@ -257,6 +231,15 @@
             }
         </MudStack>
     }
+    @if (!Disabled)
+    {
+        <details class="cfg-collection-paste"><summary>@L["Console:State:Paste"]</summary>
+            <label>@L[Node.IsScalarList() ? "Console:State:PasteList" : "Console:State:PasteDict"]<textarea @bind="_pasteText"></textarea></label>
+            @if (_pasteError is not null) { <p role="alert">@_pasteError</p> }
+            <MudButton Size="Size.Small" OnClick="ApplyPasteAsync">@L["Console:State:Paste"]</MudButton>
+        </details>
+    }
+
 </div>
 
 @code {
@@ -268,10 +251,87 @@
     [Parameter] public ConfigurationValidationIssue? ValidationIssue { get; set; }
     [Parameter] public EventCallback<ConfigurationScalarCollectionEditResult> ValueChanged { get; set; }
 
+    [Parameter] public LogicalPath? FocusPath { get; set; }
+    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
+    private readonly Dictionary<LogicalPath, ElementReference> _chips = [];
+    private readonly Dictionary<int, ElementReference> _listButtons = [];
+    private MudTextField<string>? _listTextField;
+    private MudSelect<string>? _listSelectField;
+    private bool _focusListDraft;
+    private int? _focusListItem;
+    private LogicalPath? _focused;
+    private bool HasItemIssue(LogicalPath path) => Issues.Any(i => i.LogicalPath.Equals(path) || i.LogicalPaths.Contains(path));
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (_focusListDraft)
+            {
+                _focusListDraft = false;
+                if (ListChoices.Count == 0 && _listTextField is not null) await _listTextField.FocusAsync();
+                else if (ListChoices.Count > 0 && _listSelectField is not null) await _listSelectField.FocusAsync();
+            }
+
+            if (_focusListItem is { } itemId)
+            {
+                _focusListItem = null;
+                if (_listButtons.TryGetValue(itemId, out var item)) await item.FocusAsync();
+            }
+        }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
+
+        if (Equals(_focused, FocusPath)) return;
+        _focused = FocusPath;
+        if (FocusPath is { } path && _chips.TryGetValue(path, out var element))
+        {
+            try { await element.FocusAsync(); }
+            catch (Microsoft.JSInterop.JSDisconnectedException) { }
+        }
+    }
+
     private readonly List<ScalarListItem> _listItems = [];
     private readonly List<ScalarDictionaryItem> _dictionaryItems = [];
     private int _nextItemId = 1;
     private int? _editingListItemId;
+    private string _pasteText = string.Empty;
+    private string? _pasteError;
+    private async Task ApplyPasteAsync()
+    {
+        _pasteError = null;
+        var tokens = _pasteText.Split([',', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0) return;
+        if (Node.IsScalarList())
+        {
+            var added = new List<string>();
+            foreach (var item in tokens)
+            {
+                if (ValidateListDraft(item) is { Length: > 0 } error) { _pasteError = error; return; }
+                var value = ConfigurationScalarValueCodec.NormalizeDisplayValue(ListItemNode, item);
+                if (!Node.ListTemplate!.AllowDuplicateItems && added.Contains(value)) { _pasteError = L["Console:State:Duplicate", value]; return; }
+                added.Add(value);
+            }
+            foreach (var value in added) _listItems.Add(new ScalarListItem(_nextItemId++, value));
+            await EmitListAsync();
+        }
+        else
+        {
+            var added = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in tokens)
+            {
+                var equals = item.IndexOf('=');
+                if (equals < 1) { _pasteError = L["Console:State:PasteError", item]; return; }
+                var key = item[..equals].Trim();
+                var value = item[(equals + 1)..].Trim();
+                var error = ValidateDictionaryKey(key, null) ?? ValidateDictionaryValue(value);
+                if (!string.IsNullOrEmpty(error)) { _pasteError = error; return; }
+                if (!added.TryAdd(key, ConfigurationScalarValueCodec.NormalizeDisplayValue(DictionaryValueNode, value))) { _pasteError = L["Console:State:Duplicate", key]; return; }
+            }
+            foreach (var (key, value) in added) _dictionaryItems.Add(new ScalarDictionaryItem(_nextItemId++, key, value));
+            await EmitDictionaryAsync();
+        }
+        _pasteText = string.Empty;
+    }
+
     private string _listDraftValue = string.Empty;
     private string? _listDraftError;
     private string _newDictionaryKey = string.Empty;
@@ -300,14 +360,9 @@
         ? ScopedPendingChanges
         : [];
 
-    private bool IsModified => PendingChange is not null || ScopedPendingChangesForDisplay.Count > 0;
-
-    private string EditorClass => string.Join(' ', new[]
-    {
-        "configuration-scalar-collection-editor",
-        IsModified ? "modified-input" : null,
-        ActiveIssue is not null ? "invalid-input" : null
-    }.Where(static value => !string.IsNullOrWhiteSpace(value)));
+    private string EditorClass => ActiveIssue is null
+        ? "configuration-scalar-collection-editor"
+        : "configuration-scalar-collection-editor invalid-input";
 
     private string ListDraftPlaceholder => _editingListItemId is null
         ? L["State:Collections:AddItemPlaceholder"].Value
@@ -393,7 +448,7 @@
         _newDictionaryValue = string.Empty;
         _newDictionaryKeyError = null;
         _newDictionaryValueError = null;
-        _hasLocalState = IsModified || ValidationIssue is not null;
+        _hasLocalState = PendingChange is not null || ScopedPendingChangesForDisplay.Count > 0 || ValidationIssue is not null;
     }
 
     private void SyncList(string? json)
@@ -504,25 +559,60 @@
             : [];
     }
 
-    private Color ListChipColor(ScalarListItem item)
+    private RenderFragment ListDraftField => @<div class="configuration-scalar-list-draft-field">
+        @if (ListChoices.Count > 0)
+        {
+            <MudSelect T="string" @ref="_listSelectField" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp"
+                       Value="@_listDraftValue" ValueChanged="OnListDraftChanged" aria-label="@ListDraftPlaceholder"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       Error="@(!string.IsNullOrWhiteSpace(_listDraftError))" Disabled="@Disabled">
+                @foreach (var value in ListChoices)
+                {
+                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        else
+        {
+            <MudTextField T="string" @ref="_listTextField" Value="@_listDraftValue" ValueChanged="OnListDraftChanged"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Placeholder="@ListDraftPlaceholder"
+                          aria-label="@ListDraftPlaceholder" Error="@(!string.IsNullOrWhiteSpace(_listDraftError))" Disabled="@Disabled"
+                          OnKeyDown="OnListDraftKeyDownAsync" />
+        }
+    </div>;
+
+    private RenderFragment CollectionSummary(IEnumerable<CollectionItemChangeState> states) => @<div class="configuration-scalar-count">
+        @{
+            var counts = states.GroupBy(state => state).ToDictionary(group => group.Key, group => group.Count());
+        }
+        <span>@L["State:Collections:ItemCount", counts.Where(entry => entry.Key != CollectionItemChangeState.Deleted).Sum(entry => entry.Value)]</span>
+        <div>
+            @foreach (var state in new[] { CollectionItemChangeState.Added, CollectionItemChangeState.Modified, CollectionItemChangeState.Deleted })
+            {
+                if (counts.TryGetValue(state, out var count))
+                {
+                    <span class="@ChangeStateClass(state)" title="@ChangeName(state)">@ChangeSign(state)@count</span>
+                }
+            }
+        </div>
+    </div>;
+
+    private string ChangeName(CollectionItemChangeState state) => L[$"State:Collections:ItemStates:{state}"];
+
+    private static string ChangeSign(CollectionItemChangeState state) => state switch
     {
-        if (!string.IsNullOrWhiteSpace(item.Error))
-        {
-            return Color.Error;
-        }
+        CollectionItemChangeState.Added => "+",
+        CollectionItemChangeState.Modified => "~",
+        CollectionItemChangeState.Deleted => "−",
+        _ => string.Empty
+    };
 
-        if (item.Id == _editingListItemId)
-        {
-            return Color.Primary;
-        }
-
-        return GetListItemChangeState(item) switch
-        {
-            CollectionItemChangeState.Added => Color.Success,
-            CollectionItemChangeState.Modified => Color.Warning,
-            CollectionItemChangeState.Deleted => Color.Error,
-            _ => Color.Default
-        };
+    private Task OnListDraftKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (Disabled) return Task.CompletedTask;
+        if (args.Key == "Enter") return ApplyListDraftAsync();
+        if (args.Key == "Escape" && _editingListItemId is not null) CancelListEdit();
+        return Task.CompletedTask;
     }
 
     private string DisplayListItem(ScalarListItem item)
@@ -552,12 +642,14 @@
         }
 
         _editingListItemId = item.Id;
+        _focusListDraft = true;
         _listDraftValue = item.Value;
         _listDraftError = null;
     }
 
     private void CancelListEdit()
     {
+        _focusListItem = _editingListItemId;
         _editingListItemId = null;
         _listDraftValue = string.Empty;
         _listDraftError = null;
@@ -705,6 +797,14 @@
         }
 
         await EmitValidAsync(array);
+    }
+
+    private static string FormatDictionaryOriginal(string json)
+    {
+        var value = JsonNode.Parse(json);
+        return value is JsonValue scalar && scalar.TryGetValue<string>(out var text)
+            ? text
+            : value?.ToJsonString() ?? "null";
     }
 
     private Task OnDictionaryKeyChanged(int itemId, string? value)

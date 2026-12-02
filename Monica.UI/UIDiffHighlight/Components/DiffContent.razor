@@ -1,82 +1,150 @@
+@using System.Globalization
 @using Monica.UI.UIDiffHighlight.Models
 @inject IStringLocalizer<SharedResource> L
 
-<div class="diff-lines" data-view="@ViewMode" data-display="@DisplayMode">
+<div class="diff-lines" data-view="@ViewMode" data-display="@DisplayMode" data-embedded="@(Embedded ? "true" : "false")"
+     data-wrap="@(Wrap ? "true" : "false")">
     @if (DiffResult?.Lines is { Count: > 0 } lines)
     {
         @if (ViewMode == EDiffViewMode.Split)
         {
-            <p class="diff-lines__stacked-hint">@L["DiffViewer:SplitStacked"]</p>
-            <div class="diff-lines__headings" aria-hidden="true"><span>@L["DiffViewer:OriginalContent"]</span><span>@L["DiffViewer:NewContent"]</span></div>
+            @if (!Embedded)
+            {
+                <p class="diff-lines__stacked-hint">@L["DiffViewer:SplitStacked"]</p>
+            }
+            <div class="diff-lines__headings">
+                <span>@OldLabel <small>@DiffResult.Statistics.TotalOldLines</small></span>
+                <span>@NewLabel <small>@DiffResult.Statistics.TotalNewLines</small></span>
+            </div>
         }
+        var gapIndex = 0;
         @for (var index = 0; index < lines.Count; index++)
         {
-            var line = lines[index];
-            @if (ViewMode == EDiffViewMode.Split)
+            @if (gapIndex < Gaps.Count && Gaps[gapIndex].Start.Value == index)
             {
-                <div class="diff-pair" data-logical-index="@index" data-type="@line.Type" role="group"
-                     aria-label="@(line.Type == EDiffLineType.Modified ? L["DiffViewer:Modified"].Value : null)">
-                    @Cell(line, index, true, line.Type == EDiffLineType.Added, true)
-                    @Cell(line, index, false, line.Type == EDiffLineType.Deleted, true)
-                </div>
-            }
-            else if (DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Modified)
-            {
-                <div class="diff-modified" data-logical-index="@index" data-type="Modified" role="group" aria-label="@L["DiffViewer:Modified"]">
-                    @Cell(line, index, true)
-                    @Cell(line, index, false)
-                </div>
-            }
-            else if (DisplayMode != EDiffDisplayMode.NewOnly || line.Type != EDiffLineType.Deleted)
-            {
-                @if (DisplayMode != EDiffDisplayMode.OldOnly || line.Type != EDiffLineType.Added)
+                var gap = Gaps[gapIndex++];
+                var end = gap.End.Value;
+                if (!ExpandedGaps.Contains(index) && !(ActiveMatch is { } match && match >= index && match < end))
                 {
-                    var oldSide = DisplayMode == EDiffDisplayMode.OldOnly
-                        || (DisplayMode == EDiffDisplayMode.Compare && line.Type != EDiffLineType.Added);
-                    @Cell(line, index, oldSide, bothNumbers: DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Unchanged)
+                    var start = index;
+                    <button type="button" class="diff-lines__fold" @onclick="() => ExpandGap.InvokeAsync(start)">
+                        <MoIcon Icon="@MoIcons.UnfoldVertical" Size="13px" />
+                        @L["DiffViewer:FoldedLines", end - start, RangeText(lines, start, end)]
+                    </button>
+                    index = end - 1;
+                    continue;
                 }
             }
+
+            var line = lines[index];
+            if (!DiffReaderMap.ShowsLine(line, DisplayMode)) continue;
+            var focused = FocusedHunk is { } hunk && index >= hunk.Start.Value && index < hunk.End.Value;
+            <div @key="index" class="diff-line" tabindex="-1" data-logical-index="@index" data-type="@line.Type"
+                 data-focused="@(focused ? "true" : null)" data-path-focus="@(FocusedLine == index ? "true" : null)"
+                 data-search-focus="@(ActiveMatch == index ? "true" : null)"
+                 data-dimmed="@(ChangeKind.HasValue && line.Type != EDiffLineType.Unchanged && line.Type != ChangeKind ? "true" : null)">
+                @if (ViewMode == EDiffViewMode.Split)
+                {
+                    <div class="diff-pair" role="group" aria-label="@(line.Type == EDiffLineType.Modified ? L["DiffViewer:Modified"].Value : null)">
+                        @Cell(line, oldSide: true, absent: line.OldLineNumber == 0)
+                        @Cell(line, oldSide: false, absent: line.NewLineNumber == 0)
+                    </div>
+                }
+                else if (DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Modified)
+                {
+                    <div class="diff-modified" role="group" aria-label="@L["DiffViewer:Modified"]">
+                        @Cell(line, oldSide: true)
+                        @Cell(line, oldSide: false)
+                    </div>
+                }
+                else
+                {
+                    @Cell(line, oldSide: DisplayMode == EDiffDisplayMode.OldOnly || line.Type == EDiffLineType.Deleted,
+                        bothNumbers: DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Unchanged)
+                }
+            </div>
         }
     }
 </div>
 
 @code {
-    /// <summary>Accepted logical lines and side-specific ranges. Null or no lines renders an empty reader; no work is computed.</summary>
+    /// <summary>Accepted lines and side-specific ranges. Empty results render no code.</summary>
     [Parameter] public DiffHighlightResult? DiffResult { get; set; }
-    /// <summary>
-    /// Accepted settings controlling character-range presentation. Defaults to null (no ranges);
-    /// callers should pass the result's accepted options rather than live draft settings.
-    /// </summary>
+    /// <summary>Accepted options controlling character-range presentation.</summary>
     [Parameter] public DiffHighlightOptions? Options { get; set; }
-    /// <summary>Unified by default. Split keeps each logical pair together and stacks that pair below reader width 760px.</summary>
+    /// <summary>Visual layout. Split keeps each pair together before reflowing in narrow readers.</summary>
     [Parameter] public EDiffViewMode ViewMode { get; set; } = EDiffViewMode.Unified;
-    /// <summary>Compare by default. Original/updated filtering applies to Unified only; Split always shows both source sides.</summary>
+    /// <summary>Source-side selection when unified. Defaults to both sides.</summary>
     [Parameter] public EDiffDisplayMode DisplayMode { get; set; } = EDiffDisplayMode.Compare;
+    /// <summary>Use the dense reader, stacking pairs below 620px and showing unchanged rows once.</summary>
+    [Parameter] public bool Embedded { get; set; }
+    /// <summary>Optional source caption; null uses the localized original-side label.</summary>
+    [Parameter] public string? OriginalLabel { get; set; }
+    /// <summary>Optional source caption; null uses the localized updated-side label.</summary>
+    [Parameter] public string? UpdatedLabel { get; set; }
+    /// <summary>Wrap long source lines by default. Unwrapped lines scroll inside their cell.</summary>
+    [Parameter] public bool Wrap { get; set; } = true;
+    /// <summary>Show non-copying markers for spaces and tabs.</summary>
+    [Parameter] public bool ShowWhitespace { get; set; }
+    /// <summary>Optional change-kind emphasis. Other rows stay in the comparison.</summary>
+    [Parameter] public EDiffLineType? ChangeKind { get; set; }
+    /// <summary>Optional zero-based, end-exclusive logical range receiving hunk focus.</summary>
+    [Parameter] public Range? FocusedHunk { get; set; }
+    /// <summary>Optional zero-based logical line receiving path focus.</summary>
+    [Parameter] public int? FocusedLine { get; set; }
+    /// <summary>Literal case-insensitive source search.</summary>
+    [Parameter] public string Search { get; set; } = string.Empty;
+    /// <summary>Optional zero-based logical line of the active search result.</summary>
+    [Parameter] public int? ActiveMatch { get; set; }
+    /// <summary>Ordered, non-overlapping zero-based intervals of unchanged lines that can be collapsed.</summary>
+    [Parameter] public IReadOnlyList<Range> Gaps { get; set; } = [];
+    /// <summary>Starts of gaps the reader has opened.</summary>
+    [Parameter] public IReadOnlySet<int> ExpandedGaps { get; set; } = new HashSet<int>();
+    /// <summary>Receives the start of an unchanged interval selected for expansion.</summary>
+    [Parameter] public EventCallback<int> ExpandGap { get; set; }
 
-    private RenderFragment Cell(DiffLine line, int index, bool oldSide, bool absent = false, bool paired = false, bool bothNumbers = false) => @<div
-        class="diff-cell @CellClass(line, oldSide, absent) @(paired ? "diff-cell--paired" : null)"
-        data-side="@(oldSide ? "old" : "new")" data-logical-index="@index" data-type="@line.Type" data-absent="@(absent ? "true" : "false")"
-        role="group" aria-label="@(oldSide ? L["DiffViewer:OriginalContent"] : L["DiffViewer:NewContent"])">
-        <div class="diff-cell__metadata">
-            <span class="diff-cell__side">@(oldSide ? L["DiffViewer:OriginalContent"] : L["DiffViewer:NewContent"])</span>
-            <span class="diff-cell__number" data-side="@(oldSide ? "old" : "new")">@Number(oldSide ? line.OldLineNumber : line.NewLineNumber)</span>
-            @if (bothNumbers)
+    private string OldLabel => OriginalLabel ?? L["DiffViewer:OriginalContent"];
+    private string NewLabel => UpdatedLabel ?? L["DiffViewer:NewContent"];
+
+    private RenderFragment Cell(DiffLine line, bool oldSide, bool absent = false, bool bothNumbers = false) => @<div
+        class="diff-cell @CellClass(line, oldSide, absent)" data-side="@(oldSide ? "old" : "new")"
+        data-absent="@(absent ? "true" : "false")" role="group" aria-label="@(oldSide ? OldLabel : NewLabel)">
+        <div class="diff-cell__metadata" aria-hidden="true">
+            @if (ViewMode == EDiffViewMode.Split)
             {
-                <span class="diff-cell__number" data-side="new" title="@L["DiffViewer:NewContent"]">@Number(line.NewLineNumber)</span>
+                <span class="diff-cell__side">@(oldSide ? L["DiffViewer:OldSide"] : L["DiffViewer:NewSide"])</span>
+                <span class="diff-cell__number">@Number(oldSide ? line.OldLineNumber : line.NewLineNumber)</span>
             }
-            <span class="diff-cell__marker" aria-hidden="true">@Marker(line, oldSide, absent)</span>
+            else
+            {
+                @if (DisplayMode != EDiffDisplayMode.NewOnly)
+                {
+                    <span class="diff-cell__number" data-side="old">@Number(oldSide || bothNumbers ? line.OldLineNumber : 0)</span>
+                }
+                @if (DisplayMode != EDiffDisplayMode.OldOnly)
+                {
+                    <span class="diff-cell__number" data-side="new">@Number(!oldSide || bothNumbers ? line.NewLineNumber : 0)</span>
+                }
+            }
+            <span class="diff-cell__marker">@Marker(line, absent)</span>
         </div>
         <div class="diff-cell__content">
-            <code class="diff-source" data-side="@(oldSide ? "old" : "new")" data-logical-index="@index"
-                  data-line-number="@(oldSide ? line.OldLineNumber : line.NewLineNumber)">@Source(line, oldSide, absent)</code>
             @if (absent)
             {
                 <span class="diff-cell__absence">@L["DiffViewer:Absent"]</span>
             }
+            else
+            {
+                <code class="diff-source" data-line-number="@(oldSide ? line.OldLineNumber : line.NewLineNumber)">@Source(line, oldSide)</code>
+            }
         </div>
     </div>;
 
-    private static string Number(int number) => number > 0 ? number.ToString() : string.Empty;
+    private static string Number(int number) => number > 0 ? number.ToString(CultureInfo.CurrentCulture) : string.Empty;
+
+    private static string RangeText(IReadOnlyList<DiffLine> lines, int start, int end) =>
+        $"{Number(lines[start].NewLineNumber)}–{Number(lines[end - 1].NewLineNumber)}";
+
     private static string CellClass(DiffLine line, bool oldSide, bool absent) => absent ? "diff-cell--absent" : line.Type switch
     {
         EDiffLineType.Added => "diff-cell--added",
@@ -84,39 +152,83 @@
         EDiffLineType.Modified => oldSide ? "diff-cell--deleted" : "diff-cell--added",
         _ => "diff-cell--unchanged"
     };
-    private static string Marker(DiffLine line, bool oldSide, bool absent) => absent ? string.Empty : line.Type switch
+
+    private static string Marker(DiffLine line, bool absent) => absent ? string.Empty : line.Type switch
     {
         EDiffLineType.Added => "+",
         EDiffLineType.Deleted => "−",
-        EDiffLineType.Modified => oldSide ? "−" : "+",
+        EDiffLineType.Modified => "~",
         _ => string.Empty
     };
 
-    private RenderFragment Source(DiffLine line, bool oldSide, bool absent) => builder =>
+    private RenderFragment Source(DiffLine line, bool oldSide) => builder =>
     {
-        var content = absent ? string.Empty : oldSide ? line.OldContent : line.NewContent;
-        var cursor = 0;
+        var content = oldSide ? line.OldContent : line.NewContent;
+        var changes = new List<(int Start, int End)>();
+        var matches = new List<(int Start, int End)>();
         if (Options?.Mode is EDiffHighlightMode.Character or EDiffHighlightMode.Mixed && line.CharacterDiffs is { } ranges)
         {
-            // Every range is interpreted in its own source side's coordinates; text comes from that side.
             foreach (var range in ranges.Where(range => oldSide
                          ? range.Type is EDiffLineType.Deleted or EDiffLineType.Modified
-                         : range.Type is EDiffLineType.Added or EDiffLineType.Modified).OrderBy(range => range.Start))
+                         : range.Type is EDiffLineType.Added or EDiffLineType.Modified))
             {
-                var start = Math.Clamp(range.Start, cursor, content.Length);
+                var start = Math.Clamp(range.Start, 0, content.Length);
                 var end = (int)Math.Clamp((long)range.Start + range.Length, start, content.Length);
-                if (start > cursor) builder.AddContent(0, content[cursor..start]);
-                if (end > start)
-                {
-                    builder.OpenElement(1, "span");
-                    builder.AddAttribute(2, "class", oldSide ? "diff-range-deleted" : "diff-range-added");
-                    builder.AddContent(3, content[start..end]);
-                    builder.CloseElement();
-                }
-                cursor = end;
+                if (end > start) changes.Add((start, end));
             }
         }
-        // AddContent encodes all raw source fragments, including a genuinely empty source line.
-        builder.AddContent(4, content[cursor..]);
+
+        if (!string.IsNullOrWhiteSpace(Search))
+        {
+            var cursor = 0;
+            while ((cursor = content.IndexOf(Search, cursor, StringComparison.OrdinalIgnoreCase)) >= 0)
+            {
+                matches.Add((cursor, cursor + Search.Length));
+                cursor += Search.Length;
+            }
+        }
+
+        if (changes.Count == 0 && matches.Count == 0 && !ShowWhitespace)
+        {
+            builder.AddContent(0, content);
+            return;
+        }
+
+        var cuts = new SortedSet<int> { 0, content.Length };
+        foreach (var (start, end) in changes.Concat(matches))
+        {
+            cuts.Add(start);
+            cuts.Add(end);
+        }
+        if (ShowWhitespace)
+        {
+            for (var index = 0; index < content.Length; index++)
+            {
+                if (content[index] is not (' ' or '\t')) continue;
+                cuts.Add(index);
+                cuts.Add(index + 1);
+            }
+        }
+
+        var first = 0;
+        foreach (var last in cuts.Skip(1))
+        {
+            var change = changes.Any(range => range.Start <= first && first < range.End);
+            var match = matches.Any(range => range.Start <= first && first < range.End);
+            var whitespace = ShowWhitespace && content[first] is (' ' or '\t');
+            if (!change && !match && !whitespace)
+            {
+                builder.AddContent(1, content[first..last]);
+            }
+            else
+            {
+                builder.OpenElement(2, match ? "mark" : "span");
+                builder.AddAttribute(3, "class", change ? (oldSide ? "diff-range-deleted" : "diff-range-added") : null);
+                builder.AddAttribute(4, "data-whitespace", whitespace ? (content[first] == '\t' ? "tab" : "space") : null);
+                builder.AddContent(5, content[first..last]);
+                builder.CloseElement();
+            }
+            first = last;
+        }
     };
 }

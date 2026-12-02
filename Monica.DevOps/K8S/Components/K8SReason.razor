@@ -1,0 +1,10 @@
+<span class="@Role.ToCssClass() @(Zero ? "is-zero" : null)">
+    <i class="k8-swatch" aria-hidden="true"></i><span>@Label</span><b class="mono">@Value</b>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter] public MoVisualRole Role { get; set; }
+    [Parameter] public bool Zero { get; set; }
+}

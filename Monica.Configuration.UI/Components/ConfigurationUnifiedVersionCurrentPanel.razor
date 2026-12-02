@@ -1,36 +1,159 @@
+@using Monica.Core.Results
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+@inject NavigationManager Navigation
+@inject ConfigurationFacade Facade
+@implements IAsyncDisposable
+
 <section class="configuration-captured-version" aria-label="@L["Versions:Current:Title"]">
-    <div class="configuration-captured-identity">
-        <span class="configuration-captured-eyebrow"><MoIcon Icon="@MoIcons.Layers" Size="1.25rem" />@L["Versions:Current:Title"]</span>
-        <strong class="configuration-captured-number">@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version)</strong>
-        <p>@L["Versions:Workbench:LatestHelp"]</p>
-    </div>
-    <div class="configuration-captured-audit">
-        <div><span>@L["Versions:Workbench:CapturedAt"]</span><time datetime="@Version.CreatedTime.ToString("O")">@TimeDisplay.Format(Version.CreatedTime)</time></div>
-        <div><span>@L["History:Dialog:Operator"]</span><strong>@ConfigurationUnifiedVersionDisplayFormatter.OperatorText(Version, L["Common:States:Empty"])</strong>
+    <header class="cfg-latest-head">
+        <span class="cfg-latest-icon"><MoIcon Icon="@MoIcons.Restore" Size="18px" /></span>
+        <div><h2>@L["Console:Versions:LatestDossier"]</h2><code>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version) · @TimeDisplay.Format(Version.CreatedTime)</code></div>
+        @if (RestoreRequested.HasDelegate) { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton> }
+    </header>
+    <dl>
+        <div><dt>@L["Versions:Workbench:CapturedAt"]</dt><dd><time datetime="@Version.CreatedTime.ToString("O")">@TimeDisplay.Format(Version.CreatedTime)</time></dd></div>
+        <div><dt>@L["History:Dialog:Operator"]</dt><dd>@ConfigurationUnifiedVersionDisplayFormatter.OperatorText(Version, L["Common:States:Empty"])
             @if (!string.IsNullOrWhiteSpace(Version.ModifierName) && !string.IsNullOrWhiteSpace(Version.ModifierId) && Version.ModifierName != Version.ModifierId)
-            {
-                <ConfigurationAuditIdentity Label="@L["Versions:Workbench:OperatorId"]" Value="@Version.ModifierId" />
-            }
-        </div>
+            { <ConfigurationAuditIdentity Label="@L["Versions:Workbench:OperatorId"]" Value="@Version.ModifierId" /> }</dd></div>
         @if (!string.IsNullOrWhiteSpace(Version.MutationGroupId))
         {
-            <div class="configuration-captured-group"><ConfigurationAuditIdentity Label="@L["Versions:Workbench:CaptureGroup"]" Value="@Version.MutationGroupId" /></div>
+            <div><dt>@L["Versions:Workbench:CaptureGroup"]</dt><dd><a href="@GroupUrl">@Version.MutationGroupId</a><MoCopyButton Value="@Version.MutationGroupId" Label="@L["Console:Versions:CopyGroup"]" /></dd></div>
         }
-        @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <p class="configuration-captured-reason">@Version.Reason</p> }
-    </div>
-    <div class="configuration-captured-scope" @key="Version.Version">
-        <ConfigurationDefinitionScope DefinitionKeys="Version.DefinitionKeys" DefinitionCount="Version.DefinitionCount" />
         @if (Version.TriggerDefinitionKeys.Count > 0)
         {
-            <span class="configuration-captured-trigger">@L["Versions:Workbench:TriggeredBy"]</span>
-            <ConfigurationDefinitionScope DefinitionKeys="Version.TriggerDefinitionKeys" />
+            <div>
+                <dt>@L["Versions:Workbench:TriggeredBy"]</dt>
+                <dd class="cfg-captured-triggers">
+                    @foreach (var key in Version.TriggerDefinitionKeys)
+                    {
+                        <a href="@Navigation.Inspect(key)"><ConfigurationBadge Outline="true">@key</ConfigurationBadge></a>
+                    }
+                </dd>
+            </div>
         }
-    </div>
+        @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <div class="wide"><dt>@L["Group:Reason"]</dt><dd>@Version.Reason</dd></div> }
+        <div class="wide">
+            <dt>@L["Versions:Workbench:CapturedDefinitions"]</dt>
+            <dd class="configuration-snapshot-scope-receipt">
+                @if (Version.DefinitionCount > 0)
+                {
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Class="configuration-snapshot-scope-toggle"
+                               EndIcon="@(_scopeOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)"
+                               aria-expanded="@(_scopeOpen ? "true" : "false")" aria-controls="@_scopeId" OnClick="ToggleScopeAsync">
+                        <span title="@L[_scopeOpen ? "Versions:Definitions:CollapseScope" : "Versions:Definitions:ViewAll"]">
+                            @L["Versions:Current:DefinitionCount", Version.DefinitionCount]
+                        </span>
+                    </MudButton>
+                }
+                else { <span>@L["Versions:Current:DefinitionCount", Version.DefinitionCount]</span> }
+            </dd>
+        </div>
+    </dl>
+    @if (_scopeOpen)
+    {
+        <section class="configuration-snapshot-scope-panel" id="@_scopeId" aria-label="@L["Versions:Workbench:CapturedDefinitions"]">
+            <ConfigurationSearchBox Value="@_scopeSearch" ValueChanged="value => _scopeSearch = value" Label="@L["Versions:Definitions:Search"]" />
+            @if (_scopeLoading)
+            {
+                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+            }
+            else if (_scopeError)
+            {
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
+                    @L["Versions:Definitions:ScopeUnavailable"]
+                    <MudButton Size="Size.Small" OnClick="LoadScopeAsync">@L["Common:Actions:Refresh"]</MudButton>
+                </MoSemanticCallout>
+            }
+            else if (VisibleDefinitions.Length == 0)
+            {
+                <p class="configuration-snapshot-scope-empty">@L[_scopeSearch.Length == 0 ? "Versions:Definitions:Empty" : "Versions:Definitions:NoMatches"]</p>
+            }
+            else
+            {
+                <div class="configuration-snapshot-scope-grid">
+                    @foreach (var definition in VisibleDefinitions)
+                    {
+                        <a class="configuration-snapshot-scope-item" @key="definition.Key" href="@Navigation.Inspect(definition.Key)">
+                            <strong>@definition.DisplayName</strong>
+                            <code title="@definition.SchemaHash">@definition.Key · @definition.SchemaHash</code>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    }
 </section>
 
 @code {
+    private string GroupUrl => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE).ToString(),
+        new Dictionary<string, object?> { ["groupId"] = Version.MutationGroupId });
+    /// <summary>Opens a fresh restore preview for the current snapshot. Omitted for stale evidence.</summary>
+    [Parameter] public EventCallback<ConfigurationUnifiedVersionSummary> RestoreRequested { get; set; }
     /// <summary>Gets or sets the newest returned saved snapshot, not the current effective configuration.</summary>
     [Parameter, EditorRequired] public ConfigurationUnifiedVersionSummary Version { get; set; } = default!;
+
+    private readonly ConfigurationOperationLifetime _scopeLifetime = new();
+    private readonly string _scopeId = $"capture-scope-{Guid.NewGuid():N}";
+    private bool _scopeOpen;
+    private bool _scopeLoading;
+    private bool _scopeLoaded;
+    private bool _scopeError;
+    private string _scopeSearch = string.Empty;
+    private long _capturedVersion;
+    private CaptureDefinition[] _capturedDefinitions = [];
+    private CaptureDefinition[] VisibleDefinitions => string.IsNullOrWhiteSpace(_scopeSearch) ? _capturedDefinitions
+        : _capturedDefinitions.Where(definition => definition.Key.Contains(_scopeSearch.Trim(), StringComparison.OrdinalIgnoreCase)
+            || definition.DisplayName.Contains(_scopeSearch.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    protected override void OnParametersSet()
+    {
+        if (_capturedVersion == Version.Version) return;
+        _capturedVersion = Version.Version;
+        _scopeOpen = _scopeLoading = _scopeLoaded = _scopeError = false;
+        _scopeSearch = string.Empty;
+        _capturedDefinitions = [];
+    }
+
+    private async Task ToggleScopeAsync()
+    {
+        _scopeOpen = !_scopeOpen;
+        if (_scopeOpen && !_scopeLoaded) await LoadScopeAsync();
+    }
+
+    private async Task LoadScopeAsync()
+    {
+        if (_scopeLoading || _scopeLifetime.IsRetired) return;
+        var version = Version.Version;
+        _scopeLoading = true;
+        _scopeError = false;
+        try
+        {
+            await _scopeLifetime.RunAsync(async token =>
+            {
+                var result = await Facade.GetUnifiedVersionAsync(version);
+                token.ThrowIfCancellationRequested();
+                _scopeLifetime.TryApply(() =>
+                {
+                    if (_capturedVersion != version) return;
+                    if (result.IsFailure() || result.Data is not { } saved)
+                    {
+                        _scopeError = true;
+                        return;
+                    }
+                    _capturedDefinitions = saved.Definitions
+                        .Select(definition => new CaptureDefinition(definition.DefinitionKey, definition.DisplayName, definition.SchemaHash))
+                        .ToArray();
+                    _scopeLoaded = true;
+                });
+            });
+        }
+        catch (OperationCanceledException) when (_scopeLifetime.IsRetired) { }
+        finally { _scopeLifetime.TryApply(() => { if (_capturedVersion == version) _scopeLoading = false; }); }
+    }
+
+    /// <summary>Retires an in-flight archive read and prevents late scope adoption.</summary>
+    public ValueTask DisposeAsync() => _scopeLifetime.RetireAsync();
+
+    private sealed record CaptureDefinition(string Key, string DisplayName, string SchemaHash);
 }

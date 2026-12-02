@@ -2,6 +2,8 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Monica.Configuration.Models;
+using Microsoft.Extensions.Localization;
+using Monica.Configuration.UI.Localization;
 using Monica.Configuration.Serialization;
 
 namespace Monica.Configuration.UI.Support;
@@ -24,6 +26,15 @@ internal static class ConfigurationJsonDisplayFormatter
     public static string Format(string? json, ConfigurationNodeDefinition schema, string redactedLabel, bool showSensitiveValues = false)
     {
         return Format(ParseJson(json), schema, redactedLabel, showSensitiveValues);
+    }
+
+    internal static ConfigurationUnifiedVersionJsonDisplayPair Compare(string? before, string? after,
+        ConfigurationNodeDefinition? schema, IStringLocalizer<ConfigurationUIResource> text, bool disclose)
+    {
+        string? Normalize(string? json) => json is null || schema is null ? json
+            : ConfigurationRegexTextCodec.NormalizeJsonNode(schema, ParseJson(json))?.ToJsonString() ?? "null";
+        return ConfigurationUnifiedVersionJsonFormatter.FormatNodeComparison(Normalize(before), Normalize(after), schema,
+            text["State:Value:Sensitive"], text["State:Value:Hidden"], text["State:Value:HiddenBeforeChange"], text["State:Value:HiddenAfterChange"], disclose);
     }
 
     private static JsonNode? RedactSensitive(JsonNode? node, ConfigurationNodeDefinition schema, string redactedLabel)

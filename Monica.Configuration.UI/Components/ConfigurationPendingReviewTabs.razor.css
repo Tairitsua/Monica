@@ -1,7 +1,1 @@
 .configuration-pending-review-tabs { min-width: 0; }
-.configuration-pending-review-tabs ::deep .mud-tabs, .configuration-pending-review-tabs ::deep .mud-tabs-panels { min-width: 0; }
-.configuration-pending-review-tabs ::deep .mud-tab { white-space: normal; line-height: 1.5; padding: 12px; font-size: 12px; }
-@media (max-width: 600px) {
-    .configuration-pending-review-tabs ::deep .mud-tabs-tabbar-wrapper { width: 100%; }
-    .configuration-pending-review-tabs ::deep .mud-tab { flex: 1 1 0; }
-}

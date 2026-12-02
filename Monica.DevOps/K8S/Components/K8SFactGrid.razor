@@ -1,0 +1,16 @@
+<dl class="k8-facts @(TwoColumns ? "is-paired" : null)">
+    @foreach (var fact in Items)
+    {
+        <div class="@fact.Role.ToCssClass()">
+            <dt><i aria-hidden="true"></i>@fact.Label</dt>
+            <dd>@fact.Value</dd>
+            @if (!string.IsNullOrEmpty(fact.Note)) { <small>@fact.Note</small> }
+        </div>
+    }
+</dl>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> Items { get; set; } = [];
+    [Parameter] public bool TwoColumns { get; set; }
+}

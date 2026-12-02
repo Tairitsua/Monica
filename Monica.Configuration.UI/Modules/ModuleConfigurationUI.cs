@@ -131,10 +131,9 @@ public class ModuleConfigurationUIOption : ModuleOptions<ModuleConfigurationUI>
     /// </summary>
     /// <remarks>
     /// This option is intended for microservice architectures in which multiple logical services share a Monica
-    /// configuration store. It is disabled by default because a single-process or modular-monolith host normally
-    /// does not need a cross-service impact prompt. The displayed impact is a point-in-time view of publisher
+    /// configuration store. It is enabled by default. A host can explicitly opt out of the service-impact step. The displayed impact is a point-in-time view of publisher
     /// metadata, not proof of service liveness or reload delivery. If impact analysis is unavailable, the operator
     /// may explicitly choose to save anyway; normal validation and optimistic-concurrency checks still apply.
     /// </remarks>
-    public bool EnableAffectedServiceConfirmation { get; set; }
+    public bool EnableAffectedServiceConfirmation { get; set; } = true;
 }

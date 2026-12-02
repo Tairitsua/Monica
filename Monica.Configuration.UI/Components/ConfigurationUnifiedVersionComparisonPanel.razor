@@ -1,14 +1,19 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 <div class="configuration-version-comparison-panel" aria-busy="@(Loading ? "true" : "false")">
-    <header><div><h3>@Title</h3><p>@Subtitle</p></div>@if (Comparison is not null) { <span>@L["Versions:Diff:ChangedDefinitions", Comparison.Changes.Count]</span> }</header>
+    @if (Comparison is not null) { <p class="cfg-comparison-scope">@Subtitle</p> }
     @if (Loading) { <div class="configuration-version-comparison-state"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div> }
     else if (!string.IsNullOrWhiteSpace(ErrorText)) { <div class="configuration-version-comparison-state"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@ErrorText</MudAlert></div> }
     else if (!HasSelection) { <div class="configuration-version-comparison-state"><MoIcon Icon="@MoIcons.ArrowLeftRight" Size="1.5rem" /><p>@L["Versions:Compare:NoSelection"]</p></div> }
     else if (Comparison is null) { <div class="configuration-version-comparison-state"><MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["Versions:Compare:Unavailable"]</MudAlert></div> }
-    else { <ConfigurationUnifiedVersionDiffPanel Comparison="Comparison" ShowSummaryHeader="false" /> }
+    else { <ConfigurationUnifiedVersionDiffPanel ChangeFilter="@ChangeFilter" ChangeFilterChanged="SetFilter" ShowJson="@ShowJson" ShowJsonChanged="SetJson" Comparison="Comparison" ShowSummaryHeader="false" /> }
 </div>
 @code {
-    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+    [Parameter] public string? ChangeFilter { get; set; }
+    /// <summary>Whether the route selects JSON comparison.</summary>
+    [Parameter] public bool ShowJson { get; set; }
+    private void SetJson(bool value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("comparison", value ? "json" : null), replace: true);
+    private void SetFilter(string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("changes", value), replace: true);
     [Parameter, EditorRequired] public string Subtitle { get; set; } = string.Empty;
     [Parameter] public bool HasSelection { get; set; }
     [Parameter] public bool Loading { get; set; }

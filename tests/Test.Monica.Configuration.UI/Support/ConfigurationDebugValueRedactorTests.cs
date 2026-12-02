@@ -1,9 +1,23 @@
 using Monica.Configuration.UI.Support;
+using Monica.Configuration.Models;
 
 namespace Test.Monica.Configuration.UI.Support;
 
 public sealed class ConfigurationDebugValueRedactorTests
 {
+    [Fact]
+    public void FromEntry_ShouldPreserveSchemaSensitiveMultilineValueOnlyForDeliberateReveal()
+    {
+        var entry = new ConfigurationDebugEntry("Routing:Material", "first line\nsecond line", null, "routing", true);
+        var line = ConfigurationDebugValueRedactor.FromEntry(entry, 7);
+
+        Assert.Equal(7, line.Index);
+        Assert.Equal("routing", line.DefinitionKey);
+        Assert.Equal("Routing:Material", line.SearchText);
+        Assert.DoesNotContain("second line", line.GetDisplayText(false));
+        Assert.Contains("first line", line.GetDisplayText(true));
+    }
+
     [Theory]
     [InlineData("ConnectionStrings:Default")]
     [InlineData("Authentication:Jwt:Key")]

@@ -1,3 +1,4 @@
+@implements IAsyncDisposable
 @inject ConfigurationValueVisibility Visibility
 @using System.Text.Json.Nodes
 @using System.Text
@@ -19,151 +20,87 @@ else if (_groups.Count == 0)
 {
     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["PendingReview:Empty"]</MudAlert>
 }
+else if (Compact && ActiveGroup is { } active)
+{
+    <div class="configuration-definition-diff-preview">
+        @if (_groups.Count > 1)
+        {
+            <MudSelect T="string" Value="@active.DefinitionKey" ValueChanged="SelectDefinitionAsync"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp"
+                       Label="@L["State:Columns:Definition"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
+                @foreach (var group in _groups)
+                {
+                    <MudSelectItem T="string" Value="@group.DefinitionKey">@group.DisplayName</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @GroupPreview(active, EDiffViewMode.Unified)
+    </div>
+}
 else
 {
     <div class="configuration-definition-diff-preview">
-        <MudExpansionPanels MultiExpansion="true" Elevation="0">
-            @foreach (var group in _groups)
-            {
-                <MudExpansionPanel Icon="@MoIcons.ChevronDown" @key="group.DefinitionKey"
-                                   Expanded="@group.IsExpanded"
-                                   ExpandedChanged="expanded => OnGroupExpandedChanged(group, expanded)"
-                                   KeepContentAlive="false">
-                    <TitleContent>
-                        <div class="configuration-definition-diff-header">
-                            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="configuration-definition-diff-identity">
-                                <MudText Typo="Typo.subtitle2">@group.DisplayName</MudText>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@group.DefinitionKey</MudChip>
-                                @if (group.ChangeCount > 0)
-                                {
-                                    <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
-                                        @L["PendingReview:ChangeCount", group.ChangeCount]
-                                    </MudChip>
-                                }
-                                @if (group.ValidationIssues.Count > 0)
-                                {
-                                    <MudChip T="int" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">
-                                        @L["PendingReview:IssueCount", group.ValidationIssues.Count]
-                                    </MudChip>
-                                }
-                            </MudStack>
-                            @if (UndoRequested.HasDelegate)
-                            {
-                                <div class="configuration-definition-diff-header-actions" @onclick:stopPropagation="true">
-                                    <MudTooltip Text="@DefinitionRemovalText">
-                                        <MudIconButton Icon="@RemovalIcon"
-                                                       Size="Size.Small"
-                                                       Color="@RemovalColor"
-                                                       aria-label="@DefinitionRemovalText"
-                                                       Disabled="ActionsDisabled"
-                                                       OnClick="@(() => UndoDefinitionAsync(group.DefinitionKey))" />
-                                    </MudTooltip>
-                                </div>
-                            }
+        @foreach (var group in _groups)
+        {
+            <section class="configuration-definition-diff-card @(group.ValidationIssues.Count > 0 ? "is-invalid" : null)" @key="group.DefinitionKey">
+                <header class="configuration-definition-diff-header">
+                    <button type="button" class="configuration-definition-diff-toggle" aria-expanded="@(group.IsExpanded ? "true" : "false")"
+                            @onclick="() => OnGroupExpandedChanged(group, !group.IsExpanded)">
+                        <MoIcon Icon="@(group.IsExpanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="15px" />
+                        <span><strong>@group.DisplayName</strong><code>@group.DefinitionKey</code></span>
+                    </button>
+                    <div class="configuration-definition-diff-actions">
+                        @if (group.ChangeCount > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">@($"+{group.ChangeCount}")</ConfigurationBadge> }
+                        @if (group.ValidationIssues.Count > 0) { <ConfigurationBadge Role="MoVisualRole.Error">@L["PendingReview:IssueCount", group.ValidationIssues.Count]</ConfigurationBadge> }
+                        @if (UndoRequested.HasDelegate)
+                        {
+                            <MudButton Size="Size.Small" StartIcon="@RemovalIcon" Color="@RemovalColor" Disabled="ActionsDisabled" OnClick="() => UndoDefinitionAsync(group.DefinitionKey)">
+                                @DefinitionRemovalText
+                            </MudButton>
+                        }
+                    </div>
+                </header>
+                @if (group.IsExpanded)
+                {
+                    @if (group.ValidationIssues.Count > 0)
+                    {
+                        <div class="configuration-definition-diff-issues">
+                            <ConfigurationValidationIssueList Issues="@group.ValidationIssues" ShowDefinition="false"
+                                                              ShowJump="JumpRequested.HasDelegate" JumpRequested="JumpRequested"
+                                                              UndoRequested="UndoRequested" UndoLabel="@IssueRemovalText" UndoIcon="@RemovalIcon"
+                                                              UndoColor="@RemovalColor" ActionsDisabled="ActionsDisabled" />
                         </div>
-                    </TitleContent>
-                    <ChildContent>
-                        <MudStack Spacing="2">
-                            @if (HasChangeActions && group.Changes.Count > 0)
-                            {
-                                <div class="configuration-definition-diff-change-actions">
-                                    <MudStack Spacing="1">
-                                        @foreach (var change in group.Changes)
-                                        {
-                                            <div class="configuration-definition-diff-change-action" @key="change.RequestId">
-                                                <MudPaper Outlined="true" Class="pa-2">
-                                                    <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                                                        <div class="configuration-definition-diff-change-summary">
-                                                            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
-                                                                <MudChip T="string" Size="Size.Small" Color="@PatchColor(change.MutationKind)" Variant="Variant.Outlined">
-                                                                    @MutationKindText(change.MutationKind)
-                                                                </MudChip>
-                                                                <MudText Typo="Typo.caption"><code>@change.LogicalPath.ToCanonicalString()</code></MudText>
-                                                            </MudStack>
-                                                        </div>
-                                                        <div class="configuration-definition-diff-change-action-buttons">
-                                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                                                @if (JumpChangeRequested.HasDelegate)
-                                                                {
-                                                                    <MudTooltip Text="@L["PendingReview:Actions:JumpToChange"]">
-                                                                        <MudIconButton Icon="@MoIcons.Navigation"
-                                                                                       Size="Size.Small"
-                                                                                       Color="Color.Primary"
-                                                                                       aria-label="@L["PendingReview:Actions:JumpToChange"]"
-                                                                                       Disabled="ActionsDisabled"
-                                                                                       OnClick="@(() => JumpChangeRequested.InvokeAsync(change))" />
-                                                                    </MudTooltip>
-                                                                }
-                                                                @if (UndoRequested.HasDelegate)
-                                                                {
-                                                                    <MudTooltip Text="@ChangeRemovalText">
-                                                                        <MudIconButton Icon="@RemovalIcon"
-                                                                                       Size="Size.Small"
-                                                                                       Color="@RemovalColor"
-                                                                                       aria-label="@ChangeRemovalText"
-                                                                                       Disabled="ActionsDisabled"
-                                                                                       OnClick="@(() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change)))" />
-                                                                    </MudTooltip>
-                                                                }
-                                                            </MudStack>
-                                                        </div>
-                                                    </MudStack>
-                                                </MudPaper>
-                                            </div>
-                                        }
-                                    </MudStack>
-                                </div>
-                            }
-                            <ConfigurationValidationIssueList Issues="@group.ValidationIssues"
-                                                              ShowDefinition="false"
-                                                              ShowJump="JumpRequested.HasDelegate"
-                                                              JumpRequested="JumpRequested"
-                                                              UndoRequested="UndoRequested"
-                                                              UndoLabel="@IssueRemovalText"
-                                                              UndoIcon="@RemovalIcon"
-                                                              UndoColor="@RemovalColor"
-                                                              ActionsDisabled="ActionsDisabled" />
-                            @if (group.ChangeCount > 0)
-                            {
-                                @if (group.IsPreviewLoading)
-                                {
-                                    <MudProgressLinear Indeterminate="true" />
-                                }
-                                else if (!string.IsNullOrWhiteSpace(group.PreviewError))
-                                {
-                                    <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@group.PreviewError</MudAlert>
-                                }
-                                else if (group.HasPreview)
-                                {
-                                    <DiffViewer OriginText="@group.OriginJson"
-                                                NewText="@group.TargetJson"
-                                                Options="@DiffOptions"
-                                                ViewMode="EDiffViewMode.Split" />
-                                }
-                            }
-                            else
-                            {
-                                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">@L["PendingReview:Validation:NoSaveableChanges"]</MudAlert>
-                            }
-                        </MudStack>
-                    </ChildContent>
-                </MudExpansionPanel>
-            }
-        </MudExpansionPanels>
+                    }
+                    @if (group.ChangeCount > 0)
+                    {
+                        @GroupPreview(group, EDiffViewMode.Split)
+                    }
+                    else
+                    {
+                        <div class="configuration-definition-diff-issues">
+                            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["PendingReview:Validation:NoSaveableChanges"]</MoSemanticCallout>
+                        </div>
+                    }
+                }
+            </section>
+        }
     </div>
 }
 
 @code {
     private readonly ConfigurationEffectiveValuePatchEngine _patchEngine = new();
+    private readonly ConfigurationOperationLifetime _operations = new();
     private readonly DiffHighlightOptions DiffOptions = new()
     {
         Mode = EDiffHighlightMode.Line,
-        ContextLines = 4,
+        ContextLines = 3,
         MaxCharacterDiffLength = 8000
     };
 
     private IReadOnlyList<DefinitionDiffGroup> _groups = [];
     private string? _preparedInputSignature;
+    private string? _selectedDefinition;
     private bool _loading;
     private string? _error;
 
@@ -171,15 +108,39 @@ else
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> ValidationIssues { get; set; } = [];
     [Parameter] public ConfigurationPendingReviewActionMode ActionMode { get; set; }
     [Parameter] public bool ActionsDisabled { get; set; }
+
+    /// <summary>Displays one unified reader at a time in a constrained review surface.</summary>
+    [Parameter] public bool Compact { get; set; }
     [Parameter] public EventCallback<ConfigurationValidationIssue> JumpRequested { get; set; }
-    [Parameter] public EventCallback<PendingChange> JumpChangeRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }
 
-    private bool HasChangeActions => JumpChangeRequested.HasDelegate || UndoRequested.HasDelegate;
+    private DefinitionDiffGroup? ActiveGroup => _groups.FirstOrDefault(group => group.DefinitionKey == _selectedDefinition)
+        ?? _groups.FirstOrDefault();
+
+    private RenderFragment GroupPreview(DefinitionDiffGroup group, EDiffViewMode viewMode) => @<div @key="group.DefinitionKey">
+        @if (group.IsPreviewLoading)
+        {
+            <MudProgressLinear Indeterminate="true" />
+        }
+        else if (!string.IsNullOrWhiteSpace(group.PreviewError))
+        {
+            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@group.PreviewError</MudAlert>
+        }
+        else if (group.HasPreview)
+        {
+            <ConfigurationJsonDiff OriginText="@group.OriginJson" NewText="@group.TargetJson" Options="@DiffOptions"
+                                   ViewMode="@viewMode" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]"
+                                   Flush="@(!Compact)" MaxBodyHeight="@(Compact ? "30rem" : "22rem")" />
+        }
+    </div>;
+
+    private async Task SelectDefinitionAsync(string key)
+    {
+        _selectedDefinition = key;
+        if (ActiveGroup is { } group) await EnsureGroupPreviewAsync(group);
+    }
+
     private bool IsExclusion => ActionMode == ConfigurationPendingReviewActionMode.Exclude;
-    private string ChangeRemovalText => IsExclusion
-        ? L["PendingReview:Actions:ExcludeChange"]
-        : L["PendingReview:Actions:UndoChange"];
     private string IssueRemovalText => IsExclusion
         ? L["PendingReview:Actions:ExcludeIssue"]
         : L["PendingReview:Actions:UndoIssue"];
@@ -190,16 +151,6 @@ else
         ? MoIcons.MinusCircle
         : MoIcons.Undo;
     private Color RemovalColor => IsExclusion ? Color.Error : Color.Warning;
-
-    private string MutationKindText(ConfigurationMutationKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationMutationKind.Set => L["Mutation:Kinds:Set"],
-            ConfigurationMutationKind.Remove => L["Mutation:Kinds:Remove"],
-            _ => kind.ToString()
-        };
-    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -215,24 +166,33 @@ else
 
         try
         {
-            _groups = BuildGroups();
+            var expanded = _groups.ToDictionary(group => group.DefinitionKey, group => group.IsExpanded, StringComparer.OrdinalIgnoreCase);
+            var groups = BuildGroups();
+            _groups = groups;
+            _loading = false;
 
-            if (_groups.Count == 1)
+            if (Compact && ActiveGroup is { } active)
             {
-                var group = _groups[0];
-                group.IsExpanded = true;
-                await EnsureGroupPreviewAsync(group);
+                await EnsureGroupPreviewAsync(active);
+            }
+            else
+            {
+                foreach (var group in groups) group.IsExpanded = expanded.GetValueOrDefault(group.DefinitionKey, true);
+                foreach (var group in groups.Where(group => group.IsExpanded))
+                {
+                    if (_preparedInputSignature != inputSignature) break;
+                    await EnsureGroupPreviewAsync(group);
+                }
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!_operations.IsRetired && _preparedInputSignature == inputSignature)
         {
-            _preparedInputSignature = null;
             _error = ex.Message;
             _groups = [];
         }
         finally
         {
-            _loading = false;
+            if (!_operations.IsRetired && _preparedInputSignature == inputSignature) _loading = false;
         }
     }
 
@@ -313,35 +273,44 @@ else
 
     private async Task EnsureGroupPreviewAsync(DefinitionDiffGroup group)
     {
-        if (group.ChangeCount == 0 || group.HasPreview || group.IsPreviewLoading)
-        {
-            return;
-        }
-
-        group.IsPreviewLoading = true;
-        group.PreviewError = null;
-        await InvokeAsync(StateHasChanged);
-
+        if (_operations.IsRetired || group.ChangeCount == 0 || group.HasPreview || group.IsPreviewLoading) return;
         try
         {
-            var definition = await LoadDefinitionAsync(group.DefinitionKey);
-            var originJson = await LoadOriginJsonAsync(group.DefinitionKey);
-            var targetJson = ApplyChanges(definition, originJson, group.Changes);
-
-            group.OriginJson = FormatForDisplay(originJson, definition);
-            group.TargetJson = FormatForDisplay(targetJson, definition);
-            group.HasPreview = true;
+            await _operations.RunAsync(async token =>
+            {
+                group.IsPreviewLoading = true;
+                group.PreviewError = null;
+                await InvokeAsync(StateHasChanged);
+                try
+                {
+                    var definition = await LoadDefinitionAsync(group.DefinitionKey);
+                    token.ThrowIfCancellationRequested();
+                    var originJson = await LoadOriginJsonAsync(group.DefinitionKey);
+                    token.ThrowIfCancellationRequested();
+                    var targetJson = ApplyChanges(definition, originJson, group.Changes);
+                    var display = ConfigurationJsonDisplayFormatter.Compare(originJson, targetJson, definition.Root, L, Visibility.ShowSensitiveValues);
+                    _operations.TryApply(() =>
+                    {
+                        group.OriginJson = display.OriginText;
+                        group.TargetJson = display.TargetText;
+                        group.HasPreview = true;
+                    });
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _operations.TryApply(() => group.PreviewError = ex.Message);
+                }
+                finally
+                {
+                    if (_operations.TryApply(() => group.IsPreviewLoading = false))
+                        await InvokeAsync(StateHasChanged);
+                }
+            });
         }
-        catch (Exception ex)
-        {
-            group.PreviewError = ex.Message;
-        }
-        finally
-        {
-            group.IsPreviewLoading = false;
-            await InvokeAsync(StateHasChanged);
-        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
+
+    public ValueTask DisposeAsync() => _operations.RetireAsync();
 
     private string DisplayNameForDefinition(string definitionKey)
     {
@@ -365,7 +334,8 @@ else
 
     private async Task<string> LoadOriginJsonAsync(string definitionKey)
     {
-        var result = await Facade.GetEffectiveValueAsync(definitionKey, LogicalPath.Root, Visibility.ShowSensitiveValues);
+        // A masked root drops ordinary siblings. Redact individual paths after assembling both complete snapshots.
+        var result = await Facade.GetEffectiveValueAsync(definitionKey, LogicalPath.Root, includeSensitive: true);
         var error = result;
         var value = result.Data;
         if (result.IsFailure() || value is null)
@@ -373,7 +343,7 @@ else
             throw new InvalidOperationException($"{L["Common:Errors:LoadFailed"]}: {error.Message}");
         }
 
-        return string.IsNullOrWhiteSpace(value.DisplayValue) ? "{}" : value.DisplayValue!;
+        return value.SnapshotValue?.Json ?? "{}";
     }
 
     private string ApplyChanges(
@@ -394,20 +364,6 @@ else
         }
 
         return targetJson;
-    }
-
-    private string FormatForDisplay(string json, ConfigurationDefinition definition)
-    {
-        return ConfigurationJsonDisplayFormatter.Format(json, definition.Root, L["State:Value:Sensitive"].Value, Visibility.ShowSensitiveValues);
-    }
-
-    private static Color PatchColor(ConfigurationMutationKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationMutationKind.Remove => Color.Error,
-            _ => Color.Info
-        };
     }
 
     private static string NormalizeJson(string json)

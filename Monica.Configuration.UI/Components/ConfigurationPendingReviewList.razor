@@ -8,120 +8,75 @@
 else
 {
     <div class="configuration-pending-review-list">
-        <MudStack Spacing="2">
-            @foreach (var definition in Review.Definitions)
-            {
-                <div class="configuration-pending-review-definition" @key="definition.DefinitionKey">
-                    <MudPaper Outlined="true" Class="pa-3">
-                        <MudStack Spacing="2">
-                            <div class="configuration-pending-review-definition-header">
-                                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1" Class="configuration-pending-review-definition-identity">
-                                    <MudText Typo="Typo.subtitle2">@definition.DisplayName</MudText>
-                                    <code class="configuration-pending-review-definition-key">@definition.DefinitionKey</code>
-                                    @if (definition.Changes.Count > 0)
-                                    {
-                                        <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
-                                            @L["PendingReview:ChangeCount", definition.Changes.Count]
-                                        </MudChip>
-                                    }
-                                    @if (definition.ValidationIssues.Count > 0)
-                                    {
-                                        <MudChip T="int" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">
-                                            @L["PendingReview:IssueCount", definition.ValidationIssues.Count]
-                                        </MudChip>
-                                    }
-                                </MudStack>
-                                @if (UndoRequested.HasDelegate)
+        <div class="configuration-review-filters" role="group" aria-label="@L["PendingReview:Tabs:ItemList"]">
+            @FilterButton(ItemFilter.All, L["PendingReview:Filters:All"], Review.ValidationIssues.Count + Review.Changes.Count)
+            @FilterButton(ItemFilter.Issues, L["PendingReview:Filters:Issues"], Review.ValidationIssues.Count)
+            @FilterButton(ItemFilter.Changes, L["PendingReview:Filters:Changes"], Review.Changes.Count)
+        </div>
+        @if (_filter != ItemFilter.Changes && Review.ValidationIssues.Count > 0)
+        {
+            <section class="configuration-pending-review-issues">
+                <h3>@L["PendingReview:IssueCount", Review.ValidationIssues.Count]</h3>
+                <ConfigurationValidationIssueList Issues="Review.ValidationIssues" ShowJump="JumpIssueRequested.HasDelegate"
+                                                  JumpRequested="JumpIssueRequested" UndoRequested="UndoRequested"
+                                                  UndoLabel="@IssueRemovalText" UndoIcon="@RemovalIcon" UndoColor="@RemovalColor"
+                                                  ActionsDisabled="ActionsDisabled" />
+            </section>
+        }
+        @if (_filter != ItemFilter.Issues && Review.Changes.Count > 0)
+        {
+            <div class="configuration-pending-review-table">
+                <table>
+                    <thead><tr>
+                        <th scope="col">@L["History:Workbench:Configuration"]</th>
+                        <th scope="col">@L["Dialogs:CurrentValue:PendingDiffDirection"]</th>
+                        @if (HasItemActions) { <th scope="col" class="is-actions">@L["PendingReview:Columns:Actions"]</th> }
+                    </tr></thead>
+                    <tbody>
+                        @foreach (var change in Review.Changes)
+                        {
+                            <tr @key="change.RequestId">
+                                <td>
+                                    <strong>@change.DefinitionDisplayName</strong>
+                                    <code>@change.LogicalPath.ToCanonicalString()</code>
+                                    <ConfigurationPendingChangeTargetChip Change="change" />
+                                </td>
+                                <td>
+                                    <div class="configuration-pending-diff-pair">
+                                        <ConfigurationPendingChangeValue Change="change" Value="@change.OriginalDisplayValue" />
+                                        <span aria-hidden="true">→</span>
+                                        <ConfigurationPendingChangeValue Change="change" Value="@change.NewDisplayValue" IsNewValue="true" />
+                                    </div>
+                                </td>
+                                @if (HasItemActions)
                                 {
-                                    <MudButton Variant="Variant.Outlined"
-                                               Color="@RemovalColor"
-                                               Size="Size.Small"
-                                               StartIcon="@RemovalIcon"
-                                               Disabled="ActionsDisabled"
-                                               OnClick="@(() => UndoDefinitionAsync(definition.DefinitionKey))">
-                                        @DefinitionRemovalText
-                                    </MudButton>
+                                    <td class="is-actions">
+                                        <div>
+                                            @if (JumpChangeRequested.HasDelegate)
+                                            {
+                                                <MudIconButton Icon="@MoIcons.ArrowRight" Size="Size.Small" title="@L["PendingReview:Actions:JumpToChange"]"
+                                                               aria-label="@L["PendingReview:Actions:JumpToChange"]" Disabled="ActionsDisabled"
+                                                               OnClick="() => JumpChangeRequested.InvokeAsync(change)" />
+                                            }
+                                            @if (UndoRequested.HasDelegate)
+                                            {
+                                                <MudIconButton Icon="@RemovalIcon" Size="Size.Small" Color="@RemovalColor" title="@ChangeRemovalText"
+                                                               aria-label="@ChangeRemovalText" Disabled="ActionsDisabled"
+                                                               OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" />
+                                            }
+                                        </div>
+                                    </td>
                                 }
-                            </div>
-
-                            @if (definition.ValidationIssues.Count > 0)
-                            {
-                                <ConfigurationValidationIssueList Issues="definition.ValidationIssues"
-                                                                  ShowDefinition="false"
-                                                                  ShowJump="JumpIssueRequested.HasDelegate"
-                                                                  JumpRequested="JumpIssueRequested"
-                                                                  UndoRequested="UndoRequested"
-                                                                  UndoLabel="@IssueRemovalText"
-                                                                  UndoIcon="@RemovalIcon"
-                                                                  UndoColor="@RemovalColor"
-                                                                  ActionsDisabled="ActionsDisabled" />
-                            }
-
-                            @if (definition.Changes.Count > 0)
-                            {
-                                <div class="configuration-pending-review-change-table">
-                                    <MudTable T="PendingChange" Items="definition.Changes" Dense="true" Hover="true" Elevation="0" Square="true">
-                                        <HeaderContent>
-                                            <MudTh>@L["State:Columns:Path"]</MudTh>
-                                            <MudTh>@L["History:Columns:Target"]</MudTh>
-                                            <MudTh>@L["History:Columns:Kind"]</MudTh>
-                                            <MudTh>@L["State:Columns:OldValue"]</MudTh>
-                                            <MudTh>@L["State:Columns:NewValue"]</MudTh>
-                                            @if (HasItemActions)
-                                            {
-                                                <MudTh Class="configuration-pending-review-actions-column">@L["PendingReview:Columns:Actions"]</MudTh>
-                                            }
-                                        </HeaderContent>
-                                        <RowTemplate>
-                                            <MudTd DataLabel="@L["State:Columns:Path"]"><code>@context.LogicalPath.ToCanonicalString()</code></MudTd>
-                                            <MudTd DataLabel="@L["History:Columns:Target"]">
-                                                <ConfigurationPendingChangeTargetChip Change="context" />
-                                            </MudTd>
-                                            <MudTd DataLabel="@L["History:Columns:Kind"]">@MutationKindText(context.MutationKind)</MudTd>
-                                            <MudTd DataLabel="@L["State:Columns:OldValue"]">
-                                                <ConfigurationPendingChangeValue Change="context" Value="@context.OriginalDisplayValue" />
-                                            </MudTd>
-                                            <MudTd DataLabel="@L["State:Columns:NewValue"]">
-                                                <ConfigurationPendingChangeValue Change="context" Value="@context.NewDisplayValue" IsNewValue="true" />
-                                            </MudTd>
-                                            @if (HasItemActions)
-                                            {
-                                                <MudTd DataLabel="@L["PendingReview:Columns:Actions"]" Class="configuration-pending-review-actions-cell">
-                                                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="1">
-                                                        @if (JumpChangeRequested.HasDelegate)
-                                                        {
-                                                            <MudTooltip Text="@L["PendingReview:Actions:JumpToChange"]">
-                                                                <MudIconButton Icon="@MoIcons.Navigation"
-                                                                               Size="Size.Small"
-                                                                               Color="Color.Primary"
-                                                                               aria-label="@L["PendingReview:Actions:JumpToChange"]"
-                                                                               Disabled="ActionsDisabled"
-                                                                               OnClick="@(() => JumpChangeRequested.InvokeAsync(context))" />
-                                                            </MudTooltip>
-                                                        }
-                                                        @if (UndoRequested.HasDelegate)
-                                                        {
-                                                            <MudTooltip Text="@ChangeRemovalText">
-                                                                <MudIconButton Icon="@RemovalIcon"
-                                                                               Size="Size.Small"
-                                                                               Color="@RemovalColor"
-                                                                               aria-label="@ChangeRemovalText"
-                                                                               Disabled="ActionsDisabled"
-                                                                               OnClick="@(() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(context)))" />
-                                                            </MudTooltip>
-                                                        }
-                                                    </MudStack>
-                                                </MudTd>
-                                            }
-                                        </RowTemplate>
-                                    </MudTable>
-                                </div>
-                            }
-                        </MudStack>
-                    </MudPaper>
-                </div>
-            }
-        </MudStack>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if ((_filter == ItemFilter.Issues && Review.ValidationIssues.Count == 0) || (_filter == ItemFilter.Changes && Review.Changes.Count == 0))
+        {
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["Common:States:Empty"]</MoSemanticCallout>
+        }
     </div>
 }
 
@@ -133,6 +88,12 @@ else
     [Parameter] public EventCallback<PendingChange> JumpChangeRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }
 
+    private enum ItemFilter { All, Issues, Changes }
+    private ItemFilter _filter;
+    private RenderFragment FilterButton(ItemFilter filter, string label, int count) => @<button type="button"
+        aria-pressed="@(_filter == filter ? "true" : "false")" @onclick="() => _filter = filter">@label <b>@count</b>
+    </button>;
+
     private bool HasItemActions => JumpChangeRequested.HasDelegate || UndoRequested.HasDelegate;
     private bool IsExclusion => ActionMode == ConfigurationPendingReviewActionMode.Exclude;
     private string ChangeRemovalText => IsExclusion
@@ -141,26 +102,9 @@ else
     private string IssueRemovalText => IsExclusion
         ? L["PendingReview:Actions:ExcludeIssue"]
         : L["PendingReview:Actions:UndoIssue"];
-    private string DefinitionRemovalText => IsExclusion
-        ? L["PendingReview:Actions:ExcludeDefinition"]
-        : L["PendingReview:Actions:UndoDefinition"];
     private string RemovalIcon => IsExclusion
         ? MoIcons.MinusCircle
         : MoIcons.Undo;
     private Color RemovalColor => IsExclusion ? Color.Error : Color.Warning;
 
-    private string MutationKindText(ConfigurationMutationKind kind)
-    {
-        return kind switch
-        {
-            ConfigurationMutationKind.Set => L["Mutation:Kinds:Set"],
-            ConfigurationMutationKind.Remove => L["Mutation:Kinds:Remove"],
-            _ => kind.ToString()
-        };
-    }
-
-    private Task UndoDefinitionAsync(string definitionKey)
-    {
-        return UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForDefinition(definitionKey));
-    }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.Configuration.Models;
 
@@ -106,6 +107,13 @@ internal static class ConfigurationUiRoutes
 
         return QueryHelpers.AddQueryString(route, PATH_QUERY_KEY, logicalPath.ToCanonicalString());
     }
+
+    /// <summary>Builds an in-place reference link preserving all filters on the current page.</summary>
+    internal static string Inspect(this NavigationManager navigation, string? definitionKey, string? path = null) =>
+        navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["inspectDef"] = definitionKey, ["inspectPath"] = path
+        });
 
     private static string WithDefinitionKey(string route, string? definitionKey)
     {

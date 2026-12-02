@@ -123,7 +123,7 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
     {
         if (changes is [var onlyChange]
             && onlyChange.LogicalPath.Equals(scopePath)
-            && onlyChange.MutationKind == ConfigurationMutationKind.Remove)
+            && (onlyChange.MutationKind == ConfigurationMutationKind.Remove || onlyChange.OriginalValue is null))
         {
             return onlyChange;
         }
