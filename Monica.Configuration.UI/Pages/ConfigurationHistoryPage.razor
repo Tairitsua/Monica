@@ -9,7 +9,8 @@
 
 <PageTitle>@L["Pages:ConfigurationHistory:Title"]</PageTitle>
 
-<div class="configuration-history-page">
+<div class="mo-workbench-container">
+<div class="configuration-history-page mo-page-shell mo-page-shell--workbench">
     <ConfigurationPageHeader Icon="@MoIcons.History" ObservedAt="@_historyObservedAt" Title="@L["Pages:ConfigurationHistory:Title"]" Subtitle="@L["History:Subtitle"]">
         <Actions>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
@@ -37,10 +38,18 @@
             else { @L["Console:History:EmptyFinding"] }
             @if (_historyHasMore || _groupsHaveMore) { <p>@L["Console:History:More"]</p> }
         }</Finding>
-        <ChildContent><div class="cfg-history-meter"><div aria-hidden="true"><i class="cfg-target-monica" style="@($"flex-grow:{MonicaRows}")"></i><i class="cfg-target-external" style="@($"flex-grow:{_history.Count-MonicaRows}")"></i></div>
-            <footer class="cfg-meter-legend"><span><i class="cfg-target-monica"></i>@L["History:Filters:TargetMonica"] (@MonicaRows)</span>
-                <span><i class="cfg-target-external"></i>@L["History:Filters:TargetExternal"] (@(_history.Count - MonicaRows))</span>
-                <small>@L["Console:History:PostureNote"]</small></footer></div></ChildContent>
+        <ChildContent>
+            <div class="cfg-history-meter">
+                <MoTwoRoleMeter Class="cfg-target-meter" PrimaryValue="@MonicaRows" SecondaryValue="@(_history.Count-MonicaRows)"
+                                ScaleMaximum="@_history.Count" PrimaryRole="MoVisualRole.Info" SecondaryRole="MoVisualRole.Warning"
+                                AccessibleDescription="@L["Console:History:MeterSummary", MonicaRows, _history.Count-MonicaRows, _history.Count]" />
+                <footer class="cfg-meter-legend">
+                    <span><i class="cfg-target-monica" aria-hidden="true"></i>@L["History:Filters:TargetMonica"] (@MonicaRows)</span>
+                    <span><i class="cfg-target-external" aria-hidden="true"></i>@L["History:Filters:TargetExternal"] (@(_history.Count - MonicaRows))</span>
+                    <small>@L["Console:History:PostureNote"]</small>
+                </footer>
+            </div>
+        </ChildContent>
     </ConfigurationSignature>
     <section class="configuration-history-workspace" aria-label="@L["History:Workbench:Records"]">
         <div class="configuration-history-filters" role="search" aria-label="@L["History:Workbench:Filters"]">
@@ -50,20 +59,21 @@
                     <button type="button" aria-pressed="@((_selectedTab == 0) ? "true" : "false")" @onclick="() => SelectLedger(0)">@L["History:Tabs:Mutations"] <b>@_history.Count</b></button>
                     <button type="button" aria-pressed="@((_selectedTab == 1) ? "true" : "false")" @onclick="() => SelectLedger(1)">@L["History:Tabs:Groups"] <b>@_groups.Count</b></button>
                 </div>
-            <div class="cfg-history-presets">@foreach (var preset in DatePresets)
+            <div class="cfg-history-presets" role="group" aria-label="@L["Console:History:All"]">@foreach (var preset in DatePresets)
             { <button type="button" aria-pressed="@((ActivePreset == preset.Days) ? "true" : "false")" @onclick="() => SetDatePresetAsync(preset.Days)">@L[preset.Key]</button> }</div>
                 @if (_selectedTab == 0)
                 {
                 <div class="configuration-history-target-filters" role="group" aria-label="@L["History:Filters:Target"]">
                     <MudButton Variant="Variant.Text" Class="@TargetButtonClass(TARGET_FILTER_ALL)" Disabled="@_loading" aria-pressed="@(_targetFilter == TARGET_FILTER_ALL ? "true" : "false")" OnClick="() => SelectTarget(TARGET_FILTER_ALL)">@L["History:Filters:TargetAll"]</MudButton>
-                    <MudButton Variant="Variant.Text" Class="@TargetButtonClass(TARGET_FILTER_MONICA)" Disabled="@_loading" StartIcon="@MoIcons.Database" aria-pressed="@(_targetFilter == TARGET_FILTER_MONICA ? "true" : "false")" OnClick="() => SelectTarget(TARGET_FILTER_MONICA)">@L["History:Filters:TargetMonica"]</MudButton>
-                    <MudButton Variant="Variant.Text" Class="@TargetButtonClass(TARGET_FILTER_EXTERNAL)" Disabled="@_loading" StartIcon="@MoIcons.FileText" aria-pressed="@(_targetFilter == TARGET_FILTER_EXTERNAL ? "true" : "false")" OnClick="() => SelectTarget(TARGET_FILTER_EXTERNAL)">@L["History:Filters:TargetExternal"]</MudButton>
+                    <MudButton Variant="Variant.Text" Class="@TargetButtonClass(TARGET_FILTER_MONICA)" Disabled="@_loading" aria-pressed="@(_targetFilter == TARGET_FILTER_MONICA ? "true" : "false")" OnClick="() => SelectTarget(TARGET_FILTER_MONICA)">@L["History:Filters:TargetMonica"]</MudButton>
+                    <MudButton Variant="Variant.Text" Class="@TargetButtonClass(TARGET_FILTER_EXTERNAL)" Disabled="@_loading" aria-pressed="@(_targetFilter == TARGET_FILTER_EXTERNAL ? "true" : "false")" OnClick="() => SelectTarget(TARGET_FILTER_EXTERNAL)">@L["History:Filters:TargetExternal"]</MudButton>
                 </div>
                 }
             </div>
             <div class="configuration-history-filter-grid">
-                <div class="configuration-history-definition-filter">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_definitionKey" @bind-Value:after="ApplyScopeAsync" Label="@L["State:Columns:Definition"]" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Disabled="@_loading">
+                <div class="configuration-history-definition-filter cfg-filter-field">
+                    <label for="cfg-history-definition">@L["State:Columns:Definition"]</label>
+                    <MudSelect InputId="cfg-history-definition" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_definitionKey" @bind-Value:after="ApplyScopeAsync" Placeholder="@L["Console:History:AllDefinitions"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Clearable="true" Disabled="@_loading">
                         @foreach (var definition in _definitions)
                         {
                             <MudSelectItem T="string" Value="@definition.DefinitionKey" Disabled="@(!definition.CanManage)">@DefinitionFilterLabel(definition)</MudSelectItem>
@@ -72,10 +82,10 @@
                 </div>
                 @if (_selectedTab == 0)
                 {
-                <div class="configuration-history-path-filter"><MudTextField T="string" @bind-Value="_pathText" @bind-Value:after="ApplyScopeAsync" Immediate="true" DebounceInterval="350" Label="@L["Value:Path"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_loading" aria-label="@L["Value:Path"]" /></div>
+                <div class="configuration-history-path-filter cfg-filter-field"><label for="cfg-history-path">@L["Console:History:PathScope"]</label><MudTextField InputId="cfg-history-path" T="string" @bind-Value="_pathText" @bind-Value:after="ApplyScopeAsync" Immediate="true" DebounceInterval="350" Placeholder="@L["Console:History:PathExample"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_loading" aria-label="@L["Console:History:PathScope"]" /></div>
                 }
-                <div><MudDatePicker AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-Date="_fromDate" @bind-Date:after="ApplyScopeAsync" Label="@L["History:Filters:From"]" AdornmentAriaLabel="@L["History:Workbench:OpenFrom"]" Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true" Disabled="@_loading" /></div>
-                <div><MudDatePicker AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-Date="_toDate" @bind-Date:after="ApplyScopeAsync" Label="@L["History:Filters:To"]" AdornmentAriaLabel="@L["History:Workbench:OpenTo"]" Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true" Disabled="@_loading" /></div>
+                <div class="cfg-filter-field"><label for="cfg-history-from">@L["Console:History:HostDate", L["History:Filters:From"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]</label><MudDatePicker InputId="cfg-history-from" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-Date="_fromDate" @bind-Date:after="ApplyScopeAsync" PopupAriaLabel="@L["Console:History:HostDate", L["History:Filters:From"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]" Placeholder="@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern" AdornmentAriaLabel="@L["History:Workbench:OpenFrom"]" Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true" Disabled="@_loading" /></div>
+                <div class="cfg-filter-field"><label for="cfg-history-to">@L["Console:History:HostDate", L["History:Filters:To"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]</label><MudDatePicker InputId="cfg-history-to" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-Date="_toDate" @bind-Date:after="ApplyScopeAsync" PopupAriaLabel="@L["Console:History:HostDate", L["History:Filters:To"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]" Placeholder="@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern" AdornmentAriaLabel="@L["History:Workbench:OpenTo"]" Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true" Disabled="@_loading" /></div>
             </div>
         </div>
         <div class="configuration-history-tabs">
@@ -104,15 +114,15 @@
                                     <MudButton OnClick="ClearSelection">@L["Console:History:BatchClear"]</MudButton></div>
                             }
                             <div class="configuration-history-table">
-                                <MudTable T="ConfigurationHistoryDisplayRow" Items="@VisibleHistory" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.Sm">
-                                    <ColGroup><col style="width:3%" /><col style="width:14%" /><col style="width:24%" /><col style="width:8%" /><col style="width:15%" /><col style="width:22%" /><col style="width:14%" /></ColGroup>
+                                <MudTable T="ConfigurationHistoryDisplayRow" Items="@VisibleHistory" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.None">
+                                    <ColGroup><col style="width:3%" /><col style="width:16%" /><col style="width:20%" /><col style="width:7%" /><col style="width:18%" /><col style="width:24%" /><col style="width:12%" /></ColGroup>
                                     <HeaderContent><MudTh /><MudTh>@L["History:Columns:Time"]</MudTh><MudTh>@L["History:Workbench:Configuration"]</MudTh><MudTh>@L["History:Columns:Kind"]</MudTh><MudTh>@L["History:Columns:Target"]</MudTh><MudTh>@L["Console:History:RevisionAudit"]</MudTh><MudTh>@L["History:Workbench:Actions"]</MudTh></HeaderContent>
                                     <RowTemplate>
                                         <MudTd><label class="cfg-history-check"><input type="checkbox" disabled="@(!CanRollbackHistory(context))" checked="@context.Rows.All(r => Selection.Contains(r.HistoryId))" aria-label="@L["Console:History:Select", DefinitionDisplay(context.Representative.DefinitionKey)]" @onchange="() => ToggleRow(context)" /></label></MudTd>
                                         <MudTd DataLabel="@L["History:Columns:Time"]"><time class="cfg-audit-time" datetime="@context.ModifiedTime.ToString("O")">@TimeDisplay.Format(context.ModifiedTime)</time></MudTd>
                                         <MudTd DataLabel="@L["History:Workbench:Configuration"]">
                                             <div class="configuration-history-identity">
-                                                <MudTooltip Text="@string.Join(Environment.NewLine, DefinitionMetadataLines(context.Representative.DefinitionKey))"><MudButton Variant="Variant.Text" Color="Color.Primary" Class="configuration-history-definition-link" OnClick="() => NavigateToDefinition(context.Representative.DefinitionKey, context.DisplayPath)">@DefinitionDisplay(context.Representative.DefinitionKey)</MudButton></MudTooltip>
+                                                <MudTooltip Text="@string.Join(Environment.NewLine, DefinitionMetadataLines(context.Representative.DefinitionKey))"><MudButton Variant="Variant.Text" Color="Color.Primary" Class="configuration-history-definition-link" OnClick="() => NavigateToDefinition(context.Representative.DefinitionKey, context.DisplayPath)">@DefinitionDisplay(context.Representative.DefinitionKey)<MoIcon Icon="@MoIcons.Eye" Size="12px" /></MudButton></MudTooltip>
                                                 @if (context.IsCollapsed)
                                                 {
                                                     <button type="button" class="cfg-collapse-chip" aria-expanded="@(ExpandedHistory.Contains(context.Id) ? "true" : "false")" @onclick="() => ToggleExpanded(context.Id)">@L["History:CollapsedCount", context.Rows.Count]</button>
@@ -131,8 +141,7 @@
                                         </MudTd>
                                         <MudTd DataLabel="@L["Console:History:RevisionAudit"]">
                                             <div class="configuration-history-audit">
-                                                <code>@L["History:Dialog:Version", context.Version]</code>
-                                                <span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span>
+                                                <div class="cfg-audit-revision"><code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span><span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span></div>
                                                 @if (!string.IsNullOrWhiteSpace(context.Representative.MutationGroupId)) { <strong>@GroupLabel(context.Representative.MutationGroupId)</strong> }
                                                 @if (!string.IsNullOrWhiteSpace(context.Representative.Reason)) { <p>@context.Representative.Reason</p> }
                                             </div>
@@ -165,7 +174,7 @@
                         else
                         {
                             <div class="configuration-history-table">
-                                <MudTable T="ConfigurationMutationGroup" Items="@_groups" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.Sm">
+                                <MudTable T="ConfigurationMutationGroup" Items="@_groups" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.None">
                                     <ColGroup><col style="width:16%" /><col style="width:31%" /><col style="width:23%" /><col style="width:20%" /><col style="width:10%" /></ColGroup>
                                     <HeaderContent><MudTh>@L["History:Columns:Time"]</MudTh><MudTh>@L["Group:Label"]</MudTh><MudTh>@L["Group:Definitions"]</MudTh><MudTh>@L["Group:Status"]</MudTh><MudTh>@L["History:Workbench:Actions"]</MudTh></HeaderContent>
                                     <RowTemplate>
@@ -183,4 +192,5 @@
             }
         </div>
     </section>
+</div>
 </div>

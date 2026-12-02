@@ -22,7 +22,7 @@
             <div><dt>@L["Versions:Workbench:TriggeredBy"]</dt><dd>@foreach (var key in Version.TriggerDefinitionKeys) { <MoValueMark Role="MoVisualRole.Neutral" Href="@Navigation.Inspect(key)">@key</MoValueMark> }</dd></div>
         }
         @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <div class="wide"><dt>@L["Group:Reason"]</dt><dd>@Version.Reason</dd></div> }
-        <div class="wide"><dt>@L["Versions:Workbench:CapturedDefinitions"]</dt><dd><ConfigurationDefinitionScope @key="Version.Version" DefinitionKeys="Version.DefinitionKeys" DefinitionCount="Version.DefinitionCount" /></dd></div>
+        <div class="wide"><dt>@L["Versions:Workbench:CapturedDefinitions"]</dt><dd><ConfigurationDefinitionScope @key="Version.Version" DefinitionKeys="Version.DefinitionKeys" DefinitionCount="Version.DefinitionCount" Compact="true" /></dd></div>
     </dl>
 </section>
 

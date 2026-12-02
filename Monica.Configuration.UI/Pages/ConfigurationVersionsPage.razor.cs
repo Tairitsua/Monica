@@ -28,7 +28,9 @@ public partial class ConfigurationVersionsPage
     private long Gaps => State.Versions.Count == 0 ? 0 : State.Versions[0].Version - State.Versions[^1].Version + 1 - State.Versions.Count;
     private static string GapLabel(long first, long last) => first == last ? $"v{first}" : $"v{first}–v{last}";
 
-    protected override async Task OnParametersSetAsync()
+    protected override Task OnParametersSetAsync() => ApplyRoutePairAsync();
+
+    private async Task ApplyRoutePairAsync()
     {
         if (!State.HasVersions || RouteOrigin is null && RouteTarget is null) return;
         var origin = RouteOrigin ?? State.OriginVersion;
@@ -77,6 +79,7 @@ public partial class ConfigurationVersionsPage
         {
             await State.LoadAsync();
             _operations.TryApply(SynchronizePair);
+            await ApplyRoutePairAsync();
         }
         catch (OperationCanceledException) when (_operations.IsRetired || State.IsDisposed) { }
     }
@@ -87,8 +90,13 @@ public partial class ConfigurationVersionsPage
         _targetVersion = State.TargetVersion;
     }
 
-    private string SnapshotOption(ConfigurationUnifiedVersionSummary snapshot) =>
-        $"{ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(snapshot)} · {TimeDisplay.Format(snapshot.CreatedTime)}";
+    private string SnapshotOption(ConfigurationUnifiedVersionSummary snapshot)
+    {
+        var identity = $"{ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(snapshot)} · {TimeDisplay.Format(snapshot.CreatedTime)}";
+        return ConfigurationUnifiedVersionDisplayFormatter.OperatorTextOrNull(snapshot) is { } actor
+            ? $"{identity} ({actor})"
+            : identity;
+    }
 
     private async Task SelectSnapshotAsync(long version)
     {

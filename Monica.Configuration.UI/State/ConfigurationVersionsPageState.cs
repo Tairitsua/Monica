@@ -91,7 +91,7 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
         ? _localizer["Versions:Compare:PreviousPair"] : _localizer["Versions:Compare:CurrentOnly"];
 
     /// <summary>
-    /// Reloads the bounded list and compares the retained selection, or the newest available pair.
+    /// Reloads the bounded list and compares the retained selection, or the third newest available capture against the latest.
     /// The accepted list remains available while refreshing; only the newest request can replace or invalidate it.
     /// </summary>
     public Task LoadAsync() => _lifetime.RunAsync(async _ =>
@@ -139,7 +139,7 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
             if (CurrentVersion is not { } current) { ResetSelection(); return; }
             var selected = SelectedHistoryVersion is { } selectedVersion
                 ? _versions.FirstOrDefault(version => version.Version == selectedVersion) : null;
-            selected ??= _versions.Skip(1).FirstOrDefault() ?? current;
+            selected ??= _versions[Math.Min(2, _versions.Count - 1)];
             if (_comparisonMode == ConfigurationVersionComparisonMode.Explicit
                 && OriginVersion is { } retainedOrigin && TargetVersion is { } retainedTarget
                 && _versions.Any(version => version.Version == retainedOrigin)

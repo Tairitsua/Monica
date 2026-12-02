@@ -7,8 +7,8 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MoSideSheet Width="860px" Compact="true" FocusCloseOnOpen="true">
-    <TitleContent><MoDialogHeading Text="@DialogTitle" /></TitleContent>
+<MoSideSheet Width="@(FocusPath is not null || HistoryRequest is null && Group is null ? "640px" : "860px")" Compact="true" FocusHeadingOnOpen="true">
+    <TitleContent><ConfigurationEvidenceHeading Title="@DialogTitle" Icon="@MoIcons.History" Role="MoVisualRole.Info" /></TitleContent>
     <ChildContent>
         <div class="configuration-history-diff-dialog-content">
             @if (_group is not null || _focusPath is not null)
@@ -37,7 +37,7 @@
                         <h3>@L["History:Dialog:Timeline"]</h3>
                         <div class="configuration-history-diff-native-selection">
                             <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="HistoryTimelineEntry" Value="@_selectedEntry" ValueChanged="SelectEntry"
-                                       Label="@L["History:Dialog:Timeline"]" Variant="Variant.Outlined" Dense="true"
+                                       Label="@L["History:Dialog:Timeline"]" Variant="Variant.Outlined" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
                                        ToStringFunc="@(entry => entry?.Title ?? string.Empty)">
                                 @foreach (var entry in _entries)
                                 {

@@ -16,3 +16,9 @@
 .configuration-definition-scope-content code, .configuration-definition-scope-content p, .configuration-definition-scope-empty { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.7; white-space: normal; overflow-wrap: anywhere; }
 .configuration-definition-scope ::deep .configuration-definition-scope-link { min-width: 0; max-width: 100%; padding: 3px 6px; font-size: 13px; line-height: 1.6; text-align: start; text-transform: none; overflow-wrap: anywhere; }
 .configuration-definition-scope ::deep .configuration-definition-scope-link .mud-button-label { white-space: normal; overflow-wrap: anywhere; }
+
+.configuration-definition-scope[data-compact="true"] { gap: 3px; }
+.configuration-definition-scope[data-compact="true"] summary {
+    width: fit-content; max-width: 100%; padding-block: 0; color: var(--mud-palette-text-primary); font-weight: 620; gap: 4px;
+}
+.configuration-definition-scope[data-compact="true"] summary:hover { color: var(--mud-palette-primary); }

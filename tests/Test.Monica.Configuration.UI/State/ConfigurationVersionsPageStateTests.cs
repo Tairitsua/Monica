@@ -17,22 +17,22 @@ public sealed class ConfigurationVersionsPageStateTests
         await using var state = State((origin, target) =>
         {
             calls.Add((origin, target));
-            return origin == 1 ? pending.Task : Task.FromResult(Result.Success(Comparison(origin, target)));
+            return origin == 2 ? pending.Task : Task.FromResult(Result.Success(Comparison(origin, target)));
         });
         await ObserveAsync(state.LoadAsync());
         var cached = Assert.IsType<ConfigurationUnifiedVersionComparison>(state.SelectedComparison);
-        var older = state.SelectComparisonAsync(1, 3);
+        var older = state.SelectComparisonAsync(2, 3);
         Assert.True(state.ComparisonLoading);
 
-        await ObserveAsync(state.SelectComparisonAsync(2, 3));
+        await ObserveAsync(state.SelectComparisonAsync(1, 3));
         Assert.Same(cached, state.SelectedComparison);
         Assert.False(state.ComparisonLoading);
-        pending.SetResult(Result.Success(Comparison(1, 3)));
+        pending.SetResult(Result.Success(Comparison(2, 3)));
         await ObserveAsync(older);
         Assert.Same(cached, state.SelectedComparison);
-        Assert.Equal(2, state.OriginVersion);
+        Assert.Equal(1, state.OriginVersion);
         Assert.Equal(3, state.TargetVersion);
-        Assert.Equal(new[] { (2L, 3L), (1L, 3L) }, calls);
+        Assert.Equal(new[] { (1L, 3L), (2L, 3L) }, calls);
     }
 
     [Theory]
@@ -41,13 +41,13 @@ public sealed class ConfigurationVersionsPageStateTests
     public async Task Selection_WhenClearedOrRejected_ShouldRetirePendingComparison(bool invalidPair)
     {
         var pending = NewCompletion<Result<ConfigurationUnifiedVersionComparison>>();
-        await using var state = State((origin, target) => origin == 1
+        await using var state = State((origin, target) => origin == 2
             ? pending.Task : Task.FromResult(Result.Success(Comparison(origin, target))));
         await ObserveAsync(state.LoadAsync());
-        var older = state.SelectComparisonAsync(1, 3);
+        var older = state.SelectComparisonAsync(2, 3);
         await ObserveAsync(invalidPair ? state.SelectComparisonAsync(99, 3)
             : state.CompareWithPreviousAsync(new() { Version = 1 }));
-        pending.SetResult(Result.Success(Comparison(1, 3)));
+        pending.SetResult(Result.Success(Comparison(2, 3)));
         await ObserveAsync(older);
         Assert.Null(state.SelectedComparison);
         Assert.False(state.ComparisonLoading);

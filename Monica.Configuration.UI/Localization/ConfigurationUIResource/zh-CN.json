@@ -252,7 +252,6 @@
     }
   },
   "Value": {
-    "Path": "逻辑路径",
     "States": {
       "Empty": "没有值。"
     }
@@ -651,15 +650,11 @@
       "OperatorId": "操作人标识",
       "CapturedDefinitions": "捕获范围",
       "TriggeredBy": "触发定义",
-      "RetainedEvidence": "已保留证据",
-      "LedgerHelp": "比较历史快照、了解捕获范围，需要时展开查看完整标识。",
       "Loaded": "已加载 {0} 个快照",
       "Filter": "筛选已加载快照",
       "Matched": "显示 {0} / {1} 个已加载快照",
       "Snapshot": "快照",
-      "Audit": "捕获审计",
       "Actions": "操作",
-      "LatestBadge": "最新捕获",
       "CompareSnapshot": "与最新保存的快照比较",
       "LatestProtected": "最新保存的快照不能删除。",
       "NoMatches": "没有匹配的快照",
@@ -667,8 +662,6 @@
       "LoadedLimit": "此视图加载最新的 200 个保留快照。已加载数量不代表全部保留数量。",
       "EmptyHelp": "主机配置纳入捕获范围的定义，在其变更组成功保存后自动生成快照。此处不提供手动捕获操作。",
       "Comparison": "快照比较",
-      "SavedEvidence": "已保存快照比较",
-      "ComparisonHelp": "选择两个保留快照，比较其中捕获的生效值。原始和目标的顺序决定比较方向。",
       "PairHelp": "仅比较已保存的值。定义和敏感性依据当前加载的架构检查。"
     }
   },
@@ -1208,6 +1201,11 @@
       "Hide": "隐藏"
     },
     "History": {
+      "MeterSummary": "共 {2} 条变更，Monica 存储 {0} 条，外部来源 {1} 条",
+      "AllDefinitions": "全部定义",
+      "PathScope": "逻辑路径（仅筛选修改）",
+      "PathExample": "例如 Routing:PreferredRegion",
+      "HostDate": "{0}日期（{1}）",
       "ScopeLabel": "当前查询范围内的持久化变更",
       "PostureUnit": "条持久化变更",
       "PostureNote": "变更账本记录写入时刻的持久化目标与版本，不代表该目标当前仍为最高优先级生效来源。",
@@ -1224,6 +1222,13 @@
       "EmptyFinding": "当前筛选范围内没有已持久化的变更。"
     },
     "Versions": {
+      "SavedComparison": "已保存快照对比",
+      "Catalog": "已保存快照目录",
+      "ScopeAndTrigger": "捕获范围与触发定义",
+      "GroupAndOperator": "捕获批次与操作人",
+      "VsLatest": "与最新对比",
+      "VsPreceding": "与上一份对比",
+      "Delete": "删除",
       "ScopeLabel": "已加载保留快照（上限 200）",
       "PostureUnit": "/ 200 上限",
       "PostureNote": "仅在启用统一版本控制且纳入范围的受管变更成功提交后自动生成快照，不提供手动捕获按钮。",

@@ -212,7 +212,7 @@
     padding: 16px 20px;
     border-top: 1px solid var(--mud-palette-lines-default);
 }
-@container (max-width: 850px) {
+@container (max-width: 710px) {
     .configuration-history-diff-layout { grid-template-columns: minmax(0, 1fr); }
     .configuration-history-diff-entry-list { display: none; }
     .configuration-history-diff-native-selection { display: block; }

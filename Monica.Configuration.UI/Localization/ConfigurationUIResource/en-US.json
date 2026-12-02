@@ -252,7 +252,6 @@
     }
   },
   "Value": {
-    "Path": "Logical path",
     "States": {
       "Empty": "No value."
     }
@@ -651,15 +650,11 @@
       "OperatorId": "Operator identity",
       "CapturedDefinitions": "Captured scope",
       "TriggeredBy": "Triggered by",
-      "RetainedEvidence": "RETAINED EVIDENCE",
-      "LedgerHelp": "Compare saved snapshots, review their scope, and expand identities when needed.",
       "Loaded": "{0} snapshots loaded",
       "Filter": "Filter loaded snapshots",
       "Matched": "Showing {0} / {1} loaded",
       "Snapshot": "Snapshot",
-      "Audit": "Capture audit",
       "Actions": "Actions",
-      "LatestBadge": "Latest capture",
       "CompareSnapshot": "Compare with latest saved snapshot",
       "LatestProtected": "The latest saved snapshot cannot be deleted.",
       "NoMatches": "No matching saved snapshots",
@@ -667,8 +662,6 @@
       "LoadedLimit": "This view loads the newest 200 retained snapshots. The loaded count is not a total retained count.",
       "EmptyHelp": "Snapshots are captured automatically after successful mutation groups affecting definitions included in the host's capture configuration. There is no manual capture action here.",
       "Comparison": "Comparison",
-      "SavedEvidence": "SAVED SNAPSHOT COMPARISON",
-      "ComparisonHelp": "Choose two retained snapshots and compare their captured effective values. Origin and target order controls the direction.",
       "PairHelp": "This compares saved values only. Definitions and sensitivity are checked against the currently loaded schemas."
     }
   },
@@ -1208,6 +1201,11 @@
       "Hide": "Hide"
     },
     "History": {
+      "MeterSummary": "{0} mutations in the Monica store and {1} in external sources, out of {2} total",
+      "AllDefinitions": "All definitions",
+      "PathScope": "Logical path (mutations only)",
+      "PathExample": "e.g. Routing:PreferredRegion",
+      "HostDate": "{0} date ({1})",
       "ScopeLabel": "Persisted mutations in current query",
       "PostureUnit": "persisted mutations",
       "PostureNote": "Audit rows record the target and revision at write time; they do not establish the currently winning runtime source.",
@@ -1224,6 +1222,13 @@
       "EmptyFinding": "No persisted mutations match the active query."
     },
     "Versions": {
+      "SavedComparison": "Saved Snapshot Comparison",
+      "Catalog": "Saved Snapshots Catalog",
+      "ScopeAndTrigger": "Captured scope & trigger",
+      "GroupAndOperator": "Capture group & operator",
+      "VsLatest": "vs Latest",
+      "VsPreceding": "vs Preceding",
+      "Delete": "Delete",
       "ScopeLabel": "Loaded retained snapshots (200 max)",
       "PostureUnit": "/ 200 cap",
       "PostureNote": "Snapshots capture automatically after eligible managed commits when unified version control is enabled; there is no manual capture action.",
