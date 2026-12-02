@@ -161,8 +161,8 @@
         white-space: nowrap;
     }
     .diff-lines[data-embedded="true"] .diff-cell[data-side="new"] .diff-cell__side { color: var(--mud-palette-primary); }
-    .diff-lines[data-embedded="true"] .diff-line[data-type="Unchanged"] .diff-cell[data-side="new"] { display: none; }
-    .diff-lines[data-embedded="true"] .diff-line[data-type="Unchanged"] .diff-cell__side { visibility: hidden; }
+    .diff-lines[data-embedded="true"] .diff-line[data-type="Unchanged"] .diff-pair .diff-cell[data-side="new"] { display: none; }
+    .diff-lines[data-embedded="true"] .diff-line[data-type="Unchanged"] .diff-pair .diff-cell__side { visibility: hidden; }
     .diff-lines[data-embedded="true"] .diff-cell--absent { display: none; }
 }
 
