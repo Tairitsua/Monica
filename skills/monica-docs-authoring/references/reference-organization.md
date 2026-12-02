@@ -43,7 +43,7 @@ When canonical knowledge edits are part of the task, complete the same projectio
 
 ## Maintain existing owners
 
-Use catalog `publication` ownership to locate the capability, then inspect relevant public APIs, examples, and behavioral tests to verify coverage. Catalog module slugs are also legacy website routes, not an exhaustive API inventory. Correct the existing task reference first. Restructure only when actual task use exposes missing guidance, repeated misrouting, or overlapping ownership; do not reorganize files for visual symmetry.
+Use catalog `publication` ownership to locate the capability, then inspect relevant public APIs, examples, and behavioral tests to verify coverage. Catalog module slugs are also legacy website routes, not an exhaustive API inventory. For each contract update, search the entire canonical `skills/` tree using its current and former API names, diagnostic IDs and consumer terminology. Check matching instructions against public XML comments, examples and behavioral tests. Correct the owning explanation and reconcile conflicting or duplicate guidance in the same change. Keep a reminder elsewhere only when it changes the decision at that entrypoint. Split a reference when independently selectable tasks require different detail.
 
 When a topic moves, update incoming Markdown links across skills. Every reference must be reachable from its own entrypoint through relevant local links. Before retiring a website path, check the deployed page and sitemap and preserve published routes with redirects when needed. Monica.Docs uses `SKILL.md` as the landing page and projects references; it does not need a separately authored overview.
 

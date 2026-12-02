@@ -1,6 +1,6 @@
 # Execution timing
 
-`monica.AddExecutionTiming()` installs an ordered behavior on the shared typed execution pipeline for descriptors marked as business operations. It measures those operations wherever the pipeline is used, including a generic host; it is not HTTP request timing. If no business operation appears, check that requests execute through the Monica pipeline and inspect the effective plan with `ExecutionPipelineCatalogFacade` before adding ad hoc timing around controllers.
+`monica.AddExecutionTiming()` installs an ordered behavior for business operations on the shared typed execution pipeline, including in a generic host. It measures the business operation. For a missing measurement, verify that the operation ran and inspect its effective plan using `$monica-infra-web` (`references/execution-pipeline.md`).
 
 ```csharp
 monica.AddExecutionTiming(); // Inline aggregation, immediately queryable.

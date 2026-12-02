@@ -1,0 +1,57 @@
+# Typed CRUD services
+
+Derive the role's resource service from `Monica.WebApi.AutoControllers.Services.CrudService<TEntity, TKey, TDetail, TRow, TQuery>`. Register AutoControllers and the scoped repository supplying its EF store, then include the service in host type discovery. Writes require the execution transaction pipeline. The following example uses the application's stock item entity, DTOs and repository.
+
+```csharp
+[Mapper(RequiredMappingStrategy = RequiredMappingStrategy.Target)]
+public static partial class MapperStockItem
+{
+    public static partial StockItemDetail ToDetail(StockItem entity);
+    public static partial IQueryable<StockItemRow> ProjectRows(IQueryable<StockItem> query);
+}
+
+public sealed class CrudServiceStockItem(RepositoryStockItem repository)
+    : CrudService<StockItem, int, StockItemDetail, StockItemRow, CrudPageRequestDto>(repository)
+{
+    protected override Task<StockItemDetail> ToDetailAsync(StockItem entity, CancellationToken ct)
+        => Task.FromResult(MapperStockItem.ToDetail(entity));
+
+    protected override IAsyncEnumerable<StockItemRow> ReadRowsAsync(IQueryable<StockItem> window, CancellationToken ct)
+        => MapperStockItem.ProjectRows(window).AsAsyncEnumerable();
+
+    public Task<Result> UpdateAsync(int id, RenameStockItem input)
+        => UpdateEntityAsync(id, item => item.Rename(input.Description), QueryCancellationToken);
+}
+```
+
+`ToDetailAsync` converts one visible entity. `ReadRowsAsync` produces one keyed row per entity, preserving the ordered query window. Apply a typed projection in SQL or enumerate the window with the supplied cancellation token for a local conversion. Check translations with the deployed EF provider. For mapper placement and Mapperly configuration, see the CRUD adapter in `$monica-application-building-block-development` (`references/04-adapters-lifecycle-and-support-types.md`).
+
+## Read actions
+
+| Action | Default HTTP mapping | Response |
+| --- | --- | --- |
+| `GetAsync(id)` | `GET {resource}/{id}` | Detail DTO in a result envelope |
+| `GetListAsync(input)` | `GET {resource}` with query-string input | `Result<Page<dynamic>>` |
+| `ListAsync(input)` | `POST {resource}/list` with body input | Same page contract |
+| `ListStreamAsync(input, cancellationToken)` | `POST {resource}/list-stream` with body input | Bare JSON array of full or selected rows |
+
+`CrudPageRequestDto` enables filtering, search, sorting, field selection and paging. A narrower query DTO enables the features declared by its request interfaces. Built-in reads declare transaction mode `None`. HTTP cancellation uses `RequestAborted`. Enumerate streams within the repository's DI scope. Streams apply `MaxResultCount` and preserve repeated rows. Use page actions for totals, offset paging, distinct selection or enrichment.
+
+## Shape a page
+
+`CreateFilteredQueryAsync` composes store visibility, includes, resource filters and [ModelQuery](model-query.md) terms. Use another scoped store for a history table if needed.
+
+- **Full rows.** `ReadPageAsync(input, filtered, ct)` reads a raw typed page. Its projection overload can return alternate rows and derive a cursor when the projected type exposes the entity key. The standard action calls `EnrichPageAsync` once after the reader closes when the full-row page's total count is nonzero. Preserve row identity and order. Enrichment failures retain their status, message and metadata.
+- **Continuation.** Offset sorts use the entity key to break ties. The entity cursor is the last row key. A key-only sort seeks in its requested direction. A composite sort resumes after its visible anchor with the same sort and tie-breakers. A missing composite anchor yields an empty continuation. Include the key in cursor-bearing projections and verify ordering with the deployed provider.
+- **Selected fields.** `ReadFieldPageAsync(input, filtered, selection, ct)` returns the selected shape with count and null navigation metadata. Distinct selection sorts and counts tuples before applying the offset. Requested fields or aliases determine sort order and remaining tuple members break ties. Distinct pages use offset paging. When counting is skipped, the count is the number of items read. In sharded queries, pass the selection to `ApplySorting` only when executing the selected shape. A fixed-row export can still use the selection for its headers.
+
+## Declare the supported writes
+
+| Action | Default HTTP mapping | Persistence |
+| --- | --- | --- |
+| `CreateAsync` | `POST {resource}` | Construct a valid entity. `InsertEntityAsync` needs the current execution transaction and flushes to obtain its key. |
+| `UpdateAsync` | `PUT {resource}/{id}` | `UpdateEntityAsync` loads a tracked detail and applies the supplied mutation once. Validate any body key against the route key, preserve protected fields and enforce concurrency through the repository. |
+| `DeleteAsync` | `DELETE {resource}/{id}` | `DeleteEntityAsync` stages the repository's removal policy and acknowledges an absent row. |
+| `BulkDeleteAsync` | `POST {resource}/bulk-delete` | `DeleteEntitiesAsync` stages policy-aware removal for the supplied keys. |
+
+Use `id` for the conventional key route token. The [execution transaction](../../monica-infra-persistence/references/transactions.md) owns commit and rollback. See [CRUD collection schemas](api-documentation-and-visibility.md#crud-collection-responses) for Swagger and alternate DTO actions. Relational HTTP examples are in `tests/Test.Monica.WebApi/AutoControllers/ModelQueryCrudIntegrationTests.cs`.

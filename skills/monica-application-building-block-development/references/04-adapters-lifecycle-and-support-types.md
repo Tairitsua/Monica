@@ -12,8 +12,8 @@ Name the concrete service `CrudService{Resource}` and place its same-named file 
 Place shared conversions at `Domains.{Domain}/Mappers/Mapper{Subject}.cs`. Expose a named static method for each operation a caller uses.
 For example, `ToDetail` maps a materialized entity and `ProjectRows` projects an `IQueryable` for database execution. Add `Create` or `ApplyUpdate` when a write path uses that conversion.
 Use a Mapperly `partial` method for a complete structural copy or a provider-translatable projection. When an in-memory conversion selects a deliberate subset, write a C# initializer that names the fields it copies. Keep pure business conversions beside the generated methods.
-Share common Mapperly settings through assembly defaults. Keep exceptions for null assignment, cloning and service-owned write fields explicit where they apply. I/O, authorization and transactions belong in the service.
-See [typed CRUD services](../../monica-infra-web/references/endpoints-and-execution.md#typed-crud-services) for the action and projection contracts and [transactions](../../monica-infra-persistence/references/transactions.md) for execution.
+Reference `Riok.Mapperly` in the project declaring the mapper. Share common settings through assembly defaults. With `RequiredMappingStrategy.Target`, promote `RMG012` to an error in `WarningsAsErrors` so an unmapped target member requires an explicit decision. See [Mapperly diagnostics](https://mapperly.riok.app/docs/configuration/analyzer-diagnostics/). Keep exceptions for null assignment, cloning and service-owned write fields explicit where they apply. I/O, authorization and transactions belong in the service.
+See [typed CRUD services](../../monica-infra-web/references/typed-crud.md) for the action and projection contracts and [transactions](../../monica-infra-persistence/references/transactions.md) for execution.
 
 ## Startup Seeder
 

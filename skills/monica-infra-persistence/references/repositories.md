@@ -23,7 +23,7 @@ The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRang
 
 Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
 
-The read adapter owns DTO conversion. For a provider-translated read, apply a typed projection to the repository query. A [typed CRUD service](../../monica-infra-web/references/endpoints-and-execution.md#typed-crud-services) can also convert rows after the filtered, ordered entity window is materialized.
+The read adapter owns DTO conversion. For a provider-translated read, apply a typed projection to the repository query. A [typed CRUD service](../../monica-infra-web/references/typed-crud.md) can also convert rows after the filtered, ordered entity window is materialized.
 
 ## Assign application UUID keys
 

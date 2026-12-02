@@ -1,0 +1,23 @@
+# Register and diagnose execution behaviors
+
+Inside `builder.AddMonica(...)`, use `monica.AddExecutionPipeline()` for a host that needs typed execution. Register each behavior once with the desired order and descriptor filter. In this example, the application supplies `AuditBehavior`, a closed implementation of `IExecutionBehavior<TInput, TResult>` for its input and result types.
+
+```csharp
+monica.AddExecutionPipeline()
+    .AddBehavior<AuditBehavior>(descriptorFilter: descriptor => descriptor.IsBusinessOperation);
+```
+
+The default order is `ExecutionBehaviorOrder.Application` and the default lifetime is transient. The host rejects duplicate behavior types and conflicting registrations for the same behavior service. Business filters can apply to HTTP and non-HTTP execution points.
+
+## Diagnose a missing behavior
+
+1. Confirm the operation reaches its execution point. For a missing HTTP route, start with [endpoint admission](endpoints-and-execution.md#role-owned-endpoint-admission).
+2. Run the operation or explicitly inspect its plan. `ExecutionPipelineCatalogFacade.GetSnapshotAsync()` reads cached metadata. Registration alone does not populate the observed plans.
+3. Find the descriptor and compare its effective behavior order and excluded registrations. A ready plan can short-circuit before the handler. A faulted plan rethrows its cached construction exception until host restart. Fix the reported construction failure before retrying.
+4. Use the full `OperationKey` to identify an aggregate. `ExecutionOperationKey.ReadIdentity(key)` extracts the point and component and preserves embedded separators. A direct timing scope or incomplete key returns null.
+
+## Inspect the host snapshot
+
+In a shell host, `AddExecutionPipelineUI()` composes the pipeline, localization and shell modules. Open `/execution-pipeline` to compare observed plans by execution point. The plan drawer lists the behavior chain from outermost to innermost. The behavior drawer shows its reach and registration provenance. Refresh takes a new snapshot. A failed refresh retains the last successful capture marked stale.
+
+An outlined unit-of-work station means join-only participation with mode `None`. A missing pipeline authorization behavior says nothing about ASP.NET Core middleware or fallback policy. Construction time measures plan materialization. A build still running after one second at capture appears stalled. For transaction defaults and overrides, see [execution transactions](../../monica-infra-persistence/references/transactions.md).

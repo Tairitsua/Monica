@@ -7,8 +7,9 @@ namespace Monica.Application.Abstractions;
 /// Defines one application use case executed through Monica's mediator pipeline.
 /// </summary>
 /// <remarks>
-/// Callers inject the generated domain API for published requests and dispatch internal requests through
-/// the mediator. The dispatcher resolves the handler so execution policies and transaction boundaries apply.
+/// Application callers invoke commands and queries through the owning domain's generated API, including within one role.
+/// Keep private steps on their owning operation or domain type. The framework dispatcher activates the handler
+/// and applies its execution policies and transaction boundaries.
 /// The response is explicit: use <see cref="Result{T}"/>, <see cref="Result"/>, or the request's custom
 /// response contract without implicit result wrapping.
 /// </remarks>
