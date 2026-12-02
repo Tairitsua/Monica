@@ -88,6 +88,31 @@ public sealed class K8SRuntimeConfigVisitControllerTests
         Assert.False(visit.Saved);
     }
 
+    [Theory]
+    [InlineData("master-node", "master-node")]
+    [InlineData("", "worker-node")]
+    public async Task Save_WhenOverrideIsCleared_ShouldPreserveThePoolFallbackOnReload(string masters, string expectedNode)
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+        await visit.LoadAsync();
+        visit.Draft!.ExecutionNode = string.Empty;
+        visit.MasterAddresses = masters;
+        visit.WorkerAddresses = "worker-node";
+
+        await visit.SaveAsync();
+        Assert.True(visit.Saved);
+        await visit.LoadAsync();
+
+        var saved = fixture.Store.GetCurrent();
+        Assert.Empty(saved.ExecutionNode);
+        Assert.Equal(expectedNode, saved.ResolvedExecutionNode);
+        Assert.Empty(visit.Draft!.ExecutionNode);
+        Assert.Equal(expectedNode, visit.Draft.ResolvedExecutionNode);
+        Assert.False(visit.IsDirty);
+        Assert.Empty(fixture.Provider.Commands);
+    }
+
     [Fact]
     public async Task Dispose_WhenDraftWasRevealed_ShouldClearOwnedCredentialReferences()
     {

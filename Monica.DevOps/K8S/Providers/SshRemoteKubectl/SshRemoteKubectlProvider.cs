@@ -19,15 +19,16 @@ public class SshRemoteKubectlProvider(
         ArgumentException.ThrowIfNullOrWhiteSpace(kubectlArguments);
 
         runtimeConfig.ValidateForConnection();
+        var executionNode = runtimeConfig.ResolvedExecutionNode;
 
         return Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
 
             var commandText = $"{_option.KubectlCommand} {kubectlArguments}".Trim();
-            logger.LogInformation("Executing remote kubectl command on {ExecutionNode}: {Command}", runtimeConfig.ExecutionNode, commandText);
+            logger.LogInformation("Executing remote kubectl command on {ExecutionNode}: {Command}", executionNode, commandText);
 
-            using var client = new SshClient(runtimeConfig.ExecutionNode, _option.SshPort, runtimeConfig.UserName, runtimeConfig.Password);
+            using var client = new SshClient(executionNode, _option.SshPort, runtimeConfig.UserName, runtimeConfig.Password);
             client.ConnectionInfo.Timeout = TimeSpan.FromSeconds(_option.CommandTimeoutSeconds);
             client.Connect();
 
