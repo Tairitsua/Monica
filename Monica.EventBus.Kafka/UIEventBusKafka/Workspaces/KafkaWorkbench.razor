@@ -49,7 +49,7 @@
             @foreach (var item in NavigationItems)
             {
                 var (count, role) = Attention(item.Workspace);
-                <a href="@WorkspaceUrl(item.Workspace)" class="@(count == 0 ? "kf-nav-slot" : null)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
+                <a href="@WorkspaceUrl(item.Workspace)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
                     <MoIcon Icon="@item.Icon" Size="15px" />
                     <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>
                     @if (count > 0)
