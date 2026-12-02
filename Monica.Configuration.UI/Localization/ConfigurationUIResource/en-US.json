@@ -546,7 +546,9 @@
       "Empty": "No definitions were captured.",
       "ViewAll": "View complete definition list",
       "Search": "Find a definition",
-      "NoMatches": "No matching definitions."
+      "NoMatches": "No matching definitions.",
+      "CollapseScope": "Hide scope",
+      "ScopeUnavailable": "This snapshot’s captured definitions could not be loaded."
     },
     "Actions": {
       "ComparePrevious": "Compare with preceding retained snapshot",

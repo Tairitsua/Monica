@@ -1,6 +1,9 @@
+@using Monica.Core.Results
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 @inject NavigationManager Navigation
+@inject ConfigurationFacade Facade
+@implements IAsyncDisposable
 
 <section class="configuration-captured-version" aria-label="@L["Versions:Current:Title"]">
     <header class="cfg-latest-head">
@@ -22,8 +25,56 @@
             <div><dt>@L["Versions:Workbench:TriggeredBy"]</dt><dd>@foreach (var key in Version.TriggerDefinitionKeys) { <MoValueMark Role="MoVisualRole.Neutral" Href="@Navigation.Inspect(key)">@key</MoValueMark> }</dd></div>
         }
         @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <div class="wide"><dt>@L["Group:Reason"]</dt><dd>@Version.Reason</dd></div> }
-        <div class="wide"><dt>@L["Versions:Workbench:CapturedDefinitions"]</dt><dd><ConfigurationDefinitionScope @key="Version.Version" DefinitionKeys="Version.DefinitionKeys" DefinitionCount="Version.DefinitionCount" Compact="true" /></dd></div>
+        <div class="wide">
+            <dt>@L["Versions:Workbench:CapturedDefinitions"]</dt>
+            <dd class="configuration-snapshot-scope-receipt">
+                @if (Version.DefinitionCount > 0)
+                {
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Class="configuration-snapshot-scope-toggle"
+                               EndIcon="@(_scopeOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)"
+                               aria-expanded="@(_scopeOpen ? "true" : "false")" aria-controls="@_scopeId" OnClick="ToggleScopeAsync">
+                        <span title="@L[_scopeOpen ? "Versions:Definitions:CollapseScope" : "Versions:Definitions:ViewAll"]">
+                            @L["Versions:Current:DefinitionCount", Version.DefinitionCount]
+                        </span>
+                    </MudButton>
+                }
+                else { <span>@L["Versions:Current:DefinitionCount", Version.DefinitionCount]</span> }
+            </dd>
+        </div>
     </dl>
+    @if (_scopeOpen)
+    {
+        <section class="configuration-snapshot-scope-panel" id="@_scopeId" aria-label="@L["Versions:Workbench:CapturedDefinitions"]">
+            <ConfigurationSearchBox Value="@_scopeSearch" ValueChanged="value => _scopeSearch = value" Label="@L["Versions:Definitions:Search"]" />
+            @if (_scopeLoading)
+            {
+                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+            }
+            else if (_scopeError)
+            {
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
+                    @L["Versions:Definitions:ScopeUnavailable"]
+                    <MudButton Size="Size.Small" OnClick="LoadScopeAsync">@L["Common:Actions:Refresh"]</MudButton>
+                </MoSemanticCallout>
+            }
+            else if (VisibleDefinitions.Length == 0)
+            {
+                <p class="configuration-snapshot-scope-empty">@L[_scopeSearch.Length == 0 ? "Versions:Definitions:Empty" : "Versions:Definitions:NoMatches"]</p>
+            }
+            else
+            {
+                <div class="configuration-snapshot-scope-grid">
+                    @foreach (var definition in VisibleDefinitions)
+                    {
+                        <a class="configuration-snapshot-scope-item" @key="definition.Key" href="@Navigation.Inspect(definition.Key)">
+                            <strong>@definition.DisplayName</strong>
+                            <code title="@definition.SchemaHash">@definition.Key · @definition.SchemaHash</code>
+                        </a>
+                    }
+                </div>
+            }
+        </section>
+    }
 </section>
 
 @code {
@@ -33,4 +84,68 @@
     [Parameter] public EventCallback<ConfigurationUnifiedVersionSummary> RestoreRequested { get; set; }
     /// <summary>Gets or sets the newest returned saved snapshot, not the current effective configuration.</summary>
     [Parameter, EditorRequired] public ConfigurationUnifiedVersionSummary Version { get; set; } = default!;
+
+    private readonly ConfigurationOperationLifetime _scopeLifetime = new();
+    private readonly string _scopeId = $"capture-scope-{Guid.NewGuid():N}";
+    private bool _scopeOpen;
+    private bool _scopeLoading;
+    private bool _scopeLoaded;
+    private bool _scopeError;
+    private string _scopeSearch = string.Empty;
+    private long _capturedVersion;
+    private CaptureDefinition[] _capturedDefinitions = [];
+    private CaptureDefinition[] VisibleDefinitions => string.IsNullOrWhiteSpace(_scopeSearch) ? _capturedDefinitions
+        : _capturedDefinitions.Where(definition => definition.Key.Contains(_scopeSearch.Trim(), StringComparison.OrdinalIgnoreCase)
+            || definition.DisplayName.Contains(_scopeSearch.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    protected override void OnParametersSet()
+    {
+        if (_capturedVersion == Version.Version) return;
+        _capturedVersion = Version.Version;
+        _scopeOpen = _scopeLoading = _scopeLoaded = _scopeError = false;
+        _scopeSearch = string.Empty;
+        _capturedDefinitions = [];
+    }
+
+    private async Task ToggleScopeAsync()
+    {
+        _scopeOpen = !_scopeOpen;
+        if (_scopeOpen && !_scopeLoaded) await LoadScopeAsync();
+    }
+
+    private async Task LoadScopeAsync()
+    {
+        if (_scopeLoading || _scopeLifetime.IsRetired) return;
+        var version = Version.Version;
+        _scopeLoading = true;
+        _scopeError = false;
+        try
+        {
+            await _scopeLifetime.RunAsync(async token =>
+            {
+                var result = await Facade.GetUnifiedVersionAsync(version);
+                token.ThrowIfCancellationRequested();
+                _scopeLifetime.TryApply(() =>
+                {
+                    if (_capturedVersion != version) return;
+                    if (result.IsFailure() || result.Data is not { } saved)
+                    {
+                        _scopeError = true;
+                        return;
+                    }
+                    _capturedDefinitions = saved.Definitions
+                        .Select(definition => new CaptureDefinition(definition.DefinitionKey, definition.DisplayName, definition.SchemaHash))
+                        .ToArray();
+                    _scopeLoaded = true;
+                });
+            });
+        }
+        catch (OperationCanceledException) when (_scopeLifetime.IsRetired) { }
+        finally { _scopeLifetime.TryApply(() => { if (_capturedVersion == version) _scopeLoading = false; }); }
+    }
+
+    /// <summary>Retires an in-flight archive read and prevents late scope adoption.</summary>
+    public ValueTask DisposeAsync() => _scopeLifetime.RetireAsync();
+
+    private sealed record CaptureDefinition(string Key, string DisplayName, string SchemaHash);
 }

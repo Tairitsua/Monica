@@ -546,7 +546,9 @@
       "Empty": "未捕获配置定义。",
       "ViewAll": "查看完整定义清单",
       "Search": "查找定义",
-      "NoMatches": "没有匹配的定义。"
+      "NoMatches": "没有匹配的定义。",
+      "CollapseScope": "收起范围",
+      "ScopeUnavailable": "无法加载此快照捕获的定义。"
     },
     "Actions": {
       "ComparePrevious": "与前一个保留快照比较",
