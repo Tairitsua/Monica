@@ -100,12 +100,6 @@
 .ut-tx-decode { min-height: 34px; }
 .ut-output-status { white-space: normal; font-size: 12px; gap: 6px; align-items: baseline; }
 .ut-output-status .mo-vl-status-dot { width: 6px; height: 6px; border-radius: 2px; box-shadow: none; }
-.ut-pane-actions ::deep .mo-copy-button.is-labelled {
-    flex-direction: row-reverse;
-    border-radius: 6px;
-    font-weight: 600;
-    min-height: 28px;
-}
 .ut-pane-actions .mo-vl-soft-action { font-size: 12px; }
 .ut-alert-wrap ::deep .mo-vl-callout-body { display: flex; flex-direction: column; gap: 4px; }
 .ut-alert-wrap:focus { outline: 2px solid var(--mud-palette-error); outline-offset: 2px; }
@@ -134,7 +128,7 @@
 }
 @container utilities (max-width: 560px) {
     .ut-tx-ops { width: 100%; }
-    .ut-tx-ops ::deep .ut-button, .ut-tx-decode { flex: 1 1 auto; }
+    .ut-tx-ops ::deep .mo-vl-button, .ut-tx-decode { flex: 1 1 auto; }
     .ut-pane-head, .ut-pane-body, .ut-pane-foot { padding-inline: 12px; }
     .ut-pane-foot-meta { white-space: normal; overflow-wrap: anywhere; }
     .ut-pane-head.is-output .ut-pane-actions { margin-inline-start: 0; width: 100%; }

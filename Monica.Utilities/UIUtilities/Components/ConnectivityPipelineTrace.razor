@@ -134,8 +134,8 @@
                         </button>
                     }
                 }
-                <MoCopyButton Label="@L["Copy:Summary"]" Value="@Summary">@L["Copy:Summary"]</MoCopyButton>
-                <MudButton Class="ut-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileSearch"
+                <MoCopyButton AsCommand="true" Label="@L["Copy:Summary"]" Value="@Summary" />
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileSearch"
                            OnClick="OnEvidence">@L["Sheet:Evidence"]</MudButton>
             </div>
         </footer>

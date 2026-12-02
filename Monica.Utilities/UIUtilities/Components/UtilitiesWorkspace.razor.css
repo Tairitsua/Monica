@@ -16,34 +16,7 @@
     margin-inline-start: -3px;
 }
 
-.utilities-workspace ::deep .ut-button {
-    min-width: 0;
-    min-height: 34px;
-    padding-inline: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-}
-
-.utilities-workspace ::deep .ut-button .mud-button-icon-start {
-    margin-inline: 0 6px;
-}
-
-.utilities-workspace ::deep .ut-button .mud-button-icon-start .mud-icon-root {
-    font-size: 15px;
-}
-
 @container utilities (max-width: 560px) {
     .utilities-workspace ::deep .mo-vl-masthead { --mo-vl-masthead-seal-size: 46px; }
     .utilities-workspace ::deep .mo-vl-title { font-size: 24px; }
-}
-
-.utilities-workspace ::deep .ut-button.mud-button-outlined {
-    border-color: var(--mud-palette-lines-inputs);
-    color: var(--mud-palette-text-primary);
-}
-
-.utilities-workspace ::deep .ut-button.mud-button-outlined:hover:not(:disabled) {
-    background-color: var(--mud-palette-action-default-hover);
 }
