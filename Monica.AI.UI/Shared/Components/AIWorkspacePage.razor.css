@@ -423,30 +423,6 @@
     padding: 0 20px 14px;
 }
 .aiw-page ::deep .aiw-chip.is-zero { opacity: .68; }
-.aiw-page ::deep .aiw-provider-ribbon {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    margin: 0 20px 14px;
-    padding: 14px 16px;
-    border-radius: var(--mo-radius-tile);
-    background: var(--mud-palette-background);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
-}
-.aiw-page ::deep .aiw-provider-ribbon-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px 18px;
-}
-.aiw-page ::deep .aiw-provider-ribbon-id { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.aiw-page ::deep .aiw-provider-ribbon-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.aiw-page ::deep .aiw-provider-ribbon-title h3 { font-size: 15px; font-weight: 600; }
-.aiw-page ::deep .aiw-provider-ribbon-title code { color: var(--mud-palette-text-secondary); font-size: 12px; }
-.aiw-page ::deep .aiw-provider-ribbon-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--mud-palette-text-secondary); font-size: 12px; }
-.aiw-page ::deep .aiw-provider-ribbon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.aiw-page ::deep .aiw-ribbon-hint { display: inline-flex; align-items: center; gap: 6px; color: var(--mud-palette-text-secondary); font-size: 12px; }
 .aiw-page ::deep .aiw-err-list { margin: 4px 0 0 16px; padding: 0; font-size: 12.5px; }
 .aiw-page ::deep .aiw-table-wrap { padding: 0 0 4px; }
 .aiw-page ::deep .aiw-table th,
@@ -577,7 +553,6 @@
 .aiw-page ::deep .aiw-cap-model-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .aiw-page ::deep .aiw-inv-head { padding: 14px 16px 10px; }
 .aiw-page ::deep .aiw-filter-bar { padding: 0 16px 12px; }
-.aiw-page ::deep .aiw-provider-ribbon { margin: 0 16px 12px; }
 .aiw-page ::deep .aiw-search { width: 100%; }
 .aiw-page ::deep .aiw-search input,
 .aiw-page ::deep .aiw-traj-search input { width: 100%; }

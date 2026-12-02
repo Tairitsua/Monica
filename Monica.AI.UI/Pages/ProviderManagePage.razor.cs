@@ -52,6 +52,7 @@ public partial class ProviderManagePage
 
     private Task RefreshAsync() => State.RefreshAsync();
     private void OnSearch(ChangeEventArgs args) => Navigation.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
+    private void SetProviderFilter(string? providerId) => Navigation.NavigateTo(Route(("provider", providerId)));
     private void DismissInspection() => Navigation.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
     private string Route(params (string Key, object? Value)[] values) => Navigation.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
     private string FocusHref(AIProviderSettings provider) => Route(("provider", provider.Configuration.ProviderId));

@@ -396,3 +396,6 @@ temp/
 
 # Local UI design prototypes and verification evidence
 .ui-design/
+
+# Browser review captures written by the prototype smoke tooling
+/captures/
