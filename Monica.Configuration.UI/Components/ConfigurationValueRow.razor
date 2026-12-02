@@ -550,7 +550,7 @@
         parameters.Add(dialog => dialog.Definition, context.Definition);
         parameters.Add(dialog => dialog.AllowRollback, !context.ReadOnly);
         parameters.Add(dialog => dialog.FocusPath, context.Node.RelativePath);
-        parameters.Add(dialog => dialog.Title, L["History:Dialog:MutationTitle", context.Definition.DisplayName]);
+        parameters.Add(dialog => dialog.Title, L["History:Dialog:FieldTimelineTitle", context.Node.DisplayName ?? context.Node.Name]);
         var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters, EditorOptions));
         if (result is { Canceled: false, Data: ConfigurationHistoryRollbackDialogResult rollback } && IsCurrent(context))
         {

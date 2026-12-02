@@ -22,7 +22,15 @@
         }
         @if (Version.TriggerDefinitionKeys.Count > 0)
         {
-            <div><dt>@L["Versions:Workbench:TriggeredBy"]</dt><dd>@foreach (var key in Version.TriggerDefinitionKeys) { <MoValueMark Role="MoVisualRole.Neutral" Href="@Navigation.Inspect(key)">@key</MoValueMark> }</dd></div>
+            <div>
+                <dt>@L["Versions:Workbench:TriggeredBy"]</dt>
+                <dd class="cfg-captured-triggers">
+                    @foreach (var key in Version.TriggerDefinitionKeys)
+                    {
+                        <a href="@Navigation.Inspect(key)"><ConfigurationBadge Outline="true">@key</ConfigurationBadge></a>
+                    }
+                </dd>
+            </div>
         }
         @if (!string.IsNullOrWhiteSpace(Version.Reason)) { <div class="wide"><dt>@L["Group:Reason"]</dt><dd>@Version.Reason</dd></div> }
         <div class="wide">

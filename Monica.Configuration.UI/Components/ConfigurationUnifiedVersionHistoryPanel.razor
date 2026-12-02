@@ -34,9 +34,9 @@
                     <div class="configuration-version-identity">
                         <div class="cfg-snapshot-marks">
                             <strong>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(context)</strong>
-                            @if (context.Version == LatestVersion) { <MoValueMark Role="MoVisualRole.Primary">@L["Console:Versions:LatestBadge"]</MoValueMark> }
-                            @if (context.Version == OriginVersion) { <MoValueMark Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</MoValueMark> }
-                            @if (context.Version == TargetVersion && context.Version != LatestVersion) { <MoValueMark Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</MoValueMark> }
+                            @if (context.Version == LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:LatestBadge"]</ConfigurationBadge> }
+                            @if (context.Version == OriginVersion) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</ConfigurationBadge> }
+                            @if (context.Version == TargetVersion && context.Version != LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</ConfigurationBadge> }
                         </div>
                         <time datetime="@context.CreatedTime.ToString("O")">@TimeDisplay.Format(context.CreatedTime)</time>
                     </div>

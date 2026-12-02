@@ -143,7 +143,7 @@
                                                 <small class="cfg-value-preview"><del>@AuditValue(context.Representative, context.Representative.OldValue)</del> → <ins>@AuditValue(context.Representative, context.Representative.NewValue)</ins></small>
                                             </div>
                                         </MudTd>
-                                        <MudTd DataLabel="@L["History:Columns:Kind"]"><MoValueMark Role="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">@L[$"Mutation:Kinds:{context.Representative.MutationKind}"]</MoValueMark></MudTd>
+                                        <MudTd DataLabel="@L["History:Columns:Kind"]"><ConfigurationBadge Role="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">@L[$"Mutation:Kinds:{context.Representative.MutationKind}"]</ConfigurationBadge></MudTd>
                                         <MudTd DataLabel="@L["History:Columns:Target"]">
                                             <div class="configuration-history-source">
                                                 <MudTooltip Text="@HistoryTargetTooltip(context.Rows)"><span class="@HistoryTargetClass(context.Rows)"><MoIcon Icon="@HistoryTargetIcon(context.Rows)" Size="1.25rem" />@HistoryTargetLabel(context.Rows)</span></MudTooltip>

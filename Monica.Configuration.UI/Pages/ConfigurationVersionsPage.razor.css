@@ -87,6 +87,5 @@
     text-align: center;
     overflow-wrap: anywhere;
 }
-.cfg-ruler-tags ::deep .mo-vl-mark { font: 500 11px/1.5 var(--mo-font-family-mono); }
 .cfg-ruler-wrap > small { font-size:12px;color:var(--mud-palette-text-secondary); }
 @container page (max-width: 540px) { .cfg-ruler-wrap { padding: 14px; } }

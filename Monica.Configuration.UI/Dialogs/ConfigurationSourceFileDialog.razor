@@ -12,8 +12,8 @@
                 <div class="configuration-source-file-badges">
                     @if (_fileView is { Source: var source })
                     {
-                        <MoValueMark Role="@(source.IsWritable ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</MoValueMark>
-                        @if (_fileView.HasRedactions) { <MoValueMark Role="MoVisualRole.Warning">@L["Sources:File:Redacted"]</MoValueMark> }
+                        <ConfigurationBadge Role="@(source.IsWritable ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</ConfigurationBadge>
+                        @if (_fileView.HasRedactions) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["Sources:File:Redacted"]</ConfigurationBadge> }
                     }
                 </div>
             </Identity>

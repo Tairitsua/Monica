@@ -354,3 +354,105 @@
         gap: 1px;
     }
 }
+
+.configuration-field-history-heading ::deep .cfg-evidence-heading { gap: 12px; }
+.configuration-field-history-heading ::deep .cfg-evidence-tile { width: 30px; height: 30px; }
+.configuration-field-history-heading ::deep h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.configuration-field-history-heading .configuration-history-definition-key { display: block; margin-top: 3px; line-height: 1.4; }
+
+.configuration-field-history-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.configuration-field-history-record {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--mud-palette-background-gray);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mud-palette-text-primary);
+    font-size: 12.5px;
+}
+
+.configuration-field-history-record header,
+.configuration-field-history-meta,
+.configuration-field-history-values {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+}
+
+.configuration-field-history-record header {
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.configuration-field-history-meta {
+    color: var(--mud-palette-text-secondary);
+    overflow-wrap: anywhere;
+}
+
+.configuration-field-history-target {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 24px;
+    max-width: 100%;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mud-palette-text-primary));
+    font-size: 12px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.configuration-field-history-meta time {
+    color: var(--mud-palette-text-primary);
+    font: 600 12px/1.5 var(--mo-font-family-mono);
+}
+
+.configuration-field-history-values {
+    gap: 6px;
+    font: 500 12px/1.5 var(--mo-font-family-mono);
+    overflow-wrap: anywhere;
+}
+
+.configuration-field-history-values :is(del, ins) {
+    min-width: 0;
+    padding-inline: 5px;
+    border-radius: 4px;
+    text-decoration: none;
+}
+
+.configuration-field-history-values del {
+    color: var(--mo-color-state-error-soft-text);
+    background: var(--mo-color-state-error-soft-background);
+}
+
+.configuration-field-history-values ins {
+    color: var(--mo-color-state-success-soft-text);
+    background: var(--mo-color-state-success-soft-background);
+}
+
+.configuration-field-history-reason,
+.configuration-field-history-empty {
+    margin: 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+
+.configuration-field-history-actions { justify-self: start; }
+.configuration-field-history-actions ::deep .mud-button,
+.configuration-history-diff-dialog-actions ::deep a { border-color: var(--mud-palette-lines-inputs); font-size: 12px; }
+.configuration-field-history-actions ::deep .mud-button { background: var(--mud-palette-surface); padding: 4px 9px; min-height: 28px; }

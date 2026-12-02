@@ -9,11 +9,11 @@
                 <h2>@L["Console:State:DockTitle"]</h2>
                 @if (ActiveIssueCount > 0)
                 {
-                    <MoValueMark Role="MoVisualRole.Error">@L["Console:State:IssueCount", ActiveIssueCount]</MoValueMark>
+                    <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:State:IssueCount", ActiveIssueCount]</ConfigurationBadge>
                 }
                 @if (Changes.Count > 0)
                 {
-                    <MoValueMark Role="MoVisualRole.Primary">+@Changes.Count</MoValueMark>
+                    <ConfigurationBadge Role="MoVisualRole.Primary">+@Changes.Count</ConfigurationBadge>
                 }
             </div>
             <p>@L["Console:State:DockHelp"]</p>
@@ -74,9 +74,9 @@
                                 <button type="button" class="cfg-dock-jump" @onclick="() => JumpIssue.InvokeAsync(issue)">
                                     <strong>@issue.DefinitionDisplayName</strong><code>@issue.LogicalPath.ToCanonicalString()</code>
                                 </button>
-                                <MoValueMark Role="@(resolved ? MoVisualRole.Success : issue.Kind == ConfigurationValidationIssueKind.Code ? MoVisualRole.Warning : MoVisualRole.Error)">
+                                <ConfigurationBadge Role="@(resolved ? MoVisualRole.Success : issue.Kind == ConfigurationValidationIssueKind.Code ? MoVisualRole.Warning : MoVisualRole.Error)">
                                     @(resolved ? L["Console:State:Resolved"] : RuleLabel(issue.Kind))
-                                </MoValueMark>
+                                </ConfigurationBadge>
                             </div>
                             <p>@issue.ValidationError</p>
                             <div class="cfg-dock-row-actions">
@@ -123,7 +123,7 @@
     </div>
 
     <footer class="cfg-dock-footer">
-        <MoValueMark Role="@GateRole">@GateText</MoValueMark>
+        <ConfigurationBadge Role="@GateRole">@GateText</ConfigurationBadge>
         <div class="cfg-dock-footer-actions">
             @if (Changes.Count > 0)
             {

@@ -146,17 +146,17 @@
                                                 <h2 class="configuration-definition-name">@_selectedDefinition.DisplayName</h2>
                                                 @if (_selectedDefinition.Kind == ConfigurationKind.Startup)
                                                 {
-                                                    <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Text" Icon="@MoIcons.Lock">@L["Startup:Kind"]</MudChip>
+                                                    <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge>
                                                 }
                                                 @if (_selectedDefinition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata)
                                                 {
                                                     <MudTooltip Text="@L["State:Definitions:PublishedMetadataTooltip"]">
-                                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@L["State:Definitions:PublishedMetadata"]</MudChip>
+                                                        <ConfigurationBadge Outline="true">@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge>
                                                     </MudTooltip>
                                                 }
                                                 @if (IsSelectedDefinitionRetired)
                                                 {
-                                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Text" Icon="@MoIcons.Package">@L["State:Definitions:Retired"]</MudChip>
+                                                    <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge>
                                                 }
                                             </div>
                                             <div class="configuration-definition-meta-actions">

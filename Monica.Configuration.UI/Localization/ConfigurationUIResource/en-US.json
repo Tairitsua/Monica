@@ -473,7 +473,8 @@
       "IndividualChange": "Individual change",
       "ComparisonBaseline": "Comparison baseline",
       "LiveDirection": "Saved value → current effective value",
-      "OpenLedger": "Open change history"
+      "OpenLedger": "Open change history",
+      "FieldTimelineTitle": "Configuration history timeline · {0}"
     },
     "Workbench": {
       "Records": "Change ledger",

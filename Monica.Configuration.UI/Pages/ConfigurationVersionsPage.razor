@@ -46,8 +46,8 @@
                         <button type="button" @key="snapshot.Version" @ref="_ticks[snapshot.Version]" aria-pressed="@(snapshot.Version == _originVersion ? "true" : "false")" class="cfg-ruler-node @(snapshot.Version == _originVersion ? "is-origin" : null) @(snapshot.Version == _targetVersion ? "is-target" : null)" @onclick="() => SelectOriginAsync(snapshot.Version)" @onkeydown="e => RulerKeyAsync(e, snapshot.Version)">
                             <b class="cfg-ruler-ver">v@(snapshot.Version)</b><small title="@TimeDisplay.Format(snapshot.CreatedTime)">@TimeDisplay.FormatTime(snapshot.CreatedTime)</small>
                             <span class="cfg-ruler-tags">
-                                @if (snapshot.Version == _originVersion) { <MoValueMark Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</MoValueMark> }
-                                @if (snapshot.Version == _targetVersion) { <MoValueMark Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</MoValueMark> }
+                                @if (snapshot.Version == _originVersion) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</ConfigurationBadge> }
+                                @if (snapshot.Version == _targetVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</ConfigurationBadge> }
                             </span>
                         </button>
                     }

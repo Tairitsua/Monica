@@ -473,7 +473,8 @@
       "IndividualChange": "单项变更",
       "ComparisonBaseline": "对比基准",
       "LiveDirection": "已保存值 → 当前生效值",
-      "OpenLedger": "打开变更记录"
+      "OpenLedger": "打开变更记录",
+      "FieldTimelineTitle": "配置变更时间线 · {0}"
     },
     "Workbench": {
       "Records": "变更账本",
