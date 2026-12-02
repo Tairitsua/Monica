@@ -14,12 +14,12 @@
             <MudText Typo="Typo.body2">@ErrorMessage</MudText>
             @if (ShowRetry)
             {
-                <MudButton Variant="Variant.Text"
+                <MudButton Ripple="false" Variant="Variant.Text"
                            Color="Color.Error"
                            Size="Size.Small"
                            StartIcon="@MoIcons.Refresh"
                            OnClick="@HandleRetry"
-                           Class="retry-button">
+                           Class="mo-vl-button retry-button">
                     @L["Chat:Actions:Retry"]
                 </MudButton>
             }

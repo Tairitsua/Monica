@@ -44,18 +44,18 @@
                 <div class="topbar-left">
                     @if (PageState.ShowSessionList)
                     {
-                        <MudIconButton Icon="@MoIcons.Menu" Size="Size.Small" OnClick="ToggleSessionDrawer" aria-label="@L["Session:ToggleHistory"]"
+                        <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Menu" Size="Size.Small" OnClick="ToggleSessionDrawer" aria-label="@L["Session:ToggleHistory"]"
                                        aria-expanded="@(_sessionDrawerOpen ? "true" : "false")" />
                     }
                     <span class="conversation-title" tabindex="-1" data-aiw-focus-home title="@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])">@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])</span>
                 </div>
                 <div class="conversation-options">
                   <div class="conversation-views" role="group" aria-label="@L["Workbench:Views"]">
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default" aria-pressed="@(!IsTrajectory ? "true" : "false")" StartIcon="@MoIcons.Messages" OnClick="@(() => UpdateView(false))">@L["Workbench:Chat"]</MudButton>
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Default" aria-pressed="@(IsTrajectory ? "true" : "false")" StartIcon="@MoIcons.History" OnClick="@(() => UpdateView(true))">@L["Workbench:Trajectory"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Text" Color="Color.Default" aria-pressed="@(!IsTrajectory ? "true" : "false")" StartIcon="@MoIcons.Messages" OnClick="@(() => UpdateView(false))">@L["Workbench:Chat"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Text" Color="Color.Default" aria-pressed="@(IsTrajectory ? "true" : "false")" StartIcon="@MoIcons.History" OnClick="@(() => UpdateView(true))">@L["Workbench:Trajectory"]</MudButton>
                   </div>
                   <div class="settings-trigger">
-                    <MudIconButton Icon="@MoIcons.Settings" Size="Size.Small" OnClick="OpenSettingsAsync"
+                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Settings" Size="Size.Small" OnClick="OpenSettingsAsync"
                                    Disabled="@PageState.IsInputBlocked" aria-label="@L["Workbench:ConversationSettings"]" title="@L["Workbench:ConversationSettings"]" />
                     @if (!string.IsNullOrWhiteSpace(PageState.CurrentSession?.Settings.SystemPrompt))
                     {
@@ -84,7 +84,7 @@
         {
             <AIWorkspaceRecordSheet Title="@L["Workspace:InspectRecord"]" Dismissed="DismissEvidence">
                 <MoContentState Loading="@_loadingEvidence" Compact="true">@(_inspectionError ?? L["Administration:Loading"].Value)
-                    @if (_inspectionError is not null) { <MudButton OnClick="LoadEvidenceAsync">@L["Capabilities:Administration:Retry"]</MudButton> }
+                    @if (_inspectionError is not null) { <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" OnClick="LoadEvidenceAsync">@L["Capabilities:Administration:Retry"]</MudButton> }
                 </MoContentState>
             </AIWorkspaceRecordSheet>
         }

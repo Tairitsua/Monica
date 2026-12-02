@@ -9,13 +9,13 @@
     height: 15px;
     font-size: 15px;
 }
-:is(.aiw-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root:is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
+:is(.aiw-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root:not(.mo-vl-button):is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
     min-width: 0;
     font-size: 12.5px;
     box-shadow: none;
 }
 .aiw-page .ai-administration-actions .mud-button-root { font-size: 13px; }
-.aiw-record-sheet .mud-button-root:is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
+.aiw-record-sheet .mud-button-root:not(.mo-vl-button):is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
     min-height: 28px;
     padding: 3px 9px;
     border-radius: 6px;
@@ -27,17 +27,17 @@
 .aiw-record-sheet .record-danger-button.mud-button-root:not(:disabled):hover {
     background: color-mix(in srgb, var(--mud-palette-error) 16%, var(--mud-palette-surface));
 }
-.aiw-record-sheet .mud-button-icon-start { margin-inline: 0 5px; }
-.aiw-record-sheet .mud-button-icon-end { margin-inline: 5px 0; }
+.aiw-record-sheet .mud-button-root:not(.mo-vl-button) .mud-button-icon-start { margin-inline: 0 5px; }
+.aiw-record-sheet .mud-button-root:not(.mo-vl-button) .mud-button-icon-end { margin-inline: 5px 0; }
 :is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-alert-message { font-size: 13px; line-height: 1.55; }
 .aiw-compact-dialog :is(.mud-input, .mud-input-label, .mud-checkbox .mud-typography, .mud-switch .mud-typography) { font-size: 13px; }
-.aiw-compact-dialog :is(.mud-icon-button, .mud-input-adornment, .mud-checkbox) .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
+.aiw-compact-dialog :is(.mud-icon-button:not(.mo-vl-icon-button), .mud-input-adornment, .mud-checkbox) .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
 .aiw-compact-dialog .mud-button-label > .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .aiw-compact-dialog .mud-dialog-title .mud-icon-button { width: 30px; height: 30px; padding: 6px; }
 .aiw-select-popover :is(.mud-list-item, .mud-list-item .mud-typography) { font-size: 13px; }
 .aiw-select-popover .mud-list-item .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .aiw-compact-dialog .mud-input-helper-text { font-size: 11.5px; line-height: 1.5; }
-.aiw-compact-dialog .mud-dialog-actions .mud-button-root { min-height: 30px; }
+.aiw-compact-dialog .mud-dialog-actions .mud-button-root:not(.mo-vl-button) { min-height: 30px; }
 
 /* Editors and menus render through MudBlazor's portal, outside page isolation. */
 .mud-dialog.aiw-editor {
@@ -114,11 +114,9 @@
     padding: 12px 22px 16px;
     border-top: 1px solid var(--mud-palette-divider);
 }
-.aiw-editor .aiw-editor-actions .mud-button-root { min-height: 34px; padding-inline: 12px; border-radius: 7px; font-size: 13px; font-weight: 600; }
-.aiw-editor-actions .mud-button-filled-primary:not(.mud-disabled):not([aria-disabled=true]) { color: var(--mud-palette-primary-text); background: var(--mud-palette-primary); }
+.aiw-editor .aiw-editor-actions .mud-button-root:not(.mo-vl-button) { min-height: 34px; padding-inline: 12px; border-radius: 7px; font-size: 13px; font-weight: 600; }
+.aiw-editor-actions .mud-button-filled-primary:not(.mo-vl-button):not(.mud-disabled):not([aria-disabled=true]) { color: var(--mud-palette-primary-text); background: var(--mud-palette-primary); }
 .aiw-editor-actions .mud-button-root[aria-disabled=true] { color: var(--mud-palette-text-disabled); background: var(--mud-palette-action-disabled-background); }
-.aiw-editor-fields .aiw-editor-small-button.mud-button-root { min-height: 28px; padding: 3px 9px; border-color: var(--mud-palette-lines-inputs); border-radius: 6px; line-height: 1.4; }
-.aiw-editor-fields .aiw-editor-small-button .mud-button-icon-start { margin-inline: 0 5px; }
 .aiw-editor .mud-button-root[aria-disabled=true]:not(.mud-button-filled) { color: var(--mud-palette-text-disabled); }
 
 .aiw-editor-disclosure {

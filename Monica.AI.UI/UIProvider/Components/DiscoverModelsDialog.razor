@@ -19,7 +19,7 @@
             else if (_failed)
             {
                 <MudAlert Severity="Severity.Error">@_error</MudAlert>
-                <MudButton OnClick="LoadAsync">@L["Capabilities:Administration:Retry"]</MudButton>
+                <MudButton Class="mo-vl-button" Ripple="false" OnClick="LoadAsync">@L["Capabilities:Administration:Retry"]</MudButton>
             }
             else
             {
@@ -30,8 +30,8 @@
                         <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)AIModelKind.Chat)">@L["Workspace:ChatModels"]</MudSelectItem>
                         <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)AIModelKind.Embedding)">@L["Workspace:EmbeddingModels"]</MudSelectItem>
                     </MudSelect>
-                    <MudButton Disabled="@_saving" OnClick="@(() => SelectVisible(true))">@L["Workspace:SelectVisible"]</MudButton>
-                    <MudButton Disabled="@_saving" OnClick="@(() => SelectVisible(false))">@L["Workspace:DeselectVisible"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => SelectVisible(true))">@L["Workspace:SelectVisible"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => SelectVisible(false))">@L["Workspace:DeselectVisible"]</MudButton>
                 </div>
                 @if (!Visible.Any()) { <MoContentState Compact="true">@L["Capabilities:Administration:NoMatches"]</MoContentState> }
                 <div class="discover-inventory">
@@ -58,8 +58,8 @@
             <span class="discover-diff" role="status"><span class="mo-vl-capsule mo-vl-role--success">@L["Workspace:AddedCount", Added]</span>
                 <span class="mo-vl-capsule mo-vl-role--error">@L["Workspace:RemovedCount", Removed]</span></span>
         }
-        <MudButton Disabled="@_saving" OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton>
-        <MudButton Disabled="@(_loading || _failed || _saving || Added + Removed == 0)" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">@L["Workspace:UpdateList"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Disabled="@(_loading || _failed || _saving || Added + Removed == 0)" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">@L["Workspace:UpdateList"]</MudButton>
     </DialogActions>
 </MudDialog>
 

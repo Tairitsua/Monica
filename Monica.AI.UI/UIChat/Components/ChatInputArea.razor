@@ -71,7 +71,7 @@
         <div class="input-bottom">
             <div class="input-actions-left">
                 <InputFile id="@_uploadId" class="file-input" aria-label="@L["Workbench:Attach"]" OnChange="@OnUpload" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
-                <MudIconButton HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]" />
+                <MudIconButton Ripple="false" HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="mo-vl-icon-button attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]" />
                 @if (KnowledgeBases is { Count: > 0 })
                 {
                     <KnowledgeBaseSelector KnowledgeBases="@KnowledgeBases" SelectedIds="@SelectedKnowledgeBaseIds" SelectedIdsChanged="@SelectedKnowledgeBaseIdsChanged" Disabled="@(IsSending || IsUploading || Disabled)" />
@@ -87,11 +87,11 @@
             <div class="input-send">
                 @if (IsSending)
                 {
-                    <MudIconButton Class="composer-stop" Icon="@MoIcons.Stop" Color="Color.Error" OnClick="HandleCancel" aria-label="@L["Chat:Input:Stop"]" />
+                    <MudIconButton Ripple="false" Class="mo-vl-icon-button composer-stop" Icon="@MoIcons.Stop" Color="Color.Error" OnClick="HandleCancel" aria-label="@L["Chat:Input:Stop"]" />
                 }
                 else
                 {
-                    <MudButton Class="composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend" aria-label="@L["Chat:Input:Send"]">@L["Workspace:Send"]</MudButton>
+                    <MudButton Ripple="false" Class="mo-vl-button composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend" aria-label="@L["Chat:Input:Send"]">@L["Workspace:Send"]</MudButton>
                 }
             </div>
             </div>

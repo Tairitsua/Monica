@@ -17,7 +17,7 @@
                         <h3 id="@_widthId"><MoIcon Icon="@MoIcons.Sliders" Size="14px" />@L["Workspace:ReadingWidth"]</h3>
                         <div class="settings-heading-meta">
                             <output class="mo-vl-badge mo-vl-role--primary settings-code">@L["Workspace:ReadingWidthValue", _width]</output>
-                            <MudButton Size="Size.Small" Disabled="@(_width == ChatReadingWidthSession.DEFAULT_WIDTH)"
+                            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Disabled="@(_width == ChatReadingWidthSession.DEFAULT_WIDTH)"
                                        OnClick="@(() => SetWidthAsync(ChatReadingWidthSession.DEFAULT_WIDTH))">@L["Workspace:DefaultWidth"]</MudButton>
                         </div>
                     </header>
@@ -62,7 +62,7 @@
                                         @(usage.OccupancyRatio?.ToString("0%") ?? "—") · @CompactTokens(usage.EstimatedNextInputTokens) / @CompactTokens(usage.ContextWindow)
                                     </span>
                                 }
-                                <MudButton Class="aiw-editor-small-button" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
+                                <MudButton Ripple="false" Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
                                            Disabled="@(OnCompact is null || _compaction is not null)" OnClick="CompactNowAsync"
                                            aria-busy="@(_compaction is not null ? "true" : "false")">@L["Workspace:CompactContextNow"]</MudButton>
                             </div>
@@ -85,8 +85,8 @@
     </DialogContent>
     <DialogActions>
         <div class="aiw-editor-actions">
-            <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(_compaction is not null)"
+            <MudButton Class="mo-vl-button" Ripple="false" OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(_compaction is not null)"
                        OnClick="SaveAsync">@L["Workspace:SaveConversationSettings"]</MudButton>
         </div>
     </DialogActions>

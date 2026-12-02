@@ -72,14 +72,14 @@
                     <div class="models-heading" @ref="_modelsHeading" tabindex="-1">
                         <p class="draft-models-help">@L["Settings:DraftModelsHelp"]</p>
                         <div class="model-buttons">
-                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Search" OnClick="FetchModelsAsync" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:FetchAvailableModels"]</MudButton>
-                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditModelAsync(null))" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:AddModel"]</MudButton>
+                            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" StartIcon="@MoIcons.Search" OnClick="FetchModelsAsync" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:FetchAvailableModels"]</MudButton>
+                            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditModelAsync(null))" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:AddModel"]</MudButton>
                         </div>
                     </div>
                     @if (_discovering)
                     {
                         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-                        <MudButton Size="Size.Small" OnClick="CancelDiscovery">@L["Settings:CancelDiscovery"]</MudButton>
+                        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="CancelDiscovery">@L["Settings:CancelDiscovery"]</MudButton>
                     }
                     @if (_discoveryError is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_discoveryError</MudAlert> }
                     @if (_hasDiscovered && !DiscoveryMatches)
@@ -91,7 +91,7 @@
                         <div class="discovery-context">
                             <div class="aiw-menu-search discovery-toolbar">
                                 <MudTextField Class="aiw-search-field" T="string" @bind-Value="_query" Immediate="true" Placeholder="@L["Settings:SearchModels"]" aria-label="@L["Settings:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
-                                <MudButton Size="Size.Small" OnClick="SelectVisible" Disabled="@(_discovering || _saving || _editingModel)">@L["Settings:SelectVisibleModels"]</MudButton>
+                                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="SelectVisible" Disabled="@(_discovering || _saving || _editingModel)">@L["Settings:SelectVisibleModels"]</MudButton>
                             </div>
                             <div class="draft-discovery-list">
                                 <Virtualize Items="@FilteredDiscovery" Context="model" ItemSize="56">
@@ -103,7 +103,7 @@
                                 @if (_discovered.Count == 0) { <MoContentState Compact="true"><MudText Typo="Typo.body2">@L["Settings:NoDiscoveredModels"]</MudText></MoContentState> }
                                 else if (FilteredDiscovery.Count == 0) { <MoContentState Compact="true"><MudText Typo="Typo.body2">@L["Settings:NoModelMatches"]</MudText></MoContentState> }
                             </div>
-                            <div class="models-heading"><MudText Typo="Typo.caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</MudText><MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ImportSelected" aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</MudButton></div>
+                            <div class="models-heading"><MudText Typo="Typo.caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</MudText><MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" OnClick="ImportSelected" aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</MudButton></div>
                         </div>
                     }
                     <div class="draft-configured-list">
@@ -111,8 +111,8 @@
                         {
                             <div class="configured-model" @key="model.ModelName">
                                 <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
-                                <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" OnClick="@(() => EditModelAsync(model))" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())" aria-label="@L["Settings:EditModel"]" />
-                                <MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" OnClick="@(() => RemoveModel(model))" Disabled="@(_discovering || _saving || _editingModel)" aria-label="@L["Settings:DeleteModel"]" />
+                                <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Edit" Size="Size.Small" OnClick="@(() => EditModelAsync(model))" aria-disabled="@((_discovering || _saving || _editingModel).ToString().ToLowerInvariant())" aria-label="@L["Settings:EditModel"]" />
+                                <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Delete" Size="Size.Small" OnClick="@(() => RemoveModel(model))" Disabled="@(_discovering || _saving || _editingModel)" aria-label="@L["Settings:DeleteModel"]" />
                             </div>
                         }
                     </div>
@@ -127,5 +127,5 @@
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
         </div>
     </DialogContent>
-    <DialogActions><div class="aiw-editor-actions"><MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync" aria-disabled="@((_saving || _discovering || _editingModel).ToString().ToLowerInvariant())">@L["Settings:Dialog:SaveProvider"]</MudButton></div></DialogActions>
+    <DialogActions><div class="aiw-editor-actions"><MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton><MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync" aria-disabled="@((_saving || _discovering || _editingModel).ToString().ToLowerInvariant())">@L["Settings:Dialog:SaveProvider"]</MudButton></div></DialogActions>
 </MudDialog>

@@ -31,17 +31,13 @@ else
                     <div class="capability-evidence-toolbar">
                         @if (entry.Kind == AgentCapabilityKind.Mcp && OnProbe.HasDelegate)
                         {
-                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => OnProbe.InvokeAsync(entry))">@L["Workspace:Probe"]</MudButton>
+                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => OnProbe.InvokeAsync(entry))">@L["Workspace:Probe"]</MudButton>
                         }
                         @if (entry.Kind == AgentCapabilityKind.Skill && OnEntryChanged.HasDelegate) { @EntrySwitch(entry) }
                         @Commands
-                        @if (Related is { } related)
-                        {
-                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@(related.Kind == AgentCapabilityKind.Mcp ? MoIcons.Workflow : MoIcons.Puzzle)" OnClick="@(() => RelatedSelected.InvokeAsync(related.Key))">@L[related.Kind == AgentCapabilityKind.Mcp ? "Workspace:InspectMcp" : "Workspace:InspectSkill"]</MudButton>
-                        }
                         @if (JumpHref is not null)
                         {
-                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ExternalLink" Href="@JumpHref">@L[entry.Kind == AgentCapabilityKind.Skill ? "Workspace:OpenSkills" : "Workspace:OpenMcp"]</MudButton>
+                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ExternalLink" Href="@JumpHref">@L[entry.Kind == AgentCapabilityKind.Skill ? "Workspace:OpenSkills" : "Workspace:OpenMcp"]</MudButton>
                         }
                     </div>
                     @if (!string.IsNullOrWhiteSpace(entry.Description)) { <p>@entry.Description</p> }
@@ -64,6 +60,16 @@ else
                             var tone = AgentCapabilityPresentation.IsHostServed(entry) ? MoVisualRole.Info
                                 : string.IsNullOrWhiteSpace(entry.DiscoveryError) ? MoVisualRole.Warning : MoVisualRole.Error;
                             <MoSemanticCallout Class="record-callout" Severity="@tone" Title="@L[AgentCapabilityPresentation.StatusKey(entry)]">@reason</MoSemanticCallout>
+                        }
+                        @if (Related is { } related)
+                        {
+                            <div class="capability-related-action">
+                                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small"
+                                           StartIcon="@(related.Kind == AgentCapabilityKind.Mcp ? MoIcons.Workflow : MoIcons.Puzzle)"
+                                           OnClick="@(() => RelatedSelected.InvokeAsync(related.Key))">
+                                    @L[related.Kind == AgentCapabilityKind.Mcp ? "Workspace:InspectMcp" : "Workspace:InspectSkill"]
+                                </MudButton>
+                            </div>
                         }
                     </section>
                     @if (entry.Kind == AgentCapabilityKind.Skill)
@@ -251,7 +257,11 @@ else
         ValueChanged="OnEntryChanged" Disabled="@Busy" Label="@L["Capabilities:Administration:EntryEnabled"]" AccessibleName="@L["Capabilities:Administration:EntryEnabled"]" />;
     private static RenderFragment Gate(string label, bool passes, MoVisualRole fallback) =>
         @<span class="mo-vl-capsule @((passes ? MoVisualRole.Success : fallback).ToCssClass())">@label</span>;
-    private RenderFragment Fact(string name, string? value, bool copy = false) => @<div><dt>@name</dt><dd>
-        <code>@value</code>@if (copy) { <MoCopyButton Label="@L["Chat:Actions:Copy"]" Value="@value" /> }
-    </dd></div>;
+    private RenderFragment Fact(string name, string? value, bool copy = false) => @<div>
+        <dt>@name</dt>
+        <dd class="@(copy ? "capability-copy-value" : null)">
+            <code>@value</code>
+            @if (copy) { <MoCopyButton Label="@L["Chat:Actions:Copy"]" Value="@value" /> }
+        </dd>
+    </div>;
 }

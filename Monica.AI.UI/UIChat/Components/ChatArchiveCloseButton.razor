@@ -2,7 +2,7 @@
 @using Monica.AI.UI.Localization
 @inject IStringLocalizer<AIResource> L
 
-<MudButton @ref="_button" Disabled="@Disabled" OnClick="@OnClick">@L["Common:Actions:Close"]</MudButton>
+<MudButton Class="mo-vl-button" Ripple="false" @ref="_button" Disabled="@Disabled" OnClick="@OnClick">@L["Common:Actions:Close"]</MudButton>
 
 @code {
     [Parameter] public bool Disabled { get; set; }

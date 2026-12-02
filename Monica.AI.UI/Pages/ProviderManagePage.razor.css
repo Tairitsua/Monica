@@ -134,38 +134,6 @@
 .model-provider-cell a:hover { text-decoration: underline; }
 .aiw-cap-cell-stack strong { font-variant-numeric: tabular-nums; }
 .model-row-actions { display: inline-flex; align-items: center; gap: 6px; max-inline-size: 100%; }
-.aiw-provider-ribbon .aiw-provider-ribbon-actions ::deep .mud-button,
-.model-row-actions ::deep .mud-button {
-    min-inline-size: 0;
-    min-block-size: 28px;
-    padding: 0 9px;
-    border-radius: 6px;
-    font-size: 12.5px;
-    text-transform: none;
-    white-space: nowrap;
-}
-.aiw-provider-ribbon .aiw-provider-ribbon-actions ::deep .mud-button-outlined:not(:disabled),
-.model-row-actions ::deep .mud-button-outlined:not(:disabled) {
-    border-color: var(--mud-palette-lines-inputs);
-    background-color: var(--mud-palette-surface);
-}
-.aiw-provider-ribbon .aiw-provider-ribbon-actions ::deep .mud-button-outlined:not(:disabled):hover,
-.model-row-actions ::deep .mud-button-outlined:not(:disabled):hover {
-    background-color: var(--mud-palette-action-default-hover);
-}
-.aiw-provider-ribbon .aiw-provider-ribbon-actions ::deep .mud-button-icon-start,
-.model-row-actions ::deep .mud-button-icon-start { margin: 0 6px 0 0; }
-.aiw-provider-ribbon .aiw-provider-ribbon-actions ::deep .mud-button-icon-start .mud-icon-root,
-.model-row-actions ::deep :is(.mud-button-icon-start, .mud-icon-button) .mud-icon-root {
-    width: 14px;
-    height: 14px;
-    font-size: 14px;
-}
-.aiw-model-inventory .model-row-actions ::deep .mud-icon-button {
-    flex: none;
-    border-radius: 6px;
-}
-.model-row-actions ::deep .mud-button-root:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 
 @container ai-workspace (max-width: 860px) {
     .aiw-model-inventory tbody td:first-child::before { content: none; }

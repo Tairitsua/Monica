@@ -7,8 +7,8 @@
     <h3>@L["Session:Archive:DeleteTitle", Count]</h3>
     <p>@L["Session:Archive:DeleteWarning"]</p>
     <div class="confirmation-actions">
-        <MudButton @ref="_cancelButton" Variant="Variant.Text" Disabled="@Working" OnClick="@OnCancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@Disabled" OnClick="@OnConfirm">@L["Session:Archive:DeleteConfirm"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" @ref="_cancelButton" Variant="Variant.Text" Disabled="@Working" OnClick="@OnCancel">@L["Common:Actions:Cancel"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Error" Disabled="@Disabled" OnClick="@OnConfirm">@L["Session:Archive:DeleteConfirm"]</MudButton>
     </div>
 </div>
 

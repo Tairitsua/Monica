@@ -1,5 +1,4 @@
-.capability-filter-group, .capability-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.capability-actions ::deep button { white-space: normal; }
+.capability-filter-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .capability-source-filter { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--mud-palette-divider); border-radius: 7px; background: var(--mud-palette-background-gray); }
 .capability-source-filter a { padding: 3px 9px; border-radius: 5px; color: var(--mud-palette-text-secondary); font-size: 12px; text-decoration: none; }
 .capability-source-filter a[aria-pressed=true] { background: var(--mud-palette-surface); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); color: var(--mud-palette-text-primary); }
@@ -40,24 +39,13 @@
 .aiw-mcp-inventory th:first-child { width: 28%; }
 .aiw-mcp-inventory thead th.aiw-col-act { text-align: end; }
 .mcp-row-actions {
-    --aiw-table-action-size: 30px;
     display: inline-flex;
+    align-items: center;
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 4px;
     max-inline-size: 100%;
 }
-.mcp-row-actions ::deep .mcp-probe-button.mud-button-root {
-    flex: none; min-width: 0; min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; font-size: 12.5px;
-    line-height: 1.4; font-weight: 600; white-space: nowrap;
-    color: var(--mud-palette-text-primary); background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
-}
-.mcp-row-actions ::deep .mcp-probe-button:not(:disabled):hover { background: var(--mud-palette-action-default-hover); }
-.mcp-row-actions ::deep .mcp-probe-button:disabled { color: var(--mud-palette-text-disabled); }
-.mcp-row-actions ::deep .mcp-probe-button .mud-button-icon-start { margin: 0 6px 0 0; }
-.mcp-row-actions ::deep .mud-icon-button { border-radius: 6px; }
-.mcp-row-actions ::deep .mud-button-root:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
 .aiw-funnel-stage, .aiw-bridge-node { text-decoration: none; }
 .aiw-path-skills { overflow-wrap: anywhere; }
 .aiw-table .aiw-endpoint-code { max-width: min(17vw,180px); }

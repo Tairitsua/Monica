@@ -5,13 +5,13 @@
 <div class="session-list">
     <div class="session-header">
         <div class="session-heading">
-        <MudButton @ref="_newChatButton" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
-                   Class="new-chat-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnNewSession">
+        <MudButton Ripple="false" @ref="_newChatButton" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
+                   Class="mo-vl-button new-chat-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnNewSession">
             @L["Session:NewChat"]
         </MudButton>
             @if (ShowClose)
             {
-                <MudIconButton Class="session-close" Icon="@MoIcons.Close" Size="Size.Small" OnClick="OnClose" aria-label="@L["Session:CloseHistory"]" />
+                <MudIconButton Ripple="false" Class="mo-vl-icon-button session-close" Icon="@MoIcons.Close" Size="Size.Small" OnClick="OnClose" aria-label="@L["Session:CloseHistory"]" />
             }
         </div>
         <MudTextField T="string" Value="@Filter" ValueChanged="FilterChanged" Immediate="true" DebounceInterval="160" Clearable="true"
@@ -56,8 +56,8 @@
         }
     </div>
     <div class="session-footer">
-        <MudButton Variant="Variant.Text" Color="Color.Default" StartIcon="@MoIcons.Archive"
-                   Class="archive-manager-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnOpenArchive">
+        <MudButton Ripple="false" Variant="Variant.Text" Color="Color.Default" StartIcon="@MoIcons.Archive"
+                   Class="mo-vl-button archive-manager-button" Disabled="@(IsLoading || Disabled)" OnClick="@OnOpenArchive">
             <span>@L["Session:Archive:Title"]</span>
             <span class="archive-count">@ArchivedCount</span>
         </MudButton>

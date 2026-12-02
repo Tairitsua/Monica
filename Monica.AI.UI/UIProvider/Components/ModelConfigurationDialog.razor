@@ -21,7 +21,7 @@
                         <h3>@L["Settings:Dialog:ModelIdentity"]</h3>
                         @if (OnDiscover is not null)
                         {
-                            <MudButton Class="aiw-editor-small-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Wand"
+                            <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Wand"
                                        Disabled="@(Busy || string.IsNullOrWhiteSpace(_name))" OnClick="FetchMetadataAsync">@L["Settings:FillMetadata"]</MudButton>
                         }
                     </div>
@@ -114,7 +114,7 @@
                                         <div class="reasoning-row" @key="level">
                                             <div class="reasoning-row-heading">
                                                 <span class="mo-vl-badge mo-vl-role--neutral">@(string.IsNullOrWhiteSpace(level.Id) ? L["Settings:Dialog:ReasoningLevel"] : level.Id)</span>
-                                                <MudButton Class="aiw-editor-small-button" Size="Size.Small" StartIcon="@MoIcons.Close" Disabled="@Busy"
+                                                <MudButton Ripple="false" Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Close" Disabled="@Busy"
                                                            OnClick="@(() => RemoveLevel(level))">@L["Settings:RemoveLevel"]</MudButton>
                                             </div>
                                             <div class="reasoning-fields @(ProviderType == EAIProviderType.Anthropic ? "has-budget" : null)">
@@ -133,7 +133,7 @@
                                         </div>
                                     }
                                     <div>
-                                        <MudButton Class="aiw-editor-small-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy"
+                                        <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy"
                                                    OnClick="AddLevel">@L["Settings:AddLevel"]</MudButton>
                                     </div>
                                 </div>
@@ -147,10 +147,10 @@
     </DialogContent>
     <DialogActions>
         <div class="aiw-editor-actions model-dialog-actions">
-            <MudButton StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="Reset">@L["Settings:ResetForm"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="Reset">@L["Settings:ResetForm"]</MudButton>
             <div>
-                <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync"
+                <MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync"
                            aria-disabled="@Busy.ToString().ToLowerInvariant()">@L["Settings:Dialog:SaveModel"]</MudButton>
             </div>
         </div>

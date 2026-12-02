@@ -22,11 +22,11 @@
             <div class="chat-probe-evidence">
                 @if (match.Model.Kind == AIModelKind.Chat)
                 {
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
                                Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
                                OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
                 }
-                <MudButton Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
                            Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
             </div>
             <WorkspaceModelMetadata Model="@match.Model" Provider="@match.Provider.Configuration" />

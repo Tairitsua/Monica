@@ -17,14 +17,14 @@
     {
         <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
             @L["Workbench:HistoryConflict"]
-            <MudButton Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
         </MudAlert>
     }
     else if (State.HasHistoryLoadFailure)
     {
         <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">
             @L["Chat:History:Warnings:StorageUnavailable"]
-            <MudButton Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
         </MudAlert>
     }
     @if (!HasReadyModel || !ReadySelection)
@@ -32,7 +32,7 @@
         <div class="chat-readiness-block">
             <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Error" Variant="Variant.Outlined">
                 <strong>@L[HasReadyModel ? "Workspace:ChatSelectionUnavailable" : "Workspace:ChatNoReadyModels"]</strong> @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
-                @if (CanManageProviders) { <MudButton Size="Size.Small" Href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@L["Workspace:ChatOpenProviders"]</MudButton> }
+                @if (CanManageProviders) { <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@L["Workspace:ChatOpenProviders"]</MudButton> }
             </MudAlert>
         </div>
     }

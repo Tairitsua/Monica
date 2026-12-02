@@ -14,10 +14,10 @@
     <AIAdministrationHeader Title="@PageTitleText" Description="@PageSubtitleText" Current="@ActiveRoute"
                             CapabilitySnapshot="@_state.Management" CapturedAt="@_state.CapturedAt">
         <Actions>
-            <MudButton Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="RefreshAsync">@L["Capabilities:Refresh"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="RefreshAsync">@L["Capabilities:Refresh"]</MudButton>
             @if (!IsSkill)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
             }
         </Actions>
     </AIAdministrationHeader>
@@ -27,7 +27,7 @@
     {
         <MudAlert Icon="@(_state.IsStale ? MoIcons.Warning : MoIcons.Error)" Severity="@(_state.IsStale ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined">@error
             @if (_state.IsStale) { <span>@L["Capabilities:Administration:PreviousData"]</span> }
-            <MudButton OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
         </MudAlert>
     }
     @if (_state.Management is { } management)
@@ -243,7 +243,7 @@
                 </div>
                 <div class="aiw-sources-right">
                     @if (issueCount > 0) { <span class="mo-vl-capsule mo-vl-role--warning"><i class="mo-vl-swatch"></i>@L["Workspace:SourceIssues", issueCount]</span> }
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" EndIcon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" aria-expanded="@(expanded ? "true" : "false")"
+                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" EndIcon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" aria-expanded="@(expanded ? "true" : "false")"
                                aria-controls="ai-skill-root-status" OnClick="@(() => _sourcesExpanded = !expanded)">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]</MudButton>
                 </div>
             </div>
@@ -411,17 +411,19 @@
                             else if (probe?.Error is not null || !string.IsNullOrEmpty(entry.DiscoveryError)) { <a class="aiw-probe-err" href="@InspectHref(entry, "connection")">@L["Workspace:ProbeFailed"]</a> }
                             else { <span class="aiw-sub-meta">@L["Workspace:NotProbed"]</span> }
                         </div></td>
-                        <td data-label="@L["Workspace:Actions"]" class="aiw-col-act">@McpActions(entry, false, true)</td>
+                        <td data-label="@L["Workspace:Actions"]" class="aiw-col-act">
+                            <div class="mcp-row-actions">@McpActions(entry, false, true)</div>
+                        </td>
                     </tr>
                 }
             </tbody>
         </table>
     </div>;
 
-    private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<div class="capability-actions @(includeProbe ? "mcp-row-actions" : null)">
+    private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<text>
         @if (includeProbe)
         {
-            <MudButton Class="mcp-probe-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
+            <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
         }
         @if (CanCopyMcpConfig(entry))
         {
@@ -438,14 +440,14 @@
         }
         @if (!expanded && Related(entry) is { } skill)
         {
-            <MudIconButton Icon="@MoIcons.Puzzle" Href="@InspectHref(skill)" Size="Size.Small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]" />
+            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Puzzle" Href="@InspectHref(skill)" Size="Size.Small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]" />
         }
-    </div>;
+    </text>;
 
     private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, Color color = Color.Default) =>
-        expanded ? @<MudButton Size="Size.Small" Color="@color" Variant="@(color == Color.Error ? Variant.Text : Variant.Outlined)"
-                             Class="@(color == Color.Error ? "record-danger-button" : null)" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
-            : @<MudIconButton Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
+        expanded ? @<MudButton Ripple="false" Size="Size.Small" Color="@color" Variant="@(color == Color.Error ? Variant.Text : Variant.Outlined)"
+                             Class="@(color == Color.Error ? "mo-vl-button record-danger-button" : "mo-vl-button")" Disabled="@disabled" StartIcon="@icon" OnClick="@invoke">@label</MudButton>
+            : @<MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@icon" Size="Size.Small" Color="@color" Disabled="@disabled" aria-label="@label" title="@label" OnClick="@invoke" />;
 
     private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div class="capability-identity">
         <div class="aiw-cell-id">

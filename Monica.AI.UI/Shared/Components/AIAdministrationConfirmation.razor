@@ -16,8 +16,8 @@
     <DialogContent><div class="ai-confirmation-content @(Compact ? "is-compact" : null)"><p>@Description</p></div></DialogContent>
     <DialogActions>
         <div class="ai-confirmation-buttons @(Compact ? "is-compact" : null)">
-            <MudButton Size="@(Compact ? Size.Small : Size.Medium)" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-            <MudButton Size="@(Compact ? Size.Small : Size.Medium)" Variant="Variant.Filled" Color="Color.Error"
+            <MudButton Class="mo-vl-button" Ripple="false" Size="@(Compact ? Size.Small : Size.Medium)" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Size="@(Compact ? Size.Small : Size.Medium)" Variant="Variant.Filled" Color="Color.Error"
                        OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@ConfirmText</MudButton>
         </div>
     </DialogActions>

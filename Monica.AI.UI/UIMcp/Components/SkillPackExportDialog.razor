@@ -45,8 +45,8 @@
     </DialogContent>
     <DialogActions>
         <div class="export-dialog-actions">
-        <MudButton OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-        <MudButton Color="Color.Primary"
+        <MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary"
                    Variant="Variant.Filled"
                    Disabled="@(!CanSubmit)"
                    aria-disabled="@((_isExporting || !CanSubmit).ToString().ToLowerInvariant())"

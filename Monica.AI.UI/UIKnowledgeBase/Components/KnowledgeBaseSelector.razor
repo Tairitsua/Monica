@@ -36,18 +36,18 @@
                     <div class="kb-popover-actions">
                         @if (SelectedIds.Count > 0)
                         {
-                            <MudButton Variant="Variant.Text"
+                            <MudButton Ripple="false" Variant="Variant.Text"
                                        Size="Size.Small"
                                        Disabled="@Disabled"
                                        OnClick="@ClearSelectionAsync"
-                                       Class="kb-clear-button">
+                                       Class="mo-vl-button kb-clear-button">
                                 @L["Chat:KnowledgeBaseSelector:Clear"]
                             </MudButton>
                         }
-                        <MudIconButton Icon="@MoIcons.Close"
+                        <MudIconButton Ripple="false" Icon="@MoIcons.Close"
                                        Size="Size.Small"
                                        OnClick="@CloseAndFocusAsync"
-                                       Class="kb-close-button"
+                                       Class="mo-vl-icon-button kb-close-button"
                                        aria-label="@L["Common:Actions:Close"]" title="@L["Common:Actions:Close"]" />
                     </div>
                 </div>

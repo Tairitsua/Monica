@@ -3,7 +3,7 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="reasoning-picker">
-    <MudButton Class="reasoning-trigger" Variant="Variant.Outlined" Disabled="@Disabled" OnClick="TogglePanel"
+    <MudButton Ripple="false" Class="reasoning-trigger" Variant="Variant.Outlined" Disabled="@Disabled" OnClick="TogglePanel"
                aria-expanded="@(_open ? "true" : "false")" aria-controls="@_panelId" aria-label="@L["Settings:ReasoningLevels"]">
         <span class="reasoning-chips">
             @if (Selected.Count == 0) { <span class="reasoning-placeholder">@L["Settings:SelectReasoning"]</span> }

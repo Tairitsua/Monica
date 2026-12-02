@@ -48,10 +48,10 @@
                     <div class="effort-picker">
                         <span>@L["Workbench:Effort"]</span>
                         <div class="effort-choices">
-                            <MudButton Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(ReasoningLevel is null ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))">@L["Workbench:ReasoningDefault"]</MudButton>
+                            <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(ReasoningLevel is null ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))">@L["Workbench:ReasoningDefault"]</MudButton>
                             @foreach (var level in CurrentModel!.ReasoningLevels)
                             {
-                                <MudButton Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))">@(level.DisplayName ?? level.Id)</MudButton>
+                                <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))">@(level.DisplayName ?? level.Id)</MudButton>
                             }
                         </div>
                     </div>

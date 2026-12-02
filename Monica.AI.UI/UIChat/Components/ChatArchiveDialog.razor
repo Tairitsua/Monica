@@ -54,7 +54,7 @@
                                     <span class="archive-row-date">@L["Session:Archive:ArchivedOn", UiTime.Format(session.ArchivedAt) ?? string.Empty]</span>
                                 </div>
                                 <span class="restore-action">
-                                    <MudIconButton Icon="@MoIcons.Unarchive" Size="Size.Small" Disabled="@ActionsDisabled"
+                                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Unarchive" Size="Size.Small" Disabled="@ActionsDisabled"
                                                    aria-label="@L["Session:Archive:RestoreConversation", session.Title]" title="@L["Session:Archive:Restore"]"
                                                    OnClick="@(() => RestoreAsync([session.SessionId]))" />
                                 </span>
@@ -62,9 +62,9 @@
                         }
                     </div>
                     <div class="archive-bulk-actions">
-                        <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@MoIcons.Delete"
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Color="Color.Error" StartIcon="@MoIcons.Delete"
                                    Disabled="@(ActionsDisabled || _selected.Count == 0)" OnClick="@BeginDelete">@L["Session:Archive:DeleteSelected"]</MudButton>
-                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Unarchive"
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Unarchive"
                                    Disabled="@(ActionsDisabled || _selected.Count == 0)" OnClick="@(() => RestoreAsync(_selected.ToArray()))">@L["Session:Archive:RestoreSelected"]</MudButton>
                     </div>
                 }

@@ -32,7 +32,7 @@
                                 <i class="process-status-dot mo-vl-role--warning"></i>
                                 <strong>@L["Workspace:SystemUpdate"]</strong>
                                 <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:CachePrefixTag"]</span>
-                                <MudButton Class="process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
+                                <MudButton Ripple="false" Class="mo-vl-button process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
                                            OnClick="@(() => OnInspectSystem.InvokeAsync(step.Id))" data-aiw-opener="true">@L["Workspace:Inspect"]</MudButton>
                             </div>
                         </li>
@@ -43,7 +43,7 @@
                             <strong>@ChatExecutionPresentation.Title(step, L)</strong>
                             <span class="mo-vl-badge @StepRole(step)">@ChatExecutionPresentation.Status(step.Status, L)</span>
                             @if (step.CompletedAt.HasValue) { <time>@ChatExecutionPresentation.Duration(step.Duration)</time> }
-                            <MudButton Class="process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
+                            <MudButton Ripple="false" Class="mo-vl-button process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
                                        OnClick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@L["Workspace:Inspect"]</MudButton>
                         </div>
                         @if (step.Request is { } request)

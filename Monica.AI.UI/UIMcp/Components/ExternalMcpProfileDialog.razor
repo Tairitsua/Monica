@@ -87,7 +87,7 @@
                 <section class="profile-section headers-section">
                     <div class="headers-title-row">
                         <h3>@L["Capabilities:Mcp:Dialog:Headers"]</h3>
-                        <MudButton Variant="Variant.Text"
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text"
                                    Size="Size.Small"
                                    StartIcon="@MoIcons.Add"
                                    OnClick="AddHeader">
@@ -110,7 +110,7 @@
                                 <div class="header-row" @key="header">
                                     <div class="header-row-heading">
                                         <span>@(string.IsNullOrWhiteSpace(header.Name) ? L["Capabilities:Mcp:Dialog:HeaderName"] : header.Name)</span>
-                                    <MudIconButton Icon="@MoIcons.Delete"
+                                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Delete"
                                                    Color="Color.Error"
                                                    Size="Size.Small"
                                                    OnClick="@(() => RemoveHeader(header))"
@@ -181,7 +181,7 @@
     </DialogContent>
     <DialogActions>
         <div class="external-mcp-actions">
-        <MudButton Variant="Variant.Outlined"
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined"
                    StartIcon="@MoIcons.Pulse"
                    Disabled="@(!CanSubmit)"
                    aria-disabled="@((_isTesting || _isSaving || !CanSubmit).ToString().ToLowerInvariant())"
@@ -193,8 +193,8 @@
             @L["Capabilities:Mcp:Test"]
         </MudButton>
         <div class="profile-final-actions">
-        <MudButton OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-        <MudButton Color="Color.Primary"
+        <MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary"
                    Variant="Variant.Filled"
                    Disabled="@(!CanSubmit)"
                    aria-disabled="@((_isTesting || _isSaving || !CanSubmit).ToString().ToLowerInvariant())"

@@ -12,7 +12,15 @@
 .capability-evidence-facts > div { display: grid; grid-template-columns: minmax(92px, 24%) minmax(0, 1fr); align-items: start; gap: 12px; min-height: 38px; padding-block: 8px; border-bottom: 1px solid var(--mud-palette-divider); }
 .capability-evidence-facts > div:last-child { border: 0; }
 .capability-evidence-facts dt { color: var(--mud-palette-text-secondary); font-size: 12.5px; }
-.capability-evidence-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
+.capability-evidence-facts dd { min-inline-size: 0; margin: 0; font-size: 12px; }
+.capability-evidence-facts .capability-copy-value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+}
+.capability-copy-value code { overflow-wrap: anywhere; }
+.capability-related-action { display: flex; }
 .capability-tool {
     display: grid;
     gap: 8px;

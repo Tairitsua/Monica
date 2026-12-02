@@ -34,9 +34,9 @@
                     <MudNumericField T="int" @bind-Value="_retainedTurns" Label="@L["Workbench:RetainedTurns"]" Min="1" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
                     <MudNumericField ClearIcon="@MoIcons.Close" T="int?" @bind-Value="_outputBudget" Label="@L["Workbench:OutputBudget"]" HelperText="@L["Workbench:OutputBudgetHelp"]" Min="1" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@Disabled" />
                     <MudText Typo="Typo.caption">@L["Workbench:CompactionSettingsHelp"]</MudText>
-                    <MudButton Size="Size.Small" OnClick="SavePreferencesAsync" Disabled="@(Disabled || !PreferencesValid)">@L["Common:Actions:Save"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="SavePreferencesAsync" Disabled="@(Disabled || !PreferencesValid)">@L["Common:Actions:Save"]</MudButton>
                 </details>
-                <MudButton FullWidth="true" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize" Disabled="@Disabled" OnClick="@OnCompact">@L["Workbench:CompactNow"]</MudButton>
+                <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" FullWidth="true" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize" Disabled="@Disabled" OnClick="@OnCompact">@L["Workbench:CompactNow"]</MudButton>
             </div>
         </ChildContent>
     </MudMenu>
