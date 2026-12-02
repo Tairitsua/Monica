@@ -3,32 +3,52 @@
     align-items: center;
     gap: 2px;
     min-width: 0;
-    padding: 3px;
     border-radius: 8px;
 }
-.session-row:is(:hover, :focus-within) { background: var(--mud-palette-action-default-hover); }
+.session-row:not(.selected):hover:has(> .session-select:enabled) { background: var(--mud-palette-action-default-hover); }
 .session-row.selected {
     background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 30%, transparent);
 }
-.session-row ::deep .session-select {
+.session-row:has(> .session-select:focus-visible) {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
+.session-select {
+    display: grid;
     flex: 1;
+    align-self: stretch;
+    align-content: center;
+    gap: 3px;
     min-width: 0;
-    padding: 5px 6px;
-    border-radius: 6px;
+    padding: 8px 6px 8px 9px;
+    border: 0;
+    background: transparent;
     color: var(--mud-palette-text-primary);
+    font-family: inherit;
     font-size: 12.5px;
     font-weight: 500;
+    line-height: 1.25;
     text-align: start;
-    text-transform: none;
+    cursor: pointer;
 }
-.session-row ::deep .session-select .mud-button-label { display: grid; gap: 3px; width: 100%; min-width: 0; }
+.session-select:focus { outline: none; }
+.session-select:disabled { color: var(--mud-palette-text-disabled); cursor: default; }
 .session-title, .session-model { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .session-title > span:last-child, .session-model code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-model { color: var(--mud-palette-text-secondary); font: 400 11px / 1.5 var(--mo-font-family-mono, monospace); }
 .pending-approval { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--mud-palette-warning); }
-.session-actions { display: inline-flex; flex: none; opacity: .72; }
+.session-actions { display: inline-flex; flex: none; margin-inline-end: 3px; opacity: .72; }
 .session-row:is(:hover, :focus-within, .selected) .session-actions { opacity: 1; }
 .session-actions ::deep .mud-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mud-palette-text-secondary); }
+.session-actions ::deep .mud-icon-button:not(:disabled):is(:hover, :active) {
+    background-color: transparent;
+    color: var(--mud-palette-text-primary);
+}
+.session-actions ::deep .mud-icon-button:focus-visible {
+    background-color: transparent;
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: -2px;
+}
 .session-actions ::deep .mud-icon-button[aria-pressed="true"]:not(:disabled) { color: var(--mud-palette-primary); }
 .session-actions ::deep .mud-icon-button .mud-icon-root { width: 14px; height: 14px; font-size: 14px; }
