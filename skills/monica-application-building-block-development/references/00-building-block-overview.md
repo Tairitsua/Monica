@@ -11,7 +11,7 @@ Runtime and source discovery recognize the kinds below from inheritance, interfa
 | Kind | Base type or contract | Naming convention | Primary responsibility |
 | --- | --- | --- | --- |
 | `ApplicationRequestHandler` | `ApplicationRequestHandler<TRequest, TResponse>`; `TResponse` is the complete mediator response | `CommandHandler{Purpose}` or `QueryHandler{Purpose}` | Transport-independent mediator use-case orchestration (HTTP exposure is opt-in) with a deliberate result boundary |
-| `RequestDto` | `IQuery<TData>` or `ICommand<TData>`/`ICommand` | `Command*`, `Query*`, `Request*` | Stable request contract for a use case |
+| `RequestDto` | `ICommand` / `ICommand<TData>` or `IQuery` / `IQuery<TData>` for ordinary application requests | `Command{Purpose}` for a command or `Query{Purpose}` for a query | Stable request contract for a use case |
 | `DomainService` | `DomainService` | `Domain*` | Domain rule or business operation coordinating several domain objects |
 | `Entity` | `Entity<TKey>` or `Entity` plus `IEntity` | Place under `Entities/` | Own state, invariants, and behavior |
 | `Repository` | Minimal `IRepository<TEntity>` or keyed contract plus concrete implementation | `IRepository{Aggregate}` / exact `Repository{Aggregate}` | Tracked aggregate loading, staging, and materialized business reads |

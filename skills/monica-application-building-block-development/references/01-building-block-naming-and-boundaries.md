@@ -18,10 +18,10 @@ Application authors follow the naming convention in the last column. The middle 
 | `Configuration` | Class name starts with `Options` | `Options{Purpose}` |
 | `RecurringJob` | Class name starts with `Worker` | `Worker*` |
 | `TriggeredJob` | Class name starts with `Job` | `Job*` |
-| `CrudApplicationService` | Implements `ICrudApplicationService`. With AutoControllers, the default rule uses its configured service name prefix | `CrudServices/CrudService{Resource}.cs` |
+| `CrudApplicationService` | Implements `ICrudApplicationService`. With AutoControllers, the default rule uses its configured service name prefix | `CrudService{Resource}` |
 | `Seeder` | No native naming diagnostic | `Seeder{Purpose}` |
 | `HostedService` | No native naming diagnostic | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop |
-| `RequestDto` | Implements `IQuery<T>` or `ICommand<T>`/`ICommand`; these retain `IResultRequestBase` discovery | Prefer `Command*`, `Query*`, or `Request*` |
+| `RequestDto` | Discovery recognizes `IResultRequestBase` or `IRequest<TResponse>`. API generation checks the name against command or query intent. | `Command{Purpose}` for a command or `Query{Purpose}` for a query |
 
 Naming checks are disabled until the host enables `Naming.Enabled`. A rule inherits the global `Mode` unless it explicitly overrides that mode; Strict rejects violations and Warning retains a diagnostic. The Options prefix applies to application-authored `[Configuration]` Building Blocks of both Startup and Managed kinds, not Monica/Microsoft option types. Preserve issued section paths and definition keys when renaming a Managed type; see the [configuration template](16-configuration-template.md).
 
@@ -29,7 +29,7 @@ Naming checks are disabled until the host enables `Naming.Enabled`. A rule inher
 
 - Name a standalone Building Block source file exactly after its primary CLR type, followed by `.cs`. Retain the complete prefix: `CommandApproveOrder` belongs in `CommandApproveOrder.cs`, and `CommandHandlerApproveOrder` belongs in `CommandHandlerApproveOrder.cs`.
 - Declare the primary type first. Keep support types owned exclusively by that Building Block in the same file as separate types. An independently callable business operation belongs with its own handler, entity or domain service.
-- Give independent command and query contracts separate files named after their respective types. Do not drop `Command`, `Query`, or `Request` from published request filenames.
+- Give independent command and query contracts separate files named after their respective types, such as `CommandApproveOrder.cs` and `QueryGetOrder.cs`.
 - Local HTTP-only request and response types may share their handler's file; name that file after the handler. A closely coupled response DTO may share a published request's file; name that file after the primary request type.
 - When adding a building block, follow this rule even if nearby legacy files omit their type prefixes.
 
@@ -99,6 +99,7 @@ Use one domain-core/role layout in combined and split deployments. Keep leaf fol
 | Building Block | Placement |
 | --- | --- |
 | ApplicationRequestHandler commands and queries | `Domains/{Domain}/Roles.{Domain}[.{Purpose}]/{HandlersCommand,HandlersQuery}/` |
+| CRUD application service | The owning role's `CrudServices/` directory, for example `Roles.Ordering/CrudServices/CrudServiceOrder.cs` |
 | Local event and external subscription entry points | The owning role's `HandlersEvent/` or `Subscribers/`, keeping local invariant behavior distinct from autonomous consumption |
 | HostedService | The owning role's `HostedServices/`, in the file named for the concrete service |
 | RecurringJob / TriggeredJob | The owning role's `BackgroundWorkers/` or `Jobs/` |
