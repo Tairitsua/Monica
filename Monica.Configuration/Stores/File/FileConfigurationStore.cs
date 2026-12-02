@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using IoDirectory = System.IO.Directory;
 using IoFile = System.IO.File;
@@ -20,6 +22,8 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
         IConfigurationUnifiedVersionStore,
         IConfigurationDefinitionMaintenanceStore
 {
+    private const int MAX_PUBLICATION_REVISIONS = 200;
+
     private static readonly JsonSerializerOptions JSON_OPTIONS = new()
     {
         Encoder = ConfigurationPersistedJsonOptions.ReadableValue.Encoder,
@@ -779,7 +783,7 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
 
                 var published = PublishedDefinitionDto.FromPublication(
                     definition,
-                    batch.Publisher.PublisherKey,
+                    batch.Publisher,
                     publication.Publication.ReloadBehaviorObservation,
                     existing);
                 if (existing is not null && published.Matches(existing))
@@ -787,12 +791,12 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
                     continue;
                 }
 
-                await IoFile.WriteAllTextAsync(path, JsonSerializer.Serialize(published, JSON_OPTIONS), cancellationToken);
+                await WriteAtomicJsonAsync(path, published.RecordRevision(existing, batch.Publisher), cancellationToken);
             }
 
             await WithdrawMissingPublisherStatesAsync(
                 definitionPaths,
-                batch.Publisher.PublisherKey,
+                batch.Publisher,
                 incomingIdentities,
                 cancellationToken);
         }
@@ -817,7 +821,7 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
             EnsureDirectories();
             await WithdrawMissingPublisherStatesAsync(
                 EnumerateDefinitionPaths(cancellationToken),
-                retirement.Publisher.PublisherKey,
+                retirement.Publisher,
                 new HashSet<string>(StringComparer.Ordinal),
                 cancellationToken);
         }
@@ -870,7 +874,7 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
                 PublisherStates = dto.PublisherState is null
                     ? []
                     : [dto.PublisherState.ToModel()],
-                RevisionHistories = []
+                RevisionHistories = dto.RevisionHistories.Take(Math.Clamp(limit, 1, MAX_PUBLICATION_REVISIONS)).ToArray()
             };
         }
         finally
@@ -962,7 +966,7 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
                 IsLocallyRegistered = false,
                 HasEffectiveValue = effectiveValue is not null,
                 EffectiveValueVersion = effectiveValue?.Version,
-                PublicationHistoryCount = 0,
+                PublicationHistoryCount = definition.RevisionHistories.Count,
                 RetainedValueHistoryCount = retainedValueHistoryCount,
                 RetainedMutationGroupCount = retainedMutationGroupCount,
                 RetainedUnifiedVersionCount = retainedUnifiedVersionCount
@@ -1253,27 +1257,24 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
         }
     }
 
-    private async Task WriteUnifiedVersionIndexAsync(
+    private Task WriteUnifiedVersionIndexAsync(
         IReadOnlyList<ConfigurationUnifiedVersionSummary> summaries,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        WriteAtomicJsonAsync(GetUnifiedVersionIndexPath(), summaries, cancellationToken);
+
+    private static async Task WriteAtomicJsonAsync<T>(string path, T value, CancellationToken cancellationToken)
     {
-        var indexPath = GetUnifiedVersionIndexPath();
-        var stagingPath = $"{indexPath}.{Guid.NewGuid():N}.tmp";
+        var stagingPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            // Replace the complete index in one filesystem operation so readers never observe a partial JSON document.
-            await IoFile.WriteAllTextAsync(
-                stagingPath,
-                JsonSerializer.Serialize(summaries, JSON_OPTIONS),
-                cancellationToken);
-            IoFile.Move(stagingPath, indexPath, overwrite: true);
+            await IoFile.WriteAllTextAsync(stagingPath, JsonSerializer.Serialize(value, JSON_OPTIONS), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            // One replacement commits the current metadata and its audit event together.
+            IoFile.Move(stagingPath, path, overwrite: true);
         }
         finally
         {
-            if (IoFile.Exists(stagingPath))
-            {
-                IoFile.Delete(stagingPath);
-            }
+            _ = TryDeleteFile(stagingPath);
         }
     }
 
@@ -1510,7 +1511,7 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
 
     private static async Task WithdrawMissingPublisherStatesAsync(
         IReadOnlyList<string> definitionPaths,
-        string publisherKey,
+        ConfigurationPublisherIdentity publisher,
         IReadOnlySet<string> incomingIdentities,
         CancellationToken cancellationToken)
     {
@@ -1529,16 +1530,13 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
                 ValidatePersistedIdentity(path, existing.DefinitionKey, "definition metadata");
             }
 
-            var withdrawn = existing?.WithdrawPublisher(publisherKey);
+            var withdrawn = existing?.WithdrawPublisher(publisher.PublisherKey);
             if (existing is null || withdrawn is null || withdrawn.Matches(existing))
             {
                 continue;
             }
 
-            await IoFile.WriteAllTextAsync(
-                path,
-                JsonSerializer.Serialize(withdrawn, JSON_OPTIONS),
-                cancellationToken);
+            await WriteAtomicJsonAsync(path, withdrawn.RecordRevision(existing, publisher), cancellationToken);
         }
     }
 
@@ -1829,9 +1827,11 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
 
         public PublishedDefinitionPublisherStateDto? PublisherState { get; init; }
 
+        public IReadOnlyList<ConfigurationDefinitionPublishHistory> RevisionHistories { get; init; } = [];
+
         public static PublishedDefinitionDto FromPublication(
             ConfigurationDefinition definition,
-            string publisherKey,
+            ConfigurationPublisherIdentity publisher,
             ConfigurationReloadBehaviorObservation observation,
             PublishedDefinitionDto? existing)
         {
@@ -1848,7 +1848,8 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
                 SchemaHash = definition.SchemaHash,
                 ReloadBehavior = definition.ReloadBehavior.ToString(),
                 SchemaJson = ConfigurationDefinitionSchemaCodec.SerializeSchema(definition),
-                PublisherState = PublishedDefinitionPublisherStateDto.FromObservation(publisherKey, observation)
+                PublisherState = PublishedDefinitionPublisherStateDto.FromObservation(publisher, observation),
+                RevisionHistories = existing?.RevisionHistories ?? []
             };
             var definitionRevision = existing is null
                 ? 1
@@ -1899,6 +1900,100 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
                     : checked(Math.Max(DefinitionRevision, 0) + 1)
             };
         }
+
+        public PublishedDefinitionDto RecordRevision(PublishedDefinitionDto? previous, ConfigurationPublisherIdentity publisher)
+        {
+            if (previous is not null && previous.DefinitionRevision == DefinitionRevision) return this;
+
+            var changeKind = previous is null
+                ? ConfigurationDefinitionPublishChangeKind.Created
+                : string.Equals(previous.SchemaHash, SchemaHash, StringComparison.Ordinal)
+                    ? ConfigurationDefinitionPublishChangeKind.MetadataChanged
+                    : ConfigurationDefinitionPublishChangeKind.SchemaChanged;
+            var history = new ConfigurationDefinitionPublishHistory
+            {
+                HistoryId = Guid.NewGuid().ToString("N"),
+                DefinitionKey = DefinitionKey,
+                SectionPath = SectionPath,
+                DisplayName = DisplayName,
+                Description = Description,
+                FromProject = FromProject,
+                Category = Category,
+                ChangeKind = changeKind,
+                DefinitionRevision = DefinitionRevision,
+                PreviousSchemaVersion = previous?.SchemaVersion,
+                NewSchemaVersion = SchemaVersion,
+                PreviousSchemaHash = previous?.SchemaHash,
+                NewSchemaHash = SchemaHash,
+                PreviousSchemaJson = previous?.SchemaJson,
+                NewSchemaJson = SchemaJson,
+                ChangeSummaryJson = SummarizeRevision(previous, changeKind),
+                PublisherId = publisher.InstanceId,
+                PublisherName = publisher.Name,
+                PublisherVersion = publisher.Version,
+                PublishedTime = DateTimeOffset.UtcNow
+            };
+            return this with { RevisionHistories = RevisionHistories.Prepend(history).Take(MAX_PUBLICATION_REVISIONS).ToArray() };
+        }
+
+        private string SummarizeRevision(PublishedDefinitionDto? previous, ConfigurationDefinitionPublishChangeKind changeKind)
+        {
+            var changes = new List<PublicationChange>();
+            void AddChange(string field, string? before, string? after)
+            {
+                if (!string.Equals(before, after, StringComparison.Ordinal)) changes.Add(new(field, before, after));
+            }
+
+            if (previous is null)
+            {
+                AddChange("Definition", null, DefinitionKey);
+            }
+            else
+            {
+                AddChange(nameof(SectionPath), previous.SectionPath, SectionPath);
+                AddChange(nameof(DisplayName), previous.DisplayName, DisplayName);
+                AddChange(nameof(Description), NullIfWhiteSpace(previous.Description), Description);
+                AddChange(nameof(FromProject), previous.FromProject, FromProject);
+                AddChange(nameof(ClrTypeName), previous.ClrTypeName, ClrTypeName);
+                AddChange(nameof(Category), NullIfWhiteSpace(previous.Category), Category);
+                AddChange(nameof(ReloadBehavior), previous.ReloadBehavior, ReloadBehavior);
+                AddChange(nameof(SchemaHash), previous.SchemaHash, SchemaHash);
+                if (!string.Equals(previous.SchemaJson, SchemaJson, StringComparison.Ordinal))
+                {
+                    var previousContract = ReadValidationContract(previous.SchemaJson);
+                    var currentContract = ReadValidationContract(SchemaJson);
+                    AddChange("ValidationContract.Capability", previousContract?.Capability.ToString(), currentContract?.Capability.ToString());
+                    AddChange("ValidationContract.Revision", previousContract?.Revision, currentContract?.Revision);
+                    AddChange("SchemaJsonFingerprint", Fingerprint(previous.SchemaJson), Fingerprint(SchemaJson));
+                }
+            }
+
+            return JsonSerializer.Serialize(new { ChangeKind = changeKind.ToString(), Changes = changes }, ConfigurationPersistedJsonOptions.CompactSchema);
+        }
+
+        private static ConfigurationValidationContract? ReadValidationContract(string schemaJson)
+        {
+            try
+            {
+                using var schema = JsonDocument.Parse(schemaJson, new JsonDocumentOptions
+                {
+                    MaxDepth = ConfigurationPersistedJsonOptions.CompactSchema.MaxDepth
+                });
+                return schema.RootElement.ValueKind == JsonValueKind.Object
+                    && schema.RootElement.TryGetProperty(nameof(ConfigurationDefinition.ValidationContract), out var contract)
+                    ? contract.Deserialize<ConfigurationValidationContract>(ConfigurationPersistedJsonOptions.CompactSchema)
+                    : null;
+            }
+            catch (JsonException)
+            {
+                // A repair still records the prior envelope, even when its contract cannot be read.
+                return null;
+            }
+        }
+
+        private static string Fingerprint(string value) => $"sha256:{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)))}";
+
+        private sealed record PublicationChange(string Field, string? PreviousValue, string? NewValue);
 
         public ConfigurationPublishedDefinitionRecord ToRecord(string storeKey)
         {
@@ -1964,17 +2059,20 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
     {
         public string PublisherKey { get; init; } = "";
 
+        public string? PublisherVersion { get; init; }
+
         public string ObservationKind { get; init; } = "";
 
         public string ReloadBehavior { get; init; } = "";
 
         public static PublishedDefinitionPublisherStateDto FromObservation(
-            string publisherKey,
+            ConfigurationPublisherIdentity publisher,
             ConfigurationReloadBehaviorObservation observation)
         {
             return new PublishedDefinitionPublisherStateDto
             {
-                PublisherKey = publisherKey,
+                PublisherKey = publisher.PublisherKey,
+                PublisherVersion = publisher.Version,
                 ObservationKind = observation.Kind.ToString(),
                 ReloadBehavior = observation.Behavior.ToString()
             };
@@ -2006,6 +2104,7 @@ public sealed class FileConfigurationStore(IOptions<ConfigurationFileStoreOption
             return new ConfigurationDefinitionPublisherState
             {
                 PublisherKey = PublisherKey,
+                PublisherVersion = PublisherVersion,
                 ObservationKind = observationKind,
                 ReloadBehavior = reloadBehavior
             };

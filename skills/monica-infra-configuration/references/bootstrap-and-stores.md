@@ -58,6 +58,8 @@ For a relational store, reference `Monica.Configuration.EfCore` and select `UseD
 
 An initial `Created` event exposes `PreviousSchemaVersion`, `PreviousSchemaHash`, and `PreviousSchemaJson` as `null` in the public publication-history DTO. The EF Core read projection recognizes legacy exact-empty (`""`) prior hash/JSON values only for `Created` rows whose `PreviousSchemaVersion` is `null`, and projects those fields as `null`. Nonempty prior hash/JSON bytes, including whitespace, and every other history row retain their recorded values. This is read projection only: it does not rewrite stored rows, require a SQL migration, or change repository-wide string defaults.
 
+The File provider commits the current definition and each new canonical publication event in the same file replacement. It retains the newest 200 revisions per definition. Legacy files start with their current metadata and record future changes without creating historical events. A repeated publish with unchanged canonical metadata updates the current publisher evidence when needed. It does not create a new revision. The purge preview counts recorded File revisions before removing the definition.
+
 Runtime activation is a separate boundary. In Automatic mode, a missing document is seeded from the actual declared defaults and source-faithful binder, then checked before creation. DiagnosticOnly permits ordinary invalid values with diagnostics; FailFast refuses an invalid first seed before persistence, and operational validation faults are fatal in both modes. Existing documents are not rewritten as a startup repair. See the [policy and observed-options contract](options-and-validation.md) before selecting runtime enforcement.
 
 ## Manual hosts and shared environments

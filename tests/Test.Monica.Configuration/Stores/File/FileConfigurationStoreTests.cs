@@ -289,7 +289,7 @@ public class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task GetDefinitionPublicationOverviewAsync_WhenDefinitionChanges_ShouldExposeCurrentPublisherStateWithoutHistory()
+    public async Task GetDefinitionPublicationOverviewAsync_WhenDefinitionChanges_ShouldPersistOnlyCanonicalRevisions()
     {
         var store = CreateStore();
         var publisher = new ConfigurationPublisherIdentity
@@ -321,6 +321,7 @@ public class FileConfigurationStoreTests : IDisposable
             20,
             CancellationToken.None);
         stateOnlyOverview.DefinitionRevision.Should().Be(1);
+        stateOnlyOverview.RevisionHistories.Should().ContainSingle();
         stateOnlyOverview.PublisherStates.Should().ContainSingle();
         stateOnlyOverview.PublisherStates[0].ObservationKind
             .Should().Be(ConfigurationReloadBehaviorObservationKind.Declared);
@@ -331,7 +332,7 @@ public class FileConfigurationStoreTests : IDisposable
                 [changed]),
             CancellationToken.None);
 
-        var overview = await store.GetDefinitionPublicationOverviewAsync(
+        var overview = await CreateStore().GetDefinitionPublicationOverviewAsync(
             original.DefinitionKey,
             20,
             CancellationToken.None);
@@ -346,7 +347,50 @@ public class FileConfigurationStoreTests : IDisposable
             .Should().Be(ConfigurationReloadBehaviorObservationKind.Declared);
         overview.PublisherStates[0].ReloadBehavior
             .Should().Be(ConfigurationReloadBehavior.OnlineReloadable);
-        overview.RevisionHistories.Should().BeEmpty();
+        overview.PublisherStates[0].PublisherVersion.Should().Be(publisher.Version);
+        overview.RevisionHistories.Should().HaveCount(2);
+        var metadata = overview.RevisionHistories[0];
+        var created = overview.RevisionHistories[1];
+        created.ChangeKind.Should().Be(ConfigurationDefinitionPublishChangeKind.Created);
+        created.PreviousSchemaJson.Should().BeNull();
+        created.PreviousSchemaHash.Should().BeNull();
+        metadata.ChangeKind.Should().Be(ConfigurationDefinitionPublishChangeKind.MetadataChanged);
+        metadata.DefinitionRevision.Should().Be(2);
+        metadata.PublisherId.Should().Be("test-file-service:2");
+        metadata.PreviousSchemaVersion.Should().Be(created.NewSchemaVersion);
+        metadata.PreviousSchemaHash.Should().Be(created.NewSchemaHash);
+        metadata.PreviousSchemaJson.Should().Be(created.NewSchemaJson);
+        metadata.ChangeSummaryJson.Should().Contain(nameof(ConfigurationDefinition.DisplayName)).And.Contain(changed.DisplayName);
+        (await store.GetDefinitionPublicationOverviewAsync(original.DefinitionKey, 1, CancellationToken.None))
+            .RevisionHistories.Should().ContainSingle().Which.HistoryId.Should().Be(metadata.HistoryId);
+    }
+
+    [Fact]
+    public async Task PublishAsync_WhenLegacyEnvelopeHasNoHistory_ShouldRecordOnlyNewSchemaRevision()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var store = CreateStore();
+        var definition = TestConfigurationFactory.Definition();
+        var publisher = CreatePublisher("Test.FileLegacyPublication", "instance:1");
+        await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, [definition]), token);
+        var path = Path.Combine(_rootDirectory, "metadata", "definitions", $"{ConfigurationDefinitionIdentity.Compute(definition.DefinitionKey)}.json");
+        var document = JsonNode.Parse(await System.IO.File.ReadAllTextAsync(path, token))!.AsObject();
+        document.Remove("RevisionHistories").Should().BeTrue();
+        await System.IO.File.WriteAllTextAsync(path, document.ToJsonString(), token);
+
+        await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, [definition]), token);
+        (await store.GetDefinitionPublicationOverviewAsync(definition.DefinitionKey, 20, token)).RevisionHistories.Should().BeEmpty();
+
+        var changed = definition with { SchemaHash = "updated-schema-hash" };
+        await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, [changed]), token);
+        var revision = (await CreateStore().GetDefinitionPublicationOverviewAsync(definition.DefinitionKey, 20, token))
+            .RevisionHistories.Should().ContainSingle().Which;
+        revision.ChangeKind.Should().Be(ConfigurationDefinitionPublishChangeKind.SchemaChanged);
+        revision.DefinitionRevision.Should().Be(2);
+        revision.PreviousSchemaVersion.Should().Be(1);
+        revision.NewSchemaVersion.Should().Be(2);
+        revision.PreviousSchemaHash.Should().Be(definition.SchemaHash);
+        revision.NewSchemaHash.Should().Be(changed.SchemaHash);
     }
 
     [Fact]
@@ -479,7 +523,7 @@ public class FileConfigurationStoreTests : IDisposable
             CancellationToken.None);
         preview.CanPurge.Should().BeTrue();
         preview.HasEffectiveValue.Should().BeTrue();
-        preview.PublicationHistoryCount.Should().Be(0);
+        preview.PublicationHistoryCount.Should().Be(1);
         preview.RetainedValueHistoryCount.Should().Be(1);
         preview.RetainedMutationGroupCount.Should().Be(1);
         preview.RetainedUnifiedVersionCount.Should().Be(1);
