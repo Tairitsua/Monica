@@ -20,15 +20,50 @@ public sealed class MediatorDispatchAnalyzerTests
             }
             """);
         Assert.Empty(run.OutputErrors);
-        var diagnostics = await run.OutputCompilation.WithAnalyzers([new MediatorDispatchAnalyzer()])
+        var diagnostics = await run.OutputCompilation.WithAnalyzers([new RequestHandlerDependencyAnalyzer()])
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
-        Assert.Equal("AC1030", Assert.Single(diagnostics).Id);
+        Assert.Equal(2, diagnostics.Length);
+        Assert.All(diagnostics, diagnostic => Assert.Equal("AC1030", diagnostic.Id));
+    }
+
+    [Fact]
+    public async Task Analyze_WhenInjectingOrResolvingMediator_ShouldRejectUnusedDependenciesToo()
+    {
+        var run = GeneratorTestHarness.Run("""
+            using System;
+            using System.Collections.Generic;
+            using Microsoft.AspNetCore.Components;
+            using Microsoft.AspNetCore.Mvc;
+            using Microsoft.Extensions.DependencyInjection;
+            using Monica.Core.Mediator;
+            public sealed class Consumer(IMediator first, IEnumerable<Mediator> concrete)
+            {
+                [Inject] public IMediator Dispatcher { get; set; } = null!;
+                public void Action([FromServices] IMediator service, IServiceProvider services)
+                {
+                    _ = services.GetRequiredKeyedService<IMediator>("primary");
+                    _ = services.GetService(typeof(Mediator));
+                    _ = services.GetServices<IMediator>();
+                    Action<IMediator> endpoint = (IMediator inferred) => { };
+                    _ = ActivatorUtilities.GetServiceOrCreateInstance(services, typeof(IMediator));
+                }
+            }
+            """);
+        Assert.Empty(run.OutputErrors);
+        var diagnostics = await run.OutputCompilation.WithAnalyzers([new RequestHandlerDependencyAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        Assert.All(diagnostics, diagnostic => Assert.Equal("AC1030", diagnostic.Id));
+        var sites = diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
+            .Select(diagnostic => diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
+        Assert.Equal(["first", "concrete", "Dispatcher", "service", """services.GetRequiredKeyedService<IMediator>("primary")""",
+            "services.GetService(typeof(Mediator))", "services.GetServices<IMediator>()", "inferred",
+            "ActivatorUtilities.GetServiceOrCreateInstance(services, typeof(IMediator))"], sites);
     }
 
     [Theory]
     [InlineData("ApplicationDomain(DomainId.Shipping)")]
     [InlineData("""ApplicationRole("Shipping.Intake", "Shipping")""")]
-    public async Task Analyze_WhenDispatchingRequests_ShouldRequireGeneratedApisAcrossDomains(string ownership)
+    public async Task Analyze_WhenDispatchingRequests_ShouldRequireGeneratedApisForAllBusinessRequests(string ownership)
     {
         var foreignContracts = GeneratorTestHarness.CompileToMetadataReference("Protocol", """
             using Monica.Application.Abstractions;
@@ -89,7 +124,7 @@ public sealed class MediatorDispatchAnalyzerTests
             """, [foreignContracts, foreignCore], new ApiClientSourceGenerator());
 
         Assert.Empty(run.OutputErrors);
-        var diagnostics = await run.OutputCompilation.WithAnalyzers([new MediatorDispatchAnalyzer()])
+        var diagnostics = await run.OutputCompilation.WithAnalyzers([new RequestHandlerDependencyAnalyzer()])
             .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
         Assert.All(diagnostics, diagnostic =>
         {
@@ -97,12 +132,14 @@ public sealed class MediatorDispatchAnalyzerTests
             Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         });
         var sites = diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
+            .ThenByDescending(diagnostic => diagnostic.Location.SourceSpan.Length)
             .Select(diagnostic => diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
         Assert.Equal([
-            "services.GetRequiredService<IMediator>().Send(new CommandAccept(), token)",
+            "mediator", "services.GetRequiredService<IMediator>().Send(new CommandAccept(), token)",
+            "services.GetRequiredService<IMediator>()",
             "concrete.Send(cancellationToken: token, request: query)",
             "mediator.Send(new Orders.CheckOrder())", "mediator.Send(new CommandShip())",
-            "mediator.Send(erased)", "mediator.Send<Result>"
+            "mediator.Send(erased)", "mediator.Send<Result>", "mediator.Send(new QueryPrivate())", "mediator.Send(new LocalCheck())"
         ], sites);
     }
 }

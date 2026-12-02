@@ -3,7 +3,8 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Monica.Application.Abstractions;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
+using Monica.Core.Modularity.Abstractions;
+using Monica.Modules;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.Invocation.Models;
@@ -131,10 +132,9 @@ public sealed class QueryTransactionTests
     public async Task Query_WhenConsistencyTransactionIsExplicit_ShouldNotFlushUnrelatedTrackedChanges()
     {
         var token = TestContext.Current.CancellationToken;
-        await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
+        await using var app = await new ConsistencyQueryFactory().CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "not owned by this query" });
-        var result = await scope.Resolve<IMediator>().Send(new QueryConsistentRead(), token);
+        var result = await scope.Resolve<ITestingQueryApi>().ConsistentRead(new QueryConsistentRead(), token);
         Assert.True(result.Data!.HasTransaction);
         Assert.Equal(0, result.Data.Rows);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Empty(await db.Entries.ToListAsync(ct)), token);
@@ -161,8 +161,25 @@ public sealed class QueryHandlerReadTransaction(TransactionPrimaryContext db)
     }
 }
 
-// This private query runs on the test's receiving scope, which already tracks an unrelated change.
-public sealed record QueryConsistentRead : IQuery<QueryTransactionReceipt>;
+internal sealed class ConsistencyQueryFactory : TransactionFactory
+{
+    protected override void ConfigureMonica(IMonicaBuilder builder)
+    {
+        base.ConfigureMonica(builder);
+        builder.AddExecutionPipeline().AddBehavior<TrackBeforeQuery>(ExecutionBehaviorOrder.UnitOfWork - 1);
+    }
+
+    private sealed class TrackBeforeQuery(TransactionPrimaryContext db)
+        : IExecutionBehavior<QueryConsistentRead, Result<QueryTransactionReceipt>>
+    {
+        public Task<Result<QueryTransactionReceipt>> ExecuteAsync(
+            ExecutionContext<QueryConsistentRead> context, ExecutionDelegate<Result<QueryTransactionReceipt>> next)
+        {
+            db.Entries.Add(new OperationEntry { Name = "not owned by this query" });
+            return next();
+        }
+    }
+}
 
 public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db)
     : ApplicationRequestHandler<QueryConsistentRead, Result<QueryTransactionReceipt>>

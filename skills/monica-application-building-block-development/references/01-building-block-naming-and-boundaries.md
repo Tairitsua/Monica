@@ -43,7 +43,6 @@ These names describe support types; they do not create additional discovered kin
 | --- | --- | --- |
 | `Utility` helper | `Utils*` | Pure helper code that stays inside the domain boundary and does not deserve its own `DomainService` |
 | Facade | `*Facade` | Existing deliberate adapter; new business UI normally consumes application use cases |
-| Internal mediator handler | `CommandHandler*` for commands, `QueryHandler*` for queries, otherwise a meaningful handler name | Internal use-case orchestration through the existing mediator contract |
 | Business mapper | `Mapper{Subject}` | Named conversions in the owning domain core under `Mappers/` |
 | Response/read DTO, value object, validator | Business meaning plus an existing repository convention | Data shape, invariant value, or validation without a new building block kind |
 | Composition module | Existing `Module*` convention | Registration and host integration, for product bootstrap and explicit integrations; not one module per business feature |

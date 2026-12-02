@@ -13,9 +13,7 @@ namespace Monica.Generators.AutoController.Helpers;
 
 internal static class EndpointModelFactory
 {
-    public static string? GetPublishedDomain(INamedTypeSymbol request) => ResolveNamespace(request).Domain;
-
-    public static bool IsPublishedRequest(INamedTypeSymbol request) => GetPublishedDomain(request) is not null;
+    public static bool IsPublishedRequest(INamedTypeSymbol request) => ResolveNamespace(request).IsValidPublishedNamespace;
 
     private const string REMOTE_RESULT_ENVELOPE_INTERFACE_NAMESPACE = "Monica.Core.Results.Abstractions";
     private const string REMOTE_RESULT_ENVELOPE_INTERFACE_NAME = "IRemoteResultEnvelope`1";

@@ -49,9 +49,9 @@ public sealed class RequestHandlerDependencyAnalyzerTests
             }
 
             sealed class Consumer(Approver first, IEnumerable<Counter> counters, IOrderingCommandApi commands,
-                IOrderingQueryApi queries, IMediator mediator, IRequestHandler<QueryCount, Result<int>> queryHandler)
+                IOrderingQueryApi queries, IRequestHandler<QueryCount, Result<int>> queryHandler)
             {
-                public Consumer(Counter second) : this(null!, null!, null!, null!, null!, null!) { }
+                public Consumer(Counter second) : this(null!, null!, null!, null!, null!) { }
                 [Inject] public Counter Property { get; set; } = null!;
                 public void Run([FromServices] Approver actionService, IServiceProvider services)
                 {

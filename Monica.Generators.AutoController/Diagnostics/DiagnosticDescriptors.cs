@@ -9,12 +9,12 @@ internal static class DiagnosticDescriptors
     public static readonly DiagnosticDescriptor MediatorApiBypass = Create(
         "AC1030",
         "Application request bypasses the generated domain API",
-        "Direct mediator dispatch is restricted to an unpublished request of the caller's own domain. Use the owning domain's generated command or query API for '{0}' and publish the operation if needed.");
+        "Application code cannot use '{0}' for mediator access or dispatch. Call the generated domain command or query API, or implement an internal step directly in its owner.");
 
     public static readonly DiagnosticDescriptor DirectHandlerDependency = Create(
         "AC1029",
         "Request handler used as a service dependency",
-        "Dispatch the request through its generated command or query API, or use the mediator for an unpublished request within its owning domain. Direct dependency on handler '{0}' bypasses dispatch.");
+        "Dispatch the request through its generated domain command or query API. Direct dependency on handler '{0}' bypasses dispatch.");
 
     public static readonly DiagnosticDescriptor InvalidRequestIntent = Create(
         "AC1028",

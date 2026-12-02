@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Monica.Generators.AutoController.Diagnostics;
 using Monica.Generators.AutoController;
 using Xunit;
 
@@ -46,12 +48,15 @@ public sealed class ApplicationApiGenerationTests
     }
 
     [Fact]
-    public void Run_WhenHttpHostOwnsHandlers_ShouldGeneratePairedClientsAndReceiversInRelease()
+    public async Task Run_WhenHttpHostOwnsHandlers_ShouldGeneratePairedClientsAndReceiversInRelease()
     {
         var (protocol, handlers) = CompileBackend();
         var run = GeneratorTestHarness.RunWithReferences(Host.Replace("ApiClientTransportKind.Local", "ApiClientTransportKind.Http"),
             [protocol, handlers], new ApiClientSourceGenerator(), new HttpApiControllerSourceGenerator());
 
+        var diagnostics = await run.OutputCompilation.WithAnalyzers([new RequestHandlerDependencyAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+        diagnostics.Should().BeEmpty();
         run.OutputErrors.Should().BeEmpty();
         run.RunResult.Diagnostics.Should().BeEmpty();
         run.GeneratedSources.Keys.Should().Contain("HttpOrderingQueryApiClient.g.cs");
