@@ -18,7 +18,7 @@
             <span title="@L["Versions:Workbench:Loaded", Versions.Count]">@Versions.Count</span>
         </div>
         <div class="configuration-version-ledger-filter">
-        <MudTextField ClearIcon="@MoIcons.Close" T="string" @ref="_filterField" Value="@Search" ValueChanged="SetSearch" Placeholder="@L["Versions:Workbench:Filter"]" aria-label="@L["Versions:Workbench:Filter"]" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
+            <ConfigurationSearchBox @ref="_filterField" Value="@Search" ValueChanged="SetSearch" Label="@L["Versions:Workbench:Filter"]" />
             @if (!string.IsNullOrWhiteSpace(Search))
             {
                 <span>@L["Versions:Workbench:Matched", VisibleVersions.Count, Versions.Count]</span>
@@ -113,7 +113,7 @@
     private readonly ConfigurationOperationLifetime _lifetime = new();
     [Parameter] public string? Search { get; set; }
     private void SetSearch(string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
-    private MudTextField<string>? _filterField;
+    private ConfigurationSearchBox? _filterField;
     private long? _deletingVersion;
     private bool DeleteBusy => _deletingVersion is not null;
     private IReadOnlyList<ConfigurationUnifiedVersionSummary> VisibleVersions => string.IsNullOrWhiteSpace(Search)

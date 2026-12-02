@@ -16,7 +16,7 @@
 .cfg-dbg-chips button:focus-visible, .cfg-dbg-meter button:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
 
 .cfg-policy-card, .configuration-debug-ledger { display: grid; gap: 14px; min-width: 0; padding: 16px 20px 18px; border: 1px solid var(--mud-palette-divider); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); }
-.cfg-policy-header { display: grid; gap: 6px; }
+.cfg-policy-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 7px 10px; }
 .cfg-policy-header h2, .cfg-debug-heading h2 { margin: 0; color: var(--mud-palette-text-primary); font-size: 15px; font-weight: 650; }
 .cfg-policy-header p { margin: 2px 0 0; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.6; }
 .cfg-policy-verdict { justify-self: end; max-width: 100%; overflow-wrap: anywhere; }
@@ -60,6 +60,8 @@
 @container page (max-width: 720px) {
     .cfg-dbg-strip { padding-inline: 16px; }
     .cfg-policy-card, .configuration-debug-ledger { padding-inline: 14px; }
+    .cfg-policy-header { grid-template-columns: auto minmax(0, 1fr); }
+    .cfg-policy-verdict { grid-column: 2; justify-self: start; }
     .cfg-policy-pair { grid-template-columns: minmax(0,1fr); }
     .debug-line { grid-template-columns: 26px minmax(0,1fr) auto; gap: 3px 6px; padding-inline: 7px; }
     .cfg-debug-provider { grid-column: 2; text-align: start; }

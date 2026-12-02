@@ -28,6 +28,9 @@
 
     private ElementReference _input;
 
+    /// <summary>Restores focus to the search input without scrolling its containing workbench.</summary>
+    public ValueTask FocusAsync() => _input.FocusAsync(preventScroll: true);
+
     private Task OnInput(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
 
     private Task OnKeyDown(KeyboardEventArgs args) =>
@@ -35,7 +38,7 @@
 
     private async Task ClearAsync()
     {
-        await _input.FocusAsync(preventScroll: true);
+        await FocusAsync();
         await ValueChanged.InvokeAsync(string.Empty);
     }
 }
