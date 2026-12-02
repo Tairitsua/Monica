@@ -1,0 +1,11 @@
+<label class="kf-search">
+    <MoIcon Icon="@MoIcons.Search" Size="15px" />
+    <input type="search" aria-label="@Label" placeholder="@Label" value="@Value"
+           @oninput="args => ValueChanged.InvokeAsync(args.Value?.ToString())" />
+</label>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+}

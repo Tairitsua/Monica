@@ -1,0 +1,21 @@
+@using Microsoft.JSInterop
+@* The evidence identity changes in place when a topic drills into a group. *@
+<div @ref="_identity" class="kf-evidence-heading-content" tabindex="-1">@ChildContent</div>
+
+@code {
+    [Parameter, EditorRequired] public string Identity { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ElementReference _identity;
+    private string? _rendered;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_rendered == Identity) return;
+        _rendered = Identity;
+        // The shared sheet owns initial focus. Move focus again only when the record changes in place.
+        if (firstRender) return;
+        try { await _identity.FocusAsync(preventScroll: true); }
+        catch (JSDisconnectedException) { }
+    }
+}

@@ -1,0 +1,78 @@
+<section class="kf-dist-col" aria-label="@Title">
+    <header class="kf-dist-head"><h3>@Title</h3><span>@Subtitle</span></header>
+    @if (Stacked)
+    {
+        <div class="kf-dist-stack" aria-hidden="true">
+            @foreach (var item in Items.Where(item => item.Count != 0))
+            {
+                <span class="@item.Role.ToCssClass()" style="@("flex-grow:" + item.Count)"></span>
+            }
+        </div>
+    }
+    <div class="kf-dist-rows">
+        @for (var i = 0; i < Items.Count; i++)
+        {
+            var index = i;
+            var item = Items[i];
+            <button @key="item.Key" @ref="_buttons[item.Key]" type="button" class="kf-dist-row @item.Role.ToCssClass()"
+                    tabindex="@(Keyboard ? (index == Current ? 0 : -1) : null)"
+                    aria-pressed="@(Selected == item.Key ? "true" : "false")"
+                    @onfocus="() => _current = index" @onkeydown="e => StepAsync(e, index)"
+                    @onclick="() => SelectedChanged.InvokeAsync(item.Key)">
+                <span class="kf-dist-label"><span class="mo-vl-swatch @item.Role.ToCssClass() @(item.Count == 0 ? "mo-vl-swatch--empty" : null)" aria-hidden="true"></span>@item.Label</span>
+                <span class="kf-mini-track" aria-hidden="true">
+                    <span class="kf-mini-fill @(item.Unobserved ? "kf-unobserved" : null)" style="@($"width:{KafkaWorkspaceEvidence.Proportion(item.Count, Maximum)}")"></span>
+                </span>
+                <b class="mo-vl-mono">@item.Count</b>
+            </button>
+        }
+    </div>
+    @if ((Keyboard && Items.Count > 0) || Footer is not null)
+    {
+        <div class="kf-dist-foot">
+            @if (Keyboard && Items.Count > 0)
+            {
+                <span class="mo-vl-mono" aria-live="polite">@Items[Current].Readout</span>
+            }
+            @Footer
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<KafkaFacetItem> Items { get; set; } = [];
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public EventCallback<string> SelectedChanged { get; set; }
+    [Parameter] public bool Keyboard { get; set; }
+    [Parameter] public bool Stacked { get; set; }
+    [Parameter] public RenderFragment? Footer { get; set; }
+
+    private readonly Dictionary<string, ElementReference> _buttons = new(StringComparer.Ordinal);
+    private int _current;
+    private int Current => Math.Clamp(_current, 0, Math.Max(0, Items.Count - 1));
+    private int Maximum => Items.Select(item => item.Count).DefaultIfEmpty().Max();
+
+    protected override void OnParametersSet()
+    {
+        var visible = Items.Select(item => item.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var expired in _buttons.Keys.Where(key => !visible.Contains(key)).ToArray()) _buttons.Remove(expired);
+    }
+
+    private async Task StepAsync(KeyboardEventArgs e, int index)
+    {
+        if (!Keyboard) return;
+        var target = e.Key switch
+        {
+            "ArrowLeft" or "ArrowUp" => Math.Max(0, index - 1),
+            "ArrowRight" or "ArrowDown" => Math.Min(index + 1, Items.Count - 1),
+            "Home" => 0,
+            "End" => Items.Count - 1,
+            _ => index
+        };
+        if (target == index) return;
+        _current = target;
+        if (_buttons.TryGetValue(Items[target].Key, out var button)) await button.FocusAsync(preventScroll: true);
+    }
+}

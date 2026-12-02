@@ -1,114 +1,163 @@
-@using Monica.EventBus.Kafka.UIEventBusKafka.State
-@inject IStringLocalizer<EventBusKafkaResource> L
+@inherits KafkaWorkspaceView
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
 
-<div class="cluster-workspace">
-    <KafkaWorkspaceHeader Icon="@MoIcons.Database" Title="@L["Clusters:Title"]" Subtitle="@(State.HasLoadedConfiguration ? L["Clusters:Summary", State.Clusters.Count] : L["Common:Values:Unavailable"])">
-        <Actions>
-            <KafkaPrimaryButton StartIcon="@MoIcons.Add" Disabled="@IsBusy" OnClick="OnCreate">@L["Clusters:Actions:New"]</KafkaPrimaryButton>
-        </Actions>
-    </KafkaWorkspaceHeader>
-    <div class="cluster-tools">
-        <div class="cluster-search">
-            <MudTextField T="string" @bind-Value="_search" Immediate="true" DebounceInterval="200" Clearable="true"
-                          Label="@L["Clusters:Search:Label"]" Placeholder="@L["Clusters:Search:Placeholder"]"
-                          Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" ClearIcon="@MoIcons.Close" />
-        </div>
-        @if (State.HasLoadedConfiguration)
-        {
-        <div class="cluster-filters" aria-label="@L["Clusters:Columns:Status"]">
-            <KafkaStatusFilter Text="@L["Common:Filters:All"]" Count="@State.Clusters.Count" Color="Color.Primary" Selected="@(_statuses.Count == 0)" OnClick="ClearStatuses" />
-            @foreach (var status in Statuses)
+@{
+    var q = Q("q");
+    var status = Q("status");
+    var owner = Q("owner");
+    var list = State.Clusters;
+    var exact = list.Where(c => Match(q, c.Config.DisplayName, c.Config.ClusterId, c.Config.BootstrapServers)).ToArray();
+    var filtered = exact.Where(c => (status.Length == 0 || ClusterStatus(c) == status) &&
+                                   (owner.Length == 0 || OwnerKey(c.Ownership) == owner)).ToArray();
+    var reachable = list.Count(c => c.IsReachable);
+    var failed = list.Where(c => ClusterStatus(c) == "failed").ToArray();
+    var untested = list.Count(c => ClusterStatus(c) == "untested");
+    var pending = list.Where(c => ClusterStatus(c) is "failed" or "untested").ToArray();
+    var batch = pending.Length == 0 ? list.Where(c => c.Config.HasDirectKafkaAccess).ToArray() : pending;
+    var batchKey = pending.Length == 0 ? "Replica:ProbeAll" : failed.Length == 0 ? "Replica:ProbeUntested" : untested == 0 ? "Replica:RetryFailed" : "Replica:ProbeBatch";
+    var overrides = list.Count(c => c.OverridesDefinition);
+}
+
+@if (list.Count == 0)
+{
+    <section class="mo-vl-panel"><MoContentState>
+        <MoIcon Icon="@MoIcons.Server" Size="22px" /><h2>@L["Replica:ClusterState:none"]</h2><p>@L["Replica:ClusterGate:none"]</p>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="OnCreate">@L["Replica:NewCluster"]</MudButton>
+    </MoContentState></section>
+}
+else
+{
+    <section class="mo-vl-panel kf-cluster-workbench">
+        <header class="kf-cluster-head">
+            <div><p class="kf-kicker">@L["Replica:ReachableClusters"]</p><MoDisplayValue Value="@Number(reachable)" Unit="@L["Replica:OutOfConfigured", list.Count]" Compact="true" /></div>
+            <p class="kf-finding">
+                <MoRichFinding Template="@L["Replica:ClusterFinding"]" Values="@([Mark(reachable, MoVisualRole.Success), Mark(failed.Length, MoVisualRole.Error), Mark(untested, MoVisualRole.Neutral)])" />
+                @if (failed.FirstOrDefault() is { } broken)
+                {
+                    <MoValueMark Role="MoVisualRole.Error" Href="@Inspect("cluster", broken.Config.ClusterId)">@broken.Config.DisplayName</MoValueMark>
+                }
+            </p>
+            <MudButton Class="mo-vl-soft-action mo-vl-role--primary" StartIcon="@MoIcons.Cable" Size="Size.Small" Disabled="@(Busy || batch.Length == 0)"
+                       OnClick="@(() => OnBatch.InvokeAsync(batch))">@L[batchKey, batch.Length]</MudButton>
+        </header>
+        <div class="kf-cluster-controls">
+            <div class="kf-toolbar">
+                <div class="mo-vl-chips" role="group" aria-label="@L["Replica:ReachabilityFilter"]">
+                    <MoFilterChip Label="@L["Replica:All"]" Role="MoVisualRole.Primary" Count="@exact.Count(c => owner.Length == 0 || OwnerKey(c.Ownership) == owner)"
+                                  Pill="true" Selected="@(status.Length == 0)" SelectedChanged='() => Set("status", null)' />
+                    @foreach (var choice in new[] { "reachable", "failed", "untested", "unavailable" })
+                    {
+                        if (choice == "unavailable" && !list.Any(c => ClusterStatus(c) == choice)) continue;
+                        <MoFilterChip Label="@L[$"Replica:ClusterState:{choice}"]" Role="@ClusterRole(choice)" ShowDot="true" Pill="true"
+                                      Count="@exact.Count(c => ClusterStatus(c) == choice && (owner.Length == 0 || OwnerKey(c.Ownership) == owner))"
+                                      Selected="@(status == choice)" SelectedChanged='() => Toggle("status", choice)' />
+                    }
+                </div>
+                <KafkaSearch Label="@L["Replica:SearchClusters"]" Value="@q" ValueChanged='value => Set("q", value)' />
+            </div>
+            <div class="mo-vl-chips" role="group" aria-label="@L["Replica:ConfigurationSource"]">
+                <span class="kf-muted">@L["Replica:ConfigurationSource"]</span>
+                @foreach (var source in new[] { KafkaClusterOwnership.RuntimeOwned, KafkaClusterOwnership.ModuleConfig, KafkaClusterOwnership.ConsoleManaged })
+                {
+                    var key = OwnerKey(source);
+                    <MoFilterChip Label="@L[$"Replica:Ownership:{source}"]" Role="@OwnershipRole(source)" ShowDot="true" Pill="true"
+                                  Selected="@(owner == key)" SelectedChanged='() => Toggle("owner", key)'
+                                  Count="@exact.Count(c => c.Ownership == source && (status.Length == 0 || ClusterStatus(c) == status))" />
+                }
+                @if (q.Length + status.Length + owner.Length > 0)
+                {
+                    <button class="kf-plain" type="button" @onclick='() => Clear("q", "status", "owner")'>@L["Replica:ClearFilters"]</button>
+                }
+            </div>
+            @if (overrides != 0)
             {
-                <KafkaStatusFilter Text="@GetStatusLabel(status)" Count="@State.Clusters.Count(cluster => GetStatus(cluster) == status)"
-                                   Color="@GetStatusColor(status)" Selected="@_statuses.Contains(status)" OnClick="@(() => ToggleStatus(status))" />
+                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Replica:Overrides", overrides]</MoSemanticCallout>
             }
         </div>
+        @if (filtered.Length == 0)
+        {
+            <MoContentState><h2>@L["Replica:NoMatches"]</h2></MoContentState>
         }
-    </div>
-    @if (!State.HasLoadedConfiguration)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Database" Title="@L["Clusters:Title"]" Description="@(State.IsLoading ? L["Page:States:LoadingDescription"] : L["Common:Values:Unavailable"])" />
-    }
-    else if (State.Clusters.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Database" Title="@L["Clusters:Title"]" Description="@L["Clusters:Empty"]" AccentColor="Color.Info"
-                             ActionLabel="@L["Clusters:Actions:New"]" ActionIcon="@MoIcons.Add" ActionDisabled="@IsBusy" OnAction="OnCreate" />
-    }
-    else if (FilteredClusters.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.SearchOff" Title="@L["Clusters:Search:NoMatches"]" Description="@L["Clusters:Search:Placeholder"]"
-                             ActionLabel="@L["Common:Actions:ResetFilters"]" OnAction="ResetFilters" />
-    }
-    else
-    {
-        <KafkaTableSurface AriaLabel="@L["Clusters:Title"]">
-            <MudTable T="KafkaClusterSummary" Items="@FilteredClusters" RowsPerPage="25" Dense="true" Hover="true" Square="true" Elevation="0"
-                      Breakpoint="Breakpoint.Xs" RowClassFunc="@GetRowClass">
-                <HeaderContent>
-                    <MudTh>@L["Clusters:Columns:Name"]</MudTh><MudTh>@L["Clusters:Columns:Bootstrap"]</MudTh>
-                    <MudTh>@L["Clusters:Columns:Status"]</MudTh><MudTh>@L["Clusters:Columns:Actions"]</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@L["Clusters:Columns:Name"]">
-                        <div class="cluster-identity">
-                            <span class="cluster-display-name">@context.Config.DisplayName</span>
-                            <span class="cluster-id">@context.Config.ClusterId</span>
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="@L["Clusters:Columns:Bootstrap"]"><span class="cluster-bootstrap">@GetBootstrapText(context)</span></MudTd>
-                    <MudTd DataLabel="@L["Clusters:Columns:Status"]">
-                        <div class="cluster-evidence">
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@GetStatusColor(GetStatus(context))" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@GetStatusLabel(GetStatus(context))</MudChip>
-                            @if (!string.IsNullOrWhiteSpace(context.ErrorMessage))
+        else
+        {
+            <div class="kf-table-wrap">
+                <table class="kf-table kf-cluster-table">
+                    <thead><tr><th>@L["Replica:ClusterIdentity"]</th><th>@L["Replica:BootstrapSecurity"]</th><th>@L["Replica:BrokerInventory"]</th>
+                        <th>@L["Replica:ReachabilityFilter"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+                    @foreach (var cluster in filtered)
+                    {
+                        var id = cluster.Config.ClusterId;
+                        var health = ClusterStatus(cluster);
+                        var selected = State.SelectedClusterId == id;
+                        var locked = cluster.Ownership == KafkaClusterOwnership.RuntimeOwned;
+                        <tbody @key="id" class="@(selected ? "kf-selected" : null)">
+                            <tr class="kf-data-row">
+                                <td data-label="@L["Replica:ClusterIdentity"]">
+                                    <div class="kf-identity">
+                                        <a href="@Inspect("cluster", id)" class="mo-vl-link">@cluster.Config.DisplayName</a>
+                                        @if (selected) { <span class="mo-vl-badge mo-vl-role--primary">@L["Replica:Active"]</span> }
+                                    </div>
+                                    <div class="kf-record-meta"><code>@id</code><span class="mo-vl-badge @OwnershipRole(cluster.Ownership).ToCssClass()">@L[$"Replica:Ownership:{cluster.Ownership}"]</span></div>
+                                </td>
+                                <td data-label="@L["Replica:BootstrapSecurity"]">
+                                    <code>@(cluster.Config.HasDirectKafkaAccess ? cluster.Config.BootstrapServers : L["Clusters:Values:ExternalBootstrap"].Value)</code>
+                                    <small>@cluster.Config.SecurityProtocol @cluster.Config.SaslMechanism</small>
+                                </td>
+                                <td data-label="@L["Replica:BrokerInventory"]">
+                                    @if (cluster.IsReachable)
+                                    {
+                                        <span class="mo-vl-mono">@L["Replica:InventoryCounts", cluster.BrokerCount, Number(cluster.HasTopicInventory ? cluster.TopicCount : null), Number(cluster.HasConsumerGroupInventory ? cluster.ConsumerGroupCount : null)]</span>
+                                    }
+                                    else { <span class="kf-unobserved kf-missing">@L["Replica:Unavailable"]</span> }
+                                </td>
+                                <td data-label="@L["Replica:ReachabilityFilter"]">
+                                    <KafkaStatus Role="@ClusterRole(health)" Text="@L[$"Replica:ClusterState:{health}"]" />
+                                    @if (health is "reachable" or "failed")
+                                    {
+                                        <small><time datetime="@cluster.CapturedAt.ToString("O")">@UiTime.Format(cluster.CapturedAt)</time></small>
+                                    }
+                                </td>
+                                <td data-label="@L["Replica:Commands"]">
+                                    <div class="kf-row-actions">
+                                        @if (!selected)
+                                        {
+                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnSelect.InvokeAsync(cluster))">@L["Replica:UseCluster"]</MudButton>
+                                        }
+                                        <MudIconButton Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
+                                                       Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => OnTest.InvokeAsync(cluster))" />
+                                        <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" title="@L[locked ? "Replica:RuntimeLocked" : "Common:Actions:Edit"]" aria-label="@L["Common:Actions:Edit"]"
+                                                       Disabled="@(Busy || locked)" OnClick="@(() => OnEdit.InvokeAsync(cluster))" />
+                                        <MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error"
+                                                       title="@L[locked ? "Replica:RuntimeLocked" : cluster.Ownership == KafkaClusterOwnership.ModuleConfig ? "Replica:HostDefinition" : "Common:Actions:Delete"]"
+                                                       aria-label="@L["Common:Actions:Delete"]" Disabled="@(Busy || cluster.Ownership != KafkaClusterOwnership.ConsoleManaged)" OnClick="@(() => OnDelete.InvokeAsync(cluster))" />
+                                    </div>
+                                </td>
+                            </tr>
+                            @if (cluster.ErrorMessage is { } error || locked)
                             {
-                                <span class="cluster-error">@context.ErrorMessage</span>
+                                <tr class="kf-diagnostic"><td colspan="5">
+                                    <MoIcon Icon="@(locked ? MoIcons.Lock : MoIcons.Warning)" Size="15px" />
+                                    @if (cluster.ErrorMessage is { } message) { <span>@message</span> }
+                                    @if (locked) { <span>@L["Replica:RuntimeLocked"]</span> }
+                                </td></tr>
                             }
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="@L["Clusters:Columns:Actions"]">
-                        <div class="cluster-row-actions">
-                            <MudTooltip Text="@L["Common:Actions:Select"]"><MudIconButton Icon="@MoIcons.Success" Size="Size.Small" Disabled="@(IsBusy || !context.IsReachable)" OnClick="@(() => OnSelect.InvokeAsync(context))" aria-label="@L["Common:Actions:Select"]" /></MudTooltip>
-                            <MudTooltip Text="@L["Common:Actions:Edit"]"><MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@IsBusy" OnClick="@(() => OnEdit.InvokeAsync(context))" aria-label="@L["Common:Actions:Edit"]" /></MudTooltip>
-                            <MudTooltip Text="@L["Clusters:Actions:Test"]"><MudIconButton Icon="@MoIcons.Cable" Size="Size.Small" Disabled="@(IsBusy || !context.Config.HasDirectKafkaAccess)" OnClick="@(() => OnTest.InvokeAsync(context))" aria-label="@L["Clusters:Actions:Test"]" /></MudTooltip>
-                            <MudTooltip Text="@L["Common:Actions:Delete"]"><MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error" Disabled="@IsBusy" OnClick="@(() => OnDelete.InvokeAsync(context))" aria-label="@L["Common:Actions:Delete"]" /></MudTooltip>
-                        </div>
-                    </MudTd>
-                </RowTemplate>
-                <PagerContent><MudTablePager PageSizeOptions="@KafkaTablePageSizes.Standard" RowsPerPageString="@L["Common:Pagination:RowsPerPage"]" InfoFormat="@L["Common:Pagination:InfoFormat"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /></PagerContent>
-            </MudTable>
-        </KafkaTableSurface>
-    }
-</div>
+                        </tbody>
+                    }
+                </table>
+            </div>
+        }
+        <footer class="kf-grid-foot">@L["Replica:Results", filtered.Length, list.Count]</footer>
+    </section>
+}
 
 @code {
-    private string _search = string.Empty;
-    private readonly HashSet<string> _statuses = [];
-    private static readonly string[] Statuses = ["reachable", "failed", "untested", "limited"];
-    [Parameter, EditorRequired] public EventBusKafkaPageState State { get; set; } = default!;
-    /// <summary>Gets or sets the optional owner-supplied disable state; null uses the page state's busy state.</summary>
-    [Parameter] public bool? InteractionBusy { get; set; }
+    [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback OnCreate { get; set; }
-    [Parameter] public EventCallback OnRefresh { get; set; }
     [Parameter] public EventCallback<KafkaClusterSummary> OnSelect { get; set; }
     [Parameter] public EventCallback<KafkaClusterSummary> OnEdit { get; set; }
     [Parameter] public EventCallback<KafkaClusterSummary> OnDelete { get; set; }
     [Parameter] public EventCallback<KafkaClusterSummary> OnTest { get; set; }
-    private bool IsBusy => InteractionBusy ?? State.IsBusy;
-    private List<KafkaClusterSummary> FilteredClusters => State.Clusters.Where(cluster =>
-        (_statuses.Count == 0 || _statuses.Contains(GetStatus(cluster))) &&
-        (string.IsNullOrWhiteSpace(_search) || cluster.Config.DisplayName.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ||
-         cluster.Config.ClusterId.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase) ||
-         cluster.Config.BootstrapServers.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
-    private static string GetStatus(KafkaClusterSummary cluster) => cluster.IsReachable ? "reachable" :
-        !cluster.Config.HasDirectKafkaAccess ? "limited" : !string.IsNullOrWhiteSpace(cluster.ErrorMessage) ? "failed" : "untested";
-    private string GetStatusLabel(string status) => status switch {
-        "reachable" => L["Clusters:Status:Reachable"], "failed" => L["Clusters:Status:ConnectionFailed"],
-        "limited" => L["Clusters:Status:Limited"], _ => L["Clusters:Status:Unknown"] };
-    private static Color GetStatusColor(string status) => status switch {
-        "reachable" => Color.Success, "failed" => Color.Error, "limited" => Color.Warning, _ => Color.Default };
-    private string GetBootstrapText(KafkaClusterSummary cluster) => string.IsNullOrWhiteSpace(cluster.Config.BootstrapServers) ? L["Clusters:Values:ExternalBootstrap"] : cluster.Config.BootstrapServers;
-    private string GetRowClass(KafkaClusterSummary cluster, int _) => cluster.Config.ClusterId == State.SelectedClusterId ? "cluster-row--selected" : string.Empty;
-    private void ClearStatuses() => _statuses.Clear();
-    private void ToggleStatus(string status) { if (!_statuses.Add(status)) _statuses.Remove(status); }
-    private void ResetFilters() { _search = string.Empty; _statuses.Clear(); }
+    [Parameter] public EventCallback<IReadOnlyList<KafkaClusterSummary>> OnBatch { get; set; }
+    private RenderFragment Mark(int count, MoVisualRole role) => @<MoValueMark Role="role">@count</MoValueMark>;
 }

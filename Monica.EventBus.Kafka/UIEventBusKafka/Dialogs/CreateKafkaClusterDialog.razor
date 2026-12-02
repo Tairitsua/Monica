@@ -18,7 +18,6 @@
                          aria-labelledby="cluster-identity-heading">
                     <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
                         <div class="cluster-section-header">
-                            <span class="cluster-section-marker" aria-hidden="true">01</span>
                             <div class="cluster-section-copy">
                                 <h2 id="cluster-identity-heading" class="cluster-section-title">
                                     @L["Clusters:Dialog:Sections:Identity:Title"]
@@ -40,7 +39,7 @@
                                 <MudItem xs="12" md="6">
                                     <MudTextField T="string"
                                                   @bind-Value="_model.ClusterId"
-                                                  Label="@L["Clusters:Fields:ClusterId"]" />
+                                                  Label="@L["Clusters:Fields:ClusterId"]" ReadOnly="@(Cluster is not null)" />
                                 </MudItem>
                                 <MudItem xs="12">
                                     <MudTextField T="string"
@@ -56,7 +55,6 @@
                          aria-labelledby="cluster-connection-heading">
                     <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
                         <div class="cluster-section-header">
-                            <span class="cluster-section-marker" aria-hidden="true">02</span>
                             <div class="cluster-section-copy">
                                 <h2 id="cluster-connection-heading" class="cluster-section-title">
                                     @L["Clusters:Dialog:Sections:ConnectionOwnership:Title"]
@@ -79,15 +77,6 @@
                                                   @bind-Value="_model.JmxEndpoint"
                                                   Label="@L["Clusters:Fields:JmxEndpoint"]" HelperText="@L["Clusters:Fields:JmxHint"]" />
                                 </MudItem>
-                                <MudItem xs="12" md="6">
-                                    <div class="cluster-toggle-field">
-                                        <MudSwitch T="bool"
-                                                   @bind-Value="_model.CredentialsManagedExternally"
-                                                   Color="Color.Info">
-                                            @L["Clusters:Fields:CredentialsManagedExternally"]
-                                        </MudSwitch>
-                                    </div>
-                                </MudItem>
                             </MudGrid>
                         </div>
                     </MudPaper>
@@ -97,7 +86,6 @@
                          aria-labelledby="cluster-security-heading">
                     <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
                         <div class="cluster-section-header">
-                            <span class="cluster-section-marker" aria-hidden="true">03</span>
                             <div class="cluster-section-copy">
                                 <h2 id="cluster-security-heading" class="cluster-section-title">
                                     @L["Clusters:Dialog:Sections:Security:Title"]

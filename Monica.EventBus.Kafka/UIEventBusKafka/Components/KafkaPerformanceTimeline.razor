@@ -1,0 +1,177 @@
+@using System.Globalization
+@inject IStringLocalizer<EventBusKafkaResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+
+<section class="kf-timeline">
+    <header class="kf-region-heading"><div><h2>@L["Replica:Timeline"]</h2><p>@L["Replica:TimelineBody"]</p></div></header>
+    <div class="kf-reasons" aria-hidden="true">
+        @Legend("Replica:WriteRate", MoVisualRole.Primary)
+        @Legend("Replica:ConsumeRate", MoVisualRole.Info)
+        @Legend("Replica:Lag", MoVisualRole.Warning)
+        <span><span class="mo-vl-swatch kf-unobserved"></span>@L["Replica:FailedCapture"]</span>
+    </div>
+    @if (Samples.Count == 0)
+    {
+        <MoContentState Compact="true"><p>@L["Replica:NoSnapshot"]</p></MoContentState>
+    }
+    else
+    {
+        var current = Current;
+        <div class="kf-chart">
+            <div class="kf-axis kf-axis-start mo-vl-mono" aria-hidden="true">
+                <span class="kf-axis-unit">@L["Replica:RateUnit"]</span>
+                @for (var tick = 4; tick >= 0; tick--) { <span>@AxisNumber(MaxRate * tick / 4)</span> }
+            </div>
+            <div class="kf-plot">
+                <svg viewBox="0 0 864 175" preserveAspectRatio="none" aria-hidden="true">
+                    <defs><pattern id="@_pattern" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                        <line class="kf-hatch-line" x1="0" x2="0" y1="0" y2="8" stroke-width="3" />
+                    </pattern></defs>
+                    @for (var tick = 0; tick <= 4; tick++)
+                    {
+                        var y = tick * PlotHeight / 4;
+                        <line class="kf-chart-grid" x1="0" x2="864" y1="@y" y2="@y" />
+                    }
+                    @for (var i = 0; i < Samples.Count; i++)
+                    {
+                        var sample = Samples[i];
+                        var x = X(i);
+                        var width = Math.Min(48, 864d / Samples.Count * .5);
+                        @if (!sample.HasMetadata)
+                        {
+                            <rect x="@Svg(x - width / 2)" y="0" width="@Svg(width)" height="175" fill="@($"url(#{_pattern})")" />
+                        }
+                        else if (sample.Lag is { } lag)
+                        {
+                            var top = Y(lag, MaxLag);
+                            <rect class="kf-chart-lag" x="@Svg(x - width / 2)" y="@Svg(top)" width="@Svg(width)" height="@Svg(PlotHeight - top)" rx="2" />
+                        }
+                    }
+                    @foreach (var series in Series)
+                    {
+                        <path class="@series.Class" d="@Path(series.Read)" fill="none" vector-effect="non-scaling-stroke" />
+                        @for (var i = 0; i < Samples.Count; i++)
+                        {
+                            if (series.Read(Samples[i]) is { } value)
+                            {
+                                <circle class="@series.Class" cx="@Svg(X(i))" cy="@Svg(Y(value, MaxRate))" r="3" vector-effect="non-scaling-stroke" />
+                            }
+                        }
+                    }
+                    <line class="kf-chart-cursor" x1="@Svg(X(current))" x2="@Svg(X(current))" y1="0" y2="175" />
+                </svg>
+                <div class="kf-chart-targets" aria-hidden="true">
+                    @for (var i = 0; i < Samples.Count; i++)
+                    {
+                        var index = i;
+                        <button type="button" tabindex="-1" title="@Readout(index)" @onclick="() => Select(index)"></button>
+                    }
+                </div>
+            </div>
+            <div class="kf-axis kf-axis-end mo-vl-mono" aria-hidden="true">
+                <span class="kf-axis-unit">@L["Replica:Lag"]</span>
+                @for (var tick = 4; tick >= 0; tick--) { <span>@AxisNumber(MaxLag * tick / 4)</span> }
+            </div>
+            <div class="kf-xaxis mo-vl-mono" aria-hidden="true">
+                @foreach (var i in TickIndices) { <span>@UiTime.FormatTime(Samples[i].At)</span> }
+            </div>
+        </div>
+        <div class="kf-chart-caption">
+            <p class="mo-vl-mono" aria-live="polite">@Readout(current)</p>
+            <div class="mo-vl-chips" role="group" aria-label="@L["Replica:Timeline"]">
+                @for (var i = 0; i < Samples.Count; i++)
+                {
+                    var index = i;
+                    var sample = Samples[index];
+                    <button @ref="_buttons[sample.At]" @key="sample.At" class="kf-sample-pill mo-vl-mono @(!sample.HasMetadata ? "kf-unobserved" : null)" type="button"
+                            tabindex="@(index == current ? "0" : "-1")" aria-pressed="@(index == current ? "true" : "false")" aria-label="@Readout(index)"
+                            @onclick="() => Select(index)" @onkeydown="e => StepAsync(e, index)">#@(index + 1) @UiTime.FormatTime(sample.At)</button>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<KafkaPerformanceObservation> Samples { get; set; } = [];
+    private const int PlotHeight = 175;
+    private readonly string _pattern = $"kf-missing-{Guid.NewGuid():N}";
+    private DateTimeOffset? _selected;
+    private readonly Dictionary<DateTimeOffset, ElementReference> _buttons = new();
+    private int Current
+    {
+        get
+        {
+            if (_selected is { } selected)
+            {
+                for (var i = 0; i < Samples.Count; i++) if (Samples[i].At == selected) return i;
+            }
+            return Samples.Count - 1;
+        }
+    }
+
+    private static readonly (string Class, Func<KafkaPerformanceObservation, double?> Read)[] Series =
+        [("kf-chart-write", item => item.Write), ("kf-chart-consume", item => item.Consume)];
+    private double MaxRate => Ceiling(Samples.SelectMany(s => new[] { s.Write ?? 0, s.Consume ?? 0 }).DefaultIfEmpty().Max());
+    private double MaxLag => Ceiling(Samples.Select(s => (double)(s.Lag ?? 0)).DefaultIfEmpty().Max());
+    private IEnumerable<int> TickIndices => new[] { 0, Samples.Count / 2, Samples.Count - 1 }.Distinct();
+
+    protected override void OnParametersSet()
+    {
+        var visible = Samples.Select(sample => sample.At).ToHashSet();
+        foreach (var expired in _buttons.Keys.Where(key => !visible.Contains(key)).ToArray()) _buttons.Remove(expired);
+    }
+
+    private RenderFragment Legend(string key, MoVisualRole role) =>
+        @<span class="@role.ToCssClass()"><span class="mo-vl-swatch @role.ToCssClass()" aria-hidden="true"></span>@L[key]</span>;
+
+    private void Select(int index) => _selected = Samples[index].At;
+    private async Task StepAsync(KeyboardEventArgs e, int index)
+    {
+        var next = e.Key switch
+        {
+            "ArrowLeft" => Math.Max(0, index - 1),
+            "ArrowRight" => Math.Min(Samples.Count - 1, index + 1),
+            "Home" => 0,
+            "End" => Samples.Count - 1,
+            _ => index
+        };
+        if (index == next) return;
+        Select(next);
+        if (_buttons.TryGetValue(Samples[next].At, out var button)) await button.FocusAsync(preventScroll: true);
+    }
+
+    private string Readout(int i)
+    {
+        var sample = Samples[i];
+        var unavailable = L["Replica:Unavailable"].Value;
+        return sample.HasMetadata
+            ? L["Replica:SampleReadout", i + 1, Samples.Count, UiTime.FormatTime(sample.At),
+                sample.Write?.ToString("N1") ?? unavailable, sample.Consume?.ToString("N1") ?? unavailable, sample.Lag?.ToString("N0") ?? unavailable]
+            : L["Replica:FailedReadout", i + 1, Samples.Count, UiTime.FormatTime(sample.At)];
+    }
+
+    private string Path(Func<KafkaPerformanceObservation, double?> read)
+    {
+        var points = new List<string>();
+        var previous = false;
+        for (var i = 0; i < Samples.Count; i++)
+        {
+            var value = read(Samples[i]);
+            if (value is { } actual) points.Add($"{(previous ? 'L' : 'M')}{Svg(X(i))} {Svg(Y(actual, MaxRate))}");
+            previous = value.HasValue;
+        }
+        return string.Join(' ', points);
+    }
+
+    private double X(int i) => 864d * (i + .5) / Samples.Count;
+    private static double Y(double value, double maximum) => PlotHeight * (1 - value / maximum);
+    private static string Svg(double x) => x.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string AxisNumber(double x) => x.ToString("N0", CultureInfo.CurrentCulture);
+    private static double Ceiling(double x)
+    {
+        if (x <= 4) return 4;
+        var step = Math.Max(1, Math.Pow(10, Math.Floor(Math.Log10(x))) / 2);
+        return Math.Ceiling(x / (4 * step)) * 4 * step;
+    }
+}

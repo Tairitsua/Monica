@@ -1,73 +1,173 @@
-@using Monica.EventBus.Kafka.UIEventBusKafka.Support
-@using Monica.EventBus.Kafka.UIEventBusKafka.State
-@inject IStringLocalizer<EventBusKafkaResource> L
-@{ var groups = FilteredGroups; }
-<div class="group-workspace">
-    <KafkaWorkspaceHeader Icon="@MoIcons.Users" Title="@L["ConsumerGroups:Title"]"
-                          Subtitle="@(State.HasLoadedConsumerGroups ? L["ConsumerGroups:FilteredSummary", groups.Count, State.ConsumerGroups.Count] : L["Common:Values:Unavailable"])" />
-    <div class="group-tools">
-        <div class="group-search"><MudTextField T="string" @bind-Value="_search" Immediate="true" DebounceInterval="200" Clearable="true" Label="@L["ConsumerGroups:Search:Label"]" Placeholder="@L["ConsumerGroups:Search:Placeholder"]"
-                           Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" ClearIcon="@MoIcons.Close" /></div>
-        @if (State.HasLoadedConsumerGroups)
-        {
-        <div class="group-filters" aria-label="@L["ConsumerGroups:Columns:State"]">
-            <KafkaStatusFilter Text="@L["Common:Filters:All"]" Count="@State.ConsumerGroups.Count" Color="Color.Primary" Selected="@(_states.Count == 0)" OnClick="ClearStates" />
-            @foreach (var state in GroupStates)
-            {
-                <KafkaStatusFilter Text="@KafkaConsumerGroupStateDisplay.GetText(state, L)" Count="@State.ConsumerGroups.Count(group => NormalizeState(group.State) == state)"
-                                   Color="@KafkaConsumerGroupStateDisplay.GetColor(state)" Selected="@_states.Contains(state)" OnClick="@(() => ToggleState(state))" />
-            }
+@inherits KafkaWorkspaceView
+@using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
+@{
+    var groups = Groups(State);
+    var q = Q("q");
+    var wireState = Q("state");
+    var lifecycle = wireState.Length == 0 ? "" : StateKey(wireState);
+    var lagTier = Q("lag");
+    var sort = Q("sort");
+    var attention = groups.Where(g => g.Attention).ToArray();
+    var latest = State.LatestPerformance;
+    var known = groups.Where(g => Match(q, g.Record.GroupId) || g.Metrics.Any(m => Match(q, m.TopicName))).ToArray();
+    var withLag = known.Where(g => LagFilter(g, lagTier)).ToArray();
+    var selected = withLag.Where(g => lifecycle.Length == 0 || g.State == lifecycle);
+    var sorted = sort switch
+    {
+        "name" => selected.OrderBy(g => g.Record.GroupId, StringComparer.Ordinal),
+        "members" => selected.OrderByDescending(g => g.HasError ? -1 : g.Record.MemberCount),
+        "lag" => selected.OrderByDescending(g => g.Lag),
+        _ => selected.OrderByDescending(g => g.HasError || g.State == "dead").ThenByDescending(g => g.Attention).ThenByDescending(g => g.Lag)
+    };
+    var rows = sorted.ToArray();
+    var maximum = groups.Select(g => g.Lag.GetValueOrDefault()).DefaultIfEmpty().Max();
+    var first = attention.OrderByDescending(g => g.HasError || g.State == "dead").ThenByDescending(g => g.Lag).FirstOrDefault();
+    var unassigned = groups.Where(g => g.Unassigned > 0).ToArray();
+    var states = StateOptions.Select(key =>
+    {
+        var portion = groups.Where(g => g.State == key).ToArray();
+        long? lag = portion.All(g => g.Lag.HasValue) ? portion.Sum(g => g.Lag.GetValueOrDefault()) : null;
+        return new KafkaFacetItem(key, L[$"Replica:GroupState:{key}"], portion.Length, GroupRole(key), false,
+            L["Replica:StateReadout", L[$"Replica:GroupState:{key}"].Value, portion.Length, groups.Count, Number(lag)]);
+    }).ToArray();
+    var observedStates = states.Where(s => s.Count > 0 || s.Key == lifecycle).ToArray();
+    var tiers = new (string Key, MoVisualRole Role)[] { ("error", MoVisualRole.Error), ("high", MoVisualRole.Warning), ("low", MoVisualRole.Info), ("zero", MoVisualRole.Success) }
+        .Select(t => new KafkaFacetItem(t.Key, L[$"Replica:LagTier:{t.Key}"], groups.Count(g => g.LagTier == t.Key), t.Role, t.Key == "error")).ToArray();
+}
+@if (!State.HasLoadedConsumerGroups)
+{
+    <section class="mo-vl-panel"><MoContentState><h2>@L["Replica:Unavailable"]</h2><p>@(State.ConsumerGroupsError ?? L["Replica:PartialEvidenceBody"].Value)</p></MoContentState></section>
+}
+else
+{
+    <section class="mo-vl-panel kf-signature">
+        <div class="kf-decision">
+            <div><p class="kf-kicker">@L["Replica:GroupsNeedingAttention"]</p>
+                <MoDisplayValue Value="@Number(attention.Length)" Unit="@L["Replica:GroupPopulation", groups.Count]" Compact="true" />
+            </div>
+            <p class="kf-finding">
+                @if (first is null) { @L["Replica:GroupCalm", groups.Count] }
+                else { <MoRichFinding Template="@L["Replica:OverviewGroupFinding"]" Values="@([CountMark(attention.Length), GroupLink(first)])" /> }
+                @if (unassigned.Length > 0) { <span>@L["Replica:UnassignedFinding", unassigned.Sum(g => g.Unassigned), unassigned.Length]</span> }
+                @if (latest?.TotalLag is null && groups.Count > 0) { <span>@L["Replica:GroupLagIncomplete"]</span> }
+            </p>
         </div>
+        <div class="kf-instrument">
+            <header class="kf-region-heading"><div><h2>@L["Replica:GroupDistribution"]</h2><p>@L["Replica:GroupDistributionBody"]</p></div>
+                <small class="kf-muted">@L["Replica:GroupMemberPopulation", groups.Where(g => !g.HasError).Sum(g => g.Record.MemberCount)]</small>
+            </header>
+            <div class="kf-distributions kf-two">
+                <KafkaDistribution Title="@L["Replica:LifecycleMix"]" Items="@observedStates" Stacked="true" Keyboard="true" Selected="@lifecycle" SelectedChanged='value => Set("state", lifecycle == value ? null : WireState(value))'>
+                    <Footer>
+                        @if (states.Any(s => s.Count == 0))
+                        {
+                            <span>@L["Replica:ZeroStates", string.Join(" · ", states.Where(s => s.Count == 0).Select(s => s.Label))]</span>
+                        }
+                    </Footer>
+                </KafkaDistribution>
+                <KafkaDistribution Title="@L["Replica:LagTiers"]" Items="@tiers" Selected="@lagTier" SelectedChanged='value => Toggle("lag", value)'>
+                    <Footer>
+                        @if (unassigned.Length > 0)
+                        {
+                            <MoFilterChip Label="@L["Replica:Unassigned"]" Pill="true" ShowDot="true" Role="MoVisualRole.Warning" Count="@unassigned.Length"
+                                          Selected='@(lagTier == "unassigned")' SelectedChanged='() => Toggle("lag", "unassigned")' />
+                        }
+                    </Footer>
+                </KafkaDistribution>
+            </div>
+        </div>
+    </section>
+    <section class="mo-vl-panel kf-inventory">
+        <header class="kf-region-heading">
+            <span class="kf-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Users" Size="16px" /></span>
+            <h2>@L["Replica:GroupInventory"]</h2><small class="kf-muted">@L["Replica:Results", rows.Length, groups.Count]</small>
+        </header>
+        <div class="kf-toolbar">
+            <KafkaSearch Label="@L["Replica:SearchGroups"]" Value="@q" ValueChanged='value => Set("q", value)' />
+            <div class="mo-vl-chips" role="group" aria-label="@L["Replica:LifecycleMix"]">
+                <MoFilterChip Label="@L["Replica:All"]" Count="@withLag.Length" Pill="true" Role="MoVisualRole.Primary" Selected="@(lifecycle.Length == 0)" SelectedChanged='() => Set("state", null)' />
+                @foreach (var key in StateOptions.Where(k => k == lifecycle || groups.Any(g => g.State == k)))
+                {
+                    <MoFilterChip Label="@L[$"Replica:GroupState:{key}"]" Count="@withLag.Count(g => g.State == key)" Pill="true" ShowDot="true"
+                                  Role="@GroupRole(key)" Selected="@(lifecycle == key)" SelectedChanged='() => Set("state", lifecycle == key ? null : WireState(key))' />
+                }
+                @if (lagTier.Length > 0)
+                {
+                    <MoFilterChip Label="@L[$"Replica:LagTier:{lagTier}"]" Selected="true" Icon="@MoIcons.Close" SelectedChanged='() => Set("lag", null)' />
+                }
+                @if (q.Length + lifecycle.Length + lagTier.Length + sort.Length != 0)
+                {
+                    <button class="kf-plain" type="button" @onclick='() => Clear("q", "state", "lag", "sort")'>@L["Replica:ClearFilters"]</button>
+                }
+            </div>
+            <div class="kf-sort">
+                <MudSelect T="string" Value="@(sort.Length == 0 ? "attention" : sort)" ValueChanged='value => Set("sort", value == "attention" ? null : value)'
+                           Class="mo-select-compact" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
+                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                    @foreach (var item in new[] { "attention", "name", "lag", "members" })
+                    {
+                        <MudSelectItem T="string" Value="@item">@L[$"Replica:SortBy:{item}"]</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+        @if (rows.Length == 0)
+        {
+            <MoContentState><h2>@L[groups.Count == 0 ? "ConsumerGroups:Empty" : "Replica:NoMatches"]</h2></MoContentState>
         }
-    </div>
-    @if (!string.IsNullOrWhiteSpace(State.ConsumerGroupsError)) { <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@State.ConsumerGroupsError</MudAlert> }
-    @if (!State.CanAdminSelectedCluster)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Lock" Title="@L["ConsumerGroups:Title"]" Description="@L["ConsumerGroups:Unavailable"]" AccentColor="Color.Warning" />
-    }
-    else if (!State.HasLoadedConsumerGroups)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Users" Title="@L["ConsumerGroups:Title"]" Description="@(State.IsBusy || State.IsLoading ? L["ConsumerGroups:Loading"] : L["Common:Values:Unavailable"])" />
-    }
-    else if (State.ConsumerGroups.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.UsersOff" Title="@L["ConsumerGroups:Title"]" Description="@L["ConsumerGroups:Empty"]" />
-    }
-    else if (groups.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.SearchOff" Title="@L["ConsumerGroups:Search:NoMatches"]" Description="@L["ConsumerGroups:Search:Placeholder"]" ActionLabel="@L["Common:Actions:ResetFilters"]" OnAction="ResetFilters" />
-    }
-    else
-    {
-        <KafkaTableSurface AriaLabel="@L["ConsumerGroups:Title"]" AccentColor="Color.Secondary">
-            <MudTable T="KafkaConsumerGroupSummary" Items="@groups" RowsPerPage="25" Dense="true" Hover="true" Square="true" Elevation="0" Breakpoint="Breakpoint.Xs">
-                <HeaderContent><MudTh>@L["ConsumerGroups:Columns:GroupId"]</MudTh><MudTh>@L["ConsumerGroups:Columns:State"]</MudTh><MudTh>@L["ConsumerGroups:Columns:Members"]</MudTh><MudTh>@L["ConsumerGroups:Columns:Lag"]</MudTh></HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@L["ConsumerGroups:Columns:GroupId"]"><div class="consumer-group-identity"><span class="consumer-group-id">@context.GroupId</span>@if (!string.IsNullOrWhiteSpace(context.ErrorMessage)) { <span class="consumer-group-diagnostic">@context.ErrorMessage</span> }</div></MudTd>
-                    <MudTd DataLabel="@L["ConsumerGroups:Columns:State"]"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@KafkaConsumerGroupStateDisplay.GetColor(context.State)" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@KafkaConsumerGroupStateDisplay.GetText(context.State, L)</MudChip></MudTd>
-                    <MudTd DataLabel="@L["ConsumerGroups:Columns:Members"]"><MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Users" Disabled="@IsBusy" aria-label="@L["ConsumerGroups:Actions:ViewMembers", context.GroupId]" OnClick="@(() => OnViewMembers.InvokeAsync(context))">@(string.IsNullOrWhiteSpace(context.ErrorMessage) ? context.MemberCount.ToString() : L["Common:Values:Unavailable"].Value)</MudButton></MudTd>
-                    <MudTd DataLabel="@L["ConsumerGroups:Columns:Lag"]"><span class="consumer-group-lag">@KafkaMetricDisplayFormatter.FormatOptionalInt64(context.TotalLag, L["ConsumerGroups:Values:LagUnknown"])</span></MudTd>
-                </RowTemplate>
-                <PagerContent><MudTablePager PageSizeOptions="@KafkaTablePageSizes.Standard" RowsPerPageString="@L["Common:Pagination:RowsPerPage"]" InfoFormat="@L["Common:Pagination:InfoFormat"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /></PagerContent>
-            </MudTable>
-        </KafkaTableSurface>
-    }
-</div>
+        else
+        {
+            <div class="kf-table-wrap"><table class="kf-table">
+                <thead><tr><th>@L["Replica:GroupIdentity"]</th><th>@L["Replica:Lifecycle"]</th><th>@L["ConsumerGroups:Columns:Members"]</th>
+                    <th>@L["Replica:Lag"]</th><th>@L["Workbench:Titles:Topics"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        var name = row.Record.GroupId;
+                        var url = Inspect("group", name);
+                        <tr class="kf-data-row" @key="name">
+                            <td data-label="@L["Replica:GroupIdentity"]"><a href="@url" class="mo-vl-link mo-vl-mono">@name</a>
+                                @if (row.HasError) { <small class="kf-tone mo-vl-role--error">@row.Record.ErrorMessage</small> }
+                            </td>
+                            <td data-label="@L["Replica:Lifecycle"]"><KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(row.Record.State, L)" Role="@GroupRole(row.State)" /></td>
+                            <td data-label="@L["ConsumerGroups:Columns:Members"]"><strong class="mo-vl-mono @(row.HasError ? "kf-unobserved kf-missing" : null)">@Number(row.HasError ? null : row.Record.MemberCount)</strong>
+                                @if (row.Unassigned != 0) { <small class="kf-tone mo-vl-role--warning">@L["Replica:UnassignedCount", row.Unassigned]</small> }
+                            </td>
+                            <td data-label="@L["Replica:Lag"]"><span class="kf-ledger-meter @LagRole(row.Lag).ToCssClass()">
+                                <span class="kf-mini-track @(row.Lag is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(row.Lag, maximum)}")"></span></span>
+                                <strong class="mo-vl-mono">@Number(row.Lag)</strong></span>
+                            </td>
+                            <td data-label="@L["Workbench:Titles:Topics"]"><div class="kf-record-meta">
+                                @foreach (var metric in row.Metrics)
+                                {
+                                    <a class="mo-vl-badge mo-vl-role--info" href="@Inspect("group", name, topic: metric.TopicName)">@metric.TopicName</a>
+                                }
+                                @if (row.Metrics.Count == 0) { <span class="kf-muted">@L["Replica:Unavailable"]</span> }
+                            </div></td>
+                            <td data-label="@L["Replica:Commands"]"><MudIconButton Size="Size.Small" Icon="@MoIcons.Info" Href="@url" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+        <footer class="kf-grid-foot">@L["Replica:Results", rows.Length, groups.Count]</footer>
+    </section>
+}
+
 @code {
-    private string _search = string.Empty;
-    private readonly HashSet<string> _states = [];
-    private static readonly string[] GroupStates = ["STABLE", "PREPARINGREBALANCE", "COMPLETINGREBALANCE", "EMPTY", "DEAD", "UNKNOWN"];
-    [Parameter, EditorRequired] public EventBusKafkaPageState State { get; set; } = default!;
-    /// <summary>Gets or sets the optional owner-supplied disable state; null uses the page state's busy state.</summary>
-    [Parameter] public bool? InteractionBusy { get; set; }
-    [Parameter] public EventCallback OnRefresh { get; set; }
-    [Parameter] public EventCallback<KafkaConsumerGroupSummary> OnViewMembers { get; set; }
-    private bool IsBusy => InteractionBusy ?? State.IsBusy;
-    private List<KafkaConsumerGroupSummary> FilteredGroups => State.ConsumerGroups.Where(group =>
-        (string.IsNullOrWhiteSpace(_search) || group.GroupId.Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase)) &&
-        (_states.Count == 0 || _states.Contains(NormalizeState(group.State)))).ToList();
-    private static string NormalizeState(string state) => GroupStates.Contains(state.ToUpperInvariant()) ? state.ToUpperInvariant() : "UNKNOWN";
-    private void ClearStates() => _states.Clear();
-    private void ToggleState(string state) { if (!_states.Add(state)) _states.Remove(state); }
-    private void ResetFilters() { _search = string.Empty; _states.Clear(); }
+    private static readonly string[] StateOptions = ["stable", "preparing", "completing", "empty", "dead", "unknown"];
+
+    private static string WireState(string key) => key switch
+    {
+        "preparing" => "PREPARINGREBALANCE",
+        "completing" => "COMPLETINGREBALANCE",
+        _ => key.ToUpperInvariant()
+    };
+
+    private static bool LagFilter(KafkaGroupEvidence group, string key) =>
+        key.Length == 0 || (key == "unassigned" ? group.Unassigned > 0 : group.LagTier == key);
+
+    private RenderFragment CountMark(int count) => @<MoValueMark Role="MoVisualRole.Warning">@count</MoValueMark>;
+    private RenderFragment GroupLink(KafkaGroupEvidence group) =>
+        @<MoValueMark Role="@GroupRole(group.State)" Href="@Inspect("group", group.Record.GroupId)">@group.Record.GroupId</MoValueMark>;
 }

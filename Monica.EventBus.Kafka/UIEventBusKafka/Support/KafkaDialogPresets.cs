@@ -12,16 +12,6 @@ internal static class KafkaDialogPresets
     /// </summary>
     public static DialogOptions Standard => Create(MaxWidth.Medium);
 
-    /// <summary>
-    /// Gets a full-width option set for message-preview dialogs.
-    /// </summary>
-    public static DialogOptions Message => Create(MaxWidth.Large);
-
-    /// <summary>
-    /// Gets a full-width option set for evidence-rich detail dialogs.
-    /// </summary>
-    public static DialogOptions Detail => Create(MaxWidth.ExtraExtraLarge);
-
     private static DialogOptions Create(MaxWidth maxWidth) => new()
     {
         CloseOnEscapeKey = true,

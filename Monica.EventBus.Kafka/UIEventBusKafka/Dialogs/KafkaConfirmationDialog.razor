@@ -1,0 +1,18 @@
+@inject IStringLocalizer<EventBusKafkaResource> L
+
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+    <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
+    <DialogContent><p>@Message</p><code style="white-space:pre-line;overflow-wrap:anywhere">@Identity</code></DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="@(() => Dialog.Close(DialogResult.Ok(true)))">@Action</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Message { get; set; } = "";
+    [Parameter, EditorRequired] public string Identity { get; set; } = "";
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+}

@@ -1,111 +1,218 @@
-@using Monica.EventBus.Kafka.UIEventBusKafka.State
-@inject IStringLocalizer<EventBusKafkaResource> L
-
-@{ var topics = FilteredTopics; }
-<div class="topic-workspace">
-    <KafkaWorkspaceHeader Icon="@MoIcons.Folder" Title="@L["Topics:Title"]"
-                          Subtitle="@(State.HasLoadedTopics ? L["Topics:Summary", topics.Count, State.Topics.Count] : L["Common:Values:Unavailable"])">
-        <Actions>
-            <KafkaPrimaryButton StartIcon="@MoIcons.Add" Disabled="@(IsBusy || !State.CanAdminSelectedCluster)" OnClick="OnCreate">@L["Topics:Actions:Create"]</KafkaPrimaryButton>
-        </Actions>
-    </KafkaWorkspaceHeader>
-    <div class="topic-tools">
-        <div class="topic-search"><MudTextField T="string" @bind-Value="_searchText" Immediate="true" DebounceInterval="200" Label="@L["Topics:Search:Label"]" Placeholder="@L["Topics:Search:Placeholder"]"
-                           Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" ClearIcon="@MoIcons.Close" /></div>
-        @if (State.HasLoadedTopics)
-        {
-        <div class="topic-filters" aria-label="@L["Topics:Search:Label"]">
-            <KafkaStatusFilter Text="@L["Common:Filters:All"]" Count="@State.Topics.Count" Color="Color.Primary" Selected="@(_filters.Count == 0)" OnClick="ClearFilters" />
-            <KafkaStatusFilter Text="@L["Topics:Filters:Application"]" Count="@State.Topics.Count(t => !t.IsInternal)" Color="Color.Info" Selected="@_filters.Contains("application")" OnClick="@(() => ToggleFilter("application"))" />
-            <KafkaStatusFilter Text="@L["Topics:Filters:Internal"]" Count="@State.Topics.Count(t => t.IsInternal)" Color="Color.Default" Selected="@_filters.Contains("internal")" OnClick="@(() => ToggleFilter("internal"))" />
-            <KafkaStatusFilter Text="@L["Topics:Filters:MetadataUnavailable"]" Count="@State.Topics.Count(t => !t.IsMetadataAvailable)" Color="Color.Warning" Selected="@_filters.Contains("unavailable")" OnClick="@(() => ToggleFilter("unavailable"))" />
+@inherits KafkaWorkspaceView
+@using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
+@{
+    var topics = State.Topics;
+    var q = Q("q");
+    var scope = Q("scope");
+    var topology = Q("topo");
+    var ret = Q("ret");
+    var sort = Q("sort");
+    var application = topics.Count(t => !t.IsInternal);
+    var faults = topics.Where(t => !t.IsMetadataAvailable).ToArray();
+    var risky = topics.Where(IsSingleReplica).ToArray();
+    var skewed = topics.Where(IsSkewed).ToArray();
+    var scale = topics.Select(t => t.RetainedMessageCount.GetValueOrDefault()).DefaultIfEmpty().Max();
+    var text = topics.Where(t => Match(q, t.TopicName)).ToArray();
+    var possible = text.Where(t => Topology(t, topology) && (ret.Length == 0 || RetentionBucket(t.RetentionMs) == ret)).ToArray();
+    var selected = possible.Where(t => Scope(t, scope));
+    var ordered = sort switch
+    {
+        "name" => selected.OrderBy(t => t.TopicName, StringComparer.Ordinal),
+        "partitions" => selected.OrderByDescending(t => t.IsMetadataAvailable ? t.Partitions : -1).ThenBy(t => t.TopicName, StringComparer.Ordinal),
+        "attention" => selected.OrderByDescending(t => (!t.IsMetadataAvailable ? 4 : 0) + (IsSingleReplica(t) ? 2 : 0) + (IsSkewed(t) ? 1 : 0))
+            .ThenByDescending(t => t.RetainedMessageCount),
+        _ => selected.OrderByDescending(t => t.RetainedMessageCount).ThenBy(t => t.TopicName, StringComparer.Ordinal)
+    };
+    var rows = ordered.ToArray();
+    var metrics = State.LatestPerformance;
+    var groupCounts = (metrics?.ConsumerGroupMetrics ?? []).ToLookup(row => row.TopicName, StringComparer.Ordinal);
+}
+@if (!State.HasLoadedTopics)
+{
+    <section class="mo-vl-panel"><MoContentState>
+        <h2>@L["Replica:Unavailable"]</h2><p>@(State.TopicsError ?? L["Replica:PartialEvidenceBody"].Value)</p>
+    </MoContentState></section>
+}
+else
+{
+    <section class="mo-vl-panel kf-signature">
+        <div class="kf-decision">
+            <div><p class="kf-kicker">@L["Replica:ApplicationTopics"]</p>
+                <MoDisplayValue Value="@Number(application)" Unit="@L["Replica:TopicPopulation", topics.Count, topics.Count - application]" Compact="true" />
+            </div>
+            <p class="kf-finding">
+                @if (faults.Length + risky.Length + skewed.Length == 0) { @L["Replica:TopicCalm", application] }
+                @if (faults.FirstOrDefault() is { } fault) { @TopicFinding("Replica:OverviewTopicFinding", faults.Length, fault, MoVisualRole.Error) }
+                @if (risky.FirstOrDefault() is { } risk) { @TopicFinding("Replica:ReplicaFinding", risky.Length, risk, MoVisualRole.Warning) }
+                @if (skewed.FirstOrDefault() is { } skew) { @TopicFinding("Replica:SkewFinding", skewed.Length, skew, MoVisualRole.Warning) }
+                @if (topics.Any(t => t.IsMetadataAvailable && t.RetainedMessageCount is null)) { <span>@L["Replica:PartialWatermarks"]</span> }
+            </p>
         </div>
+        <div class="kf-instrument">
+            <header class="kf-region-heading"><div><h2>@L["Replica:TopicDistribution"]</h2><p>@L["Replica:TopicDistributionBody"]</p></div></header>
+            <div class="kf-distributions">
+                <KafkaDistribution Title="@L["Replica:ReplicationHealth"]" Items="@HealthItems(topics)" Selected="@scope"
+                                   SelectedChanged='value => Toggle("scope", value)' />
+                <KafkaDistribution Title="@L["Replica:PartitionScale"]" Subtitle="@L["Replica:PartitionSkewRule"]" Items="@TopologyItems(topics)" Selected="@topology"
+                                   SelectedChanged='value => Toggle("topo", value)' />
+                <KafkaDistribution Title="@L["Replica:RetentionMix"]" Items="@RetentionItems(topics)" Selected="@ret"
+                                   SelectedChanged='value => Toggle("ret", value)' />
+            </div>
+        </div>
+    </section>
+
+    <section class="mo-vl-panel kf-inventory">
+        <header class="kf-region-heading">
+            <span class="kf-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Folder" Size="16px" /></span>
+            <h2>@L["Replica:TopicInventory"]</h2><small class="kf-muted">@L["Replica:Results", rows.Length, topics.Count]</small>
+        </header>
+        <div class="kf-toolbar">
+            <KafkaSearch Label="@L["Replica:SearchTopics"]" Value="@q" ValueChanged='value => Set("q", value)' />
+            <div class="mo-vl-chips" role="group" aria-label="@L["Replica:ScopeFilter"]">
+                @foreach (var choice in new[] { "", "application", "internal", "unavailable", "rf1" })
+                {
+                    <MoFilterChip Pill="true" Label="@L[choice.Length == 0 ? "Replica:All" : $"Replica:TopicScope:{choice}"]"
+                                  Count="@possible.Count(t => Scope(t, choice))" ShowDot="@(choice.Length != 0)" Role="@ScopeRole(choice)"
+                                  Selected="@(choice == scope)" SelectedChanged='() => Toggle("scope", choice)' />
+                }
+                @if (q.Length + scope.Length + topology.Length + ret.Length + sort.Length != 0)
+                {
+                    <button class="kf-plain" type="button" @onclick='() => Clear("q", "scope", "topo", "ret", "sort")'>@L["Replica:ClearFilters"]</button>
+                }
+            </div>
+            <div class="kf-sort">
+                <MudSelect T="string" Value="@(sort.Length == 0 ? "retained" : sort)" ValueChanged='value => Set("sort", value == "retained" ? null : value)'
+                           Class="mo-select-compact" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
+                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                    @foreach (var item in new[] { "retained", "name", "partitions", "attention" })
+                    {
+                        <MudSelectItem T="string" Value="@item">@L[$"Replica:SortBy:{item}"]</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+        @if (topology.Length + ret.Length > 0 || scope is "healthy" or "skewed")
+        {
+            <div class="kf-active-filters mo-vl-chips">
+                @if (topology.Length > 0) { <MoFilterChip Label="@L[$"Replica:Topology:{topology}"]" Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("topo", null)' /> }
+                @if (ret.Length > 0) { <MoFilterChip Label="@L[$"Replica:RetentionBucket:{ret}"]" Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("ret", null)' /> }
+                @if (scope == "healthy") { <MoFilterChip Label="@L["Replica:TopicScope:healthy"]" Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("scope", null)' /> }
+            </div>
         }
-    </div>
-    @if (!string.IsNullOrWhiteSpace(State.TopicsError))
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@State.TopicsError</MudAlert>
-    }
-    @if (!State.CanAdminSelectedCluster)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Lock" Title="@L["Topics:Title"]" Description="@L["Topics:Unavailable"]" AccentColor="Color.Warning" />
-    }
-    else if (!State.HasLoadedTopics)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Folder" Title="@L["Topics:Title"]" Description="@(State.IsBusy || State.IsLoading ? L["Topics:Loading"] : L["Common:Values:Unavailable"])" />
-    }
-    else if (State.Topics.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.Folder" Title="@L["Topics:Title"]" Description="@L["Topics:Empty"]" ActionLabel="@L["Topics:Actions:Create"]" ActionIcon="@MoIcons.Add" ActionDisabled="@IsBusy" OnAction="OnCreate" />
-    }
-    else if (topics.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.SearchOff" Title="@L["Topics:Search:NoMatches"]" Description="@L["Topics:Search:Placeholder"]" ActionLabel="@L["Common:Actions:ResetFilters"]" OnAction="ResetFilters" />
-    }
-    else
-    {
-        <KafkaTableSurface AriaLabel="@L["Topics:Title"]" AccentColor="Color.Info">
-            <MudTable T="KafkaTopicSummary" Items="@topics" @bind-RowsPerPage="_rowsPerPage" Dense="true" Hover="true" Square="true" Elevation="0" Breakpoint="Breakpoint.Xs">
-                <HeaderContent><MudTh>@L["Topics:Columns:Name"]</MudTh><MudTh>@L["Topics:Columns:Partitions"] / @L["Topics:Columns:Replication"]</MudTh><MudTh>@L["Topics:Columns:RetainedMessages"]</MudTh><MudTh>@L["Topics:Columns:Retention"]</MudTh><MudTh>@L["Topics:Columns:Actions"]</MudTh></HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@L["Topics:Columns:Name"]">
-                        <div class="topic-identity">
-                            <span class="topic-name">@context.TopicName</span>
-                            @if (context.IsInternal) { <span class="topic-description">@L["Topics:Values:Internal"]</span> }
-                            @if (!context.IsMetadataAvailable) {
-                                <span class="topic-metadata-warning"><MoIcon Icon="@MoIcons.Warning" Size="1.25rem" />@L["Topics:Values:MetadataUnavailable", context.MetadataError ?? string.Empty]</span>
-                            }
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="@($"{L["Topics:Columns:Partitions"]} / {L["Topics:Columns:Replication"]}")">
-                        <div class="topic-topology">
-                            <span>@L["Topics:Columns:Partitions"]: @(context.IsMetadataAvailable ? context.Partitions.ToString() : L["Common:Values:Unavailable"].Value)</span>
-                            <span>@L["Topics:Columns:Replication"]: @(context.IsMetadataAvailable ? context.ReplicationFactor.ToString() : L["Common:Values:Unavailable"].Value)</span>
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="@L["Topics:Columns:RetainedMessages"]">@KafkaMetricDisplayFormatter.FormatOptionalInt64(context.RetainedMessageCount, L["Topics:Values:RetainedMessagesUnknown"])</MudTd>
-                    <MudTd DataLabel="@L["Topics:Columns:Retention"]">@FormatRetention(context.RetentionMs)</MudTd>
-                    <MudTd DataLabel="@L["Topics:Columns:Actions"]">
-                        <MudMenu Icon="@MoIcons.MoreVertical" Size="Size.Small" Dense="true" Disabled="@IsBusy" AriaLabel="@L["Topics:Actions:OpenMenu", context.TopicName]">
-                            <MudMenuItem Icon="@MoIcons.Eye" OnClick="@(() => OnViewMessages.InvokeAsync(context))">@L["Topics:Actions:Messages"]</MudMenuItem>
-                            <MudMenuItem Icon="@MoIcons.Database" OnClick="@(() => OnViewBacklog.InvokeAsync(context))">@L["Topics:Actions:Backlog"]</MudMenuItem>
-                            <MudMenuItem Icon="@MoIcons.Users" OnClick="@(() => OnViewConsumerGroups.InvokeAsync(context))">@L["Topics:Actions:ConsumerGroups"]</MudMenuItem>
-                            <MudMenuItem Icon="@MoIcons.Split" Disabled="@(!context.IsMetadataAvailable)" OnClick="@(() => OnIncreasePartitions.InvokeAsync(context))">@L["Topics:Actions:Partitions"]</MudMenuItem>
-                            <MudMenuItem Icon="@MoIcons.Clock" Disabled="@(!context.IsMetadataAvailable)" OnClick="@(() => OnUpdateRetention.InvokeAsync(context))">@L["Topics:Actions:Retention"]</MudMenuItem>
-                            <MudDivider />
-                            <MudMenuItem Icon="@MoIcons.ClearList" IconColor="Color.Error" Disabled="@(!context.IsMetadataAvailable || context.IsInternal)" OnClick="@(() => OnClearMessages.InvokeAsync(context))">@L["Topics:Actions:ClearMessages"]</MudMenuItem>
-                            <MudMenuItem Icon="@MoIcons.Delete" IconColor="Color.Error" OnClick="@(() => OnDelete.InvokeAsync(context))">@L["Common:Actions:Delete"]</MudMenuItem>
-                        </MudMenu>
-                    </MudTd>
-                </RowTemplate>
-                <PagerContent><MudTablePager PageSizeOptions="@KafkaTablePageSizes.Standard" RowsPerPageString="@L["Common:Pagination:RowsPerPage"]" InfoFormat="@L["Common:Pagination:InfoFormat"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /></PagerContent>
-            </MudTable>
-        </KafkaTableSurface>
-    }
-</div>
+        @if (rows.Length == 0)
+        {
+            <MoContentState><h2>@L[topics.Count == 0 ? "Topics:Empty" : "Replica:NoMatches"]</h2>
+                @if (topics.Count == 0) { <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@Busy" OnClick="OnCreate">@L["Replica:CreateTopic"]</MudButton> }
+            </MoContentState>
+        }
+        else
+        {
+            <div class="kf-table-wrap"><table class="kf-table">
+                <thead><tr><th>@L["Replica:TopicIdentity"]</th><th>@L["Replica:TopologyLabel"]</th><th>@L["Replica:Retention"]</th>
+                    <th>@L["Replica:Retained"]</th><th>@L["Workbench:Titles:ConsumerGroups"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+                <tbody>
+                    @foreach (var row in rows)
+                    {
+                        var mutable = !Busy && row.IsMetadataAvailable && !row.IsInternal;
+                        var attached = groupCounts[row.TopicName].Count();
+                        var groupCount = metrics is not null && metrics.TotalLag.HasValue ? Number(attached) : attached > 0 ? $"{Number(attached)}+" : Number(null);
+                        <tr @key="row.TopicName" class="kf-data-row">
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName)">@row.TopicName</a>
+                                <div class="kf-record-meta">
+                                    @if (row.IsInternal) { <span class="mo-vl-badge mo-vl-role--neutral">@L["Replica:TopicScope:internal"]</span> }
+                                    @if (!row.IsMetadataAvailable) { <KafkaStatus Role="MoVisualRole.Error" Text="@row.MetadataError" /> }
+                                    @if (IsSingleReplica(row)) { <span class="mo-vl-badge mo-vl-role--warning">RF=1</span> }
+                                </div>
+                            </td>
+                            <td data-label="@L["Replica:TopologyLabel"]">
+                                <strong class="mo-vl-mono">@(row.IsMetadataAvailable ? $"{row.Partitions}P · RF {row.ReplicationFactor}" : Number(null))</strong>
+                                @if (IsSkewed(row) && row.LargestRetainedPartition is { } hot)
+                                {
+                                    <small class="kf-tone mo-vl-role--warning">@L["Replica:HotPartition", hot.Partition, Proportion(hot.RetainedMessageCount, row.RetainedMessageCount!.Value)]</small>
+                                }
+                            </td>
+                            <td data-label="@L["Replica:Retention"]"><strong>@Retention(row.RetentionMs, L)</strong>
+                                @if (row.RetentionMs is { } ms) { <small class="mo-vl-mono">@L["Replica:Milliseconds", Number(ms)]</small> }
+                            </td>
+                            <td data-label="@L["Replica:Retained"]"><span class="kf-ledger-meter mo-vl-role--third">
+                                <span class="kf-mini-track @(row.RetainedMessageCount is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(row.RetainedMessageCount, scale)}")"></span></span>
+                                <strong class="mo-vl-mono">@Number(row.RetainedMessageCount)</strong></span>
+                            </td>
+                            <td data-label="@L["Workbench:Titles:ConsumerGroups"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName, "groups")">@groupCount</a></td>
+                            <td data-label="@L["Replica:Commands"]">
+                                <div class="kf-row-actions">
+                                    <MudIconButton Size="Size.Small" Icon="@MoIcons.List" Href="@Inspect("topic", row.TopicName)" aria-label="@L["Common:Actions:Details"]" title="@L["Common:Actions:Details"]" />
+                                    <MudMenu Icon="@MoIcons.MoreHorizontal" Size="Size.Small" Disabled="@(!mutable)" aria-label="@L["Replica:TopicActions", row.TopicName]">
+                                        <MudMenuItem OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))">@L["Replica:IncreasePartitions"]</MudMenuItem>
+                                        <MudMenuItem OnClick="@(() => OnUpdateRetention.InvokeAsync(row))">@L["Replica:EditRetention"]</MudMenuItem>
+                                        <MudMenuItem OnClick="@(() => OnClearMessages.InvokeAsync(row))">@L["Topics:Actions:ClearMessages"]</MudMenuItem>
+                                        <MudMenuItem OnClick="@(() => OnDelete.InvokeAsync(row))">@L["Common:Actions:Delete"]</MudMenuItem>
+                                    </MudMenu>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+        <footer class="kf-grid-foot">@L["Replica:Results", rows.Length, topics.Count]</footer>
+    </section>
+}
+
 @code {
-    private string _searchText = string.Empty;
-    private int _rowsPerPage = 25;
-    private readonly HashSet<string> _filters = [];
-    [Parameter, EditorRequired] public EventBusKafkaPageState State { get; set; } = default!;
-    /// <summary>Gets or sets the optional owner-supplied disable state; null uses the page state's busy state.</summary>
-    [Parameter] public bool? InteractionBusy { get; set; }
+    [Parameter] public bool Busy { get; set; }
     [Parameter] public EventCallback OnCreate { get; set; }
-    [Parameter] public EventCallback OnRefresh { get; set; }
-    [Parameter] public EventCallback<KafkaTopicSummary> OnDelete { get; set; }
-    [Parameter] public EventCallback<KafkaTopicSummary> OnViewMessages { get; set; }
-    [Parameter] public EventCallback<KafkaTopicSummary> OnViewBacklog { get; set; }
-    [Parameter] public EventCallback<KafkaTopicSummary> OnViewConsumerGroups { get; set; }
     [Parameter] public EventCallback<KafkaTopicSummary> OnIncreasePartitions { get; set; }
     [Parameter] public EventCallback<KafkaTopicSummary> OnUpdateRetention { get; set; }
     [Parameter] public EventCallback<KafkaTopicSummary> OnClearMessages { get; set; }
-    private bool IsBusy => InteractionBusy ?? State.IsBusy;
-    private List<KafkaTopicSummary> FilteredTopics => State.Topics.Where(topic =>
-        (string.IsNullOrWhiteSpace(_searchText) || topic.TopicName.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)) &&
-        (_filters.Count == 0 || (_filters.Contains("application") && !topic.IsInternal) ||
-         (_filters.Contains("internal") && topic.IsInternal) || (_filters.Contains("unavailable") && !topic.IsMetadataAvailable))).ToList();
-    private string FormatRetention(long? value) => value is null ? L["Topics:Values:RetentionUnknown"] : L["Topics:Values:RetentionMs", value.Value];
-    private void ClearFilters() => _filters.Clear();
-    private void ToggleFilter(string filter) { if (!_filters.Add(filter)) _filters.Remove(filter); }
-    private void ResetFilters() { _searchText = string.Empty; _filters.Clear(); }
+    [Parameter] public EventCallback<KafkaTopicSummary> OnDelete { get; set; }
+
+    private bool IsSingleReplica(KafkaTopicSummary t) => t.IsMetadataAvailable && !t.IsInternal && t.ReplicationFactor == 1 && (State.SelectedCluster?.BrokerCount ?? 0) > 1;
+    private bool Scope(KafkaTopicSummary t, string key) => key switch
+    {
+        "application" => !t.IsInternal,
+        "internal" => t.IsInternal,
+        "rf1" => IsSingleReplica(t),
+        "unavailable" => !t.IsMetadataAvailable,
+        "healthy" => t.IsMetadataAvailable && !t.IsInternal && !IsSingleReplica(t),
+        "skewed" => IsSkewed(t),
+        _ => true
+    };
+
+    private static bool Topology(KafkaTopicSummary row, string key) => key.Length == 0 || (row.IsMetadataAvailable && key switch
+    {
+        "skewed" => IsSkewed(row),
+        "large" => row.Partitions >= 4,
+        "medium" => row.Partitions is 2 or 3,
+        "single" => row.Partitions == 1,
+        _ => true
+    });
+
+    private static MoVisualRole ScopeRole(string key) => key switch
+    {
+        "healthy" => MoVisualRole.Success,
+        "rf1" => MoVisualRole.Warning,
+        "unavailable" => MoVisualRole.Error,
+        "internal" => MoVisualRole.Neutral,
+        "application" => MoVisualRole.Info,
+        _ => MoVisualRole.Primary
+    };
+
+    private KafkaFacetItem[] HealthItems(IReadOnlyList<KafkaTopicSummary> items) =>
+        new[] { "healthy", "rf1", "unavailable", "internal" }.Select(key =>
+            new KafkaFacetItem(key, L[$"Replica:TopicScope:{key}"], items.Count(t => Scope(t, key)), ScopeRole(key), key == "unavailable")).ToArray();
+
+    private KafkaFacetItem[] TopologyItems(IReadOnlyList<KafkaTopicSummary> items) =>
+        new (string Key, MoVisualRole Role)[] { ("skewed", MoVisualRole.Warning), ("large", MoVisualRole.Third), ("medium", MoVisualRole.Info), ("single", MoVisualRole.Neutral) }
+            .Select(item => new KafkaFacetItem(item.Key, L[$"Replica:Topology:{item.Key}"], items.Count(t => Topology(t, item.Key)), item.Role)).ToArray();
+
+    private KafkaFacetItem[] RetentionItems(IReadOnlyList<KafkaTopicSummary> items) =>
+        new (string Key, MoVisualRole Role)[] { ("short", MoVisualRole.Info), ("standard", MoVisualRole.Third), ("long", MoVisualRole.Primary), ("default", MoVisualRole.Neutral) }
+            .Select(item => new KafkaFacetItem(item.Key, L[$"Replica:RetentionBucket:{item.Key}"], items.Count(t => RetentionBucket(t.RetentionMs) == item.Key), item.Role)).ToArray();
+
+    private RenderFragment TopicFinding(string key, int count, KafkaTopicSummary topic, MoVisualRole role) =>
+        @<MoRichFinding Template="@L[key]" Values="@([Mark(Number(count), role), TopicLink(topic, role)])" />;
+    private RenderFragment Mark(string value, MoVisualRole role) => @<MoValueMark Role="role">@value</MoValueMark>;
+    private RenderFragment TopicLink(KafkaTopicSummary topic, MoVisualRole role) =>
+        @<MoValueMark Role="role" Href="@Inspect("topic", topic.TopicName)">@topic.TopicName</MoValueMark>;
 }

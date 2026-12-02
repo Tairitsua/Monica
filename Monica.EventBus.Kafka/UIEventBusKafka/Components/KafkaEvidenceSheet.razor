@@ -1,0 +1,404 @@
+@inherits KafkaWorkspaceView
+@implements IAsyncDisposable
+@using Monica.UI.Shared.Components.Json
+@using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
+@inject KafkaConsoleFacade Facade
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+
+<MoSideSheet Open="true" OpenChanged="SheetVisibilityChanged" FocusHeadingOnOpen="true" Width="640px" Class="kf-evidence-sheet"
+             Compact="true" InsetHeader="true" WrapTabs="true" TonalTabs="true"
+             TitleContent="@TitleBlock" HeaderContent="@HeaderBlock"
+             ChildContent="@BodyBlock" TabPanels="@(Topic is not null && Drill is null ? TabsBlock : null)"
+             ActiveTabIndex="@TabIndex" ActiveTabIndexChanged="ChangeTab" />
+
+@code {
+    [Parameter, EditorRequired] public string Target { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback OnDismiss { get; set; }
+    [Parameter] public EventCallback<KafkaClusterSummary> OnTest { get; set; }
+    [Parameter] public EventCallback<KafkaTopicSummary> OnClearMessages { get; set; }
+    [Parameter] public EventCallback<KafkaTopicSummary> OnPartitions { get; set; }
+    [Parameter] public EventCallback<KafkaTopicSummary> OnRetention { get; set; }
+
+    private const int PREVIEW_LIMIT = 20;
+    private readonly HashSet<Task> _reads = [];
+    private CancellationTokenSource? _read;
+    private (string Cluster, string Subject, string Tab, string? Topic, int? Partitions)? _loaded;
+    private bool _loading;
+    private bool _disposed;
+    private string? _failure;
+    private KafkaTopicBacklogSnapshot? _backlog;
+    private KafkaTopicMessageBatch? _messages;
+    private IReadOnlyList<KafkaConsumerGroupSummary>? _topicGroups;
+    private KafkaConsumerMetricsSnapshot? _group;
+    private static readonly string[] Tabs = ["backlog", "messages", "groups"];
+
+    private int Separator => Target.IndexOf(':');
+    private string Kind => Separator > 0 ? Target[..Separator] : "";
+    private string Name => Separator > 0 ? Target[(Separator + 1)..] : Target;
+    private string? Drill => Kind == "topic" ? KafkaWorkbenchQuery.Get(Navigation, "group") : null;
+    private string? GroupScope => Drill is not null ? Name : KafkaWorkbenchQuery.Get(Navigation, "topic");
+    private string Heading => Drill ?? Cluster?.Config.DisplayName ?? Name;
+    private int TabIndex => Math.Max(0, Array.IndexOf(Tabs, Q("tab")));
+    private KafkaClusterSummary? Cluster => Kind == "cluster" ? State.Clusters.FirstOrDefault(c => c.Config.ClusterId == Name) : null;
+    private KafkaTopicSummary? Topic => Kind == "topic" ? State.Topics.FirstOrDefault(t => t.TopicName == Name) : null;
+    private KafkaConsumerGroupSummary? Group => State.ConsumerGroups.FirstOrDefault(g => g.GroupId == (Drill ?? Name));
+
+    protected override Task OnParametersSetAsync() => LoadAsync(force: false);
+
+    private Task SheetVisibilityChanged(bool open) => open ? Task.CompletedTask : OnDismiss.InvokeAsync();
+
+    private void ChangeTab(int index)
+    {
+        if (index >= 0 && index < Tabs.Length && TabIndex != index)
+            Set("tab", index == 0 ? null : Tabs[index]);
+    }
+
+    private Task ReloadAsync() => LoadAsync(force: true);
+    private async Task ClearMessagesAsync()
+    {
+        if (Topic is not { } topic) return;
+        await OnClearMessages.InvokeAsync(topic);
+        if (!_disposed) await ReloadAsync();
+    }
+
+    private async Task LoadAsync(bool force)
+    {
+        if (_disposed || !State.CanAdminSelectedCluster || State.SelectedClusterId is not { } cluster) return;
+        var subject = Drill ?? Name;
+        var tab = Drill is not null || Kind == "group" ? "group" : Kind == "topic" && Topic?.IsMetadataAvailable == true ? Tabs[TabIndex] : null;
+        if (tab is null) return;
+        var key = (cluster, subject, tab, GroupScope, Topic?.Partitions);
+        if (!force && _loaded == key) return;
+        var same = _loaded == key;
+        _loaded = key;
+        _read?.Cancel();
+        var read = new CancellationTokenSource();
+        _read = read;
+        _loading = true;
+        _failure = null;
+        if (!same && tab == "group") _group = null;
+        var pending = ReadAsync(cluster, subject, tab, GroupScope, read.Token);
+        _reads.Add(pending);
+        try { await pending; }
+        catch (OperationCanceledException) when (read.IsCancellationRequested) { }
+        finally
+        {
+            _reads.Remove(pending);
+            if (ReferenceEquals(_read, read))
+            {
+                _read = null;
+                _loading = false;
+            }
+            read.Dispose();
+        }
+    }
+
+    private async Task ReadAsync(string cluster, string subject, string tab, string? scope, CancellationToken token)
+    {
+        switch (tab)
+        {
+            case "group":
+                Apply(await Facade.CaptureConsumerMetricsAsync(cluster, scope, subject, token), value => _group = value, token);
+                break;
+            case "backlog":
+                Apply(await Facade.GetTopicBacklogAsync(cluster, subject, token), value => _backlog = value, token);
+                break;
+            case "messages":
+                Apply(await Facade.ReadTopicMessagesAsync(new KafkaTopicMessagesRequest { ClusterId = cluster, TopicName = subject, MaxMessages = PREVIEW_LIMIT }, token),
+                    value => _messages = value, token);
+                break;
+            case "groups":
+                Apply(await Facade.ListTopicConsumerGroupsAsync(cluster, subject, token), value => _topicGroups = value, token);
+                break;
+        }
+    }
+
+    private void Apply<T>(Result<T> result, Action<T> accept, CancellationToken token)
+    {
+        if (_disposed || token.IsCancellationRequested) return;
+        if (result.IsSuccess() && result.Data is { } value)
+            accept(value);
+        else
+            _failure = result.Message ?? L["Replica:Unavailable"].Value;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (_read is not null) await _read.CancelAsync();
+        try { await Task.WhenAll(_reads.ToArray()); }
+        catch (OperationCanceledException) when (_disposed) { }
+    }
+
+    private RenderFragment TitleBlock => @<div class="kf-evidence-title"><KafkaEvidenceHeading Identity="@Heading">
+        @if (Drill is not null)
+        {
+            <MudIconButton Icon="@MoIcons.ArrowLeft" title="@L["Replica:BackToTopic"]" aria-label="@L["Replica:BackToTopic"]"
+                           OnClick='() => Set("group", null)' />
+        }
+        else
+        {
+            <span class="kf-evidence-icon @(Kind == "group" ? "mo-vl-role--primary" : "mo-vl-role--info")">
+                <MoIcon Icon="@(Kind == "cluster" ? MoIcons.Server : Kind == "group" ? MoIcons.Users : MoIcons.Folder)" Size="20px" />
+            </span>
+        }
+        <div><small>@L[Drill is not null ? "Replica:GroupEvidence" : Kind == "cluster" ? "Replica:ClusterEvidence" : Kind == "group" ? "Replica:GroupEvidence" : "Replica:TopicEvidence"]
+            @if (GroupScope is not null) { <span> · @GroupScope</span> }</small>
+            <h2 class="mo-vl-mono">@Heading</h2>
+            @if (Cluster is { } cluster)
+            {
+                <KafkaStatus Text="@L[$"Replica:ClusterState:{ClusterStatus(cluster)}"]" Role="@ClusterRole(ClusterStatus(cluster))" />
+            }
+            else if ((Kind == "group" || Drill is not null) && Group is { } group)
+            {
+                <KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(group.State, L)" Role="@GroupRole(StateKey(group.State))" />
+            }
+            else if (Topic is { } topic)
+            {
+                <KafkaStatus Text="@(topic.IsMetadataAvailable ? $"{topic.Partitions}P · RF {topic.ReplicationFactor}" : topic.MetadataError!)"
+                             Role="@(topic.IsMetadataAvailable ? MoVisualRole.Success : MoVisualRole.Warning)" />
+            }
+        </div>
+    </KafkaEvidenceHeading></div>;
+
+    private RenderFragment HeaderBlock => @<text>
+        @if (Topic is { } topic && Drill is null)
+        {
+            <div class="kf-evidence-actions">
+                @if (!topic.IsInternal && topic.IsMetadataAvailable && State.CanAdminSelectedCluster)
+                {
+                    <MudButton StartIcon="@MoIcons.List" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnPartitions.InvokeAsync(topic))">@L["Replica:IncreasePartitions"]</MudButton>
+                    <MudButton StartIcon="@MoIcons.Clock" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnRetention.InvokeAsync(topic))">@L["Replica:EditRetention"]</MudButton>
+                    <MudButton Class="mo-vl-soft-action mo-vl-role--error" StartIcon="@MoIcons.ClearList" Size="Size.Small" Disabled="@Busy" OnClick="ClearMessagesAsync">@L["Topics:Actions:ClearMessages"]</MudButton>
+                }
+                <MoCopyButton AsCommand="true" Label="@L["Replica:CopyIdentity"]" Value="@Name" />
+            </div>
+            <div class="kf-evidence-fact-grid"><MoFactGrid Facts="@([
+                new(L["Replica:TopologyLabel"], topic.IsMetadataAvailable ? $"{topic.Partitions}P / RF {topic.ReplicationFactor}" : Number(null)),
+                new(L["Replica:Retained"], Number(_backlog?.TotalRetainedMessageCount ?? topic.RetainedMessageCount)),
+                new(L["Replica:Retention"], Retention(topic.RetentionMs, L)),
+                new(L["Workbench:Titles:ConsumerGroups"], Number(_topicGroups?.Count))
+            ])" /></div>
+        }
+    </text>;
+
+    private RenderFragment TabsBlock => @<text>
+        <MudTabPanel Text="@L["Replica:PartitionBacklog"]">
+            <div class="kf-evidence-body">@ReadState(_backlog is not null)
+                @if (_backlog is { } backlog) { @BacklogBlock(backlog) }
+            </div>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Replica:RecentMessages"]">
+            <div class="kf-evidence-body">
+                <div class="kf-evidence-controls">
+                    <p>@(_messages is { } sample ? L["Topics:MessagesDialog:ReadHint", sample.MaxMessages, UiTime.Format(sample.CapturedAt)] : L["Replica:PreviewBound", PREVIEW_LIMIT])</p>
+                    <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(_loading || !State.CanAdminSelectedCluster)" OnClick="ReloadAsync">@L["Replica:ReloadSample"]</MudButton>
+                </div>
+                @ReadState(_messages is not null)
+                @if (_messages is { } batch) { @MessageBlock(batch) }
+            </div>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Workbench:Titles:ConsumerGroups"]">
+            <div class="kf-evidence-body">@ReadState(_topicGroups is not null)
+                @if (_topicGroups is { } groups) { @GroupLinks(groups) }
+            </div>
+        </MudTabPanel>
+    </text>;
+
+    private RenderFragment BodyBlock => @<div class="kf-evidence-body">
+        @if (Cluster is { } cluster) { @ClusterBlock(cluster) }
+        else if (Kind == "group" || Drill is not null)
+        {
+            @ReadState(_group is not null)
+            @if (_group is { } group) { @GroupBlock(group, Drill ?? Name, GroupScope) }
+            else if (!_loading && _failure is null) { <MoContentState Compact="true"><p>@L["Replica:GroupLagIncomplete"]</p></MoContentState> }
+        }
+        else
+        {
+            <MoContentState Compact="true"><h3>@L["Replica:EvidenceUnavailable"]</h3>
+                <p>@L["Replica:EvidenceUnavailableBody", Name]</p></MoContentState>
+        }
+    </div>;
+
+    private RenderFragment ReadState(bool retained) => @<text>
+        @if (_loading)
+        {
+            <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><span>@L["Page:States:Loading"]</span></MoContentState>
+        }
+        else if (_failure is not null || (Topic is { IsMetadataAvailable: false } && Drill is null))
+        {
+            <MoSemanticCallout Compact="true" Severity="@(retained ? MoVisualRole.Warning : MoVisualRole.Error)" Title="@L[retained ? "Replica:Stale" : "Replica:EvidenceUnavailable"]">
+                @(_failure ?? Topic?.MetadataError)
+            </MoSemanticCallout>
+        }
+    </text>;
+
+    private RenderFragment ClusterBlock(KafkaClusterSummary cluster) => @<text>
+        <div class="kf-evidence-actions">
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
+                       OnClick="@(() => OnTest.InvokeAsync(cluster))">@L["Clusters:Actions:Test"]</MudButton>
+            <MoCopyButton AsCommand="true" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId" />
+        </div>
+        <MoFactGrid Facts="@([
+            new(L["Common:Labels:ClusterId"], cluster.Config.ClusterId),
+            new(L["Replica:ConfigurationSource"], L[$"Replica:Ownership:{cluster.Ownership}"]),
+            new(L["Replica:Captured"], ClusterStatus(cluster) is "reachable" or "failed" ? UiTime.Format(cluster.CapturedAt) : Number(null)),
+            new(L["Replica:BrokerInventory"], cluster.IsReachable ? L["Replica:InventoryCounts", cluster.BrokerCount, Number(cluster.HasTopicInventory ? cluster.TopicCount : null), Number(cluster.HasConsumerGroupInventory ? cluster.ConsumerGroupCount : null)] : Number(null))
+        ])" />
+        @if (cluster.ErrorMessage is { } error) { <MoSemanticCallout Severity="@(cluster.IsReachable ? MoVisualRole.Warning : MoVisualRole.Error)" Compact="true">@error</MoSemanticCallout> }
+        @if (cluster.Ownership == KafkaClusterOwnership.RuntimeOwned) { <MoSemanticCallout Severity="MoVisualRole.Info" Compact="true">@L["Replica:RuntimeLocked"]</MoSemanticCallout> }
+
+        <h3>@L["Replica:BrokerNodes"]</h3>
+        @if (!cluster.IsReachable) { <p class="kf-unobserved">@L["Replica:Unavailable"]</p> }
+        <ul class="kf-evidence-list">
+            @foreach (var broker in cluster.Brokers.OrderBy(node => node.BrokerId))
+            {
+                <li><span class="mo-vl-badge mo-vl-role--success">B@(broker.BrokerId)</span><code>@broker.Host:@broker.Port</code></li>
+            }
+        </ul>
+
+        <h3>@L["Replica:ClusterSettings"]</h3>
+        <dl class="kf-evidence-facts">
+            @EvidenceFact("Clusters:Fields:BootstrapServers", cluster.Config.HasDirectKafkaAccess ? cluster.Config.BootstrapServers : L["Clusters:Values:ExternalBootstrap"])
+            @EvidenceFact("Clusters:Fields:SecurityProtocol", cluster.Config.SecurityProtocol)
+            @EvidenceFact("Clusters:Fields:SaslMechanism", cluster.Config.SaslMechanism)
+            @EvidenceFact("Clusters:Fields:ClientId", cluster.Config.ClientId)
+            @EvidenceFact("Clusters:Fields:JmxEndpoint", cluster.Config.JmxEndpoint)
+        </dl>
+    </text>;
+
+    private RenderFragment BacklogBlock(KafkaTopicBacklogSnapshot snapshot) => @<text>
+        <p>@L["Replica:BacklogScope", Number(snapshot.TotalRetainedMessageCount), UiTime.Format(snapshot.CapturedAt)]</p>
+        @{
+            var maximum = snapshot.Partitions.Select(partition => partition.RetainedMessageCount).DefaultIfEmpty().Max();
+            var hottest = snapshot.Partitions.OrderByDescending(partition => partition.RetainedMessageCount).FirstOrDefault();
+        }
+        @if (hottest is not null && snapshot.Partitions.Count > 1 && hottest.RetainedMessageCount > 1.25 * snapshot.TotalRetainedMessageCount / snapshot.Partitions.Count)
+        {
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Replica:HotPartition", hottest.Partition, Proportion(hottest.RetainedMessageCount, snapshot.TotalRetainedMessageCount)]</MoSemanticCallout>
+        }
+        @if (snapshot.Partitions.Count == 0)
+        {
+            <MoContentState Compact="true"><p>@L["Replica:NoPartitionOffsets"]</p></MoContentState>
+        }
+        <div class="kf-watermarks">
+            @foreach (var p in snapshot.Partitions.OrderBy(partition => partition.Partition))
+            {
+                var hot = snapshot.Partitions.Count > 1 && p.RetainedMessageCount > 1.25 * snapshot.TotalRetainedMessageCount / snapshot.Partitions.Count;
+                <div class="kf-watermark @((hot ? MoVisualRole.Warning : MoVisualRole.Third).ToCssClass())">
+                    <strong class="mo-vl-mono">P@(p.Partition)</strong>
+                    <div><div class="kf-watermark-ends mo-vl-mono"><span>@Number(p.EarliestOffset)</span><span>@Number(p.LatestOffset)</span></div>
+                        <div class="kf-mini-track"><span class="kf-mini-fill" style="@($"width:{Proportion(p.RetainedMessageCount, maximum)}")"></span></div>
+                    </div><strong class="mo-vl-mono">@Number(p.RetainedMessageCount)</strong>
+                </div>
+            }
+        </div>
+    </text>;
+
+    private RenderFragment MessageBlock(KafkaTopicMessageBatch batch) => @<text>
+        @if (batch.Messages.Count == 0)
+        {
+            <MoContentState Compact="true"><p>@L["Topics:MessagesDialog:Empty"]</p></MoContentState>
+        }
+        @foreach (var message in batch.Messages)
+        {
+            <section class="kf-message" @key="(message.Partition, message.Offset)">
+                <header><strong class="mo-vl-mono">@L["Topics:MessagesDialog:OffsetFormat", message.Partition, message.Offset]</strong>
+                    <time datetime="@message.Timestamp?.ToString("O")">@(message.Timestamp is { } timestamp ? UiTime.Format(timestamp) : L["Topics:Values:TimestampUnknown"].Value)</time>
+                </header>
+                <dl class="kf-evidence-facts">
+                    @EvidenceFact("Topics:MessagesDialog:Key", message.Key ?? L["Topics:Values:NoKey"])
+                    @EvidenceFact("Topics:MessagesDialog:Encoding", message.IsTombstone ? L["Topics:Values:TombstoneEncoding"] : message.ValueEncoding)
+                    @EvidenceFact("Topics:MessagesDialog:Size", L["Topics:MessagesDialog:SizeBytes", message.ValueSizeBytes])
+                </dl>
+                @if (message.IsTruncated)
+                {
+                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Topics:MessagesDialog:Truncated"]</MoSemanticCallout>
+                }
+                @if (!message.IsTombstone && message.Value is { Length: > 0 } value && message.ValueEncoding.Equals("utf-8", StringComparison.OrdinalIgnoreCase))
+                {
+                    <MoJson Value="@value" Label="@L["Topics:MessagesDialog:Payload"]" AllowPlainText="true" FormatOnDisplay="false" WrapLines="true"
+                            ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" MaxHeight="none" />
+                }
+                else
+                {
+                    <pre aria-label="@L["Topics:MessagesDialog:Payload"]">@(message.IsTombstone ? L["Topics:Values:Tombstone"].Value : message.Value ?? L["Topics:Values:EmptyValue"].Value)</pre>
+                }
+            </section>
+        }
+    </text>;
+
+    private RenderFragment GroupLinks(IReadOnlyList<KafkaConsumerGroupSummary> groups) => @<text>
+        @if (groups.Count == 0) { <MoContentState Compact="true"><p>@L["Topics:ConsumerGroupsDialog:Empty"]</p></MoContentState> }
+        <ul class="kf-evidence-list">
+            @foreach (var group in groups.OrderByDescending(g => g.TotalLag))
+            {
+                <li><a class="mo-vl-link mo-vl-mono" href="@KafkaWorkbenchQuery.With(Navigation, ("group", group.GroupId))">@group.GroupId</a>
+                    <KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(group.State, L)" Role="@GroupRole(StateKey(group.State))" />
+                    <span>@L["Replica:LagAt", Number(group.TotalLag)]</span>
+                </li>
+            }
+        </ul>
+    </text>;
+
+    private RenderFragment GroupBlock(KafkaConsumerMetricsSnapshot snapshot, string groupId, string? topic) => @<text>
+        @{
+            var description = snapshot.ConsumerGroups.FirstOrDefault(g => g.GroupId == groupId);
+            var view = KafkaConsumerGroupMetricsView.Create(snapshot, groupId, topic);
+            var noDescription = description is null || !string.IsNullOrWhiteSpace(description.ErrorMessage);
+            var unassigned = view.PartitionRows.Count(row => string.IsNullOrWhiteSpace(row.Member.ConsumerId));
+            var metrics = snapshot.GroupMetrics.Where(m => m.GroupId == groupId && (topic is null || m.TopicName == topic)).ToArray();
+            long? lag = metrics.Length > 0 && metrics.All(m => m.TotalLag.HasValue) ? metrics.Sum(m => m.TotalLag.GetValueOrDefault()) : null;
+        }
+        <div class="kf-evidence-actions">
+            <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Size="Size.Small" Disabled="@_loading" OnClick="ReloadAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <MoCopyButton AsCommand="true" Value="@groupId" Label="@L["Replica:CopyIdentity"]" />
+        </div>
+        <MoFactGrid Facts="@([
+            new(L["ConsumerGroups:Columns:Members"], Number(noDescription ? null : view.MemberCount)),
+            new(L["Replica:AssignedPartitions"], Number(noDescription ? null : view.AssignmentCount)),
+            new(L["Replica:Lag"], Number(lag)),
+            new(L["Replica:ConsumeRate"], Rate(view.ConsumeRatePerSecond), L["Replica:RateUnit"])
+        ])" />
+        @if ((description?.ErrorMessage ?? snapshot.Message) is { Length: > 0 } detail)
+        {
+            <MoSemanticCallout Compact="true" Severity="@(noDescription ? MoVisualRole.Error : MoVisualRole.Warning)">@detail</MoSemanticCallout>
+        }
+        @if (description is null)
+        {
+            <MoContentState Compact="true"><p>@L["Replica:EvidenceUnavailableBody", groupId]</p></MoContentState>
+        }
+        <p>@L["Replica:Captured"] <time datetime="@snapshot.CapturedAt.ToString("O")">@UiTime.Format(snapshot.CapturedAt)</time></p>
+        <h3>@L["ConsumerGroups:Columns:Members"] <span class="mo-vl-badge">@Number(noDescription ? null : view.MemberCount)</span></h3>
+        @if (!noDescription && !view.HasMembers) { <p>@L["Replica:NoLiveMembers"]</p> }
+        <ul class="kf-evidence-list">
+            @if (!noDescription)
+            {
+                @foreach (var m in view.Members)
+                {
+                    <li><div><strong class="mo-vl-mono">@m.Member.ConsumerId</strong><small>@m.Member.ClientId · @m.Member.Host</small></div>
+                        <span>@L["Replica:Assignments", m.AssignmentCount]</span>
+                        <span class="mo-vl-badge @LagRole(m.TotalLag).ToCssClass()">@L["Replica:LagAt", Number(m.TotalLag)]</span>
+                    </li>
+                }
+            }
+            @if (unassigned > 0) { <li class="kf-unobserved"><strong>@L["Replica:Unassigned"]</strong><span>@L["Replica:Assignments", unassigned]</span></li> }
+        </ul>
+        <h3>@L["Replica:PartitionOffsets"] <span class="mo-vl-badge">@view.PartitionCount</span></h3>
+        @if (!view.HasPartitions) { <p>@L["Replica:NoPartitionOffsets"]</p> }
+        @foreach (var row in view.PartitionRows)
+        {
+            <div class="kf-partition @LagRole(row.Partition.Lag).ToCssClass()">
+                <div><strong class="mo-vl-mono">@row.TopicName / P@(row.Partition.Partition)</strong>
+                    <small>@(string.IsNullOrWhiteSpace(row.Member.ConsumerId) ? L["Replica:Unassigned"].Value : row.Member.ConsumerId)</small></div>
+                <div><small>@L["Replica:CommittedOffset"]</small><code>@Number(row.Partition.CurrentOffset)</code></div>
+                <div><small>@L["Replica:EndOffset"]</small><code>@Number(row.Partition.LogEndOffset)</code></div>
+                <div><small>@L["Replica:Lag"]</small><code class="kf-tone">@Number(row.Partition.Lag)</code></div>
+            </div>
+        }
+    </text>;
+
+    private RenderFragment EvidenceFact(string label, string? value) =>
+        @<div><dt>@L[label]</dt><dd>@(string.IsNullOrWhiteSpace(value) ? Number(null) : value)</dd></div>;
+}

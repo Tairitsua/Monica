@@ -101,31 +101,15 @@
   "Common": {
     "Actions": {
       "Cancel": "取消",
-      "Close": "关闭",
       "Delete": "删除",
       "Edit": "编辑",
       "Refresh": "刷新",
       "Save": "保存",
-      "Select": "选择",
-      "Details": "详情",
-      "ResetFilters": "重置筛选"
-    },
-    "Columns": {
-      "Actions": "操作"
-    },
-    "Values": {
-      "Unavailable": "暂不可用"
-    },
-    "Filters": {
-      "All": "全部"
+      "Details": "详情"
     },
     "Labels": {
       "ClusterId": "集群 ID",
       "Topic": "主题"
-    },
-    "Pagination": {
-      "RowsPerPage": "每页行数",
-      "InfoFormat": "{first_item}–{last_item}，共 {all_items} 项"
     }
   },
   "Page": {
@@ -139,79 +123,12 @@
     }
   },
   "Tabs": {},
-  "Dashboard": {
-    "Sections": {
-      "SummaryTitle": "运行信号",
-      "EvidenceTitle": "访问与采样就绪度"
-    },
-    "Evidence": {
-      "AdminAccess": "Broker 管理访问",
-      "AdminAccessReady": "可直接访问 Kafka，能够查看清单并执行管理操作。",
-      "AdminAccessLimited": "无法直接访问 Kafka，Broker 管理能力受限。",
-      "LiveSampling": "性能采样",
-      "JmxConfiguration": "JMX 配置",
-      "JmxConfigured": "已配置端点；尚不提供 JMX 采集",
-      "JmxNotConfigured": "未配置 JMX 端点"
-    },
-    "NextActions": {
-      "Title": "继续排查",
-      "Description": "无需重复全局操作，直接检查集群配置或性能证据。",
-      "Clusters": "打开集群",
-      "Performance": "打开性能",
-      "Topics": "浏览主题",
-      "ConsumerGroups": "检查消费组"
-    },
-    "Cards": {
-      "Provider": "当前 Provider",
-      "Brokers": "Broker",
-      "BrokersHint": "来自最新直接元数据或快照",
-      "Topics": "主题",
-      "TopicsHint": "通过 Kafka 元数据可见",
-      "ConsumerGroups": "消费者组",
-      "ConsumerGroupsHint": "来自 Kafka 管理 API 描述",
-      "RetainedMessages": "现保留消息数",
-      "RetainedMessagesHint": "所有非内部主题当前保留消息数之和，按 latest offset 减 earliest offset 估算",
-      "WriteRate": "写入速率",
-      "WriteRateHint": "来自最新 offset 增长",
-      "ConsumeRate": "消费速率",
-      "ConsumeRateHint": "来自最新提交 offset 增长"
-    },
-    "Values": {
-      "RetainedMessagesUnknown": "未知"
-    },
-    "Modes": {
-      "DirectKafka": "直接 Kafka",
-      "NotConfigured": "未配置",
-      "Unknown": "未知"
-    },
-    "SelectedCluster": {
-      "Label": "当前集群",
-      "None": "未选择集群",
-      "NoneDescription": "新建或配置 Kafka 集群后可启用控制台视图。"
-    }
-  },
   "Clusters": {
-    "Title": "Kafka 集群",
-    "Summary": "已配置 {0} 个集群",
-    "Empty": "当前没有可见 Kafka 集群。请新建集群或通过模块配置声明集群。",
     "Actions": {
-      "New": "新建集群",
       "Test": "测试连接"
-    },
-    "Columns": {
-      "Name": "名称",
-      "Bootstrap": "Bootstrap",
-      "Status": "状态",
-      "Actions": "操作"
     },
     "Values": {
       "ExternalBootstrap": "外部管理"
-    },
-    "Status": {
-      "Reachable": "可连接",
-      "Unknown": "未测试",
-      "Limited": "受限",
-      "ConnectionFailed": "连接失败"
     },
     "Dialog": {
       "CreateTitle": "新建 Kafka 集群",
@@ -252,85 +169,36 @@
       "SaslUsername": "SASL 用户名",
       "SaslPassword": "SASL 密码",
       "SslCaLocation": "SSL CA 路径",
-      "CredentialsManagedExternally": "凭据由外部管理",
       "JmxHint": "仅保存配置；此控制台不采集 JMX 指标。"
     },
     "Validation": {
       "DisplayNameRequired": "显示名称必填。",
       "BootstrapRequired": "当凭据由 Monica 管理时，Bootstrap Servers 必填。"
-    },
-    "Search": {
-      "Label": "搜索集群",
-      "Placeholder": "名称、ID 或引导服务器",
-      "NoMatches": "没有匹配筛选条件的集群"
     }
   },
   "Topics": {
-    "Summary": "显示 {0} / 共 {1} 个主题",
-    "Search": {
-      "Label": "筛选主题",
-      "Placeholder": "搜索主题",
-      "NoMatches": "没有主题符合当前筛选条件。"
-    },
-    "Title": "主题",
-    "Unavailable": "主题管理需要直接 Kafka Broker 访问。",
     "Empty": "选中集群未返回主题。",
     "Actions": {
       "Create": "创建主题",
-      "OpenMenu": "打开主题 {0} 的操作菜单",
-      "Messages": "查看消息",
-      "Backlog": "分区积压",
-      "ConsumerGroups": "消费者组",
-      "Partitions": "增加分区",
-      "Retention": "设置保留时间",
       "ClearMessages": "清空消息"
     },
-    "Columns": {
-      "Name": "名称",
-      "Partitions": "分区",
-      "Replication": "副本",
-      "RetainedMessages": "现保留消息数",
-      "Retention": "保留时间",
-      "Actions": "操作"
-    },
     "Values": {
-      "MetadataUnavailable": "主题元数据暂不可用：{0}",
-      "Internal": "内部主题",
       "NoKey": "无 Key",
       "EmptyValue": "空值",
       "Tombstone": "Tombstone 消息",
       "TombstoneEncoding": "Null 值",
-      "TimestampUnknown": "时间戳不可用",
-      "RetentionUnknown": "未知",
-      "RetainedMessagesUnknown": "未知",
-      "RetentionMs": "{0} ms"
+      "TimestampUnknown": "时间戳不可用"
     },
     "Dialog": {
       "CreateTitle": "创建 Kafka 主题",
-      "MessagesTitle": "{0} 的消息",
-      "BacklogTitle": "{0} 的分区积压",
       "PartitionsTitle": "增加分区",
       "RetentionTitle": "设置保留时间",
       "PartitionsMessage": "主题 {0} 当前有 {1} 个分区。Kafka 只允许增加分区数量。",
       "RetentionMessage": "设置主题 {0} 的 retention.ms。",
       "CreateHint": "在下方指定集群中创建主题；保留时间留空时使用代理默认值。"
     },
-    "BacklogDialog": {
-      "Summary": "采样时间 {1}，共 {0} 条保留消息。该数量基于每个分区 latest offset 减 earliest offset 计算，不需要消费者组。",
-      "Empty": "该主题未返回可读取分区。",
-      "Columns": {
-        "Partition": "分区",
-        "EarliestOffset": "Earliest offset",
-        "LatestOffset": "Latest offset",
-        "RetainedMessages": "现保留消息数"
-      }
-    },
     "ConsumerGroupsDialog": {
-      "Title": "{0} 的消费者组",
-      "Summary": "此主题有 {0} 个消费者组存在当前分配或已提交 offset。",
-      "Loading": "正在加载此主题的消费者组……",
-      "Empty": "此主题没有存在当前分配或已提交 offset 的消费者组。",
-      "Unavailable": "消费组查询失败，请刷新重试。"
+      "Empty": "此主题没有存在当前分配或已提交 offset 的消费者组。"
     },
     "MessagesDialog": {
       "ReadHint": "显示最多 {0} 条最近消息，采样时间 {1}。此预览不会提交消费者 offset。",
@@ -367,22 +235,10 @@
       "NameRequired": "主题名称必填。",
       "PartitionIncreaseRequired": "新的分区数量必须大于当前分区数量。",
       "RetentionRequired": "保留时间必须大于 0。"
-    },
-    "Filters": {
-      "Application": "应用主题",
-      "Internal": "内部主题",
-      "MetadataUnavailable": "元数据不可用"
-    },
-    "Loading": "正在加载主题清单"
+    }
   },
   "ConsumerGroups": {
-    "Title": "消费者组",
-    "Unavailable": "消费者组查看需要直接 Kafka Broker 访问。",
     "Empty": "选中集群未返回消费者组。",
-    "Actions": {
-      "ViewMembers": "查看消费者组 {0} 的成员",
-      "ViewDetails": "查看消费者组 {0} 的消费详情"
-    },
     "States": {
       "Stable": "稳定",
       "PreparingRebalance": "准备再平衡",
@@ -392,99 +248,21 @@
       "Unknown": "未知"
     },
     "Columns": {
-      "GroupId": "Group ID",
-      "State": "状态",
-      "Members": "成员",
-      "Lag": "Lag"
-    },
-    "Values": {
-      "LagUnknown": "未知"
-    },
-    "MetricsDialog": {
-      "Title": "消费者组消费详情",
-      "TopicTitle": "主题消费者组消费详情",
-      "SummaryTitle": "消费者组摘要",
-      "MembersTitle": "成员（{0}）",
-      "NoMembers": "此消费者组当前没有已注册成员。",
-      "PartitionsTitle": "分区指标",
-      "Loading": "正在采集消费者组指标……",
-      "NoPartitions": "此消费者组和主题筛选范围内没有可用的分区指标。",
-      "Columns": {
-        "ConsumerId": "CONSUMER-ID",
-        "Host": "HOST",
-        "ClientId": "CLIENT-ID",
-        "Assignments": "分配分区数",
-        "Partition": "分区",
-        "CurrentOffset": "CURRENT-OFFSET",
-        "LogEndOffset": "LOG-END-OFFSET"
-      },
-      "Values": {
-        "OffsetUnknown": "未知",
-        "Unassigned": "未分配"
-      },
-      "Unavailable": "尚无可用的消费组采样，请刷新重试。"
-    },
-    "Loading": "正在加载消费组",
-    "Search": {
-      "Label": "搜索消费组",
-      "Placeholder": "输入消费组 ID",
-      "NoMatches": "没有匹配筛选条件的消费组"
-    },
-    "FilteredSummary": "显示 {1} 个消费组中的 {0} 个"
+      "Members": "成员"
+    }
   },
   "Performance": {
     "Live": {
-      "AutoRefresh": "实时刷新",
-      "IntervalSeconds": "间隔（秒）",
-      "IntervalHint": "可设置范围：{0}–{1} 秒",
-      "Sampling": "正在采样 Kafka 指标……",
-      "LastCapturedAt": "最近更新于 {0}",
-      "WaitingForFirstSample": "正在等待首次实时采样",
-      "Paused": "实时刷新已暂停"
-    },
-    "Title": "性能快照",
-    "Unavailable": "性能采样需要直接 Kafka Broker 访问。",
-    "Empty": "尚未采集性能快照。",
-    "CaptureUnavailable": "尚无有效的性能快照，请重新采样后重试。",
-    "NoConsumerGroupMetrics": "最新性能快照中没有可显示的主题与消费者组指标。",
-    "MetricsFilter": {
-      "Label": "筛选主题或消费者组",
-      "Placeholder": "输入主题或消费者组名称",
-      "NoMatches": "没有符合当前筛选条件的主题与消费者组指标。"
-    },
-    "Actions": {
-      "Capture": "采集",
-      "Details": "详情",
-      "ViewDetails": "查看消费者组 {0} 在主题 {1} 上的性能详情"
-    },
-    "Columns": {
-      "CapturedAt": "采集时间",
-      "Topic": "主题",
-      "ConsumerGroup": "消费者组",
-      "RetainedMessages": "现保留消息数",
-      "WriteRate": "写入速率",
-      "ConsumeRate": "消费速率",
-      "Lag": "Lag"
-    },
-    "Values": {
-      "LagUnknown": "未知",
-      "RetainedMessagesUnknown": "未知",
-      "RateUnknown": "未知",
-      "RatePerSecond": "{0} msg/s"
+      "IntervalSeconds": "间隔（秒）"
     },
     "Messages": {
       "Captured": "Kafka 性能快照已采集。"
-    },
-    "Evidence": {
-      "OffsetBased": "速率来自可比较的 Kafka 位点采样，不采集 JMX 指标。",
-      "Diagnostic": "采样诊断"
     }
   },
   "Workbench": {
     "Eyebrow": "KAFKA / 消息基础设施",
     "NavigationLabel": "Kafka 工作区",
     "ClusterContext": "当前集群",
-    "NoCluster": "尚无已配置集群",
     "UnavailableCluster": "当前配置中没有此集群，未替换为其他集群。",
     "CategoryDescription": "配置代理访问，检查主题与消费组，并查看基于位点的性能证据。",
     "Titles": {
@@ -501,5 +279,243 @@
       "ConsumerGroups": "检查消费组状态、成员、分区分配与提交位点。",
       "Performance": "比较真实 Kafka 位点采样，同时保留采集诊断与已有证据。"
     }
+  },
+  "Replica": {
+    "Active": "当前",
+    "ActiveGroups": "稳定消费组",
+    "All": "全部",
+    "ApplicationInternal": "应用 / 内部主题",
+    "ApplicationTopics": "应用主题",
+    "AssignedPartitions": "已分配分区",
+    "Assignments": "{0} 个分区",
+    "AttentionCount": "{0} 项需关注",
+    "AutoCapture": "自动采样",
+    "AwaitingSecond": "等待第二次采样",
+    "AwaitingSecondBody": "需要第二次可比较的位点采样才能计算速率。",
+    "BacklogScope": "保留位点跨度 {0} · {1}。压缩主题的位点范围可能存在空洞。",
+    "BackToTopic": "返回主题",
+    "BatchResult": "已探测 {1} 个集群，其中 {0} 个可达。",
+    "BootstrapSecurity": "引导地址 / 安全",
+    "BrokerDefault": "Broker 默认",
+    "BrokerInventory": "Broker 与资源数",
+    "BrokerMetadata": "Broker 元数据",
+    "BrokerNodes": "Broker 节点",
+    "Brokers": "{0} 个 Broker",
+    "Captured": "采集时间",
+    "CaptureNow": "立即采样",
+    "ClearFilters": "清除筛选",
+    "ClusterEvidence": "集群证据",
+    "ClusterFinding": "{0} 个可达，{1} 个探测失败，{2} 个未测试。",
+    "ClusterGate": {
+      "none": "配置 Kafka 集群后可检查此宿主的 Broker 证据。",
+      "untested": "请先测试当前集群，再读取 Broker 元数据或位点。",
+      "failed": "最近一次连接探测失败。请检查集群详情并重试。",
+      "unavailable": "当前集群无法直连 Broker，仍可查看配置。",
+      "reachable": "当前集群已通过连接探测。",
+      "missing": "请求的集群不可用。请选择已配置的集群继续。"
+    },
+    "ClusterState": {
+      "none": "未配置",
+      "untested": "未测试",
+      "failed": "连接失败",
+      "reachable": "可达",
+      "unavailable": "访问不可用",
+      "missing": "集群不可用"
+    },
+    "ClusterIdentity": "集群 / 标识",
+    "ClusterRates": "集群写入 / 消费吞吐",
+    "ClusterSettings": "连接配置",
+    "Commands": "操作",
+    "CommittedOffset": "已提交位点",
+    "Conduit": "Broker 投递链路与阶段摘要",
+    "ConduitBody": "按当前集群查看宿主连通性、主题写入与消费进度。",
+    "ConfigurationSource": "配置来源",
+    "ConsoleAccess": "控制台访问",
+    "ConsumeRate": "消费速率",
+    "CopyIdentity": "复制标识",
+    "CreateTopic": "创建主题",
+    "Days": "{0} 天",
+    "DeficitFinding": "写入比消费高 {0} 条/秒。",
+    "DirectKafka": "Kafka 直连",
+    "EditRetention": "编辑保留时间",
+    "EmptyLag": "空消费组有积压",
+    "EndOffset": "末端位点",
+    "EvidenceUnavailable": "证据不可用",
+    "EvidenceUnavailableBody": "当前集群没有 {0} 的证据。",
+    "FailedCapture": "采样失败",
+    "FailedReadout": "第 {0}/{1} 次尝试，时间 {2}。采样失败。",
+    "GroupCalm": "已列出的 {0} 个消费组中没有需关注的生命周期状态。",
+    "GroupDistribution": "生命周期状态与积压等级分布",
+    "GroupDistributionBody": "选择状态或积压等级筛选下方清单。使用方向键可逐项查看生命周期状态。",
+    "GroupEvidence": "消费组证据",
+    "GroupFailures": "消费组异常",
+    "GroupFlow": "消费组与积压",
+    "GroupIdentity": "消费组",
+    "GroupInventory": "消费组清单",
+    "GroupLagIncomplete": "部分消费位点不可用。",
+    "GroupMemberPopulation": "{0} 个已验证在线成员",
+    "GroupMetadata": "消费组描述",
+    "GroupPopulation": "/ 共 {0} 个消费组",
+    "GroupsNeedingAttention": "需关注的消费组",
+    "GroupState": {
+      "stable": "稳定",
+      "preparing": "准备再均衡",
+      "completing": "完成再均衡中",
+      "empty": "空闲",
+      "dead": "失效",
+      "unknown": "未知状态"
+    },
+    "GroupTriageDetail": "积压 {0} · {1} 个分区未分配",
+    "HostCluster": "宿主 / 集群",
+    "HostDefinition": "请在宿主配置中删除此集群定义。",
+    "HotPartition": "P{0} 占保留位点的 {1}",
+    "Hours": "{0} 小时",
+    "IncreasePartitions": "增加分区",
+    "Integration": "集成方式",
+    "InventoryCounts": "{0} Broker · {1} 个主题 · {2} 个消费组",
+    "Jmx": "JMX",
+    "Lag": "积压",
+    "LagAt": "积压 {0}",
+    "LagTier": {
+      "error": "描述失败 / 不可用",
+      "high": "高积压 (≥ 1,000)",
+      "low": "低积压 (1–999)",
+      "zero": "已追平 (0)",
+      "unassigned": "未分配"
+    },
+    "LagTiers": "积压等级与未分配分区",
+    "LastAttempt": "最近尝试 {0}",
+    "Lifecycle": "生命周期",
+    "LifecycleMix": "生命周期状态分布",
+    "LoadFailed": "无法加载集群配置",
+    "Milliseconds": "{0} 毫秒",
+    "Minutes": "{0} 分钟",
+    "NewCluster": "新增集群",
+    "NoLiveMembers": "当前范围没有在线成员。",
+    "NoMatches": "没有符合筛选条件的记录",
+    "NoPaceRecords": "当前视图没有位点记录",
+    "NoPartitionOffsets": "没有可用的分区位点证据。",
+    "NoSnapshot": "没有有效快照",
+    "NotCollected": "未采集",
+    "NothingToTriage": "没有需要立即排查的条目。",
+    "OffsetOnly": "速率来自 Kafka 位点。控制台未采集 JMX 指标。",
+    "OffsetSamples": "位点采样",
+    "OutOfConfigured": "/ {0} 个已配置",
+    "Overrides": "{0} 个生效的集群记录覆盖了同标识的其他定义。",
+    "OverviewCalm": "已检查 {0} 个主题和 {1} 个消费组。当前未发现元数据或消费组生命周期异常。",
+    "OverviewConcern": "需关注的集群条目",
+    "OverviewGroupFinding": "{0} 个消费组需关注，包括 {1}。",
+    "OverviewPopulation": "涉及 {0} 个主题 · {1} 个消费组",
+    "OverviewTopicFinding": "{0} 个主题缺少分区元数据，包括 {1}。",
+    "Ownership": {
+      "ConsoleManaged": "控制台管理",
+      "ModuleConfig": "模块配置",
+      "RuntimeOwned": "运行时拥有"
+    },
+    "PaceBar": "写入 / 消费节奏",
+    "PaceDeficit": "集群写入高于消费 {0} 条/秒。请查看 {1}。",
+    "PaceLedger": "写入与消费速率台账",
+    "PaceScale": "行刻度 {0} 条/秒",
+    "PairsView": "主题 × 消费组",
+    "PartialEvidence": "证据不完整",
+    "PartialEvidenceBody": "部分 Broker 证据无法读取。请刷新后重试。",
+    "PartialRates": "位点采集不完整。已观测写入速率 {0} 条/秒。缺失的速率和积压不计入结果。",
+    "PartialWatermarks": "部分主题的水位证据不完整，无法判断分区倾斜或保留跨度。",
+    "PartitionBacklog": "分区保留量",
+    "PartitionOffsets": "分区位点",
+    "PartitionScale": "分区规模与倾斜",
+    "PartitionSkewRule": "倾斜 > 均值的 1.25 倍",
+    "Paused": "采样已暂停",
+    "PreviewBound": "最近最多 {0} 条只读抽样记录。",
+    "ProbeAll": "探测全部 ({0})",
+    "ProbeBatch": "探测失败和未测试项 ({0})",
+    "ProbeUntested": "探测未测试项 ({0})",
+    "RatesFinding": "集群写入 {0} 条/秒，消费 {1} 条/秒，观测积压 {2}。",
+    "RateUnit": "条/秒",
+    "ReachabilityFilter": "连通性",
+    "ReachableClusters": "已验证可达集群",
+    "Readiness": "访问与采样就绪情况",
+    "Rebalancing": "再均衡",
+    "RecentMessages": "最近消息",
+    "ReloadSample": "重新采样",
+    "ReplicaFinding": "{0} 个主题使用单副本，包括 {1}。",
+    "ReplicationHealth": "副本与健康",
+    "Results": "{0} / {1} 条记录",
+    "Retained": "保留位点跨度",
+    "RetainedAt": "保留跨度 {0}",
+    "Retention": "保留时间",
+    "RetentionBucket": {
+      "short": "≤ 24 小时",
+      "standard": "≤ 7 天",
+      "long": "> 7 天或无期限",
+      "default": "Broker 默认"
+    },
+    "RetentionMix": "保留策略分布",
+    "RetryFailed": "重试失败项 ({0})",
+    "RuntimeLocked": "此集群配置由当前运行的事件总线拥有。请通过启动配置修改。",
+    "SampleReadout": "第 {0}/{1} 次采样 · {2} · 写入 {3} · 消费 {4} · 积压 {5}",
+    "SamplingDiagnostic": "采样诊断",
+    "SamplingScope": "速率需要两次可比较的 Kafka 位点采样，当前未采集 JMX 指标。",
+    "ScopeFilter": "主题范围",
+    "SearchClusters": "搜索名称、集群标识或引导地址",
+    "SearchGroups": "搜索消费组或主题",
+    "SearchPace": "搜索主题或消费组",
+    "SearchTopics": "搜索主题名称",
+    "Seconds": "{0} 秒",
+    "SingleReplica": "单副本",
+    "SingleReplicaBody": "在拥有 {1} 个 Broker 的集群上，{0} 个分区使用单副本。",
+    "SkewFinding": "{0} 个主题存在分区倾斜，包括 {1}。",
+    "Sort": "排序",
+    "SortBy": {
+      "retained": "保留跨度",
+      "name": "名称",
+      "partitions": "分区数",
+      "attention": "需关注",
+      "lag": "积压",
+      "members": "成员数"
+    },
+    "Stale": "正在显示上次采集的证据",
+    "StateReadout": "{0} · {1}/{2} · 积压 {3}",
+    "Timeline": "本次会话位点采样节奏",
+    "TimelineBody": "写入和消费共用速率轴，积压使用独立轴。斜纹列表示失败的采样尝试。",
+    "TopicActions": "主题 {0} 的操作",
+    "TopicCalm": "已观测的 {0} 个应用主题元数据和副本均未标记风险。",
+    "TopicDistribution": "副本风险、分区倾斜与保留策略分布",
+    "TopicDistributionBody": "按结构汇总当前集群，选择分类可筛选下方清单。",
+    "TopicEvidence": "主题证据",
+    "TopicFaultBody": "分区元数据不可用，已禁用拓扑变更与清空操作。",
+    "TopicFaults": "元数据异常",
+    "TopicIdentity": "主题标识",
+    "TopicInventory": "主题清单",
+    "TopicMetadata": "主题元数据",
+    "TopicPopulation": "/ 共 {0} 个主题（{1} 个内部主题）",
+    "TopicScope": {
+      "application": "应用",
+      "internal": "内部",
+      "unavailable": "元数据不可用",
+      "rf1": "单副本 (RF=1)",
+      "healthy": "副本已验证"
+    },
+    "TopicsFlow": "主题与写入流量",
+    "TopicsView": "所有应用主题",
+    "Topology": {
+      "skewed": "分区倾斜",
+      "large": "至少 4 个分区",
+      "medium": "2–3 个分区",
+      "single": "单分区"
+    },
+    "TopologyLabel": "分区 / 副本",
+    "Triage": "立即排查队列",
+    "TriageBody": "打开记录以检查状态背后的证据。",
+    "Unassigned": "未分配",
+    "UnassignedCount": "{0} 个未分配",
+    "UnassignedFinding": "{1} 个消费组中有 {0} 个未分配分区。",
+    "Unavailable": "不可用",
+    "Unconsumed": "没有关联消费组",
+    "Unlimited": "无期限",
+    "UseCluster": "切换到此集群",
+    "Verified": "已验证",
+    "WriteRate": "写入速率",
+    "ZeroStates": "零项：{0}"
   }
 }

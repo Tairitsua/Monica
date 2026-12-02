@@ -101,31 +101,15 @@
   "Common": {
     "Actions": {
       "Cancel": "Cancel",
-      "Close": "Close",
       "Delete": "Delete",
       "Edit": "Edit",
       "Refresh": "Refresh",
       "Save": "Save",
-      "Select": "Select",
-      "Details": "Details",
-      "ResetFilters": "Reset filters"
-    },
-    "Columns": {
-      "Actions": "Actions"
-    },
-    "Values": {
-      "Unavailable": "Unavailable"
-    },
-    "Filters": {
-      "All": "All"
+      "Details": "Details"
     },
     "Labels": {
       "ClusterId": "Cluster ID",
       "Topic": "Topic"
-    },
-    "Pagination": {
-      "RowsPerPage": "Rows per page",
-      "InfoFormat": "{first_item}–{last_item} of {all_items}"
     }
   },
   "Page": {
@@ -139,79 +123,12 @@
     }
   },
   "Tabs": {},
-  "Dashboard": {
-    "Sections": {
-      "SummaryTitle": "Operational signals",
-      "EvidenceTitle": "Access and sampling readiness"
-    },
-    "Evidence": {
-      "AdminAccess": "Broker administration",
-      "AdminAccessReady": "Direct Kafka access is available for inventory and administration.",
-      "AdminAccessLimited": "Direct Kafka access is unavailable; broker administration is limited.",
-      "LiveSampling": "Performance sampling",
-      "JmxConfiguration": "JMX configuration",
-      "JmxConfigured": "Endpoint configured; JMX collection is not available",
-      "JmxNotConfigured": "No JMX endpoint configured"
-    },
-    "NextActions": {
-      "Title": "Continue investigation",
-      "Description": "Inspect cluster configuration or open performance evidence without repeating global actions.",
-      "Clusters": "Open clusters",
-      "Performance": "Open performance",
-      "Topics": "Browse topics",
-      "ConsumerGroups": "Inspect consumer groups"
-    },
-    "Cards": {
-      "Provider": "Active provider",
-      "Brokers": "Brokers",
-      "BrokersHint": "From latest direct metadata or snapshot",
-      "Topics": "Topics",
-      "TopicsHint": "Visible through Kafka metadata",
-      "ConsumerGroups": "Consumer groups",
-      "ConsumerGroupsHint": "Described from Kafka admin APIs",
-      "RetainedMessages": "Retained messages",
-      "RetainedMessagesHint": "Current retained-message count across non-internal topics, estimated from latest offset minus earliest offset",
-      "WriteRate": "Write rate",
-      "WriteRateHint": "Latest offset growth",
-      "ConsumeRate": "Consume rate",
-      "ConsumeRateHint": "Latest committed offset growth"
-    },
-    "Values": {
-      "RetainedMessagesUnknown": "Unknown"
-    },
-    "Modes": {
-      "DirectKafka": "Direct Kafka",
-      "NotConfigured": "Not configured",
-      "Unknown": "Unknown"
-    },
-    "SelectedCluster": {
-      "Label": "Active cluster",
-      "None": "No cluster selected",
-      "NoneDescription": "Create or configure a Kafka cluster to enable console views."
-    }
-  },
   "Clusters": {
-    "Title": "Kafka clusters",
-    "Summary": "{0} configured clusters",
-    "Empty": "No Kafka clusters are visible. Create a cluster or declare one through module configuration.",
     "Actions": {
-      "New": "New cluster",
       "Test": "Test connection"
-    },
-    "Columns": {
-      "Name": "Name",
-      "Bootstrap": "Bootstrap",
-      "Status": "Status",
-      "Actions": "Actions"
     },
     "Values": {
       "ExternalBootstrap": "Managed externally"
-    },
-    "Status": {
-      "Reachable": "Reachable",
-      "Unknown": "Not tested",
-      "Limited": "Limited",
-      "ConnectionFailed": "Connection failed"
     },
     "Dialog": {
       "CreateTitle": "New Kafka cluster",
@@ -252,85 +169,36 @@
       "SaslUsername": "SASL username",
       "SaslPassword": "SASL password",
       "SslCaLocation": "SSL CA location",
-      "CredentialsManagedExternally": "Credentials managed externally",
       "JmxHint": "Configuration only; this console does not collect JMX metrics."
     },
     "Validation": {
       "DisplayNameRequired": "Display name is required.",
       "BootstrapRequired": "Bootstrap servers are required when credentials are managed by Monica."
-    },
-    "Search": {
-      "Label": "Search clusters",
-      "Placeholder": "Name, ID, or bootstrap servers",
-      "NoMatches": "No clusters match these filters"
     }
   },
   "Topics": {
-    "Title": "Topics",
-    "Summary": "Showing {0} of {1} topics",
-    "Unavailable": "Topic management requires direct Kafka broker access.",
     "Empty": "No topics were returned for the selected cluster.",
-    "Search": {
-      "Label": "Filter topics",
-      "Placeholder": "Search topics",
-      "NoMatches": "No topics match the current filter."
-    },
     "Actions": {
       "Create": "Create topic",
-      "OpenMenu": "Open actions for topic {0}",
-      "Messages": "View messages",
-      "Backlog": "Partition backlog",
-      "ConsumerGroups": "Consumer groups",
-      "Partitions": "Increase partitions",
-      "Retention": "Set retention",
       "ClearMessages": "Clear messages"
     },
-    "Columns": {
-      "Name": "Name",
-      "Partitions": "Partitions",
-      "Replication": "Replication",
-      "RetainedMessages": "Retained messages",
-      "Retention": "Retention",
-      "Actions": "Actions"
-    },
     "Values": {
-      "Internal": "Internal topic",
-      "MetadataUnavailable": "Topic metadata is temporarily unavailable: {0}",
       "NoKey": "No key",
       "EmptyValue": "Empty value",
       "Tombstone": "Tombstone message",
       "TombstoneEncoding": "Null value",
-      "TimestampUnknown": "Timestamp unavailable",
-      "RetentionUnknown": "Unknown",
-      "RetainedMessagesUnknown": "Unknown",
-      "RetentionMs": "{0} ms"
+      "TimestampUnknown": "Timestamp unavailable"
     },
     "Dialog": {
       "CreateTitle": "Create Kafka topic",
-      "MessagesTitle": "Messages in {0}",
-      "BacklogTitle": "Partition backlog for {0}",
       "PartitionsTitle": "Increase partitions",
       "RetentionTitle": "Set retention",
       "PartitionsMessage": "Topic {0} currently has {1} partitions. Kafka only allows increasing this value.",
       "RetentionMessage": "Set retention.ms for topic {0}.",
       "CreateHint": "Create the topic in the cluster shown below. A blank retention uses the broker default."
     },
-    "BacklogDialog": {
-      "Summary": "{0} retained messages sampled at {1}. This count is based on each partition's latest offset minus earliest offset and does not require a consumer group.",
-      "Empty": "No readable partitions were returned for this topic.",
-      "Columns": {
-        "Partition": "Partition",
-        "EarliestOffset": "Earliest offset",
-        "LatestOffset": "Latest offset",
-        "RetainedMessages": "Retained messages"
-      }
-    },
     "ConsumerGroupsDialog": {
-      "Title": "Consumer groups for {0}",
-      "Summary": "{0} consumer groups have assignments or committed offsets for this topic.",
-      "Loading": "Loading consumer groups for this topic...",
-      "Empty": "No consumer group has an assignment or committed offset for this topic.",
-      "Unavailable": "Consumer-group lookup failed. Refresh to retry."
+      "Empty": "No consumer group has an assignment or committed offset for this topic."
     },
     "MessagesDialog": {
       "ReadHint": "Showing up to {0} recent messages sampled at {1}. This preview does not commit consumer offsets.",
@@ -367,22 +235,10 @@
       "NameRequired": "Topic name is required.",
       "PartitionIncreaseRequired": "The new partition count must be greater than the current partition count.",
       "RetentionRequired": "Retention must be greater than zero."
-    },
-    "Filters": {
-      "Application": "Application",
-      "Internal": "Internal",
-      "MetadataUnavailable": "Metadata unavailable"
-    },
-    "Loading": "Loading topic inventory"
+    }
   },
   "ConsumerGroups": {
-    "Title": "Consumer groups",
-    "Unavailable": "Consumer group inspection requires direct Kafka broker access.",
     "Empty": "No consumer groups were returned for the selected cluster.",
-    "Actions": {
-      "ViewMembers": "View members for consumer group {0}",
-      "ViewDetails": "View consumption details for consumer group {0}"
-    },
     "States": {
       "Stable": "Stable",
       "PreparingRebalance": "Preparing rebalance",
@@ -392,99 +248,21 @@
       "Unknown": "Unknown"
     },
     "Columns": {
-      "GroupId": "Group id",
-      "State": "State",
-      "Members": "Members",
-      "Lag": "Lag"
-    },
-    "Values": {
-      "LagUnknown": "Unknown"
-    },
-    "MetricsDialog": {
-      "Title": "Consumer group consumption details",
-      "TopicTitle": "Topic consumer group consumption details",
-      "SummaryTitle": "Group summary",
-      "MembersTitle": "Members ({0})",
-      "NoMembers": "This consumer group currently has no registered members.",
-      "PartitionsTitle": "Partition metrics",
-      "Loading": "Capturing consumer-group metrics...",
-      "NoPartitions": "No partition metrics are available for this consumer group and topic selection.",
-      "Columns": {
-        "ConsumerId": "CONSUMER-ID",
-        "Host": "HOST",
-        "ClientId": "CLIENT-ID",
-        "Assignments": "Assigned partitions",
-        "Partition": "Partition",
-        "CurrentOffset": "CURRENT-OFFSET",
-        "LogEndOffset": "LOG-END-OFFSET"
-      },
-      "Values": {
-        "OffsetUnknown": "Unknown",
-        "Unassigned": "Unassigned"
-      },
-      "Unavailable": "No consumer-group capture is available. Refresh to retry."
-    },
-    "Loading": "Loading consumer groups",
-    "Search": {
-      "Label": "Search consumer groups",
-      "Placeholder": "Enter a group ID",
-      "NoMatches": "No consumer groups match these filters"
-    },
-    "FilteredSummary": "Showing {0} of {1} consumer groups"
+      "Members": "Members"
+    }
   },
   "Performance": {
-    "Title": "Performance snapshots",
-    "Unavailable": "Performance sampling requires direct Kafka broker access.",
-    "Empty": "No performance snapshot has been captured.",
-    "CaptureUnavailable": "No valid performance snapshot is available. Capture again to retry.",
-    "NoConsumerGroupMetrics": "The latest performance snapshot has no topic and consumer-group metrics to display.",
-    "MetricsFilter": {
-      "Label": "Filter topic or group",
-      "Placeholder": "Enter a topic or consumer-group name",
-      "NoMatches": "No topic and consumer-group metrics match the current filter."
-    },
     "Live": {
-      "AutoRefresh": "Live refresh",
-      "IntervalSeconds": "Interval (seconds)",
-      "IntervalHint": "Allowed range: {0}–{1} seconds",
-      "Sampling": "Sampling Kafka metrics...",
-      "LastCapturedAt": "Last updated at {0}",
-      "WaitingForFirstSample": "Waiting for the first live sample",
-      "Paused": "Live refresh is paused"
-    },
-    "Actions": {
-      "Capture": "Capture",
-      "Details": "Details",
-      "ViewDetails": "View performance details for consumer group {0} on topic {1}"
-    },
-    "Columns": {
-      "CapturedAt": "Captured at",
-      "Topic": "Topic",
-      "ConsumerGroup": "Consumer group",
-      "RetainedMessages": "Retained messages",
-      "WriteRate": "Write rate",
-      "ConsumeRate": "Consume rate",
-      "Lag": "Lag"
-    },
-    "Values": {
-      "LagUnknown": "Unknown",
-      "RetainedMessagesUnknown": "Unknown",
-      "RateUnknown": "Unknown",
-      "RatePerSecond": "{0} msg/s"
+      "IntervalSeconds": "Interval (seconds)"
     },
     "Messages": {
       "Captured": "Kafka performance snapshot captured."
-    },
-    "Evidence": {
-      "OffsetBased": "Rates use comparable Kafka offset samples. JMX metrics are not collected.",
-      "Diagnostic": "Sampling diagnostic"
     }
   },
   "Workbench": {
     "Eyebrow": "MONICA / KAFKA",
     "NavigationLabel": "Kafka workspaces",
     "ClusterContext": "Broker context",
-    "NoCluster": "No configured cluster",
     "UnavailableCluster": "This exact cluster is not in the current configuration.",
     "CategoryDescription": "Configure broker access, inspect topics and consumer groups, and compare offset-based performance evidence.",
     "Titles": {
@@ -501,5 +279,243 @@
       "ConsumerGroups": "Inspect group state, members, assignments, and committed-offset evidence.",
       "Performance": "Compare real Kafka offset samples and keep capture diagnostics alongside retained evidence."
     }
+  },
+  "Replica": {
+    "Active": "Active",
+    "ActiveGroups": "Stable groups",
+    "All": "All",
+    "ApplicationInternal": "Application / internal",
+    "ApplicationTopics": "Application topics",
+    "AssignedPartitions": "Assigned partitions",
+    "Assignments": "{0} partitions",
+    "AttentionCount": "{0} items need attention",
+    "AutoCapture": "Auto-capture",
+    "AwaitingSecond": "Awaiting 2nd capture",
+    "AwaitingSecondBody": "A second comparable offset capture is required to calculate rates.",
+    "BacklogScope": "Retained offset span {0} · {1}. Compacted topics can contain gaps in the offset range.",
+    "BackToTopic": "Back to topic",
+    "BatchResult": "{0} of {1} probed clusters are reachable.",
+    "BootstrapSecurity": "Bootstrap / security",
+    "BrokerDefault": "Broker default",
+    "BrokerInventory": "Broker inventory",
+    "BrokerMetadata": "Broker metadata",
+    "BrokerNodes": "Broker nodes",
+    "Brokers": "{0} brokers",
+    "Captured": "Captured",
+    "CaptureNow": "Capture now",
+    "ClearFilters": "Clear filters",
+    "ClusterEvidence": "Cluster evidence",
+    "ClusterFinding": "{0} reachable, {1} failed probes, {2} untested.",
+    "ClusterGate": {
+      "none": "Configure a Kafka cluster to inspect broker evidence for this host.",
+      "untested": "Test the selected cluster before reading broker metadata or offsets.",
+      "failed": "The latest connection probe failed. Inspect cluster details and retry the probe.",
+      "unavailable": "The selected cluster has no direct broker access. Its configuration remains visible.",
+      "reachable": "The selected cluster has a successful connection probe.",
+      "missing": "The requested cluster is unavailable. Select a configured cluster to continue."
+    },
+    "ClusterState": {
+      "none": "Not configured",
+      "untested": "Not tested",
+      "failed": "Connection failed",
+      "reachable": "Reachable",
+      "unavailable": "Access unavailable",
+      "missing": "Cluster unavailable"
+    },
+    "ClusterIdentity": "Cluster / identity",
+    "ClusterRates": "Cluster write / consume throughput",
+    "ClusterSettings": "Connection configuration",
+    "Commands": "Actions",
+    "CommittedOffset": "Committed",
+    "Conduit": "Broker delivery conduit & stage summary",
+    "ConduitBody": "Follow host connectivity, topic writes, and consumer progress for the active cluster.",
+    "ConfigurationSource": "Config source",
+    "ConsoleAccess": "Console access",
+    "ConsumeRate": "Consume rate",
+    "CopyIdentity": "Copy identity",
+    "CreateTopic": "Create topic",
+    "Days": "{0} d",
+    "DeficitFinding": "Write exceeds consume by {0} msg/s.",
+    "DirectKafka": "Direct Kafka",
+    "EditRetention": "Edit retention",
+    "EmptyLag": "Empty with lag",
+    "EndOffset": "Log end",
+    "EvidenceUnavailable": "Evidence unavailable",
+    "EvidenceUnavailableBody": "No evidence is available for {0} in this cluster.",
+    "FailedCapture": "Failed attempt",
+    "FailedReadout": "Attempt {0}/{1} at {2}. Capture failed.",
+    "GroupCalm": "No group lifecycle requires attention among {0} listed groups.",
+    "GroupDistribution": "Lifecycle state & lag-tier distribution",
+    "GroupDistributionBody": "Choose a state or lag tier to filter the inventory below. Keyboard arrows step through lifecycle states.",
+    "GroupEvidence": "Consumer group evidence",
+    "GroupFailures": "Group failures",
+    "GroupFlow": "Consumer groups & lag",
+    "GroupIdentity": "Consumer group",
+    "GroupInventory": "Consumer group inventory",
+    "GroupLagIncomplete": "Some consumer offsets are unavailable.",
+    "GroupMemberPopulation": "{0} verified live members",
+    "GroupMetadata": "Consumer group descriptions",
+    "GroupPopulation": "of {0} groups",
+    "GroupsNeedingAttention": "Consumer groups needing attention",
+    "GroupState": {
+      "stable": "Stable",
+      "preparing": "Preparing rebalance",
+      "completing": "Completing rebalance",
+      "empty": "Empty",
+      "dead": "Dead",
+      "unknown": "Unknown state"
+    },
+    "GroupTriageDetail": "Lag {0} · {1} unassigned partitions",
+    "HostCluster": "Host / cluster",
+    "HostDefinition": "Delete the host-owned definition in host configuration.",
+    "HotPartition": "P{0} holds {1} of retained offsets",
+    "Hours": "{0} h",
+    "IncreasePartitions": "Increase partitions",
+    "Integration": "Integration",
+    "InventoryCounts": "{0} brokers · {1} topics · {2} groups",
+    "Jmx": "JMX",
+    "Lag": "Lag",
+    "LagAt": "Lag {0}",
+    "LagTier": {
+      "error": "Description error / unavailable",
+      "high": "High lag (≥ 1,000)",
+      "low": "Low lag (1–999)",
+      "zero": "Caught up (0)",
+      "unassigned": "Unassigned"
+    },
+    "LagTiers": "Lag tiers & unassigned buckets",
+    "LastAttempt": "Last attempt {0}",
+    "Lifecycle": "Lifecycle",
+    "LifecycleMix": "Lifecycle state mix",
+    "LoadFailed": "Could not load cluster configuration",
+    "Milliseconds": "{0} ms",
+    "Minutes": "{0} min",
+    "NewCluster": "New cluster",
+    "NoLiveMembers": "No live members in this scope.",
+    "NoMatches": "No records match these filters",
+    "NoPaceRecords": "No offset pairs in this view",
+    "NoPartitionOffsets": "No partition offset evidence is available.",
+    "NoSnapshot": "No valid snapshot",
+    "NotCollected": "Not collected",
+    "NothingToTriage": "No immediate triage items.",
+    "OffsetOnly": "Rates use Kafka offsets. The console does not collect JMX metrics.",
+    "OffsetSamples": "Offset samples",
+    "OutOfConfigured": "/ {0} configured",
+    "Overrides": "{0} effective cluster records override another definition with the same ID.",
+    "OverviewCalm": "Reviewed {0} topics and {1} consumer groups. No current metadata or group lifecycle concerns.",
+    "OverviewConcern": "Cluster items needing attention",
+    "OverviewGroupFinding": "{0} consumer groups require attention, including {1}.",
+    "OverviewPopulation": "across {0} topics · {1} consumer groups",
+    "OverviewTopicFinding": "{0} topics lack partition metadata, including {1}.",
+    "Ownership": {
+      "ConsoleManaged": "Console-managed",
+      "ModuleConfig": "Module config",
+      "RuntimeOwned": "Runtime-owned"
+    },
+    "PaceBar": "Write / consume pace",
+    "PaceDeficit": "The cluster writes {0} msg/s faster than it consumes. Inspect {1}.",
+    "PaceLedger": "Write-vs-consume pace ledger",
+    "PaceScale": "Row scale {0} msg/s",
+    "PairsView": "Topic × consumer group",
+    "PartialEvidence": "Partial evidence",
+    "PartialEvidenceBody": "Some broker evidence could not be read. Refresh to retry.",
+    "PartialRates": "Partial offsets. Available write rate {0} msg/s. Unverified rates and lag are withheld.",
+    "PartialWatermarks": "Some topics have no complete watermark evidence for skew or retained span.",
+    "PartitionBacklog": "Partition backlog",
+    "PartitionOffsets": "Partition offsets",
+    "PartitionScale": "Partition scale & skew",
+    "PartitionSkewRule": "Skew > 1.25× mean",
+    "Paused": "Sampling paused",
+    "PreviewBound": "Recent read-only sample of up to {0} records.",
+    "ProbeAll": "Probe all ({0})",
+    "ProbeBatch": "Probe failed & untested ({0})",
+    "ProbeUntested": "Probe untested ({0})",
+    "RatesFinding": "Cluster writes {0} msg/s and consumes {1} msg/s. Observed lag is {2}.",
+    "RateUnit": "msg/s",
+    "ReachabilityFilter": "Reachability",
+    "ReachableClusters": "Verified reachable clusters",
+    "Readiness": "Access & sampling readiness",
+    "Rebalancing": "Rebalancing",
+    "RecentMessages": "Recent messages",
+    "ReloadSample": "Reload sample",
+    "ReplicaFinding": "{0} topics use a single replica, including {1}.",
+    "ReplicationHealth": "Replication & health",
+    "Results": "{0} of {1} records",
+    "Retained": "Retained offset span",
+    "RetainedAt": "Retained {0}",
+    "Retention": "Retention",
+    "RetentionBucket": {
+      "short": "≤ 24 h",
+      "standard": "≤ 7 d",
+      "long": "> 7 d or unlimited",
+      "default": "Broker default"
+    },
+    "RetentionMix": "Retention policy mix",
+    "RetryFailed": "Retry failed ({0})",
+    "RuntimeLocked": "The running EventBus owns this cluster configuration. Change it at startup.",
+    "SampleReadout": "Sample {0}/{1} · {2} · Write {3} · Consume {4} · Lag {5}",
+    "SamplingDiagnostic": "Sampling diagnostic",
+    "SamplingScope": "Rates need two comparable Kafka offset captures. JMX metrics are not collected.",
+    "ScopeFilter": "Topic scope",
+    "SearchClusters": "Search name, cluster ID or bootstrap",
+    "SearchGroups": "Search group or topic",
+    "SearchPace": "Search topic or group",
+    "SearchTopics": "Search topic name",
+    "Seconds": "{0} s",
+    "SingleReplica": "Single replica",
+    "SingleReplicaBody": "{0} partitions use a single replica on a {1}-broker cluster.",
+    "SkewFinding": "{0} topics have partition skew, including {1}.",
+    "Sort": "Sort",
+    "SortBy": {
+      "retained": "Retained span",
+      "name": "Name",
+      "partitions": "Partitions",
+      "attention": "Attention",
+      "lag": "Lag",
+      "members": "Members"
+    },
+    "Stale": "Showing retained evidence",
+    "StateReadout": "{0} · {1}/{2} · Lag {3}",
+    "Timeline": "Session offset-capture rhythm",
+    "TimelineBody": "Write and consume share the rate axis. Lag uses a separate axis. Hatched columns mark failed attempts.",
+    "TopicActions": "Actions for topic {0}",
+    "TopicCalm": "Observed metadata and replication for {0} application topics show no flagged risks.",
+    "TopicDistribution": "Replication risk, partition skew & retention mix",
+    "TopicDistributionBody": "Structural distributions summarize the cluster. Select a bucket to filter the inventory below.",
+    "TopicEvidence": "Topic evidence",
+    "TopicFaultBody": "Partition metadata is unavailable. Topology changes and clearing are disabled.",
+    "TopicFaults": "Metadata faults",
+    "TopicIdentity": "Topic identity",
+    "TopicInventory": "Topic inventory",
+    "TopicMetadata": "Topic metadata",
+    "TopicPopulation": "/ {0} total ({1} internal)",
+    "TopicScope": {
+      "application": "Application",
+      "internal": "Internal",
+      "unavailable": "Metadata unavailable",
+      "rf1": "Single replica (RF=1)",
+      "healthy": "Verified replication"
+    },
+    "TopicsFlow": "Topics & write flow",
+    "TopicsView": "All application topics",
+    "Topology": {
+      "skewed": "Skewed partitions",
+      "large": "4 or more partitions",
+      "medium": "2–3 partitions",
+      "single": "Single partition"
+    },
+    "TopologyLabel": "Partitions / replicas",
+    "Triage": "Immediate triage queue",
+    "TriageBody": "Open a record to inspect the evidence behind its status.",
+    "Unassigned": "Unassigned",
+    "UnassignedCount": "{0} unassigned",
+    "UnassignedFinding": "{0} unassigned partitions appear across {1} groups.",
+    "Unavailable": "Unavailable",
+    "Unconsumed": "No consumer groups",
+    "Unlimited": "Unlimited",
+    "UseCluster": "Use cluster",
+    "Verified": "Verified",
+    "WriteRate": "Write rate",
+    "ZeroStates": "0: {0}"
   }
 }

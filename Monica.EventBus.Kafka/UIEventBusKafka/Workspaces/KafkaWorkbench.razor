@@ -1,116 +1,160 @@
-@using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Navigation
-@using Monica.UI.Shared.Components.Dialogs
+@using Monica.EventBus.Kafka.UIEventBusKafka.Support
 @inject KafkaWorkbenchSessionFactory SessionFactory
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @inject IStringLocalizer<EventBusKafkaResource> L
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @implements IAsyncDisposable
 
 <PageTitle>@L[$"Workbench:Titles:{Workspace}"]</PageTitle>
 
-<div class="kafka-workbench mo-page-shell mo-page-shell--full-width" aria-busy="@IsWorking">
-    <header class="kafka-page-header">
-        <div class="kafka-page-identity">
-            <span class="kafka-page-eyebrow">@L["Workbench:Eyebrow"]</span>
-            <h1>@L[$"Workbench:Titles:{Workspace}"]</h1>
-            <p>@L[$"Workbench:Descriptions:{Workspace}"]</p>
-        </div>
-        <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" Color="Color.Primary"
-                   Disabled="@IsWorking" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
-    </header>
+<div @ref="_workbenchRoot" class="kafka-workbench mo-page-shell mo-page-shell--full-width" aria-busy="@(IsWorking ? "true" : null)">
+    <MoPageMasthead Title="@L[$"Workbench:Titles:{Workspace}"]" Icon="@NavigationItems.First(item => item.Workspace == Workspace).Icon"
+                    Crumb="@L["Workbench:Eyebrow"]">
+        <Meta>
+            <KafkaStatus Role="@KafkaWorkspaceEvidence.ClusterRole(ClusterStatus)" Text="@L[$"Replica:ClusterState:{ClusterStatus}"]" />
+            <span class="kf-zone">@UiTime.FormatZoneLabel(CapturedAt ?? DateTimeOffset.UtcNow)</span>
+        </Meta>
+        <Actions>
+            @if (CapturedAt is { } at)
+            {
+                <div class="kf-captured"><small>@L["Replica:Captured"]</small><time datetime="@at.ToString("O")">@UiTime.FormatTime(at)</time></div>
+            }
+            <MudButton Variant="@(Workspace == KafkaWorkspace.ConsumerGroups || (Workspace == KafkaWorkspace.Overview && State.CanAdminSelectedCluster) ? Variant.Filled : Variant.Outlined)"
+                       Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@IsWorking"
+                       OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+            @switch (Workspace)
+            {
+                case KafkaWorkspace.Clusters:
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateClusterAsync">@L["Replica:NewCluster"]</MudButton>
+                    break;
+                case KafkaWorkspace.Topics when State.CanAdminSelectedCluster:
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateTopicAsync">@L["Replica:CreateTopic"]</MudButton>
+                    break;
+                case KafkaWorkspace.Performance when State.CanAdminSelectedCluster:
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Camera" Disabled="@(IsWorking || State.IsPerformanceSampling)" OnClick="CapturePerformanceAsync">@L["Replica:CaptureNow"]</MudButton>
+                    break;
+                case KafkaWorkspace.Overview when State.SelectedCluster is { Config.HasDirectKafkaAccess: true, IsReachable: false } candidate:
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Cable" Disabled="@IsWorking" OnClick="@(() => TestClusterAsync(candidate))">@L["Clusters:Actions:Test"]</MudButton>
+                    break;
+            }
+        </Actions>
+    </MoPageMasthead>
 
-    <MoWorkbenchNavigation Label="@L["Workbench:NavigationLabel"]">
-        @foreach (var item in NavigationItems)
-        {
-            <a href="@WorkspaceUrl(item.Workspace)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
-                <MoIcon Icon="@item.Icon" Size="1.25rem" />
-                <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>
-            </a>
-        }
-    </MoWorkbenchNavigation>
-
-    @if (State.IsLoading)
-    {
-        <div class="kafka-page-loading">
-            <MoContentState Loading="true">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
-            <div><strong>@L["Page:States:Loading"]</strong><p>@L["Page:States:LoadingDescription"]</p></div>
-            </MoContentState>
-        </div>
-    }
-    else
-    {
-        <section class="kafka-context" aria-label="@L["Workbench:ClusterContext"]">
-            <div class="kafka-context-selector">
-                <MudSelect T="string" Value="@State.SelectedClusterId" ValueChanged="SelectContextAsync"
-                           Label="@L["Workbench:ClusterContext"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                           Disabled="@(IsWorking || State.Clusters.Count == 0)" Clearable="false" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                    @foreach (var cluster in State.Clusters)
+    <div class="kf-rail">
+        <MoWorkbenchNavigation Compact="true" Label="@L["Workbench:NavigationLabel"]">
+            @foreach (var item in NavigationItems)
+            {
+                var (count, role) = Attention(item.Workspace);
+                <a href="@WorkspaceUrl(item.Workspace)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
+                    <MoIcon Icon="@item.Icon" Size="15px" />
+                    <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>
+                    @if (count > 0)
                     {
-                        <MudSelectItem T="string" Value="@cluster.Config.ClusterId">@cluster.Config.DisplayName</MudSelectItem>
+                        <span class="mo-vl-badge @role.ToCssClass()" aria-label="@L["Replica:AttentionCount", count]">@count</span>
                     }
+                </a>
+            }
+        </MoWorkbenchNavigation>
+        @if (Workspace != KafkaWorkspace.Clusters && State.Clusters.Count > 0)
+        {
+            <div class="kf-cluster-picker">
+                <MudSelect T="string" Value="@State.SelectedClusterId" ValueChanged="SelectContextAsync"
+                           aria-label="@L["Workbench:ClusterContext"]" Class="mo-select-compact" Variant="Variant.Outlined" Margin="Margin.Dense"
+                           Disabled="@IsWorking" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                     @if (State.IsSelectedClusterUnavailable && State.SelectedClusterId is { } missingId)
                     {
                         <MudSelectItem T="string" Value="@missingId">@missingId</MudSelectItem>
                     }
+                    @foreach (var cluster in State.Clusters)
+                    {
+                        <MudSelectItem T="string" Value="@cluster.Config.ClusterId">@cluster.Config.DisplayName</MudSelectItem>
+                    }
                 </MudSelect>
-                @if (State.SelectedCluster is { Config.HasDirectKafkaAccess: true } selected)
-                {
-                    <MudButton Variant="Variant.Text" StartIcon="@MoIcons.Cable" Disabled="@IsWorking"
-                               OnClick="@(() => TestClusterAsync(selected))">@L["Clusters:Actions:Test"]</MudButton>
-                }
-            </div>
-            <div class="kafka-context-evidence">
-                <span class="kafka-context-label">@L["Common:Labels:ClusterId"]</span>
-                <code>@(State.SelectedClusterId ?? L["Workbench:NoCluster"].Value)</code>
                 @if (State.SelectedCluster is { } cluster)
                 {
-                    <span class="kafka-context-bootstrap">@(cluster.Config.HasDirectKafkaAccess ? cluster.Config.BootstrapServers : L["Clusters:Values:ExternalBootstrap"].Value)</span>
-                }
-                @if (State.IsSelectedClusterUnavailable)
-                {
-                    <span class="kafka-context-unavailable">@L["Workbench:UnavailableCluster"]</span>
+                    <MudIconButton Icon="@MoIcons.Cable" Size="Size.Small" title="@L["Clusters:Actions:Test"]" aria-label="@L["Clusters:Actions:Test"]"
+                                   Disabled="@(IsWorking || !cluster.Config.HasDirectKafkaAccess)" OnClick="@(() => TestClusterAsync(cluster))" />
+                    <MudIconButton Icon="@MoIcons.Info" Size="Size.Small" Href="@KafkaWorkbenchQuery.Inspect(Navigation, cluster.Config.ClusterId, "cluster", cluster.Config.ClusterId)"
+                                   title="@L["Common:Actions:Details"]" aria-label="@L["Common:Actions:Details"]" />
                 }
             </div>
-        </section>
-
-        @if (!string.IsNullOrWhiteSpace(State.ErrorMessage))
-        {
-            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@State.ErrorMessage</MudAlert>
         }
-        <div class="kafka-workspace-body">
+    </div>
+
+    @if (State.IsLoading || !State.HasInitialized)
+    {
+        <section class="mo-vl-panel"><MoContentState Loading="true">
+            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+            <strong>@L["Page:States:Loading"]</strong><p>@L["Page:States:LoadingDescription"]</p>
+        </MoContentState></section>
+    }
+    else if (!State.HasLoadedConfiguration)
+    {
+        <section class="mo-vl-panel"><MoContentState>
+            <MoIcon Icon="@MoIcons.Error" Size="20px" /><h2>@L["Replica:LoadFailed"]</h2><p>@State.ErrorMessage</p>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+        </MoContentState></section>
+    }
+    else
+    {
+        @if (StaleEvidence is { } stale)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true" Title="@L["Replica:Stale"]">@stale</MoSemanticCallout>
+        }
+        @if (State.IsSelectedClusterUnavailable)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true" Title="@L["Workbench:UnavailableCluster"]">
+                <code>@State.SelectedClusterId</code>
+            </MoSemanticCallout>
+        }
+
+        @if (Workspace != KafkaWorkspace.Overview && Workspace != KafkaWorkspace.Clusters && !State.CanAdminSelectedCluster)
+        {
+            <section class="mo-vl-panel"><MoContentState>
+                <MoIcon Icon="@MoIcons.Server" Size="22px" /><h2>@L[$"Replica:ClusterState:{ClusterStatus}"]</h2>
+                <p>@L[$"Replica:ClusterGate:{ClusterStatus}"]</p>
+                @if (State.SelectedCluster is { Config.HasDirectKafkaAccess: true } selected)
+                {
+                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@IsWorking"
+                               OnClick="@(() => TestClusterAsync(selected))" StartIcon="@MoIcons.Cable">@L["Clusters:Actions:Test"]</MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Href="@WorkspaceUrl(KafkaWorkspace.Clusters)">@L["Workbench:Titles:Clusters"]</MudButton>
+                }
+            </MoContentState></section>
+        }
+        else
+        {
             @switch (Workspace)
             {
                 case KafkaWorkspace.Overview:
-                    <KafkaDashboardTab State="State" InteractionBusy="@InteractionBusy" OnRefresh="RefreshAsync"
-                                       ClustersUrl="@WorkspaceUrl(KafkaWorkspace.Clusters)" TopicsUrl="@WorkspaceUrl(KafkaWorkspace.Topics)"
+                    <KafkaDashboardTab State="State" ClustersUrl="@WorkspaceUrl(KafkaWorkspace.Clusters)" TopicsUrl="@WorkspaceUrl(KafkaWorkspace.Topics)"
                                        ConsumerGroupsUrl="@WorkspaceUrl(KafkaWorkspace.ConsumerGroups)" PerformanceUrl="@WorkspaceUrl(KafkaWorkspace.Performance)" />
                     break;
                 case KafkaWorkspace.Clusters:
-                    <KafkaClustersTab State="State" InteractionBusy="@InteractionBusy" OnCreate="OpenCreateClusterAsync" OnRefresh="RefreshAsync"
-                                      OnSelect="SelectClusterAsync" OnEdit="OpenEditClusterAsync" OnDelete="DeleteClusterAsync" OnTest="TestClusterAsync" />
+                    <KafkaClustersTab State="State" Busy="@InteractionBusy" OnCreate="OpenCreateClusterAsync" OnSelect="SelectClusterAsync"
+                                      OnEdit="OpenEditClusterAsync" OnDelete="DeleteClusterAsync" OnTest="ProbeClusterAsync" OnBatch="ProbeBatchAsync" />
                     break;
                 case KafkaWorkspace.Topics:
-                    <KafkaTopicsTab State="State" InteractionBusy="@InteractionBusy" OnCreate="OpenCreateTopicAsync" OnRefresh="RefreshAsync"
-                                    OnDelete="DeleteTopicAsync" OnViewMessages="OpenMessagesAsync" OnViewBacklog="OpenBacklogAsync"
-                                    OnViewConsumerGroups="OpenTopicGroupsAsync" OnIncreasePartitions="OpenPartitionsAsync"
-                                    OnUpdateRetention="OpenRetentionAsync" OnClearMessages="ClearMessagesAsync" />
+                    <KafkaTopicsTab State="State" Busy="@InteractionBusy" OnCreate="OpenCreateTopicAsync" OnDelete="DeleteTopicAsync"
+                                    OnIncreasePartitions="OpenPartitionsAsync" OnUpdateRetention="OpenRetentionAsync" OnClearMessages="ClearMessagesAsync" />
                     break;
                 case KafkaWorkspace.ConsumerGroups:
-                    <KafkaConsumerGroupsTab State="State" InteractionBusy="@InteractionBusy" OnRefresh="RefreshAsync" OnViewMembers="OpenGroupAsync" />
+                    <KafkaConsumerGroupsTab State="State" />
                     break;
                 case KafkaWorkspace.Performance:
-                    <KafkaPerformanceTab State="State" InteractionBusy="@InteractionBusy" OnRefresh="RefreshAsync" OnCapture="CapturePerformanceAsync"
-                                         OnViewDetails="OpenPerformanceGroupAsync" />
+                    <KafkaPerformanceTab State="State" Busy="@InteractionBusy" OnAutoRefresh="SetAutomaticCaptureAsync" OnInterval="SetCaptureIntervalAsync" />
                     break;
             }
-        </div>
+        }
+        @if (InspectTarget is { } inspect)
+        {
+            <KafkaEvidenceSheet @key="inspect" State="State" Target="@inspect" Busy="@InteractionBusy" OnTest="ProbeClusterAsync"
+                                OnClearMessages="ClearMessagesAsync" OnPartitions="OpenPartitionsAsync" OnRetention="OpenRetentionAsync" OnDismiss="CloseInspector" />
+        }
     }
 </div>
-
-@code {
-    private RenderFragment ConfirmationHeading(string title) => @<MoDialogHeading Text="@title" />;
-    private RenderFragment ConfirmationBody(string message, string identity) => @<div class="kafka-confirmation-content"><p>@message</p><code>@identity</code></div>;
-}

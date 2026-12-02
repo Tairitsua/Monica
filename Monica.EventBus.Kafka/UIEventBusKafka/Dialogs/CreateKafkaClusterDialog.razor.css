@@ -33,23 +33,6 @@
     min-width: 0;
 }
 
-.cluster-section-marker {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    padding-inline: 0.5rem;
-    border: 1px solid color-mix(in srgb, var(--cluster-section-accent) 38%, var(--mud-palette-lines-default));
-    border-radius: var(--mud-default-borderradius);
-    color: color-mix(in srgb, var(--cluster-section-accent) 30%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--cluster-section-accent) 12%, var(--mud-palette-surface));
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-}
-
 .cluster-section-title {
     margin: 0;
     color: var(--mud-palette-text-primary);

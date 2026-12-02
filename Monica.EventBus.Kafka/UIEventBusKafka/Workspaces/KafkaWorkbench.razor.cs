@@ -1,5 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.JSInterop;
+using Monica.UI.Shared.Components.Visual;
 using Microsoft.Extensions.Logging;
 using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Kafka.Pages;
@@ -19,6 +22,7 @@ public partial class KafkaWorkbench
     /// <summary>Gets or sets an exact portable cluster identity, including an unavailable identity.</summary>
     [Parameter] public string? ClusterId { get; set; }
 
+    [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private ILogger<KafkaWorkbench> Logger { get; set; } = null!;
     private readonly object _workSync = new();
     private readonly CancellationTokenSource _lifetime = new();
@@ -30,6 +34,9 @@ public partial class KafkaWorkbench
     private bool _dialogInteraction;
     private volatile bool _retired;
     private bool _initializationStarted;
+    private ElementReference _workbenchRoot;
+    private Task<IJSObjectReference>? _inspectorFocus;
+    private bool _inspectorWasOpen;
     private EventBusKafkaPageState State => _session.State;
     private bool InteractionBusy => !_dialogInteraction && IsWorking;
     private bool IsWorking => _commandBusy || State.IsBusy;
@@ -48,6 +55,7 @@ public partial class KafkaWorkbench
     {
         _session = SessionFactory.Create();
         _session.PerformancePolling.StateChanged += OnSamplingChanged;
+        Navigation.LocationChanged += OnLocationChanged;
     }
 
     /// <inheritdoc />
@@ -58,6 +66,30 @@ public partial class KafkaWorkbench
         _initializationStarted = true;
         var requested = ClusterId;
         return TrackAsync(() => State.InitializeAsync(requested, _lifetime.Token));
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_retired) return;
+        try
+        {
+            if (firstRender)
+            {
+                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.EventBus.Kafka/js/inspector-focus.js").AsTask();
+                var module = await _inspectorFocus;
+                if (_retired) return;
+                await module.InvokeVoidAsync("watch", _workbenchRoot);
+            }
+
+            var isOpen = InspectTarget is not null;
+            var restoreOpener = _inspectorWasOpen && !isOpen;
+            _inspectorWasOpen = isOpen;
+            if (!_retired && restoreOpener && _inspectorFocus is { } focus)
+                await (await focus).InvokeVoidAsync("restore", _workbenchRoot);
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_retired) { }
     }
 
     private string WorkspaceUrl(KafkaWorkspace workspace)
@@ -83,24 +115,71 @@ public partial class KafkaWorkbench
             Navigation.NavigateTo(WorkspaceUrl(Workspace));
     });
 
-    private Task SelectClusterAsync(KafkaClusterSummary cluster) => SelectContextAsync(cluster.Config.ClusterId);
-    private Task SelectContextAsync(string? clusterId) => CommandAsync(async () =>
-    {
-        if (clusterId is null) return;
-        await State.SelectClusterAsync(clusterId, _lifetime.Token);
-        if (!_retired) Navigation.NavigateTo(WorkspaceUrl(Workspace));
-    });
+    private string ClusterStatus => State.IsSelectedClusterUnavailable ? "missing" : KafkaWorkspaceEvidence.ClusterStatus(State.SelectedCluster);
+    private DateTimeOffset? CapturedAt => State.LastPerformanceCapturedAt ??
+        (ClusterStatus is "reachable" or "failed" ? State.SelectedCluster?.CapturedAt : null);
+    private string? InspectTarget => KafkaWorkbenchQuery.Get(Navigation, "inspect");
 
-    private Task TestClusterAsync(KafkaClusterSummary cluster)
+    private string? StaleEvidence => Workspace switch
+    {
+        KafkaWorkspace.Topics when State.HasLoadedTopics => State.TopicsError,
+        KafkaWorkspace.ConsumerGroups when State.HasLoadedConsumerGroups => State.ConsumerGroupsError,
+        KafkaWorkspace.Performance when State.LatestPerformance is not null && State.LastPerformanceAttemptedAt != State.LastPerformanceCapturedAt => State.PerformanceSamplingError,
+        KafkaWorkspace.Overview when State.HasLoadedTopics || State.HasLoadedConsumerGroups => State.TopicsError ?? State.ConsumerGroupsError,
+        _ => null
+    };
+
+    private (int Count, MoVisualRole Role) Attention(KafkaWorkspace workspace)
+    {
+        var topicFaults = State.Topics.Count(topic => !topic.IsMetadataAvailable);
+        var groupAttention = KafkaWorkspaceEvidence.Groups(State).Count(group => group.Attention);
+        return workspace switch
+        {
+            KafkaWorkspace.Clusters => (State.Clusters.Count(c => KafkaWorkspaceEvidence.ClusterStatus(c) == "failed"), MoVisualRole.Error),
+            KafkaWorkspace.Topics => (topicFaults, MoVisualRole.Error),
+            KafkaWorkspace.ConsumerGroups => (groupAttention, MoVisualRole.Warning),
+            KafkaWorkspace.Overview => (topicFaults + groupAttention, MoVisualRole.Warning),
+            KafkaWorkspace.Performance => (State.PerformanceSamplingError is null ? 0 : 1, MoVisualRole.Warning),
+            _ => (0, MoVisualRole.Neutral)
+        };
+    }
+
+    private void CloseInspector() => KafkaWorkbenchQuery.Set(Navigation, ("inspect", null), ("tab", null), ("topic", null), ("group", null));
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => OnSamplingChanged();
+
+    private Task SelectClusterAsync(KafkaClusterSummary cluster) => SelectContextAsync(cluster.Config.ClusterId);
+
+    private Task SelectContextAsync(string? clusterId)
+    {
+        if (clusterId is not null && !IsWorking)
+        {
+            Navigation.NavigateTo(KafkaWorkbenchQuery.With(Navigation, ("cluster", clusterId), ("inspect", null), ("tab", null), ("topic", null), ("group", null)));
+        }
+        return Task.CompletedTask;
+    }
+
+    private Task TestClusterAsync(KafkaClusterSummary cluster) => ProbeClusterAsync(cluster, select: true);
+    private Task ProbeClusterAsync(KafkaClusterSummary cluster) => ProbeClusterAsync(cluster, select: false);
+
+    private Task ProbeClusterAsync(KafkaClusterSummary cluster, bool select) => CommandAsync(async () =>
     {
         var id = cluster.Config.ClusterId;
-        return CommandAsync(async () =>
+        var success = await State.TestClusterAsync(id, select, _lifetime.Token);
+        NotifyOutcome(success, "Clusters:Messages:TestSucceeded");
+        if (success && select && !_retired && ClusterId != id) Navigation.NavigateTo(WorkspaceUrl(Workspace));
+    });
+
+    private Task ProbeBatchAsync(IReadOnlyList<KafkaClusterSummary> clusters) => CommandAsync(async () =>
+    {
+        var reached = 0;
+        foreach (var cluster in clusters)
         {
-            var success = await State.TestClusterAsync(id, _lifetime.Token);
-            NotifyOutcome(success, "Clusters:Messages:TestSucceeded");
-            if (success && !_retired) Navigation.NavigateTo(WorkspaceUrl(Workspace));
-        });
-    }
+            _lifetime.Token.ThrowIfCancellationRequested();
+            if (await State.TestClusterAsync(cluster.Config.ClusterId, activate: false, _lifetime.Token)) reached++;
+            if (!_retired) StateHasChanged();
+        }
+        if (!_retired) Snackbar.Add(L["Replica:BatchResult", reached, clusters.Count], reached == clusters.Count ? Severity.Success : Severity.Warning);
+    });
 
     private Task OpenCreateClusterAsync() => EditClusterAsync(null);
     private Task OpenEditClusterAsync(KafkaClusterSummary cluster) => EditClusterAsync(cluster.Config.Clone());
@@ -194,72 +273,21 @@ public partial class KafkaWorkbench
         });
     }
 
-    private Task OpenMessagesAsync(KafkaTopicSummary topic)
-    {
-        var id = State.SelectedClusterId;
-        var name = topic.TopicName;
-        return DialogCommandAsync(async () =>
-        {
-            if (id is null) return;
-            var batch = await State.ReadTopicMessagesAsync(id, name, 20, _lifetime.Token);
-            if (batch is null) { ShowError(); return; }
-            await OpenOwnedAsync<KafkaMessagesDialog>(L["Topics:Dialog:MessagesTitle", name],
-                new DialogParameters<KafkaMessagesDialog> { { dialog => dialog.Batch, batch }, { dialog => dialog.ClusterId, id } }, KafkaDialogPresets.Message);
-        });
-    }
+    private Task SetAutomaticCaptureAsync(bool enabled) =>
+        CommandAsync(() => State.SetPerformanceAutoRefreshAsync(enabled, _lifetime.Token));
 
-    private Task OpenBacklogAsync(KafkaTopicSummary topic)
-    {
-        var id = State.SelectedClusterId;
-        var name = topic.TopicName;
-        return DialogCommandAsync(async () =>
-        {
-            if (id is null) return;
-            var snapshot = await State.GetTopicBacklogAsync(id, name, _lifetime.Token);
-            if (snapshot is null) { ShowError(); return; }
-            await OpenOwnedAsync<KafkaTopicBacklogDialog>(L["Topics:Dialog:BacklogTitle", name],
-                new DialogParameters<KafkaTopicBacklogDialog> { { dialog => dialog.Snapshot, snapshot }, { dialog => dialog.ClusterId, id } }, KafkaDialogPresets.Message);
-        });
-    }
-
-    private Task OpenTopicGroupsAsync(KafkaTopicSummary topic)
-    {
-        var id = State.SelectedClusterId;
-        var name = topic.TopicName;
-        return DialogCommandAsync(async () =>
-        {
-            if (id is null) return;
-            await OpenOwnedAsync<KafkaTopicConsumerGroupsDialog>(L["Topics:ConsumerGroupsDialog:Title", name],
-                new DialogParameters<KafkaTopicConsumerGroupsDialog> { { dialog => dialog.ClusterId, id }, { dialog => dialog.TopicName, name } }, KafkaDialogPresets.Detail);
-        });
-    }
-
-    private Task OpenGroupAsync(KafkaConsumerGroupSummary group) => OpenGroupMetricsAsync(group.GroupId, null);
-    private Task OpenPerformanceGroupAsync(KafkaConsumerGroupTopicMetrics metric) => OpenGroupMetricsAsync(metric.GroupId, metric.TopicName);
-    private Task OpenGroupMetricsAsync(string groupId, string? topicName)
-    {
-        var id = State.SelectedClusterId;
-        return DialogCommandAsync(async () =>
-        {
-            if (id is null) return;
-            await OpenOwnedAsync<KafkaConsumerGroupMetricsDialog>(L[topicName is null ? "ConsumerGroups:MetricsDialog:Title" : "ConsumerGroups:MetricsDialog:TopicTitle"],
-                new DialogParameters<KafkaConsumerGroupMetricsDialog>
-                {
-                    { dialog => dialog.ClusterId, id }, { dialog => dialog.GroupId, groupId }, { dialog => dialog.TopicName, topicName }
-                }, KafkaDialogPresets.Detail);
-        });
-    }
+    private Task SetCaptureIntervalAsync(int seconds) =>
+        CommandAsync(() => State.SetPerformanceRefreshIntervalAsync(seconds, _lifetime.Token));
 
     private Task CapturePerformanceAsync() => CommandAsync(async () =>
         NotifyOutcome(await State.CapturePerformanceAsync(_lifetime.Token), "Performance:Messages:Captured"));
 
     private async Task<bool> ConfirmAsync(string title, string message, string identity, string action)
     {
-        var result = await OpenOwnedAsync<MudMessageBox>(title, new DialogParameters<MudMessageBox>
+        var result = await OpenOwnedAsync<KafkaConfirmationDialog>(title, new DialogParameters<KafkaConfirmationDialog>
         {
-            { dialog => dialog.TitleContent, ConfirmationHeading(title) },
-            { dialog => dialog.MessageContent, ConfirmationBody(message, identity) },
-            { dialog => dialog.YesText, action }, { dialog => dialog.CancelText, L["Common:Actions:Cancel"].Value }
+            { dialog => dialog.Title, title }, { dialog => dialog.Message, message },
+            { dialog => dialog.Identity, identity }, { dialog => dialog.Action, action }
         }, KafkaDialogPresets.Standard);
         return !_retired && result is { Canceled: false, Data: true };
     }
@@ -380,8 +408,15 @@ public partial class KafkaWorkbench
         catch (Exception exception) { completion.TrySetException(exception); }
     }
 
+    private static async Task DisposeInteropAsync(Task<IJSObjectReference> import)
+    {
+        try { await (await import).DisposeAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
     private async Task RetireAsync()
     {
+        Navigation.LocationChanged -= OnLocationChanged;
         _session.PerformancePolling.StateChanged -= OnSamplingChanged;
         var failures = new List<Exception>();
         await ObserveRetirementAsync(_lifetime.CancelAsync());
@@ -394,6 +429,7 @@ public partial class KafkaWorkbench
             catch (Exception exception) { failures.Add(exception); }
         }
         foreach (var operation in operations) await ObserveRetirementAsync(operation);
+        if (_inspectorFocus is { } import) await ObserveRetirementAsync(DisposeInteropAsync(import));
         try { await ObserveRetirementAsync(_session.DisposeAsync().AsTask()); }
         finally { _lifetime.Dispose(); }
         if (failures.Count > 0) throw new AggregateException("Kafka workspace retirement failed.", failures);

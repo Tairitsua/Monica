@@ -1,114 +1,168 @@
+@inherits KafkaWorkspaceView
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.EventBus.Kafka.UIEventBusKafka.State
-@inject IStringLocalizer<EventBusKafkaResource> L
-@{ var metrics = FilteredMetrics; }
-<div class="performance-workspace">
-    <KafkaWorkspaceHeader Icon="@MoIcons.HeartPulse" Title="@L["Performance:Title"]" Subtitle="@LiveStatus" />
-    <section class="performance-sampling">
-        <div class="performance-sampling-copy"><p>@L["Performance:Evidence:OffsetBased"]</p></div>
-        <div class="performance-controls">
-            <div class="performance-auto-refresh">
-                <MudSwitch T="bool" Value="@State.IsPerformanceAutoRefreshEnabled" ValueChanged="SetAutoRefreshAsync" Color="Color.Primary"
-                           Disabled="@(IsBusy || !State.CanAdminSelectedCluster)" Label="@L["Performance:Live:AutoRefresh"]" />
-            </div>
-            <div class="performance-interval-control">
-                <MudNumericField T="int" Value="@State.PerformanceRefreshIntervalSeconds" ValueChanged="SetRefreshIntervalAsync"
-                                 Label="@L["Performance:Live:IntervalSeconds"]" HelperId="performance-interval-hint"
-                                 Min="@KafkaPerformancePollingState.MinimumRefreshIntervalSeconds" Max="@KafkaPerformancePollingState.MaximumRefreshIntervalSeconds"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(IsBusy || !State.CanAdminSelectedCluster || !State.IsPerformanceAutoRefreshEnabled)" />
-            </div>
-            <div class="performance-capture">
-                <KafkaPrimaryButton StartIcon="@MoIcons.HeartPulse"
-                           Disabled="@(IsBusy || State.IsPerformanceSampling || !State.CanAdminSelectedCluster)" OnClick="OnCapture">
-                    @if (State.IsPerformanceSampling) { <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" /> }
-                    @L["Performance:Actions:Capture"]
-                </KafkaPrimaryButton>
-            </div>
-            <p class="performance-interval-hint" id="performance-interval-hint">@L["Performance:Live:IntervalHint", KafkaPerformancePollingState.MinimumRefreshIntervalSeconds, KafkaPerformancePollingState.MaximumRefreshIntervalSeconds]</p>
+@using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
+
+@{
+    var perf = State.LatestPerformance;
+    var q = Q("q");
+    var topicsView = Q("view") == "topics";
+    var write = perf?.MessageWriteRatePerSecond;
+    var consume = perf?.MessageConsumeRatePerSecond;
+    double? difference = write.HasValue && consume.HasValue ? write.Value - consume.Value : null;
+    var partial = perf is not null && (perf.TotalLogEndOffset is null || (perf.ConsumerGroupCount > 0 && perf.TotalLag is null));
+    var waiting = perf is not null && !partial && write is null && consume is null;
+    var allGroups = perf?.ConsumerGroupMetrics ?? [];
+    var pairs = allGroups.Where(p => Match(q, p.TopicName, p.GroupId)).ToArray();
+    var allTopics = State.Topics.Where(t => !t.IsInternal);
+    var metrics = (perf?.TopicMetrics ?? []).ToDictionary(m => m.TopicName, StringComparer.Ordinal);
+    var names = allTopics.Select(t => t.TopicName).Union(metrics.Keys, StringComparer.Ordinal).Where(name => Match(q, name)).ToArray();
+    var application = names.Select(name => new TopicRow(name, metrics.GetValueOrDefault(name), allGroups.Count(p => p.TopicName == name))).ToArray();
+    var rowMaximum = pairs.SelectMany(p => new[] { p.WriteRatePerSecond ?? 0, p.ConsumeRatePerSecond ?? 0 })
+        .Concat(application.SelectMany(t => new[] { t.Metric?.MessageWriteRatePerSecond ?? 0, t.Metric?.MessageConsumeRatePerSecond ?? 0 })).DefaultIfEmpty().Max();
+    var leading = allGroups.OrderByDescending(p => p.TotalLag).FirstOrDefault();
+}
+<section class="mo-vl-panel kf-signature">
+    <div class="kf-sampling">
+        <div class="kf-sampling-copy"><MoIcon Icon="@MoIcons.Info" Size="15px" /><span>@L["Replica:SamplingScope"]</span>
+            <small>@(State.IsPerformanceAutoRefreshEnabled ? L["Replica:LastAttempt", UiTime.FormatTime(State.LastPerformanceAttemptedAt)] : L["Replica:Paused"])</small>
         </div>
-    </section>
-    @if (!string.IsNullOrWhiteSpace(State.PerformanceSamplingError ?? State.LatestPerformanceError))
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@(State.PerformanceSamplingError ?? State.LatestPerformanceError)</MudAlert>
-    }
-    @if (State.LatestPerformance is { } latest)
-    {
-        <div class="performance-metrics">
-            <KafkaMetricCard Icon="@MoIcons.MailUnread" Label="@L["Performance:Columns:RetainedMessages"]" Value="@KafkaMetricDisplayFormatter.FormatOptionalInt64(latest.TotalRetainedMessageCount, L["Performance:Values:RetainedMessagesUnknown"])" AccentColor="Color.Info" />
-            <KafkaMetricCard Icon="@MoIcons.ArrowUpRight" Label="@L["Performance:Columns:WriteRate"]" Value="@KafkaMetricDisplayFormatter.FormatRate(latest.MessageWriteRatePerSecond, L)" AccentColor="Color.Primary" />
-            <KafkaMetricCard Icon="@MoIcons.ArrowDownLeft" Label="@L["Performance:Columns:ConsumeRate"]" Value="@KafkaMetricDisplayFormatter.FormatRate(latest.MessageConsumeRatePerSecond, L)" AccentColor="Color.Secondary" />
-            <KafkaMetricCard Icon="@MoIcons.Hourglass" Label="@L["Performance:Columns:Lag"]" Value="@KafkaMetricDisplayFormatter.FormatOptionalInt64(latest.TotalLag, L["Performance:Values:LagUnknown"])" AccentColor="Color.Info" />
+        <div class="kf-sampling-controls">
+            <MudSwitch T="bool" Size="Size.Small" Color="Color.Primary" Value="@State.IsPerformanceAutoRefreshEnabled"
+                       ValueChanged="StateAutoRefreshAsync" Disabled="@Busy">@L["Replica:AutoCapture"]</MudSwitch>
+            <MudSelect T="int" Class="mo-select-compact" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Performance:Live:IntervalSeconds"]"
+                       Value="State.PerformanceRefreshIntervalSeconds" ValueChanged="UpdateIntervalAsync" Disabled="@Busy"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                @foreach (var seconds in new[] { 5, 10, 15, 30, 60, State.PerformanceRefreshIntervalSeconds }.Distinct().Order())
+                {
+                    <MudSelectItem T="int" Value="seconds">@L["Replica:Seconds", seconds]</MudSelectItem>
+                }
+            </MudSelect>
         </div>
-        @if (!string.IsNullOrWhiteSpace(latest.Message))
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Icon="@MoIcons.Info"><strong>@L["Performance:Evidence:Diagnostic"]</strong><MudText Typo="Typo.body2">@latest.Message</MudText></MudAlert>
-        }
-    }
-    <div class="performance-filter">
-        <MudTextField T="string" @bind-Value="_metricsFilter" Immediate="true" DebounceInterval="200"
-                      Label="@L["Performance:MetricsFilter:Label"]" Placeholder="@L["Performance:MetricsFilter:Placeholder"]"
-                      Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" ClearIcon="@MoIcons.Close" />
     </div>
-    @if (!State.CanAdminSelectedCluster)
+    <div class="kf-decision">
+        <div>
+            <p class="kf-kicker">@L["Replica:ClusterRates"]</p>
+            @if (perf is null || waiting)
+            {
+                <strong class="kf-display-word">@L[perf is null ? "Replica:NoSnapshot" : "Replica:AwaitingSecond"]</strong>
+            }
+            else
+            {
+                <MoDisplayValue Value="@($"{Rate(write)} / {Rate(consume)}")" Unit="@L["Replica:RateUnit"]" Compact="true" />
+            }
+        </div>
+        <p class="kf-finding">
+            @if (perf is null) { @L["Replica:OffsetOnly"] }
+            else if (partial)
+            {
+                <MoRichFinding Template="@L["Replica:PartialRates"]" Values="@([Metric(Rate(write), MoVisualRole.Primary)])" />
+            }
+            else if (waiting) { @L["Replica:AwaitingSecondBody"] }
+            else
+            {
+                <MoRichFinding Template="@L["Replica:RatesFinding"]" Values="@([Metric(Rate(write), MoVisualRole.Primary), Metric(Rate(consume), MoVisualRole.Info), Metric(Number(perf.TotalLag), MoVisualRole.Warning)])" />
+                @if (difference > .5 && leading is not null)
+                {
+                    <MoRichFinding Template="@L["Replica:PaceDeficit"]" Values="@([Metric(Rate(difference), MoVisualRole.Warning), PairLink(leading)])" />
+                }
+            }
+        </p>
+    </div>
+    <div class="kf-rate-facts">
+        @RateFact("Replica:Retained", Number(perf?.TotalRetainedMessageCount), MoVisualRole.Third)
+        @RateFact("Replica:WriteRate", Rate(write), MoVisualRole.Primary)
+        @RateFact("Replica:ConsumeRate", Rate(consume), MoVisualRole.Info)
+        @RateFact("Replica:Lag", Number(perf?.TotalLag), MoVisualRole.Warning)
+    </div>
+    @if ((State.PerformanceSamplingError ?? State.LatestPerformanceError) is { } diagnostic)
     {
-        <KafkaWorkspaceState Icon="@MoIcons.Lock" Title="@L["Performance:Title"]" Description="@L["Performance:Unavailable"]" AccentColor="Color.Warning" />
+        <div class="kf-annotation"><MoSemanticCallout Compact="true" Severity="@(perf is null ? MoVisualRole.Error : MoVisualRole.Warning)" Title="@L["Replica:SamplingDiagnostic"]">@diagnostic</MoSemanticCallout></div>
     }
-    else if (State.LatestPerformance is null)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.ChartTrend" Title="@L["Performance:Title"]" Description="@(string.IsNullOrWhiteSpace(State.PerformanceSamplingError) && string.IsNullOrWhiteSpace(State.LatestPerformanceError) ? L["Performance:Empty"] : L["Performance:CaptureUnavailable"])"
-                             ActionLabel="@L["Performance:Actions:Capture"]" ActionIcon="@MoIcons.HeartPulse" ActionDisabled="@(IsBusy || State.IsPerformanceSampling)" OnAction="OnCapture" />
+    <KafkaPerformanceTimeline Samples="@State.PerformanceHistory" />
+</section>
+
+<section class="mo-vl-panel kf-inventory">
+    <header class="kf-region-heading"><span class="kf-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.HeartPulse" Size="16px" /></span>
+        <h2>@L["Replica:PaceLedger"]</h2>
+    </header>
+    <div class="kf-toolbar">
+        <div class="mo-vl-segment" role="group" aria-label="@L["Replica:PaceLedger"]">
+            <button type="button" aria-pressed="@(!topicsView ? "true" : "false")" @onclick='() => Set("view", null)'>@L["Replica:PairsView"]</button>
+            <button type="button" aria-pressed="@(topicsView ? "true" : "false")" @onclick='() => Set("view", "topics")'>@L["Replica:TopicsView"]</button>
+        </div>
+        <KafkaSearch Label="@L["Replica:SearchPace"]" Value="@q" ValueChanged='value => Set("q", value)' />
+    </div>
+    @{
+        var count = topicsView ? application.Length : pairs.Length;
     }
-    else if (State.LatestPerformance.ConsumerGroupMetrics.Count == 0)
+    @if (count == 0)
     {
-        <KafkaWorkspaceState Icon="@MoIcons.ChartColumn" Title="@L["Performance:Title"]" Description="@L["Performance:NoConsumerGroupMetrics"]" />
-    }
-    else if (metrics.Count == 0)
-    {
-        <KafkaWorkspaceState Icon="@MoIcons.SearchOff" Title="@L["Performance:MetricsFilter:NoMatches"]" Description="@L["Performance:MetricsFilter:Placeholder"]"
-                             ActionLabel="@L["Common:Actions:ResetFilters"]" OnAction="ResetFilter" />
+        <MoContentState><h2>@L[q.Length > 0 ? "Replica:NoMatches" : "Replica:NoPaceRecords"]</h2></MoContentState>
     }
     else
     {
-        <KafkaTableSurface AriaLabel="@L["Performance:Title"]" AccentColor="Color.Info">
-            <MudTable T="KafkaConsumerGroupTopicMetrics" Items="@metrics" @bind-RowsPerPage="_rowsPerPage" Dense="true" Hover="true" Square="true" Elevation="0" Breakpoint="Breakpoint.Xs">
-                <HeaderContent>
-                    <MudTh>@L["Performance:Columns:Topic"] / @L["Performance:Columns:ConsumerGroup"]</MudTh><MudTh>@L["Performance:Columns:RetainedMessages"]</MudTh>
-                    <MudTh>@L["Performance:Columns:WriteRate"] / @L["Performance:Columns:ConsumeRate"]</MudTh><MudTh>@L["Performance:Columns:Lag"]</MudTh><MudTh>@L["Common:Columns:Actions"]</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="@($"{L["Performance:Columns:Topic"]} / {L["Performance:Columns:ConsumerGroup"]}")">
-                        <div class="performance-context"><span class="performance-topic">@context.TopicName</span><span>@L["Performance:Columns:ConsumerGroup"]: @context.GroupId</span>
-                            <span class="performance-captured">@L["Performance:Columns:CapturedAt"]: @UiTime.Format(context.CapturedAt)</span></div>
-                    </MudTd>
-                    <MudTd DataLabel="@L["Performance:Columns:RetainedMessages"]">@KafkaMetricDisplayFormatter.FormatOptionalInt64(context.TotalRetainedMessageCount, L["Performance:Values:RetainedMessagesUnknown"])</MudTd>
-                    <MudTd DataLabel="@($"{L["Performance:Columns:WriteRate"]} / {L["Performance:Columns:ConsumeRate"]}")"><div class="performance-rates"><span>@L["Performance:Columns:WriteRate"]: @KafkaMetricDisplayFormatter.FormatRate(context.WriteRatePerSecond, L)</span><span>@L["Performance:Columns:ConsumeRate"]: @KafkaMetricDisplayFormatter.FormatRate(context.ConsumeRatePerSecond, L)</span></div></MudTd>
-                    <MudTd DataLabel="@L["Performance:Columns:Lag"]"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@LagColor(context.TotalLag)" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@KafkaMetricDisplayFormatter.FormatOptionalInt64(context.TotalLag, L["Performance:Values:LagUnknown"])</MudChip></MudTd>
-                    <MudTd DataLabel="@L["Common:Columns:Actions"]"><MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ChartTrend" Disabled="@IsBusy" aria-label="@L["Performance:Actions:ViewDetails", context.GroupId, context.TopicName]" OnClick="@(() => OnViewDetails.InvokeAsync(context))">@L["Performance:Actions:Details"]</MudButton></MudTd>
-                </RowTemplate>
-                <PagerContent><MudTablePager PageSizeOptions="@KafkaTablePageSizes.Performance" RowsPerPageString="@L["Common:Pagination:RowsPerPage"]" InfoFormat="@L["Common:Pagination:InfoFormat"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /></PagerContent>
-            </MudTable>
-        </KafkaTableSurface>
+        <div class="kf-table-wrap"><table class="kf-table">
+            <thead><tr><th>@L["Replica:TopicIdentity"]</th><th>@L[topicsView ? "Workbench:Titles:ConsumerGroups" : "Replica:GroupIdentity"]</th>
+                <th>@L["Replica:WriteRate"]</th><th>@L["Replica:ConsumeRate"]</th><th>@L["Replica:Lag"]</th><th>@L["Replica:PaceBar"]</th></tr></thead>
+            <tbody>
+                @if (topicsView)
+                {
+                    @foreach (var row in application.OrderByDescending(t => t.Metric?.MessageWriteRatePerSecond).ThenBy(t => t.Name, StringComparer.Ordinal))
+                    {
+                        <tr @key="row.Name" class="kf-data-row">
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.Name)">@row.Name</a>
+                                <small>@L["Replica:RetainedAt", Number(row.Metric?.TotalRetainedMessageCount)]</small></td>
+                            <td data-label="@L["Workbench:Titles:ConsumerGroups"]">
+                                @if (row.GroupCount == 0 && perf is not null && !partial) { <span class="mo-vl-badge mo-vl-role--warning">@L["Replica:Unconsumed"]</span> }
+                                else if (row.GroupCount == 0) { @L["Replica:Unavailable"] }
+                                else { <a class="mo-vl-link" href="@Inspect("topic", row.Name, "groups")">@row.GroupCount</a> }
+                            </td>
+                            @PaceCells(row.Metric?.MessageWriteRatePerSecond, row.Metric?.MessageConsumeRatePerSecond, row.Metric?.TotalLag, rowMaximum)
+                        </tr>
+                    }
+                }
+                else
+                {
+                    @foreach (var row in pairs.OrderByDescending(p => p.TotalLag))
+                    {
+                        <tr @key="(row.TopicName, row.GroupId)" class="kf-data-row">
+                            <td data-label="@L["Replica:TopicIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("topic", row.TopicName)">@row.TopicName</a></td>
+                            <td data-label="@L["Replica:GroupIdentity"]"><a class="mo-vl-link mo-vl-mono" href="@Inspect("group", row.GroupId, topic: row.TopicName)">@row.GroupId</a>
+                                <small><KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(row.State, L)" Role="@GroupRole(StateKey(row.State))" /></small></td>
+                            @PaceCells(row.WriteRatePerSecond, row.ConsumeRatePerSecond, row.TotalLag, rowMaximum)
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table></div>
     }
-</div>
+    <footer class="kf-grid-foot">@L["Replica:Results", count, topicsView ? allTopics.Count() : allGroups.Count] · @L["Replica:OffsetOnly"]</footer>
+</section>
+
 @code {
-    private string _metricsFilter = string.Empty;
-    private int _rowsPerPage = 20;
-    [Parameter, EditorRequired] public EventBusKafkaPageState State { get; set; } = default!;
-    /// <summary>Gets or sets the optional owner-supplied disable state; null uses the page state's busy state.</summary>
-    [Parameter] public bool? InteractionBusy { get; set; }
-    [Parameter] public EventCallback OnRefresh { get; set; }
-    [Parameter] public EventCallback OnCapture { get; set; }
-    [Parameter] public EventCallback<KafkaConsumerGroupTopicMetrics> OnViewDetails { get; set; }
-    private bool IsBusy => InteractionBusy ?? State.IsBusy;
-    private List<KafkaConsumerGroupTopicMetrics> FilteredMetrics => State.LatestPerformance?.ConsumerGroupMetrics
-        .Where(metric => !string.IsNullOrWhiteSpace(metric.TopicName) && !metric.TopicName.StartsWith("__", StringComparison.Ordinal))
-        .Where(metric => string.IsNullOrWhiteSpace(_metricsFilter) || metric.TopicName.Contains(_metricsFilter.Trim(), StringComparison.OrdinalIgnoreCase) || metric.GroupId.Contains(_metricsFilter.Trim(), StringComparison.OrdinalIgnoreCase))
-        .OrderBy(metric => metric.TopicName, StringComparer.OrdinalIgnoreCase).ThenBy(metric => metric.GroupId, StringComparer.OrdinalIgnoreCase).ToList() ?? [];
-    private string LiveStatus => State.IsPerformanceSampling ? L["Performance:Live:Sampling"] :
-        State.LastPerformanceCapturedAt is { } capturedAt ? L["Performance:Live:LastCapturedAt", UiTime.Format(capturedAt)] :
-        State.IsPerformanceAutoRefreshEnabled ? L["Performance:Live:WaitingForFirstSample"] : L["Performance:Live:Paused"];
-    private Task SetAutoRefreshAsync(bool enabled) => State.SetPerformanceAutoRefreshAsync(enabled);
-    private Task SetRefreshIntervalAsync(int seconds) => State.SetPerformanceRefreshIntervalAsync(seconds);
-    private static Color LagColor(long? lag) => lag switch { 0 => Color.Success, > 0 => Color.Warning, _ => Color.Default };
-    private void ResetFilter() => _metricsFilter = string.Empty;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<bool> OnAutoRefresh { get; set; }
+    [Parameter] public EventCallback<int> OnInterval { get; set; }
+
+    private Task StateAutoRefreshAsync(bool enabled) => OnAutoRefresh.InvokeAsync(enabled);
+    private Task UpdateIntervalAsync(int seconds) => OnInterval.InvokeAsync(seconds);
+    private sealed record TopicRow(string Name, KafkaTopicPerformanceSnapshot? Metric, int GroupCount);
+
+    private RenderFragment Metric(string value, MoVisualRole role) => @<MoValueMark Role="role">@value</MoValueMark>;
+    private RenderFragment PairLink(KafkaConsumerGroupTopicMetrics pair) =>
+        @<MoValueMark Role="MoVisualRole.Warning" Href="@Inspect("group", pair.GroupId, topic: pair.TopicName)">@pair.TopicName · @pair.GroupId</MoValueMark>;
+    private RenderFragment RateFact(string key, string value, MoVisualRole role) =>
+        @<div class="@role.ToCssClass()"><span><span class="mo-vl-swatch @role.ToCssClass()" aria-hidden="true"></span> @L[key]</span><strong class="mo-vl-mono kf-tone">@value</strong></div>;
+    private RenderFragment PaceCells(double? write, double? consume, long? lag, double max) =>
+        @<text>
+            <td data-label="@L["Replica:WriteRate"]"><strong class="mo-vl-mono kf-tone mo-vl-role--primary">@Rate(write)</strong></td>
+            <td data-label="@L["Replica:ConsumeRate"]"><strong class="mo-vl-mono kf-tone mo-vl-role--info">@Rate(consume)</strong></td>
+            <td data-label="@L["Replica:Lag"]"><strong class="mo-vl-mono kf-tone @LagRole(lag).ToCssClass()">@Number(lag)</strong></td>
+            <td data-label="@L["Replica:PaceBar"]">
+                <div class="kf-pace-bars" title="@L["Replica:PaceScale", Rate(max)]">
+                    <div class="kf-mini-track mo-vl-role--primary @(write is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(write, max)}")"></span></div>
+                    <div class="kf-mini-track mo-vl-role--info @(consume is null ? "kf-unobserved" : null)" aria-hidden="true"><span class="kf-mini-fill" style="@($"width:{Proportion(consume, max)}")"></span></div>
+                </div>
+            </td>
+        </text>;
 }
