@@ -24,12 +24,12 @@ internal sealed class OpenTelemetryReadControl(OpenTelemetryFacade facade)
 
     public void Fail(string? message) { lock (_sync) _failure = message is null ? null : Result.Failure<OpenTelemetrySnapshot>(message, ResultStatus.ServiceUnavailable); }
 
-    public async Task<Result<OpenTelemetrySnapshot>> ReadAsync()
+    public async Task<Result<OpenTelemetrySnapshot>> ReadAsync(string? instrumentId, string? seriesKey)
     {
         OpenTelemetryReadGate? gate;
         Result<OpenTelemetrySnapshot>? failure;
         lock (_sync) { Reads++; gate = _next; _next = null; failure = _failure; }
-        var genuine = await facade.GetSnapshotAsync();
+        var genuine = await facade.GetDashboardSnapshotAsync(instrumentId, seriesKey);
         LastGenuineSnapshot = genuine.Data;
         if (gate is not null) await gate.WaitAsync();
         return failure ?? genuine;

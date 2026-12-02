@@ -248,13 +248,14 @@ public sealed class InProcessMetricsCollectorTests
         var first = (await ReadAsync(facade)).Instruments.Single().TagSets.Single();
         var tagView = Assert.IsAssignableFrom<IDictionary<string, string>>(first.Tags);
         Assert.Throws<NotSupportedException>(() => tagView["lane"] = "consumer-mutated");
-        Assert.IsAssignableFrom<IList<MetricPointSnapshot>>(first.Samples).Clear();
+        var samples = Assert.IsAssignableFrom<IList<MetricPointSnapshot>>(first.Samples);
+        Assert.Throws<NotSupportedException>(samples.Clear);
         counter.Add(2, Tag("lane", "original"));
 
         var retained = (await ReadAsync(facade)).Instruments.Single().TagSets.Single();
 
-        retained.Tags.Should().NotBeSameAs(first.Tags);
         retained.Tags["lane"].Should().Be("original");
+        first.Samples.Select(sample => sample.Value).Should().Equal(3);
         retained.Samples.Select(sample => sample.Value).Should().Equal(3, 5);
         retained.CurrentValue.Should().Be(5);
     }

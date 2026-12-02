@@ -17,13 +17,25 @@ public sealed class OpenTelemetryFacade(
     IStringLocalizer<OpenTelemetryResource> localizer)
 {
     /// <summary>
-    /// Gets the latest bounded in-process metric snapshot for the current application instance.
+    /// Gets the full read-only snapshot, including all retained history, for the current instance.
     /// </summary>
-    public Task<Result<OpenTelemetrySnapshot>> GetSnapshotAsync()
+    public Task<Result<OpenTelemetrySnapshot>> GetSnapshotAsync() => ReadSnapshotAsync(collector.GetSnapshot);
+
+    /// <summary>
+    /// Gets a read-only instrument and series summary. Only an exact instrument and series selection includes
+    /// history and histogram statistics. A null series key requests summaries alone. An empty key selects
+    /// the untagged series.
+    /// </summary>
+    /// <param name="instrumentId">The collector-local instrument identity, or null for summaries alone.</param>
+    /// <param name="seriesKey">The exact normalized series key within that instrument.</param>
+    public Task<Result<OpenTelemetrySnapshot>> GetDashboardSnapshotAsync(string? instrumentId, string? seriesKey) =>
+        ReadSnapshotAsync(() => collector.GetDashboardSnapshot(instrumentId, seriesKey));
+
+    private Task<Result<OpenTelemetrySnapshot>> ReadSnapshotAsync(Func<OpenTelemetrySnapshot> read)
     {
         try
         {
-            return Task.FromResult(Result.Success(collector.GetSnapshot()));
+            return Task.FromResult(Result.Success(read()));
         }
         catch (Exception ex)
         {

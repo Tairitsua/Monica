@@ -1,16 +1,9 @@
 using System.Runtime;
-using Microsoft.Extensions.Logging;
 using Monica.Profiling.MemoryDiagnostics.Models;
-using Monica.Profiling.MemoryDiagnostics.Providers.DotNetTools;
 
 namespace Monica.Profiling.MemoryDiagnostics.Services;
 
-/// <summary>
-/// Captures memory diagnostics and performs GC-oriented operations using standard .NET exceptions for failure.
-/// </summary>
-internal sealed class MemoryDiagnosticsService(
-    DotNetGcDumpProvider gcDumpProvider,
-    ILogger<MemoryDiagnosticsService> logger)
+internal sealed class MemoryDiagnosticsService
 {
     public MemorySnapshot CaptureSnapshot()
     {
@@ -18,40 +11,43 @@ internal sealed class MemoryDiagnosticsService(
 
         return new MemorySnapshot
         {
-            Timestamp = DateTime.UtcNow,
             WorkingSetBytes = Environment.WorkingSet,
-            TotalManagedMemory = GC.GetTotalMemory(false),
-            GcHeapSizeBytes = gcInfo.HeapSizeBytes,
-            CommittedBytes = gcInfo.TotalCommittedBytes,
+            TotalManagedMemory = GC.GetTotalMemory(forceFullCollection: false),
             Gen0Collections = GC.CollectionCount(0),
             Gen1Collections = GC.CollectionCount(1),
             Gen2Collections = GC.CollectionCount(2),
             IsServerGC = GCSettings.IsServerGC,
-            LatencyMode = GCSettings.LatencyMode
+            LatencyMode = GCSettings.LatencyMode,
+            LastCollection = gcInfo.Index > 0 ? CaptureGcDetails(gcInfo) : null,
+            CapturedAt = DateTimeOffset.UtcNow
         };
     }
 
-    public GcDetails CaptureGcDetails(GCKind kind = GCKind.Any)
+    private static GcDetails CaptureGcDetails(GCMemoryInfo gcInfo)
     {
-        var gcInfo = GC.GetGCMemoryInfo(kind);
-        var genInfoSpan = gcInfo.GenerationInfo;
-
-        // Build generation details
-        var genDetails = new List<GcGenerationDetails>();
-        for (var i = 0; i < genInfoSpan.Length; i++)
-            genDetails.Add(new GcGenerationDetails
+        var generations = gcInfo.GenerationInfo;
+        var generationDetails = new GcGenerationDetails[generations.Length];
+        for (var index = 0; index < generations.Length; index++)
+        {
+            ref readonly var generation = ref generations[index];
+            generationDetails[index] = new GcGenerationDetails
             {
-                Generation = i,
-                SizeBeforeBytes = genInfoSpan[i].SizeBeforeBytes,
-                SizeAfterBytes = genInfoSpan[i].SizeAfterBytes,
-                FragmentationBeforeBytes = genInfoSpan[i].FragmentationBeforeBytes,
-                FragmentationAfterBytes = genInfoSpan[i].FragmentationAfterBytes
-            });
+                Generation = index,
+                SizeBeforeBytes = generation.SizeBeforeBytes,
+                SizeAfterBytes = generation.SizeAfterBytes,
+                FragmentationBeforeBytes = generation.FragmentationBeforeBytes,
+                FragmentationAfterBytes = generation.FragmentationAfterBytes
+            };
+        }
 
-        // Calculate the pause time (take the larger of the two pause times)
-        var pauseDurations = gcInfo.PauseDurations;
-        var totalPause = pauseDurations.Length > 0 ? pauseDurations[0] : TimeSpan.Zero;
-        if (pauseDurations.Length > 1 && pauseDurations[1] > totalPause) totalPause = pauseDurations[1];
+        var longestPause = TimeSpan.Zero;
+        foreach (var pause in gcInfo.PauseDurations)
+        {
+            if (pause > longestPause)
+            {
+                longestPause = pause;
+            }
+        }
 
         return new GcDetails
         {
@@ -65,56 +61,12 @@ internal sealed class MemoryDiagnosticsService(
             PromotedBytes = gcInfo.PromotedBytes,
             PinnedObjectsCount = gcInfo.PinnedObjectsCount,
             FinalizationPendingCount = gcInfo.FinalizationPendingCount,
-            PauseDuration = totalPause,
+            PauseDuration = longestPause,
             PauseTimePercentage = gcInfo.PauseTimePercentage,
             HighMemoryLoadThresholdBytes = gcInfo.HighMemoryLoadThresholdBytes,
             MemoryLoadBytes = gcInfo.MemoryLoadBytes,
             TotalAvailableMemoryBytes = gcInfo.TotalAvailableMemoryBytes,
-            GenerationDetails = genDetails.ToArray()
+            GenerationDetails = Array.AsReadOnly(generationDetails)
         };
-    }
-
-    public void ForceGarbageCollection(int generation = -1, bool blocking = true, bool compacting = false)
-    {
-        var beforeMemory = GC.GetTotalMemory(false);
-
-        if (generation < 0)
-        {
-            if (compacting)
-            {
-                GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-            }
-
-            GC.Collect(
-                GC.MaxGeneration,
-                blocking ? GCCollectionMode.Forced : GCCollectionMode.Optimized,
-                blocking,
-                compacting);
-        }
-        else
-        {
-            var targetGeneration = Math.Min(generation, GC.MaxGeneration);
-            GC.Collect(targetGeneration, blocking ? GCCollectionMode.Forced : GCCollectionMode.Optimized, blocking);
-        }
-
-        if (blocking)
-        {
-            GC.WaitForPendingFinalizers();
-        }
-
-        var afterMemory = GC.GetTotalMemory(false);
-        var freedBytes = beforeMemory - afterMemory;
-
-        logger.LogInformation(
-            "GC completed. Generation={Generation}, FreedBytes={FreedBytes}, BeforeMb={BeforeMb}, AfterMb={AfterMb}",
-            generation < 0 ? "Full" : generation.ToString(),
-            freedBytes,
-            beforeMemory / 1024.0 / 1024.0,
-            afterMemory / 1024.0 / 1024.0);
-    }
-
-    public Task<string> CreateGcDumpAsync(string? outputPath = null)
-    {
-        return gcDumpProvider.CollectAsync(outputPath);
     }
 }

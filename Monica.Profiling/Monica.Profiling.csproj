@@ -1,14 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
 	<PropertyGroup>
-		<PackageDescription>Performance profiling and diagnostics for Monica framework with ETW/EventPipe allocation tracking and heap snapshot analysis using Microsoft.Diagnostics tools.</PackageDescription>
+		<PackageDescription>Execution timing and on-demand memory diagnostics for the Monica framework.</PackageDescription>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<!-- For ETW/EventPipe allocation tracking -->
-		<PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.28" />
 		<!-- For heap snapshot analysis -->
-		<PackageReference Include="Microsoft.Diagnostics.Runtime" Version="3.1.512801"/>
 	</ItemGroup>
 
 	<ItemGroup>

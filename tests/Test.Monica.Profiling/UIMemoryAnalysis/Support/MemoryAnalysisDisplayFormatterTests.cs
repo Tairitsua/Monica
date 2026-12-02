@@ -8,22 +8,8 @@ namespace Test.Monica.Profiling.UIMemoryAnalysis.Support;
 public sealed class MemoryAnalysisDisplayFormatterTests
 {
     [Fact]
-    public void ReportedBytes_ShouldPreserveFractionalCountersAndRejectNonFiniteMeasurements()
+    public void Format_WhenEvidenceIsZero_ShouldShowZeroWithTheRecordedUnit()
     {
-        MemoryAnalysisDisplayFormatter.ReportedBytes(1536.5).Should().Be($"{(1536.5d / 1024d):0.##} KiB");
-        MemoryAnalysisDisplayFormatter.ReportedBytes(0.5).Should().Be($"{0.5d:0.##} B");
-        MemoryAnalysisDisplayFormatter.ReportedBytes(double.NaN).Should().Be("—");
-        MemoryAnalysisDisplayFormatter.ReportedBytes(double.PositiveInfinity).Should().Be("—");
-    }
-
-    [Fact]
-    public void Format_WhenEvidenceIsMissing_ShouldKeepItDistinctFromRecordedZero()
-    {
-        MemoryAnalysisDisplayFormatter.Bytes(null).Should().Be("—");
-        MemoryAnalysisDisplayFormatter.Count(null).Should().Be("—");
-        MemoryAnalysisDisplayFormatter.Percent(null).Should().Be("—");
-        MemoryAnalysisDisplayFormatter.Milliseconds(null).Should().Be("—");
-
         MemoryAnalysisDisplayFormatter.Bytes(0).Should().Be("0 B");
         MemoryAnalysisDisplayFormatter.SignedBytes(0).Should().Be("0 B");
         MemoryAnalysisDisplayFormatter.Count(0).Should().Be("0");
@@ -91,19 +77,6 @@ public sealed class MemoryAnalysisDisplayFormatterTests
         finally
         {
             CultureInfo.CurrentCulture = previousCulture;
-        }
-    }
-
-    [Fact]
-    public void MachineTime_WhenSnapshotIsUtcUnspecifiedOrLocal_ShouldPreserveTheExactUtcIdentity()
-    {
-        var utc = new DateTime(2026, 10, 9, 3, 4, 5, 678, DateTimeKind.Utc).AddTicks(1234);
-        var local = utc.ToLocalTime();
-        foreach (var timestamp in new[] { utc, DateTime.SpecifyKind(utc, DateTimeKind.Unspecified), local })
-        {
-            var raw = MemoryAnalysisDisplayFormatter.MachineTime(timestamp);
-            raw.Should().Be("2026-10-09T03:04:05.6781234Z");
-            DateTime.ParseExact(raw, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind).Should().Be(utc);
         }
     }
 

@@ -11,22 +11,9 @@ internal static class MemoryAnalysisDisplayFormatter
     private static readonly string[] BYTE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
 
     /// <summary>
-    /// Formats bytes with explicit binary units, or an unavailable marker for missing evidence.
+    /// Formats a byte count with explicit binary units.
     /// </summary>
-    public static string Bytes(long? value) => value.HasValue ? FormatBytes(value.Value, signed: false) : UNAVAILABLE;
-
-    /// <summary>Formats a collector-reported byte counter without converting it to an integer.</summary>
-    public static string ReportedBytes(double value)
-    {
-        if (!double.IsFinite(value)) return UNAVAILABLE;
-        var unit = 0;
-        while (Math.Abs(value) >= 1024d && unit < BYTE_UNITS.Length - 1)
-        {
-            value /= 1024d;
-            unit++;
-        }
-        return $"{value.ToString("0.##", CultureInfo.CurrentCulture)} {BYTE_UNITS[unit]}";
-    }
+    public static string Bytes(long value) => FormatBytes(value, signed: false);
 
     /// <summary>
     /// Formats signed before-minus-after byte movement. Positive values are net decreases; zero has no sign.
@@ -34,12 +21,11 @@ internal static class MemoryAnalysisDisplayFormatter
     /// </summary>
     public static string SignedBytes(long value) => FormatBytes(value, signed: true);
 
-    /// <summary>Formats a recorded integer count without replacing missing evidence with zero.</summary>
-    public static string Count(long? value) => value?.ToString("N0", CultureInfo.CurrentCulture) ?? UNAVAILABLE;
+    /// <summary>Formats a recorded integer count.</summary>
+    public static string Count(long value) => value.ToString("N0", CultureInfo.CurrentCulture);
 
     /// <summary>Formats a recorded percentage without applying a severity threshold or a bound.</summary>
-    public static string Percent(double? value) =>
-        value.HasValue ? $"{value.Value.ToString("0.0", CultureInfo.CurrentCulture)}%" : UNAVAILABLE;
+    public static string Percent(double value) => $"{value.ToString("0.0", CultureInfo.CurrentCulture)}%";
 
     /// <summary>
     /// Formats numerator divided by the reported denominator as a percentage. A nonpositive denominator
@@ -49,11 +35,8 @@ internal static class MemoryAnalysisDisplayFormatter
         denominator > 0 ? Percent((double)numerator / denominator * 100d) : UNAVAILABLE;
 
     /// <summary>Formats the exposed pause duration in milliseconds without calling it total collection time.</summary>
-    public static string Milliseconds(TimeSpan? value) =>
-        value.HasValue ? $"{value.Value.TotalMilliseconds.ToString("0.00", CultureInfo.CurrentCulture)} ms" : UNAVAILABLE;
-
-    /// <summary>Formats the exact snapshot timestamp as round-trip UTC evidence.</summary>
-    public static string MachineTime(DateTime timestamp) => AsUtc(timestamp).ToString("O", CultureInfo.InvariantCulture);
+    public static string Milliseconds(TimeSpan value) =>
+        $"{value.TotalMilliseconds.ToString("0.00", CultureInfo.CurrentCulture)} ms";
 
     /// <summary>Formats an unscaled integer as culture-independent exact evidence.</summary>
     public static string Raw(long value) => value.ToString(CultureInfo.InvariantCulture);
@@ -74,7 +57,4 @@ internal static class MemoryAnalysisDisplayFormatter
         return $"{value.ToString(format, CultureInfo.CurrentCulture)} {BYTE_UNITS[unit]}";
     }
 
-    private static DateTime AsUtc(DateTime timestamp) => timestamp.Kind == DateTimeKind.Unspecified
-        ? DateTime.SpecifyKind(timestamp, DateTimeKind.Utc)
-        : timestamp.ToUniversalTime();
 }

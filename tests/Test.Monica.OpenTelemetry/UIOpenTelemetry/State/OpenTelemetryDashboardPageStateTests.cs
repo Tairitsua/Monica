@@ -19,7 +19,7 @@ public sealed class OpenTelemetryDashboardPageStateTests
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
         var clock = new TriggerOpenTelemetryTimeProvider();
         var facade = scope.Resolve<OpenTelemetryFacade>();
-        await using var state = new OpenTelemetryDashboardPageState(facade, "Read failed.", clock, facade.GetSnapshotAsync);
+        await using var state = new OpenTelemetryDashboardPageState(facade, "Read failed.", clock, facade.GetDashboardSnapshotAsync);
         AssertOk(await state.RefreshAsync());
         state.HasSnapshot.Should().BeTrue();
         state.Snapshot!.Instruments.Should().BeEmpty();
@@ -31,7 +31,8 @@ public sealed class OpenTelemetryDashboardPageStateTests
         counter.Add(3);
         AssertOk(await state.RefreshAsync());
         state.SelectedInstrument!.Name.Should().Be(counter.Name);
-        state.SelectedSeries!.CurrentValue.Should().Be(3);
+        state.SelectedSeries.Should().BeNull();
+        state.SelectedInstrument.TagSets.Should().ContainSingle().Which.CurrentValue.Should().Be(3);
         var firstId = state.SelectedInstrument.InstrumentId;
         state.SelectInstrument(null);
         counter.Add(2);
@@ -58,7 +59,7 @@ public sealed class OpenTelemetryDashboardPageStateTests
         AssertOk(await state.RefreshAsync());
         var instrument = state.Snapshot!.Instruments.Single(item => item.MeterVersion == "2");
         state.SelectInstrument(instrument);
-        state.SelectSeries(instrument.TagSets.Single(series => series.Tags["route"] == "second"));
+        await state.SelectSeriesAsync(instrument.TagSets.Single(series => series.Tags["route"] == "second"));
         var id = state.SelectedInstrument!.InstrumentId;
         var staleSeries = state.SelectedSeries!;
         var frozen = state.InspectSample(staleSeries, 0)!;
@@ -69,7 +70,7 @@ public sealed class OpenTelemetryDashboardPageStateTests
         state.InspectSample(staleSeries, 0).Should().BeNull();
         frozen.Point.Value.Should().Be(13);
         frozen.Series.Samples.Should().HaveCount(1);
-        state.SelectSeries(staleSeries);
+        await state.SelectSeriesAsync(staleSeries);
         state.SelectedSeries.CurrentValue.Should().Be(20);
         state.SelectInstrument(instrument);
         state.SelectedInstrument.Should().NotBeSameAs(instrument);
@@ -98,7 +99,8 @@ public sealed class OpenTelemetryDashboardPageStateTests
         state.FilteredInstruments().Should().ContainSingle().Which.Name.Should().Be("Work.Pending");
         AssertOk(await state.RefreshAsync());
         state.SelectedInstrument.Should().BeNull();
-        state.ExportJson().Should().Contain("Work.Completed").And.Contain("Work.Pending");
+        state.Snapshot!.Instruments.Select(instrument => instrument.Name)
+            .Should().BeEquivalentTo("Work.Completed", "Work.Pending");
     }
 
     [Theory]
@@ -116,6 +118,7 @@ public sealed class OpenTelemetryDashboardPageStateTests
         var clock = new TriggerOpenTelemetryTimeProvider();
         await using var state = new OpenTelemetryDashboardPageState(facade, "Fallback.", clock, control.ReadAsync);
         AssertOk(await state.RefreshAsync());
+        await state.SelectSeriesAsync(state.SelectedInstrument!.TagSets.Single());
         var view = state.Snapshot; var instrument = state.SelectedInstrument; var series = state.SelectedSeries; var adopted = state.SnapshotCapturedAt;
         control.Fail(message); counter.Add(5); clock.Advance(TimeSpan.FromSeconds(2));
         var failure = await state.RefreshAsync();
@@ -144,14 +147,43 @@ public sealed class OpenTelemetryDashboardPageStateTests
         var gauge = meter.CreateGauge<double>("level"); gauge.Record(2);
         var facade = scope.Resolve<OpenTelemetryFacade>();
         var clock = new TriggerOpenTelemetryTimeProvider();
-        await using var state = new OpenTelemetryDashboardPageState(facade, "Fallback.", clock, facade.GetSnapshotAsync);
+        await using var state = new OpenTelemetryDashboardPageState(facade, "Fallback.", clock, facade.GetDashboardSnapshotAsync);
         AssertOk(await state.RefreshAsync());
+        await state.SelectSeriesAsync(state.SelectedInstrument!.TagSets.Single());
         var view = state.Snapshot; var instrument = state.SelectedInstrument; var series = state.SelectedSeries; var adopted = state.SnapshotCapturedAt;
         gauge.Record(3); clock.ThrowOnRead = true;
         (await state.RefreshAsync()).Status.Should().Be(ResultStatus.InternalError);
         state.Error.Should().Be("Clock read unavailable.");
         state.Snapshot.Should().BeSameAs(view); state.SelectedInstrument.Should().BeSameAs(instrument); state.SelectedSeries.Should().BeSameAs(series);
         state.SnapshotCapturedAt.Should().Be(adopted); state.HasSnapshot.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SelectSeries_WhenSummaryReadIsBusy_ShouldReadTheSelectedHistoryAfterItCompletes()
+    {
+        var factory = new OpenTelemetryTestApplicationFactory();
+        await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        using var meter = scope.Resolve<IMeterFactory>().Create(new MeterOptions(factory.MeterName));
+        meter.CreateGauge<double>("level").Record(3);
+        var facade = scope.Resolve<OpenTelemetryFacade>();
+        var control = new OpenTelemetryReadControl(facade);
+        await using var state = new OpenTelemetryDashboardPageState(facade, "Read failed.", TimeProvider.System, control.ReadAsync);
+        AssertOk(await state.RefreshAsync());
+        var series = state.SelectedInstrument!.TagSets.Single();
+        series.Samples.Should().BeEmpty();
+        series.RetainedSampleCount.Should().Be(1);
+
+        var hold = control.HoldNext();
+        var refresh = state.RefreshAsync();
+        await hold.Entered;
+        var selection = state.SelectSeriesAsync(series);
+        hold.Release();
+        AssertOk(await refresh);
+        await selection;
+
+        state.SelectedSeries!.Samples.Should().ContainSingle().Which.Value.Should().Be(3);
+        state.Snapshot.Should().BeSameAs(control.LastGenuineSnapshot);
     }
 
     [Fact]
@@ -214,7 +246,8 @@ public sealed class OpenTelemetryDashboardPageStateTests
             var actual = await facade.GetSnapshotAsync();
             actual.Data!.Instruments.Single().TagSets.Single().CurrentValue.Should().Be(7);
             AssertOk(await state.RefreshAsync());
-            state.SelectedSeries!.CurrentValue.Should().Be(7);
+            state.SelectedSeries.Should().BeNull();
+            state.SelectedInstrument!.TagSets.Single().CurrentValue.Should().Be(7);
             state.AutoRefreshInterval.Should().BeNull();
             await state.SetAutoRefreshIntervalAsync(TimeSpan.FromSeconds(1));
             await state.SetAutoRefreshIntervalAsync(TimeSpan.FromSeconds(5));

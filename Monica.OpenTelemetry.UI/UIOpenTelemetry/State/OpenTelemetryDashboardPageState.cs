@@ -5,17 +5,17 @@ using Monica.OpenTelemetry.UI.UIOpenTelemetry.Support;
 
 namespace Monica.OpenTelemetry.UI.UIOpenTelemetry.State;
 
-/// <summary>Owns one detached metrics view, exact selections and page polling, without owning the host collector.</summary>
+/// <summary>Owns the current read-only metrics view, exact selection and page polling.</summary>
 /// <remarks>
-/// Reads admit one operation without queuing. Successful empty results remain valid evidence; failures retain the
-/// previous view and both capture times. Disposal drains admitted work and polling transitions; late calls are inert.
+/// Polls and refresh clicks skip busy reads. A series selection requests history after an admitted read finishes.
+/// Failed reads retain the previous view and its capture times. Disposal drains work and polling transitions.
 /// </remarks>
 public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
 {
     private readonly object _sync = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly SemaphoreSlim _transitionGate = new(1, 1);
-    private readonly Func<Task<Result<OpenTelemetrySnapshot>>> _getSnapshot;
+    private readonly Func<string?, string?, Task<Result<OpenTelemetrySnapshot>>> _getSnapshot;
     private readonly string _loadFailedMessage;
     private readonly TimeProvider _clock;
     private CancellationTokenSource? _pollingCancellation;
@@ -30,11 +30,11 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
     /// <param name="facade">The current host's snapshot facade; this session never disposes it.</param>
     /// <param name="snapshotLoadFailedMessage">Localized failure text for a successful envelope without data.</param>
     public OpenTelemetryDashboardPageState(OpenTelemetryFacade facade, string snapshotLoadFailedMessage)
-        : this(facade, snapshotLoadFailedMessage, TimeProvider.System, facade.GetSnapshotAsync) { }
+        : this(facade, snapshotLoadFailedMessage, TimeProvider.System, facade.GetDashboardSnapshotAsync) { }
 
     // This boundary can hold or fail a genuine facade query in structural tests without replacing host composition.
     internal OpenTelemetryDashboardPageState(OpenTelemetryFacade facade, string snapshotLoadFailedMessage,
-        TimeProvider clock, Func<Task<Result<OpenTelemetrySnapshot>>> getSnapshot)
+        TimeProvider clock, Func<string?, string?, Task<Result<OpenTelemetrySnapshot>>> getSnapshot)
     {
         ArgumentNullException.ThrowIfNull(facade);
         ArgumentNullException.ThrowIfNull(clock);
@@ -47,17 +47,17 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
     /// <summary>Notifies the owner synchronously; the component observes and drains its rendering tasks.</summary>
     /// <remarks>Handlers must not block on async retirement. A handler failure does not become a facade failure.</remarks>
     public event Action? StateChanged;
-    /// <summary>Gets the immutable detached graph from the last successful read.</summary>
+    /// <summary>Gets the read-only registry and any selected history from the last successful read.</summary>
     public OpenTelemetrySnapshot? Snapshot { get; private set; }
     /// <summary>Gets whether a snapshot read succeeded, including an empty registry.</summary>
-    public bool HasSnapshot { get; private set; }
+    public bool HasSnapshot => Snapshot is not null;
     /// <summary>Gets the UTC successful view-adoption time, independent of source/sample times.</summary>
     public DateTimeOffset? SnapshotCapturedAt { get; private set; }
     /// <summary>Gets whether an admitted query is in progress.</summary>
     public bool IsLoading { get; private set; }
     /// <summary>Gets the actual read failure; an empty message remains a failure. Null means no outstanding failure.</summary>
     public string? Error { get; private set; }
-    /// <summary>Gets the exact selected instrument from the adopted detached graph.</summary>
+    /// <summary>Gets the exact selected instrument from the adopted registry.</summary>
     public InstrumentSnapshot? SelectedInstrument { get; private set; }
     /// <summary>Gets the exact selected tag series within the selected instrument.</summary>
     public TagSetSamples? SelectedSeries { get; private set; }
@@ -108,20 +108,28 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
         {
             if (_disposed || instrument is not null && !FilteredCore().Any(candidate => ReferenceEquals(candidate, instrument))) return;
             if (ReferenceEquals(SelectedInstrument, instrument)) { if (instrument is null) _initialSelectionMade = true; return; }
-            _initialSelectionMade = true; SelectedInstrument = instrument; SelectedSeries = instrument?.TagSets.FirstOrDefault();
+            _initialSelectionMade = true;
+            SelectedInstrument = instrument;
+            SelectedSeries = null;
         }
         Notify();
     }
-    /// <summary>Selects only an exact series within the current instrument; null deliberately clears selection.</summary>
-    public void SelectSeries(TagSetSamples? series)
+    /// <summary>Selects an exact series and reads its history. Null clears the selection.</summary>
+    public async Task SelectSeriesAsync(TagSetSamples? series)
     {
         lock (_sync)
         {
             if (_disposed || series is not null && SelectedInstrument?.TagSets.Any(candidate => ReferenceEquals(candidate, series)) != true) return;
-            if (ReferenceEquals(SelectedSeries, series)) return;
             SelectedSeries = series;
         }
-        Notify();
+
+        if (series is null)
+        {
+            Notify();
+            return;
+        }
+
+        await RefreshCoreAsync(waitForRead: true);
     }
     /// <summary>Freezes an exact current selected row; stale series references or invalid indices return null.</summary>
     public OpenTelemetrySampleEvidence? InspectSample(TagSetSamples series, int sourceIndex)
@@ -133,10 +141,6 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
                 ? new(instrument, series, series.Samples[sourceIndex], sourceIndex, snapshot.TimestampUtc, capturedAt) : null;
         }
     }
-    /// <summary>Exports the whole adopted view as current-state JSON, omitting retained sample history.</summary>
-    public string ExportJson() { lock (_sync) return Snapshot is null ? string.Empty : OpenTelemetryJsonSummaryExporter.Export(Snapshot); }
-    /// <summary>Exports whole-view diagnostic Prometheus gauges; this is not the SDK scrape exporter.</summary>
-    public string ExportPrometheusText() { lock (_sync) return Snapshot is null ? string.Empty : PrometheusTextExporter.Export(Snapshot); }
     /// <summary>Retires and drains this session exactly once without stopping or disposing its borrowed collector.</summary>
     public ValueTask DisposeAsync()
     {
@@ -147,25 +151,46 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
         }
     }
 
-    private async Task<Result> RefreshCoreAsync(CancellationToken pollingCancellation = default)
+    private async Task<Result> RefreshCoreAsync(CancellationToken pollingCancellation = default, bool waitForRead = false)
     {
-        lock (_sync) { if (_disposed || pollingCancellation.IsCancellationRequested || !_refreshGate.Wait(0)) return Inactive(); IsLoading = true; }
+        if (waitForRead)
+        {
+            await _refreshGate.WaitAsync();
+        }
+        else if (!_refreshGate.Wait(0))
+        {
+            return Inactive();
+        }
+
         try
         {
+            lock (_sync)
+            {
+                if (_disposed || pollingCancellation.IsCancellationRequested) return Inactive();
+                IsLoading = true;
+            }
+
             Notify();
-            lock (_sync) { if (_disposed || pollingCancellation.IsCancellationRequested) return Inactive(); }
-            var result = await _getSnapshot();
+            string? instrumentId;
+            string? seriesKey;
+            lock (_sync)
+            {
+                if (_disposed || pollingCancellation.IsCancellationRequested) return Inactive();
+                instrumentId = SelectedInstrument?.InstrumentId;
+                seriesKey = SelectedSeries?.Key;
+            }
+
+            var result = await _getSnapshot(instrumentId, seriesKey);
             var error = result.WithoutData();
             var snapshot = result.Data;
             if (result.IsFailure()) return RetainFailure(error, pollingCancellation);
             if (snapshot is null) return RetainFailure(Result.Failure(_loadFailedMessage, ResultStatus.InternalError), pollingCancellation);
-            var detached = OpenTelemetrySnapshotOwnership.Detach(snapshot);
             var capturedAt = _clock.GetUtcNow();
             lock (_sync)
             {
                 if (_disposed || pollingCancellation.IsCancellationRequested) return Inactive();
                 var previousInstrument = SelectedInstrument; var previousSeries = SelectedSeries;
-                var candidates = detached.Instruments.Where(MatchesFilter).ToArray();
+                var candidates = snapshot.Instruments.Where(MatchesFilter).ToArray();
                 InstrumentSnapshot? selectedInstrument = null;
                 TagSetSamples? selectedSeries = null;
                 var initialSelectionMade = _initialSelectionMade;
@@ -176,9 +201,10 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
                 }
                 else if (!initialSelectionMade && candidates.Length > 0)
                 {
-                    initialSelectionMade = true; selectedInstrument = candidates[0]; selectedSeries = selectedInstrument.TagSets.FirstOrDefault();
+                    initialSelectionMade = true;
+                    selectedInstrument = candidates[0];
                 }
-                Snapshot = detached; HasSnapshot = true; SnapshotCapturedAt = capturedAt; Error = null;
+                Snapshot = snapshot; SnapshotCapturedAt = capturedAt; Error = null;
                 SelectedInstrument = selectedInstrument; SelectedSeries = selectedSeries; _initialSelectionMade = initialSelectionMade;
                 return Result.Success();
             }

@@ -1,88 +1,68 @@
-using System.Reflection;
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
+using Monica.Core.Modularity.Abstractions;
+using Monica.Core.Results;
 using Monica.Modules;
+using Monica.Profiling.MemoryDiagnostics.Facades;
 using Monica.Profiling.Pages;
 using Monica.Profiling.UIMemoryAnalysis.State;
 using Monica.Testing.Hosting;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
-using Test.Monica.Profiling.UIMemoryAnalysis.Support;
 using Xunit;
 
 namespace Test.Monica.Profiling.Modules;
 
 public sealed class ModuleMemoryAnalysisUITests
 {
-    private static readonly IReadOnlyDictionary<string, Type> RouteComponents = new Dictionary<string, Type>
-    {
-        ["memory-analysis"] = typeof(UIMemoryAnalysisPage),
-        ["memory-analysis/gc"] = typeof(UIMemoryGcPage),
-        ["memory-analysis/history"] = typeof(UIMemoryHistoryPage),
-        ["memory-analysis/allocations"] = typeof(UIMemoryAllocationsPage),
-        ["memory-analysis/diagnostics"] = typeof(UIMemoryDiagnosticsPage)
-    };
-
     [Fact]
-    public async Task UseMonica_WhenAllocationSelectionDiffersBetweenHosts_ShouldPublishIndependentRouteAndNavigationCatalogs()
+    public async Task AddMemoryAnalysisUI_WhenHostStarts_ShouldRegisterOneSnapshotPageAndReadCurrentProcess()
     {
         var cancellation = TestContext.Current.CancellationToken;
-        // The shared factory applies UseMonica and MapMonica before returning each real host.
-        // No rendered component or diagnostic operation is needed to prove startup registration.
-        await using var disabled = await new MemoryAnalysisTestApplicationFactory(
-            refreshIntervalMs: 0, sampleIntervalMs: int.MaxValue, enableAllocation: false)
-            .CreateAsync(cancellationToken: cancellation);
-        var disabledCatalog = disabled.Services.GetRequiredService<IPageCatalog>();
+        await using var application = await new SnapshotHost().CreateAsync(cancellationToken: cancellation);
+        var catalog = application.Services.GetRequiredService<IPageCatalog>();
+        var route = UIMemoryAnalysisPage.PAGE_URL.TrimStart('/');
 
-        await using var enabled = await new MemoryAnalysisTestApplicationFactory(
-            refreshIntervalMs: 0, sampleIntervalMs: int.MaxValue, enableAllocation: true)
-            .CreateAsync(cancellationToken: cancellation);
-        var enabledCatalog = enabled.Services.GetRequiredService<IPageCatalog>();
+        var page = catalog.GetRegisteredPages().Should().ContainSingle(item =>
+            item.Route == route || item.Route.StartsWith(route + "/", StringComparison.Ordinal)).Subject;
+        page.ComponentType.Should().Be<UIMemoryAnalysisPage>();
+        catalog.GetNavItems().Should().ContainSingle(item =>
+            item.Href == route && item.CategoryId == BuiltInNavigationCategoryIds.Monitor);
 
-        enabled.Application.Should().NotBeSameAs(disabled.Application);
-        enabledCatalog.Should().NotBeSameAs(disabledCatalog);
-        await AssertRegistrationAsync(disabled, disabledCatalog, allocationsEnabled: false);
-        await AssertRegistrationAsync(enabled, enabledCatalog, allocationsEnabled: true);
+        await using var scope = application.CreateScope(cancellation);
+        var before = DateTimeOffset.UtcNow;
+        var read = scope.Resolve<MemoryDiagnosticsFacade>().GetCurrentSnapshot();
+
+        read.Status.Should().Be(ResultStatus.Ok);
+        read.Message.Should().BeNullOrEmpty();
+        read.Data.Should().NotBeNull();
+        var snapshot = read.Data!;
+        snapshot.CapturedAt.Should().BeOnOrAfter(before).And.BeOnOrBefore(DateTimeOffset.UtcNow);
+        snapshot.WorkingSetBytes.Should().BePositive();
+
+        if (snapshot.LastCollection is { } collection)
+        {
+            collection.GCIndex.Should().BePositive();
+            collection.GenerationDetails.Select(details => details.Generation).Should().OnlyHaveUniqueItems();
+        }
+
+        var state = scope.Resolve<MemoryAnalysisPageState>();
+        state.Refresh();
+        state.Failure.Should().BeNull();
+        state.Snapshot.Should().NotBeNull();
     }
 
-    private static async Task AssertRegistrationAsync(
-        MonicaTestApplication application,
-        IPageCatalog catalog,
-        bool allocationsEnabled)
+    private sealed class SnapshotHost : MonicaTestApplicationFactory<SnapshotHost>
     {
-        var pages = catalog.GetRegisteredPages();
-        foreach (var (route, componentType) in RouteComponents)
+        protected override void ConfigureHost(WebApplicationBuilder builder)
         {
-            var page = pages.Should().ContainSingle(page => page.Route == route).Subject;
-            page.ComponentType.Should().Be(componentType);
-            componentType.GetCustomAttributes<RouteAttribute>()
-                .Should().ContainSingle(attribute => attribute.Template == $"/{route}");
-            page.AccessPolicyType.Should().BeNull("the route split preserves the existing public page boundary");
-        }
-        catalog.GetAdditionalAssemblies().Should().Contain(typeof(UIMemoryAnalysisPage).Assembly,
-            "direct route requests need the registered profiling page assembly");
-
-        var categoryId = NavigationCategoryId.Create("Monica.Profiling.MemoryAnalysis");
-        catalog.GetNavigationCategories().Should().ContainSingle(category => category.Id == categoryId)
-            .Subject.ParentId.Should().Be(BuiltInNavigationCategoryIds.Monitor);
-        var navigation = catalog.GetNavItems().Where(item => item.CategoryId == categoryId).ToArray();
-        var expectedNavigation = RouteComponents.Keys
-            .Where(route => allocationsEnabled || route != "memory-analysis/allocations");
-        navigation.Select(item => item.Href).Should().BeEquivalentTo(expectedNavigation);
-        foreach (var item in navigation)
-        {
-            item.Page.Should().BeSameAs(pages.Single(page => page.Route == item.Href));
+            builder.Environment.ApplicationName = typeof(ModuleMemoryAnalysisUI).Assembly.GetName().Name!;
         }
 
-        application.Application.Dependencies.ModuleKeysByType.ContainsKey(typeof(ModuleTypeAllocation))
-            .Should().Be(allocationsEnabled);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        scope.Resolve<IOptions<ModuleMemoryAnalysisUIOption>>().Value.EnableTypeAllocationTab
-            .Should().Be(allocationsEnabled);
-        scope.Resolve<MemoryAnalysisPageStateFactory>().Should().NotBeNull();
-        (scope.ServiceProvider.GetService<TypeAllocationPanelStateFactory>() is not null)
-            .Should().Be(allocationsEnabled);
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddMemoryAnalysisUI();
+        }
     }
 }

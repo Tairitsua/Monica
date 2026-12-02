@@ -120,7 +120,7 @@
     "SamplesPerSeries": "每序列保留样本容量",
     "SeriesPerInstrument": "每指标标签组容量",
     "ExportTitle": "导出当前证据",
-    "ExportHelp": "复制当前读取的完整快照，不受筛选影响。JSON 不含样本历史；Prometheus 诊断文本以 gauge 表示保留窗口统计，不是 SDK 抓取结果。",
+    "ExportHelp": "重新读取所有指标的快照。JSON 包含摘要，Prometheus 诊断文本以 gauge 表示保留窗口统计。",
     "WorkspaceNavigation": "指标工作区",
     "BrowseInstruments": "浏览指标",
     "ViewEvidence": "指标观测"
@@ -172,7 +172,8 @@
     "HistogramBasis": "直方图样本为原始记录值。分布统计使用有界保留窗口中的有限值，不是 SDK 全生命周期聚合。",
     "CounterBasis": "此主动计数器将记录的增量累积为保留值。淘汰限制的是观测历史，而不是累计值。",
     "MeasurementBasis": "按声明单位保留每次主动记录或可观测回调的值，不按页面刷新间隔换算。",
-    "Choose": "选择保留标签序列以查看观测证据。"
+    "Choose": "选择保留标签序列以查看观测证据。",
+    "HistoryUnavailable": "刷新页面数据以读取所选序列的历史样本。"
   },
   "Ledger": {
     "Title": "样本明细",

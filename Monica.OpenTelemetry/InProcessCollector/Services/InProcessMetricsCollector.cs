@@ -17,7 +17,8 @@ public sealed class InProcessMetricsCollector(
     : IHostedService, IDisposable
 {
     private readonly ModuleOpenTelemetryOption _option = options.Value;
-    private readonly IReadOnlyList<string> _meterPatterns = options.Value.GetInProcessCollectorMeterPatterns();
+    private readonly IReadOnlyList<string> _meterPatterns =
+        Array.AsReadOnly(options.Value.GetInProcessCollectorMeterPatterns().ToArray());
     private readonly MeterListener _listener = new();
     private readonly Dictionary<Instrument, InstrumentState> _states = [];
     private readonly object _gate = new();
@@ -77,26 +78,40 @@ public sealed class InProcessMetricsCollector(
         _listener.Dispose();
     }
 
-    public OpenTelemetrySnapshot GetSnapshot()
+    /// <summary>Reads every retained series and its history without forcing observable sampling.</summary>
+    public OpenTelemetrySnapshot GetSnapshot() => CaptureSnapshot(includeAllHistory: true);
+
+    internal OpenTelemetrySnapshot GetDashboardSnapshot(string? instrumentId, string? seriesKey) =>
+        CaptureSnapshot(includeAllHistory: false, instrumentId, seriesKey);
+
+    private OpenTelemetrySnapshot CaptureSnapshot(
+        bool includeAllHistory,
+        string? instrumentId = null,
+        string? seriesKey = null)
     {
+        var capturedAt = DateTimeOffset.UtcNow;
+        InstrumentState[] states;
         lock (_gate)
         {
-            return new OpenTelemetrySnapshot
-            {
-                ResourceServiceName = _option.GetResourceServiceName(),
-                ResourceServiceVersion = _option.GetResourceServiceVersion(),
-                DeploymentEnvironment = _option.DeploymentEnvironment,
-                TimestampUtc = DateTimeOffset.UtcNow,
-                MeterPatterns = _meterPatterns.ToList(),
-                SamplesPerSeries = Math.Max(1, _option.SamplesPerSeries),
-                MaxTagSetsPerInstrument = Math.Max(0, _option.MaxTagSetsPerInstrument),
-                Instruments = _states.Values
-                    .Select(static state => state.Snapshot())
-                    .OrderBy(static snapshot => snapshot.MeterName, StringComparer.Ordinal)
-                    .ThenBy(static snapshot => snapshot.Name, StringComparer.Ordinal)
-                    .ToList()
-            };
+            states = _states.Values.ToArray();
         }
+
+        var instruments = states
+            .Select(state => state.Snapshot(includeAllHistory, state.InstrumentId == instrumentId ? seriesKey : null))
+            .OrderBy(static snapshot => snapshot.MeterName, StringComparer.Ordinal)
+            .ThenBy(static snapshot => snapshot.Name, StringComparer.Ordinal)
+            .ToArray();
+        return new OpenTelemetrySnapshot
+        {
+            ResourceServiceName = _option.GetResourceServiceName(),
+            ResourceServiceVersion = _option.GetResourceServiceVersion(),
+            DeploymentEnvironment = _option.DeploymentEnvironment,
+            TimestampUtc = capturedAt,
+            MeterPatterns = _meterPatterns,
+            SamplesPerSeries = Math.Max(1, _option.SamplesPerSeries),
+            MaxTagSetsPerInstrument = Math.Max(0, _option.MaxTagSetsPerInstrument),
+            Instruments = Array.AsReadOnly(instruments)
+        };
     }
 
     public void Dispose()

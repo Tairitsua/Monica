@@ -13,9 +13,9 @@ Health, logging, execution timing, tracing, and metrics have independent registr
 | Record events and failures or inspect local log files | [Logging](references/logging.md) |
 | Measure slow or running business operations | [Execution timing](references/execution-timing.md) |
 | Follow a controller, execution, database, or remote call chain | [Tracing](references/tracing.md) |
-| Inspect bounded local process and runtime-counter history | [Runtime metrics](references/metrics.md) |
+| Inspect standard process, GC and coordination metrics | [Runtime and lease metrics](references/metrics.md) |
 | Export metrics, traces or logs, or inspect exact local OpenTelemetry series | [OpenTelemetry](references/opentelemetry-metrics.md) |
-| Inspect current memory, GC evidence, allocation sources, or explicit host diagnostics | [Memory analysis](references/memory-analysis.md) |
+| Read a current-process memory snapshot and the latest completed GC | [Memory analysis](references/memory-analysis.md) |
 
 For module-graph and worker-state diagnostics, use [hosting](../monica-infra-hosting/SKILL.md); for authoring module instruments, use `$monica-opentelemetry`.
 

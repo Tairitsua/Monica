@@ -1,17 +1,17 @@
 namespace Monica.Profiling.MemoryDiagnostics.Models;
 
 /// <summary>
-/// Detailed GC information - based on GCMemoryInfo
+/// Details reported by the runtime for the latest completed garbage collection.
 /// </summary>
-public class GcDetails
+public sealed class GcDetails
 {
     /// <summary>
-    /// GC index (starting from 1)
+    /// Index of the completed collection, starting from one.
     /// </summary>
     public long GCIndex { get; init; }
 
     /// <summary>
-    /// Number of generations to trigger (0, 1, or 2)
+    /// Highest generation collected (0, 1, or 2).
     /// </summary>
     public int Generation { get; init; }
 
@@ -63,7 +63,7 @@ public class GcDetails
     public long FinalizationPendingCount { get; init; }
 
     /// <summary>
-    /// GC pause time
+    /// Longest pause reported for this collection.
     /// </summary>
     public TimeSpan PauseDuration { get; init; }
 
@@ -90,31 +90,18 @@ public class GcDetails
     /// <summary>
     /// Detailed information for each generation
     /// </summary>
-    public GcGenerationDetails[] GenerationDetails { get; init; } = [];
+    public IReadOnlyList<GcGenerationDetails> GenerationDetails { get; init; } = [];
 }
 
 /// <summary>
 /// Details of a single generation
 /// </summary>
-public class GcGenerationDetails
+public sealed class GcGenerationDetails
 {
     /// <summary>
-    /// Algebra (0, 1, 2, 3=LOH, 4=POH)
+    /// Runtime generation index (0, 1, 2, 3 for LOH, 4 for POH).
     /// </summary>
     public int Generation { get; init; }
-
-    /// <summary>
-    /// algebra display name
-    /// </summary>
-    public string GenerationName => Generation switch
-    {
-        0 => "Gen 0",
-        1 => "Gen 1",
-        2 => "Gen 2",
-        3 => "LOH",
-        4 => "POH",
-        _ => $"Gen {Generation}"
-    };
 
     /// <summary>
     /// Pre-GC size (bytes)
@@ -137,7 +124,7 @@ public class GcGenerationDetails
     public long FragmentationAfterBytes { get; init; }
 
     /// <summary>
-    /// Number of bytes recycled
+    /// Signed size difference before and after the collection.
     /// </summary>
     public long CollectedBytes => SizeBeforeBytes - SizeAfterBytes;
 }

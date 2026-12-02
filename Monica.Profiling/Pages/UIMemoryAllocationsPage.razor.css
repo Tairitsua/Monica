@@ -1,3 +1,0 @@
-.memory-allocation-unavailable { padding:32px; border:1px solid var(--mud-palette-lines-default); border-radius:12px; background:var(--mud-palette-surface); }
-.memory-allocation-unavailable h2 { margin:16px 0 8px; font-size:24px; font-weight:500; }
-.memory-allocation-unavailable p { max-width:70ch; margin:0; font-size:13px; line-height:1.8; color:var(--memory-ink-muted); }

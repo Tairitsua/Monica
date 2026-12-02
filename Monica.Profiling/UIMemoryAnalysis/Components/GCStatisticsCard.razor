@@ -1,12 +1,11 @@
 @using Monica.UI.Shared.Components.States
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using System.Globalization
 @using Monica.Profiling.MemoryDiagnostics.Models
 @using Monica.Profiling.UIMemoryAnalysis.Support
 @inject IStringLocalizer<MemoryAnalysisResource> L
 
-<section class="gc-evidence" data-gc-index="@GCInfo?.GCIndex.ToString(CultureInfo.InvariantCulture)" aria-busy="@(IsLoading && GCInfo is null)">
-    @if (GCInfo is { GCIndex: > 0 } gc)
+<section class="gc-evidence" data-gc-index="@GCInfo?.GCIndex.ToString(CultureInfo.InvariantCulture)">
+    @if (GCInfo is { } gc)
     {
         <div class="gc-collection">
             <div class="gc-collection__feature">
@@ -26,24 +25,11 @@
                     <div><dt>@L["Gc:Labels:TimeShare"]</dt><dd data-gc-field="PauseTimePercentage">@MemoryAnalysisDisplayFormatter.Percent(gc.PauseTimePercentage)</dd><p>@L["Gc:Pause:ShareHelp"]</p></div>
                 </dl>
             </div>
-            <footer class="gc-collection__context">
-                <div><span>@L["Gc:LastCollection:ViewRead"]</span>
-                    @if (CapturedAt is { } capturedAt)
-                    {
-                        <time data-view-capture datetime="@capturedAt.ToString("O")">@UiTime.Format(capturedAt)</time>
-                    }
-                    else
-                    {
-                        <span>@L["Common:Unavailable"]</span>
-                    }
-                </div>
-                <p>@L["Gc:LastCollection:NoTimestamp"]</p>
-            </footer>
         </div>
 
         <section class="gc-movement" aria-labelledby="gc-movement-title">
             <header class="gc-section-heading"><span class="gc-eyebrow">@L["Gc:Generations:Eyebrow"]</span><h2 id="gc-movement-title">@L["Gc:Generations:Title"]</h2><p>@L["Gc:Generations:Scope"]</p></header>
-            @if (gc.GenerationDetails.Length > 0)
+            @if (gc.GenerationDetails.Count > 0)
             {
                 <div class="gc-movement-frame">
                     <MudSimpleTable Elevation="0">
@@ -93,7 +79,7 @@
         <details class="gc-raw">
             <summary>@L["Gc:Raw:Title"]</summary>
             <p>@L["Gc:Raw:Scope"]</p>
-            @if (gc.GenerationDetails.Length > 0)
+            @if (gc.GenerationDetails.Count > 0)
             {
                 <div class="gc-raw-frame">
                     <MudSimpleTable Elevation="0">
@@ -128,25 +114,18 @@
     else
     {
         <div class="gc-absence" role="status">
-            <MoContentState Loading="@(IsLoading && GCInfo is null)">
-            <MoIcon Icon="@MoIcons.Layers" Size="2.25rem" aria-hidden="true" />
-            <span class="gc-eyebrow">@L["Gc:LastCollection:Eyebrow"]</span>
-            <h2>@(GCInfo is not null ? L["Gc:LastCollection:NoCollectionTitle"] : IsLoading ? L["Common:LoadingValue"] : L["Gc:LastCollection:Empty"])</h2>
-            <p>@(GCInfo is not null ? L["Gc:LastCollection:NoCollectionHelp"] : L["Gc:LastCollection:EmptyHelp"])</p>
+            <MoContentState Compact="true">
+                <MoIcon Icon="@MoIcons.Layers" Size="2.25rem" aria-hidden="true" />
+                <h2>@L["Gc:LastCollection:NoCollectionTitle"]</h2>
+                <p>@L["Gc:LastCollection:NoCollectionHelp"]</p>
             </MoContentState>
         </div>
     }
 </section>
 
 @code {
-    /// <summary>Gets or sets the latest GC report. Index zero does not represent a reported collection.</summary>
+    /// <summary>Gets or sets the latest completed collection, or null before one has completed.</summary>
     [Parameter] public GcDetails? GCInfo { get; set; }
-
-    /// <summary>Gets or sets whether evidence is refreshing. Existing collection values remain visible.</summary>
-    [Parameter] public bool IsLoading { get; set; }
-
-    /// <summary>Gets or sets the successful view read time, not an unavailable per-collection timestamp.</summary>
-    [Parameter] public DateTimeOffset? CapturedAt { get; set; }
 
     private string GenerationName(int generation) => generation switch
     {

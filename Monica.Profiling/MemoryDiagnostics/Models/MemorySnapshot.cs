@@ -3,70 +3,34 @@ using System.Runtime;
 namespace Monica.Profiling.MemoryDiagnostics.Models;
 
 /// <summary>
-/// Memory snapshot - memory state at a certain moment
+/// An on-demand reading of process memory, GC configuration, and the latest completed collection.
 /// </summary>
-public class MemorySnapshot
+public sealed class MemorySnapshot
 {
-    /// <summary>
-    /// snapshot timestamp
-    /// </summary>
-    public DateTime Timestamp { get; init; }
+    /// <summary>Gets the UTC time when the snapshot was captured.</summary>
+    public DateTimeOffset CapturedAt { get; init; }
 
-    /// <summary>
-    /// Working set size (bytes)
-    /// </summary>
+    /// <summary>Gets the current process working set in bytes.</summary>
     public long WorkingSetBytes { get; init; }
 
-    /// <summary>
-    /// Total managed memory (bytes)
-    /// </summary>
+    /// <summary>Gets the estimated managed memory in use, read without inducing a collection.</summary>
     public long TotalManagedMemory { get; init; }
 
-    /// <summary>
-    /// GC heap size (bytes)
-    /// </summary>
-    public long GcHeapSizeBytes { get; init; }
-
-    /// <summary>
-    /// Committed memory (bytes)
-    /// </summary>
-    public long CommittedBytes { get; init; }
-
-    /// <summary>
-    /// Gen0 recycling times
-    /// </summary>
+    /// <summary>Gets the process lifetime count for generation 0 collections.</summary>
     public int Gen0Collections { get; init; }
 
-    /// <summary>
-    /// Gen1 recycling times
-    /// </summary>
+    /// <summary>Gets the process lifetime count for generation 1 collections.</summary>
     public int Gen1Collections { get; init; }
 
-    /// <summary>
-    /// Gen2 recycling times
-    /// </summary>
+    /// <summary>Gets the process lifetime count for generation 2 collections.</summary>
     public int Gen2Collections { get; init; }
 
-    /// <summary>
-    /// Whether it is server GC mode
-    /// </summary>
+    /// <summary>Gets whether the process uses server GC.</summary>
     public bool IsServerGC { get; init; }
 
-    /// <summary>
-    /// GC delay mode
-    /// </summary>
+    /// <summary>Gets the current GC latency mode.</summary>
     public GCLatencyMode LatencyMode { get; init; }
 
-    /// <summary>
-    /// GC delay mode display name
-    /// </summary>
-    public string LatencyModeDisplayName => LatencyMode switch
-    {
-        GCLatencyMode.Batch => "批量模式",
-        GCLatencyMode.Interactive => "交互模式",
-        GCLatencyMode.LowLatency => "低延迟模式",
-        GCLatencyMode.SustainedLowLatency => "持续低延迟模式",
-        GCLatencyMode.NoGCRegion => "无GC区域",
-        _ => LatencyMode.ToString()
-    };
+    /// <summary>Gets the latest collection reported by the runtime, or null before a collection completes.</summary>
+    public GcDetails? LastCollection { get; init; }
 }

@@ -43,18 +43,23 @@ public sealed class TagSetSamples
     public DateTimeOffset LastUpdatedUtc { get; init; }
 
     /// <summary>
-    /// Gets retained samples for this series.
+    /// Gets the count retained by the collector, including when history is omitted from a dashboard read.
+    /// </summary>
+    public int RetainedSampleCount { get; init; }
+
+    /// <summary>
+    /// Gets the included raw samples. A dashboard read includes history only for its selected series.
     /// </summary>
     public IReadOnlyList<MetricPointSnapshot> Samples { get; init; } = [];
 
-    /// <summary>Gets the number of finite values among the retained raw samples.</summary>
+    /// <summary>Gets the number of finite values among the included samples.</summary>
     public int FiniteSampleCount => Samples.Count(static sample => double.IsFinite(sample.Value));
 
-    /// <summary>Gets the retained NaN/infinite count excluded from finite histogram statistics.</summary>
+    /// <summary>Gets the number of included NaN or infinite values.</summary>
     public int NonFiniteSampleCount => Samples.Count - FiniteSampleCount;
 
     /// <summary>
-    /// Gets finite-only retained-window statistics for a histogram, or null without a finite retained value.
+    /// Gets retained-window histogram statistics when history includes at least one finite value.
     /// </summary>
     public HistogramSnapshot? Histogram { get; init; }
 }

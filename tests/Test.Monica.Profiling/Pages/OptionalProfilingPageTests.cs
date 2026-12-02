@@ -13,19 +13,6 @@ namespace Test.Monica.Profiling.Pages;
 public sealed class OptionalProfilingPageTests
 {
     [Fact]
-    public void RuntimeMetrics_WhenOwningModuleIsDisabled_ShouldRenderUnavailableState()
-    {
-        using var context = CreateContext();
-
-        var page = context.Render<UIRuntimeMetricsPage>();
-
-        page.Find("[data-testid='profiling-module-unavailable']")
-            .GetAttribute("role").Should().Be("status");
-        page.Markup.Should().Contain("Unavailable:RuntimeMetrics:Title");
-        page.Markup.Should().Contain("Unavailable:RuntimeMetrics:Description");
-    }
-
-    [Fact]
     public void MemoryAnalysis_WhenOwningModuleIsDisabled_ShouldRenderUnavailableState()
     {
         using var context = CreateContext();
@@ -45,8 +32,6 @@ public sealed class OptionalProfilingPageTests
         context.Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
-        context.Services.AddSingleton<IStringLocalizer<RuntimeMetricsResource>,
-            EchoStringLocalizer<RuntimeMetricsResource>>();
         context.Services.AddSingleton<IStringLocalizer<MemoryAnalysisResource>,
             EchoStringLocalizer<MemoryAnalysisResource>>();
         context.Services.AddSingleton<IStringLocalizer<ProfilingResource>,

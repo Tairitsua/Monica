@@ -120,7 +120,7 @@
     "SamplesPerSeries": "Retained sample capacity / series",
     "SeriesPerInstrument": "Tag-set capacity / instrument",
     "ExportTitle": "Take this evidence with you",
-    "ExportHelp": "Copies the whole adopted snapshot, independent of filters. JSON omits sample history; diagnostic Prometheus text describes retained-window gauges. These are not SDK scrape results.",
+    "ExportHelp": "Reads a fresh registry snapshot across all instruments. JSON includes summaries. Diagnostic Prometheus text includes retained-window gauges.",
     "WorkspaceNavigation": "Metrics workspace",
     "BrowseInstruments": "Browse instruments",
     "ViewEvidence": "Instrument evidence"
@@ -172,7 +172,8 @@
     "HistogramBasis": "Histogram samples are raw recorded values. Distribution statistics use finite values in this bounded retained window, not lifetime SDK aggregates.",
     "CounterBasis": "For this direct counter, recorded increments accumulate into the retained values. Eviction bounds the observation history, not the cumulative value.",
     "MeasurementBasis": "Values preserve each recorded or observable callback measurement in the declared unit. No page-refresh normalization is applied.",
-    "Choose": "Choose a retained tag series to open its measurement evidence."
+    "Choose": "Choose a retained tag series to open its measurement evidence.",
+    "HistoryUnavailable": "Refresh to read the selected series history."
   },
   "Ledger": {
     "Title": "Sample ledger",

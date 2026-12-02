@@ -69,12 +69,12 @@ internal sealed class InstrumentState(Instrument instrument, ModuleOpenTelemetry
         };
     }
 
-    public InstrumentSnapshot Snapshot()
+    public InstrumentSnapshot Snapshot(bool includeAllHistory, string? selectedSeriesKey)
     {
         var tagSets = _series.Values
-            .Select(static series => series.Snapshot())
+            .Select(series => series.Snapshot(includeAllHistory || series.Key == selectedSeriesKey))
             .OrderBy(static series => series.Key, StringComparer.Ordinal)
-            .ToList();
+            .ToArray();
 
         var droppedSamples = Interlocked.Read(ref _droppedSamples);
         return new InstrumentSnapshot
@@ -89,7 +89,7 @@ internal sealed class InstrumentState(Instrument instrument, ModuleOpenTelemetry
             IsObservable = Instrument.IsObservable,
             Overflow = droppedSamples > 0,
             DroppedSamples = droppedSamples,
-            TagSets = tagSets
+            TagSets = Array.AsReadOnly(tagSets)
         };
     }
 

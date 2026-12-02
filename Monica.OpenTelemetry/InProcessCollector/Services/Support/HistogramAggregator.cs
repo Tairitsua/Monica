@@ -77,7 +77,7 @@ internal static class HistogramAggregator
     {
         if (min.Equals(max))
         {
-            return
+            return Array.AsReadOnly<HistogramBucketSnapshot>(
             [
                 new HistogramBucketSnapshot
                 {
@@ -85,7 +85,7 @@ internal static class HistogramAggregator
                     UpperBound = max,
                     Count = orderedValues.Length
                 }
-            ];
+            ]);
         }
 
         // Weighted endpoints avoid overflowing (max - min), even across +/-Double.MaxValue.
@@ -114,7 +114,7 @@ internal static class HistogramAggregator
             });
         }
 
-        return buckets;
+        return buckets.AsReadOnly();
     }
 
     private static double Interpolate(double lower, double upper, double weight)

@@ -1,71 +1,26 @@
 {
-  "Pages": {
-    "MemoryAnalysis": {
-      "Title": "Memory Analysis",
-      "Description": "Inspect process memory, collection evidence, retained history and explicit host diagnostics.",
-      "Overview": {
-        "Title": "Memory overview",
-        "Description": "Read the process footprint and GC-reported heap context without forcing a collection."
-      },
-      "Gc": {
-        "Title": "Garbage collection",
-        "Description": "Understand the latest reported collection through pause evidence and signed generation movement."
-      },
-      "History": {
-        "Title": "Memory history",
-        "Description": "Follow the retained observation window and inspect the exact samples behind memory trends."
-      },
-      "Allocations": {
-        "Title": "Type allocations",
-        "Description": "Compare attributed allocation ticks with an explicit heap census, keeping each source distinct."
-      },
-      "Diagnostics": {
-        "Title": "Memory diagnostics",
-        "Description": "Run permitted host actions deliberately and retain their actual outcomes independently of view refreshes."
-      }
-    }
-  },
   "Page": {
-    "Eyebrow": "MEMORY / CURRENT PROCESS",
-    "Status": {
-      "Live": "View reads every {0:0.##} s",
-      "Paused": "View reads paused · collector continues",
-      "Manual": "Manual view reads"
-    },
     "Actions": {
-      "AutoRefresh": "Auto refresh",
-      "Refresh": "Refresh evidence"
+      "Refresh": "Refresh snapshot"
     },
     "Messages": {
       "RefreshFailed": "Failed to refresh memory evidence.",
       "Retained": "The last successful view and its read time remain visible.",
       "NoSnapshot": "No successful view is available yet."
     },
-    "Navigation": "Memory workspaces",
-    "Captured": "View read",
-    "AllocationUnavailableTitle": "Allocation workspace is not enabled",
-    "AllocationUnavailableDescription": "This host has not selected the optional type-allocation backend. Process memory, GC evidence and history remain available."
-  },
-  "Tabs": {
-    "Overview": "Overview",
-    "GcStatistics": "GC evidence",
-    "Trend": "History",
-    "Allocation": "Allocations",
-    "Diagnostics": "Diagnostics"
+    "Captured": "Snapshot read at",
+    "Title": "Memory Analysis",
+    "Description": "Inspect the memory footprint and the latest completed garbage collection for this instance."
   },
   "Overview": {
     "MetricsAriaLabel": "Memory snapshot summary",
     "WorkingSet": "Working set",
-    "ManagedHeap": "Managed heap",
-    "Committed": "Committed",
     "ManagedMemory": "Managed memory",
     "Collections": {
-      "Eyebrow": "LIFETIME COLLECTIONS",
       "Title": "Collections since process start",
       "Help": "Lifetime totals from GC.CollectionCount; refreshing this view does not reset them."
     },
     "Configuration": {
-      "Eyebrow": "RUNTIME CONFIGURATION",
       "Title": "How this runtime collects",
       "GcType": "GC type",
       "ServerGc": "Server GC",
@@ -79,33 +34,18 @@
         "NoGCRegion": "No GC region"
       }
     },
-    "Snapshot": {
-      "CapturedAt": "Snapshot read",
-      "MaxGeneration": "Maximum generation",
-      "ViewRead": "Successful view read"
-    },
     "Sources": {
       "Immediate": "READ FROM THE PROCESS",
-      "ImmediateHelp": "Working set and managed memory are read from the running process without requesting a collection.",
-      "LastGc": "REPORTED BY THE LAST GC",
-      "LastGcHelp": "Heap and committed memory are the values returned by GC.GetGCMemoryInfo. Their observation basis differs from the process read.",
-      "Independent": "These measurements overlap and have different observation bases. They are not parts of a total."
-    },
-    "Raw": {
-      "Title": "Exact snapshot values"
+      "ImmediateHelp": "Working set and managed memory are read from the running process without requesting a collection."
     }
   },
   "Gc": {
     "LastCollection": {
       "Eyebrow": "LAST REPORTED COLLECTION",
       "Title": "Collection evidence",
-      "Empty": "Collection evidence unavailable",
       "Scope": "GC.GetGCMemoryInfo · most recent reported collection",
-      "ViewRead": "Successful view read",
-      "NoTimestamp": "Collection details have no separate timestamp. This time identifies the successful view read.",
       "NoCollectionTitle": "No reported collection yet",
-      "NoCollectionHelp": "GC index 0 means this runtime has not reported a completed collection. Process memory reads can still be available.",
-      "EmptyHelp": "A successful GC evidence read is not available in this view yet."
+      "NoCollectionHelp": "GC index 0 means this runtime has not reported a completed collection. Process memory reads can still be available."
     },
     "Heap": {
       "Eyebrow": "POST-COLLECTION EVIDENCE",
@@ -173,239 +113,7 @@
       "FragmentationPercent": "Fragmented / heap · %"
     }
   },
-  "Trend": {
-    "Waiting": "No retained sample is available yet. The collector and this view have independent read intervals.",
-    "Summary": {
-      "AverageHeap": "Sample mean · heap",
-      "MaximumHeap": "Window maximum · heap",
-      "AverageAllocation": "Sample mean · allocation rate",
-      "Samples": "Samples"
-    },
-    "Heap": {
-      "Eyebrow": "HEAP WINDOW",
-      "Title": "Managed heap trend"
-    },
-    "Allocation": {
-      "Eyebrow": "ALLOCATION PRESSURE",
-      "Title": "Allocation-rate trend"
-    },
-    "Generations": {
-      "Eyebrow": "LATEST SAMPLE / GENERATIONS",
-      "Title": "The latest generation reading",
-      "Help": "Five independently reported counters from the newest sample. This is a snapshot, not a generation time trend."
-    },
-    "Recent": {
-      "Eyebrow": "SAMPLE EVIDENCE",
-      "Title": "The sample ledger",
-      "Empty": "No memory observations have been captured.",
-      "Columns": {
-        "Time": "Captured",
-        "Heap": "Heap",
-        "Allocation": "Allocation rate",
-        "GcTime": "GC time",
-        "Fragmentation": "Fragmentation",
-        "Inspect": "Inspect"
-      },
-      "Help": "Newest first · all retained samples are reachable. Inspect a row for its original values and timestamp.",
-      "Inspect": "Inspect sample {0}",
-      "Range": "Showing {0}–{1} of {2}",
-      "Pagination": "Memory sample pages"
-    },
-    "Series": {
-      "Heap": "Managed heap",
-      "Allocation": "Allocation rate"
-    },
-    "WindowEyebrow": "RETAINED OBSERVATIONS",
-    "WindowTitle": "The memory observation window",
-    "WindowHelp": "Averages weight each retained sample equally; they are not time-weighted estimates.",
-    "Capacity": "{0} / {1}",
-    "Window": "Observed span",
-    "CollectorInterval": "Collector interval",
-    "Seconds": "{0:0.##} s",
-    "HeapUnit": "Decimal MB · time axis",
-    "AllocationUnit": "Reported rate · binary MiB/s · time axis",
-    "MeasurementHelp": "History belongs to the host collector. Pausing view reads does not stop collection. Separate plots preserve different units; cached counters may initially be zero.",
-    "NoRetentionTitle": "History retention is disabled",
-    "NoRetention": "The host retains no samples. Current process reads are still available.",
-    "SingleTitle": "One observation is available",
-    "SingleRetention": "This host retains only one sample. Inspect its evidence below; a time trend needs at least two.",
-    "SingleWaiting": "The first sample is available below. A second observation is needed for a time trend.",
-    "WaitingTitle": "Waiting for retained observations"
-  },
-  "Allocation": {
-    "Eyebrow": "TYPE EVIDENCE",
-    "Title": "Allocation workspace",
-    "SamplingMode": "Compatibility mode",
-    "SummaryAriaLabel": "Allocation sample summary",
-    "DroppedEvents": "{0} current-process ticks were skipped for missing type names or invalid byte values. This is not ETW transport loss.",
-    "Modes": {
-      "Low": "Low · compatibility",
-      "High": "High · compatibility"
-    },
-    "Actions": {
-      "Start": "Start sampling",
-      "Stop": "Stop sampling",
-      "Snapshot": "Capture heap census",
-      "Snapshotting": "Capturing heap…",
-      "Refresh": "Refresh",
-      "Reset": "Reset evidence",
-      "ShowFullNames": "Show full type names"
-    },
-    "Summary": {
-      "UniqueTypes": "Retained type rows",
-      "Ticks": "Observed tick events",
-      "Objects": "Enumerated objects",
-      "EstimatedBytes": "Attributed byte estimate",
-      "HeapBytes": "Enumerated object bytes",
-      "DurationValue": "{0:0.##} s",
-      "LiveDuration": "Session window",
-      "HeapDuration": "Heap scan time"
-    },
-    "Sources": {
-      "AriaLabel": "Allocation evidence source",
-      "LiveTitle": "Allocation ticks",
-      "HeapTitle": "Heap census",
-      "None": "No recorded source",
-      "LiveHelp": "Current-process AllocationTick events. Counts and attributed-byte estimates accumulate until reset; they are not a complete object census.",
-      "HeapHelp": "Non-free objects enumerated in a process snapshot clone. These counts and bytes are not allocation traffic or a guarantee of root reachability.",
-      "ModeHelp": "Low and High currently use the same AllocationTick strategy. These compatibility names do not specify a sampling percentage.",
-      "Preserved": "Live updates are retained separately while a heap census is selected.",
-      "Timestamp": "Evidence timestamp",
-      "ViewRead": "View read",
-      "Timing": "Active ETW evidence uses its view time; stopped evidence retains its stop time. Heap evidence uses scan completion time, not exact clone creation time.",
-      "DurationHelp": "ETW duration describes the current or last session window, while counters accumulate until reset. Heap duration describes the scan operation."
-    },
-    "Ranking": {
-      "Eyebrow": "TYPE REGISTRY",
-      "Title": "Types behind the observation",
-      "Limit": "Rows per page",
-      "Columns": {
-        "Type": "Type",
-        "Share": "Share of source bytes",
-        "Ticks": "Tick events",
-        "Objects": "Objects",
-        "EstimatedBytes": "Attributed bytes",
-        "HeapBytes": "Object bytes",
-        "Inspect": "Inspect type"
-      },
-      "Search": "Find a type",
-      "SearchPlaceholder": "Search the complete type name…",
-      "Order": "Order by",
-      "Sort": {
-        "Bytes": "Most bytes",
-        "Count": "Largest count",
-        "Name": "Type name A–Z"
-      },
-      "Scope": "{0} matching / {1} retained types",
-      "Range": "{0}–{1} of {2} matching types",
-      "Pagination": "Allocation type pages",
-      "Inspect": "Inspect {0}",
-      "Coverage": "Shares use the full source total. Excluded types are omitted; removed ranking rows can remain in the ETW cumulative totals. This view cannot measure ETW transport loss."
-    },
-    "Messages": {
-      "LoadFailed": "Failed to load allocation evidence.",
-      "RefreshFailed": "Failed to refresh allocation evidence.",
-      "StartFailed": "Failed to start allocation sampling.",
-      "Started": "Allocation sampling started in {0} mode.",
-      "StopFailed": "Failed to stop allocation sampling.",
-      "Stopped": "Allocation sampling stopped.",
-      "SnapshotFailed": "Heap snapshot capture failed.",
-      "SnapshotCompleted": "Heap snapshot captured {0} unique types.",
-      "ResetFailed": "Failed to reset allocation evidence.",
-      "Reset": "Allocation evidence reset."
-    },
-    "Status": {
-      "Idle": "Collector idle",
-      "Collecting": "Collecting allocation ticks",
-      "Unknown": "Collector status unavailable"
-    },
-    "Capabilities": {
-      "WindowsRequired": "Windows is required for ETW tracking and process-snapshot heap capture.",
-      "HeapVersion": "Process-snapshot heap capture requires Windows 8.1 / Server 2012 R2 or newer.",
-      "Etw": "Live tracking requires permission to create an ETW session. Actual access failures are reported when starting.",
-      "Heap": "Heap capture uses a process snapshot clone and requires host access. It can consume additional memory and CPU."
-    },
-    "Errors": {
-      "Retained": "The last successful source views remain retained.",
-      "SourceFailed": "The evidence source reported a failure."
-    },
-    "Empty": {
-      "LiveTitle": "No allocation ticks retained",
-      "LiveHelp": "The collector is idle with no retained type evidence. Start tracking when you need an observation window.",
-      "CollectingTitle": "Waiting for named tick events",
-      "CollectingHelp": "Collection is active, but this view has no retained type rows yet. Exclusions and dropped events can affect coverage.",
-      "HeapTitle": "No heap census retained",
-      "HeapHelp": "Capture a process-snapshot heap census to inspect retained objects independently of live allocation traffic.",
-      "NoMatchesTitle": "No type matches this query",
-      "NoMatchesHelp": "Change or clear the full-name query. The source totals remain unchanged.",
-      "UnreadTitle": "No successful live view",
-      "UnreadHelp": "The collector state and its type evidence have not been read successfully. Refresh to read the actual host state."
-    },
-    "Action": {
-      "Title": "Latest collector action",
-      "Completed": "Completed",
-      "Failed": "Did not complete"
-    },
-    "Details": {
-      "Title": "Type evidence",
-      "Bytes": "bytes",
-      "Close": "Close type evidence",
-      "OpenFailed": "The type inspector could not be opened.",
-      "Frozen": "This type, source and its totals stay fixed while the page and live collector continue to update.",
-      "FullName": "Complete type identity",
-      "Source": "Evidence source",
-      "LastSeen": "Recorded type timestamp",
-      "CountShare": "Recorded count share · %",
-      "ByteShare": "Recorded byte share · %",
-      "SourceTicks": "Whole-source tick events",
-      "SourceObjects": "Whole-source objects",
-      "SourceEstimatedBytes": "Whole-source attributed bytes",
-      "SourceHeapBytes": "Whole-source object bytes",
-      "DroppedEvents": "Reported skipped ticks",
-      "Duration": "Reported duration · seconds",
-      "NoObjectSize": "Allocation ticks do not reveal individual object sizes. No per-object size or heap-membership claim is inferred."
-    }
-  },
-  "Diagnostics": {
-    "FullCollection": "Full GC",
-    "ManualGc": {
-      "Eyebrow": "CONTROLLED ACTION",
-      "Title": "Force collection",
-      "Description": "Request a forced, blocking collection for the selected generation. This action changes the running process.",
-      "Disabled": "Manual collection is disabled by the host’s UI policy.",
-      "Action": "Request collection",
-      "Effect": "The facade uses non-compacting defaults. A completed request is not proof that a leak was resolved."
-    },
-    "Dump": {
-      "Eyebrow": "FORENSIC CAPTURE",
-      "Title": "Create GC dump",
-      "Description": "Create a GC dump through the host’s native diagnostic tool. Capture may pause or add load to the process.",
-      "Requirement": "Native tool on PATH",
-      "Action": "Create dump",
-      "Disabled": "GC dump creation is disabled by the host’s UI policy.",
-      "Prerequisite": "The host identity needs access to the tool, diagnostic process and output directory. The page does not install or elevate a tool.",
-      "ServerFile": "The returned path belongs to the server filesystem. No browser download is implied."
-    },
-    "Policy": {
-      "Permitted": "Permitted by this host’s UI policy"
-    },
-    "Generation": "Collection generation",
-    "Scope": "These actions target this host process. View reads do not perform diagnostics; an admitted native action is observed to completion even if the page is left.",
-    "ManualRead": "Manual view reads · no polling on this route",
-    "Running": "Host diagnostic action is running",
-    "Started": "Started",
-    "Outcome": {
-      "Eyebrow": "ACTUAL ACTION OUTCOME",
-      "Completed": "Completed",
-      "Failed": "Failed",
-      "Finished": "Finished",
-      "Status": "Result status",
-      "ServerPath": "Server output path",
-      "ReadScope": "Last successful evidence read"
-    }
-  },
   "Common": {
-    "LoadingValue": "Reading evidence…",
     "Unavailable": "—",
     "Unknown": "Unknown",
     "Generation": "Gen {0}",

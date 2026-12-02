@@ -20,7 +20,8 @@ internal sealed class MetricSeriesBuffer(
 
     public string Key { get; } = key;
 
-    public IReadOnlyDictionary<string, string> Tags { get; } = tags;
+    private IReadOnlyDictionary<string, string> Tags { get; } =
+        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(tags, StringComparer.Ordinal));
 
     public void Add(DateTimeOffset timestampUtc, double value)
     {
@@ -32,28 +33,38 @@ internal sealed class MetricSeriesBuffer(
         }
     }
 
-    public TagSetSamples Snapshot()
+    public TagSetSamples Snapshot(bool includeHistory)
     {
+        int count;
+        double current;
+        double delta;
+        DateTimeOffset lastUpdated;
+        IReadOnlyList<MetricPointSnapshot> samples;
+
         lock (_gate)
         {
-            var ordered = GetOrderedSamples();
-            var current = ordered.Count > 0 ? ordered[^1].Value : 0;
-            var delta = ordered.Count > 1 ? ordered[^1].Value - ordered[^2].Value : 0;
-            var lastUpdated = ordered.Count > 0 ? ordered[^1].TimestampUtc : DateTimeOffset.MinValue;
-
-            return new TagSetSamples
-            {
-                Key = Key,
-                Tags = new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(Tags, StringComparer.Ordinal)),
-                CurrentValue = current,
-                Delta = delta,
-                LastUpdatedUtc = lastUpdated,
-                Samples = ordered,
-                Histogram = aggregationMode == MetricSeriesAggregationMode.Histogram
-                    ? HistogramAggregator.Build(ordered)
-                    : null
-            };
+            count = _count;
+            var latestIndex = _nextIndex == 0 ? _samples.Length - 1 : _nextIndex - 1;
+            var previousIndex = latestIndex == 0 ? _samples.Length - 1 : latestIndex - 1;
+            current = count > 0 ? _samples[latestIndex].Value : 0;
+            delta = count > 1 ? current - _samples[previousIndex].Value : 0;
+            lastUpdated = count > 0 ? _samples[latestIndex].TimestampUtc : DateTimeOffset.MinValue;
+            samples = includeHistory ? CopySamples() : [];
         }
+
+        return new TagSetSamples
+        {
+            Key = Key,
+            Tags = Tags,
+            CurrentValue = current,
+            Delta = delta,
+            LastUpdatedUtc = lastUpdated,
+            RetainedSampleCount = count,
+            Samples = samples,
+            Histogram = includeHistory && aggregationMode == MetricSeriesAggregationMode.Histogram
+                ? HistogramAggregator.Build(samples)
+                : null
+        };
     }
 
     private double GetStoredValue(double measurement)
@@ -67,17 +78,17 @@ internal sealed class MetricSeriesBuffer(
         return _runningValue;
     }
 
-    private List<MetricPointSnapshot> GetOrderedSamples()
+    private IReadOnlyList<MetricPointSnapshot> CopySamples()
     {
-        var ordered = new List<MetricPointSnapshot>(_count);
+        var ordered = new MetricPointSnapshot[_count];
         var start = _count == _samples.Length ? _nextIndex : 0;
 
         for (var i = 0; i < _count; i++)
         {
-            ordered.Add(_samples[(start + i) % _samples.Length]);
+            ordered[i] = _samples[(start + i) % _samples.Length];
         }
 
-        return ordered;
+        return Array.AsReadOnly(ordered);
     }
 }
 

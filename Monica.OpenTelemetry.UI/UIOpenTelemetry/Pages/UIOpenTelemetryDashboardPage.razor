@@ -3,6 +3,7 @@
 @using Monica.OpenTelemetry.UI.UIOpenTelemetry.Components
 @using Monica.OpenTelemetry.UI.UIOpenTelemetry.State
 @using Monica.OpenTelemetry.UI.UIOpenTelemetry.Support
+@using Monica.OpenTelemetry.InProcessCollector.Facades
 @using Microsoft.Extensions.Logging
 @using Microsoft.Extensions.DependencyInjection
 @inject IServiceProvider Services
@@ -60,7 +61,7 @@
             </div>
             <div class="telemetry-explorer @(_showRegistry ? "is-browsing" : "is-inspecting")">
                 <TelemetryInstrumentRegistry Instruments="@_state.FilteredInstruments()" MeterNames="@_state.GetMeterNames()" Selected="@_state.SelectedInstrument" MeterFilter="@_state.MeterPrefixFilter" NameFilter="@_state.InstrumentNameFilter" OnMeterFilter="SetMeterFilter" OnNameFilter="SetNameFilter" OnSelect="SelectInstrument" />
-                <TelemetryInstrumentDossier Instrument="@_state.SelectedInstrument" Series="@_state.SelectedSeries" CapturedAt="@_state.SnapshotCapturedAt" SamplesPerSeries="snapshot.SamplesPerSeries" OnSelectSeries="SelectSeries" OnInspect="InspectAsync" OnInspectTriggerRemoved="MarkRestoreFocus" />
+                <TelemetryInstrumentDossier Instrument="@_state.SelectedInstrument" Series="@_state.SelectedSeries" CapturedAt="@_state.SnapshotCapturedAt" SamplesPerSeries="snapshot.SamplesPerSeries" Loading="@_state.IsLoading" OnSelectSeries="SelectSeriesAsync" OnInspect="InspectAsync" OnInspectTriggerRemoved="MarkRestoreFocus" />
             </div>
             <section class="telemetry-export">
                 <div><h2>@L["Workbench:ExportTitle"]</h2><p>@L["Workbench:ExportHelp"]</p></div>
@@ -130,37 +131,37 @@
         if (!ReferenceEquals(_state.SelectedInstrument, instrument)) return;
         _showRegistry = false; _focusDetailNavigation = true; MarkRestoreFocus();
     }
-    private void SelectSeries(TagSetSamples series) { if (!_disposed) { _state?.SelectSeries(series); MarkRestoreFocus(); } }
-    private void MarkRestoreFocus() { if (_openingDialog) _restoreRefreshFocus = true; }
-    private Task CopyJsonAsync() => ExportAndCopy(() => _state?.ExportJson() ?? string.Empty);
-    private Task CopyPrometheusAsync() => ExportAndCopy(() => _state?.ExportPrometheusText() ?? string.Empty);
-    private Task ExportAndCopy(Func<string> export)
+    private Task SelectSeriesAsync(TagSetSamples series)
     {
-        if (_disposed) return Task.CompletedTask;
-        string payload;
-        try { payload = export(); }
-        catch (Exception exception)
-        {
-            Logger.LogError(exception, "OpenTelemetry snapshot export failed.");
-            lock (_renderLock) { if (!_disposed) Snackbar.Add(L["Status:CopyFailed"], Severity.Error); }
-            return Task.CompletedTask;
-        }
-        return StartCopy(payload);
+        if (_disposed || _state is null) return Task.CompletedTask;
+        MarkRestoreFocus();
+        return _state.SelectSeriesAsync(series);
     }
-    private Task StartCopy(string payload)
+    private void MarkRestoreFocus() { if (_openingDialog) _restoreRefreshFocus = true; }
+    private Task CopyJsonAsync() => StartCopy(OpenTelemetryJsonSummaryExporter.Export);
+    private Task CopyPrometheusAsync() => StartCopy(PrometheusTextExporter.Export);
+    private Task StartCopy(Func<OpenTelemetrySnapshot, string> export)
     {
         lock (_renderLock)
         {
             if (_disposed || _copyBusy) return Task.CompletedTask;
             _copyBusy = true;
-            return _copyTask = CopyAsync(payload);
+            return _copyTask = CopyAsync(export);
         }
     }
-    private async Task CopyAsync(string payload)
+    private async Task CopyAsync(Func<OpenTelemetrySnapshot, string> export)
     {
         try
         {
-            var success = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", _lifetime.Token, payload);
+            var read = await Services.GetRequiredService<OpenTelemetryFacade>().GetSnapshotAsync();
+            if (_disposed) return;
+            if (read.IsFailure() || read.Data is not { } snapshot)
+            {
+                Snackbar.Add(L["Status:CopyFailed"], Severity.Error);
+                return;
+            }
+
+            var success = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", _lifetime.Token, export(snapshot));
             if (!_disposed) Snackbar.Add(success ? L["Status:Copied"] : L["Status:CopyFailed"], success ? Severity.Success : Severity.Error);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }

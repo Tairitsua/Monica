@@ -1,6 +1,68 @@
 @attribute [Route(PAGE_URL)]
 @using Monica.Profiling.UIMemoryAnalysis.Components
+@using Monica.UI.Shared.Services
+@inject IServiceProvider Services
+@inject IStringLocalizer<MemoryAnalysisResource> L
+@inject IStringLocalizer<ProfilingResource> ProfilingL
+@inject MoTimeFormatter UiTime
 
-<MemoryObservationWorkspace Section="overview" TitleKey="Pages:MemoryAnalysis:Overview:Title" DescriptionKey="Pages:MemoryAnalysis:Overview:Description" />
+<PageTitle>@(_state is null ? ProfilingL["Unavailable:MemoryAnalysis:PageTitle"] : L["Page:Title"])</PageTitle>
 
-@code { public const string PAGE_URL = "/memory-analysis"; }
+<div class="memory-workspace">
+    @if (_state is null)
+    {
+        <ProfilingModuleUnavailable HeadingId="memory-analysis-unavailable-title"
+                                    Icon="@MoIcons.Cpu"
+                                    Eyebrow="@ProfilingL["Unavailable:Eyebrow"]"
+                                    Title="@ProfilingL["Unavailable:MemoryAnalysis:Title"]"
+                                    Description="@ProfilingL["Unavailable:MemoryAnalysis:Description"]" />
+    }
+    else
+    {
+        <header class="memory-workspace-header">
+            <div>
+                <h1>@L["Page:Title"]</h1>
+                <p>@L["Page:Description"]</p>
+            </div>
+            <div class="memory-workspace-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
+                           OnClick="@_state.Refresh">@L["Page:Actions:Refresh"]</MudButton>
+                @if (_state.Snapshot is { CapturedAt: var capturedAt })
+                {
+                    <span>@L["Page:Captured"] <time datetime="@capturedAt.ToString("O")">@UiTime.Format(capturedAt)</time></span>
+                }
+            </div>
+        </header>
+
+        @if (_state.Failure is { } failure)
+        {
+            <MudAlert Severity="Severity.Error" role="alert">
+                <strong>@L["Page:Messages:RefreshFailed"]</strong>
+                <p>@(_state.Snapshot is null ? L["Page:Messages:NoSnapshot"] : L["Page:Messages:Retained"])</p>
+                @if (!string.IsNullOrEmpty(failure.Message))
+                {
+                    <p>@failure.Message</p>
+                }
+            </MudAlert>
+        }
+
+        @if (_state.Snapshot is { } snapshot)
+        {
+            <MemoryOverviewCard Snapshot="snapshot" />
+            <GCStatisticsCard GCInfo="snapshot.LastCollection" />
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Route for reading the current process memory and GC snapshot.</summary>
+    public const string PAGE_URL = "/memory-analysis";
+
+    private MemoryAnalysisPageState? _state;
+
+    protected override void OnInitialized()
+    {
+        _state = Services.GetService<MemoryAnalysisPageState>();
+        _state?.Refresh();
+    }
+}

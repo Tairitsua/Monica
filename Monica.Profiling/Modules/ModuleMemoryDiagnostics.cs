@@ -4,7 +4,6 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Profiling.MemoryDiagnostics.Facades;
-using Monica.Profiling.MemoryDiagnostics.Providers.DotNetTools;
 using Monica.Profiling.MemoryDiagnostics.Services;
 
 // ReSharper disable once CheckNamespace
@@ -18,7 +17,7 @@ public static class ModuleMemoryDiagnosticsBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configures the memory diagnostics module.
+        /// Enables scoped access to on-demand memory and GC snapshots for the current process.
         /// </summary>
         public ModuleRegistration<ModuleMemoryDiagnostics, ModuleMemoryDiagnosticsOption> AddMemoryDiagnostics(
             Action<ModuleMemoryDiagnosticsOption>? action = null)
@@ -29,7 +28,7 @@ public static class ModuleMemoryDiagnosticsBuilderExtensions
 }
 
 /// <summary>
-/// Memory diagnostics module.
+/// Registers the on-demand memory and GC snapshot service.
 /// </summary>
 public class ModuleMemoryDiagnostics : MonicaModule<ModuleMemoryDiagnosticsOption>
 {
@@ -37,7 +36,6 @@ public class ModuleMemoryDiagnostics : MonicaModule<ModuleMemoryDiagnosticsOptio
     public override void ConfigureServices(ModuleContext<ModuleMemoryDiagnosticsOption> context)
     {
         var services = context.Services;
-        services.AddSingleton<DotNetGcDumpProvider>();
         services.AddSingleton<MemoryDiagnosticsService>();
         services.AddScoped(sp => new MemoryDiagnosticsFacade(
             sp.GetRequiredService<MemoryDiagnosticsService>(),
