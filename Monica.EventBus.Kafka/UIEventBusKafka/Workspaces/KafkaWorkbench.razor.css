@@ -30,13 +30,6 @@
     padding-block-end: 10px;
     box-shadow: inset 0 -1px 0 var(--mud-palette-divider);
 }
-/* Keep the rail's wrapping stable when a probe removes the last attention badge. */
-.kf-rail ::deep .kf-nav-slot::after {
-    content: "";
-    flex: none;
-    inline-size: calc(12px + 1ch);
-    font: 600 11px/1 var(--mo-font-family-mono);
-}
 .kf-cluster-picker {
     display: flex;
     align-items: center;
