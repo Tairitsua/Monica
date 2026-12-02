@@ -68,7 +68,17 @@
 .message-actions ::deep .mud-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mud-palette-text-secondary); }
 .message-actions ::deep svg { width: 14px; height: 14px; }
 .edit-area { width: min(100%, 760px); }
-.edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.edit-area ::deep .mud-input-outlined { margin: 0; border-radius: 8px; }
+.edit-area ::deep textarea.mud-input-root {
+    padding: 9px 12px;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 400;
+    line-height: 1.6;
+}
+.edit-area ::deep .mud-input-outlined-border { top: 0; border-color: var(--mud-palette-lines-inputs); }
+.edit-area ::deep .mud-input-outlined:focus-within .mud-input-outlined-border { border-color: var(--mud-palette-primary); border-width: 1.5px; }
+.edit-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .waiting-label { display: inline-flex; align-items: center; gap: 10px; color: var(--mud-palette-text-secondary); font-size: 13px; }
 
 .message-prose ::deep a[href^="#mo-ai-capability-"] {

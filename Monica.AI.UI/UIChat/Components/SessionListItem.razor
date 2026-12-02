@@ -21,10 +21,10 @@
         </span>
     </button>
     <span class="session-actions">
-        <MudIconButton @ref="_pinButton" Icon="@MoIcons.Pin" aria-pressed="@(Session.IsPinned ? "true" : "false")"
+        <MudIconButton Class="mo-vl-icon-button" @ref="_pinButton" Icon="@MoIcons.Pin" aria-pressed="@(Session.IsPinned ? "true" : "false")"
                        Size="Size.Small" Ripple="false" Disabled="@Disabled" aria-label="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])"
                        title="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])" OnClick="@OnPin" />
-        <MudIconButton Icon="@MoIcons.Archive" Size="Size.Small" Ripple="false" Disabled="@Disabled"
+        <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Archive" Size="Size.Small" Ripple="false" Disabled="@Disabled"
                        aria-label="@L["Session:Archive:Action"]" title="@L["Session:Archive:Action"]" OnClick="@OnArchive" />
     </span>
 </div>

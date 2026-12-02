@@ -16,8 +16,12 @@
     @if (_isEditing)
     {
         <div class="edit-area">
-            <MudTextField T="string" @bind-Value="_editContent" Variant="Variant.Outlined" Lines="3" Sizing="InputSizing.Auto" MaxLines="12" />
-            <div class="edit-actions"><MudButton OnClick="HandleCancelEdit">@L["Common:Actions:Cancel"]</MudButton><MudButton Color="Color.Primary" OnClick="HandleSaveEdit">@L["Workbench:EditAndResend"]</MudButton></div>
+            <MudTextField T="string" @bind-Value="_editContent" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Lines="3" Sizing="InputSizing.Auto" MaxLines="12" aria-label="@L["Chat:Actions:Edit"]" />
+            <div class="edit-actions">
+                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="HandleCancelEdit">@L["Common:Actions:Cancel"]</MudButton>
+                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="HandleSaveEdit">@L["Workbench:EditAndResend"]</MudButton>
+            </div>
         </div>
     }
     else
@@ -65,9 +69,9 @@
         }
         @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
         <div class="message-actions">
-            <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" OnClick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]" />
-            @if (IsUser) { <MudIconButton Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@Disabled" OnClick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]" /> }
-            else { <MudIconButton Icon="@MoIcons.Refresh" Size="Size.Small" Disabled="@Disabled" OnClick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]" /> }
+            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Copy" Size="Size.Small" OnClick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]" />
+            @if (IsUser) { <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Edit" Size="Size.Small" Disabled="@Disabled" OnClick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]" /> }
+            else { <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Refresh" Size="Size.Small" Disabled="@Disabled" OnClick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]" /> }
         </div>
     </footer>;
 
