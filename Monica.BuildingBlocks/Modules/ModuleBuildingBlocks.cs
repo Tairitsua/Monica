@@ -295,6 +295,14 @@ public class BuildingBlockNamingOptions
 /// </summary>
 public class BuildingBlockNamingRule
 {
+    private string[] PurposePrefixes { get; init; } = [];
+
+    internal static BuildingBlockNamingRule ForPurpose(params string[] prefixes) => new() { PurposePrefixes = prefixes };
+
+    internal bool MatchesPurposePrefix(string typeName) => PurposePrefixes.Length == 0 ||
+        PurposePrefixes.Any(prefix => typeName.StartsWith(prefix, StringComparison.Ordinal) &&
+                                      typeName.Length > prefix.Length && typeName[prefix.Length] != '`');
+
     /// <summary>
     /// Gets or sets the required type-name suffix.
     /// </summary>
@@ -322,6 +330,9 @@ public class BuildingBlockNamingRule
 
     public override string ToString()
     {
+        if (PurposePrefixes.Length > 0)
+            return $"Prefix: {string.Join(" or ", PurposePrefixes)} followed by a purpose";
+
         return $"{Suffix?.Be("Suffix: {0}\n", true)}{Prefix?.Be("Prefix: {0}\n", true)}{Contains?.Be("Contains: {0}\n", true)}{NamespaceContains?.Be("Namespace contains: {0}", true)}".TrimEnd();
     }
 }

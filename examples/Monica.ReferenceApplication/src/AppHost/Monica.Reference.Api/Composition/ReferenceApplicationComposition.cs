@@ -34,7 +34,8 @@ public static class ReferenceApplicationComposition
         });
         monica.ConfigureTypeDiscovery(options =>
         {
-            options.Add(typeof(ReferenceApplicationComposition).Assembly);
+            // The reference host consumes Monica through source projects. Scan the product assemblies for business types.
+            options.ExcludeDefault().Add(typeof(ReferenceApplicationComposition).Assembly, typeof(OrderingLayout).Assembly);
             options.Add("Domains.", "Roles.", "Platform.Protocol");
         });
         monica.AddApplicationModel();

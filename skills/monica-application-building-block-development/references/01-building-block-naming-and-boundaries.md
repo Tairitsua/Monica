@@ -8,7 +8,7 @@ Application authors follow the naming convention in the last column. The middle 
 
 | Kind | Built-in check or discovery contract | Application naming convention |
 | --- | --- | --- |
-| `ApplicationRequestHandler` | Class name contains `Handler` | `CommandHandler{Purpose}` for a command or `QueryHandler{Purpose}` for a query |
+| `ApplicationRequestHandler` | Checks the handler prefix against the request it handles | `CommandHandler{Purpose}` for a command or `QueryHandler{Purpose}` for a query |
 | `DomainService` | Class name starts with `Domain` | `Domain*` |
 | `Repository` implementation | Class name starts with `Repository`; exact `I{ClassName}` interface is required for classification | `Repository{Aggregate}` and `IRepository{Aggregate}` |
 | `DomainEvent` | Class name starts with `Event` | `Event*` |
@@ -19,11 +19,13 @@ Application authors follow the naming convention in the last column. The middle 
 | `RecurringJob` | Class name starts with `Worker` | `Worker*` |
 | `TriggeredJob` | Class name starts with `Job` | `Job*` |
 | `CrudApplicationService` | Implements `ICrudApplicationService`. With AutoControllers, the default rule uses its configured service name prefix | `CrudService{Resource}` |
-| `Seeder` | No native naming diagnostic | `Seeder{Purpose}` |
-| `HostedService` | No native naming diagnostic | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop |
-| `RequestDto` | Discovery recognizes `IResultRequestBase` or `IRequest<TResponse>`. API generation checks the name against command or query intent. | `Command{Purpose}` for a command or `Query{Purpose}` for a query |
+| `Seeder` | Checks the `Seeder` prefix | `Seeder{Purpose}` |
+| `HostedService` | Checks `BackgroundService` for .NET `BackgroundService` subclasses, including `MoBackgroundService`, and `HostedService` for other `IHostedService` implementations | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop |
+| `RequestDto` | Discovery recognizes `IResultRequestBase` or `IRequest<TResponse>`. The catalog checks the prefix against the request's command or query intent. | `Command{Purpose}` for a command or `Query{Purpose}` for a query |
 
 Naming checks are disabled until the host enables `Naming.Enabled`. A rule inherits the global `Mode` unless it explicitly overrides that mode; Strict rejects violations and Warning retains a diagnostic. The Options prefix applies to application-authored `[Configuration]` Building Blocks of both Startup and Managed kinds, not Monica/Microsoft option types. Preserve issued section paths and definition keys when renaming a Managed type; see the [configuration template](16-configuration-template.md).
+
+For seeders, hosted services, requests and application request handlers, the built-in prefix must be followed by a purpose. `ICommandRequest` and `IQueryRequest` supply request intent, including for custom result envelopes. A plain internal mediator request can use either prefix. Its handler follows the intent indicated by that request's name. A rule in `Naming.Rules` replaces the default for its kind.
 
 ## Source File Names
 
