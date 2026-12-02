@@ -20,11 +20,13 @@
                 @if (_sourceInventories.FirstOrDefault() is { } strongest)
                 {
                     var maskedStore = _sourceInventories.Where(i => i.Source.Kind == ConfigurationSourceKind.MonicaEffectiveStore).Sum(i => i.SuppliedValueCount - i.EffectiveValueCount);
-                    @MoRichFinding.Compose(L["Console:Sources:Finding"], ConfigurationSignature.Mark(_sourceInventories.Count, MoVisualRole.Neutral),
-                        @<button type="button" class="cfg-reference" @onclick="() => SelectProvider(strongest.Source.SourceKey)">@strongest.Source.DisplayName</button>,
-                        ConfigurationSignature.Mark(ManagedEffective, MoVisualRole.Primary), ConfigurationSignature.Mark(Effective - ManagedEffective, MoVisualRole.Info),
-                        ConfigurationSignature.Mark(Shadowed, MoVisualRole.Neutral))
-                    @if (maskedStore > 0) { @MoRichFinding.Compose(L["Console:Sources:MaskedStore"], ConfigurationSignature.Mark(maskedStore, MoVisualRole.Warning)) }
+                    var finding = maskedStore > 0 ? "Console:Sources:FindingWithStore" : "Console:Sources:Finding";
+                    @MoRichFinding.Compose(L[finding], ConfigurationSignature.Mark(L["Console:Sources:FindingProviders", _sourceInventories.Count], MoVisualRole.Neutral),
+                        @<button type="button" class="mo-vl-mark mo-vl-role--info" @onclick="() => SelectProvider(strongest.Source.SourceKey)">@strongest.Source.DisplayName</button>,
+                        ConfigurationSignature.Mark(L["Console:Sources:FindingManaged", ManagedEffective], MoVisualRole.Primary),
+                        ConfigurationSignature.Mark(L["Console:Sources:FindingUnmanaged", Effective - ManagedEffective], MoVisualRole.Info),
+                        ConfigurationSignature.Mark(L["Console:Sources:FindingShadowed", Shadowed], MoVisualRole.Neutral),
+                        ConfigurationSignature.Mark(L["Console:Sources:FindingMaskedStore", maskedStore], MoVisualRole.Warning))
                 }
             </Finding>
             <ChildContent>
@@ -44,7 +46,16 @@
                         var overridden = inventory.SuppliedValueCount - inventory.EffectiveValueCount;
                         <button type="button" @key="src.SourceKey" @ref="_ladder[src.SourceKey]" class="cfg-ladder-row @(ActiveKey == src.SourceKey ? "is-selected" : null)" aria-pressed="@((ActiveKey == src.SourceKey) ? "true" : "false")" @onclick="() => SelectProvider(src.SourceKey)" @onkeydown="e => MoveProviderAsync(e, src.SourceKey)">
                             <span class="cfg-prio-tag">P@(src.PriorityIndex)</span>
-                            <span class="cfg-ladder-name"><span class="cfg-ladder-name-top"><b>@src.DisplayName</b>@if (src.IsManagedByMonica) { <MoValueMark Role="MoVisualRole.Primary">@L["Sources:Managed"]</MoValueMark> }</span><small>@src.Kind · @L["Sources:Inventory:ManagedCount", inventory.ManagedValueCount] · @L["Sources:Inventory:UnmanagedCount", inventory.UnmanagedValueCount]</small></span>
+                            <span class="cfg-ladder-name">
+                                <span class="cfg-ladder-name-top">
+                                    <b>@src.DisplayName</b>
+                                    @if (src.IsManagedByMonica) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Sources:Managed"]</ConfigurationBadge> }
+                                </span>
+                                <small>@src.Kind
+                                    @if (inventory.ManagedValueCount > 0) { <text> · @L["Sources:Inventory:ManagedCount", inventory.ManagedValueCount]</text> }
+                                    @if (inventory.UnmanagedValueCount > 0 || inventory.ManagedValueCount == 0) { <text> · @L["Sources:Inventory:UnmanagedCount", inventory.UnmanagedValueCount]</text> }
+                                </small>
+                            </span>
                             <span class="cfg-ladder-track" aria-hidden="true">
                                 @if (managed > 0) { <i class="cfg-ladder-seg cfg-primary" style="@BarWidth(managed)"></i> }
                                 @if (inventory.EffectiveValueCount > managed) { <i class="cfg-ladder-seg cfg-info" style="@BarWidth(inventory.EffectiveValueCount - managed)"></i> }
@@ -61,9 +72,8 @@
         </ConfigurationSignature>
         <div class="configuration-source-evidence">
         <div class="configuration-source-filter">
-            <MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@Search" ValueChanged="@(s => SetQuery(nameof(Search), s))"
-                          aria-label="@L["Storage:Workbench:SearchSources"]" Placeholder="@L["Storage:Workbench:SearchSources"]" Variant="Variant.Outlined"
-                          Margin="Margin.Dense" Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
+            <ConfigurationSearchBox Value="@Search" ValueChanged="@(text => SetQuery(nameof(Search), text))"
+                                    Label="@L["Storage:Workbench:SearchSources"]" />
             <div class="cfg-filter-chips" role="group" aria-label="@L["Console:Sources:FilterAll"]">
                 @foreach (var filter in SourceFilters)
                 {

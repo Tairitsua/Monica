@@ -15,13 +15,21 @@
         <Finding>
             @if (_overview is { } overview)
             {
-                @MoRichFinding.Compose(L["Console:Storage:Finding"], ConfigurationSignature.Mark(StoreDossiers.Count, MoVisualRole.Neutral),
-                    ConfigurationSignature.Mark(3, MoVisualRole.Primary), ConfigurationSignature.Mark(L[overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"],
-                    overview.HasChangeNotifier ? MoVisualRole.Info : MoVisualRole.Neutral))
-                @if (_hasLoadedStoreStates)
+                var dossiers = StoreDossiers;
+                var stores = ConfigurationSignature.Mark(L["Console:Storage:FindingStores", dossiers.Count], MoVisualRole.Primary);
+                var roles = ConfigurationSignature.Mark(L["Console:Storage:FindingRoles", dossiers.Sum(dossier => dossier.Roles.Count)], MoVisualRole.Info);
+                var notifier = ConfigurationSignature.Mark(L[overview.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"], MoVisualRole.Info);
+                var recorded = _states.Where(HasRecordedOperation).ToArray();
+                var failures = recorded.Count(state => !state.LastOperationSucceeded);
+                @if (!_hasLoadedStoreStates || recorded.Length == 0)
                 {
-                    var failures = _states.Count(s => HasRecordedOperation(s) && !s.LastOperationSucceeded);
-                    @MoRichFinding.Compose(L["Console:Storage:Failures"], ConfigurationSignature.Mark(failures, failures > 0 ? MoVisualRole.Error : MoVisualRole.Success))
+                    @MoRichFinding.Compose(L["Console:Storage:Finding"], stores, roles, notifier)
+                }
+                else
+                {
+                    @MoRichFinding.Compose(L[failures > 0 ? "Console:Storage:FindingWithFailures" : "Console:Storage:FindingWithOperations"],
+                        stores, roles, ConfigurationSignature.Mark(failures > 0 ? L["Console:Storage:FailedStores", failures] : L["Console:Storage:OperationsSucceeded"],
+                            failures > 0 ? MoVisualRole.Error : MoVisualRole.Success), notifier)
                 }
             }
             else { @L[Facade.HasManagedStore ? "Storage:Workbench:NotAvailable" : "Console:StartupOnly"] }

@@ -40,7 +40,7 @@
   },
   "State": {
     "Subtitle": "Inspect configuration values and sources, and review managed changes before saving.",
-    "SearchPlaceholder": "Search definitions or options",
+    "SearchPlaceholder": "Search definitions, keys, CLR types, or options…",
     "Definitions": {
       "Empty": "No configuration definitions were found.",
       "NoMatches": "No definitions match the current search.",
@@ -726,7 +726,7 @@
       "RowsPerPage": "Values per page",
       "Optional": "Optional",
       "Required": "Required",
-      "SearchSources": "Search sources",
+      "SearchSources": "Search provider name, key, type, or path",
       "SourcesShowing": "Showing {0} / {1} loaded sources",
       "NoSourcesMatch": "No sources match this search.",
       "OperationEvidenceHelp": "Recorded outcomes are shown independently of store registration details."
@@ -1166,8 +1166,13 @@
       "UnmanagedEffective": "Unmanaged effective",
       "Shadowed": "Overridden",
       "Barrier": "Container barrier at {0} · {1}",
-      "Finding": "{0} providers contribute to this host. {1} has highest precedence. The effective configuration contains {2} managed and {3} unmanaged keys, with {4} shadowed entries.",
-      "MaskedStore": " Higher-priority providers override {0} Monica store entries."
+      "Finding": "{0} stacked under highest-precedence {1}: {2}, {3}, and {4}.",
+      "FindingWithStore": "{0} stacked under highest-precedence {1}: {2}, {3}, and {4} ({5} in Monica store).",
+      "FindingProviders": "{0} providers",
+      "FindingManaged": "{0} managed effective",
+      "FindingUnmanaged": "{0} unmanaged effective",
+      "FindingShadowed": "{0} shadowed",
+      "FindingMaskedStore": "{0} overridden"
     },
     "Storage": {
       "CopyKey": "Copy store key",
@@ -1182,8 +1187,13 @@
       "TopologyTitle": "Configuration Role → Store Backend Ownership",
       "OverviewAccepted": "Overview accepted at",
       "OpsAccepted": "Operations accepted at",
-      "Finding": "Registered stores ({0}) cover {1} configuration roles. Change notification status is {2}.",
-      "Failures": " The latest recorded operation failed on {0} stores."
+      "Finding": "{0} back {1}. Change notifier is {2}.",
+      "FindingWithOperations": "{0} back {1}, with latest recorded operations {2}. Change notifier is {3}.",
+      "FindingWithFailures": "{0} back {1}, with {2} its latest recorded operation. Change notifier is {3}.",
+      "FindingStores": "{0} store(s)",
+      "FindingRoles": "{0} configuration roles",
+      "OperationsSucceeded": "all succeeded",
+      "FailedStores": "{0} store(s) failing"
     },
     "Debug": {
       "Stream": "Raw host configuration debug output",
@@ -1202,10 +1212,15 @@
       "FilterSensitiveOnly": "Credential-like only",
       "MatchingLines": "Matching lines",
       "CopySafe": "Copy safe output",
-      "VisibleFinding": "Loaded {0} lines across {1} providers. The host permits disclosure of the {2} credential-like lines.",
-      "MaskedFinding": "Loaded {0} lines across {1} providers. Credential masking applies to {2}.",
+      "VisibleFinding": "Loaded {0} across {1} with {2}.",
+      "MaskedFinding": "Loaded {0} across {1}. Heuristic masking covers {2}.",
       "Reveal": "Reveal",
-      "Hide": "Hide"
+      "Hide": "Hide",
+      "FindingLines": "{0} raw lines",
+      "FindingProviders": "{0} providers",
+      "PlaintextFinding": "full plaintext visibility",
+      "CredentialLines": "{0} credential-like lines",
+      "PolicyFinding": " Application:DebugMode · {0}."
     },
     "History": {
       "MeterSummary": "{0} mutations in the Monica store and {1} in external sources, out of {2} total",
@@ -1225,8 +1240,13 @@
       "Select": "Select change for {0}",
       "More": "More records are available",
       "RevisionAudit": "Revision & audit context",
-      "Finding": "Loaded {0} mutations across {1} saved groups. {2} wrote to Monica and {3} to external sources. The most active definition is {4}.",
-      "EmptyFinding": "No persisted mutations match the active query."
+      "Finding": "Loaded {0} across {1}: {2} and {3}. Most active definition is {4}.",
+      "EmptyFinding": "No persisted mutations match the active query.",
+      "FindingMonicaOnly": "Loaded {0} across {1}, all written to {2}. Most active definition is {3}.",
+      "FindingMutations": "{0} mutations",
+      "FindingGroups": "{0} groups",
+      "FindingMonica": "{0} to Monica store",
+      "FindingExternal": "{0} to external sources"
     },
     "Versions": {
       "SavedComparison": "Saved Snapshot Comparison",
@@ -1247,10 +1267,13 @@
       "DiffFilterAll": "All diffs",
       "Gap": "Missing {0}",
       "Disabled": "Unified version capture is disabled for this host.",
-      "Finding": "Loaded {0} retained snapshots through {1}. The ruler contains {2} missing version numbers. Each snapshot records the effective values at capture time.",
+      "Finding": "Loaded {0} (latest {1}). Saved snapshots capture the effective configuration at the time of each save.",
       "RestorePreview": "Restore preview",
       "LatestDossier": "Latest Captured Snapshot (separate from live values)",
-      "CopyGroup": "Copy capture group"
+      "CopyGroup": "Copy capture group",
+      "FindingWithGaps": "Loaded {0} (latest {1}) with {2} on the ruler. Saved snapshots capture the effective configuration at the time of each save.",
+      "FindingSnapshots": "{0} newest snapshots",
+      "FindingGaps": "{0} deleted version gap(s)"
     },
     "State": {
       "Override": "Override",

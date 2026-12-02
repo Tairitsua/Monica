@@ -17,9 +17,13 @@
     <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
         <Finding>@if (_hasLoadedDebugView) {
             @MoRichFinding.Compose(L[Visibility.ShowSensitiveValues ? "Console:Debug:VisibleFinding" : "Console:Debug:MaskedFinding"],
-                ConfigurationSignature.Mark(_lines.Count, MoVisualRole.Neutral), ConfigurationSignature.Mark(ProviderGroups.Count, MoVisualRole.Info),
-                ConfigurationSignature.Mark(SensitiveLineCount, MoVisualRole.Warning))
-            @if (_debugModeState is not null) { <span> Application:DebugMode · </span><MoValueMark Role="@PolicyRole">@L[PolicyKey]</MoValueMark> }
+                ConfigurationSignature.Mark(L["Console:Debug:FindingLines", _lines.Count], MoVisualRole.Neutral),
+                ConfigurationSignature.Mark(L["Console:Debug:FindingProviders", ProviderGroups.Count], MoVisualRole.Info),
+                ConfigurationSignature.Mark(Visibility.ShowSensitiveValues ? L["Console:Debug:PlaintextFinding"] : L["Console:Debug:CredentialLines", SensitiveLineCount], MoVisualRole.Warning))
+            @if (_debugModeState is not null)
+            {
+                @MoRichFinding.Compose(L["Console:Debug:PolicyFinding"], ConfigurationSignature.Mark(L[PolicyKey], PolicyRole))
+            }
         }</Finding>
         <ChildContent>
             <div class="cfg-dbg-strip">
@@ -66,10 +70,9 @@
             <div class="cfg-debug-masking" role="note"><span class="cfg-debug-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Lock" Size="18px" /></span><p>@L["Debug:SensitiveNotice", SensitiveLineCount]</p></div>
         }
         <div class="configuration-debug-filter">
-            <MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@Search" ValueChanged="SetSearch"
-                          aria-label="@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchLabel"] : L["Debug:Workbench:SearchLabel"])"
-                          Placeholder="@L["Debug:SearchPlaceholder"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                          Immediate="true" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
+            <ConfigurationSearchBox Value="@Search" ValueChanged="SetSearch"
+                                    Label="@L[Visibility.ShowSensitiveValues ? "Debug:Workbench:FullVisibilitySearchLabel" : "Debug:Workbench:SearchLabel"]"
+                                    Placeholder="@L["Debug:SearchPlaceholder"]" />
             <small>@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchHelp"] : L["Debug:Workbench:SearchHelp"])</small>
         </div>
         @if (_loading && !_hasLoadedDebugView) { <div class="configuration-debug-empty"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["Common:States:Loading"]</p></div> }

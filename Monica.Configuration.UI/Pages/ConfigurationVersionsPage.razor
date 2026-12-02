@@ -21,8 +21,11 @@
     <ConfigurationSignature Label="@L["Console:Versions:ScopeLabel"]" Value="@(State.HasLoadedVersions ? State.Versions.Count.ToString() : State.StaleVersions.Count > 0 ? State.StaleVersions.Count.ToString() : "—")" Unit="@L["Console:Versions:PostureUnit"]">
         <Finding>@if (State.CurrentVersion is { } current)
         {
-            @MoRichFinding.Compose(L["Console:Versions:Finding"], ConfigurationSignature.Mark(State.Versions.Count, MoVisualRole.Neutral),
-                ConfigurationSignature.Mark($"v{current.Version}", MoVisualRole.Primary), ConfigurationSignature.Mark(Gaps, Gaps > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral))
+            @MoRichFinding.Compose(L[Gaps > 0 ? "Console:Versions:FindingWithGaps" : "Console:Versions:Finding"],
+                ConfigurationSignature.Mark(L["Console:Versions:FindingSnapshots", State.Versions.Count], MoVisualRole.Neutral),
+                @<button type="button" class="mo-vl-mark mo-vl-role--primary" disabled="@State.ComparisonLoading"
+                         @onclick="() => ChangeTargetAsync(current.Version)">@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(current)</button>,
+                ConfigurationSignature.Mark(L["Console:Versions:FindingGaps", Gaps], MoVisualRole.Warning))
         }</Finding>
         <ChildContent>
             <div class="cfg-ruler-wrap">

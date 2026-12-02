@@ -40,7 +40,7 @@
   },
   "State": {
     "Subtitle": "查看配置值及其来源，并在保存前审阅受管配置修改。",
-    "SearchPlaceholder": "搜索配置定义或配置项",
+    "SearchPlaceholder": "搜索定义、标识、CLR 类型或配置项…",
     "Definitions": {
       "Empty": "未找到配置定义。",
       "NoMatches": "没有配置定义匹配当前搜索。",
@@ -726,7 +726,7 @@
       "RowsPerPage": "每页值数量",
       "Optional": "可选",
       "Required": "必需",
-      "SearchSources": "搜索来源",
+      "SearchSources": "搜索提供程序名称、标识、类型或路径",
       "SourcesShowing": "显示 {0} / {1} 个已加载来源",
       "NoSourcesMatch": "没有来源匹配此搜索。",
       "OperationEvidenceHelp": "操作结果独立于存储注册详情显示。"
@@ -1166,8 +1166,13 @@
       "UnmanagedEffective": "非受管生效",
       "Shadowed": "被覆盖",
       "Barrier": "容器屏障 {0} · {1}",
-      "Finding": "宿主共有 {0} 个配置提供程序，优先级最高的是 {1}。当前生效的键包含 {2} 个受管键和 {3} 个非受管键，另有 {4} 项被覆盖。",
-      "MaskedStore": "其中 Monica 存储有 {0} 项被更高优先级的来源覆盖。"
+      "Finding": "共加载 {0} 提供程序，由最高优先级 {1} 领衔；合计 {2}、{3}、{4}。",
+      "FindingWithStore": "共加载 {0} 提供程序，由最高优先级 {1} 领衔；合计 {2}、{3}、{4}（其中 Monica 有效值存储有 {5}）。",
+      "FindingProviders": "{0} 个",
+      "FindingManaged": "{0} 项受管生效",
+      "FindingUnmanaged": "{0} 项非受管生效",
+      "FindingShadowed": "{0} 项被遮蔽",
+      "FindingMaskedStore": "{0} 项被覆盖"
     },
     "Storage": {
       "CopyKey": "复制存储键",
@@ -1182,8 +1187,13 @@
       "TopologyTitle": "配置职责 → 存储后端归属映射",
       "OverviewAccepted": "注册概览接收于",
       "OpsAccepted": "操作状态接收于",
-      "Finding": "注册的 {0} 个存储承担 {1} 项配置职责。变更通知状态为{2}。",
-      "Failures": "其中 {0} 个存储的最近一次操作失败。"
+      "Finding": "{0} 承载 {1}。变更通知器当前 {2}。",
+      "FindingWithOperations": "{0} 承载 {1}，最近记录的操作 {2}。变更通知器当前 {3}。",
+      "FindingWithFailures": "{0} 承载 {1}，其中 {2}。变更通知器当前 {3}。",
+      "FindingStores": "{0} 个存储后端",
+      "FindingRoles": "{0} 项配置职责",
+      "OperationsSucceeded": "均已成功",
+      "FailedStores": "{0} 个存储最近一次操作失败"
     },
     "Debug": {
       "Stream": "宿主配置原始诊断输出",
@@ -1202,10 +1212,15 @@
       "FilterSensitiveOnly": "仅疑似凭据",
       "MatchingLines": "匹配行",
       "CopySafe": "复制当前安全输出",
-      "VisibleFinding": "已从 {1} 个提供程序加载 {0} 行。宿主允许显示其中 {2} 行可能含有凭据的内容。",
-      "MaskedFinding": "已从 {1} 个提供程序加载 {0} 行，其中 {2} 行可能含有凭据，已遮蔽。",
+      "VisibleFinding": "共加载 {0}，覆盖 {1}，当前启用 {2}。",
+      "MaskedFinding": "共加载 {0}，覆盖 {1}。启发式遮蔽适用于 {2}。",
       "Reveal": "显示",
-      "Hide": "隐藏"
+      "Hide": "隐藏",
+      "FindingLines": "{0} 行原始配置",
+      "FindingProviders": "{0} 个提供程序",
+      "PlaintextFinding": "完整明文显示",
+      "CredentialLines": "{0} 行疑似凭据",
+      "PolicyFinding": " Application:DebugMode · {0}。"
     },
     "History": {
       "MeterSummary": "共 {2} 条变更，Monica 存储 {0} 条，外部来源 {1} 条",
@@ -1225,8 +1240,13 @@
       "Select": "选择 {0} 的变更",
       "More": "可继续加载记录",
       "RevisionAudit": "版本与审计上下文",
-      "Finding": "已加载 {0} 条变更，涉及 {1} 个保存组。其中 {2} 条写入 Monica，{3} 条写入外部来源。最活跃的定义是 {4}。",
-      "EmptyFinding": "当前筛选范围内没有已持久化的变更。"
+      "Finding": "共加载 {0}，归属 {1}，其中 {2}、{3}。修改最频繁的定义为 {4}。",
+      "EmptyFinding": "当前筛选范围内没有已持久化的变更。",
+      "FindingMonicaOnly": "共加载 {0}，归属 {1}，全部写入 {2}。修改最频繁的定义为 {3}。",
+      "FindingMutations": "{0} 条变更",
+      "FindingGroups": "{0} 个修改组",
+      "FindingMonica": "{0} 条写入 Monica 存储",
+      "FindingExternal": "{0} 条写入外部配置源"
     },
     "Versions": {
       "SavedComparison": "已保存快照对比",
@@ -1247,10 +1267,13 @@
       "DiffFilterAll": "全部变化",
       "Gap": "缺少 {0}",
       "Disabled": "当前宿主未启用统一版本捕获。",
-      "Finding": "已加载 {0} 个保留快照，最新版本为 {1}。时间尺中共有 {2} 个缺失版本号。每个快照记录捕获时的生效值。",
+      "Finding": "已加载最近 {0}（最新为 {1}）。每个快照记录捕获时的生效配置。",
       "RestorePreview": "恢复预览",
       "LatestDossier": "最新捕获快照（非实时配置）",
-      "CopyGroup": "复制捕获组"
+      "CopyGroup": "复制捕获组",
+      "FindingWithGaps": "已加载最近 {0}（最新为 {1}），时间尺上存在 {2}。每个快照记录捕获时的生效配置。",
+      "FindingSnapshots": "{0} 个快照",
+      "FindingGaps": "{0} 处已删除空缺"
     },
     "State": {
       "Override": "覆盖",

@@ -30,10 +30,22 @@
             @if (_history.GroupBy(r => r.DefinitionKey).OrderByDescending(group => group.Count()).FirstOrDefault() is { } top)
             {
                 var url = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?> { ["definitionKey"] = top.Key, ["path"] = null, ["selected"] = null });
-                @MoRichFinding.Compose(L["Console:History:Finding"], ConfigurationSignature.Mark(_history.Count, MoVisualRole.Neutral),
-                    ConfigurationSignature.Mark(_history.Select(r => r.MutationGroupId).Where(id => !string.IsNullOrEmpty(id)).Distinct().Count(), MoVisualRole.Neutral),
-                    ConfigurationSignature.Mark(MonicaRows, MoVisualRole.Info), ConfigurationSignature.Mark(_history.Count - MonicaRows, MoVisualRole.Warning),
-                    ConfigurationSignature.Mark(DefinitionDisplay(top.Key), MoVisualRole.Primary, url))
+                var groups = _history.Select(r => r.MutationGroupId).Where(id => !string.IsNullOrEmpty(id)).Distinct().Count();
+                var mutations = ConfigurationSignature.Mark(L["Console:History:FindingMutations", _history.Count], MoVisualRole.Neutral);
+                var grouped = ConfigurationSignature.Mark(L["Console:History:FindingGroups", groups], MoVisualRole.Neutral);
+                var topDefinition = ConfigurationSignature.Mark(DefinitionDisplay(top.Key), MoVisualRole.Primary, url);
+                var external = _history.Count - MonicaRows;
+                @if (external > 0)
+                {
+                    @MoRichFinding.Compose(L["Console:History:Finding"], mutations, grouped,
+                        ConfigurationSignature.Mark(L["Console:History:FindingMonica", MonicaRows], MoVisualRole.Info),
+                        ConfigurationSignature.Mark(L["Console:History:FindingExternal", external], MoVisualRole.Warning), topDefinition)
+                }
+                else
+                {
+                    @MoRichFinding.Compose(L["Console:History:FindingMonicaOnly"], mutations, grouped,
+                        ConfigurationSignature.Mark(L["History:Filters:TargetMonica"], MoVisualRole.Info), topDefinition)
+                }
             }
             else { @L["Console:History:EmptyFinding"] }
             @if (_historyHasMore || _groupsHaveMore) { <p>@L["Console:History:More"]</p> }
