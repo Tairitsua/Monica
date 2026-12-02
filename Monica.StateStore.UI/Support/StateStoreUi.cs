@@ -22,7 +22,6 @@ internal static class StateStoreUi
     public static string Icon(StateStoreProviderInfo provider) => provider.ProviderType switch
     {
         EStateStoreProviderType.Memory => MoIcons.Cpu,
-        EStateStoreProviderType.Dapr => MoIcons.Layers,
         _ => MoIcons.Database
     };
 

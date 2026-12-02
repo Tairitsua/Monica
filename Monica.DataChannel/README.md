@@ -111,7 +111,7 @@ The Labs package currently contains:
 
 Provider options derive from `CommunicationOptions` and declare a `ConnectionDirection`. External brokers, addresses, credentials, and durability remain deployment responsibilities.
 
-Dapr input/output bindings are an explicit companion package, `Monica.DataChannel.Dapr`. Reference it and select `AddDataChannel().UseDaprBindings().UseSetup<TSetup>()`; the core package has no Dapr SDK dependency. See the [binding registration and namespace migration contract](../skills/monica-infra-messaging/references/data-channels.md#optional-dapr-binding-integration).
+Legacy Dapr binding source is preserved in the [Dapr archive](https://github.com/Tairitsua/Tairitsua.Monica.Dapr).
 
 ## Middleware
 

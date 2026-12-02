@@ -19,7 +19,7 @@ public interface IDistributedStateStore : IStateStore
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Query states matching given conditions (supported by backends like Dapr with queryable stores)
+    /// Query states matching given conditions when the provider supports queries.
     /// </summary>
     /// <typeparam name="T">State data type</typeparam>
     /// <param name="query">Query builder function</param>

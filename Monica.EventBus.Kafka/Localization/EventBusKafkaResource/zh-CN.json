@@ -181,8 +181,6 @@
     },
     "Modes": {
       "DirectKafka": "直接 Kafka",
-      "DaprKafka": "Dapr-backed Kafka",
-      "DaprNonKafka": "Dapr 未声明 Kafka",
       "NotConfigured": "未配置",
       "Unknown": "未知"
     },
@@ -209,10 +207,6 @@
     "Values": {
       "ExternalBootstrap": "外部管理"
     },
-    "Modes": {
-      "DaprBacked": "Dapr 支撑",
-      "Direct": "直接"
-    },
     "Status": {
       "Reachable": "可连接",
       "Unknown": "未测试",
@@ -234,10 +228,6 @@
         "Security": {
           "Title": "安全",
           "Description": "设置传输协议、SASL 凭据与可信 CA 位置。"
-        },
-        "Integration": {
-          "Title": "集成",
-          "Description": "启用集成时，将此集群连接到 Dapr pub/sub。"
         }
       }
     },
@@ -262,9 +252,7 @@
       "SaslUsername": "SASL 用户名",
       "SaslPassword": "SASL 密码",
       "SslCaLocation": "SSL CA 路径",
-      "IsDaprBacked": "支撑 Dapr pub/sub",
       "CredentialsManagedExternally": "凭据由外部管理",
-      "DaprPubSubName": "Dapr pub/sub 名称",
       "JmxHint": "仅保存配置；此控制台不采集 JMX 指标。"
     },
     "Validation": {

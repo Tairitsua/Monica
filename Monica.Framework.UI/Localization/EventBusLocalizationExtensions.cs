@@ -107,7 +107,6 @@ public static class EventBusLocalizationExtensions
         return providerKind switch
         {
             EventBusProviderKind.Local => localizer["Shared:ProviderKinds:Local"].Value,
-            EventBusProviderKind.Dapr => localizer["Shared:ProviderKinds:Dapr"].Value,
             EventBusProviderKind.Kafka => localizer["Shared:ProviderKinds:Kafka"].Value,
             _ => localizer["Shared:ProviderKinds:Unknown"].Value
         };

@@ -15,12 +15,12 @@ public sealed class TopicSubscriptionStatusStoreTests
         var store = new TopicSubscriptionStatusStore();
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         var status = store.Get(null, "orders");
         status.Should().NotBeNull();
         status!.TopicName.Should().Be("orders");
-        status.Provider.Should().Be(EventBusProviderKind.Dapr);
+        status.Provider.Should().Be(EventBusProviderKind.Kafka);
         status.State.Should().Be(TopicSubscriptionRuntimeState.Healthy);
     }
 
@@ -30,9 +30,9 @@ public sealed class TopicSubscriptionStatusStoreTests
         var store = new TopicSubscriptionStatusStore();
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
         store.ReportState(
-            "payments", "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Recovering);
+            "payments", "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
 
         store.Get(null, "orders")!.State.Should().Be(TopicSubscriptionRuntimeState.Healthy);
         store.Get("payments", "orders")!.State.Should().Be(TopicSubscriptionRuntimeState.Recovering);
@@ -45,15 +45,15 @@ public sealed class TopicSubscriptionStatusStoreTests
         var store = new TopicSubscriptionStatusStore();
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Recovering);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Recovering);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
         var recovering = store.Get(null, "orders")!;
         recovering.ConsecutiveFailures.Should().Be(2);
         recovering.RecoveryCount.Should().Be(2);
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
         var healthy = store.Get(null, "orders")!;
         healthy.ConsecutiveFailures.Should().Be(0);
         healthy.RecoveryCount.Should().Be(2);
@@ -65,7 +65,7 @@ public sealed class TopicSubscriptionStatusStoreTests
         var store = new TopicSubscriptionStatusStore();
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Failed,
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Failed,
             "supervisor terminated", new InvalidOperationException("boom"));
 
         var status = store.Get(null, "orders")!;
@@ -82,7 +82,7 @@ public sealed class TopicSubscriptionStatusStoreTests
     {
         var store = new TopicSubscriptionStatusStore();
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         store.ReportError(null, "orders", "malformed message", new JsonException("bad payload"));
 
@@ -130,7 +130,7 @@ public sealed class TopicSubscriptionStatusStoreTests
         store.StatusChanged += status => received.Add(status);
 
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         received.Should().ContainSingle();
         received[0].TopicName.Should().Be("orders");
@@ -144,7 +144,7 @@ public sealed class TopicSubscriptionStatusStoreTests
         store.StatusChanged += _ => throw new InvalidOperationException("observer bug");
 
         var act = () => store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         act.Should().NotThrow();
         store.Get(null, "orders")!.State.Should().Be(TopicSubscriptionRuntimeState.Healthy);
@@ -155,7 +155,7 @@ public sealed class TopicSubscriptionStatusStoreTests
     {
         var store = new TopicSubscriptionStatusStore();
         store.ReportState(
-            null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
         var events = 0;
         store.StatusChanged += _ => events++;
 

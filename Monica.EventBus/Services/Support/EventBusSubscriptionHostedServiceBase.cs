@@ -14,7 +14,7 @@ namespace Monica.EventBus.Services.Support;
 
 /// <summary>
 /// Abstract base class for subscription hosted services.
-/// Listens to EventSubscriptionRegistry changes and manages external subscriptions (e.g., Dapr, RabbitMQ).
+/// Listens to EventSubscriptionRegistry changes and manages external subscriptions.
 /// Each derived class handles a specific ServiceKey and implements the actual subscription management.
 /// Providers can isolate physical subscriptions by stable workload owner while sharing the registry and lifecycle.
 /// Now includes observable state management for monitoring.

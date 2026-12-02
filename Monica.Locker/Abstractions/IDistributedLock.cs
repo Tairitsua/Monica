@@ -19,8 +19,8 @@ public interface IDistributedLock
     /// </returns>
     /// <remarks>
     /// Acquisition cancellation and backend failures retain the selected provider's behavior. The Medallion adapter
-    /// propagates cancellation as <see cref="OperationCanceledException"/>; Dapr can return <see langword="null"/>
-    /// when its polling is canceled. Do not treat every exception as lock contention. The acquisition token does not
+    /// propagates cancellation as <see cref="OperationCanceledException"/>. Do not treat every exception as lock
+    /// contention. The acquisition token does not
     /// automatically cancel later protected work: observe the acquired handle's
     /// <see cref="IDistributedLockHandle.HandleLostToken"/> and supply an operation token explicitly.
     /// </remarks>

@@ -116,8 +116,7 @@ public class RedisStateStore(
         CancellationToken cancellationToken = default) where T : class
     {
         throw new NotImplementedException(
-            "QueryStateAsync is not supported in RedisStateStore. " +
-            "Redis does not have native query capabilities. Consider using DaprStateStore with a queryable backend.");
+            "RedisStateStore does not implement QueryStateAsync.");
     }
 
     public override async Task<Dictionary<string, string>> GetRawBulkStateAsync(

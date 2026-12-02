@@ -211,7 +211,7 @@ public class ModuleEventBusOption : ModuleOptions<ModuleEventBus>
     /// <summary>
     /// Gets or sets the number of retries after the first failed distributed receive attempt.
     /// Defaults to one (two attempts in total); zero disables retries. Must be nonnegative.
-    /// Dapr and native Kafka apply this budget to all processing failures, including business exceptions,
+    /// Native Kafka applies this budget to all processing failures, including business exceptions,
     /// timeouts, deserialization failures and handler cancellation. Transport shutdown stops processing
     /// without acknowledging the message. On exhaustion the provider applies its configured failure action.
     /// Local events and Outbox publishing have separate semantics.

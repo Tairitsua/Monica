@@ -87,7 +87,7 @@ public sealed class K8SClusterServiceTests
             ? """
               {"items":[
                 {"metadata":{"name":"web","namespace":"alpha"},"spec":{"type":"NodePort","selector":{"app":"api"},"ports":[{"port":80,"nodePort":30080}]}},
-                {"metadata":{"name":"web-dapr","namespace":"alpha"},"spec":{"selector":{"app":"api"},"ports":[{"name":"dapr-http","port":3500}]}},
+                {"metadata":{"name":"web-metrics","namespace":"alpha"},"spec":{"selector":{"app":"api"},"ports":[{"name":"metrics-http","port":3500}]}},
                 {"metadata":{"name":"database","namespace":"alpha"},"spec":{"clusterIP":"None","selector":{"app":"db"}}},
                 {"metadata":{"name":"external","namespace":"alpha"},"spec":{"type":"ExternalName"}}
               ]}
@@ -120,7 +120,7 @@ public sealed class K8SClusterServiceTests
         Assert.Equal(1, daemon.ReadyReplicas);
         Assert.Empty(daemon.RelatedServices);
         var api = Assert.Single(result.Items, item => item.ResourceType == K8SResourceType.Deployment && item.Name == "api");
-        Assert.Equal(new[] { "web", "web-dapr" }, api.RelatedServices.Select(item => item.Name));
+        Assert.Equal(new[] { "web", "web-metrics" }, api.RelatedServices.Select(item => item.Name));
         Assert.Equal(6, api.RestartCount);
         Assert.True(api.HasPodEvidence);
         var web = Assert.Single(result.Items, item => item.Name == "web");

@@ -342,15 +342,13 @@
       "ClusterIP": "集群内访问",
       "Headless": "无 ClusterIP",
       "NodePort": "节点端口访问",
-      "Other": "其他类型",
-      "Sidecar": "仅 dapr-* 端口"
+      "Other": "其他类型"
     },
     "ExpLabels": {
       "ClusterIP": "ClusterIP",
       "Headless": "Headless",
       "NodePort": "NodePort",
-      "Other": "其他",
-      "Sidecar": "Dapr sidecar"
+      "Other": "其他"
     },
     "ExposureSummary": "{0} 个 NodePort 共开放 {1} 个节点端口 · 点击筛查清单",
     "ExposureTitle": "Service 暴露分布",
@@ -367,7 +365,6 @@
     "FilterWave": "波次：{0}",
     "FirstFailBody": "无法通过当前 SSH 远程 kubectl 配置读取命名空间列表：{0}。请检查执行节点、凭据或命名空间允许列表。",
     "FirstFailTitle": "首次连接集群失败，尚未获取资源清单",
-    "FoldSidecars": "收起 {0} 个 Dapr sidecar",
     "GuardFinding": "护栏 {1} 允许 {0} 个 Service。",
     "InspBack": "返回所属资源",
     "InspClose": "关闭详情面板",
@@ -599,7 +596,6 @@
     "SelRestart": "重启已选",
     "SelScaleDown": "缩容至零",
     "SelScaleUp": "恢复副本数",
-    "ShowSidecars": "已收起 {0} 个 Dapr sidecar · 显示",
     "SortFields": {
       "Attention": "异常优先",
       "Name": "名称",

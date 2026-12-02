@@ -149,7 +149,7 @@ public static class ExceptionDiagnosticProjection
         var idMap = new Dictionary<string, string>(StringComparer.Ordinal);
         if (current.ValueKind == JsonValueKind.Object) ImportDocument(document, current, idMap, depth);
         else if (legacy.ValueKind == JsonValueKind.Object)
-            document.ExceptionId = ImportLegacyException(document, legacy, depth);
+            document.ExceptionId = ImportLegacyException(document, legacy);
 
         var nodes = 0;
         var chain = NormalizeChain(Property(metadata, "chain"), document, idMap, depth, 0, ref nodes);
@@ -258,15 +258,15 @@ public static class ExceptionDiagnosticProjection
         return captured;
     }
 
-    private static string ImportLegacyException(ExceptionDiagnosticDocument document, JsonElement source, int depth)
+    private static string ImportLegacyException(ExceptionDiagnosticDocument document, JsonElement source)
     {
         var lines = StringArray(Property(source, "stackTrace"));
         return ImportLegacyStack(document, lines, Text(Property(source, "type")),
-            Property(source, "message") is { ValueKind: JsonValueKind.String } message ? message.GetString() : null, depth);
+            Property(source, "message") is { ValueKind: JsonValueKind.String } message ? message.GetString() : null);
     }
 
     private static string ImportLegacyStack(ExceptionDiagnosticDocument document, string[] lines,
-        string? declaredType, string? declaredMessage, int depth)
+        string? declaredType, string? declaredMessage)
     {
         // Legacy Exception.ToString() lists inner stacks before outer stacks. Parse the headers and
         // unwind markers instead of copying every inner frame into each propagated exception.
@@ -315,17 +315,9 @@ public static class ExceptionDiagnosticProjection
 
         string Register(LegacyException failure)
         {
-            var isRemote = TryLegacyRemote(failure.Type, failure.Message, out var summary, out var remote);
-            var entry = AddImported(document, failure.Type, isRemote ? summary : failure.Message, [.. failure.Frames],
-                identityMessage: failure.Message);
+            var entry = AddImported(document, failure.Type, failure.Message, [.. failure.Frames]);
             if (entry.Id == TRUNCATED_ID) return entry.Id;
             if (failure.Causes.Count > 0) entry.InnerExceptionIds = failure.Causes.Select(Register).Distinct().ToArray();
-            // Some legacy outer exceptions contain another complete remote envelope in their message.
-            if (isRemote)
-            {
-                entry.Message = Limit(summary);
-                entry.Remote = CaptureRemoteCore(remote, "dapr-actor", null, depth + 1);
-            }
             return entry.Id;
         }
     }
@@ -357,7 +349,7 @@ public static class ExceptionDiagnosticProjection
         var node = new JsonObject();
         var legacyLines = StringArray(Property(source, "exceptionMessage"));
         string? exceptionId = null;
-        if (legacyLines.Length > 0) exceptionId = ImportLegacyStack(document, legacyLines, null, null, remoteDepth);
+        if (legacyLines.Length > 0) exceptionId = ImportLegacyStack(document, legacyLines, null, null);
         else if (Text(Property(source, "exceptionId")) is { } id && idMap.TryGetValue(id, out var mapped)) exceptionId = mapped;
         foreach (var property in source.EnumerateObject())
         {
@@ -377,10 +369,10 @@ public static class ExceptionDiagnosticProjection
     }
 
     private static ExceptionDiagnosticEntry AddImported(ExceptionDiagnosticDocument document,
-        string type, string message, string[] frames, bool deduplicate = true, string? identityMessage = null)
+        string type, string message, string[] frames, bool deduplicate = true)
     {
         var normalized = Frames(frames);
-        var signature = type + "\n" + (identityMessage ?? message) + "\n" + string.Join('\n', normalized);
+        var signature = type + "\n" + message + "\n" + string.Join('\n', normalized);
         if (deduplicate && document.ImportedSignatures.TryGetValue(signature, out var id))
             return document.Exceptions.First(entry => entry.Id == id);
         if (document.Exceptions.Count >= MAX_EXCEPTIONS)
@@ -397,28 +389,6 @@ public static class ExceptionDiagnosticProjection
         document.ImportedSignatures.TryAdd(signature, created.Id);
         document.Truncated |= created.Truncated;
         return created;
-    }
-
-    private static bool TryLegacyRemote(string type, string message, out string summary, out JsonElement response)
-    {
-        summary = message;
-        response = default;
-        if (!type.Equals("Dapr.DaprApiException", StringComparison.Ordinal)) return false;
-        const string marker = "error from actor service: (";
-        var start = message.IndexOf(marker, StringComparison.Ordinal);
-        if (start < 0 || message.Length > MAX_REMOTE_LENGTH) return false;
-        var close = message.IndexOf(')', start + marker.Length);
-        if (close < 0) return false;
-        var body = message[(close + 1)..].Trim();
-        try
-        {
-            using var json = JsonDocument.Parse(body);
-            if (Property(json.RootElement, "metadata").ValueKind != JsonValueKind.Object) return false;
-            response = json.RootElement.Clone();
-            summary = message[..(close + 1)];
-            return true;
-        }
-        catch (JsonException) { return false; }
     }
 
     private static string[] Frames(IEnumerable<string> lines)

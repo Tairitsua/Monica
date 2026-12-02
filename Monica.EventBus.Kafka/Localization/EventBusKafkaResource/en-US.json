@@ -181,8 +181,6 @@
     },
     "Modes": {
       "DirectKafka": "Direct Kafka",
-      "DaprKafka": "Dapr-backed Kafka",
-      "DaprNonKafka": "Dapr without Kafka metadata",
       "NotConfigured": "Not configured",
       "Unknown": "Unknown"
     },
@@ -209,10 +207,6 @@
     "Values": {
       "ExternalBootstrap": "Managed externally"
     },
-    "Modes": {
-      "DaprBacked": "Dapr-backed",
-      "Direct": "Direct"
-    },
     "Status": {
       "Reachable": "Reachable",
       "Unknown": "Not tested",
@@ -234,10 +228,6 @@
         "Security": {
           "Title": "Security",
           "Description": "Set the transport protocol, SASL credentials, and trusted CA location."
-        },
-        "Integration": {
-          "Title": "Integration",
-          "Description": "Connect this cluster to Dapr pub/sub when the integration is enabled."
         }
       }
     },
@@ -262,9 +252,7 @@
       "SaslUsername": "SASL username",
       "SaslPassword": "SASL password",
       "SslCaLocation": "SSL CA location",
-      "IsDaprBacked": "Backs Dapr pub/sub",
       "CredentialsManagedExternally": "Credentials managed externally",
-      "DaprPubSubName": "Dapr pub/sub name",
       "JmxHint": "Configuration only; this console does not collect JMX metrics."
     },
     "Validation": {

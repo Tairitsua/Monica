@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -12,7 +11,6 @@ using Monica.Framework.ChainTracing.Abstractions;
 using Monica.Framework.ChainTracing.Providers.AspNetCore;
 using Monica.Framework.ChainTracing.Providers.Execution;
 using Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
-using Monica.Framework.ChainTracing.Providers.Actor;
 using Monica.Framework.ChainTracing.Services;
 using Monica.Framework.ChainTracing.Services.Support;
 
@@ -122,25 +120,6 @@ public static class ModuleChainTracingRegistrationExtensions
         });
         return module;
     }
-
-    /// <summary>
-    /// Enables actor invocation tracing without buffering or rewriting response bodies.
-    /// </summary>
-    public static ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> UseActorInvocationTracing(this ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> module)
-    {
-        module.Require<ModuleJsonSerialization>();
-        module.RequireWebHost("Actor invocation tracing middleware must run in an ASP.NET Core request pipeline.");
-        module.Require<ModuleResultEnvelope>();
-        module.Require<ModuleExceptionHandling>();
-
-        module.ConfigureServices(context => { context.Services.TryAddTransient<ActorInvocationTracingMiddleware>(); });
-        module.ConfigureApplicationBuilder(
-            context => { context.ApplicationBuilder.UseMiddleware<ActorInvocationTracingMiddleware>(); },
-            ModuleWebStage.AfterRouting);
-
-        return module;
-    }
-
 }
 
 /// <summary>
@@ -159,7 +138,7 @@ public class ModuleChainTracingOption : ModuleOptions<ModuleChainTracing>
     public int MaxNodeCount { get; set; } = 1000;
 
     /// <summary>
-    /// Service identity (for example the Dapr app id) of this host. When set, the root node of every chain
+    /// Service identity of this host. When set, the root node of every chain
     /// carries it, so debug output that aggregates several hosts (a forwarded response) shows which service
     /// recorded each chain. Leave empty for single-process hosts where the origin is obvious.
     /// </summary>

@@ -8,7 +8,7 @@ using Monica.Modules;
 namespace Monica.EventBus.Kafka.Services;
 
 /// <summary>
-/// Builds Kafka integration status snapshots for direct and Dapr-backed configurations.
+/// Builds Kafka integration status snapshots for native Kafka and management-only clusters.
 /// </summary>
 public sealed class KafkaIntegrationService(
     IServiceProvider serviceProvider,
@@ -26,7 +26,6 @@ public sealed class KafkaIntegrationService(
         {
             Mode = mode,
             ActiveProviderName = ResolveProviderName(activeProvider),
-            DaprPubSubName = primaryCluster?.DaprPubSubName ?? options.Value.DaprPubSubName,
             PrimaryClusterId = primaryCluster?.ClusterId,
             Capabilities = ResolveCapabilities(mode, primaryCluster),
             Messages = BuildMessages(mode, primaryCluster)
@@ -51,7 +50,7 @@ public sealed class KafkaIntegrationService(
             return option.DirectEventBusCluster.Clone().Normalize();
         }
 
-        return clusters.FirstOrDefault(cluster => cluster.IsDaprBacked) ?? clusters.FirstOrDefault();
+        return clusters.FirstOrDefault();
     }
 
     private KafkaIntegrationMode ResolveMode(IEventTransport? activeProvider, KafkaClusterConfig? primaryCluster)
@@ -59,13 +58,6 @@ public sealed class KafkaIntegrationService(
         if (activeProvider is KafkaEventBusProvider || options.Value.DirectEventBusCluster is not null)
         {
             return KafkaIntegrationMode.DirectKafka;
-        }
-
-        if (IsDaprProvider(activeProvider))
-        {
-            return primaryCluster?.IsDaprBacked == true
-                ? KafkaIntegrationMode.DaprKafka
-                : KafkaIntegrationMode.DaprNonKafka;
         }
 
         return primaryCluster is null ? KafkaIntegrationMode.NotConfigured : KafkaIntegrationMode.Unknown;
@@ -81,14 +73,13 @@ public sealed class KafkaIntegrationService(
         return activeProvider switch
         {
             KafkaEventBusProvider => "Kafka",
-            _ when IsDaprProvider(activeProvider) => "Dapr",
             _ => activeProvider.GetType().Name
         };
     }
 
     private static KafkaConsoleCapabilities ResolveCapabilities(KafkaIntegrationMode mode, KafkaClusterConfig? primaryCluster)
     {
-        var capabilities = mode is KafkaIntegrationMode.DirectKafka or KafkaIntegrationMode.DaprKafka
+        var capabilities = mode == KafkaIntegrationMode.DirectKafka
             ? KafkaConsoleCapabilities.PublishSubscribe
             : KafkaConsoleCapabilities.None;
 
@@ -115,14 +106,6 @@ public sealed class KafkaIntegrationService(
         {
             messages.Add("No Kafka integration has been configured.");
         }
-        else if (mode == KafkaIntegrationMode.DaprKafka)
-        {
-            messages.Add("Dapr remains the active EventBus provider; Kafka is visible as the backing broker integration.");
-        }
-        else if (mode == KafkaIntegrationMode.DaprNonKafka)
-        {
-            messages.Add("Dapr is the active EventBus provider, but no Kafka-backed Dapr pub/sub component is declared.");
-        }
 
         if (primaryCluster is not null && !primaryCluster.HasDirectKafkaAccess)
         {
@@ -130,10 +113,5 @@ public sealed class KafkaIntegrationService(
         }
 
         return messages;
-    }
-
-    private static bool IsDaprProvider(IEventTransport? activeProvider)
-    {
-        return activeProvider?.GetType().FullName?.Contains("Dapr", StringComparison.OrdinalIgnoreCase) == true;
     }
 }

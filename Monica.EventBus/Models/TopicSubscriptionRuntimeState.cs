@@ -2,7 +2,7 @@ namespace Monica.EventBus.Models;
 
 /// <summary>
 /// Runtime health states of an external topic subscription managed by a distributed provider
-/// (for example a Dapr streaming subscription or a Kafka consumer loop).
+/// (for example a Kafka consumer loop).
 /// This is independent of the registration state machine (<see cref="EventSubscriptionState"/>):
 /// a subscription can be registered as <see cref="EventSubscriptionState.Active"/> while its
 /// underlying topic connection is recovering or has failed.

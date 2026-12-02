@@ -18,14 +18,9 @@ public enum EStateStoreProviderType
     Redis,
 
     /// <summary>
-    /// Dapr StateStore provider
-    /// </summary>
-    Dapr,
-
-    /// <summary>
     /// Unknown provider type
     /// </summary>
-    Unknown
+    Unknown = 3
 }
 
 /// <summary>

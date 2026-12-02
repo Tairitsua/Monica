@@ -53,9 +53,6 @@
                         <div class="cluster-identity">
                             <span class="cluster-display-name">@context.Config.DisplayName</span>
                             <span class="cluster-id">@context.Config.ClusterId</span>
-                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(context.Config.IsDaprBacked ? Color.Info : Color.Primary)" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
-                                @(context.Config.IsDaprBacked ? L["Clusters:Modes:DaprBacked"] : L["Clusters:Modes:Direct"])
-                            </MudChip>
                         </div>
                     </MudTd>
                     <MudTd DataLabel="@L["Clusters:Columns:Bootstrap"]"><span class="cluster-bootstrap">@GetBootstrapText(context)</span></MudTd>

@@ -9,14 +9,11 @@ internal static class K8SInventoryPresentation
     internal static readonly K8SResourceType[] ResourceKinds =
         [K8SResourceType.Service, K8SResourceType.Deployment, K8SResourceType.StatefulSet, K8SResourceType.DaemonSet];
     internal static readonly K8SResourceType[] WorkloadKinds = ResourceKinds[1..];
-    internal static readonly string[] Exposures = ["NodePort", "ClusterIP", "Headless", "Sidecar", "Other"];
+    internal static readonly string[] Exposures = ["NodePort", "ClusterIP", "Headless", "Other"];
 
     internal const string UNSCHEDULED_NODE = "__unscheduled__";
 
-    internal static bool IsSidecar(K8SResourceSummary row) => row.ResourceType == K8SResourceType.Service &&
-        row.Ports.Count > 0 && row.Ports.All(port => port.Name.StartsWith("dapr-", StringComparison.OrdinalIgnoreCase));
-
-    internal static string Exposure(K8SResourceSummary row) => IsSidecar(row) ? "Sidecar" :
+    internal static string Exposure(K8SResourceSummary row) =>
         string.Equals(row.ClusterIp, "None", StringComparison.OrdinalIgnoreCase) ? "Headless" :
         row.Type is "NodePort" or "ClusterIP" ? row.Type : "Other";
 

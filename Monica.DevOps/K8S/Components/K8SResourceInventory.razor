@@ -9,13 +9,11 @@
     var search = Workspace.Query("q");
     var exposure = service && Exposures.Contains(Workspace.Query("exp")) ? Workspace.Query("exp") : null;
     var wave = evidence?.Waves.FirstOrDefault(item => item.Id == Workspace.Query("wave"));
-    var folded = service && Workspace.Query("sidecars") != "show" && exposure != "Sidecar";
     var filters = service ? ServiceFilters : WorkloadFilters;
     var hasFilters = search.Length > 0 || exposure is not null || wave is not null || filters.Any(filter => Workspace.Flag(filter.Key));
-    var sidecars = rows.Count(IsSidecar);
     var sort = Sorts.Contains(Workspace.Query("sort")) ? Workspace.Query("sort") : "attention";
     var filtered = Sort(rows.Where(row => MatchesSearch(row, search) &&
-        (!folded || !IsSidecar(row)) && (exposure is null || Exposure(row) == exposure) &&
+        (exposure is null || Exposure(row) == exposure) &&
         (wave is null || MatchesWave(row, wave)) &&
         filters.All(filter => !Workspace.Flag(filter.Key) || MatchesFilter(row, filter.Key))), sort).ToArray();
     var pageSize = Workspace.PageSize(20, Sizes);
@@ -81,12 +79,6 @@
                 }
                 @if (hasFilters) { <button type="button" class="k8-inline-link" @onclick="ClearFilters">@L["Workspace:ClearFilters"]</button> }
             </div>
-            @if (sidecars > 0)
-            {
-                <button type="button" class="k8-sidecar-toggle" aria-pressed="@Bool(folded)" @onclick="() => ToggleSidecars(folded, exposure)">
-                    @L[folded ? "Workspace:ShowSidecars" : "Workspace:FoldSidecars", sidecars]
-                </button>
-            }
         </div>
         <div class="k8-inv-meta">
             <span>@L[$"Workspace:Kinds:{kind}"] · <b class="mono">@evidence.Capture.Namespace</b> · @filtered.Length / @rows.Length</span>
@@ -145,13 +137,9 @@
                                 <div class="k8-name-cell">
                                     <button type="button" class="k8-name-btn" @onclick="() => Workspace.OpenResource(key)"><K8SResourceName Name="@row.Name" Namespace="@row.Namespace" /></button>
                                     <div class="k8-sub-tags">
-                                        @if (IsSidecar(row)) { <span class="k8-badge @MoVisualRole.Neutral.ToCssClass()">@L["Workspace:ExpLabels:Sidecar"]</span> }
                                         @if (!NameAllowed(row.Name, Workspace.Keywords)) { <span class="k8-badge @MoVisualRole.Neutral.ToCssClass()">@L["Workspace:BadgeProtected"]</span> }
-                                        @if (!IsSidecar(row))
-                                        {
-                                            @foreach (var label in row.Selector.Take(2))
-                                            { <span class="k8-sel-kv mono" title="@($"{label.Key}={label.Value}")">@label.Key=@label.Value</span> }
-                                        }
+                                        @foreach (var label in row.Selector.Take(2))
+                                        { <span class="k8-sel-kv mono" title="@($"{label.Key}={label.Value}")">@label.Key=@label.Value</span> }
                                     </div>
                                 </div>
                             </td>
@@ -276,9 +264,6 @@
     private void ChangeKind(K8SResourceType kind) => Workspace.Set(false,
         ("kind", kind == K8SResourceType.Service ? null : kind.ToString()), ("exp", null), ("attn", null),
         ("podAlert", null), ("stopped", null), ("unbound", null), ("orphan", null), ("elig", null), ("page", null), ("sel", null));
-
-    private void ToggleSidecars(bool folded, string? exposure) => Workspace.Set(false,
-        ("sidecars", folded ? "show" : null), ("exp", exposure == "Sidecar" ? null : exposure), ("page", null));
 
     private static string Bool(bool value) => value ? "true" : "false";
 

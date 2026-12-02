@@ -166,11 +166,11 @@
       "NoMessages": "暂无接收到的信息"
     },
     "Messages": {
-        "JsonValidationFailed": "JSON 验证失败",
+      "JsonValidationFailed": "JSON 验证失败",
       "JsonValidationSucceeded": "JSON 验证成功",
       "PublishFailed": "发布失败",
       "StartListeningFailed": "启动监听失败",
-        "StopListeningFailed": "停止监听失败",
+      "StopListeningFailed": "停止监听失败",
       "StopListeningSucceeded": "监听已停止"
     }
   },
@@ -315,7 +315,6 @@
     },
     "ProviderKinds": {
       "Local": "本地",
-      "Dapr": "Dapr",
       "Kafka": "Kafka",
       "Unknown": "未知"
     },

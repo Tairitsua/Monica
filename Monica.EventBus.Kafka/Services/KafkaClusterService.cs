@@ -185,7 +185,7 @@ public sealed class KafkaClusterService(
 
         if (!summary.Config.HasDirectKafkaAccess)
         {
-            summary.ErrorMessage = summary.Config.IsDaprBacked
+            summary.ErrorMessage = summary.Config.CredentialsManagedExternally
                 ? "Kafka broker credentials are managed outside Monica; direct admin operations are disabled."
                 : "Kafka bootstrap servers or credentials are not available for direct admin operations.";
             return summary;

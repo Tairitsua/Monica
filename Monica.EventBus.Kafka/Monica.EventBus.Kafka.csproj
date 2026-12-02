@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
-    <PackageDescription>Kafka EventBus provider and Kafka operations console for Monica, including Dapr-backed Kafka integration visibility.</PackageDescription>
+    <PackageDescription>Kafka EventBus provider and Kafka operations console for Monica.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>

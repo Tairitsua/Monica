@@ -74,7 +74,6 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
         services.AddScoped<StateStoreUIService>();
         services.AddSingleton<IStateStoreBrowserApi, RedisStateStoreBrowserApi>();
         services.AddSingleton<IStateStoreBrowserApi, MemoryStateStoreBrowserApi>();
-        services.AddSingleton<IStateStoreBrowserApi, DaprStateStoreBrowserApi>();
         services.AddSingleton<IStateStoreBrowserApi, FallbackStateStoreBrowserApi>();
     }
 }

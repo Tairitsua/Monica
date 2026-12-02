@@ -50,7 +50,7 @@ public sealed class EventBusMonitorServiceTests
 
         retired.Dispose();
         retired.Dispose();
-        fixture.Store.ReportState(null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+        fixture.Store.ReportState(null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
 
         retired.Reader.TryRead(out _).Should().BeFalse();
         retired.Reader.Completion.IsCompletedSuccessfully.Should().BeTrue();
@@ -122,7 +122,7 @@ public sealed class EventBusMonitorServiceTests
 
         for (var index = 0; index < 300; index++)
         {
-            fixture.Store.ReportState(null, $"orders-{index:D3}", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+            fixture.Store.ReportState(null, $"orders-{index:D3}", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
             prompt.Reader.TryRead(out var change).Should().BeTrue();
             change.Should().BeOfType<EventBusMonitorChange.TopicStatusChanged>()
                 .Which.Status.TopicName.Should().Be($"orders-{index:D3}");
@@ -186,7 +186,7 @@ public sealed class EventBusMonitorServiceTests
     {
         await using var fixture = new MonitorFixture();
         using var feed = fixture.Monitor.OpenChangeFeed(TestContext.Current.CancellationToken);
-        fixture.Store.ReportState(null, "orders", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Healthy);
+        fixture.Store.ReportState(null, "orders", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Healthy);
         Drain(feed).Should().ContainSingle();
 
         fixture.Store.ReportMessageProcessed(null, "orders");

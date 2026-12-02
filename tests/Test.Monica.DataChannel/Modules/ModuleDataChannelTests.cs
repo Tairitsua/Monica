@@ -55,13 +55,14 @@ public sealed class ModuleDataChannelTests
     }
 
     [Fact]
-    public async Task AddDataChannel_WhenDaprIsNotSelected_ShouldRunWithoutDaprModulesOrRuntimeDependencies()
+    public async Task AddDataChannel_WhenUsingNativePipeline_ShouldRunWithoutDaprDependencies()
     {
         await using var application = await new DataChannelTestApplicationFactory(new DataChannelScenario())
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.DoesNotContain(application.ModuleSnapshots,
-            module => module.ModuleType.Assembly.GetName().Name is "Monica.Dapr" or "Monica.DataChannel.Dapr");
+            module => module.ModuleType.Assembly.GetName().Name is "Monica.Dapr" or "Monica.DataChannel.Dapr"
+                or "Tairitsua.Monica.Dapr" or "Tairitsua.Monica.Dapr.DataChannel");
         var channel = application.Services.GetRequiredService<IDataChannelManager>().FetchAll().Single();
         await channel.SendDataFromInnerAsync("native", TestContext.Current.CancellationToken);
         Assert.True(channel.Pipe.IsInitialized);
@@ -72,7 +73,8 @@ public sealed class ModuleDataChannelTests
         Assert.DoesNotContain(dependencyManifest.RootElement.GetProperty("libraries").EnumerateObject(),
             dependency => dependency.Name.StartsWith("Dapr.", StringComparison.OrdinalIgnoreCase)
                           || dependency.Name.StartsWith("Monica.Dapr/", StringComparison.OrdinalIgnoreCase)
-                          || dependency.Name.StartsWith("Monica.DataChannel.Dapr/", StringComparison.OrdinalIgnoreCase));
+                          || dependency.Name.StartsWith("Monica.DataChannel.Dapr/", StringComparison.OrdinalIgnoreCase)
+                          || dependency.Name.StartsWith("Tairitsua.Monica.Dapr", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

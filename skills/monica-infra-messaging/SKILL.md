@@ -13,7 +13,6 @@ Choose the communication boundary before the transport; database-coupled deliver
 | Inspect EventBus subscriptions, transport status, providers, or diagnostic listeners | [EventBus diagnostics](references/event-bus-diagnostics.md) |
 | Configure the Kafka console or inspect broker clusters, topics, consumer groups, and offset samples | [Kafka console](references/kafka-console.md) |
 | Call a published request, select Shared/Independent participation, or route by role | [API client](references/invocation.md) |
-| Recover structured remote failures from Dapr actor calls | [Dapr diagnostics](references/dapr-diagnostics.md) |
 | Send through or inspect a named bidirectional pipeline owned by one host | [DataChannel](references/data-channels.md) |
 | Invoke typed methods on connected Web clients or inspect a browser debug session | [SignalR](references/signalr.md) |
 

@@ -537,11 +537,7 @@
           "Monica.ServiceDiscovery",
           "Monica.StateStore",
           "Monica.StateStore.StackExchange",
-          "Monica.StateStore.UI",
-          "Monica.Dapr/Modules/ModuleDaprStateStore.cs",
-          "Monica.Dapr/Modules/ModuleDaprLocker.cs",
-          "Monica.Dapr/Services/DaprLockProvider.cs",
-          "Monica.Dapr/Services/DaprLockHandle.cs"
+          "Monica.StateStore.UI"
         ]
       }
     },
@@ -595,7 +591,6 @@
           "Monica.EventBus.Kafka",
           "Monica.Kafka",
           "Monica.DataChannel",
-          "Monica.DataChannel.Dapr",
           "Monica.SignalR",
           "Monica.Framework.UI/UIEventBus",
           "Monica.Framework.UI/Modules/ModuleEventBusUI.cs",
@@ -604,7 +599,6 @@
           "Monica.Framework.UI/Pages/UIEventBusSubscriptionsPage.razor",
           "Monica.Framework.UI/Pages/UIEventBusChangesPage.razor",
           "Monica.Framework.UI/Pages/UIEventBusTestToolsPage.razor",
-          "Monica.Dapr/Modules/ModuleDaprEventBus.cs",
           "Monica.Invocation",
           "Monica.WebApi/Annotations/ApiClientGenerationTargets.cs"
         ]

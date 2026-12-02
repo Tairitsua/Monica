@@ -47,7 +47,6 @@
     "ProviderTypes": {
       "Memory": "内存缓存",
       "Redis": "Redis",
-      "Dapr": "Dapr",
       "Unknown": "未知"
     },
     "Labels": {

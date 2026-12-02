@@ -4,7 +4,7 @@ namespace Monica.EventBus.Abstractions;
 
 /// <summary>
 /// Process-wide store for the runtime health of external topic subscriptions managed by
-/// distributed event bus providers (for example Dapr streaming subscriptions or Kafka consumer loops).
+/// distributed event bus providers (for example Kafka consumer loops).
 /// Providers report state transitions and message-level errors; monitoring surfaces consume
 /// the snapshots and the <see cref="StatusChanged"/> notification.
 /// The store granularity is (serviceKey, topicName). Providers with independent workload-owner

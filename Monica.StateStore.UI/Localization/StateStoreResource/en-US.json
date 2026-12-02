@@ -47,7 +47,6 @@
     "ProviderTypes": {
       "Memory": "In-memory",
       "Redis": "Redis",
-      "Dapr": "Dapr",
       "Unknown": "Unknown"
     },
     "Labels": {

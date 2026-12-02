@@ -54,7 +54,7 @@ public sealed class EventBusWorkbenchStateTests
         var unknown = await SubscribeAsync(registry, "missing", EventSubscriptionScope.Distributed);
         _ = await SubscribeAsync(registry, null, EventSubscriptionScope.Local, hidden: true);
         store.ReportState("orders", "orders.approved", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Failed);
-        store.ReportState(null, "unreferenced", EventBusProviderKind.Dapr, TopicSubscriptionRuntimeState.Recovering);
+        store.ReportState(null, "unreferenced", EventBusProviderKind.Kafka, TopicSubscriptionRuntimeState.Recovering);
         store.ReportError("orders", "orders.approved", "receiver failed");
 
         await state.RefreshAsync(Token);

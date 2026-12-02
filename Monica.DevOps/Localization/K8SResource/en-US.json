@@ -342,15 +342,13 @@
       "ClusterIP": "Cluster internal",
       "Headless": "ClusterIP None",
       "NodePort": "Node port access",
-      "Other": "Other types",
-      "Sidecar": "dapr-* ports only"
+      "Other": "Other types"
     },
     "ExpLabels": {
       "ClusterIP": "ClusterIP",
       "Headless": "Headless",
       "NodePort": "NodePort",
-      "Other": "Other",
-      "Sidecar": "Dapr sidecar"
+      "Other": "Other"
     },
     "ExposureSummary": "{0} NodePort Services exposing {1} node ports · click to filter inventory",
     "ExposureTitle": "Service exposure",
@@ -367,7 +365,6 @@
     "FilterWave": "Wave: {0}",
     "FirstFailBody": "Unable to list namespaces with the current SSH remote kubectl configuration: {0}. Verify the execution node, credentials, or namespace scope.",
     "FirstFailTitle": "Initial cluster read failed; no inventory captured",
-    "FoldSidecars": "Fold {0} Dapr sidecars",
     "GuardFinding": "{0} Services match {1}. ",
     "InspBack": "Back to resource",
     "InspClose": "Close evidence sheet",
@@ -599,7 +596,6 @@
     "SelRestart": "Restart selected",
     "SelScaleDown": "Scale to zero",
     "SelScaleUp": "Restore replicas",
-    "ShowSidecars": "{0} Dapr sidecars folded · Show",
     "SortFields": {
       "Attention": "Attention first",
       "Name": "Name",

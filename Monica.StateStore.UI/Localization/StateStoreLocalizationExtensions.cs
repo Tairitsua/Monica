@@ -28,7 +28,6 @@ public static class StateStoreLocalizationExtensions
         {
             EStateStoreProviderType.Memory => localizer["ProviderDetail:ProviderTypes:Memory"].Value,
             EStateStoreProviderType.Redis => localizer["ProviderDetail:ProviderTypes:Redis"].Value,
-            EStateStoreProviderType.Dapr => localizer["ProviderDetail:ProviderTypes:Dapr"].Value,
             _ => localizer["ProviderDetail:ProviderTypes:Unknown"].Value
         };
     }

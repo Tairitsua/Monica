@@ -147,8 +147,10 @@ The maturity label describes the compatibility promise, not package quality.
 | Tier | Promise | Representative packages |
 |---|---|---|
 | **Stable** | The supported 1.0 application path | Core, BuildingBlocks, WebApi, Configuration, Repository, JobScheduler, OpenTelemetry, UI |
-| **Integrations** | Versioned adapters around external systems | EF Core, Kafka, Redis/StackExchange, Dapr, SignalR |
+| **Integrations** | Versioned adapters around external systems | EF Core, Kafka, Redis/StackExchange, SignalR |
 | **Labs** | Deliberately fast-moving exploration | AI/RAG/MCP, DataChannel, DevOps and profiling, Office, Experimental |
+
+The retired Dapr adapters and DataChannel bindings are available in the independent [Dapr source archive](https://github.com/Tairitsua/Tairitsua.Monica.Dapr).
 
 Applications can adopt Stable without taking a dependency on Labs. Integration packages remain optional and provider-specific; CI validates both complete package classification and one-way maturity dependencies.
 
