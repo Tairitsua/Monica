@@ -44,7 +44,8 @@
 .k8-page ::deep .k8-status.mo-vl-role--success .k8-dot {
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--mud-palette-success) 17%, transparent);
 }
-.k8-page ::deep .k8-button {
+.k8-page ::deep .k8-button,
+.k8-page ::deep .k8-namespace-menu .mud-menu-button-activator {
     min-height: 34px;
     border-radius: 6px;
     padding-inline: 13px;
@@ -53,11 +54,15 @@
     letter-spacing: normal;
     text-transform: none;
 }
-.k8-page ::deep .k8-button .mud-button-icon-start,
-.k8-page ::deep .k8-button .mud-button-icon-end { margin-inline-start: 0; }
-.k8-page ::deep .k8-button .mud-icon-root { width: 15px; height: 15px; }
-.k8-page ::deep .k8-namespace-button { border-color: var(--mud-palette-lines-inputs); background: var(--mud-palette-surface); }
-.k8-page ::deep .k8-row-menu { width: 30px; height: 28px; border-radius: 6px; }
+.k8-page ::deep .k8-button :is(.mud-button-icon-start, .mud-button-icon-end),
+.k8-page ::deep .k8-namespace-menu :is(.mud-button-icon-start, .mud-button-icon-end) { margin-inline-start: 0; }
+.k8-page ::deep .k8-button .mud-icon-root,
+.k8-page ::deep .k8-namespace-menu .mud-icon-root { width: 15px; height: 15px; }
+.k8-page ::deep .k8-namespace-menu .mud-menu-button-activator {
+    border-color: var(--mud-palette-lines-inputs);
+    background: var(--mud-palette-surface);
+}
+.k8-page ::deep .k8-row-menu .mud-menu-icon-button-activator { width: 30px; height: 28px; border-radius: 6px; }
 .k8-page ::deep .k8-surface {
     min-width: 0;
     border-radius: 12px;
@@ -271,9 +276,14 @@
     max-width: 100%;
 }
 
-.k8-page ::deep .k8-ns-field .k8-select {
+.k8-page ::deep .k8-namespace-select {
+    width: 228px;
     min-width: 0;
     max-width: 100%;
+}
+
+.k8-page ::deep .k8-namespace-select [role="combobox"] {
+    font-family: var(--mo-font-family-mono);
 }
 
 .k8-page ::deep .k8-ns-label {
@@ -317,22 +327,14 @@
     flex: none;
 }
 
-.k8-page ::deep .k8-select {
-    height: 34px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
-    color: var(--mud-palette-text-primary);
-    font-size: 13px;
+.k8-page ::deep .k8-inv-controls > .mud-select {
+    min-width: 0;
     max-width: 100%;
 }
 
-.k8-page ::deep .k8-select:focus-visible {
-    box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary);
-    outline: none;
-}
+.k8-page ::deep .k8-sort-select { width: 168px; }
+.k8-page ::deep .k8-node-select { width: 182px; }
+.k8-page ::deep .k8-kind-select { width: 136px; }
 
 .k8-page ::deep .k8-search {
     position: relative;
@@ -769,6 +771,8 @@
 .k8-page ::deep .k8-exp-btn {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
     gap: 2px;
     padding: 8px 10px;
     border-radius: 8px;
@@ -794,6 +798,7 @@
 
 .k8-page ::deep .k8-exp-btn-top {
     display: flex;
+    align-self: stretch;
     align-items: center;
     gap: 7px;
     font-size: 12.5px;
@@ -805,7 +810,8 @@
 }
 
 .k8-page ::deep .k8-exp-btn-top b {
-    margin-left: auto;
+    flex: none;
+    margin-inline-start: auto;
     color: var(--mud-palette-text-primary);
     font-size: 13px;
     font-weight: 600;
@@ -814,7 +820,7 @@
 .k8-page ::deep .k8-exp-btn small {
     color: var(--mud-palette-text-secondary);
     font-size: 11.5px;
-    padding-left: 17px;
+    padding-inline-start: 17px;
 }
 
 .k8-page ::deep .k8-waves {
@@ -1333,10 +1339,16 @@
     padding-right: 8px;
 }
 
-.k8-page ::deep .k8-table td.k8-col-act {
-    width: 108px;
-    text-align: right;
-    padding-right: 16px;
+.k8-page ::deep .k8-table :is(th, td).k8-col-act {
+    width: 112px;
+    text-align: end;
+    padding-inline-end: 16px;
+}
+
+.k8-page ::deep .k8-col-act > .k8-native-button,
+.k8-page ::deep .k8-row-acts > .k8-native-button {
+    flex: none;
+    white-space: nowrap;
 }
 
 .k8-page ::deep .k8-pods-table th, .k8-page ::deep .k8-pods-table td {
@@ -1371,12 +1383,19 @@
 .k8-page ::deep .k8-name-cell {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: 4px;
     min-width: 0;
     max-width: 340px;
 }
 
 .k8-page ::deep .k8-name-btn {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
     text-align: start;
     font-size: 13px;
     color: var(--mud-palette-text-primary);
@@ -1526,7 +1545,29 @@
     align-items: center;
     gap: 2px;
     justify-content: flex-end;
+    white-space: nowrap;
 }
+
+.k8-page ::deep .k8-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 16px;
+    padding: 10px 20px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12.5px;
+}
+
+.k8-page ::deep .k8-pager-size,
+.k8-page ::deep .k8-pager-btns {
+    display: inline-flex;
+    align-items: center;
+}
+
+.k8-page ::deep .k8-pager-size { gap: 8px; }
+.k8-page ::deep .k8-pager-btns { gap: 2px; }
+.k8-page ::deep .k8-page-size-select { width: 72px; }
 
 .k8-page ::deep .k8-cfg-preview {
     padding: 18px 26px 22px;
@@ -1807,8 +1848,12 @@
         width: 100%;
     }
 
-    .k8-page ::deep .k8-ns-field .k8-select {
-        width: 100%;
+    .k8-page ::deep .k8-namespace-select {
+        flex: 1 1 12rem;
+    }
+
+    .k8-page ::deep .k8-inv-controls > .mud-select {
+        flex: 1 1 8rem;
     }
 
     .k8-page ::deep .k8-inv-controls, .k8-page ::deep .k8-search {
@@ -1907,7 +1952,12 @@
     }
 
     .k8-page ::deep .k8-name-btn {
-        text-align: right;
+        justify-content: flex-end;
+        text-align: end;
+    }
+
+    .k8-page ::deep .k8-pager {
+        padding-inline: 16px;
     }
 }
 

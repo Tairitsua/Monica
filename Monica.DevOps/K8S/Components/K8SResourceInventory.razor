@@ -43,9 +43,15 @@
                 <input value="@search" @ref="_searchInput" type="search" aria-label="@L["Workspace:SearchPlaceholder"]" placeholder="@L["Workspace:SearchPlaceholder"]"
                        spellcheck="false" autocomplete="off" @oninput='@(e => Filter("q", e.Value?.ToString()))' />
             </div>
-            <select class="k8-select" value="@sort" aria-label="@L["Workspace:SortLabel"]" @onchange='@(e => Filter("sort", e.Value?.ToString() == "attention" ? null : e.Value?.ToString()))'>
-                @foreach (var entry in Sorts) { <option value="@entry">@L[$"Workspace:SortFields:{char.ToUpperInvariant(entry[0]) + entry[1..]}"]</option> }
-            </select>
+            <MudSelect T="string" Value="@sort" ValueChanged='value => Filter("sort", value == "attention" ? null : value)'
+                       aria-label="@L["Workspace:SortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                       OuterClass="k8-sort-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                @foreach (var entry in Sorts)
+                {
+                    <MudSelectItem T="string" Value="@entry">@L[$"Workspace:SortFields:{char.ToUpperInvariant(entry[0]) + entry[1..]}"]</MudSelectItem>
+                }
+            </MudSelect>
         </div>
     </div>
     @if (evidence is not null)
