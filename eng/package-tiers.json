@@ -67,6 +67,9 @@
         "Monica.JobScheduler.EfCore",
         "Monica.JobScheduler.ServiceDiscovery",
         "Monica.Kafka",
+        "Monica.Kafka.Management",
+        "Monica.Kafka.Management.EfCore",
+        "Monica.Kafka.UI",
         "Monica.Locker.Redis",
         "Monica.SignalR",
         "Monica.StateStore.StackExchange"
@@ -80,6 +83,11 @@
         "Monica.AI",
         "Monica.AI.UI",
         "Monica.DataChannel",
+        "Monica.DataChannel.ActiveMQ",
+        "Monica.DataChannel.Kafka",
+        "Monica.DataChannel.Network",
+        "Monica.DataChannel.Serial",
+        "Monica.DataChannel.UI",
         "Monica.DevOps",
         "Monica.Office",
         "Monica.Profiling"
