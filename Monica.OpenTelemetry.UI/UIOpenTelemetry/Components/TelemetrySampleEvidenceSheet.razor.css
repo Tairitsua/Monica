@@ -5,40 +5,53 @@
     min-width: 0;
     gap: 6px 9px;
 }
-.telemetry-evidence-heading { flex-wrap: nowrap; align-items: start; }
-.telemetry-evidence-heading ::deep > svg { margin-block-start: 4px; color: var(--mud-palette-primary); }
+.telemetry-evidence-heading { flex-wrap: nowrap; align-items: start; gap: 12px; }
 .telemetry-evidence-heading > div { min-width: 0; }
-.telemetry-evidence-heading h2 { font-size: 17px; margin: 3px 0; }
+.telemetry-evidence-heading h2 { font-size: 17px; font-weight: 600; letter-spacing: -.015em; margin: 4px 0 6px; }
 .telemetry-evidence-eyebrow, .telemetry-evidence-flags, .telemetry-evidence-meta, .telemetry-evidence-primary > p {
     color: var(--mud-palette-text-secondary);
     font-size: 12px;
     overflow-wrap: anywhere;
 }
-.telemetry-evidence { display: grid; gap: 17px; min-width: 0; }
+.telemetry-evidence-heading, .telemetry-evidence { font: 400 13.5px/1.5 var(--mo-font-family-body); font-synthesis-weight: none; }
+.telemetry-evidence { display: grid; gap: 18px; min-width: 0; }
 .telemetry-evidence section { display: grid; gap: 8px; min-width: 0; }
-.telemetry-evidence h3 { font-size: 13.5px; font-weight: 650; }
+.telemetry-evidence h3 { font-size: 13.5px; font-weight: 600; }
+.telemetry-evidence-actions { gap: 8px; }
+.telemetry-evidence-copy ::deep .mo-vl-button {
+    color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+}
+.telemetry-evidence-copy ::deep .mo-vl-button:hover {
+    background: color-mix(in srgb, var(--mo-vl-role) 19%, var(--mud-palette-surface));
+}
 .telemetry-evidence-primary {
     justify-items: start;
-    padding: 14px 16px;
-    border: 1px solid var(--mud-palette-divider);
-    border-radius: var(--mo-radius-tile);
+    padding: 16px 18px;
+    border-radius: var(--mo-radius-tile, 8px);
     background: var(--mud-palette-background-gray);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
     overflow-wrap: anywhere;
     --mo-vl-display-size: 34px;
 }
+.telemetry-evidence-primary > p { margin-block-end: 10px; font-size: 12.5px; font-weight: 500; }
+.telemetry-evidence-primary ::deep .mo-vl-display__value { font-weight: 350; line-height: 1.05; letter-spacing: -.03em; }
 .telemetry-evidence-nonfinite ::deep .mo-vl-display__value { color: color-mix(in srgb, var(--mud-palette-error) 74%, var(--mud-palette-text-primary)); }
 .telemetry-evidence-lines { display: grid; gap: 0; margin: 0; }
 .telemetry-evidence-lines > div {
     display: grid;
-    grid-template-columns: minmax(90px, 34%) minmax(0, 1fr);
+    grid-template-columns: minmax(80px, 112px) minmax(0, 1fr);
     align-items: baseline;
-    gap: 8px;
-    padding: 7px 0;
-    border-block-end: 1px solid var(--mud-palette-divider);
+    gap: 12px;
+    padding: 9px 0;
+    border-block-end: 1px dashed var(--mud-palette-divider);
 }
-.telemetry-evidence-lines dt { color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.telemetry-evidence-lines dd { margin: 0; min-width: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.telemetry-evidence-lines dt { color: var(--mud-palette-text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
+.telemetry-evidence-lines dd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.telemetry-evidence-lines dd ::deep .mo-copy-button { margin-block: -4px; }
+.telemetry-evidence-meta code { min-width: 0; font-size: 11.5px; }
 .telemetry-evidence-lines code { white-space: normal; font: .9em var(--mo-font-family-mono); }
 .telemetry-evidence-buckets { border-collapse: collapse; font-size: 12px; }
-.telemetry-evidence-buckets :is(th, td) { padding: 6px 8px; border-block-end: 1px solid var(--mud-palette-divider); text-align: start; }
+.telemetry-evidence-buckets :is(th, td) { padding: 7px 10px; border-block-end: 1px solid var(--mud-palette-divider); text-align: start; }
+.telemetry-evidence-buckets th { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 500; }
 .telemetry-evidence-buckets .is-selected { background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface)); }

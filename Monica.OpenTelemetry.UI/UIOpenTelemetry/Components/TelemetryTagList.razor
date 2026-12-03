@@ -3,12 +3,12 @@
 <div class="telemetry-tag-list">
     @if (Tags.Count == 0)
     {
-        <span class="mo-vl-chip mo-vl-role--neutral">@L["Series:Untagged"]</span>
+        <span class="telemetry-tag-untagged">@L["Series:Untagged"]</span>
     }
     @foreach (var (key, value) in Tags)
     {
-        <span class="mo-vl-chip mo-vl-role--neutral mo-vl-mono telemetry-tag-pair">
-            <span>@key</span><span aria-hidden="true">=</span><strong>@value</strong>
+        <span class="mo-vl-mono telemetry-tag-pair">
+            <span>@key</span><span>=</span><strong>@value</strong>
         </span>
     }
 </div>

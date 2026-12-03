@@ -51,7 +51,7 @@
                 <div class="telemetry-ladder-evidence">
                     @if (top is not null && (item.Instrument.Overflow || item.NearCap) && top.DistinctCount >= 6)
                     {
-                        <span class="mo-vl-badge mo-vl-role--warning mo-vl-mono" title="@top.Pattern">@L["Ladder:Distinct", top.Key, top.DistinctCount]</span>
+                        <span class="telemetry-ladder-culprit mo-vl-role--warning mo-vl-mono" title="@top.Pattern">@L["Ladder:Distinct", top.Key, top.DistinctCount]</span>
                     }
                     @if (item.HasNonFinite)
                     {
@@ -95,9 +95,9 @@
             <small class="mo-vl-mono">@string.Join(" · ", cursor.TagKeys.Take(3).Select(tag => $"{tag.Key}:{tag.DistinctCount}"))</small>
             @if (cursor.TagKeys.FirstOrDefault()?.Pattern is { } pattern)
             {
-                <span class="mo-vl-badge mo-vl-role--warning mo-vl-mono">@pattern</span>
+                <span class="mo-vl-capsule mo-vl-role--warning mo-vl-mono">@pattern</span>
             }
-            <a class="mo-vl-soft-action" href="@InspectHref(cursor)">@L["Ladder:Open"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+            <a class="mo-vl-soft-action mo-vl-role--primary" href="@InspectHref(cursor)">@L["Ladder:Open"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
         }
     </div>
     <div class="telemetry-ladder-legend">

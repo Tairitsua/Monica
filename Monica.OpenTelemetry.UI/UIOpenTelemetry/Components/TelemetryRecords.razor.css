@@ -1,66 +1,69 @@
 .telemetry-records { min-width: 0; scroll-margin-top: 12px; }
 .telemetry-records-header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
-    padding: 15px 24px 12px;
+    padding: 16px 20px 12px;
 }
-.telemetry-records-header ::deep > svg { margin-block-start: 2px; color: var(--mud-palette-primary); }
-.telemetry-records-header h2 { font-size: 15px; font-weight: 600; }
-.telemetry-records-header p { color: var(--mud-palette-text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
+.telemetry-records-header h2 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.telemetry-records-header p { color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere; }
+.telemetry-records-count { flex: none; padding-inline: 7px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 500; }
 .telemetry-records-aside { flex: 0 1 auto; margin-inline-start: auto; min-width: 0; }
 .telemetry-records ::deep .telemetry-toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px 10px;
-    padding: 0 24px 12px;
+    gap: 8px 10px;
+    padding: 0 20px 12px;
 }
 .telemetry-records ::deep .telemetry-toolbar label { min-width: 0; }
-.telemetry-records ::deep .telemetry-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.telemetry-records ::deep .telemetry-table { width: 100%; border-collapse: collapse; border-block-start: 1px solid var(--mud-palette-divider); table-layout: fixed; font-size: 13px; }
 .telemetry-records ::deep .telemetry-table :is(th, td) {
     border-block-end: 1px solid var(--mud-palette-divider);
-    padding: 9px 10px;
+    padding: 9px 14px;
     text-align: start;
     overflow-wrap: anywhere;
     vertical-align: middle;
 }
-.telemetry-records ::deep .telemetry-table :is(th, td):first-child { padding-inline-start: 24px; }
-.telemetry-records ::deep .telemetry-table :is(th, td):last-child { padding-inline-end: 24px; }
 .telemetry-records ::deep .telemetry-table th {
     background: var(--mud-palette-background-gray);
     color: var(--mud-palette-text-secondary);
-    font-size: 11.5px;
-    font-weight: 550;
+    font-size: 12px;
+    font-weight: 500;
 }
-.telemetry-records ::deep .telemetry-table td { font-size: 13px; }
+.telemetry-records ::deep .telemetry-table td { padding-block: 11px; }
+.telemetry-records ::deep .telemetry-table tbody tr:hover { background: color-mix(in srgb, var(--mud-palette-text-primary) 2.5%, var(--mud-palette-surface)); }
 .telemetry-records ::deep .telemetry-table .is-end { text-align: end; }
+.telemetry-records ::deep .telemetry-table .is-numeric { font: 400 12.5px/1.5 var(--mo-font-family-mono); font-variant-numeric: tabular-nums; text-align: end; }
 .telemetry-records ::deep .telemetry-table .is-current { background: color-mix(in srgb, var(--mud-palette-primary) 7%, var(--mud-palette-surface)); }
 .telemetry-records ::deep .telemetry-table .is-non-finite { background: color-mix(in srgb, var(--mud-palette-error) 6%, var(--mud-palette-surface)); }
-.telemetry-records ::deep .telemetry-pager { padding: 8px 24px; }
+.telemetry-records ::deep .telemetry-table tbody tr:last-child td { border-block-end: 0; }
+.telemetry-records ::deep .telemetry-pager { padding: 2px 20px; border-block-start: 1px solid var(--mud-palette-divider); }
 @container (max-width: 790px) {
     .telemetry-records-header { flex-wrap: wrap; }
     .telemetry-records-aside { margin-inline-start: 0; }
     .telemetry-records ::deep .telemetry-table colgroup { display: none; }
     .telemetry-records ::deep .telemetry-table thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
     .telemetry-records ::deep .telemetry-table :is(tbody, tr) { display: block; }
-    .telemetry-records ::deep .telemetry-table tr { padding: 8px 16px; border-block-end: 1px solid var(--mud-palette-divider); }
+    .telemetry-records ::deep .telemetry-table tr { padding: 12px 16px; border-block-end: 1px solid var(--mud-palette-divider); }
     .telemetry-records ::deep .telemetry-table td {
         display: grid;
         grid-template-columns: minmax(76px, 33%) minmax(0, 1fr);
-        gap: 4px 9px;
-        align-items: baseline;
+        gap: 4px 12px;
+        align-items: start;
         border: 0;
-        padding: 3px 0;
-        text-align: start;
+        padding: 4px 0;
+        text-align: end;
     }
     .telemetry-records ::deep .telemetry-table td:first-child,
     .telemetry-records ::deep .telemetry-table td:last-child { padding-inline: 0; }
     .telemetry-records ::deep .telemetry-table td::before {
         content: attr(data-label);
         color: var(--mud-palette-text-secondary);
-        font-size: 11.5px;
+        font: 500 12px/1.5 var(--mo-font-family-body);
+        text-align: start;
     }
+    .telemetry-records ::deep .telemetry-table td.is-record { display: flex; flex-direction: column; gap: 4px; text-align: start; }
 }
 @container (max-width: 720px) {
     .telemetry-records-header, .telemetry-records ::deep .telemetry-toolbar, .telemetry-records ::deep .telemetry-pager {

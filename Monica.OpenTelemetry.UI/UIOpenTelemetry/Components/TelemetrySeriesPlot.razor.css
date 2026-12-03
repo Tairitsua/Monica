@@ -1,25 +1,31 @@
-.telemetry-series-plot { padding: 14px 24px 18px; border-block-start: 1px solid var(--mud-palette-divider); }
+.telemetry-series-plot { padding: 14px 24px 16px; border-block-start: 1px solid var(--mud-palette-divider); }
 .telemetry-series-plot header, .telemetry-plot-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 10px; }
 .telemetry-series-plot header { justify-content: space-between; margin-block-end: 10px; }
-.telemetry-plot-heading h3 { font-size: 15px; font-weight: 600; }
-.telemetry-plot-option { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--mud-palette-text-secondary); }
+.telemetry-plot-heading h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.telemetry-plot-mode button { min-height: 26px; padding-inline: 10px; font-size: 12px; }
+.telemetry-plot-option { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--mud-palette-text-secondary); cursor: pointer; }
+.telemetry-plot-option input { width: 14px; height: 14px; }
 .telemetry-plot-option input, .telemetry-plot-scrub input { accent-color: var(--mo-vl-role); }
-.telemetry-plot-measure { min-width: 0; border: 1px solid var(--mud-palette-divider); border-radius: var(--mo-radius-tile); overflow: hidden; }
+.telemetry-plot-measure { min-width: 0; border-radius: var(--mo-radius-tile, 8px); overflow: clip; }
 .telemetry-plot-svg { display: block; width: 100%; background: var(--mud-palette-surface); }
-.telemetry-plot-svg text { font: 11px var(--mo-font-family-mono); fill: var(--mud-palette-text-secondary); }
+.telemetry-plot-measure:not([hidden]) { outline: 1px solid var(--mud-palette-divider); outline-offset: -1px; }
+.telemetry-plot-svg text { font: 500 11px var(--mo-font-family-mono); fill: var(--mud-palette-text-secondary); }
 .telemetry-plot-grid { stroke: var(--mud-palette-divider); }
-.telemetry-plot-guide line { stroke: var(--mo-vl-role); stroke-dasharray: 3 3; }
-.telemetry-plot-guide text { fill: color-mix(in srgb, var(--mo-vl-role) 75%, var(--mud-palette-text-primary)); }
+.telemetry-plot-guide line { stroke: var(--mud-palette-text-secondary); stroke-dasharray: 4 4; stroke-width: 1.25; opacity: .75; }
+.telemetry-plot-guide text { font-size: 10.5px; paint-order: stroke; stroke: var(--mud-palette-surface); stroke-width: 4px; stroke-linejoin: round; }
+.telemetry-plot-guide.telemetry-plot-tail line { stroke: var(--mud-palette-warning); opacity: 1; }
+.telemetry-plot-guide.telemetry-plot-tail text { fill: color-mix(in srgb, var(--mud-palette-warning) 76%, var(--mud-palette-text-primary)); font-weight: 600; }
 .telemetry-plot-tail { --mo-vl-role: var(--mud-palette-warning); }
-.telemetry-plot-dot { fill: var(--mo-vl-role); }
-.telemetry-plot-stem { stroke: var(--mo-vl-role); opacity: .52; }
-.telemetry-plot-increment { fill: var(--mo-vl-role); opacity: .8; }
+.telemetry-plot-dot { fill: var(--mo-vl-role); stroke: var(--mud-palette-surface); stroke-width: 1; }
+.telemetry-plot-stem { stroke: color-mix(in srgb, var(--mo-vl-role) 28%, transparent); stroke-width: 1.1; }
+.telemetry-plot-tail .telemetry-plot-stem { stroke: color-mix(in srgb, var(--mo-vl-role) 55%, transparent); stroke-width: 1.4; }
+.telemetry-plot-increment { fill: var(--mo-vl-role); opacity: .88; }
 .telemetry-plot-area { fill: color-mix(in srgb, var(--mo-vl-role) 11%, transparent); }
-.telemetry-plot-line { stroke: var(--mo-vl-role); stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.telemetry-plot-line { stroke: var(--mo-vl-role); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .telemetry-plot-anomaly-lane { fill: color-mix(in srgb, var(--mud-palette-error) 7%, var(--mud-palette-surface)); }
 .telemetry-plot-svg .telemetry-anomaly-label { fill: color-mix(in srgb, var(--mud-palette-error) 72%, var(--mud-palette-text-primary)); }
-.telemetry-plot-anomaly { fill: var(--mud-palette-error); }
-.telemetry-plot-probe { stroke: var(--mud-palette-info); stroke-dasharray: 3 3; }
+.telemetry-plot-anomaly { fill: var(--mud-palette-error); stroke: var(--mud-palette-surface); stroke-width: 1.5; }
+.telemetry-plot-probe { stroke: var(--mud-palette-info); stroke-dasharray: 3 3; stroke-width: 1.25; }
 .telemetry-plot-selection { fill: var(--mud-palette-info); stroke: var(--mud-palette-surface); stroke-width: 1.5; }
 .telemetry-plot-hit { fill: transparent; cursor: crosshair; }
 .telemetry-plot-nonfinite { color: color-mix(in srgb, var(--mud-palette-error) 78%, var(--mud-palette-text-primary)); }
@@ -27,18 +33,33 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
-    margin-block-start: 9px;
-    padding: 8px 12px;
-    border: 1px solid var(--mud-palette-divider);
-    border-radius: var(--mo-radius-tile);
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-block-start: 10px;
+    padding: 10px 14px;
+    border-radius: var(--mo-radius-tile, 8px);
     background: var(--mud-palette-background-gray);
-    font-size: 12px;
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
 }
-.telemetry-plot-scrub input { min-width: 80px; flex: 1 1 150px; }
-.telemetry-plot-scrub time, .telemetry-plot-basis, .telemetry-plot-empty { color: var(--mud-palette-text-secondary); }
-.telemetry-plot-basis, .telemetry-plot-empty { font-size: 12px; margin: 4px 0 0; }
+.telemetry-plot-readout, .telemetry-plot-controls { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: 8px 10px; }
+.telemetry-plot-readout { font-size: 12.5px; }
+.telemetry-plot-readout time { font-size: 11.5px; letter-spacing: 0; }
+.telemetry-plot-readout strong { font-size: 13.5px; font-weight: 600; }
+.telemetry-plot-controls { flex: 1 1 280px; justify-content: flex-end; gap: 8px; }
+.telemetry-plot-controls input { flex: 1 1 110px; min-width: 80px; max-width: 280px; cursor: pointer; }
+.telemetry-plot-readout time, .telemetry-plot-basis { color: var(--mud-palette-text-secondary); }
+.telemetry-plot-basis { max-width: 78ch; margin: 10px 0 0; font-size: 12px; line-height: 1.55; }
+.telemetry-plot-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: var(--mo-radius-tile, 8px);
+    background: color-mix(in srgb, var(--mud-palette-error) 6%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-error) 22%, transparent);
+}
+.telemetry-plot-empty h3 { font-size: 14.5px; font-weight: 600; }
+.telemetry-plot-empty p { margin-block-start: 3px; color: var(--mud-palette-text-secondary); font-size: 13px; }
 @container (max-width: 720px) {
     .telemetry-series-plot { padding-inline: 16px; }
-    .telemetry-plot-scrub input { flex-basis: 100%; }
 }

@@ -23,6 +23,7 @@
   },
   "Export": {
     "Copy": "Copy export",
+    "Description": "Reads a fresh full-registry snapshot across all published instruments for preview and clipboard copy.",
     "Failed": "Snapshot export read failed",
     "Format": "Export format",
     "Json": "JSON summary",
@@ -35,15 +36,15 @@
     "Title": "Export snapshot"
   },
   "Facet": {
-    "AllKeys": "All keys",
     "AllValues": "All values",
     "EmptyValue": "Empty value",
     "FilterAll": "Filter all {0:N0} tag sets",
     "Keys": "Tag keys",
     "None": "No exact tag sets match these facets.",
-    "Results": "{0:N0} of {1:N0} retained tag sets",
-    "Search": "Find a tag key or value",
-    "Title": "Select an exact tag series",
+    "Reset": "Reset facets",
+    "Results": "{0:N0} matching exact tag sets",
+    "Search": "Filter tag values or keys…",
+    "Title": "Faceted tag-set selector",
     "Values": "Distinct tag values"
   },
   "Filter": {
@@ -59,7 +60,7 @@
     "MostSamples": "Most retained samples",
     "Name": "Name",
     "RecentlyObserved": "Most recent observation",
-    "SearchInstruments": "Search instruments…",
+    "SearchInstruments": "Find by instrument name, meter, unit, or description…",
     "Sort": "Sort"
   },
   "Histogram": {
@@ -82,6 +83,7 @@
     "Title": "Retained distribution"
   },
   "Inspector": {
+    "KindSource": "Kind / source",
     "Bucket": "Bucket interval",
     "ContainingBucket": "Contains sample",
     "CopyInstrument": "Copy instrument ID",
@@ -193,7 +195,9 @@
     "IncrementBasis": "Each bar is the difference between two adjacent retained samples, without time normalization.",
     "Increments": "Adjacent increments (Δ)",
     "NoFinite": "There are no finite observations in this retained window.",
+    "NoFiniteTitle": "Retained values are all non-finite",
     "NoIncrements": "This retained window contains no pair with a finite increment.",
+    "NonFiniteCount": "{0:N0} non-finite",
     "Probe": "Sample {0} of {1:N0} retained at {2}, value {3}",
     "Scrub": "Scrub retained samples",
     "Spans": "{0:N0} finite · {1:N0} retained",
@@ -205,12 +209,14 @@
     "Custom": "Application",
     "Help": "Compare publication, tag-set pressure, and measurement integrity across subscribed meters.",
     "InspectNamed": "Inspect instrument {0}",
-    "Instrument": "Instrument",
+    "Instrument": "Instrument & meter",
     "Integrity": "Integrity",
-    "KindSource": "Kind / source",
+    "KindSource": "Kind / unit",
     "Latest": "Last seen / retained",
     "Monica": "Monica",
     "NoMatches": "No instruments match these filters.",
+    "NoMatchesHelp": "Try another name, meter, kind, or status filter. The collector summary still describes the full snapshot.",
+    "OverflowStatus": "Overflow · {0:N0} dropped",
     "RetainedSamples": "{0:N0} retained",
     "Sdk": "SDK",
     "TagSets": "Tag sets / cap",
@@ -242,6 +248,7 @@
     "RingFilling": "Filling · full window retained",
     "RingFull": "Full · new observations rotate the buffer",
     "SampleValidity": "Sample validity",
+    "SearchInstruments": "Filter instruments or meters…",
     "SwitchInstrument": "Switch instrument",
     "Unitless": "Unitless",
     "UnknownInstrument": "Instrument unavailable",
@@ -268,7 +275,7 @@
     "Jump": "Tag comparison ({0:N0})",
     "None": "No tag sets match this search.",
     "Samples": "Retained samples",
-    "Search": "Search tag sets…",
+    "Search": "Filter by tag key=value…",
     "Sort": "Sort tag sets",
     "SortValue": "Highest latest value",
     "Title": "Exact Tag-Set Comparison"

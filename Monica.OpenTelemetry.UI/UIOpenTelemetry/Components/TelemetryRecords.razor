@@ -1,10 +1,11 @@
 <section class="mo-vl-surface telemetry-records" id="@Id" tabindex="@(Id is null ? null : "-1")" aria-label="@Title">
     <header class="telemetry-records-header">
-        <MoIcon Icon="@Icon" Size="1.125rem" />
+        <span class="mo-vl-tile @Role.ToCssClass()"><MoIcon Icon="@Icon" Size="1rem" /></span>
         <div>
             <h2>@Title</h2>
             @if (Description is not null) { <p>@Description</p> }
         </div>
+        @if (Count is not null) { <span class="mo-vl-badge--count telemetry-records-count">@Count</span> }
         @if (Aside is not null) { <div class="telemetry-records-aside">@Aside</div> }
     </header>
     @ChildContent
@@ -14,7 +15,9 @@
     [Parameter] public string? Id { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter] public string? Description { get; set; }
+    [Parameter] public string? Count { get; set; }
     [Parameter] public string Icon { get; set; } = MoIcons.Table;
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
     [Parameter] public RenderFragment? Aside { get; set; }
     [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
 }

@@ -65,6 +65,7 @@ internal sealed class TelemetryInstrumentSummary(InstrumentSnapshot instrument, 
     public bool Matches(string? text) => string.IsNullOrWhiteSpace(text) ||
         Instrument.Name.Contains(text, StringComparison.OrdinalIgnoreCase) ||
         Instrument.MeterName.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+        Instrument.Unit?.Contains(text, StringComparison.OrdinalIgnoreCase) == true ||
         Instrument.Description?.Contains(text, StringComparison.OrdinalIgnoreCase) == true;
 
     public static TagSetSamples? DefaultSeries(InstrumentSnapshot instrument) =>

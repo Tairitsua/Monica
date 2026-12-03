@@ -4,131 +4,155 @@
 @implements IAsyncDisposable
 
 <section class="telemetry-series-plot @KindRole.ToCssClass()" aria-label="@Title">
-    <header>
-        <div class="telemetry-plot-heading">
-            <h3>@Title</h3>
-            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral">@L["Plot:Spans", Series.FiniteSampleCount, Series.Samples.Count]</span>
-        </div>
-        @if (Histogram)
-        {
-            <label class="telemetry-plot-option"><input type="checkbox" @bind="_guides" />@L["Plot:Guides"]</label>
-        }
-        else if (Monotonic)
-        {
-            <div class="mo-vl-segment" role="group" aria-label="@L["Plot:View"]">
-                <button type="button" aria-pressed="@(Increments ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync(null))">@L["Plot:Increments"]</button>
-                <button type="button" aria-pressed="@(!Increments ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync("cumulative"))">@L["Plot:Cumulative"]</button>
+    @if (Series.FiniteSampleCount > 0)
+    {
+        <header>
+            <div class="telemetry-plot-heading">
+                <h3>@Title</h3>
+                <span class="mo-vl-capsule mo-vl-role--neutral">@L["Plot:Spans", Series.FiniteSampleCount, Series.Samples.Count]</span>
+                @if (Series.NonFiniteSampleCount > 0)
+                {
+                    <span class="mo-vl-capsule mo-vl-role--error"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@L["Plot:NonFiniteCount", Series.NonFiniteSampleCount]</span>
+                }
             </div>
-        }
-    </header>
-
-    <div class="telemetry-plot-measure" @ref="_plot">
-        <svg class="telemetry-plot-svg" viewBox="@($"0 0 {_width} {Height}")" height="@Height" role="img"
-             aria-label="@L["Plot:Accessible", Instrument.Name]" aria-describedby="@_helpId">
-            @if (_geometry.Anomalies.Count > 0)
+            @if (Histogram)
             {
-                <g><rect class="telemetry-plot-anomaly-lane" x="@Left" y="5" width="@PlotWidth" height="18" />
-                    <text class="telemetry-anomaly-label" x="@(Left - 7)" y="17" text-anchor="end">@L["Plot:AnomalyLane"]</text></g>
-                @foreach (var point in _geometry.Anomalies)
-                {
-                    var x = X(point.X);
-                    <path class="telemetry-plot-anomaly" data-source-index="@point.SourceIndex"
-                          d="@($"M {N(x)} 10 l 5 6 l -5 6 l -5 -6 z")">
-                        <title>@UiTime.Format(point.TimestampUtc) · @TelemetrySeriesData.Raw(point.RawValue)</title>
-                    </path>
-                }
+                <label class="telemetry-plot-option"><input type="checkbox" @bind="_guides" />@L["Plot:Guides"]</label>
             }
-            @foreach (var tick in _geometry.ValueTicks)
+            else if (Monotonic)
             {
-                <g><line class="telemetry-plot-grid" x1="@Left" x2="@Right" y1="@N(Y(tick.Y))" y2="@N(Y(tick.Y))" />
-                    <text x="@(Left - 7)" y="@N(Y(tick.Y) + 4)" text-anchor="end">@AxisValue(tick.Value)</text></g>
+                <div class="mo-vl-segment telemetry-plot-mode" role="group" aria-label="@L["Plot:View"]">
+                    <button type="button" aria-pressed="@(Increments ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync(null))">@L["Plot:Increments"]</button>
+                    <button type="button" aria-pressed="@(!Increments ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync("cumulative"))">@L["Plot:Cumulative"]</button>
+                </div>
             }
-            @if (Histogram && _guides && Series.Histogram is { } distribution)
-            {
-                @Guide("P50", distribution.P50, false)
-                @Guide("P95", distribution.P95, true)
-            }
-            @if (Histogram || Increments)
-            {
-                var baseline = N(Y(_geometry.HasValues ? _geometry.ValueY(0) : OpenTelemetrySeriesPlotGeometry.Bottom));
-                @foreach (var point in _geometry.Points)
-                {
-                    var x = X(point.X);
-                    var y = Y(point.Y);
-                    var tail = Series.Histogram is { } stats && point.RawValue >= stats.P95;
-                    <g class="@(tail ? "telemetry-plot-tail" : null)" data-source-index="@point.SourceIndex">
-                        @if (Histogram)
-                        {
-                            <line x1="@N(x)" x2="@N(x)" y1="@baseline" y2="@N(y)" class="telemetry-plot-stem" />
-                            <circle class="telemetry-plot-dot" cx="@N(x)" cy="@N(y)" r="3" />
-                        }
-                        else
-                        {
-                            var zero = Y(_geometry.ValueY(0));
-                            <rect x="@N(x - BarWidth/2)" y="@N(Math.Min(zero, y))" width="@N(BarWidth)"
-                                  height="@N(Math.Max(1, Math.Abs(zero - y)))"
-                                  class="telemetry-plot-increment @(y > zero ? "telemetry-plot-tail" : null)" />
-                        }
-                    </g>
-                }
-            }
-            else
-            {
-                @foreach (var segment in _geometry.Segments)
-                {
-                    @if (segment.Count > 1)
-                    {
-                        var path = Path(segment);
-                        var zero = N(Y(_geometry.ValueY(0)));
-                        <path class="telemetry-plot-area" d="@($"{path} L {N(X(segment[^1].X))} {zero} L {N(X(segment[0].X))} {zero} Z")" />
-                        <path class="telemetry-plot-line" d="@path" fill="none" />
-                    }
-                    @foreach (var point in segment)
-                    {
-                        <circle class="telemetry-plot-dot" cx="@N(X(point.X))" cy="@N(Y(point.Y))" r="2.5" data-source-index="@point.SourceIndex" />
-                    }
-                }
-            }
-            @if (PointX(_index) is { } probe)
-            {
-                var point = _geometry.Points.FirstOrDefault(point => point.SourceIndex == _index);
-                <line class="telemetry-plot-probe" x1="@N(probe)" x2="@N(probe)" y1="6" y2="@Bottom" />
-                @if (point is not null)
-                {
-                    <circle class="telemetry-plot-selection" cx="@N(probe)" cy="@N(Y(point.Y))" r="4.5" />
-                }
-            }
-            @for (var index = 0; index < _geometry.TimeTicks.Count; index++)
-            {
-                var tick = _geometry.TimeTicks[index];
-                var anchor = _geometry.TimeTicks.Count == 1 ? "middle" : index == 0 ? "start" : index == _geometry.TimeTicks.Count - 1 ? "end" : "middle";
-                <g><text x="@N(X(tick.X))" y="@(Height - 7)" text-anchor="@anchor">@AxisTime(tick.TimestampUtc)</text></g>
-            }
-            <rect class="telemetry-plot-hit" x="0" y="0" width="@_width" height="@Height" @onclick="args => SetNearest(args.OffsetX)" />
-        </svg>
-    </div>
-    @if (!_geometry.HasValues)
-    {
-        <div class="telemetry-plot-empty" role="status">@L[Increments ? "Plot:NoIncrements" : "Plot:NoFinite"]</div>
+        </header>
     }
-    @if (Series.Samples.Count > 0)
+
+    <div class="telemetry-plot-measure" hidden="@(Series.FiniteSampleCount == 0)" @ref="_plot">
+        @if (Series.FiniteSampleCount > 0)
+        {
+            <svg class="telemetry-plot-svg" viewBox="@($"0 0 {_width} {Height}")" height="@Height" role="img"
+                 aria-label="@L["Plot:Accessible", Instrument.Name]" aria-describedby="@_helpId">
+                @if (_geometry.Anomalies.Count > 0)
+                {
+                    <g><rect class="telemetry-plot-anomaly-lane" x="@Left" y="5" width="@PlotWidth" height="18" />
+                        <text class="telemetry-anomaly-label" x="@(Left - 7)" y="17" text-anchor="end">@L["Plot:AnomalyLane"]</text></g>
+                    @foreach (var point in _geometry.Anomalies)
+                    {
+                        var x = X(point.X);
+                        <path class="telemetry-plot-anomaly" data-source-index="@point.SourceIndex"
+                              d="@($"M {N(x)} 10 l 5 6 l -5 6 l -5 -6 z")">
+                            <title>@UiTime.Format(point.TimestampUtc) · @TelemetrySeriesData.Raw(point.RawValue)</title>
+                        </path>
+                    }
+                }
+                @foreach (var tick in _geometry.ValueTicks)
+                {
+                    <g><line class="telemetry-plot-grid" x1="@Left" x2="@Right" y1="@N(Y(tick.Y))" y2="@N(Y(tick.Y))" />
+                        <text x="@(Left - 7)" y="@N(Y(tick.Y) + 4)" text-anchor="end">@AxisValue(tick.Value)</text></g>
+                }
+                @if (Histogram && _guides && Series.Histogram is { } distribution)
+                {
+                    @Guide("P50", distribution.P50, false)
+                    @Guide("P95", distribution.P95, true)
+                }
+                @if (Histogram || Increments)
+                {
+                    var baseline = N(Y(_geometry.HasValues ? _geometry.ValueY(0) : OpenTelemetrySeriesPlotGeometry.Bottom));
+                    @foreach (var point in _geometry.Points)
+                    {
+                        var x = X(point.X);
+                        var y = Y(point.Y);
+                        var tail = Series.Histogram is { } stats && point.RawValue >= stats.P95;
+                        <g class="@(tail ? "telemetry-plot-tail" : null)" data-source-index="@point.SourceIndex">
+                            @if (Histogram)
+                            {
+                                <line x1="@N(x)" x2="@N(x)" y1="@baseline" y2="@N(y)" class="telemetry-plot-stem" />
+                                <circle class="telemetry-plot-dot" cx="@N(x)" cy="@N(y)" r="3" />
+                            }
+                            else
+                            {
+                                var zero = Y(_geometry.ValueY(0));
+                                <rect x="@N(x - BarWidth/2)" y="@N(Math.Min(zero, y))" width="@N(BarWidth)"
+                                      height="@N(Math.Max(1, Math.Abs(zero - y)))"
+                                      class="telemetry-plot-increment @(y > zero ? "telemetry-plot-tail" : null)" />
+                            }
+                        </g>
+                    }
+                }
+                else
+                {
+                    @foreach (var segment in _geometry.Segments)
+                    {
+                        @if (segment.Count > 1)
+                        {
+                            var path = Path(segment);
+                            var zero = N(Y(_geometry.ValueY(0)));
+                            <path class="telemetry-plot-area" d="@($"{path} L {N(X(segment[^1].X))} {zero} L {N(X(segment[0].X))} {zero} Z")" />
+                            <path class="telemetry-plot-line" d="@path" fill="none" />
+                        }
+                        @foreach (var point in segment)
+                        {
+                            <circle class="telemetry-plot-dot" cx="@N(X(point.X))" cy="@N(Y(point.Y))" r="2.5" data-source-index="@point.SourceIndex" />
+                        }
+                    }
+                }
+                @if (PointX(_index) is { } probe)
+                {
+                    var point = _geometry.Points.FirstOrDefault(point => point.SourceIndex == _index);
+                    <line class="telemetry-plot-probe" x1="@N(probe)" x2="@N(probe)" y1="6" y2="@Bottom" />
+                    @if (point is not null)
+                    {
+                        <circle class="telemetry-plot-selection" cx="@N(probe)" cy="@N(Y(point.Y))" r="4.5" />
+                    }
+                }
+                @for (var index = 0; index < _geometry.TimeTicks.Count; index++)
+                {
+                    var tick = _geometry.TimeTicks[index];
+                    var anchor = _geometry.TimeTicks.Count == 1 ? "middle" : index == 0 ? "start" : index == _geometry.TimeTicks.Count - 1 ? "end" : "middle";
+                    <g><text x="@N(X(tick.X))" y="@(Height - 7)" text-anchor="@anchor">@AxisTime(tick.TimestampUtc)</text></g>
+                }
+                <rect class="telemetry-plot-hit" x="0" y="0" width="@_width" height="@Height" @onclick="args => SetNearest(args.OffsetX)" />
+            </svg>
+        }
+    </div>
+    @if (Series.FiniteSampleCount == 0)
     {
+        <div class="telemetry-plot-empty" role="status">
+            <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Warning" Size="18px" /></span>
+            <div>
+                <h3>@L["Plot:NoFiniteTitle"]</h3>
+                <p>@L["Plot:NoFinite"]</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        if (!_geometry.HasValues)
+        {
+            <p class="telemetry-plot-basis" role="status">@L["Plot:NoIncrements"]</p>
+        }
         var sample = Series.Samples[_index];
         var evidence = new OpenTelemetrySampleEvidence(Instrument, Series, sample, _index, SnapshotTimestampUtc, CapturedAt);
         <div class="telemetry-plot-scrub">
-            <input type="range" min="0" max="@Math.Max(0, Series.Samples.Count - 1)" step="1" value="@_index"
-                   aria-label="@L["Plot:Scrub"]" aria-valuetext="@L["Plot:Probe", _index, Series.Samples.Count, UiTime.Format(sample.TimestampUtc), Display(sample.Value)]"
-                   @oninput="SetProbe" @onkeydown="args => InspectWithKeyboardAsync(args, evidence)" />
-            <time class="mo-vl-mono" datetime="@sample.TimestampUtc.ToString("O")">@UiTime.Format(sample.TimestampUtc)</time>
-            <strong class="mo-vl-mono @(!double.IsFinite(sample.Value) ? "telemetry-plot-nonfinite" : null)">@Display(sample.Value)</strong>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ArrowRight"
-                       OnClick="@(() => Inspect.InvokeAsync(evidence))">@L["Action:InspectSample"]</MudButton>
+            <div class="telemetry-plot-readout">
+                <time class="mo-vl-mono" datetime="@sample.TimestampUtc.ToString("O")">@UiTime.Format(sample.TimestampUtc)</time>
+                <strong class="@(!double.IsFinite(sample.Value) ? "telemetry-plot-nonfinite" : null)">@Display(sample.Value)</strong>
+            </div>
+            <div class="telemetry-plot-controls">
+                <input type="range" min="0" max="@Math.Max(0, Series.Samples.Count - 1)" step="1" value="@_index"
+                       aria-label="@L["Plot:Scrub"]" aria-valuetext="@L["Plot:Probe", _index, Series.Samples.Count, UiTime.Format(sample.TimestampUtc), Display(sample.Value)]"
+                       @oninput="SetProbe" @onkeydown="args => InspectWithKeyboardAsync(args, evidence)" />
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ArrowRight"
+                           OnClick="@(() => Inspect.InvokeAsync(evidence))">@L["Action:InspectSample"]</MudButton>
+            </div>
         </div>
+        <p id="@_helpId" class="telemetry-plot-basis">
+            @L[Histogram ? "Plot:HistogramBasis" : Increments ? "Plot:IncrementBasis" : Monotonic ? "Plot:CounterBasis" : "Plot:GaugeBasis"]
+            @if (_geometry.Anomalies.Count > 0) { @L["Plot:Anomalies", _geometry.Anomalies.Count] }
+        </p>
     }
-    <p id="@_helpId" class="telemetry-plot-basis">
-        @L[Histogram ? "Plot:HistogramBasis" : Increments ? "Plot:IncrementBasis" : Monotonic ? "Plot:CounterBasis" : "Plot:GaugeBasis"]
-        @if (_geometry.Anomalies.Count > 0) { @L["Plot:Anomalies", _geometry.Anomalies.Count] }
-    </p>
 </section>
 
 @code {

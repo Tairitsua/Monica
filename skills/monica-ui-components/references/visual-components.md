@@ -15,7 +15,7 @@ Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `Moni
 | Contiguous facts sharing a frame | `MoFactGrid` / `MoFact` | Supply localized labels and preformatted values (`mo-vl-facts--sheet` for inspectors, `mo-vl-facts--strip` for workbench strips). |
 | State explanation with icon tile | `MoSemanticCallout` | Set `Severity`, optional `Title`, and `ChildContent`; `Compact="true"` fits inside drawers. |
 | State or category filter | `MoFilterChip` | Supply `Label`, `Selected`, `SelectedChanged`, optional `Count` (zero stays operable) and `ShowDot`; `Pill="true"` selects capsule shape. |
-| Copy an identifier or evidence | `MoCopyButton` | Supply `Value` (empty disables) and localized `Label`; `AsCommand="true"` renders a compact labelled command. |
+| Copy an identifier or evidence | `MoCopyButton` | Supply `Value` (empty disables) and localized `Label`. `AsCommand="true"` renders a compact labelled command. Use `CommandVariant="Variant.Filled"` and `CommandColor="Color.Primary"` when Copy is the surface's primary action. |
 | Page through filtered records | `MoCompactPager` | Supply 1-based `Page`, positive `PageSize`, filtered `Total`, and `PageChanged`. Hides on empty results. |
 | Two contributions on one scale | `MoTwoRoleMeter` | Supply both values, `ScaleMaximum`, roles, and `AccessibleDescription` on one shared scale. |
 | Ranked records with optional detail | `MoRankedLedger` / `MoLedgerRow` | Supply stable keys, provenance, and totals; set `OnRowSelected` only when clickable. |

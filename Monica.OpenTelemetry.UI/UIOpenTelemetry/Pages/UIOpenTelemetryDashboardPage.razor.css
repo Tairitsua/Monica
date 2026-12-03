@@ -3,16 +3,23 @@
     flex-direction: column;
     gap: 22px;
     min-width: 0;
+    font: 400 13.5px/1.5 var(--mo-font-family-body);
+    font-synthesis-weight: none;
 }
 
 .telemetry-nav {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 8px 16px;
     padding-block-end: 12px;
     border-block-end: 1px solid var(--mud-palette-divider);
 }
+.telemetry-nav ::deep .mo-workbench-navigation { gap: 6px; }
+.telemetry-nav ::deep .mo-workbench-navigation a { min-height: 34px; gap: 8px; padding-inline: 12px; border-radius: var(--mo-radius-tile, 8px); line-height: 1.5; }
+.telemetry-nav ::deep .mo-workbench-navigation a[aria-current="page"] { font-weight: 600; }
+.telemetry-nav ::deep .mo-vl-badge--count { font-weight: 500; }
 
 .telemetry-boundary {
     display: flex;
@@ -26,8 +33,9 @@
 .telemetry-read-error { overflow-wrap: anywhere; }
 
 @container (max-width: 720px) {
-    .telemetry-workspace { gap: 16px; }
+    .telemetry-workspace { gap: 17px; }
     .telemetry-nav { padding-block-end: 8px; }
-    .telemetry-nav ::deep .mo-workbench-navigation a { min-height: 30px; padding-inline: 8px; font-size: 12px; }
+    .telemetry-nav ::deep .mo-workbench-navigation { gap: 4px; }
+    .telemetry-nav ::deep .mo-workbench-navigation a { min-height: 30px; gap: 6px; padding-inline: 9px; font-size: 12px; }
     .telemetry-boundary { display: none; }
 }

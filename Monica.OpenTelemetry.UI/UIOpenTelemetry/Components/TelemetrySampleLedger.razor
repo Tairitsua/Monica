@@ -12,11 +12,12 @@
     var sorted = asc ? results.OrderBy(row => row.Point.TimestampUtc).ThenBy(row => row.Index) :
         results.OrderByDescending(row => row.Point.TimestampUtc).ThenByDescending(row => row.Index);
 }
-<TelemetryRecords Title="@L["Ledger:Title"]" Description="@L["Ledger:Help"]" Icon="@MoIcons.List">
+<TelemetryRecords Title="@L["Ledger:Title"]" Description="@L["Ledger:Help"]" Icon="@MoIcons.Receipt"
+                  Count="@($"{results.Length:N0} / {Series.Samples.Count:N0}")" Role="MoVisualRole.Info">
     <Aside>
         @if (ActiveBucket is not null)
         {
-            <button type="button" class="mo-vl-soft-action" @onclick="@(() => SetAsync("bucket", null))">
+            <button type="button" class="mo-vl-soft-action mo-vl-role--primary" @onclick="@(() => SetAsync("bucket", null))">
                 <MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Histogram:Clear"]
             </button>
         }
@@ -24,12 +25,12 @@
     <ChildContent>
         <div class="telemetry-toolbar telemetry-ledger-toolbar">
             <div class="telemetry-ledger-filters" role="group" aria-label="@L["Ledger:Validity"]">
-                <MoFilterChip Label="@L["Filter:All"]" Role="MoVisualRole.Primary" Selected="@(finite == "all")" Count="baseRows.Length"
+                <MoFilterChip Label="@L["Filter:All"]" Pill="true" Role="MoVisualRole.Primary" Selected="@(finite == "all")" Count="baseRows.Length"
                               SelectedChanged="@(_ => SetAsync("finite", null))" />
-                <MoFilterChip Label="@L["Ledger:Finite"]" Role="MoVisualRole.Success" Selected="@(finite == "finite")"
+                <MoFilterChip Label="@L["Ledger:Finite"]" Pill="true" Role="MoVisualRole.Success" Selected="@(finite == "finite")"
                               Count="@baseRows.Count(row => double.IsFinite(row.Point.Value))"
                               SelectedChanged="@(selected => SetAsync("finite", selected ? "finite" : null))" />
-                <MoFilterChip Label="@L["Ledger:NonFinite"]" Role="MoVisualRole.Error" Selected="@(finite == "nonFinite")"
+                <MoFilterChip Label="@L["Ledger:NonFinite"]" Pill="true" Role="MoVisualRole.Error" Selected="@(finite == "nonFinite")"
                               Count="@baseRows.Count(row => !double.IsFinite(row.Point.Value))"
                               SelectedChanged="@(selected => SetAsync("finite", selected ? "nonFinite" : null))" />
             </div>
@@ -51,9 +52,9 @@
                 </colgroup>
                 <thead>
                     <tr><th scope="col">@L["Ledger:Index"]</th><th scope="col">@L["Ledger:Timestamp"]</th>
-                        <th scope="col">@L["Ledger:Raw"]</th><th scope="col">@L["Ledger:Value"]</th>
-                        @if (!IsHistogram) { <th scope="col">@L["Ledger:StepDelta"]</th> }
-                        <th scope="col">@L["Registry:Action"]</th></tr>
+                        <th scope="col" class="is-end">@L["Ledger:Raw"]</th><th scope="col" class="is-end">@L["Ledger:Value"]</th>
+                        @if (!IsHistogram) { <th scope="col" class="is-end">@L["Ledger:StepDelta"]</th> }
+                        <th scope="col" class="is-end">@L["Registry:Action"]</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var (point, index) in sorted.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
@@ -63,13 +64,13 @@
                         <tr class="@(!isFinite ? "is-non-finite" : null)" data-sample-index="@index" @key="index">
                             <td data-label="@L["Ledger:Index"]"><code class="mo-vl-mono">#@index</code></td>
                             <td data-label="@L["Ledger:Timestamp"]"><time class="mo-vl-mono" datetime="@point.TimestampUtc.ToString("O")" title="@point.TimestampUtc.ToString("O")">@UiTime.Format(point.TimestampUtc)</time></td>
-                            <td data-label="@L["Ledger:Raw"]"><code class="mo-vl-mono" data-raw-value="@TelemetrySeriesData.Raw(point.Value)">@TelemetrySeriesData.Raw(point.Value)</code></td>
-                            <td data-label="@L["Ledger:Value"]"><span class="@(!isFinite ? "telemetry-ledger-error" : null)">@Display(point.Value)</span></td>
+                            <td class="is-numeric" data-label="@L["Ledger:Raw"]"><code data-raw-value="@TelemetrySeriesData.Raw(point.Value)">@TelemetrySeriesData.Raw(point.Value)</code></td>
+                            <td class="is-numeric" data-label="@L["Ledger:Value"]"><span class="@(!isFinite ? "telemetry-ledger-error" : null)">@Display(point.Value)</span></td>
                             @if (!IsHistogram)
                             {
-                                <td data-label="@L["Ledger:StepDelta"]"><code class="mo-vl-mono">@(index > 0 ? Display(point.Value - Series.Samples[index - 1].Value, true) : "—")</code></td>
+                                <td class="is-numeric" data-label="@L["Ledger:StepDelta"]">@(index > 0 ? Display(point.Value - Series.Samples[index - 1].Value, true) : "—")</td>
                             }
-                            <td data-label="@L["Registry:Action"]">
+                            <td class="is-end" data-label="@L["Registry:Action"]">
                                 <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Text" EndIcon="@MoIcons.ArrowRight"
                                            OnClick="@(() => Inspect.InvokeAsync(evidence))" aria-label="@L["Ledger:InspectNamed", index]">
                                     @L["Action:Inspect"]
@@ -98,7 +99,7 @@
     [Parameter] public DateTimeOffset SnapshotTimestampUtc { get; set; }
     [Parameter] public DateTimeOffset CapturedAt { get; set; }
 
-    private const int PAGE_SIZE = 12;
+    private const int PAGE_SIZE = 16;
     private bool IsHistogram => TelemetrySeriesData.IsHistogram(Instrument);
     private Task SetAsync(string key, string? value) => QueryChanged.InvokeAsync([(key, value), ("samplePage", null)]);
     private Task PageAsync(int page) => QueryChanged.InvokeAsync([("samplePage", page.ToString(CultureInfo.InvariantCulture))]);

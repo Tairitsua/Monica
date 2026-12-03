@@ -6,8 +6,17 @@
 @inject MoTimeFormatter UiTime
 @implements IDisposable
 
-<MudDialog Visible="@(Tab is not null)" VisibleChanged="VisibilityChangedAsync" Options="Options" Class="mo-vl-dialog mo-vl-dialog--wide">
-    <TitleContent><MoDialogHeading Text="@L["Export:Title"]" /></TitleContent>
+<MudDialog Visible="@(Tab is not null)" VisibleChanged="VisibilityChangedAsync" Options="Options" Class="mo-vl-dialog mo-vl-dialog--wide"
+           Gutters="false">
+    <TitleContent>
+        <div class="telemetry-export-heading">
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Download" Size="16px" /></span>
+            <div>
+                <MoDialogHeading Text="@L["Export:Title"]" />
+                <p>@L["Export:Description"]</p>
+            </div>
+        </div>
+    </TitleContent>
     <DialogContent>
         <div class="telemetry-export">
             <div class="telemetry-export-options">
@@ -44,7 +53,7 @@
                 else
                 {
                     <MoJson Value="@preview" Label="@L["Export:Json"]" ShowToolbar="false" ShowStatus="false" FormatOnDisplay="false"
-                            AllowPlainText="@(_payload.Length > PREVIEW_LIMIT)" ShowLineNumbers="false" MaxHeight="380px" />
+                            AllowPlainText="@(_payload.Length > PREVIEW_LIMIT)" ShowLineNumbers="false" MaxHeight="320px" />
                 }
                 @if (_payload.Length > PREVIEW_LIMIT) { <small>@L["Export:PreviewLimit", _payload.Length]</small> }
             }
@@ -54,7 +63,7 @@
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="ReadAsync"
                    Disabled="_busy">@L["Export:Read"]</MudButton>
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="@(() => TabChanged.InvokeAsync(null))">@L["Action:Close"]</MudButton>
-        <MoCopyButton AsCommand="true" CommandVariant="Variant.Filled" Value="@_payload" Label="@L["Export:Copy"]" />
+        <MoCopyButton AsCommand="true" CommandVariant="Variant.Filled" CommandColor="Color.Primary" Value="@_payload" Label="@L["Export:Copy"]" />
     </DialogActions>
 </MudDialog>
 
@@ -63,7 +72,7 @@
     [Parameter] public EventCallback<string?> TabChanged { get; set; }
 
     private const int PREVIEW_LIMIT = 6400;
-    private static readonly DialogOptions Options = new() { FullWidth = true, MaxWidth = MaxWidth.Large, CloseOnEscapeKey = true };
+    private static readonly DialogOptions Options = new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true, CloseButton = true };
     private bool _prometheus, _wasOpen, _busy, _disposed;
     private OpenTelemetrySnapshot? _snapshot;
     private string? _error;

@@ -136,6 +136,7 @@ Indicators:
 - A table cell merges independent state and severity into one paint role, or a portaled inspector's title badges, actions and tabs drift onto different gutters; compare the actual combined state and the stationary-to-scrolling boundary in the adopted design
 - Interface, hierarchy, and diagnostic text have no deliberate font-role separation, or monospace is used broadly as decoration
 - A font declared by the prototype/source is missing from local WOFF2 assets, lacks `@font-face`, fails offline, has no explicit fallback stack/CJK coverage, or is silently replaced by a fallback
+- Native text looks heavier at the same computed weight because a static face is synthesized. At native scale compare the declared weight range and synthesis for the actual faces on body copy, diagnostic identifiers, and portaled controls, alongside font size and line height.
 - Component CSS repainting global MudBlazor behavior that should be consistent across modules
 - Each new operational page family introduces another contextual route-tab perimeter, category palette, underline, or phone-tile layout instead of reusing the shared workbench navigation language
 - Peer destinations are split between a family route rail and a second full-width tab rail, creating unnecessary navigation depth
