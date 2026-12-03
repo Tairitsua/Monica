@@ -38,6 +38,9 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
     public int MaxConcurrentPartitions { get; set; } = 4;
     /// <summary>Gets or sets the application-wide input buffer limit, including queued records and active/retired work. Defaults to 64.</summary>
     public int MaxBufferedMessages { get; set; } = 64;
+    /// <summary>Gets or sets the application buffer budget for Kafka key, value and header bytes. Defaults to 64 MiB.
+    /// A single larger record can run alone. Native prefetch and transient deserialization allocations are separate.</summary>
+    public long MaxBufferedBytes { get; set; } = 64L * 1024 * 1024;
     /// <summary>Gets or sets the total processing attempts before applying the failure action. Defaults to three.</summary>
     public int ProcessingMaxAttempts { get; set; } = 3;
     /// <summary>Disposition after processing attempts are exhausted. Block retains the partition by default.</summary>
@@ -95,6 +98,7 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
         }
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxConcurrentPartitions);
         ArgumentOutOfRangeException.ThrowIfLessThan(MaxBufferedMessages, MaxConcurrentPartitions);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxBufferedBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ProcessingMaxAttempts);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ProducerMessageMaxBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ConsumerFetchMessageMaxBytes);

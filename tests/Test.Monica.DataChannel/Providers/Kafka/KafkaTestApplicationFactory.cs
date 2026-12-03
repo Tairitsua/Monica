@@ -162,7 +162,7 @@ internal sealed class ScriptedKafkaClientFactory(KafkaStateSignal signal) : IKaf
 }
 
 internal sealed record KafkaProducedRecord(string Topic, Message<byte[], byte[]> Message);
-internal sealed record KafkaNativeCall(string Method, int ThreadId);
+internal sealed record KafkaNativeCall(string Method, int ThreadId, TimeSpan? PollTimeout);
 
 internal sealed class ScriptedKafkaProducer
 {
@@ -262,7 +262,8 @@ internal sealed class ScriptedKafkaConsumer
 
     private object? Invoke(MethodInfo method, object?[] arguments)
     {
-        Calls.Enqueue(new KafkaNativeCall(method.Name, Environment.CurrentManagedThreadId));
+        Calls.Enqueue(new KafkaNativeCall(method.Name, Environment.CurrentManagedThreadId,
+            method.Name == "Consume" ? (TimeSpan)arguments[0]! : null));
         switch (method.Name)
         {
             case "Subscribe": return null;
@@ -280,7 +281,7 @@ internal sealed class ScriptedKafkaConsumer
                     }
                 }
                 _signal.Pulse();
-                if (result is null) _wake.WaitOne(TimeSpan.FromMilliseconds(5));
+                if (result is null) _wake.WaitOne((TimeSpan)arguments[0]!);
                 return result;
             case "Pause":
             case "Resume":

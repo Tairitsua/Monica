@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using Confluent.Kafka;
 using Monica.Kafka;
 
@@ -17,7 +19,7 @@ internal sealed class KafkaConsumerRuntime(
     private readonly CancellationTokenSource _lifetime = new();
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool _drainRequested;
-    private bool _capacityPaused;
+    private readonly TaskCompletionSource _stopRequested = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Dictionary<TopicPartition, PartitionState> _partitions = [];
     private readonly List<Worker> _workers = [];
     private readonly List<PartitionState> _retiredStates = [];
@@ -49,6 +51,7 @@ internal sealed class KafkaConsumerRuntime(
         if (drainUntilHostStops is { } token && _owner is not null)
         {
             _drainRequested = true;
+            _stopRequested.TrySetResult();
             try { await _owner.WaitAsync(token); }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         }
@@ -123,7 +126,6 @@ internal sealed class KafkaConsumerRuntime(
                         }
                     }
                     _paused.Clear();
-                    _capacityPaused = false;
                     PublishSnapshot();
                 }
                 if (!_lifetime.IsCancellationRequested && !_drainRequested)
@@ -141,6 +143,8 @@ internal sealed class KafkaConsumerRuntime(
     private void Poll(IConsumer<byte[], byte[]> consumer)
     {
         var nextErrorReport = DateTimeOffset.MinValue;
+        var serviceInterval = TimeSpan.FromMilliseconds(Math.Clamp(options.ConsumerMaxPollInterval.TotalMilliseconds / 4, 1, 250));
+        var lastPoll = Stopwatch.GetTimestamp();
         while (!_lifetime.IsCancellationRequested)
         {
             CompleteWorkers();
@@ -148,11 +152,28 @@ internal sealed class KafkaConsumerRuntime(
             CommitReadyHeads(consumer);
             if (_drainRequested && _workers.Count == 0 && !_partitions.Values.Any(state => state.ReadyToCommit)) return;
             StartWorkers();
-            ApplyBackpressure(consumer);
+            var buffered = BufferedCount();
+            var bytes = BufferedBytes();
+            var demand = !_drainRequested && !isRoleQuarantined() && ActiveWorkCount() < options.MaxConcurrentPartitions
+                && buffered < options.MaxBufferedMessages && bytes < options.MaxBufferedBytes
+                && (_partitions.Count == 0 || _partitions.Values.Any(state => state.Head is null && state.Blocked is null
+                    && CanFit(state.DeferredBytes, buffered, bytes) && !IsRetiring(state.Partition)));
+
+            var remaining = serviceInterval - Stopwatch.GetElapsedTime(lastPoll);
+            if (!demand && remaining > TimeSpan.Zero)
+            {
+                PublishSnapshot();
+                WaitForProgress(remaining);
+                continue;
+            }
+
+            ApplyBackpressure(consumer, buffered, bytes, demand);
             PublishSnapshot();
             try
             {
-                var record = consumer.Consume(POLL_TIMEOUT);
+                lastPoll = Stopwatch.GetTimestamp();
+                var timeout = !demand ? TimeSpan.Zero : buffered == 0 ? POLL_TIMEOUT : TimeSpan.FromMilliseconds(5);
+                var record = consumer.Consume(timeout);
                 if (_fatalError is { } fatalError) throw new KafkaException(fatalError);
                 if (record is not null && !record.IsPartitionEOF) Accept(consumer, record);
             }
@@ -169,6 +190,24 @@ internal sealed class KafkaConsumerRuntime(
                 _lifetime.Token.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(10));
             }
         }
+    }
+
+    private void WaitForProgress(TimeSpan remaining)
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var state in _partitions.Values)
+        {
+            if (state.RetryAt > now && state.RetryAt - now < remaining) remaining = state.RetryAt - now;
+        }
+
+        // Worker tasks themselves are the completion signals, including a completion just before this wait.
+        var signals = _workers.Select(worker => (Task)worker.Task)
+            .Concat(_retiredStates.Select(state => state.CancellationCompletion).Where(task => !task.IsCompleted))
+            .ToList();
+        if (!_drainRequested) signals.Add(_stopRequested.Task);
+        var timeout = (int)Math.Ceiling(remaining.TotalMilliseconds);
+        if (signals.Count == 0) _lifetime.Token.WaitHandle.WaitOne(timeout);
+        else Task.WaitAny(signals.ToArray(), timeout, _lifetime.Token);
     }
 
     private void OnNativeError(Error error)
@@ -215,7 +254,7 @@ internal sealed class KafkaConsumerRuntime(
             // Removing ownership fences completions before cancellation callbacks can run.
             try { state.CancellationCompletion = state.Cancellation.CancelAsync(); }
             catch (Exception exception) { reportFailure(exception, "Kafka partition cancellation callback failed."); }
-            state.Records.Clear();
+            state.ClearRecords();
             _retiredStates.Add(state);
         }
     }
@@ -223,16 +262,19 @@ internal sealed class KafkaConsumerRuntime(
     private void Accept(IConsumer<byte[], byte[]> consumer, ConsumeResult<byte[], byte[]> record)
     {
         if (!_partitions.TryGetValue(record.TopicPartition, out var state)) return;
-        if (_drainRequested || state.Blocked is not null || BufferedCount() >= options.MaxBufferedMessages
-            || _retiredStates.Any(retired => retired.Partition == state.Partition))
+        var size = RecordBytes(record);
+        var buffered = BufferedCount();
+        if (_drainRequested || state.Blocked is not null || IsRetiring(state.Partition)
+            || buffered >= options.MaxBufferedMessages || !CanFit(size, buffered, BufferedBytes()))
         {
-            // Consume can assign a new partition while the existing partitions are paused.
-            // Restore the first unbuffered offset before pausing the newly assigned partition.
+            // A service poll may assign a partition or return a record larger than the available byte budget.
+            state.DeferredBytes = size;
             consumer.Seek(record.TopicPartitionOffset);
             PausePartition(consumer, state.Partition);
             return;
         }
-        state.Records.Enqueue(record);
+        state.DeferredBytes = 0;
+        state.Enqueue(record, size);
         _received++;
     }
 
@@ -293,7 +335,7 @@ internal sealed class KafkaConsumerRuntime(
             {
                 // Quarantine can outlast a retry budget while another delivery drains. Keep the unadmitted offset for restart.
                 state.Blocked = new(record.Topic, record.Partition.Value, record.Offset.Value, failure.GetType().Name);
-                state.Records.Clear();
+                state.ClearRecords();
                 continue;
             }
             if (state.ProcessingFailure is not null)
@@ -323,7 +365,7 @@ internal sealed class KafkaConsumerRuntime(
                     break;
                 default:
                     state.Blocked = new(record.Topic, record.Partition.Value, record.Offset.Value, failure.GetType().Name);
-                    state.Records.Clear();
+                    state.ClearRecords();
                     reportFailure(failure, $"Kafka partition {record.TopicPartition} is blocked at offset {record.Offset}; reinitialize after correcting the failure. {identity}");
                     break;
             }
@@ -348,7 +390,7 @@ internal sealed class KafkaConsumerRuntime(
                     else _deadLettered++;
                 }
                 state.ProcessingFailure = null;
-                state.Records.Dequeue();
+                state.RemoveHead();
                 state.ReadyToCommit = false;
                 state.CommitFailed = false;
                 state.Attempts = 0;
@@ -371,20 +413,41 @@ internal sealed class KafkaConsumerRuntime(
         }
     }
 
-    private void ApplyBackpressure(IConsumer<byte[], byte[]> consumer)
+    private bool CanFit(long size, int buffered, long bytes) =>
+        buffered == 0 || size <= options.MaxBufferedBytes - bytes;
+
+    private bool IsRetiring(TopicPartition partition) => _retiredStates.Any(state => state.Partition == partition);
+
+    private void ApplyBackpressure(IConsumer<byte[], byte[]> consumer, int buffered, long bytes, bool demand)
     {
-        var buffered = BufferedCount();
-        // Native pause purges prefetched messages. Free multiple slots before fetching again.
-        _capacityPaused = _capacityPaused
-            ? buffered > options.MaxBufferedMessages / 2
-            : buffered >= options.MaxBufferedMessages;
+        var shares = Math.Clamp(_partitions.Count, 1, options.MaxConcurrentPartitions);
+        var countLimit = Math.Max(1, options.MaxBufferedMessages / shares);
+        var byteLimit = Math.Max(1, options.MaxBufferedBytes / shares);
         foreach (var state in _partitions.Values)
         {
-            var pause = _capacityPaused || _drainRequested || state.Blocked is not null
-                || _retiredStates.Any(retired => retired.Partition == state.Partition);
+            // Keep native prefetch intact while waiting for work. Limit an occupied partition when
+            // looking for work elsewhere, or when a mandatory service poll has exhausted headroom.
+            if (state.BufferPaused)
+                state.BufferPaused = state.Count > countLimit / 2 || state.Bytes > byteLimit / 2;
+            else if (demand || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes)
+                state.BufferPaused = state.Count >= countLimit || state.Bytes >= byteLimit;
+
+            var pause = state.BufferPaused || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes
+                || !CanFit(state.DeferredBytes, buffered, bytes) || _drainRequested || state.Blocked is not null
+                || IsRetiring(state.Partition);
             if (pause) PausePartition(consumer, state.Partition);
             else if (_paused.Remove(state.Partition)) consumer.Resume([state.Partition]);
         }
+    }
+
+    private static long RecordBytes(ConsumeResult<byte[], byte[]> record)
+    {
+        var message = record.Message;
+        long bytes = (long)(message.Key?.Length ?? 0) + (message.Value?.Length ?? 0);
+        if (message.Headers is not null)
+            foreach (var header in message.Headers)
+                bytes += (long)Encoding.UTF8.GetByteCount(header.Key) + (header.GetValueBytes()?.Length ?? 0);
+        return bytes;
     }
 
     private void PausePartition(IConsumer<byte[], byte[]> consumer, TopicPartition partition)
@@ -395,8 +458,10 @@ internal sealed class KafkaConsumerRuntime(
     private bool IsCurrent(PartitionState state) => _partitions.TryGetValue(state.Partition, out var current)
         && current.Epoch == state.Epoch && ReferenceEquals(current, state);
 
-    private int BufferedCount() => _partitions.Values.Sum(state => state.Records.Count)
+    private int BufferedCount() => _partitions.Values.Sum(state => state.Count)
         + _retiredStates.Count(state => state.IsRunning || !state.CancellationCompletion.IsCompleted);
+
+    private long BufferedBytes() => _partitions.Values.Sum(state => state.Bytes) + _retiredStates.Sum(state => state.Bytes);
 
     private int ActiveWorkCount() => _workers.Count
         + _retiredStates.Count(state => !state.IsRunning && !state.CancellationCompletion.IsCompleted);
@@ -460,8 +525,27 @@ internal sealed class KafkaConsumerRuntime(
         internal long Epoch { get; } = epoch;
         internal CancellationTokenSource Cancellation { get; } = new();
         internal Task CancellationCompletion { get; set; } = Task.CompletedTask;
-        internal Queue<ConsumeResult<byte[], byte[]>> Records { get; } = new();
-        internal ConsumeResult<byte[], byte[]>? Head => Records.TryPeek(out var record) ? record : null;
+        private readonly Queue<(ConsumeResult<byte[], byte[]> Record, long Size)> _records = new();
+        internal ConsumeResult<byte[], byte[]>? Head => _records.TryPeek(out var head) ? head.Record : null;
+        internal int Count => _records.Count;
+        internal long Bytes { get; private set; }
+        internal long DeferredBytes { get; set; }
+        internal bool BufferPaused { get; set; }
+
+        internal void Enqueue(ConsumeResult<byte[], byte[]> record, long size)
+        {
+            _records.Enqueue((record, size));
+            Bytes += size;
+        }
+
+        internal void RemoveHead() => Bytes -= _records.Dequeue().Size;
+
+        internal void ClearRecords()
+        {
+            Bytes = IsRunning && _records.TryPeek(out var head) ? head.Size : 0;
+            _records.Clear();
+        }
+
         internal long LastStarted { get; set; }
         internal KafkaBlockedPartition? Blocked { get; set; }
         internal Exception? ProcessingFailure { get; set; }
