@@ -15,8 +15,6 @@ using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Facades;
 using Monica.DataChannel.Metrics;
-using Monica.DataChannel.Providers.Kafka;
-using Monica.DataChannel.Providers.TCP.Utils;
 using Monica.DataChannel.Services;
 
 // ReSharper disable once CheckNamespace
@@ -25,7 +23,7 @@ namespace Monica.Modules;
 /// <summary>
 /// Registers host-scoped data-channel composition, management, initialization, and endpoints.
 /// </summary>
-public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebHostRequiredModule
+public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModule
 {
     internal const string CHANNEL_SETUP_FEATURE = "channel-setup";
 
@@ -51,8 +49,6 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebHost
         services.TryAddSingleton<IDataChannelRegistrar>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelManager>(provider => provider.GetRequiredService<DataChannelRuntime>());
         services.TryAddSingleton<IDataChannelLifecycle>(provider => provider.GetRequiredService<DataChannelRuntime>());
-        services.TryAddSingleton<TcpConnectionRuntime>();
-        services.TryAddSingleton<IKafkaDataChannelClientFactory, KafkaDataChannelClientFactory>();
         services.TryAddSingleton<MessageMetrics>();
         services.AddScoped<DataChannelFacade>();
         services.AddHostedService(provider => new DataChannelInitializerService(
@@ -70,7 +66,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebHost
     {
         var app = context.ApplicationBuilder;
         var runtime = app.ApplicationServices.GetRequiredService<DataChannelRuntime>();
-        runtime.ConfigureApplication(app);
+        runtime.PrepareAutomaticAsync(app).GetAwaiter().GetResult();
     }
 
     public override void ConfigureEndpoints(WebModuleContext<ModuleDataChannelOption> context)

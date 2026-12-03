@@ -1,11 +1,13 @@
 # Inspect Kafka broker evidence
 
-Register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host with the Monica shell to inspect clusters, topics, consumer groups, and offset performance under `/eventbus-kafka`.
+Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host with the Monica shell to inspect clusters, topics, consumer groups, and offset performance under `/eventbus-kafka`.
 
 ## Configure clusters and storage
 
-- Call `AddEventBusKafka().AddConfiguredCluster(cluster)` to expose a cluster in the console without selecting it as the EventBus transport, or `UseKafkaProvider(cluster)` to use it as both runtime transport and startup-owned console cluster.
-- Set `ModuleEventBusKafkaOption.ResolveConfiguredClusters` to supply additional dynamic console clusters.
+Use `Monica.Kafka.Management` and `AddKafkaManagement()` for the management backend without Razor. Its optional `UseEfCoreStore(...)` extension is in `Monica.Kafka.Management.EfCore`. Native EventBus delivery requires only `Monica.EventBus.Kafka` and its runtime dependencies.
+
+- Call `AddKafkaManagement().AddConfiguredCluster(cluster)` to expose a cluster in the console without selecting it as the EventBus transport, or `AddEventBusKafka().UseKafkaProvider(cluster)` to use it as both runtime transport and startup-owned console cluster.
+- Set `ModuleKafkaManagementOption.ResolveConfiguredClusters` to supply additional dynamic console clusters.
 - **Startup cluster precedence:** the cluster bound by `UseKafkaProvider(...)` takes precedence over console-managed definitions and rejects console upsert/delete (update it in startup configuration and restart).
 - **Credentials & redaction:** cluster summaries omit SASL usernames/passwords; probes and admin commands resolve credentials server-side. Editing a console cluster with blank credentials keeps stored credentials intact.
 - **EF Core persistence:** when using `UseEfCoreStore(...)`, the host owns `KafkaConsoleDbContext` migrations and can apply [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) in both runtime and design-time callbacks.

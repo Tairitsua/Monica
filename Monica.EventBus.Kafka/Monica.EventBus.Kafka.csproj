@@ -1,22 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
-    <PackageDescription>Kafka EventBus provider and Kafka operations console for Monica.</PackageDescription>
+    <PackageDescription>Native Kafka publisher and subscription adapter for Monica EventBus.</PackageDescription>
   </PropertyGroup>
-
   <ItemGroup>
-    <ProjectReference Include="..\Monica.Kafka\Monica.Kafka.csproj" />
+    <ProjectReference Include="../Monica.EventBus/Monica.EventBus.csproj" />
+    <ProjectReference Include="../Monica.Kafka/Monica.Kafka.csproj" />
   </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\Monica.EventBus\Monica.EventBus.csproj" />
-    <ProjectReference Include="..\Monica.Repository\Monica.Repository.csproj" />
-    <ProjectReference Include="..\Monica.UI\Monica.UI.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Localization\**\*.json" />
-  </ItemGroup>
-
 </Project>

@@ -96,11 +96,13 @@ builder.AddMonica(monica =>
 Implement `IDistributedBatchEventHandler<TEvent>` (or `DistributedBatchEventHandler<TEvent>`) with `HandleBatchAsync(IReadOnlyList<TEvent>, CancellationToken)` when a consumer can combine database work. Never implement both single and batch contracts for the same event; a batch subscription exclusively owns its `(topic, serviceKey, workloadOwner)`.
 
 - **Collection window:** `ModuleEventBusKafkaOption.ReceiveBatch` defaults to `new KafkaEventBatchOptions(maxMessages: 100, maxBytes: 1024 * 1024, maxWait: TimeSpan.FromMilliseconds(50))`. Windows are grouped by partition preserving offset order, and each group runs in one fresh scope and automatic execution transaction (`IEventBatchDeliveryContext.Current` aligns with payloads; `IEventDeliveryContext.Current` is `null`).
-- **Bisecting on failure:** on handler failure, the provider splits and retries each half recursively; isolated singletons use `ModuleEventBusOption.MessageRetryCount`. Default batch failure action is `Block` (stops that consumer at the first exhausted singleton, leaving its suffix uncommitted). Pair with `[Inbox]` for durable batch deduplication (see [Inbox and timestamp behavior](../../monica-infra-persistence/references/transactional-events.md#inbox-and-timestamp-behavior)).
+- **Bisecting on failure:** on handler failure, the provider bisects the failed batch until it can report a completed ordered prefix, then resumes with the outstanding suffix; isolated singletons use `ModuleEventBusOption.MessageRetryCount`. Default batch failure action is `Block` (blocks the affected partition at its first exhausted singleton and leaves its suffix uncommitted). Pair with `[Inbox]` for durable batch deduplication (see [Inbox and timestamp behavior](../../monica-infra-persistence/references/transactional-events.md#inbox-and-timestamp-behavior)).
 
 ## Processing retries and dead letters
 
 `ModuleEventBusOption.MessageRetryCount` defaults to **1 retry** after the first attempt (`0` disables retries). All processing exceptions, timeouts, malformed payloads, and handler-originated cancellations consume the same per-delivery budget in fresh scopes/transactions (host/transport shutdown cancels without consuming retries or committing offsets).
+
+Kafka uses the same partition scheduler as DataChannel. It preserves partition order and can dispatch up to four partitions concurrently per subscription. Keep cross-partition handler state concurrency-safe. Completed prefixes advance a local checkpoint; broker confirmation is batched (64 records, 250 ms, or idle). A retryable commit failure retries the checkpoint within the current assignment. Revocation, process loss or shutdown can replay work the broker has not confirmed. Keep external side effects idempotent.
 
 After retries are exhausted, single-record Kafka delivery defaults to `LogAndSkip` and batch delivery defaults to `Block`. Override per exact `(topic, serviceKey, workloadOwner)` via `SubscriptionFailurePolicies`:
 
@@ -109,7 +111,7 @@ builder.AddEventBusKafka(options => options.SubscriptionFailurePolicies.Add(
     new("orders", KafkaFailureAction.DeadLetter, WorkloadOwner: "fulfillment", DeadLetterTopic: "orders.failed")));
 ```
 
-- `Block`: stops the topic/owner consumer with the offset uncommitted for operator recovery.
+- `Block`: blocks the affected partition with the offset uncommitted for operator recovery; other assigned partitions continue.
 - `LogAndSkip`: logs the failure and commits the next offset.
 - `DeadLetter`: confirms delivery to a distinct same-cluster topic (with `monica-dlq-*` diagnostic headers) before committing the source offset.
 

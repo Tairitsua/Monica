@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Hosting;
+using Monica.Core.Modularity.Extensions;
 using System.IO.Ports;
 using System.Net;
 using System.Net.Sockets;
@@ -22,6 +24,39 @@ namespace Test.Monica.DataChannel.Providers;
 
 public sealed class TransportEndpointTests
 {
+    [Fact]
+    public async Task Udp_WhenHostedWithoutWeb_ShouldReceiveAndReleaseItsSocket()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        var builder = Host.CreateApplicationBuilder();
+        var probe = new ReceiveProbe();
+        builder.Services.AddSingleton(probe);
+        builder.Services.AddSingleton(new ChannelPlan(channels => channels.Add("headless", pipe => pipe
+            .SetOuterEndpoint(new UdpOptions { Address = "127.0.0.1", Port = 0 })
+            .SetInnerEndpoint<RecordingEndpoint>())));
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
+            monica.AddDataChannel().UseSetup<ChannelSetup>();
+        });
+        using var host = builder.Build();
+        await host.StartAsync(deadline.Token);
+        var channel = host.Services.GetRequiredService<IDataChannelManager>().Fetch("headless")!;
+        var address = Assert.IsType<UdpEndpoint>(channel.Pipe.OuterEndpoint).LocalEndpoint!;
+        using var peer = new UdpClient();
+        byte[] payload = [0, 128, 255];
+        try
+        {
+            await peer.SendAsync(payload, address, deadline.Token);
+            var received = await probe.Messages.Reader.ReadAsync(deadline.Token);
+            Assert.Equal(payload, Assert.IsType<byte[]>(received.Data));
+        }
+        finally { await host.StopAsync(deadline.Token); }
+        using var rebound = new UdpClient(address);
+        Assert.Equal(address, rebound.Client.LocalEndPoint);
+    }
+
     [Fact]
     public async Task Udp_WhenDuplex_ShouldPreserveBytesAndReleaseBoundSocket()
     {
@@ -343,7 +378,7 @@ public sealed class TransportEndpointTests
     private sealed class ChannelFactory(Action<IDataChannelRegistrar> configure) : MonicaTestApplicationFactory<RecordingEndpoint>
     {
         public ReceiveProbe Probe { get; } = new();
-        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddDataChannel().UseSetup<ChannelSetup>();
+        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddDataChannel().UseNetworkTransport().UseSetup<ChannelSetup>();
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);

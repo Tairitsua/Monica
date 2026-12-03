@@ -13,7 +13,8 @@ namespace Monica.DataChannel.Middlewares;
 /// </summary>
 public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
 {
-    internal const string SampleMetadataKey = "DataChannel.DebugSample";
+    /// <summary>Metadata marker for a locally simulated debugger sample.</summary>
+    public const string SampleMetadataKey = "DataChannel.DebugSample";
     /// <summary>
     /// Represents the legacy live debug message view. Raw payload and nested metadata values may be mutable.
     /// </summary>
@@ -149,7 +150,8 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
     }
 
     // The review command exercises the same filter, formatter and queue without dispatching a message.
-    internal bool CaptureSample()
+    /// <summary>Records a local diagnostic sample while capture is active.</summary>
+    public bool CaptureSample()
     {
         var sample = new ChannelDataContext(ChannelSide.Inner, new DebugCaptureSample(true, FilterKeyword));
         ((IDictionary<string, object?>)sample.Metadata)[SampleMetadataKey] = true;

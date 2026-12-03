@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.EventBus.Abstractions;
-using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Services.Support;
 using Monica.EventBus.Services.Support;
 using Monica.EventBus.Models;
@@ -41,7 +40,7 @@ public sealed class KafkaEventBusProvider(
     private readonly CancellationTokenSource _producerStopped = new();
     private readonly Lazy<IProducer<string, string>> _producer = new(() =>
     {
-        var cluster = clusterConfigProvider.GetDirectEventBusCluster();
+        var cluster = clusterConfigProvider.GetCluster();
         var config = KafkaClientConfigFactory.BuildProducerConfig(cluster, options.Value);
         return new ProducerBuilder<string, string>(config).Build();
     });
@@ -66,7 +65,7 @@ public sealed class KafkaEventBusProvider(
     {
         ArgumentNullException.ThrowIfNull(producerFactory);
         _producer = new(() => producerFactory(KafkaClientConfigFactory.BuildProducerConfig(
-            clusterConfigProvider.GetDirectEventBusCluster(), options.Value)));
+            clusterConfigProvider.GetCluster(), options.Value)));
     }
 
     /// <inheritdoc />

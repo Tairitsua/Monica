@@ -9,8 +9,10 @@
 
 ## Install
 
+The Kafka example below uses the Kafka transport package, which includes the core channel API.
+
 ```bash
-dotnet add package Monica.DataChannel --prerelease
+dotnet add package Monica.DataChannel.Kafka --prerelease
 ```
 
 ## Minimal setup
@@ -44,10 +46,11 @@ public sealed class OrderingChannelSetup : IDataChannelSetup
 Register the required setup inside the host-bound Monica callback:
 
 ```csharp
+using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = Host.CreateApplicationBuilder(args);
 
 builder.AddMonica(monica =>
 {
@@ -59,13 +62,11 @@ builder.AddMonica(monica =>
         .UseSetup<OrderingChannelSetup>();
 });
 
-var app = builder.Build();
-app.UseMonica();
-app.MapMonica();
-app.Run();
+using var host = builder.Build();
+await host.RunAsync();
 ```
 
-`UseSetup<TSetup>()` is required. Monica invokes the singleton setup once for that host, materializes its pipelines before endpoint mapping, and initializes them through `DataChannelInitializerService` during host startup.
+`UseSetup<TSetup>()` is required. Monica invokes the automatic setup once per host and initializes its channels through `DataChannelInitializerService` during host startup.
 
 ## Send data
 
@@ -101,13 +102,15 @@ Registration closes after the setup returns. Duplicate IDs, late registrations, 
 
 ## Providers
 
-The Labs package currently contains:
+| Endpoint | Package |
+| --- | --- |
+| Default in-process endpoint | `Monica.DataChannel` |
+| Kafka | `Monica.DataChannel.Kafka` |
+| ActiveMQ OpenWire | `Monica.DataChannel.ActiveMQ` |
+| TCP client or listener, UDP | `Monica.DataChannel.Network` |
+| Serial port | `Monica.DataChannel.Serial` |
 
-- Kafka
-- ActiveMQ
-- TCP client and listener endpoints
-- UDP
-- the default in-process endpoint
+TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host connection registry.
 
 Provider options derive from `CommunicationOptions` and declare a `ConnectionDirection`. External brokers, addresses, credentials, and durability remain deployment responsibilities.
 
@@ -121,9 +124,9 @@ Built-in middleware includes transform helpers, special-character filtering, log
 
 ## Operational endpoints and UI
 
-When Minimal APIs are enabled, `ModuleDataChannel` can expose channel status, exception history, exception summaries, clearing, and reinitialization endpoints. These are operational controls; protect them with the host's authentication and network policy.
+In a web host, call `app.UseMonica()` and `app.MapMonica()` to map the enabled management APIs. These endpoints expose channel status, exception history, and reinitialization. Protect them with the host authentication and network policy.
 
-`monica.AddDataChannelUI()` adds the optional Monica UI page. It is part of this Labs package and composes the shared Monica UI shell through module dependencies.
+Install `Monica.DataChannel.UI` and call `monica.AddDataChannelUI()` to register the workbench.
 
 ## Lifecycle and boundaries
 

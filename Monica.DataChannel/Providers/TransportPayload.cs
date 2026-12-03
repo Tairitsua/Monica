@@ -2,9 +2,10 @@ using System.Text;
 
 namespace Monica.DataChannel.Providers;
 
-internal static class TransportPayload
+/// <summary>Encodes a string or borrows the supplied bytes for a network or serial write.</summary>
+public static class TransportPayload
 {
-    internal static ReadOnlyMemory<byte> GetBytes(object? payload) => payload switch
+    public static ReadOnlyMemory<byte> GetBytes(object? payload) => payload switch
     {
         byte[] bytes => bytes,
         ReadOnlyMemory<byte> bytes => bytes,

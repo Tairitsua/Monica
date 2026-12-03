@@ -269,7 +269,7 @@ public sealed class DataChannelLifecycleTests
         {
             builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = true; });
             if (disabled) builder.AddModule<DisabledAuthority, DisabledOptions>();
-            builder.AddDataChannel(options => options.InitThreadCount = 1).UseSetup<FirstSetup>().UseSetup<SecondSetup>();
+            builder.AddDataChannel(options => options.InitThreadCount = 1).UseNetworkTransport().UseSetup<FirstSetup>().UseSetup<SecondSetup>();
         }
         protected override void ConfigureServices(IServiceCollection services)
         {

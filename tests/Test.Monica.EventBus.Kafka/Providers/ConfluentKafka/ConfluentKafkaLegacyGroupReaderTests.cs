@@ -102,7 +102,7 @@ public class ConfluentKafkaLegacyGroupReaderTests
         int configuredMilliseconds,
         int expectedMilliseconds)
     {
-        var result = KafkaClientConfigFactory.NormalizeTimeoutMilliseconds(
+        var result = KafkaClusterConfig.NormalizeTimeoutMilliseconds(
             TimeSpan.FromMilliseconds(configuredMilliseconds));
 
         result.Should().Be(expectedMilliseconds);

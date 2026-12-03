@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>TCP connections and UDP datagrams for Monica DataChannel.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Monica.DataChannel/Monica.DataChannel.csproj" />
+  </ItemGroup>
+</Project>

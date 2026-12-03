@@ -5,6 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../Monica.DataChannel.Kafka/Monica.DataChannel.Kafka.csproj" />
+    <ProjectReference Include="../../Monica.DataChannel.Network/Monica.DataChannel.Network.csproj" />
+    <ProjectReference Include="../../Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
+    <ProjectReference Include="../../Monica.DataChannel.ActiveMQ/Monica.DataChannel.ActiveMQ.csproj" />
+    <ProjectReference Include="../../Monica.DataChannel.UI/Monica.DataChannel.UI.csproj" />
     <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
     <ProjectReference Include="../../Monica.DataChannel/Monica.DataChannel.csproj" />
   </ItemGroup>

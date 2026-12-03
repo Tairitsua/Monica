@@ -17,9 +17,9 @@ public sealed class KafkaClusterServiceTests
         var repository = new InMemoryKafkaConsoleRepository();
         var runtime = Cluster("runtime", "runtime.example:9092");
         await repository.UpsertClusterAsync(Cluster("runtime", "persisted.example:9092"), TestContext.Current.CancellationToken);
-        var options = new ModuleEventBusKafkaOption { DirectEventBusCluster = runtime };
+        var options = new ModuleKafkaManagementOption();
         options.ConfiguredClusters.Add(Cluster("runtime", "configured.example:9092"));
-        var service = CreateService(repository, options);
+        var service = CreateService(repository, options, runtime);
 
         var summaries = await service.ListClustersAsync(TestContext.Current.CancellationToken);
         var summary = Assert.Single(summaries);
@@ -45,10 +45,7 @@ public sealed class KafkaClusterServiceTests
     {
         var repository = new InMemoryKafkaConsoleRepository();
         await repository.UpsertClusterAsync(Cluster("runtime", "persisted.example:9092"), TestContext.Current.CancellationToken);
-        var service = CreateService(repository, new ModuleEventBusKafkaOption
-        {
-            DirectEventBusCluster = Cluster("runtime", "runtime.example:9092")
-        });
+        var service = CreateService(repository, new ModuleKafkaManagementOption(), Cluster("runtime", "runtime.example:9092"));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.UpsertClusterAsync(Cluster("runtime", "replacement.example:9092"), TestContext.Current.CancellationToken));
@@ -72,12 +69,12 @@ public sealed class KafkaClusterServiceTests
             .Returns(Task.FromResult<IReadOnlyList<KafkaConsumerGroupSummary>>([new()]));
         KafkaClusterConfig? probed = null;
         var service = new KafkaClusterService(new InMemoryKafkaConsoleRepository(), admin,
-            Options.Create(new ModuleEventBusKafkaOption { DirectEventBusCluster = runtime }),
+            Options.Create(new ModuleKafkaManagementOption()),
             (configuration, _) =>
             {
                 probed = configuration;
                 return Task.FromResult(KafkaBootstrapEndpointProbeResult.Success("runtime.example:9092"));
-            });
+            }, Runtime(runtime));
 
         var summary = await service.TestConnectionAsync("runtime", TestContext.Current.CancellationToken);
 
@@ -111,7 +108,7 @@ public sealed class KafkaClusterServiceTests
     {
         var repository = new InMemoryKafkaConsoleRepository();
         var original = Cluster("console", "console.example:9092");
-        var options = new ModuleEventBusKafkaOption();
+        var options = new ModuleKafkaManagementOption();
         if (configured)
             options.ConfiguredClusters.Add(original);
         else
@@ -140,9 +137,16 @@ public sealed class KafkaClusterServiceTests
         Assert.DoesNotContain("replacement-user", JsonSerializer.Serialize(summary), StringComparison.Ordinal);
     }
 
-    private static KafkaClusterService CreateService(IKafkaConsoleRepository repository, ModuleEventBusKafkaOption options)
+    private static KafkaClusterService CreateService(IKafkaConsoleRepository repository, ModuleKafkaManagementOption options, KafkaClusterConfig? runtime = null)
         => new(repository, Substitute.For<IKafkaAdminProvider>(), Options.Create(options),
-            (_, _) => Task.FromResult(KafkaBootstrapEndpointProbeResult.Success("test")));
+            (_, _) => Task.FromResult(KafkaBootstrapEndpointProbeResult.Success("test")), runtime is null ? null : Runtime(runtime));
+
+    private static IKafkaClusterConfigProvider Runtime(KafkaClusterConfig cluster)
+    {
+        var provider = Substitute.For<IKafkaClusterConfigProvider>();
+        provider.GetCluster().Returns(cluster);
+        return provider;
+    }
 
     private static KafkaClusterConfig Cluster(string id, string bootstrapServers) => new()
     {

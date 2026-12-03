@@ -27,6 +27,7 @@ public sealed class DataChannelInitializerService : MoHostedService
     protected override async Task OnStartingAsync(CancellationToken cancellationToken)
     {
         RecordState("Initializing automatic data-channel setups.", HostedServiceState.Executing);
+        await _runtime.PrepareAutomaticAsync();
         var failures = await _runtime.InitializeAutomaticAsync(cancellationToken);
         RecordState(failures == 0 ? "Data-channel initialization completed."
             : $"Data-channel initialization completed with {failures} failed setup(s).",

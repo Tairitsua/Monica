@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <PackageDescription>Operator workbench for Monica DataChannel.</PackageDescription>
+    <RootNamespace>Monica.DataChannel</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../Monica.DataChannel/Monica.DataChannel.csproj" />
+    <EmbeddedResource Include="Localization/**/*.json" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageDescription>Native Kafka delivery failure policies and dead-letter records shared by Monica consumers.</PackageDescription>
+    <PackageDescription>Partition-ordered native Kafka consumption, explicit checkpoints, shared connection settings and dead-letter delivery.</PackageDescription>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Confluent.Kafka" Version="2.15.0" />

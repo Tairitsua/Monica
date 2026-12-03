@@ -35,8 +35,10 @@ public class ChannelPipeline : IObservableInstance
     internal void BindRole(string roleId, IRoleHealthStateProvider health, CancellationToken hostStopping) =>
         (_roleId, _roleHealth, _hostStopping, _admission) = (roleId, health, hostStopping, new RoleWorkAdmission());
 
-    internal bool IsRoleQuarantined => _roleId is not null && _roleHealth!.IsRoleFaulted(_roleId);
-    internal CancellationToken HostStopping => _hostStopping;
+    /// <summary>Whether the owning role has stopped admitting pipeline work.</summary>
+    public bool IsRoleQuarantined => _roleId is not null && _roleHealth!.IsRoleFaulted(_roleId);
+    /// <summary>Host shutdown token used to interrupt a graceful role drain.</summary>
+    public CancellationToken HostStopping => _hostStopping;
 
     internal Task DrainRoleDeliveriesAsync() => _admission?.CloseAndDrainAsync() ?? Task.CompletedTask;
     /// <summary>

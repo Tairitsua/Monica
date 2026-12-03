@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>Kafka transport for Monica DataChannel.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Monica.DataChannel/Monica.DataChannel.csproj" />
+    <ProjectReference Include="../Monica.Kafka/Monica.Kafka.csproj" />
+  </ItemGroup>
+</Project>

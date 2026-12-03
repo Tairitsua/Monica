@@ -1,6 +1,8 @@
 # DataChannel
 
-Use DataChannel (Labs) for a named bidirectional pipeline whose endpoints and middleware are owned by one running ASP.NET Core host (`app.UseMonica()` and `app.MapMonica()`).
+Use DataChannel (Labs) for a named bidirectional pipeline whose endpoints and middleware are owned by one running .NET host.
+
+A Generic Host declares and starts automatic channels through hosted services. In a web host, call `app.UseMonica()` and `app.MapMonica()` for HTTP components and management endpoints. Install `Monica.DataChannel.Network` for UDP or TCP, `Monica.DataChannel.Serial` for serial ports, `Monica.DataChannel.ActiveMQ` for OpenWire, or `Monica.DataChannel.Kafka` for Kafka. TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host-owned connection registry. Install `Monica.DataChannel.UI` for the operator workbench.
 
 ## Register setups and send messages
 

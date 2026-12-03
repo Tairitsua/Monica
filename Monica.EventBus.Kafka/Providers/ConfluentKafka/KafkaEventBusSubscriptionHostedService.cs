@@ -7,7 +7,6 @@ using Monica.Core.ApplicationRoles;
 using Monica.Core.HostedService.Models;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.EventBus.Abstractions;
-using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Services.Support;
 using Monica.EventBus.Models;
 using Monica.EventBus.Services.Support;
@@ -99,233 +98,123 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         return base.OnStoppingAsync(cancellationToken);
     }
 
-    private void Consume(TopicConsumer topicConsumer)
+    private async Task Consume(TopicConsumer subscription)
     {
-        var group = new SubscriptionGroup(topicConsumer.TopicName, topicConsumer.WorkloadOwner, topicConsumer.ReceiverInstanceId);
+        var group = new SubscriptionGroup(subscription.TopicName, subscription.WorkloadOwner, subscription.ReceiverInstanceId);
+        var token = subscription.CancellationToken;
         try
         {
-            while (!topicConsumer.CancellationToken.IsCancellationRequested)
+            var cluster = clusterConfigProvider.GetCluster();
+            var config = KafkaClientConfigFactory.BuildConsumerConfig(cluster, options.Value, ServiceKey, group.WorkloadOwner, group.ReceiverInstanceId);
+            var batch = SubscriptionManager.GetAll().SingleOrDefault(s => s.IsBatch && s.Scope == EventSubscriptionScope.Distributed
+                && s.ServiceKey == ServiceKey && s.TopicName == group.TopicName && s.WorkloadOwner == group.WorkloadOwner
+                && s.ReceiverInstanceId == group.ReceiverInstanceId && s.State == EventSubscriptionState.Active);
+            var policy = options.Value.ResolveFailurePolicy(group.TopicName, ServiceKey, group.WorkloadOwner, batch is not null);
+            using var producer = policy.Action == KafkaFailureAction.DeadLetter
+                ? new ProducerBuilder<byte[], byte[]>(KafkaClientConfigFactory.BuildProducerConfig(cluster, options.Value)).Build()
+                : null;
+
+            var window = options.Value.ReceiveBatch;
+            var settings = new KafkaConsumerSettings(group.TopicName, config.GroupId)
             {
-                try
-                {
-                    ConsumeTopic(topicConsumer);
-                    return;
-                }
-                catch (KafkaConsumerRestartRequiredException ex)
-                {
-                    // Discard an unsafe client without acknowledging a later offset. A fresh member
-                    // resumes from the broker's last committed position, including after rebalances.
-                    ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Recovering,
-                        "Kafka consumer ownership or position changed; recreating the consumer", ex);
-                    Task.Delay(options.Value.ConsumerErrorBackoff, topicConsumer.CancellationToken).GetAwaiter().GetResult();
-                }
+                Batch = batch is null ? null : new(window.MaxMessages, window.MaxBytes, window.MaxWait),
+                MaxBufferedMessages = batch is null ? 64 : Math.Max(64, window.MaxMessages),
+                MaxBufferedBytes = batch is null ? 64L << 20 : Math.Max(64L << 20, window.MaxBytes),
+                MaxUncommittedMessages = batch is null ? 256 : Math.Max(256, window.MaxMessages),
+                ConsumerMaxPollInterval = options.Value.ConsumerMaxPollInterval,
+                RetryDelay = options.Value.ConsumerErrorBackoff,
+                ProcessingFailureAction = policy.Action,
+                ProcessingMaxAttempts = 1, // The EventBus owns handler retry budgets.
+                DeadLetterTopic = policy.DeadLetterTopic
+            };
+            bool assigned = false;
+            TopicSubscriptionRuntimeState? previousState = null;
+            void State(TopicSubscriptionRuntimeState state, string detail)
+            {
+                if (previousState == state) return;
+                previousState = state;
+                ReportSubscriptionState(group, state, detail);
             }
-        }
-        catch (OperationCanceledException) when (topicConsumer.CancellationToken.IsCancellationRequested)
-        {
-            // Expected during unsubscribe and shutdown.
-        }
-        catch (Exception ex)
-        {
-            ReportSubscriptionState(
-                group, TopicSubscriptionRuntimeState.Failed,
-                $"Kafka consumer loop terminated for topic {topicConsumer.TopicName}; " +
-                "the topic will not receive messages until the application restarts it",
-                ex);
 
-            RecordState($"Kafka consumer stopped for topic {topicConsumer.TopicName}", HostedServiceState.Degraded, ex);
-        }
-    }
-
-    private void ConsumeTopic(TopicConsumer topicConsumer)
-    {
-        var cancellationToken = topicConsumer.CancellationToken;
-        var group = new SubscriptionGroup(topicConsumer.TopicName, topicConsumer.WorkloadOwner, topicConsumer.ReceiverInstanceId);
-        var cluster = clusterConfigProvider.GetDirectEventBusCluster();
-        var consumerConfig = KafkaClientConfigFactory.BuildConsumerConfig(cluster, options.Value, ServiceKey, topicConsumer.WorkloadOwner, topicConsumer.ReceiverInstanceId);
-        var hasProvenHealthy = false;
-        var assignmentVersion = 0;
-        using var consumer = new ConsumerBuilder<byte[], byte[]>(consumerConfig)
-            .SetPartitionsAssignedHandler((client, partitions) =>
+            IConsumer<byte[], byte[]> CreateConsumer(KafkaConsumerCallbacks callbacks)
             {
-                assignmentVersion++;
-                // Fix the initial tail before admitting live clients. Persist it even on an idle
-                // partition so recreating this consumer resumes without another jump to latest.
-                var positions = topicConsumer.ReceiverInstanceId.HasValue
-                    ? ResolveInstancePositions(client, partitions, options.Value.ConsumerSessionTimeout)
-                    : partitions.Select(partition => new TopicPartitionOffset(partition, Offset.Unset)).ToList();
-                hasProvenHealthy = !topicConsumer.ReceiverInstanceId.HasValue || partitions.Count > 0;
-                ReportSubscriptionState(group, hasProvenHealthy
-                    ? TopicSubscriptionRuntimeState.Healthy : TopicSubscriptionRuntimeState.Subscribing,
-                    $"Kafka group '{consumerConfig.GroupId}' assigned {partitions.Count} partition(s)");
-                return positions;
-            })
-            .SetPartitionsRevokedHandler((_, _) =>
-            {
-                assignmentVersion++;
-                hasProvenHealthy = false;
-                ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Subscribing,
-                    $"Kafka group '{consumerConfig.GroupId}' is rebalancing");
-            })
-            .SetPartitionsLostHandler((_, _) =>
-            {
-                assignmentVersion++;
-                hasProvenHealthy = false;
-                ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Recovering,
-                    $"Kafka group '{consumerConfig.GroupId}' lost partition ownership");
-            })
-            .Build();
-        consumer.Subscribe(topicConsumer.TopicName);
-        ConsumeResult<byte[], byte[]>? pending = null;
-        var batchSubscription = SubscriptionManager.GetAll().SingleOrDefault(subscription => subscription.IsBatch
-            && subscription.Scope == EventSubscriptionScope.Distributed && subscription.ServiceKey == ServiceKey
-            && subscription.TopicName == topicConsumer.TopicName && subscription.WorkloadOwner == topicConsumer.WorkloadOwner
-            && subscription.ReceiverInstanceId == topicConsumer.ReceiverInstanceId && subscription.State == EventSubscriptionState.Active);
-
-        var policy = options.Value.ResolveFailurePolicy(topicConsumer.TopicName, ServiceKey, topicConsumer.WorkloadOwner, batchSubscription is not null);
-        using var deadLetterProducer = policy.Action == KafkaFailureAction.DeadLetter
-            ? new ProducerBuilder<byte[], byte[]>(KafkaClientConfigFactory.BuildProducerConfig(cluster, options.Value)).Build()
-            : null;
-
-        async Task HandleExhaustedAsync(ConsumeResult<byte[], byte[]> record, Exception failure)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var identity = KafkaDeliveryFailure.Describe(record, failure);
-            var detail = $"Kafka processing exhausted at {identity}, action={policy.Action}, group={consumerConfig.GroupId}";
-            TopicStatusStore.ReportError(ServiceKey, topicConsumer.TopicName, detail, failure);
-            RecordState(detail, HostedServiceState.Degraded, failure);
-            Logger.LogError(failure, "Kafka processing exhausted at {Identity}, action={Action}, group={ConsumerGroup}",
-                identity, policy.Action, consumerConfig.GroupId);
-            if (policy.Action == KafkaFailureAction.Block)
-                throw new KafkaProcessingBlockedException($"Kafka consumer blocked at {identity}.", failure);
-            if (policy.Action == KafkaFailureAction.DeadLetter)
-            {
-                try
-                {
-                    await KafkaDeliveryFailure.ForwardAsync(deadLetterProducer!, policy.DeadLetterTopic!,
-                        consumerConfig.GroupId, record, failure, cancellationToken);
-                }
-                catch (Exception error) when (!cancellationToken.IsCancellationRequested)
-                {
-                    throw new KafkaConsumerRestartRequiredException($"Kafka dead-letter handoff failed at {identity}.", error);
-                }
+                assigned = false;
+                State(TopicSubscriptionRuntimeState.Subscribing, $"Joining Kafka group '{config.GroupId}'.");
+                return new ConsumerBuilder<byte[], byte[]>(config)
+                    .SetErrorHandler((_, error) => callbacks.Error?.Invoke(error))
+                    .SetPartitionsAssignedHandler((client, partitions) =>
+                    {
+                        var positions = group.ReceiverInstanceId.HasValue
+                            ? ResolveInstancePositions(client, partitions, options.Value.ConsumerSessionTimeout)
+                            : partitions.Select(p => new TopicPartitionOffset(p, Offset.Unset)).ToList();
+                        callbacks.Assigned(partitions);
+                        assigned = !group.ReceiverInstanceId.HasValue || partitions.Count > 0;
+                        return positions;
+                    })
+                    .SetPartitionsRevokedHandler((_, partitions) =>
+                    {
+                        assigned = false;
+                        callbacks.Revoked(partitions.Select(p => p.TopicPartition).ToArray());
+                        State(TopicSubscriptionRuntimeState.Subscribing, "Kafka is reassigning partitions.");
+                    })
+                    .SetPartitionsLostHandler((_, partitions) =>
+                    {
+                        assigned = false;
+                        callbacks.Lost(partitions.Select(p => p.TopicPartition).ToArray());
+                        State(TopicSubscriptionRuntimeState.Recovering, "Kafka partition ownership was lost.");
+                    }).Build();
             }
-        }
 
-        while (!cancellationToken.IsCancellationRequested)
-        {
+            async Task<int> Deliver(IReadOnlyList<ConsumeResult<byte[], byte[]>> records, CancellationToken cancellationToken)
+            {
+                if (batch is not null)
+                    return await KafkaEventBatchReceiver.DeliverPrefixAsync(records,
+                        slice => Dispatcher.DispatchBatchAsync(slice.Select(r => CreateReceivedMessage(r, ServiceKey)).ToArray(), batch.Id, cancellationToken),
+                        retryPolicy, cancellationToken);
+                await retryPolicy.ExecuteAsync(() => HandleExternalMessageAsync(CreateReceivedMessage(records[0], ServiceKey),
+                    cancellationToken, group.WorkloadOwner, group.ReceiverInstanceId), cancellationToken);
+                return 1;
+            }
+
+            var engine = new KafkaConsumerEngine(settings, CreateConsumer, producer, Deliver, () => subscription.AdmissionClosed,
+                (error, detail) =>
+                {
+                    TopicStatusStore.ReportError(ServiceKey, group.TopicName, detail, error);
+                    RecordState(detail, HostedServiceState.Degraded, error);
+                    Logger.LogError(error, "{KafkaDeliveryError}", detail);
+                },
+                unavailable =>
+                {
+                    if (unavailable) State(TopicSubscriptionRuntimeState.Recovering, "Kafka subscription has unavailable partitions.");
+                    else if (assigned) State(TopicSubscriptionRuntimeState.Healthy, $"Kafka group '{config.GroupId}' has an assignment.");
+                },
+                failure =>
+                {
+                    if (failure is not RoleUnavailableException) return false;
+                    subscription.RequestDrain();
+                    return true;
+                },
+                confirmed =>
+                {
+                    for (var index = 0; index < confirmed; index++)
+                        TopicStatusStore.ReportMessageProcessed(ServiceKey, group.TopicName);
+                });
             try
             {
-                var result = pending ?? consumer.Consume(cancellationToken);
-                pending = null;
-                if (result?.Message is null)
-                {
-                    continue;
-                }
-                using var settlement = topicConsumer.TryEnterDelivery();
-                if (settlement is null) return;
-                if (batchSubscription is not null)
-                {
-                    try
-                    {
-                        var batch = KafkaEventBatchReceiver.Collect(consumer, result, options.Value.ReceiveBatch,
-                            () => assignmentVersion, cancellationToken);
-                        pending = batch.Pending;
-                        foreach (var partition in batch.PartitionGroups)
-                        {
-                            KafkaEventBatchReceiver.Deliver(partition,
-                                records => Dispatcher.DispatchBatchAsync(
-                                    records.Select(record => CreateReceivedMessage(record, ServiceKey)).ToArray(), batchSubscription.Id, cancellationToken),
-                                (record, count) =>
-                                {
-                                    consumer.Commit(record);
-                                    for (var index = 0; index < count; index++)
-                                        TopicStatusStore.ReportMessageProcessed(ServiceKey, topicConsumer.TopicName);
-                                }, retryPolicy, cancellationToken, HandleExhaustedAsync);
-                        }
-                    }
-                    catch (KafkaProcessingBlockedException) { throw; }
-                    catch (KafkaConsumerRestartRequiredException) { throw; }
-                    catch (Exception failure) when (failure is not RoleUnavailableException && !cancellationToken.IsCancellationRequested)
-                    {
-                        // Collection may have read ahead. Recreate instead of advancing past any retained record.
-                        throw new KafkaConsumerRestartRequiredException("Kafka batch collection failed before acknowledgment.", failure);
-                    }
-                    continue;
-                }
-                var processed = CommitAfterHandling(
-                    () => HandleExternalMessageAsync(
-                        CreateReceivedMessage(result, ServiceKey), cancellationToken, topicConsumer.WorkloadOwner, topicConsumer.ReceiverInstanceId),
-                    () => consumer.Commit(result),
-                    () => consumer.Seek(result.TopicPartitionOffset),
-                    failure => HandleExhaustedAsync(result, failure),
-                    retryPolicy, cancellationToken);
-
-                if (processed)
-                {
-                    TopicStatusStore.ReportMessageProcessed(ServiceKey, topicConsumer.TopicName);
-                }
-
-                if (!hasProvenHealthy)
-                {
-                    hasProvenHealthy = true;
-                    ReportSubscriptionState(
-                        group, TopicSubscriptionRuntimeState.Healthy,
-                        $"Kafka consumer is delivering messages for topic {topicConsumer.TopicName}");
-                }
+                await engine.StartAsync(token);
+                await subscription.DrainRequested.WaitAsync(token);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (RoleUnavailableException refusal)
-            {
-                ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Stopped, refusal.Message);
-                break;
-            }
-            catch (KafkaConsumerRestartRequiredException)
-            {
-                // After a failed seek, this consumer cannot safely commit any later offset.
-                throw;
-            }
-            catch (KafkaProcessingBlockedException)
-            {
-                // Exhaustion is terminal for this topic/owner; an operator can repair and restart it.
-                throw;
-            }
-            catch (KafkaException ex) when (IsOwnershipLoss(ex))
-            {
-                throw new KafkaConsumerRestartRequiredException("Kafka consumer lost partition ownership.", ex);
-            }
-            catch (KafkaException ex) when (ex.Error.IsFatal)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                hasProvenHealthy = false;
-                ReportSubscriptionState(
-                    group, TopicSubscriptionRuntimeState.Recovering,
-                    $"Kafka consumer failed for topic {topicConsumer.TopicName}; retrying after backoff",
-                    ex);
-
-                RecordState($"Kafka consumer failed for topic {topicConsumer.TopicName}", HostedServiceState.Degraded, ex);
-                try
-                {
-                    Task.Delay(options.Value.ConsumerErrorBackoff, cancellationToken).GetAwaiter().GetResult();
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
-            }
+            finally { await engine.StopAsync(subscription.DrainRequested.IsCompleted ? token : null); }
         }
-
-        // Consumer.Close enters a librdkafka LeaveGroup path that can dereference a missing
-        // coordinator. Consumer.Dispose uses NO_CONSUMER_CLOSE instead.
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            ReportSubscriptionState(group, TopicSubscriptionRuntimeState.Failed, $"Kafka consumer failed for '{group.TopicName}'.", error);
+            RecordState($"Kafka subscription failed for '{group.TopicName}'.", HostedServiceState.Degraded, error);
+        }
     }
 
-    private static List<TopicPartitionOffset> ResolveInstancePositions(IConsumer<byte[], byte[]> client,
+    internal static List<TopicPartitionOffset> ResolveInstancePositions(IConsumer<byte[], byte[]> client,
         List<TopicPartition> partitions, TimeSpan timeout)
     {
         if (partitions.Count == 0) return [];
@@ -341,63 +230,6 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
         }
         if (initial.Count > 0) client.Commit(initial);
         return positions;
-    }
-
-    internal static bool CommitAfterHandling(
-        Func<Task> handle, Action commit, Action rewind, Func<Exception, Task> reject,
-        EventMessageRetryPolicy retryPolicy,
-        CancellationToken cancellationToken = default)
-    {
-        var processed = true;
-        try
-        {
-            try
-            {
-                retryPolicy.ExecuteAsync(handle, cancellationToken).GetAwaiter().GetResult();
-            }
-            catch (Exception failure) when (failure is not RoleUnavailableException && !cancellationToken.IsCancellationRequested)
-            {
-                // End exhausted processing only after the last attempt's transaction and scope unwind.
-                cancellationToken.ThrowIfCancellationRequested();
-                reject(failure).GetAwaiter().GetResult();
-                processed = false;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-        catch (Exception) when (cancellationToken.IsCancellationRequested)
-        {
-            // The caller disposes this consumer without advancing its broker position.
-            throw;
-        }
-        catch (Exception failure) when (failure is RoleUnavailableException or KafkaProcessingBlockedException or KafkaConsumerRestartRequiredException)
-        {
-            throw;
-        }
-        catch (Exception failure)
-        {
-            // Failure to record the terminal disposition must retain the same delivery identity.
-            RewindOrThrow(rewind, failure);
-            throw;
-        }
-
-        try
-        {
-            commit();
-        }
-        catch (KafkaException ex) when (IsOwnershipLoss(ex))
-        {
-            // A rebalance may have transferred the partition after processing. Seeking it is
-            // invalid; the new owner retries the original record from its committed position.
-            throw new KafkaConsumerRestartRequiredException("Kafka partition ownership changed before acknowledgment.", ex);
-        }
-        catch (Exception failure)
-        {
-            RewindOrThrow(rewind, failure);
-            throw;
-        }
-
-        return processed;
     }
 
     internal static EventMessage CreateReceivedMessage(ConsumeResult<byte[], byte[]> result, string? serviceKey)
@@ -431,36 +263,6 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
 
     // A protocol mismatch consumes the same finite budget as any other processing failure.
     internal sealed class KafkaNativeEnvelopeException(string message) : Exception(message)
-    {
-    }
-
-    private static bool IsOwnershipLoss(KafkaException exception)
-        => IsOwnershipLoss(exception.Error.Code)
-            || exception is TopicPartitionOffsetException partitionFailure
-                && partitionFailure.Results.Any(result => IsOwnershipLoss(result.Error.Code));
-
-    private static bool IsOwnershipLoss(ErrorCode code)
-        => code is ErrorCode.Local_State or ErrorCode.Local_AssignmentLost or ErrorCode.Local_MaxPollExceeded
-            or ErrorCode.IllegalGeneration or ErrorCode.UnknownMemberId or ErrorCode.RebalanceInProgress;
-
-    private static void RewindOrThrow(Action rewind, Exception originalFailure)
-    {
-        try
-        {
-            rewind();
-        }
-        catch (Exception seekFailure)
-        {
-            throw new KafkaConsumerRestartRequiredException(
-                "Kafka failed to rewind an unacknowledged message; the consumer must restart from its committed position.",
-                new AggregateException(originalFailure, seekFailure));
-        }
-    }
-
-    internal sealed class KafkaProcessingBlockedException(string message, Exception cause) : Exception(message, cause);
-
-    internal sealed class KafkaConsumerRestartRequiredException(string message, Exception innerException)
-        : Exception(message, innerException)
     {
     }
 
@@ -534,15 +336,15 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
     {
         private readonly object _lifecycleLock = new();
         private readonly CancellationTokenSource _cancellationTokenSource;
-        private readonly Action<TopicConsumer> _consume;
-        private readonly RoleWorkAdmission _settlements = new();
+        private readonly Func<TopicConsumer, Task> _consume;
+        private readonly TaskCompletionSource _draining = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private Task? _consumerTask;
         private Task? _stopTask;
 
         internal TopicConsumer(
             string topicName,
             CancellationToken cancellationToken,
-            Action<TopicConsumer> consume,
+            Func<TopicConsumer, Task> consume,
             string? workloadOwner = null, Guid? receiverInstanceId = null)
         {
             TopicName = topicName;
@@ -560,12 +362,20 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
 
         public CancellationToken CancellationToken { get; }
 
-        internal RoleWorkAdmission.Lease? TryEnterDelivery() => _settlements.TryEnter();
+        internal Task DrainRequested => _draining.Task;
+        internal bool AdmissionClosed => DrainRequested.IsCompleted || CancellationToken.IsCancellationRequested;
+        internal void RequestDrain() => _draining.TrySetResult();
 
         internal async Task DrainAsync()
         {
-            await _settlements.CloseAndDrainAsync().ConfigureAwait(false);
-            await StopAsync().ConfigureAwait(false);
+            Task? running;
+            lock (_lifecycleLock)
+            {
+                RequestDrain();
+                running = _consumerTask;
+            }
+            try { if (running is not null) await running; }
+            finally { await StopAsync(); }
         }
 
         internal bool TryStart()
@@ -577,13 +387,7 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                     return false;
                 }
 
-                // Native polling and offset operations block. Keep them on this dedicated worker
-                // across handler completion, backoff and client recreation.
-                _consumerTask = Task.Factory.StartNew(
-                    () => _consume(this),
-                    CancellationToken.None,
-                    TaskCreationOptions.LongRunning,
-                    TaskScheduler.Default);
+                _consumerTask = Task.Run(() => _consume(this));
                 return true;
             }
         }

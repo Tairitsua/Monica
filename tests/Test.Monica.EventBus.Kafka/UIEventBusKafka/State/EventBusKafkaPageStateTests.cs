@@ -180,11 +180,11 @@ public sealed class EventBusKafkaPageStateTests
 
         public StateFixture(IKafkaConsoleRepository repository, params KafkaClusterConfig[] clusters)
         {
-            var kafkaOptions = new ModuleEventBusKafkaOption();
+            var kafkaOptions = new ModuleKafkaManagementOption();
             kafkaOptions.ConfiguredClusters.AddRange(clusters);
             var options = Options.Create(kafkaOptions);
             var clusterService = new KafkaClusterService(repository, null!, new KafkaBootstrapEndpointProbe(options), options);
-            var integration = new KafkaIntegrationService(_services, clusterService, options);
+            var integration = new KafkaIntegrationService(clusterService, options);
             Performance = new KafkaPerformanceService(clusterService, null!, null!, null!, repository);
             var dashboard = new KafkaDashboardService(integration, clusterService, Performance);
             var facade = new KafkaConsoleFacade(integration, clusterService, dashboard, null!, null!, Performance);

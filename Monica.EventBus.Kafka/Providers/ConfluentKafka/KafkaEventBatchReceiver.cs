@@ -1,112 +1,30 @@
-using System.Text;
 using Confluent.Kafka;
 using Monica.Core.ApplicationRoles;
-using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Services.Support;
-using static Monica.EventBus.Kafka.Providers.ConfluentKafka.KafkaEventBusSubscriptionHostedService;
 
 namespace Monica.EventBus.Kafka.Providers.ConfluentKafka;
 
-/// <summary>Collects bounded partition groups and commits ordered prefixes after processing or the configured failure action.</summary>
+/// <summary>Runs one transaction for a partition batch. A failed transaction is bisected until its first successful prefix or exhausted singleton.</summary>
 internal static class KafkaEventBatchReceiver
 {
-    internal sealed record CollectedBatch(IReadOnlyList<ConsumeResult<byte[], byte[]>> Records,
-        ConsumeResult<byte[], byte[]>? Pending)
+    internal static async Task<int> DeliverPrefixAsync(IReadOnlyList<ConsumeResult<byte[], byte[]>> records,
+        Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, Task> handle, EventMessageRetryPolicy retryPolicy, CancellationToken token)
     {
-        // Kafka may interleave partitions while polling. Keep one bounded window, then preserve
-        // order within each partition instead of reducing every interleaved record to a singleton.
-        internal IEnumerable<IReadOnlyList<ConsumeResult<byte[], byte[]>>> PartitionGroups
-            => Records.GroupBy(record => record.TopicPartition).Select(group => (IReadOnlyList<ConsumeResult<byte[], byte[]>>)group.ToArray());
-    }
-
-    internal static CollectedBatch Collect(IConsumer<byte[], byte[]> consumer, ConsumeResult<byte[], byte[]> first,
-        KafkaEventBatchOptions options, Func<int> assignmentVersion, CancellationToken cancellationToken,
-        TimeProvider? timeProvider = null)
-    {
-        var time = timeProvider ?? TimeProvider.System;
-        var started = time.GetTimestamp();
-        var version = assignmentVersion();
-        var records = new List<ConsumeResult<byte[], byte[]>> { first };
-        var bytes = GetSize(first);
-        while (records.Count < options.MaxMessages && bytes < options.MaxBytes)
+        while (records.Count > 1)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var remaining = options.MaxWait - time.GetElapsedTime(started);
-            if (remaining <= TimeSpan.Zero && options.MaxWait != TimeSpan.Zero) break;
-            var poll = remaining <= TimeSpan.Zero ? TimeSpan.Zero
-                : TimeSpan.FromMilliseconds(Math.Min(remaining.TotalMilliseconds, 100));
-            var next = consumer.Consume(poll);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (version != assignmentVersion())
-                throw new KafkaConsumerRestartRequiredException(
-                    "Kafka partition ownership changed while collecting an unacknowledged batch.",
-                    new InvalidOperationException("The assignment generation changed."));
-            if (next?.Message is null)
-            {
-                if (options.MaxWait == TimeSpan.Zero) break;
-                continue;
-            }
-            var nextBytes = GetSize(next);
-            if (nextBytes > options.MaxBytes - bytes)
-                return new CollectedBatch(records, next);
-            records.Add(next);
-            bytes += nextBytes;
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        return new CollectedBatch(records, null);
-    }
-
-    internal static void Deliver(IReadOnlyList<ConsumeResult<byte[], byte[]>> records,
-        Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, Task> handle,
-        Action<ConsumeResult<byte[], byte[]>, int> commit, EventMessageRetryPolicy retryPolicy,
-        CancellationToken cancellationToken, Func<ConsumeResult<byte[], byte[]>, Exception, Task>? handleExhausted = null)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var processed = records.Count;
-        if (records.Count == 1)
-        {
+            token.ThrowIfCancellationRequested();
             try
             {
-                retryPolicy.ExecuteAsync(() => handle(records), cancellationToken).GetAwaiter().GetResult();
+                await handle(records);
+                return records.Count;
             }
-            catch (Exception failure) when (failure is not RoleUnavailableException && !cancellationToken.IsCancellationRequested)
+            catch (Exception failure) when (failure is not RoleUnavailableException && !token.IsCancellationRequested)
             {
-                if (handleExhausted is null)
-                    throw new KafkaProcessingBlockedException(
-                        $"Batch consumer stopped at {records[0].TopicPartitionOffset} after exhausting singleton retries; the record remains unacknowledged.", failure);
-                handleExhausted(records[0], failure).GetAwaiter().GetResult();
-                processed = 0;
+                records = records.Take(records.Count / 2).ToArray();
             }
         }
-        else
-        {
-            try
-            {
-                handle(records).GetAwaiter().GetResult();
-            }
-            catch (Exception failure) when (failure is not RoleUnavailableException && !cancellationToken.IsCancellationRequested)
-            {
-                // Each tree node is attempted once. Singleton retry budgets never restart in this tree.
-                var middle = records.Count / 2;
-                Deliver(records.Take(middle).ToArray(), handle, commit, retryPolicy, cancellationToken, handleExhausted);
-                Deliver(records.Skip(middle).ToArray(), handle, commit, retryPolicy, cancellationToken, handleExhausted);
-                return;
-            }
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        // A failed/ambiguous commit must never cause splitting or a later offset acknowledgment.
-        try { commit(records[^1], processed); }
-        catch (Exception failure)
-        {
-            throw new KafkaConsumerRestartRequiredException(
-                "Kafka batch acknowledgment failed; restart from the broker's committed position.", failure);
-        }
-    }
-
-    internal static long GetSize(ConsumeResult<byte[], byte[]> record)
-    {
-        static int Size(string? text) => text is null ? 0 : Encoding.UTF8.GetByteCount(text);
-        return (long)Size(record.Topic) + (record.Message?.Key?.Length ?? 0) + (record.Message?.Value?.Length ?? 0)
-            + (record.Message?.Headers?.Sum(header => (long)Size(header.Key) + (header.GetValueBytes()?.Length ?? 0)) ?? 0);
+        token.ThrowIfCancellationRequested();
+        await retryPolicy.ExecuteAsync(() => handle(records), token);
+        return 1;
     }
 }

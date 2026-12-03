@@ -1,0 +1,123 @@
+using Apache.NMS;
+using Microsoft.Extensions.Logging;
+using Monica.DataChannel.Abstractions.Communication;
+using Monica.DataChannel.Pipeline;
+
+namespace Monica.DataChannel.Providers.ActiveMQ;
+
+/// <summary>Owns an OpenWire connection and awaits each text delivery before automatic acknowledgement.</summary>
+public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint> logger)
+    : CommunicationEndpointBase<ActiveMqOptions>(metadata)
+{
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly SemaphoreSlim _sending = new(1, 1);
+    private IConnection? _connection;
+    private ISession? _session;
+    private IMessageProducer? _producer;
+    private CancellationTokenSource? _receiving;
+
+    public override async Task ReceiveDataAsync(ChannelDataContext data)
+    {
+        await _sending.WaitAsync(data.CancellationToken);
+        try
+        {
+            if (_producer is null || _session is null)
+                throw new InvalidOperationException("The ActiveMQ endpoint is not open for output.");
+            var message = await _session.CreateTextMessageAsync(data.Data?.ToString());
+            message.Properties.SetString("Type", data.DataType?.Name);
+            await _producer.SendAsync(message);
+        }
+        finally { _sending.Release(); }
+    }
+
+    public override async Task InitAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync(cancellationToken);
+        try
+        {
+            await CloseAsync();
+            var factory = new NMSConnectionFactory(Metadata.BrokerUri);
+            _connection = await factory.CreateConnectionAsync(Metadata.AccessKey, Metadata.SecretKey);
+            _connection.ClientId = Metadata.ClientId;
+            var session = await _connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge);
+            _receiving = new CancellationTokenSource();
+            var receiving = _receiving.Token;
+            var queue = string.IsNullOrEmpty(Metadata.QueueName) ? null : await session.GetQueueAsync(Metadata.QueueName);
+            if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
+            {
+                async Task Receive(IMessage message, CancellationToken _)
+                {
+                    try
+                    {
+                        receiving.ThrowIfCancellationRequested();
+                        if (message is not ITextMessage text)
+                            throw new InvalidDataException($"ActiveMQ text input received {message.GetType().Name}.");
+                        var context = CreateData(text.Text);
+                        context.CancellationToken = receiving;
+                        await SendDataAsync(context);
+                    }
+                    catch (Exception error)
+                    {
+                        CollectException(error, this, "ActiveMQ text delivery failed.", logger);
+                        throw;
+                    }
+                }
+
+                if (queue is not null)
+                {
+                    var consumer = await session.CreateConsumerAsync(queue, null, false);
+                    consumer.AsyncListener += Receive;
+                }
+                if (!string.IsNullOrEmpty(Metadata.TopicName))
+                {
+                    var topic = await session.GetTopicAsync(Metadata.TopicName);
+                    var consumer = await session.CreateDurableConsumerAsync(topic, Metadata.SubscriptionName, null, false);
+                    consumer.AsyncListener += Receive;
+                }
+            }
+            if (Metadata.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput)
+            {
+                if (queue is null) throw new ArgumentException("ActiveMQ output requires a queue name.");
+                var producer = await session.CreateProducerAsync(queue);
+                producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
+                _session = session;
+                _producer = producer;
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            await _connection.StartAsync();
+        }
+        catch (Exception failure)
+        {
+            try { await CloseAsync(); }
+            catch (Exception cleanup) { throw new AggregateException(failure, cleanup); }
+            throw;
+        }
+        finally { _lifecycle.Release(); }
+    }
+
+    public override async Task DisposeAsync(CancellationToken cancellationToken = default)
+    {
+        await _lifecycle.WaitAsync();
+        try { await CloseAsync(); }
+        finally { _lifecycle.Release(); }
+    }
+
+    private async Task CloseAsync()
+    {
+        var receiving = _receiving;
+        _receiving = null;
+        try { if (receiving is not null) await receiving.CancelAsync(); }
+        finally
+        {
+            await _sending.WaitAsync();
+            try { _producer = null; _session = null; }
+            finally { _sending.Release(); }
+            var connection = _connection;
+            _connection = null;
+            try { if (connection is not null) await connection.CloseAsync(); }
+            finally { receiving?.Dispose(); }
+        }
+    }
+
+    public override ConnectionDirection SupportedConnectionDirection() => ConnectionDirection.InputAndOutput;
+}

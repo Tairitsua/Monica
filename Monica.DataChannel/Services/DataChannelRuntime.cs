@@ -55,22 +55,28 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
     public void Add(string id, Action<ChannelPipelineBuilder> configure, string? groupId = null) =>
         throw new InvalidOperationException("Data-channel registration is confined to the selected setup callback.");
 
-    internal void ConfigureApplication(IApplicationBuilder app)
+    internal async Task PrepareAutomaticAsync(IApplicationBuilder? webHost = null)
     {
-        if (_configured) throw new InvalidOperationException("Data-channel pipelines have already been configured for this host.");
+        if (_configured) return;
         var automatic = _setups.Values.Where(entry => entry.Registration.Mode == ActivationMode.Automatic).ToArray();
         try
         {
             // Detect duplicate identities across every automatic declaration before building any endpoint.
-            foreach (var entry in automatic) ConfigureEntry(entry, () => Declare(entry));
-            foreach (var entry in automatic) ConfigureEntry(entry, () => MaterializeAsync(entry, atStartup: true).GetAwaiter().GetResult());
+            foreach (var entry in automatic)
+                await ConfigureEntryAsync(entry, () => { Declare(entry); return Task.CompletedTask; });
+            foreach (var entry in automatic) await ConfigureEntryAsync(entry, () => MaterializeAsync(entry, atStartup: true));
             // These callbacks can mutate the host and cannot be rolled back. Only committed setups reach them.
-            foreach (var component in ApplicationComponents()) component.ConfigApplicationBuilder(app);
+            foreach (var component in ApplicationComponents())
+            {
+                if (webHost is null)
+                    throw new InvalidOperationException($"Data-channel component '{component.GetType().Name}' requires an ASP.NET Core host.");
+                component.ConfigApplicationBuilder(webHost);
+            }
             _configured = true;
         }
         catch (Exception original)
         {
-            try { ShutdownAsync().GetAwaiter().GetResult(); }
+            try { await ShutdownAsync(); }
             catch (Exception cleanup) { throw new AggregateException(original, cleanup); }
             throw;
         }
@@ -86,10 +92,10 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
 
     private bool IsQuarantined(SetupEntry entry) => entry.RoleId is { } roleId && _roleHealth!.IsRoleFaulted(roleId);
 
-    private void ConfigureEntry(SetupEntry entry, Action configure)
+    private async Task ConfigureEntryAsync(SetupEntry entry, Func<Task> configure)
     {
         if (IsQuarantined(entry)) return;
-        try { configure(); }
+        try { await configure(); }
         catch (Exception exception) when (entry.RoleId is not null && exception is not
             (ChannelIdentityConflictException or PipelineRollbackException or OperationCanceledException))
         {
@@ -97,7 +103,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             var coordinator = _services.GetService<IRoleFaultCoordinator>();
             if (coordinator is null) throw;
             // No channel has started yet. Roll back this owner before host callbacks or deferred participant cleanup.
-            OnRoleQuarantinedAsync(entry.RoleId, CancellationToken.None).GetAwaiter().GetResult();
+            await OnRoleQuarantinedAsync(entry.RoleId, CancellationToken.None);
             if (!coordinator.TryIsolateStartupFault(entry.RoleId, fault)) throw;
             _logger.LogError(exception, "Quarantined role {RoleId} after data-channel setup {SetupId} failed.", entry.RoleId, entry.Id);
         }

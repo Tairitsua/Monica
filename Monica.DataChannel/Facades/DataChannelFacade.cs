@@ -5,7 +5,6 @@ using Monica.Core.Results;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Models;
 using Monica.DataChannel.Pipeline;
-using Monica.DataChannel.UIDataChannel.Models;
 
 namespace Monica.DataChannel.Facades;
 

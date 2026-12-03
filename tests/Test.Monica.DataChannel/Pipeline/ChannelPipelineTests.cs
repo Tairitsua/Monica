@@ -123,7 +123,7 @@ public sealed class ChannelPipelineTests
         var debugger = capture.Middlewares.Single();
         debugger.IsTransient.Should().BeTrue();
         debugger.CanDebugMessages.Should().BeFalse();
-        debugger.Type.Should().Be(global::Monica.DataChannel.UIDataChannel.Models.PipelineComponentKind.InfoDisplayMiddleware);
+        debugger.Type.Should().Be(global::Monica.DataChannel.Models.PipelineComponentKind.InfoDisplayMiddleware);
         var transientAction = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, debugger.ComponentKey);
         transientAction.Status.Should().Be(ResultStatus.BadRequest);
         transientAction.Message.Should().Contain("unavailable");

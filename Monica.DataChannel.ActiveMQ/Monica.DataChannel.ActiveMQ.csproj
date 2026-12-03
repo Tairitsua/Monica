@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>ActiveMQ OpenWire transport for Monica DataChannel.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Monica.DataChannel/Monica.DataChannel.csproj" />
+    <PackageReference Include="Apache.NMS.ActiveMQ" Version="2.2.0" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,96 @@
+{
+  "Api": {
+    "Integration": {
+      "Get": {
+        "Summary": "Gets Kafka EventBus integration state",
+        "Description": "Returns the active EventBus provider and Kafka integration visibility state."
+      }
+    },
+    "Clusters": {
+      "List": {
+        "Summary": "Lists Kafka clusters",
+        "Description": "Lists Kafka clusters configured through module options or the console."
+      },
+      "Upsert": {
+        "Summary": "Creates or updates a Kafka cluster",
+        "Description": "Saves a Kafka cluster configuration for console visibility and admin operations."
+      },
+      "Delete": {
+        "Summary": "Deletes a Kafka cluster",
+        "Description": "Deletes a console-managed Kafka cluster and its sampled snapshots."
+      },
+      "Test": {
+        "Summary": "Tests Kafka cluster connectivity",
+        "Description": "Runs a direct broker metadata probe for a Kafka cluster."
+      }
+    },
+    "Dashboard": {
+      "Get": {
+        "Summary": "Gets Kafka dashboard data",
+        "Description": "Returns the selected Kafka cluster dashboard aggregate."
+      }
+    },
+    "Topics": {
+      "List": {
+        "Summary": "Lists Kafka topics",
+        "Description": "Lists topics for a Kafka cluster."
+      },
+      "Create": {
+        "Summary": "Creates a Kafka topic",
+        "Description": "Creates a topic through direct Kafka admin access."
+      },
+      "Delete": {
+        "Summary": "Deletes a Kafka topic",
+        "Description": "Deletes a topic through direct Kafka admin access."
+      },
+      "Partitions": {
+        "Summary": "Increases Kafka topic partitions",
+        "Description": "Increases a topic's partition count."
+      },
+      "Retention": {
+        "Summary": "Updates Kafka topic retention",
+        "Description": "Updates a topic's retention.ms configuration."
+      },
+      "Messages": {
+        "Summary": "Reads Kafka topic messages",
+        "Description": "Reads a bounded recent message preview without committing consumer offsets."
+      },
+      "Backlog": {
+        "Summary": "Gets Kafka topic backlog",
+        "Description": "Returns partition-level retained-message counts calculated from Kafka earliest and latest offsets."
+      },
+      "ClearMessages": {
+        "Summary": "Clears Kafka topic messages",
+        "Description": "Deletes all currently retained records from every partition without deleting the topic."
+      }
+    },
+    "ConsumerGroups": {
+      "List": {
+        "Summary": "Lists Kafka consumer groups",
+        "Description": "Lists consumer groups visible to direct Kafka admin access."
+      },
+      "TopicList": {
+        "Summary": "Lists consumer groups for a Kafka topic",
+        "Description": "Lists consumer groups that have live assignments or committed offsets for the requested topic."
+      },
+      "Members": {
+        "Summary": "Gets Kafka consumer-group members",
+        "Description": "Returns the current member identities and topic-partition assignments for a Kafka consumer group."
+      },
+      "Metrics": {
+        "Summary": "Captures Kafka consumer-group metrics",
+        "Description": "Captures member and partition offsets, lag, consume rates, and topic write rates for a consumer group."
+      }
+    },
+    "Performance": {
+      "Latest": {
+        "Summary": "Gets the latest Kafka performance snapshot",
+        "Description": "Returns the latest Kafka performance snapshot currently retained for a cluster."
+      },
+      "Capture": {
+        "Summary": "Captures Kafka performance",
+        "Description": "Captures a broker, topic, and consumer group snapshot."
+      }
+    }
+  }
+}

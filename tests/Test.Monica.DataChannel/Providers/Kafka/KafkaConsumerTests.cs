@@ -53,6 +53,50 @@ public sealed class KafkaConsumerTests
     }
 
     [Fact]
+    public async Task Batch_WhenSuffixIsBlockedAndCommitRetries_ShouldOnlyAdvanceTheOwnedPrefix()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(10));
+        var signal = new KafkaStateSignal();
+        var confirmed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var starts = new System.Collections.Concurrent.ConcurrentQueue<long>();
+        ScriptedKafkaConsumer? member = null;
+        var engine = new KafkaConsumerEngine(new(KafkaScenario.TOPIC, "prefix")
+        {
+            Batch = new(4, 4096, TimeSpan.FromMilliseconds(20)), ProcessingMaxAttempts = 1,
+            CommitInterval = TimeSpan.FromMilliseconds(10), RetryDelay = TimeSpan.FromMilliseconds(10)
+        }, callbacks =>
+        {
+            member = new(callbacks, signal) { CommitFailuresRemaining = 1 };
+            member.Assign(0);
+            member.Enqueue(Enumerable.Range(20, 4).Select(offset => new ConsumeResult<byte[], byte[]>
+            {
+                Topic = KafkaScenario.TOPIC, Partition = 0, Offset = offset,
+                Message = new() { Value = [1] }
+            }).ToArray());
+            return member.Client;
+        }, null, (records, _) =>
+        {
+            starts.Enqueue(records[0].Offset.Value);
+            if (records[0].Offset.Value == 20 && records.Count == 4) return Task.FromResult(2);
+            throw new InvalidDataException("Blocked suffix");
+        }, () => false, (_, _) => { }, _ => { }, reportConfirmed: count =>
+        {
+            if (count == 2) confirmed.TrySetResult();
+        });
+        try
+        {
+            await engine.StartAsync(deadline.Token);
+            await confirmed.Task.WaitAsync(deadline.Token);
+            await signal.UntilAsync(() => engine.Snapshot.BlockedPartitions.Count == 1, deadline.Token);
+            Assert.Equal([20L, 22L], starts);
+            Assert.All(member!.CommitAttempts, item => Assert.Equal(22, item.Offset.Value));
+            Assert.Equal(22, Assert.Single(engine.Snapshot.BlockedPartitions).Offset);
+        }
+        finally { await engine.StopAsync(); }
+    }
+
+    [Fact]
     public async Task Quarantine_WhenBusinessDeliverySucceeded_ShouldDrainItsOutstandingCommit()
     {
         using var deadline = Deadline();

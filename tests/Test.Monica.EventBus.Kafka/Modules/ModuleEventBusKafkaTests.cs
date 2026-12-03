@@ -134,10 +134,10 @@ public sealed class ModuleEventBusKafkaTests
                 options.AutoAddMonicaHttpListener = false;
                 options.EnableMinimalApiByDefault = false;
             });
-            var kafka = builder.AddEventBusKafka(options => options.EnableMinimalApi = true);
+            var management = builder.AddKafkaManagement(options => options.EnableMinimalApi = true);
             if (includeRuntimeCluster)
             {
-                kafka.UseKafkaProvider(new KafkaClusterConfig
+                builder.AddEventBusKafka().UseKafkaProvider(new KafkaClusterConfig
                 {
                     ClusterId = "runtime-kafka",
                     DisplayName = "Runtime Kafka",
@@ -147,7 +147,7 @@ public sealed class ModuleEventBusKafkaTests
 
             if (includeExternalCluster)
             {
-                kafka.AddConfiguredCluster(new KafkaClusterConfig
+                management.AddConfiguredCluster(new KafkaClusterConfig
                 {
                     ClusterId = EXTERNAL_CLUSTER_ID,
                     DisplayName = "External credentials",

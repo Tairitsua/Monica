@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Options;
-using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Models;
 using Monica.Modules;
 
@@ -10,7 +9,7 @@ namespace Monica.EventBus.Kafka.Services;
 /// </summary>
 internal sealed class KafkaClusterConfigProvider(IOptions<ModuleEventBusKafkaOption> options) : IKafkaClusterConfigProvider
 {
-    public KafkaClusterConfig GetDirectEventBusCluster()
+    public KafkaClusterConfig GetCluster()
     {
         var cluster = options.Value.DirectEventBusCluster;
         if (cluster is null)

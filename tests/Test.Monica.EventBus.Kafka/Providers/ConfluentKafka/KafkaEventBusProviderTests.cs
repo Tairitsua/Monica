@@ -321,7 +321,7 @@ public sealed class KafkaEventBusProviderTests
         ModuleEventBusKafkaOption? options = null, IEventMessageFactory? messageFactory = null)
     {
         var cluster = Substitute.For<IKafkaClusterConfigProvider>();
-        cluster.GetDirectEventBusCluster().Returns(new KafkaClusterConfig
+        cluster.GetCluster().Returns(new KafkaClusterConfig
         {
             ClusterId = "tests",
             BootstrapServers = "broker.example:9092"

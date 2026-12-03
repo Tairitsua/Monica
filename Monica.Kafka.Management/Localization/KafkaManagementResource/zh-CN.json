@@ -1,0 +1,96 @@
+{
+  "Api": {
+    "Integration": {
+      "Get": {
+        "Summary": "获取 Kafka EventBus 集成状态",
+        "Description": "返回当前 EventBus Provider 以及 Kafka 集成可视状态。"
+      }
+    },
+    "Clusters": {
+      "List": {
+        "Summary": "列出 Kafka 集群",
+        "Description": "列出通过模块配置或控制台配置的 Kafka 集群。"
+      },
+      "Upsert": {
+        "Summary": "新建或更新 Kafka 集群",
+        "Description": "保存 Kafka 集群配置，用于控制台展示和管理操作。"
+      },
+      "Delete": {
+        "Summary": "删除 Kafka 集群",
+        "Description": "删除控制台管理的 Kafka 集群及其采样快照。"
+      },
+      "Test": {
+        "Summary": "测试 Kafka 集群连接",
+        "Description": "对 Kafka 集群执行直接 Broker 元数据探测。"
+      }
+    },
+    "Dashboard": {
+      "Get": {
+        "Summary": "获取 Kafka 仪表盘数据",
+        "Description": "返回选中 Kafka 集群的仪表盘聚合数据。"
+      }
+    },
+    "Topics": {
+      "List": {
+        "Summary": "列出 Kafka 主题",
+        "Description": "列出 Kafka 集群中的主题。"
+      },
+      "Create": {
+        "Summary": "创建 Kafka 主题",
+        "Description": "通过直接 Kafka 管理访问创建主题。"
+      },
+      "Delete": {
+        "Summary": "删除 Kafka 主题",
+        "Description": "通过直接 Kafka 管理访问删除主题。"
+      },
+      "Partitions": {
+        "Summary": "增加 Kafka 主题分区",
+        "Description": "增加主题的分区数量。"
+      },
+      "Retention": {
+        "Summary": "更新 Kafka 主题保留时间",
+        "Description": "更新主题的 retention.ms 配置。"
+      },
+      "Messages": {
+        "Summary": "读取 Kafka 主题消息",
+        "Description": "读取有限数量的最近消息预览，不提交消费者 offset。"
+      },
+      "Backlog": {
+        "Summary": "获取 Kafka 主题积压",
+        "Description": "返回基于 Kafka earliest 和 latest offset 计算的分区级保留消息数量。"
+      },
+      "ClearMessages": {
+        "Summary": "清空 Kafka 主题消息",
+        "Description": "删除主题所有分区当前保留的消息，但保留主题本身及其分区。"
+      }
+    },
+    "ConsumerGroups": {
+      "List": {
+        "Summary": "列出 Kafka 消费者组",
+        "Description": "列出直接 Kafka 管理访问可见的消费者组。"
+      },
+      "TopicList": {
+        "Summary": "列出 Kafka 主题的消费者组",
+        "Description": "列出在指定主题中有当前分配或已提交 offset 的消费者组。"
+      },
+      "Members": {
+        "Summary": "获取 Kafka 消费者组成员",
+        "Description": "返回 Kafka 消费者组当前的成员标识及主题分区分配。"
+      },
+      "Metrics": {
+        "Summary": "采集 Kafka 消费者组指标",
+        "Description": "采集消费者组的成员与分区 offset、Lag、消费速率和主题写入速率。"
+      }
+    },
+    "Performance": {
+      "Latest": {
+        "Summary": "获取 Kafka 最新性能快照",
+        "Description": "返回集群当前保留的最新 Kafka 性能快照。"
+      },
+      "Capture": {
+        "Summary": "采集 Kafka 性能",
+        "Description": "采集 Broker、主题和消费者组快照。"
+      }
+    }
+  }
+}

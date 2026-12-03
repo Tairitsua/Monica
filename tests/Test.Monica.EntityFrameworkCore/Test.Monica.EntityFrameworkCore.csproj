@@ -6,7 +6,7 @@
     <ProjectReference Include="../../Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
     <ProjectReference Include="../../Monica.JobScheduler.EfCore/Monica.JobScheduler.EfCore.csproj" />
-    <ProjectReference Include="../../Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
+    <ProjectReference Include="../../Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
     <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
