@@ -121,6 +121,71 @@ public sealed class TerminalVisitControllerTests
     }
 
     [Fact]
+    public async Task StartCommandAsync_WhenHostFinishesBeforeIdlePoll_ShouldPublishResultAndRestoreFocus()
+    {
+        await using var fixture = new TerminalRuntimeFixture();
+        var session = fixture.CreateSession(OWNER);
+        var clock = new ControlledClock();
+        var published = Signal();
+        Func<Task>? observe = null;
+        await using var controller = CreateController(fixture, new(), () => observe?.Invoke() ?? Task.CompletedTask, clock);
+        await controller.InitializeAsync();
+        controller.TakeFocusIntent();
+        observe = () =>
+        {
+            if (controller.ActiveSession?.LastResult?.Command == "fast command") published.TrySetResult();
+            return Task.CompletedTask;
+        };
+
+        controller.SetDraft("fast command");
+        await controller.StartCommandAsync();
+        var process = Assert.Single(fixture.Factory.Processes);
+        await WaitAsync(process.Started);
+        Assert.True(controller.IsRunning);
+        process.Emit("immediate output");
+        process.Complete();
+
+        await WaitAsync(published.Task);
+        Assert.Equal(0, controller.ActiveSession!.LastResult!.ExitCode);
+        Assert.Contains(controller.ActiveSession.Output, line => line.Text == "immediate output");
+        Assert.Equal(session.Id, controller.TakeFocusIntent()?.SessionId);
+    }
+
+    [Fact]
+    public async Task CreateAndSelectSession_WhenAnotherCommandIsRunning_ShouldKeepIndependentCommandsAndTargets()
+    {
+        await using var fixture = new TerminalRuntimeFixture();
+        var first = fixture.CreateSession(OWNER);
+        await using var controller = CreateController(fixture, new());
+        await controller.InitializeAsync();
+        controller.SetDraft("first run");
+        await controller.StartCommandAsync(35);
+        var process = Assert.Single(fixture.Factory.Processes);
+        await WaitAsync(process.Started);
+        var firstCommand = controller.ActiveSession!.ActiveCommand!;
+
+        await controller.CreateSessionAsync(new() { Name = "Second session", WorkingDirectory = fixture.Root });
+        var second = controller.ActiveSession!;
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal("Second session", second.Name);
+        Assert.Equal(fixture.Root, second.WorkingDirectory);
+        Assert.True(controller.HasRunningSessions);
+        Assert.True(controller.CanEditDraft);
+        await controller.CancelCommandAsync(first.Id, firstCommand.CommandId);
+        Assert.Equal(0, process.KillCount);
+
+        controller.SetDraft("second run");
+        await controller.StartCommandAsync();
+        Assert.Equal(2, fixture.Factory.Processes.Count);
+        Assert.Equal(firstCommand.CommandId, fixture.SessionService.GetSession(OWNER, first.Id).ActiveCommand?.CommandId);
+        await controller.SelectSessionAsync(first.Id);
+        Assert.True(controller.IsRunning);
+        Assert.False(controller.CanEditDraft);
+        Assert.Equal(35, controller.ActiveSession!.ActiveCommand!.EffectiveTimeoutSeconds);
+        foreach (var running in fixture.Factory.Processes) running.Complete();
+    }
+
+    [Fact]
     public async Task DisposeAsync_WhenCommandIsRunning_ShouldRetireVisitAndLetNewVisitObserveAndCancelRealRun()
     {
         await using var fixture = new TerminalRuntimeFixture();

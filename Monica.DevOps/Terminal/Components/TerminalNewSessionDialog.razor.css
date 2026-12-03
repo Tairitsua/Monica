@@ -1,0 +1,15 @@
+.tm-dialog-title { display: flex; align-items: center; gap: 10px; }
+.tm-dialog-description { color: var(--mud-palette-text-secondary); font-size: 13px; }
+.tm-dialog-form { display: grid; gap: 6px; margin-top: 16px; }
+.tm-dialog-form label { color: var(--mud-palette-text-primary); font-size: 13px; font-weight: 500; }
+.tm-dialog-form input {
+    min-height: 38px;
+    margin-bottom: 7px;
+    padding: 8px 10px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mo-input-border-radius, 6px);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+}
+.tm-dialog-form input:focus { outline: 1px solid var(--mud-palette-primary); border-color: var(--mud-palette-primary); }
+.tm-dialog-form small { color: var(--mud-palette-text-secondary); font-size: 12px; overflow-wrap: anywhere; }

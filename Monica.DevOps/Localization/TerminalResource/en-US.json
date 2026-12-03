@@ -4,26 +4,30 @@
       "Title": "Terminal"
     }
   },
-  "Page": {
-    "DocumentTitle": "Terminal",
-    "Title": "Terminal",
-    "Subtitle": "Run local commands in the Monica host environment."
-  },
   "Actions": {
     "Run": "Run",
     "Cancel": "Cancel command",
     "Clear": "Clear output",
     "NewSession": "New session",
     "CloseSession": "Close session",
-    "SelectSession": "Select session",
-    "More": "Session actions",
     "Latest": "Jump to latest",
     "CloseContext": "Close details",
     "Retry": "Retry",
-    "Details": "Details"
+    "Details": "Details",
+    "Refresh": "Refresh",
+    "Refreshing": "Refreshing…",
+    "Dismiss": "Dismiss",
+    "Copy": "Copy",
+    "CopyOutput": "Copy visible",
+    "ClearShort": "Clear",
+    "CloseShort": "Close",
+    "ClearSearch": "Clear",
+    "Reuse": "Load into draft",
+    "Timestamps": "Time",
+    "Wrap": "Wrap",
+    "ResetFilters": "Reset filters"
   },
   "Labels": {
-    "LocalProcess": "Local process",
     "Session": "Session",
     "SessionName": "Name",
     "SessionId": "Session ID",
@@ -48,7 +52,22 @@
     "CurrentCommand": "Current command",
     "ResultDirectory": "Command directory",
     "CreatedAt": "Created",
-    "ActivityAt": "Latest activity"
+    "ActivityAt": "Latest activity",
+    "Evidence": "Evidence",
+    "HostMemory": "Host memory",
+    "SessionRail": "Retained sessions in this browser partition",
+    "Observed": "Observed",
+    "Captured": "Captured",
+    "PollActive": "Polls every 0.35 s while running",
+    "PollIdle": "Polls every 1.5 s while idle",
+    "Matches": "Showing {0:N0} / {1:N0} lines",
+    "NewOutput": "New output",
+    "PreviousResult": "Previous completed command (retained separately)",
+    "Timeout": "Command timeout",
+    "TimeoutCap": "{0} s cap",
+    "Revision": "Snapshot revision",
+    "OwnerPartition": "Browser owner key",
+    "ExitValue": "exit {0}"
   },
   "States": {
     "Loading": "Loading terminal…",
@@ -60,13 +79,22 @@
     "Completed": "Completed",
     "Exited": "Exited with code {0}",
     "CancellationRequested": "Cancellation requested",
-    "NoSession": "No terminal session is active. Create a session to continue."
+    "NoSession": "No terminal session is active. Create a session to continue.",
+    "Stale": "Session refresh failed. Previously accepted evidence is retained.",
+    "InitializationFailed": "Terminal initialization failed",
+    "ExecutionFailed": "Execution failed",
+    "ExecutionFailedTitle": "Command execution or drainage failed (no exit code)",
+    "OperationFailed": "Operation failed",
+    "NoSessionShort": "No session",
+    "NoMatch": "No matching output lines",
+    "NoMatchDescription": "The active stream filter or search query hides all retained output lines.",
+    "EmptyPrompt": "Start with a read-only probe or directory change — Selecting an example fills the draft only; it never executes automatically.",
+    "RunningBanner": "Command running on host",
+    "CancelingBanner": "Cancellation requested — waiting for process & output drainage…",
+    "BrowserDegraded": "Transcript controls are degraded"
   },
   "Messages": {
     "OwnerStorageFailed": "The browser session partition could not be saved. Retry before running commands.",
-    "InitializationFailed": "Terminal initialization failed: {0}",
-    "RefreshFailed": "Session refresh failed. Previously accepted evidence is retained: {0}",
-    "OperationFailed": "The operation failed: {0}",
     "BrowserFailure": "Browser output controls failed: {0}",
     "LoadEnvironmentFailed": "Failed to load terminal environment.",
     "LoadSessionsFailed": "Failed to load terminal sessions.",
@@ -76,31 +104,151 @@
     "SessionClosed": "Terminal session closed.",
     "CloseSessionFailed": "Failed to close terminal session.",
     "OutputCleared": "Terminal output cleared.",
-    "ClearOutputFailed": "Failed to clear terminal output."
+    "ClearOutputFailed": "Failed to clear terminal output.",
+    "Refreshed": "Refreshed host session snapshots.",
+    "DraftLoaded": "Loaded into command draft (not executed)",
+    "CancelRequested": "Process-tree cancellation requested; awaiting drainage…",
+    "SessionCreated": "Session created."
   },
   "History": {
-    "Scope": "Latest {0} of {1} retained commands. Selecting a command copies it into the draft.",
+    "Scope": "Showing {0:N0} of {1:N0} / {2:N0} retained command strings (no per-entry timestamps or outcomes stored). Selecting copies into draft.",
     "Empty": "No retained commands in this session.",
-    "Reuse": "Reuse command: {0}"
+    "Reuse": "Reuse command: {0}",
+    "Search": "Filter retained history…",
+    "NoMatch": "No history entries match your filter."
   },
   "Behavior": {
     "Title": "How commands run",
     "Shell": "Each command starts a fresh shell without interactive input. Shell variables and environment changes reset after each command.",
     "Directory": "Use the dedicated cd command to change this session’s working directory. Compound shell commands do not update the retained directory.",
     "Lifetime": "Sessions and output remain in host memory until closed or the host restarts. An accepted command continues when you leave this page. Cancellation does not undo applied effects.",
-    "Partition": "This browser identifier groups retained sessions. It does not authenticate a user or authorize command execution."
+    "Partition": "This browser identifier groups retained sessions. It does not authenticate a user or authorize command execution. Working directory is a target, not a sandbox.",
+    "ShellTitle": "Fresh non-interactive shell",
+    "DirectoryTitle": "Dedicated cd command",
+    "LifetimeTitle": "Host-memory lifetime",
+    "PartitionTitle": "Non-authorizing partition",
+    "TimeoutTitle": "Timeout and cancellation",
+    "Timeout": "Cancellation waits for the process and its output to drain. Applied effects remain.",
+    "ClearTitle": "Clear and close",
+    "Clear": "Clear removes output and command evidence while preserving history and directory. Close removes the session from this browser partition."
   },
   "Streams": {
     "Input": "Submitted command",
     "Output": "Standard output",
     "Error": "Standard error",
-    "System": "System information"
+    "System": "System information",
+    "All": "All",
+    "InputShort": "Input",
+    "OutputShort": "Stdout",
+    "ErrorShort": "Stderr",
+    "SystemShort": "System"
   },
   "Input": {
-    "Placeholder": "Enter a command",
-    "Helper": "Shell state resets after each command. Use cd to change this session’s directory."
+    "Placeholder": "Enter a command (Enter to run, ↑ / ↓ for history)",
+    "Helper": "Shell state resets after each command. Use standalone cd to change this session’s directory. ↑ / ↓ recalls retained history.",
+    "Search": "Filter retained lines…",
+    "TimeoutDefault": "{0} s (default)",
+    "TimeoutMax": "{0} s (max)"
   },
   "Navigation": {
     "Category": "Terminal"
+  },
+  "Summary": {
+    "RetainedLines": "Retained transcript in active session",
+    "LineCap": "/ {0:N0} line cap",
+    "Scope": "{0:N0} retained command turns · {1:N0} / {2:N0} history entries · {3:N0} sessions in partition",
+    "ActiveScope": " ({0:N0} running)"
+  },
+  "Ribbon": {
+    "Label": "Retained transcript stream and command-turn ribbon",
+    "Pruned": "{0:N0} pruned",
+    "BeforeTag": "Prior",
+    "BeforeCommand": "{0:N0} continued lines",
+    "Live": "Running",
+    "Canceling": "Canceling",
+    "IdleCaption": "Click or use ← → keys to jump across {0:N0} retained command turns ({1:N0} lines)",
+    "TurnCaption": "Turn {0}/{1} · {4} · {2} · {3:N0} lines",
+    "BeforeCaption": "Continued output before first retained input · {0:N0} lines",
+    "PrunedCaption": "Unretained head: removed {0:N0} earlier lines beyond the {1:N0}-line cap",
+    "PrunedLegend": "Pruned (unretained)",
+    "Errors": " ({0:N0} stderr)"
+  },
+  "Facts": {
+    "Label": "Active session execution context",
+    "RunningDirectory": "Running in",
+    "DirectoryNote": "Not a sandbox · standalone cd",
+    "DirectoryCaptured": "Session dir: {0}",
+    "ShellNote": "{0} · {1}",
+    "Latest": "Latest completed command",
+    "LatestFailure": "Latest execution failure",
+    "LatestNone": "No runs yet",
+    "LatestNoneNote": "No completed command in session",
+    "Limits": "Default timeout & retention",
+    "LimitsNote": "Default {0} s / max {1} s · {2:N0} history",
+    "Lines": "lines"
+  },
+  "Evidence": {
+    "RuntimeNote": "Target platform RID, not the loaded .NET patch version",
+    "Limits": "Effective host limits",
+    "LimitsNote": "The running host supplies these values. Retention measures line count.",
+    "DefaultTimeout": "Default timeout",
+    "MaxTimeout": "Max timeout",
+    "MaxOutput": "Max retained lines",
+    "MaxHistory": "Max history entries",
+    "InitializationNote": "Terminal could not initialize; commands cannot be admitted until the browser partition and host environment are ready.",
+    "NoSessionNote": "No active session exists in this browser partition; create a session to run commands in the host default directory.",
+    "FailureTitle": "Failed execution attempt",
+    "FailureNote": "This failed attempt is separate from the earlier completed result; no synthetic exit code is assigned.",
+    "NoExitCode": "None (did not complete normally)",
+    "OccurredAt": "Occurred",
+    "CommandId": "Command ID",
+    "Outcome": "Outcome",
+    "ResultTitle": "Latest completed command",
+    "CapturedOutput": "Captured command output ({0:N0} lines)",
+    "NoCapturedOutput": "No stdout or stderr lines were captured for this command.",
+    "None": "No active, completed, or failed command evidence is retained for this session yet.",
+    "CopyField": "Copy {0}"
+  },
+  "Output": {
+    "TruncatedTitle": "Session output truncated. Removed {0:N0} earlier line(s).",
+    "TruncatedBody": "Retention bounds line count only, not line length or byte size.",
+    "SessionTruncated": "Session output truncated. Removed {0:N0} earlier line(s).",
+    "ResultTruncated": "Output truncated. Removed {0:N0} earlier line(s).",
+    "DirectoryChanged": "Working directory changed to {0}",
+    "DirectoryMissing": "Directory not found: {0}",
+    "TimedOut": "Command timed out after {0} second(s).",
+    "Canceled": "Command canceled."
+  },
+  "Dialogs": {
+    "NewTitle": "New terminal session",
+    "NewDescription": "Create an in-memory session in this browser partition. The form starts from the active directory when available. Leave the name blank to generate one.",
+    "Name": "Session name (optional)",
+    "NamePlaceholder": "Automatically named when left blank",
+    "Directory": "Initial working directory (optional)",
+    "DirectoryHint": "The host uses {0} when the field is blank or the directory is unavailable.",
+    "Cancel": "Cancel",
+    "Create": "Create session",
+    "Close": "Close session",
+    "CloseTitle": "Close session “{0}”?",
+    "CloseDescription": "Closing removes this session, its retained transcript, and its history from this partition.",
+    "CloseRunning": "A command is currently running in this session. Closing requests cancellation, while the host continues draining the removed process.",
+    "ReplacementTitle": "Last retained session",
+    "CloseLast": "This is the final active session; the page will automatically create a fresh replacement session."
+  },
+  "Finding": {
+    "Prior": " The previous completed result (exit {0}, {1}) stays retained below.",
+    "Other": " Other sessions running in this partition: {0:N0}.",
+    "Canceling": "Cancellation was requested for {0} in {1} after {2}. Waiting for process and output drainage. Applied effects remain.",
+    "Running": "Command {0} is running in {1} ({2} elapsed, {3} s timeout cap). Leaving this page does not cancel execution.{4}",
+    "Failure": "The latest execution attempt {0} failed to start or drain in {1} with no exit code.{2}",
+    "Truncated": "Retained output reached the {0}-line cap, removing the earliest {1} lines (hatched on the ribbon).{2}",
+    "TimedOut": "Latest command {0} timed out in {1} after {2} (exit -1). Applied effects remain.{3}",
+    "Canceled": "Latest command {0} was canceled in {1} (exit -1, {2}). Applied effects remain.",
+    "Exited": "Latest command {0} exited in {1} with code {2} ({3}).{4}{5}",
+    "Completed": "Ready in {0}. Latest command {1} completed (exit 0, {2}).{3}",
+    "Ready": "{0} is ready in {1} with no retained output. Each command starts a fresh {2} process. Use standalone cd to change directory.",
+    "StderrLink": "{0:N0} retained stderr lines",
+    "HasStderr": " This transcript contains {0}.",
+    "NoStderr": " The retained transcript contains zero stderr lines."
   }
 }

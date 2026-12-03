@@ -1,49 +1,155 @@
 @using Monica.DevOps.Localization
 @using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.Terminal.State
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<TerminalResource> L
 
-<div class="terminal-target">
-    <div class="terminal-target__handle">
-        <span class="terminal-target__caption">@L["Labels:Session"]</span>
-        <MudMenu Label="@Session.Name" StartIcon="@MoIcons.Terminal" EndIcon="@MoIcons.ChevronDown"
-                 Variant="Variant.Filled" Color="Color.Primary" AriaLabel="@L["Actions:SelectSession"]" Disabled="@Disabled"
-                 AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" MaxHeight="360">
-            <ChildContent>
-                @foreach (var session in Sessions)
-                {
-                    <MudMenuItem Disabled="@Disabled" OnClick="@(() => Selected.InvokeAsync(session.Id))">
-                        <span class="terminal-choice"><strong>@session.Name</strong><code>@session.WorkingDirectory</code>
-                            <span>@(session.IsRunning ? L["States:Running"] : L["States:Ready"])</span></span>
-                    </MudMenuItem>
-                }
-            </ChildContent>
-        </MudMenu>
+@{
+    var active = TerminalPresentation.VisibleCommand(Session, ObservedAt);
+    var status = TerminalPresentation.Status(Session, active, L);
+    var latest = Session.LastResult;
+    var failure = Session.LastExecutionFailure;
+    var directory = active?.WorkingDirectory ?? Session.WorkingDirectory;
+    var runningCount = Sessions.Count(snapshot => TerminalPresentation.VisibleCommand(snapshot, ObservedAt) is not null);
+    var latestRole = failure is not null ? MoVisualRole.Error :
+        latest is not null ? TerminalPresentation.Status(latest, L).Role : MoVisualRole.Neutral;
+}
+
+<section class="mo-vl-panel tm-sig @status.Role.ToCssClass()" aria-label="@L["Summary:RetainedLines"]">
+    <div class="tm-session-bar">
+        <div class="tm-session-tabs" role="tablist" aria-label="@L["Labels:SessionRail"]">
+            @for (var i = 0; i < Sessions.Count; i++)
+            {
+                var index = i;
+                var candidate = Sessions[index];
+                var command = TerminalPresentation.VisibleCommand(candidate, ObservedAt);
+                var candidateStatus = TerminalPresentation.Status(candidate, command, L);
+                var selected = candidate.Id == Session.Id;
+                var badge = SessionBadge(candidate, command, candidateStatus.Label);
+                <button @key="candidate.Id" @ref="_tabs[index]" type="button" role="tab"
+                        id="@($"tm-session-{candidate.Id}")" aria-controls="tm-session-workbench"
+                        aria-selected="@(selected ? "true" : "false")" tabindex="@(selected ? 0 : -1)"
+                        data-terminal-keys="tabs" disabled="@NavigationDisabled"
+                        class="tm-sess-tab @candidateStatus.Role.ToCssClass() @(selected ? "is-active" : null)"
+                        @onclick="@(() => Selected.InvokeAsync(candidate.Id))"
+                        @onkeydown="@(args => OnTabKeyAsync(args, index))">
+                    <span class="tm-session-dot @(command is { CancellationRequested: false } ? "is-live" : null)" aria-hidden="true"></span>
+                    <span class="tm-sess-name" title="@candidate.Name">@candidate.Name</span>
+                    <span class="tm-sess-dir mo-vl-mono" title="@candidate.WorkingDirectory">@TerminalPresentation.Leaf(candidate.WorkingDirectory)</span>
+                    @if (badge is not null)
+                    {
+                        <span class="mo-vl-badge @candidateStatus.Role.ToCssClass()">@badge</span>
+                    }
+                </button>
+            }
+        </div>
+        <span class="tm-session-meta mo-vl-mono" title="@Session.Name">@Session.Name · #@Session.Revision.ToString("N0")</span>
     </div>
-    <div class="terminal-target__directory" tabindex="-1" @ref="_heading">
-        <span>@(Session.IsRunning ? L["Labels:RunningDirectory"] : L["Labels:WorkingDirectory"])</span>
-        <code>@(Session.ActiveCommand?.WorkingDirectory ?? Session.WorkingDirectory)</code>
-        @if (Environment is not null)
-        {
-            <small>@L["Labels:LocalProcess"] · @Environment.OperatingSystemFamily · @ShellName(Environment.ShellPath)</small>
-        }
+
+    <div class="tm-sig-hero">
+        <div class="tm-sig-decision">
+            <div class="tm-display-label">
+                <span>@L["Summary:RetainedLines"]</span>
+                <span class="mo-vl-status mo-vl-status--pill @status.Role.ToCssClass()">
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Label
+                </span>
+            </div>
+            <MoDisplayValue Compact="true" Class="tm-display" Value="@Session.Output.Length.ToString("N0")"
+                            Unit="@L["Summary:LineCap", Environment.MaxOutputLines]" />
+        </div>
+        <div class="tm-sig-finding">
+            <TerminalFinding Session="Session" Environment="Environment" ActiveCommand="active" OtherRunning="@(runningCount - (active is null ? 0 : 1))"
+                             OpenSheet="OpenSheet" ShowStderr="ShowStderr" />
+            @{
+                var scope = L["Summary:Scope", View.CommandTurnCount, Session.History.Length,
+                    Environment.MaxHistoryEntries, Sessions.Count].Value +
+                    (runningCount > 0 ? L["Summary:ActiveScope", runningCount].Value : string.Empty);
+            }
+            <p class="tm-scope-line" title="@scope">@scope</p>
+        </div>
     </div>
-    <div class="terminal-target__actions">
-        <MudMenu Icon="@MoIcons.MoreHorizontal" Disabled="@Disabled" AriaLabel="@L["Actions:More"]">
-            <MudMenuItem Icon="@MoIcons.ClearList" Disabled="@Disabled" OnClick="Clear">@L["Actions:Clear"]</MudMenuItem>
-            <MudMenuItem Icon="@MoIcons.Close" Disabled="@Disabled" OnClick="CloseSession">@L["Actions:CloseSession"]</MudMenuItem>
-        </MudMenu>
-    </div>
-</div>
+
+    <TerminalTranscriptRibbon @key="Session.Id" Session="Session" ActiveCommand="active" View="View" MaxOutputLines="Environment.MaxOutputLines"
+                              SelectedTurn="SelectedTurn" JumpTurn="JumpTurn" />
+
+    <dl class="tm-facts" aria-label="@L["Facts:Label"]">
+        @Fact(active is null ? L["Labels:WorkingDirectory"] : L["Facts:RunningDirectory"], directory, null,
+            active is not null && directory != Session.WorkingDirectory
+                ? L["Facts:DirectoryCaptured", Session.WorkingDirectory] : L["Facts:DirectoryNote"],
+            active is null ? MoVisualRole.Primary : MoVisualRole.Info, directory)
+        @Fact(L["Labels:Shell"], TerminalPresentation.Leaf(Environment.ShellPath), null,
+            L["Facts:ShellNote", string.Join(" ", Environment.ShellArguments), Environment.OperatingSystemDescription],
+            MoVisualRole.Third, $"{Environment.ShellPath} {string.Join(" ", Environment.ShellArguments)}")
+        @Fact(failure is not null ? L["Facts:LatestFailure"] : L["Facts:Latest"],
+            failure is not null ? L["States:ExecutionFailed"] : LatestValue(latest),
+            failure is null && latest is not null ? L["Labels:DurationValue", latest.Duration.TotalSeconds.ToString("F2")].Value : null,
+            failure?.Command ?? latest?.Command ?? L["Facts:LatestNoneNote"].Value, latestRole)
+        @Fact(L["Facts:Limits"], Environment.MaxOutputLines.ToString("N0"), L["Facts:Lines"],
+            L["Facts:LimitsNote", Environment.DefaultTimeoutSeconds, Environment.MaxTimeoutSeconds, Environment.MaxHistoryEntries],
+            Session.RemovedOutputLines > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral,
+            hatch: Session.RemovedOutputLines > 0)
+    </dl>
+</section>
 
 @code {
-    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = default!;
-    [Parameter] public IReadOnlyList<TerminalSessionSnapshot> Sessions { get; set; } = [];
-    [Parameter] public TerminalEnvironmentSnapshot? Environment { get; set; }
-    [Parameter] public bool Disabled { get; set; }
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<TerminalSessionSnapshot> Sessions { get; set; } = [];
+    [Parameter, EditorRequired] public TerminalEnvironmentSnapshot Environment { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
+    [Parameter] public DateTimeOffset? ObservedAt { get; set; }
+    [Parameter] public bool NavigationDisabled { get; set; }
+    [Parameter] public TerminalOutputLine? SelectedTurn { get; set; }
     [Parameter] public EventCallback<string> Selected { get; set; }
-    [Parameter] public EventCallback Clear { get; set; }
-    [Parameter] public EventCallback CloseSession { get; set; }
-    private ElementReference _heading;
-    internal ValueTask FocusTargetAsync() => _heading.FocusAsync();
-    private static string ShellName(string path) => path.Replace('\\', '/').Split('/').Last();
+    [Parameter] public EventCallback<string> OpenSheet { get; set; }
+    [Parameter] public EventCallback ShowStderr { get; set; }
+    [Parameter] public EventCallback<TerminalOutputLine?> JumpTurn { get; set; }
+
+    private ElementReference[] _tabs = [];
+
+    protected override void OnParametersSet()
+    {
+        if (_tabs.Length != Sessions.Count) _tabs = new ElementReference[Sessions.Count];
+    }
+
+    private async Task OnTabKeyAsync(KeyboardEventArgs args, int index)
+    {
+        var count = Sessions.Count;
+        var next = args.Key switch
+        {
+            "ArrowRight" => (index + 1) % count,
+            "ArrowLeft" => (index - 1 + count) % count,
+            "Home" => 0,
+            "End" => count - 1,
+            _ => index
+        };
+        if (next == index || NavigationDisabled) return;
+        await _tabs[next].FocusAsync();
+        await Selected.InvokeAsync(Sessions[next].Id);
+    }
+
+    private string? SessionBadge(TerminalSessionSnapshot session, TerminalActiveCommandSnapshot? command, string label) => session switch
+    {
+        _ when command is not null || session.LastExecutionFailure is not null => label,
+        { LastResult: { TimedOut: true } or { Canceled: true } } => label,
+        { LastResult.ExitCode: not 0 } => L["Labels:ExitValue", session.LastResult.ExitCode],
+        _ => null
+    };
+
+    private string LatestValue(TerminalCommandResultSnapshot? result) => result switch
+    {
+        null => L["Facts:LatestNone"],
+        { TimedOut: true } or { Canceled: true } => TerminalPresentation.Status(result, L).Label,
+        _ => L["Labels:ExitValue", result.ExitCode]
+    };
+
+    private static RenderFragment Fact(string label, string value, string? unit, string note, MoVisualRole role,
+        string? title = null, bool hatch = false) =>
+        @<div class="tm-fact">
+            <dt><span class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass() @(hatch ? "tm-hatch" : null)" aria-hidden="true"></span>@label</dt>
+            <dd>
+                <span title="@(title ?? value)">@value</span>
+                @if (unit is not null) { <small>@unit</small> }
+            </dd>
+            <dd class="tm-fact-note mo-vl-mono" title="@note">@note</dd>
+        </div>;
 }

@@ -1,45 +1,142 @@
+@using System.Collections.Immutable
+@using System.Text.Json
 @using Monica.DevOps.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.Terminal.State
 @inject IStringLocalizer<TerminalResource> L
 
-<div class="terminal-composer">
-    <div class="terminal-composer__row">
-        <div class="terminal-composer__field">
-            <MudTextField @ref="_input" T="string" Value="@Draft" ValueChanged="DraftChanged"
-                          Label="@L["Labels:Command"]" Placeholder="@L["Input:Placeholder"]"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true"
-                          Lines="1" Disabled="@Disabled" OnKeyDown="KeyDownAsync"
-                          UserAttributes="_inputAttributes" />
+<form class="tm-composer" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <div class="tm-composer-row">
+        <div class="tm-composer-field">
+            <span class="tm-prompt-tag mo-vl-mono" title="@Session.WorkingDirectory">
+                <span>@TerminalPresentation.Leaf(Session.WorkingDirectory)</span>
+                <b>@(Environment.OperatingSystemFamily == "Windows" ? ">" : "$")</b>
+            </span>
+            <input @ref="_input" type="text" class="tm-composer-input mo-vl-mono" value="@_initialDraft"
+                   data-terminal-keys="draft" data-terminal-initial-text="@_initialDraft" data-terminal-initial-input="@_initialBrowserDraft"
+                   data-terminal-draft-replacement="@_replacement" spellcheck="false" autocomplete="off" disabled="@Disabled"
+                   aria-label="@L["Labels:Command"]" placeholder="@L["Input:Placeholder"]" @oninput="EditAsync" @onkeydown="OnKeyAsync" />
         </div>
-        @if (Running)
-        {
-            <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@MoIcons.StopCircle"
-                       Disabled="@(!CanCancel)" OnClick="Cancel">
-                @(CancellationRequested ? L["States:CancellationRequested"] : L["Actions:Cancel"])
-            </MudButton>
-        }
-        else
-        {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                       Disabled="@(!CanRun)" OnClick="Run">@L["Actions:Run"]</MudButton>
-        }
+        <div class="tm-timeout-pick">
+            <MoIcon Class="tm-timeout-icon" Icon="@MoIcons.Timer" Size="14px" />
+            <MudSelect T="int" Class="tm-timeout" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
+                       Value="_timeoutSeconds" ValueChanged="SetTimeout" ToStringFunc="TimeoutLabel"
+                       Disabled="Disabled" aria-label="@L["Labels:Timeout"]" AnchorOrigin="Origin.BottomCenter"
+                       TransformOrigin="Origin.TopCenter">
+                @foreach (var timeout in _presets)
+                {
+                    <MudSelectItem T="int" Value="timeout">@TimeoutLabel(timeout)</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+        <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play"
+                   DropShadow="false" Disabled="@(!CanRun)" Class="tm-submit">@L["Actions:Run"]</MudButton>
     </div>
-    <p>@L["Input:Helper"]</p>
-</div>
+    <p class="tm-composer-help">@L["Input:Helper"]</p>
+</form>
 
 @code {
-    [Parameter] public string Draft { get; set; } = string.Empty;
-    [Parameter] public EventCallback<string> DraftChanged { get; set; }
-    [Parameter] public bool Disabled { get; set; }
-    [Parameter] public bool Running { get; set; }
-    [Parameter] public bool CancellationRequested { get; set; }
-    [Parameter] public bool CanRun { get; set; }
-    [Parameter] public bool CanCancel { get; set; }
-    [Parameter] public EventCallback Run { get; set; }
-    [Parameter] public EventCallback Cancel { get; set; }
-    private MudTextField<string>? _input;
-    private readonly Dictionary<string, object> _inputAttributes = new() { ["spellcheck"] = "false", ["autocomplete"] = "off" };
+    private static readonly int[] StandardPresets = [30, 60, 120, 300, 900];
 
-    internal ValueTask FocusAsync() => _input?.FocusAsync() ?? ValueTask.CompletedTask;
-    private Task KeyDownAsync(KeyboardEventArgs args) => args.Key == "Enter" && !args.ShiftKey && CanRun
-        ? Run.InvokeAsync() : Task.CompletedTask;
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalEnvironmentSnapshot Environment { get; set; } = null!;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool CanRun { get; set; }
+    [Parameter] public string Draft { get; set; } = string.Empty;
+    [Parameter] public string BrowserDraft { get; set; } = string.Empty;
+    [Parameter] public (long Revision, string ExpectedInput, string Value)? DraftReplacement { get; set; }
+    [Parameter] public EventCallback<string> DraftChanged { get; set; }
+    [Parameter] public EventCallback<string> Recall { get; set; }
+    [Parameter] public EventCallback<int> Run { get; set; }
+
+    private int[] _presets = [];
+    private TerminalEnvironmentSnapshot? _lastEnvironment;
+    private int _timeoutSeconds;
+    private ElementReference _input;
+    private int _historyIndex = -1;
+    private ImmutableArray<string> _recallHistory;
+    private string? _lastRecall;
+    private string _savedDraft = string.Empty;
+    private string _initialDraft = string.Empty;
+    private string _initialBrowserDraft = string.Empty;
+    private long _replacementRevision;
+    private string? _replacement;
+
+    protected override void OnInitialized()
+    {
+        // Once mounted, the input keeps its native value until an explicit draft replacement arrives.
+        _initialDraft = Draft;
+        _initialBrowserDraft = BrowserDraft;
+        _replacementRevision = DraftReplacement?.Revision ?? 0;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_lastEnvironment, Environment))
+        {
+            _lastEnvironment = Environment;
+            _timeoutSeconds = Environment.DefaultTimeoutSeconds;
+            _presets = StandardPresets.Where(timeout => timeout <= Environment.MaxTimeoutSeconds)
+                .Append(Environment.DefaultTimeoutSeconds).Append(Environment.MaxTimeoutSeconds).Distinct().Order().ToArray();
+        }
+        if (_historyIndex >= 0 && Draft != _lastRecall) ResetRecall();
+        if (DraftReplacement is { } replacement && replacement.Revision != _replacementRevision)
+        {
+            _replacementRevision = replacement.Revision;
+            _replacement = JsonSerializer.Serialize(new
+            {
+                revision = replacement.Revision,
+                expectedInput = replacement.ExpectedInput,
+                value = replacement.Value
+            });
+        }
+    }
+
+    internal ValueTask FocusAsync() => _input.FocusAsync(preventScroll: true);
+
+    private void SetTimeout(int value) => _timeoutSeconds = value;
+
+    private string TimeoutLabel(int value) => value == Environment.DefaultTimeoutSeconds
+        ? L["Input:TimeoutDefault", value]
+        : value == Environment.MaxTimeoutSeconds ? L["Input:TimeoutMax", value] : L["Labels:DurationValue", value];
+
+    private async Task SubmitAsync()
+    {
+        if (!CanRun) return;
+        ResetRecall();
+        await Run.InvokeAsync(_timeoutSeconds);
+    }
+
+    private Task EditAsync(ChangeEventArgs args)
+    {
+        ResetRecall();
+        return DraftChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+    }
+
+    private async Task OnKeyAsync(KeyboardEventArgs args)
+    {
+        if (Disabled || args.AltKey || args.CtrlKey || args.MetaKey || args.ShiftKey) return;
+        if (args.Key == "Enter")
+        {
+            await SubmitAsync();
+            return;
+        }
+        if (args.Key is not ("ArrowUp" or "ArrowDown") || Session.History.IsEmpty) return;
+        if (_historyIndex < 0)
+        {
+            if (args.Key == "ArrowDown") return;
+            _savedDraft = Draft;
+            _recallHistory = Session.History;
+        }
+
+        _historyIndex = Math.Clamp(_historyIndex + (args.Key == "ArrowUp" ? 1 : -1), -1, _recallHistory.Length - 1);
+        _lastRecall = _historyIndex >= 0 ? _recallHistory[^(1 + _historyIndex)] : _savedDraft;
+        await Recall.InvokeAsync(_lastRecall);
+    }
+
+    private void ResetRecall()
+    {
+        _historyIndex = -1;
+        _lastRecall = null;
+    }
 }

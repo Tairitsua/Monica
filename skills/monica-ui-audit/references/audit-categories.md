@@ -63,7 +63,7 @@ Indicators:
 - A native menu row keeps `width: 100%` while adding horizontal margins, extending its border box and focus outline past the clipped popover; verify every outline edge and the actual row bounds, not just the outer menu
 - An unconditional table `min-width` or column-width sum forces a scrollbar on empty/sparse results or on content that could fit with adaptive columns or native responsive rows
 - An empty table has no overflow but a visible header collapses, clips its label or leaves the declared columns short of the table's available width
-- A wrapper and native table container duplicate the same scroll ownership, or a table adds an unnecessary vertical bar inside an already scrolling dialog
+- Nested surfaces compete for scroll ownership. Check for a table that scrolls inside an already scrolling dialog or a compact finding with its own scrollbar when a separate view exposes full evidence. Verify that the full text and actions remain reachable.
 - Scrollbar paint or `overflow: hidden` masks a sizing defect by making required records, native controls or keyboard focus inaccessible
 - An ostensibly horizontal filter/tab strip has incidental vertical overflow from a negative child margin, clipped focus styling, or mismatched child/container height
 - Responsive cell CSS assumes an enum name is a media-query threshold, so a MudBlazor table stacks earlier than the page's local spacing rules
@@ -76,6 +76,7 @@ Indicators:
 - Text, controls, table cells or empty-state messages touch an ordinary panel edge because the wrapper supplies a background but no content inset; a dialog's padded outer shell is mistaken for an inset within each nested painted tab body
 - Native stacked table `DataLabel` pseudo-labels touch the phone surface edge although value wrappers are inset; ineffective row padding is mistaken for actual cell padding, or the empty row inherits a two-column label layout
 - Selection or row-action glyphs and focus bounds touch the surface edge despite a declared column width; native checkbox negative margins or compressed inner padding undo the intended inset, or selection replaces the focused input
+- A key-value detail row has two disconnected separators, especially when a value wraps. Paint one divider on the row wrapper and check that it spans the label, gutter, and value.
 - A full-width table's header, last row, hover/selected paint or pager covers its owner's rounded corners; only the outer border is rounded while descendant backgrounds remain square
 - A flush table has competing outer/inner radii, does not declare whether its owner clips painted corners or the table is inset, or broad overflow clipping hides focus indicators, required local scrolling or overlay content
 - A rounded notice, callout or inner card meets an enclosing surface edge while retaining its own radius or border, creating competing corners; a selected segment's border or shadow makes its apparent top/bottom inset unequal
@@ -131,7 +132,7 @@ Indicators:
 - Border radii drift from the theme baseline without an intentional component contract, grow across nested surfaces, or global theme selectors override component-owned geometry
 - The implementation loses the prototype's typography, density, spacing rhythm, composition, surface roles, width utilization, or responsive reflow
 - Prototype acceptance checks only wide and phone layouts or lack matched owner widths; intermediate native breakpoints silently change the layout, or small repeated markers, icon tiles, badges and selected segments differ without rendered measurements
-- A compact control's wrapper appears aligned while its painted input, adornment, minimum height or native margin changes the toolbar geometry; inspect the computed inner control and the adjacent group together, including its dark-mode outline
+- A compact control's wrapper appears aligned while its painted input, adornment, minimum height, or native margin changes the toolbar geometry. Inspect wrapper and native focus paint together in both themes. Open the popup and check its alignment against the full visible trigger.
 - A table cell merges independent state and severity into one paint role, or a portaled inspector's title badges, actions and tabs drift onto different gutters; compare the actual combined state and the stationary-to-scrolling boundary in the adopted design
 - Interface, hierarchy, and diagnostic text have no deliberate font-role separation, or monospace is used broadly as decoration
 - A font declared by the prototype/source is missing from local WOFF2 assets, lacks `@font-face`, fails offline, has no explicit fallback stack/CJK coverage, or is silently replaced by a fallback
