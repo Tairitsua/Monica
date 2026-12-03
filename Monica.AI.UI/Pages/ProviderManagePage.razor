@@ -31,10 +31,8 @@
     @if (State.IsBusy) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Administration:Loading"]" /> }
     @if (State.Error is { } error)
     {
-        <MudAlert Icon="@(State.IsStale ? MoIcons.Warning : MoIcons.Error)" Severity="@(State.IsStale ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined">@error
-            @if (State.IsStale) { <span>@L["Administration:RetainedSnapshot"]</span> }
-            <MudButton Class="mo-vl-button" Ripple="false" OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
-        </MudAlert>
+        <AIWorkspaceSnapshotNotice Diagnostic="@error" RetainedAt="@(State.IsStale ? State.CapturedAt : null)"
+                                   Busy="@State.IsBusy" Retry="RefreshAsync" />
     }
     @if (!State.HasLoaded)
     {
@@ -42,9 +40,12 @@
     }
     else if (Providers.Count == 0)
     {
-        <section class="aiw-sig"><MoContentState><MoIcon Icon="@MoIcons.Network" Size="24px" /><h2>@L["Administration:NoProviders"]</h2><p>@L["Settings:EmptyProviders"]</p>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => EditProviderAsync(null))">@L["Settings:AddProvider"]</MudButton>
-        </MoContentState></section>
+        <AIWorkspaceEmptyState Icon="@MoIcons.Network" Title="@L["Administration:NoProviders"]" Description="@L["Settings:EmptyProviders"]">
+            <Actions>
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
+                           Disabled="@State.IsBusy" OnClick="@(() => EditProviderAsync(null))">@L["Settings:AddProvider"]</MudButton>
+            </Actions>
+        </AIWorkspaceEmptyState>
     }
     else
     {
@@ -146,7 +147,7 @@
                                 var model = row.Model;
                                 var provider = row.Provider;
                                 <tr @key="ModelKey(provider, model)" class="@(Same(Inspect, ModelKey(provider, model)) ? "is-selected" : null)">
-                                    <td>
+                                    <td data-label="@L["Model:Label"]">
                                         <div class="model-cell-head">
                                             <a class="aiw-row-link" href="@InspectHref(provider, model)">
                                                 <MoIcon Icon="@(model.Kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Brackets)" Size="15px" />
@@ -295,7 +296,7 @@
                         }
                         @if (provider.Configuration.Models.Count == 0) { <small class="aiw-sub-meta">@L["Workspace:NoModels"]</small> }
                     </div>
-                    <span class="aiw-lane-inspect"><a class="lane-detail-link" href="@InspectHref(provider)">@L["Workspace:Inspect"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a></span>
+                    <span class="aiw-lane-inspect"><a class="lane-detail-link" href="@InspectHref(provider)">@L["Workspace:InspectCapacityProvider"] <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></a></span>
                 </article>
             }
         </div>

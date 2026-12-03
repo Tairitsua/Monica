@@ -1,0 +1,7 @@
+.snapshot-retry {
+    color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary));
+    font-weight: 600;
+    text-decoration-color: currentColor;
+    text-underline-offset: 2px;
+}
+.snapshot-detail { margin: 4px 0 0; overflow-wrap: anywhere; }

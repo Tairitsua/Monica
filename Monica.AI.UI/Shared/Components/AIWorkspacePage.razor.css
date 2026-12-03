@@ -17,9 +17,9 @@
 }
 .aiw-page ::deep .aiw-decision {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
     align-items: end;
-    gap: 18px 18px;
+    gap: 18px 44px;
     padding: 24px 26px 20px;
 }
 .aiw-page ::deep .aiw-decision-label,
@@ -28,7 +28,7 @@
 .aiw-page ::deep .aiw-decision-value { display: flex; align-items: baseline; flex-wrap: wrap; line-height: 1.06; margin-top: 6px; }
 .aiw-page ::deep .aiw-decision-value strong { font-size: clamp(48px, 6vw, 72px); font-weight: 400; letter-spacing: -.06em; font-variant-numeric: tabular-nums; line-height: 1; }
 .aiw-page ::deep .aiw-decision-value > span { color: var(--mud-palette-text-secondary); font-size: 20px; }
-.aiw-page ::deep .aiw-finding { justify-self: end; max-width: 74ch; margin: 0 0 4px; font-size: 14px; line-height: 1.8; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.aiw-page ::deep .aiw-finding { justify-self: end; max-width: 68ch; margin: 0 0 4px; font-size: 14px; line-height: 1.8; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
 .aiw-page ::deep .aiw-reasons { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
 .aiw-page ::deep :is(.aiw-reasons > span,.aiw-legend > span,.aiw-metric > span) { display: inline-flex; align-items: center; gap: 7px; color: var(--mud-palette-text-secondary); font-size: 12px; }
 .aiw-page ::deep .aiw-reasons b { color: var(--mud-palette-text-primary); font-size: 12px; font-weight: 600; }

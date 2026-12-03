@@ -1,0 +1,31 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<AIResource> L
+@inject MoTimeFormatter UiTime
+
+<MoSemanticCallout Compact="true" Severity="@(RetainedAt is null ? MoVisualRole.Error : MoVisualRole.Warning)"
+                   Title="@L[RetainedAt is null ? "Workspace:WorkspaceActionFailed" : "Workspace:RetainedSnapshotTitle"]">
+    @if (RetainedAt is { } time)
+    {
+        <span>@L["Workspace:RetainedSnapshotBody", UiTime.FormatTime(time)]</span>
+        @(" ")
+    }
+    <button type="button" class="mo-vl-link snapshot-retry" disabled="@Busy" @onclick="Retry">@L["Capabilities:Administration:Retry"]</button>
+    <p class="snapshot-detail">@Diagnostic</p>
+</MoSemanticCallout>
+
+@code {
+    /// <summary>The server diagnostic associated with the refresh failure.</summary>
+    [Parameter, EditorRequired] public required string Diagnostic { get; set; }
+
+    /// <summary>The capture time of the retained snapshot, if available.</summary>
+    [Parameter] public DateTimeOffset? RetainedAt { get; set; }
+
+    /// <summary>Whether a refresh or configuration command is running.</summary>
+    [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Requests a fresh snapshot.</summary>
+    [Parameter, EditorRequired] public EventCallback Retry { get; set; }
+}

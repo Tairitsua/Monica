@@ -25,12 +25,31 @@
     @if (Busy) { <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Capabilities:Administration:Loading"]" /> }
     @if (_state.Error is { } error)
     {
-        <MudAlert Icon="@(_state.IsStale ? MoIcons.Warning : MoIcons.Error)" Severity="@(_state.IsStale ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined">@error
-            @if (_state.IsStale) { <span>@L["Capabilities:Administration:PreviousData"]</span> }
-            <MudButton Class="mo-vl-button" Ripple="false" OnClick="RefreshAsync">@L["Capabilities:Administration:Retry"]</MudButton>
-        </MudAlert>
+        <AIWorkspaceSnapshotNotice Diagnostic="@error" RetainedAt="@(_state.IsStale ? _state.CapturedAt : null)"
+                                   Busy="@Busy" Retry="RefreshAsync" />
     }
-    @if (_state.Management is { } management)
+    @if (_state.Management is { } emptyManagement && Entries.Count == 0)
+    {
+        @if (IsSkill)
+        {
+            <AIWorkspaceEmptyState Icon="@MoIcons.Puzzle" Role="MoVisualRole.Neutral"
+                                   Title="@L["Workspace:EmptySkillsTitle"]" Description="@L["Workspace:EmptySkillsBody"]" />
+            @if (emptyManagement.FileSkillSources.Count > 0)
+            {
+                @FileSources(emptyManagement.FileSkillSources)
+            }
+        }
+        else
+        {
+            <AIWorkspaceEmptyState Icon="@MoIcons.Workflow" Title="@L["Workspace:EmptyMcpTitle"]" Description="@L["Workspace:EmptyMcpBody"]">
+                <Actions>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
+                               Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                </Actions>
+            </AIWorkspaceEmptyState>
+        }
+    }
+    else if (_state.Management is { } management)
     {
         @if (IsSkill) { @SkillsSignature(management) @FileSources(management.FileSkillSources) }
         else { @McpSignature(management) }
@@ -74,7 +93,7 @@
             </div>
             @if (VisibleEntries.Count == 0)
             {
-                <MoContentState Compact="true">@L[Entries.Count == 0 ? "Capabilities:Administration:CatalogEmpty" : "Capabilities:Administration:NoMatches"]</MoContentState>
+                <MoContentState Compact="true">@L["Capabilities:Administration:NoMatches"]</MoContentState>
             }
             else
             {
@@ -294,7 +313,7 @@
                 {
                     var related = Related(entry);
                     <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
-                        <td>@Identity(entry)</td>
+                        <td data-label="@L["Workspace:SkillInventoryIdentity"]">@Identity(entry)</td>
                         <td data-label="@L["Workspace:SkillInventorySource"]">
                             <div>
                                 <span class="mo-vl-capsule @(entry.SourceKind == AgentCapabilitySourceKind.ExternalFile ? "mo-vl-role--info" : "mo-vl-role--third")">@L[SourceKey(entry)]</span>
@@ -388,7 +407,7 @@
                     var probe = _state.Probe(entry.Key);
                     var endpoint = entry.McpExternalProfile?.Endpoint ?? entry.McpDisplayUrl ?? entry.McpEndpointPath;
                     <tr @key="entry.Key" class="@(Same(Inspect, entry.Key) ? "is-selected" : null)">
-                        <td>@Identity(entry, showTransport: true)</td>
+                        <td data-label="@L["Workspace:EntryTransport"]">@Identity(entry, showTransport: true)</td>
                         <td data-label="@L["Workspace:McpDirection"]">
                             <span class="mo-vl-badge @(entry.McpSourceKind == McpCatalogSourceKind.ExternalClient ? "mo-vl-role--info" : "mo-vl-role--third")">@L[DirectionKey(entry)]</span>
                             <span class="aiw-sub-meta">@L[entry.IsUserManaged ? "Capabilities:Mcp:UserManaged" : "Capabilities:Administration:CodeManaged"]</span>

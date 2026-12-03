@@ -50,7 +50,6 @@
 .aiw-path-skills { overflow-wrap: anywhere; }
 .aiw-table .aiw-endpoint-code { max-width: min(17vw,180px); }
 @container ai-workspace (max-width: 860px) {
-    .aiw-skill-inventory tbody td:first-child::before, .aiw-mcp-inventory td:first-child::before { content: none; }
     .skill-entry-actions { justify-content: flex-start; }
     .mcp-row-actions { flex-wrap: wrap; justify-content: flex-start; }
     .aiw-table .aiw-endpoint-code { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

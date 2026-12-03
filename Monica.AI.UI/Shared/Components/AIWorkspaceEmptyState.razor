@@ -1,0 +1,25 @@
+@using Monica.UI.Shared.Components.Visual
+
+<section class="aiw-empty-state mo-vl-surface">
+    <span class="mo-vl-tile @Role.ToCssClass()" aria-hidden="true"><MoIcon Icon="@Icon" Size="18px" /></span>
+    <h2>@Title</h2>
+    <p>@Description</p>
+    @Actions
+</section>
+
+@code {
+    /// <summary>The icon that identifies the empty inventory.</summary>
+    [Parameter, EditorRequired] public required string Icon { get; set; }
+
+    /// <summary>The empty state heading.</summary>
+    [Parameter, EditorRequired] public required string Title { get; set; }
+
+    /// <summary>Explains how entries can appear in the inventory.</summary>
+    [Parameter, EditorRequired] public required string Description { get; set; }
+
+    /// <summary>The semantic role of the icon tile.</summary>
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+
+    /// <summary>The optional action for adding the first entry.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

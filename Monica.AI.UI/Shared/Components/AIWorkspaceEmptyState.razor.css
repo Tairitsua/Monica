@@ -1,0 +1,15 @@
+.aiw-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 22px 22px 24px;
+    line-height: 1.5;
+}
+.aiw-empty-state .mo-vl-tile { width: 36px; height: 36px; border-radius: 10px; }
+.aiw-empty-state .mo-vl-role--neutral {
+    color: var(--mud-palette-text-secondary);
+    background: var(--mud-palette-background-gray);
+}
+.aiw-empty-state h2 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: inherit; }
+.aiw-empty-state p { margin: 0; max-width: 62ch; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
