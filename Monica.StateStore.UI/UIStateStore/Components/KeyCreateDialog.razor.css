@@ -1,106 +1,21 @@
-.key-dialog-heading,
-.key-dialog-body,
-.key-dialog-actions {
-    box-sizing: border-box;
-    min-width: 0;
-    color: var(--mud-palette-text-primary);
-}
-
-.key-dialog-heading {
-    padding: 20px 56px 16px 24px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
-.key-dialog-heading ::deep .mo-dialog-heading {
-    font-family: var(--mud-typography-default-family);
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.4;
-}
-
-.key-dialog-provider {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    margin: 8px 0 0;
-    font-size: .875rem;
-    line-height: 1.5;
-}
-
-.key-dialog-provider span {
-    color: var(--mud-palette-text-secondary);
-}
-
-.key-dialog-provider code {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-family: var(--mo-font-family-mono);
-    font-size: inherit;
-}
-
-.key-dialog-body {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding: 24px;
-}
-
-.key-dialog-body ::deep .mud-input-control {
-    min-width: 0;
-}
-
-.key-dialog-body ::deep .mud-input-helper-text {
-    overflow-wrap: anywhere;
-    line-height: 1.5;
-}
-
-.key-dialog-actions ::deep .mud-button-label {
-    white-space: normal;
-}
-
-.key-dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+.key-create-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.key-create-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.key-create-name label { color: var(--mud-palette-text-primary); font-size: 12.5px; font-weight: 600; }
+.key-create-name input {
     width: 100%;
-    padding: 16px 24px 20px;
-    border-top: 1px solid var(--mud-palette-lines-default);
+    min-height: 37px;
+    padding: 8px 11px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 6px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font-size: 13px;
 }
-
-.key-dialog-body ::deep .key-dialog__diagnostic-input input {
-    font-family: var(--mo-font-family-mono);
-    font-size: .875rem;
+.key-create-name input:focus-visible {
+    outline: none;
+    border-color: var(--mud-palette-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--mud-palette-primary) 20%, transparent);
 }
-
-@media (max-width: 600px) {
-    .key-dialog-heading {
-        padding: 16px 48px 16px 18px;
-    }
-
-    .key-dialog-body {
-        gap: 18px;
-        padding: 20px 18px;
-    }
-
-    .key-dialog-actions {
-        padding: 16px 18px;
-    }
+@container key-dialog (max-width: 520px) {
+    .key-create-fields { grid-template-columns: minmax(0, 1fr); }
 }
-
-.key-dialog-body,
-.key-dialog-actions {
-    --state-dialog-primary-ink: color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary));
-}
-
-.key-dialog-actions ::deep .state-dialog-primary-text.mud-button-text-primary:not(:disabled):not(.mud-disabled) {
-    color: var(--state-dialog-primary-ink) !important;
-}
-
-.key-dialog-body ::deep .mud-input-control:not(.mud-input-error):not(.mud-disabled):not(:has(input:disabled, textarea:disabled)) .mud-input:not(.mud-input-error):focus-within ~ label.mud-input-label-inputcontrol:not(.mud-input-error):not(.mud-disabled) {
-    color: var(--state-dialog-primary-ink) !important;
-}
-
-
-.key-dialog-hint {margin:-8px 0 0;color:var(--mud-palette-text-secondary);font-size:12px;line-height:1.6;}

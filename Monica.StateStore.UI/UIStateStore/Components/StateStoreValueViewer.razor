@@ -1,55 +1,114 @@
-@using Monica.UI.Shared.Components.Json
 @using System.Text.Json
+@using Monica.UI.Shared.Components.Json
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<StateStoreResource> L
 
-<div class="value-viewer">
-    <header><strong>@L["KeyExplorer:Labels:ValuePreview"]</strong><div class="value-tools"><div class="view-switch" role="group" aria-label="@L["Workbench:ValueViews"]">
-        @foreach (var mode in new[] { (Id: "Formatted", Label: "JSON"), (Id: "Fields", Label: L["Workbench:Fields"]) })
-        {
-            <button type="button" disabled="@(mode.Id == "Fields" && !HasFields)" aria-pressed="@(_mode == mode.Id ? "true" : "false")" @onclick="() => _mode = mode.Id">@mode.Label</button>
-        }
-    </div>@if (_mode == "Fields") { <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" OnClick="OnCopy" aria-label="@L["Workbench:CopyValue"]" /> }</div></header>
-    @if (_mode == "Fields" && HasFields)
-    {
-        <div class="json-fields">
-            @foreach (var field in Fields())
-            {
-                <div class="json-field"><code>@field.Name</code><div>
-                    @if (field.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                    {
-                        <details><summary>@L[field.Value.ValueKind == JsonValueKind.Object ? "Workbench:Object" : "Workbench:Array"]</summary><MoJson Value="@field.Value.GetRawText()" ShowToolbar="false" ShowLineNumbers="false" ShowStatus="false" MaxHeight="240px" /></details>
-                    }
-                    else { <code class="@ValueClass(field.Value.ValueKind)">@field.Value.GetRawText()</code> }
-                </div></div>
-            }
+<div class="ss-viewer">
+    <header class="ss-viewer-bar">
+        <div class="ss-viewer-left">
+            <strong>@L["Evidence:Value"]</strong>
+            <span class="mo-vl-capsule @(_root is not null ? "mo-vl-role--success" : "mo-vl-role--neutral")">@L[_root is not null ? "Evidence:ValidJson" : "Evidence:PlainText"]</span>
+            <span class="ss-viewer-lines mo-vl-mono">@L["Evidence:Lines", _mode == ViewMode.Raw || _lineCount == 0 ? _rawLineCount : _lineCount]</span>
         </div>
+        <div class="ss-viewer-tools">
+            @if (_mode == ViewMode.Formatted)
+            {
+                <label class="ss-find-box">
+                    <MoIcon Icon="@MoIcons.Search" Size="14px" />
+                    <input type="search" @bind="_find" @bind:event="oninput" aria-label="@L["Evidence:FindValue"]" placeholder="@L["Evidence:FindValue"]" />
+                    @if (!string.IsNullOrEmpty(_find)) { <span class="ss-find-count mo-vl-mono" role="status" aria-label="@L["Evidence:FindCount", _matches]">@_matches</span> }
+                </label>
+            }
+            <div class="ss-seg ss-viewer-seg" role="group" aria-label="@L["Workbench:ValueViews"]">
+                @foreach (var mode in Modes)
+                {
+                    <button type="button" aria-pressed="@(_mode == mode.Mode ? "true" : "false")"
+                            disabled="@(mode.Mode == ViewMode.Fields && !HasFields)" @onclick="() => _mode = mode.Mode">@L[mode.Label]</button>
+                }
+            </div>
+            @if (_mode != ViewMode.Fields)
+            {
+                <button type="button" class="ss-outline ss-wrap-button" title="@L["Evidence:Wrap"]" aria-label="@L["Evidence:Wrap"]"
+                        aria-pressed="@(_wrap ? "true" : "false")" @onclick="() => _wrap = !_wrap"><MoIcon Icon="@MoIcons.Text" Size="15px" /></button>
+            }
+            <MoCopyButton Value="@Value" Label="@L["Evidence:CopyRaw"]">@L["Evidence:CopyRaw"]</MoCopyButton>
+        </div>
+    </header>
+    @if (_mode == ViewMode.Fields && HasFields)
+    {
+        <div class="ss-fields-wrap">
+            <table class="ss-table ss-fields-table">
+                <thead><tr><th scope="col">@L["Evidence:FieldName"]</th><th scope="col">@L["Evidence:FieldType"]</th><th scope="col">@L["Evidence:Value"]</th></tr></thead>
+                <tbody>
+                    @foreach (var field in Fields())
+                    {
+                        var kind = field.Value.ValueKind;
+                        <tr>
+                            <td class="ss-field-key mo-vl-mono" data-label="@L["Evidence:FieldName"]">@field.Name</td>
+                            <td class="ss-field-kind" data-label="@L["Evidence:FieldType"]"><span class="mo-vl-badge mo-vl-mono mo-vl-role--neutral">@L[FieldType(kind)]</span></td>
+                            <td class="ss-field-val" data-label="@L["Evidence:Value"]">
+                                @if (kind is JsonValueKind.Array or JsonValueKind.Object)
+                                {
+                                    var count = kind == JsonValueKind.Array ? field.Value.GetArrayLength() : field.Value.EnumerateObject().Count();
+                                    <details class="ss-nested-details">
+                                        <summary class="mo-vl-mono">@L[kind == JsonValueKind.Array ? "Evidence:ArraySummary" : "Evidence:ObjectSummary", count]</summary>
+                                        <MoJson Value="@field.Value.GetRawText()" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" MaxHeight="240px" />
+                                    </details>
+                                }
+                                else { <code class="mo-vl-mono @ScalarRole(kind).ToCssClass() ss-field-scalar">@field.Value.GetRawText()</code> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else if (_mode == ViewMode.Raw)
+    {
+        <pre class="ss-raw-pre mo-vl-mono @(_wrap ? "is-wrap" : null)" tabindex="0" aria-label="@L["Evidence:Raw"]">@Value</pre>
     }
     else
     {
-        <div class="json-preview"><MoJson Value="@Value" AllowPlainText="true" ShowToolbar="true" /></div>
+        <div class="ss-json-projection">
+            <MoJson Value="@Value" AllowPlainText="true" ShowToolbar="false" ShowStatus="false" WrapLines="@_wrap" MaxHeight="100%"
+                    SearchText="@_find" ReadoutChanged="UpdateReadout" Label="@L["Evidence:Formatted"]" />
+        </div>
     }
 </div>
 
 @code {
     /// <summary>Gets or sets the exact raw value. Untrusted content is rendered as encoded text.</summary>
     [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
-    /// <summary>Gets or sets the selected key identity; changing it resets the subordinate value view.</summary>
+    /// <summary>Gets or sets the selected key identity. A new key starts in the formatted view.</summary>
     [Parameter] public string? Identity { get; set; }
-    /// <summary>Gets or sets the action that copies the original value rather than its formatted projection.</summary>
-    [Parameter] public EventCallback OnCopy { get; set; }
     private string? _source, _identity;
-    private string _mode = "Formatted";
+    private ViewMode _mode;
     private JsonElement? _root;
+    private bool _wrap;
+    private string? _find;
+    private int _matches, _lineCount, _rawLineCount;
     private bool HasFields => _root?.ValueKind is JsonValueKind.Object or JsonValueKind.Array;
+
+    private static readonly (ViewMode Mode, string Label)[] Modes =
+        [(ViewMode.Formatted, "Evidence:Formatted"), (ViewMode.Fields, "Workbench:Fields"), (ViewMode.Raw, "Evidence:Raw")];
+
     protected override void OnParametersSet()
     {
-        if (_identity != Identity) { _identity = Identity; _mode = "Formatted"; }
+        if (_identity != Identity)
+        {
+            _identity = Identity; _mode = ViewMode.Formatted; _find = null; _wrap = false;
+        }
         if (_source == Value) return;
-        _source = Value; _root = null;
+        _source = Value;
+        _root = null;
+        _rawLineCount = Value.Replace("\r\n", "\n").Replace('\r', '\n').Count(character => character == '\n') + 1;
         try { using var json = JsonDocument.Parse(Value); _root = json.RootElement.Clone(); }
         catch (JsonException) { }
-        if (_mode == "Fields" && !HasFields) _mode = "Formatted";
+        if (_mode == ViewMode.Fields && !HasFields) _mode = ViewMode.Formatted;
     }
+
+    private void UpdateReadout(MoJsonReadout readout) { _lineCount = readout.LineCount; _matches = readout.MatchCount; }
+
     private IEnumerable<(string Name, JsonElement Value)> Fields()
     {
         if (_root?.ValueKind == JsonValueKind.Object)
@@ -57,11 +116,24 @@
         else if (_root?.ValueKind == JsonValueKind.Array)
         {
             var index = 0;
-            foreach (var value in _root.Value.EnumerateArray()) yield return ((index++).ToString(System.Globalization.CultureInfo.InvariantCulture), value);
+            foreach (var value in _root.Value.EnumerateArray()) yield return ($"[{index++}]", value);
         }
     }
-    private static string ValueClass(JsonValueKind kind) => kind switch
+
+    private static string FieldType(JsonValueKind kind) => kind switch
     {
-        JsonValueKind.String => "json-string", JsonValueKind.Number => "json-number", _ => "json-literal"
+        JsonValueKind.True or JsonValueKind.False => "Evidence:FieldBoolean",
+        JsonValueKind.Object => "Workbench:Object",
+        JsonValueKind.Array => "Workbench:Array",
+        JsonValueKind.String => "Evidence:FieldString",
+        JsonValueKind.Number => "Evidence:FieldNumber",
+        _ => "Evidence:FieldNull"
     };
+
+    private static MoVisualRole ScalarRole(JsonValueKind kind) => kind switch
+    {
+        JsonValueKind.String => MoVisualRole.Success, JsonValueKind.Number => MoVisualRole.Warning, _ => MoVisualRole.Info
+    };
+
+    private enum ViewMode { Formatted, Fields, Raw }
 }

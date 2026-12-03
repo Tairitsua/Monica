@@ -38,10 +38,10 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleStateStore>();
+        module.Require<ModuleSystem>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option =>
         {
             option.AddResource<StateStoreResource>();
-            option.AddResource<ModuleSystemResource>();
         });
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
             option.ConfigureNavigation(static registry =>
@@ -84,14 +84,20 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
 public class ModuleStateStoreUIOption : ModuleOptions<ModuleStateStoreUI>
 {
     /// <summary>
-    /// Default Key scan mode
+    /// Default glob submitted when the Data browser opens a scan-capable provider. Defaults to <c>*</c>.
     /// </summary>
     public string DefaultScanPattern { get; set; } = "*";
 
     /// <summary>
-    /// Maximum number of keys per page
+    /// Maximum number of matches displayed from one completed scan. Defaults to 50. The scan counts all matches.
     /// </summary>
     public int MaxKeysPerPage { get; set; } = 50;
+
+    /// <summary>
+    /// Runs the initial scan when opening a scan-capable provider without a committed URL query. Defaults to true.
+    /// Turn it off when operators should explicitly submit a pattern before the provider enumerates keys.
+    /// </summary>
+    public bool AutoScanOnOpen { get; set; } = true;
 
     /// <summary>
     /// Allow editing of Key (set to false for read-only mode)

@@ -67,6 +67,9 @@ public sealed class ModuleRuntimeSnapshot
     public long SerialPhaseDurationMs =>
         _application.Profiling.GetModuleSerialPhaseDuration(ModuleType);
 
+    /// <summary>Checks whether a named option profile is present in this composed module without reading its values.</summary>
+    public bool HasOptionProfile(string name) => RegisterInfo.TryGetProfile(name, out _);
+
     internal ModuleRegistrationState RegisterInfo { get; }
 
     /// <inheritdoc />

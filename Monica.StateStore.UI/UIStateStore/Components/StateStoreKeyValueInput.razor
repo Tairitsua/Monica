@@ -1,0 +1,45 @@
+@using Monica.UI.Shared.Components.Json
+@inject IStringLocalizer<StateStoreResource> L
+
+<div class="key-value-field">
+    <div class="key-value-heading">
+        <label for="@_inputId">@L["KeyEditor:Labels:JsonValue"]</label>
+        <div class="key-value-tools">
+            <span class="mo-vl-capsule @(_formatted is null ? "mo-vl-role--neutral" : "mo-vl-role--success")" role="status">
+                @L[_formatted is null ? "KeyEditor:Labels:PlainText" : "KeyEditor:Labels:ValidJson"]
+            </span>
+            @if (!ReadOnly)
+            {
+                <button type="button" class="key-value-format" disabled="@(Disabled || _formatted is null)" @onclick="FormatAsync">
+                    <MoIcon Icon="@MoIcons.Braces" Size="15px" />@L["KeyEditor:Actions:FormatJson"]
+                </button>
+            }
+        </div>
+    </div>
+    <textarea id="@_inputId" class="mo-vl-mono" rows="@Rows" spellcheck="false" autocomplete="off"
+              disabled="@Disabled" readonly="@ReadOnly" aria-describedby="@_hintId"
+              @bind:get="Value" @bind:set="ValueChanged.InvokeAsync" @bind:event="oninput"></textarea>
+    <p id="@_hintId">@L["KeyEditor:Labels:JsonHelperText"]</p>
+</div>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public int Rows { get; set; } = 12;
+    [Parameter] public bool ReadOnly { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    private readonly string _inputId = $"ss-key-value-{Guid.NewGuid():N}";
+    private readonly string _hintId = $"ss-key-value-help-{Guid.NewGuid():N}";
+    private string? _priorValue;
+    private string? _formatted;
+
+    protected override void OnParametersSet()
+    {
+        if (_priorValue == Value) return;
+        _priorValue = Value;
+        _formatted = MoJson.TryFormat(Value, out var formatted) ? formatted : null;
+    }
+
+    private Task FormatAsync() => _formatted is { } formatted ? ValueChanged.InvokeAsync(formatted) : Task.CompletedTask;
+}
