@@ -41,6 +41,13 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
     /// <summary>Gets or sets the application buffer budget for Kafka key, value and header bytes. Defaults to 64 MiB.
     /// A single larger record can run alone. Native prefetch and transient deserialization allocations are separate.</summary>
     public long MaxBufferedBytes { get; set; } = 64L * 1024 * 1024;
+    /// <summary>Gets or sets the completed-record threshold for a group offset commit. Defaults to 64.
+    /// A value of one also holds the next record in each partition until its previous commit succeeds.</summary>
+    public int CommitBatchSize { get; set; } = 64;
+    /// <summary>Gets or sets the target maximum age of a completed record before attempting a commit. Defaults to 250 ms.</summary>
+    public TimeSpan CommitInterval { get; set; } = TimeSpan.FromMilliseconds(250);
+    /// <summary>Gets or sets the maximum combined in-flight and completed but unconfirmed records. Defaults to 256.</summary>
+    public int MaxUncommittedMessages { get; set; } = 256;
     /// <summary>Gets or sets the total processing attempts before applying the failure action. Defaults to three.</summary>
     public int ProcessingMaxAttempts { get; set; } = 3;
     /// <summary>Disposition after processing attempts are exhausted. Block retains the partition by default.</summary>
@@ -104,6 +111,9 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ConsumerFetchMessageMaxBytes);
         ArgumentOutOfRangeException.ThrowIfLessThan(ConsumerFetchMaxBytes, ConsumerFetchMessageMaxBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ConsumerQueuedMaxMessagesKbytes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(CommitBatchSize);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxUncommittedMessages);
+        ValidateTimeout(CommitInterval, nameof(CommitInterval));
         ValidateTimeout(RetryDelay, nameof(RetryDelay));
         ValidateTimeout(ConsumerMaxPollInterval, nameof(ConsumerMaxPollInterval));
         ValidateTimeout(ConsumerSessionTimeout, nameof(ConsumerSessionTimeout));

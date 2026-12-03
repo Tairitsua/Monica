@@ -6,7 +6,7 @@ using Monica.Kafka;
 namespace Monica.DataChannel.Providers.Kafka;
 
 /// <summary>Owns all native consumer calls. Workers execute the pipeline or publish a dead letter and report completion to the owner.</summary>
-internal sealed class KafkaConsumerRuntime(
+internal sealed partial class KafkaConsumerRuntime(
     KafkaOptions options,
     IKafkaDataChannelClientFactory clients,
     IProducer<byte[], byte[]>? deadLetterProducer,
@@ -31,6 +31,7 @@ internal sealed class KafkaConsumerRuntime(
     private long _received;
     private long _processed;
     private long _committed;
+    private int _uncommitted;
     private long _skipped;
     private long _deadLettered;
     private string _state = "Starting";
@@ -79,12 +80,15 @@ internal sealed class KafkaConsumerRuntime(
                 try
                 {
                     _fatalError = null;
-                    var callbacks = new KafkaConsumerCallbacks(Assign, Retire, Retire) { Error = OnNativeError };
+                    var callbacks = new KafkaConsumerCallbacks(Assign, partitions => Revoke(consumer, partitions), Retire) { Error = OnNativeError };
                     consumer = clients.CreateConsumer(KafkaClientConfiguration.Consumer(options), callbacks);
                     consumer.Subscribe(options.Topic!);
                     _state = "Polling";
                     _started.TrySetResult();
-                    Poll(consumer);
+                    try { Poll(consumer); }
+                    catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+                    // On orderly cancellation make one final attempt for already settled work before disposal.
+                    FlushOffsets(consumer, force: true, finalAttempt: true);
                 }
                 catch (Exception exception)
                 {
@@ -149,12 +153,13 @@ internal sealed class KafkaConsumerRuntime(
         {
             CompleteWorkers();
             ReleaseRetiredStates();
-            CommitReadyHeads(consumer);
-            if (_drainRequested && _workers.Count == 0 && !_partitions.Values.Any(state => state.ReadyToCommit)) return;
-            StartWorkers();
+            FlushOffsets(consumer, force: _drainRequested || isRoleQuarantined());
+            var pending = _uncommitted;
+            if (_drainRequested && _workers.Count == 0 && pending == 0) return;
+            StartWorkers(pending);
             var buffered = BufferedCount();
             var bytes = BufferedBytes();
-            var demand = !_drainRequested && !isRoleQuarantined() && ActiveWorkCount() < options.MaxConcurrentPartitions
+            var demand = pending < options.MaxUncommittedMessages - _workers.Count && !_drainRequested && !isRoleQuarantined() && ActiveWorkCount() < options.MaxConcurrentPartitions
                 && buffered < options.MaxBufferedMessages && bytes < options.MaxBufferedBytes
                 && (_partitions.Count == 0 || _partitions.Values.Any(state => state.Head is null && state.Blocked is null
                     && CanFit(state.DeferredBytes, buffered, bytes) && !IsRetiring(state.Partition)));
@@ -163,7 +168,7 @@ internal sealed class KafkaConsumerRuntime(
             if (!demand && remaining > TimeSpan.Zero)
             {
                 PublishSnapshot();
-                WaitForProgress(remaining);
+                WaitForProgress(LimitByCommitDeadline(remaining));
                 continue;
             }
 
@@ -173,9 +178,10 @@ internal sealed class KafkaConsumerRuntime(
             {
                 lastPoll = Stopwatch.GetTimestamp();
                 var timeout = !demand ? TimeSpan.Zero : buffered == 0 ? POLL_TIMEOUT : TimeSpan.FromMilliseconds(5);
-                var record = consumer.Consume(timeout);
+                var record = consumer.Consume(LimitByCommitDeadline(timeout));
                 if (_fatalError is { } fatalError) throw new KafkaException(fatalError);
                 if (record is not null && !record.IsPartitionEOF) Accept(consumer, record);
+                else if (demand && _workers.Count == 0) FlushOffsets(consumer, force: true);
             }
             catch (ConsumeException exception) when (!exception.Error.IsFatal && !IsOwnershipLoss(exception))
             {
@@ -250,6 +256,7 @@ internal sealed class KafkaConsumerRuntime(
         foreach (var partition in partitions)
         {
             if (!_partitions.Remove(partition, out var state)) continue;
+            _uncommitted -= state.Checkpoint.Count;
             _paused.Remove(partition);
             // Removing ownership fences completions before cancellation callbacks can run.
             try { state.CancellationCompletion = state.Cancellation.CancelAsync(); }
@@ -278,15 +285,16 @@ internal sealed class KafkaConsumerRuntime(
         _received++;
     }
 
-    private void StartWorkers()
+    private void StartWorkers(int pending)
     {
         if (_drainRequested || isRoleQuarantined() || ActiveWorkCount() >= options.MaxConcurrentPartitions) return;
         foreach (var state in _partitions.Values.OrderBy(state => state.LastStarted))
         {
             if (_lifetime.IsCancellationRequested) break;
-            if (ActiveWorkCount() >= options.MaxConcurrentPartitions) break;
+            if (ActiveWorkCount() >= options.MaxConcurrentPartitions || pending >= options.MaxUncommittedMessages - _workers.Count) break;
             var record = state.Head;
-            if (record is null || state.IsRunning || state.ReadyToCommit || state.Blocked is not null
+            if (record is null || state.IsRunning || state.Blocked is not null
+                || (options.CommitBatchSize == 1 && state.Checkpoint.Count > 0)
                 || state.RetryAt > DateTimeOffset.UtcNow || _workers.Any(worker => worker.State.Partition == state.Partition)
                 || _retiredStates.Any(retired => retired.Partition == state.Partition)) continue;
             var processingFailure = state.ProcessingFailure;
@@ -327,8 +335,8 @@ internal sealed class KafkaConsumerRuntime(
             var record = state.Head!;
             if (failure is null)
             {
-                state.ReadyToCommit = true;
                 if (state.ProcessingFailure is null) _processed++;
+                SettleHead(state);
                 continue;
             }
             if (isRoleQuarantined())
@@ -357,7 +365,7 @@ internal sealed class KafkaConsumerRuntime(
                 case KafkaFailureAction.LogAndSkip:
                     reportFailure(failure, $"Kafka input is skipping {identity} after {state.Attempts} attempts.");
                     state.ProcessingFailure = failure;
-                    state.ReadyToCommit = true;
+                    SettleHead(state);
                     break;
                 case KafkaFailureAction.DeadLetter:
                     reportFailure(failure, $"Kafka input is forwarding {identity} to '{options.DeadLetterTopic}' after {state.Attempts} attempts.");
@@ -368,47 +376,6 @@ internal sealed class KafkaConsumerRuntime(
                     state.ClearRecords();
                     reportFailure(failure, $"Kafka partition {record.TopicPartition} is blocked at offset {record.Offset}; reinitialize after correcting the failure. {identity}");
                     break;
-            }
-        }
-    }
-
-    private void CommitReadyHeads(IConsumer<byte[], byte[]> consumer)
-    {
-        foreach (var state in _partitions.Values)
-        {
-            if (_lifetime.IsCancellationRequested) break;
-            var record = state.Head;
-            if (!state.ReadyToCommit || record is null || state.Cancellation.IsCancellationRequested
-                || state.RetryAt > DateTimeOffset.UtcNow) continue;
-            try
-            {
-                // Each earlier record in this partition already has a committed disposition.
-                consumer.Commit([new TopicPartitionOffset(state.Partition, record.Offset + 1)]);
-                if (state.ProcessingFailure is not null)
-                {
-                    if (options.ProcessingFailureAction == KafkaFailureAction.LogAndSkip) _skipped++;
-                    else _deadLettered++;
-                }
-                state.ProcessingFailure = null;
-                state.RemoveHead();
-                state.ReadyToCommit = false;
-                state.CommitFailed = false;
-                state.Attempts = 0;
-                state.RetryAt = DateTimeOffset.MinValue;
-                _committed++;
-                _state = "Polling";
-            }
-            catch (KafkaException exception) when (IsOwnershipLoss(exception) || exception.Error.IsFatal)
-            {
-                // Do not seek a lost partition or commit any later position with an unsafe generation.
-                throw new InvalidOperationException("Kafka ownership changed before acknowledgment; recreate the consumer.", exception);
-            }
-            catch (Exception exception)
-            {
-                state.RetryAt = DateTimeOffset.UtcNow + options.RetryDelay;
-                state.CommitFailed = true;
-                _state = "Recovering";
-                reportFailure(exception, $"Kafka acknowledgment failed at {record.TopicPartitionOffset}; retrying only the commit.");
             }
         }
     }
@@ -505,11 +472,11 @@ internal sealed class KafkaConsumerRuntime(
     {
         var blocked = _partitions.Values.Where(state => state.Blocked is not null).Select(state => state.Blocked!).ToArray();
         var stateName = blocked.Length > 0 ? "Blocked"
-            : _partitions.Values.Any(state => state.CommitFailed) ? "Recovering"
-            : _partitions.Values.Any(state => state.Head is not null && !state.ReadyToCommit && !state.IsRunning && state.Attempts > 0) ? "Retrying"
+            : _partitions.Values.Any(state => state.Checkpoint.Failed) ? "Recovering"
+            : _partitions.Values.Any(state => state.Head is not null && !state.IsRunning && state.Attempts > 0) ? "Retrying"
             : _state;
         Volatile.Write(ref _snapshot, new(stateName, _partitions.Count, _paused.Count, BufferedCount(), ActiveWorkCount(),
-            _received, _processed, _committed, Array.AsReadOnly(blocked)) { SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered });
+            _received, _processed, _committed, Array.AsReadOnly(blocked)) { SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered, UncommittedMessages = _uncommitted });
         reportAvailability(stateName is "Recovering" or "Retrying" or "Blocked" or "Stopped");
     }
 
@@ -550,8 +517,7 @@ internal sealed class KafkaConsumerRuntime(
         internal KafkaBlockedPartition? Blocked { get; set; }
         internal Exception? ProcessingFailure { get; set; }
         internal bool IsRunning { get; set; }
-        internal bool ReadyToCommit { get; set; }
-        internal bool CommitFailed { get; set; }
+        internal OffsetCheckpoint Checkpoint { get; } = new();
         internal int Attempts { get; set; }
         internal DateTimeOffset RetryAt { get; set; }
     }

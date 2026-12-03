@@ -219,6 +219,8 @@ internal sealed class ScriptedKafkaConsumer
     private int _polls;
     private int _disposed;
     internal int CommitFailuresRemaining;
+    internal Func<TopicPartitionOffset, ErrorCode>? CommitError { get; set; }
+    internal ConcurrentQueue<TopicPartitionOffset[]> CommitBatches { get; } = new();
     internal IConsumer<byte[], byte[]> Client { get; }
     internal ConcurrentQueue<KafkaNativeCall> Calls { get; } = new();
     internal ConcurrentQueue<TopicPartitionOffset> CommitAttempts { get; } = new();
@@ -294,10 +296,21 @@ internal sealed class ScriptedKafkaConsumer
                 TopicPartitionOffset[] offsets = arguments[0] is ConsumeResult<byte[], byte[]> received
                     ? [new TopicPartitionOffset(received.TopicPartition, received.Offset + 1)]
                     : ((IEnumerable<TopicPartitionOffset>)arguments[0]!).ToArray();
+                CommitBatches.Enqueue(offsets);
                 foreach (var offset in offsets) CommitAttempts.Enqueue(offset);
                 _signal.Pulse();
                 if (Interlocked.Decrement(ref CommitFailuresRemaining) >= 0)
                     throw new KafkaException(new Error(ErrorCode.Local_TimedOut, "Scripted commit timeout."));
+                if (CommitError is { } error)
+                {
+                    var results = offsets.Select(offset => new TopicPartitionOffsetError(offset, new Error(error(offset)))).ToList();
+                    if (results.Any(result => result.Error.IsError))
+                    {
+                        foreach (var confirmed in results.Where(item => !item.Error.IsError))
+                            Commits.Enqueue(confirmed.TopicPartitionOffset);
+                        throw new TopicPartitionOffsetException(results);
+                    }
+                }
                 foreach (var offset in offsets) Commits.Enqueue(offset);
                 _signal.Pulse();
                 return method.ReturnType == typeof(void) ? null : offsets.ToList();

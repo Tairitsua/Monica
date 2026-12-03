@@ -95,10 +95,10 @@ public sealed class KafkaConsumerTests
         consumer.Enqueue(KafkaScenario.Record(0, 0), KafkaScenario.Record(0, 1),
             KafkaScenario.Record(1, 0), KafkaScenario.Record(1, 1));
 
-        await scenario.Signal.UntilAsync(() => Positions(consumer, 1).Length == 2, deadline.Token);
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 1).LastOrDefault() == 2, deadline.Token);
         var polling = consumer.Polls;
         await scenario.Signal.UntilAsync(() => consumer.Polls >= polling + 3, deadline.Token);
-        Assert.Equal([1L, 2L], Positions(consumer, 1));
+        Assert.Equal(2L, Positions(consumer, 1)[^1]);
         Assert.Empty(Positions(consumer, 0));
         Assert.Single(scenario.Deliveries, context => Metadata(context).Partition == 0);
         Assert.Equal(2, KafkaScenario.Snapshot(channel).BufferedMessages);
@@ -106,8 +106,8 @@ public sealed class KafkaConsumerTests
         Assert.InRange(KafkaScenario.Snapshot(channel).ActiveWorkers, 1, scenario.Options.MaxConcurrentPartitions);
 
         release.TrySetResult();
-        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).Length == 2, deadline.Token);
-        Assert.Equal([1L, 2L], Positions(consumer, 0));
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 2, deadline.Token);
+        Assert.Equal(2L, Positions(consumer, 0)[^1]);
         Assert.Equal([0L, 1L], scenario.Deliveries.Where(context => Metadata(context).Partition == 0)
             .Select(context => Metadata(context).Offset).ToArray());
         AssertSingleConsumerOwner(consumer);
@@ -139,8 +139,9 @@ public sealed class KafkaConsumerTests
         Assert.DoesNotContain(consumer.Calls, call => call.Method is "Seek" or "Resume");
 
         release.SetResult();
-        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).Length == 8, deadline.Token);
-        Assert.Equal(Enumerable.Range(1, 8).Select(value => (long)value), Positions(consumer, 0));
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 8, deadline.Token);
+        Assert.Equal(Enumerable.Range(0, 8).Select(value => (long)value),
+            scenario.Deliveries.Select(Metadata).Where(item => item.Partition == 0).Select(item => item.Offset));
     }
 
     [Theory]
@@ -200,6 +201,7 @@ public sealed class KafkaConsumerTests
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
+        scenario.Options.CommitInterval = TimeSpan.FromSeconds(10);
         scenario.Options.MaxConcurrentPartitions = 1;
         scenario.Options.MaxBufferedMessages = 4;
         await using var application = await StartAsync(scenario, deadline.Token);
@@ -207,8 +209,9 @@ public sealed class KafkaConsumerTests
         consumer.Assign(0);
         consumer.Enqueue(Enumerable.Range(0, 64).Select(offset => KafkaScenario.Record(0, offset)).ToArray());
 
-        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).Length == 64, deadline.Token);
-        Assert.Equal(Enumerable.Range(1, 64).Select(value => (long)value), Positions(consumer, 0));
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 64, deadline.Token);
+        Assert.Equal([64L], Positions(consumer, 0));
+        Assert.Equal(Enumerable.Range(0, 64).Select(value => (long)value), scenario.Deliveries.Select(context => Metadata(context).Offset));
         Assert.DoesNotContain(consumer.Calls, call => call.Method is "Pause" or "Resume" or "Seek");
     }
 
@@ -278,6 +281,7 @@ public sealed class KafkaConsumerTests
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
+        scenario.Options.CommitBatchSize = 1;
         await using var application = await StartAsync(scenario, deadline.Token);
         var consumer = Assert.Single(scenario.Clients.Consumers);
         var firstConfirmedBeforeSecond = false;
@@ -298,6 +302,116 @@ public sealed class KafkaConsumerTests
         Assert.Equal([43L, 43L, 43L, 44L], consumer.CommitAttempts.Select(position => position.Offset.Value).ToArray());
         Assert.Equal([43L, 44L], Positions(consumer, 0));
         AssertSingleConsumerOwner(consumer);
+    }
+
+    [Fact]
+    public async Task Batch_WhenOnePartitionFails_ShouldConfirmOnlySuccessfulResultsAndRetryTheOther()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.CommitBatchSize = 2;
+        scenario.Options.CommitInterval = TimeSpan.FromMinutes(1);
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        var channel = Channel(app);
+        consumer.CommitError = entry => entry.Partition.Value == 1 ? ErrorCode.RequestTimedOut : ErrorCode.NoError;
+        consumer.Assign(0, 1);
+        consumer.Enqueue(KafkaScenario.Record(0, 4), KafkaScenario.Record(1, 70));
+
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is
+            { CommittedMessages: 1, UncommittedMessages: 1 }, deadline.Token);
+        Assert.Equal(2, consumer.CommitBatches.First().Length);
+        Assert.Equal([5L], Positions(consumer, 0));
+        consumer.CommitError = null;
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).CommittedMessages == 2, deadline.Token);
+        Assert.Equal([71L], Positions(consumer, 1));
+        Assert.All(consumer.CommitBatches.Skip(1), batch => Assert.Equal(1, Assert.Single(batch).Partition.Value));
+        Assert.Equal(2, scenario.Deliveries.Count);
+    }
+
+    [Fact]
+    public async Task Batch_WhenCoordinatorIsUnavailable_ShouldBoundWorkAndCommitAcrossOffsetGaps()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.MaxUncommittedMessages = 2;
+        scenario.Options.CommitInterval = TimeSpan.FromMinutes(1);
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        var channel = Channel(app);
+        consumer.CommitFailuresRemaining = int.MaxValue;
+        consumer.Assign(0);
+        consumer.Enqueue(KafkaScenario.Record(0, 4), KafkaScenario.Record(0, 17), KafkaScenario.Record(0, 21));
+        await scenario.Signal.UntilAsync(() => consumer.CommitAttempts.Count >= 2, deadline.Token);
+        Assert.Equal([4L, 17L], scenario.Deliveries.Select(context => Metadata(context).Offset));
+        Assert.All(consumer.CommitAttempts, entry => Assert.Equal(18L, entry.Offset.Value));
+        Assert.Equal(2, KafkaScenario.Snapshot(channel).UncommittedMessages);
+        Interlocked.Exchange(ref consumer.CommitFailuresRemaining, 0);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).CommittedMessages == 3, deadline.Token);
+        Assert.Equal([18L, 22L], Positions(consumer, 0));
+        Assert.Equal(3, scenario.Deliveries.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Batch_WhenPartitionLeaves_ShouldFlushOnlyForNormalRevocation(bool lost)
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.CommitInterval = TimeSpan.FromMinutes(1);
+        var release = Signal();
+        scenario.Receive = context => Metadata(context).Offset == 7
+            ? release.Task.WaitAsync(context.CancellationToken) : Task.CompletedTask;
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        var channel = Channel(app);
+        consumer.Assign(0);
+        consumer.Enqueue(KafkaScenario.Record(0, 3), KafkaScenario.Record(0, 7));
+        await scenario.Signal.UntilAsync(() => scenario.Deliveries.Count == 2, deadline.Token);
+        Assert.Empty(consumer.CommitAttempts);
+        if (lost) consumer.Lose(0); else consumer.Revoke(0);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).AssignedPartitions == 0, deadline.Token);
+        if (lost) Assert.Empty(consumer.CommitAttempts); else Assert.Equal([4L], Positions(consumer, 0));
+        Assert.Equal(0, KafkaScenario.Snapshot(channel).UncommittedMessages);
+    }
+
+    [Fact]
+    public async Task Batch_WhenDeliveryBlocks_ShouldCommitOnlyEarlierCompletedOffsets()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.ProcessingMaxAttempts = 1;
+        scenario.Receive = context => Metadata(context).Offset == 17
+            ? Task.FromException(new InvalidOperationException("Unsettled record.")) : Task.CompletedTask;
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(app);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0);
+        consumer.Enqueue(KafkaScenario.Record(0, 4), KafkaScenario.Record(0, 17), KafkaScenario.Record(0, 21));
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel) is
+            { CommittedMessages: 1, BlockedPartitions.Count: 1 }, deadline.Token);
+        Assert.Equal([5L], Positions(consumer, 0));
+        Assert.Equal([4L, 17L], scenario.Deliveries.Select(context => Metadata(context).Offset));
+    }
+
+    [Fact]
+    public async Task Batch_WhenFollowingDeliveryIsBusy_ShouldFlushTheCompletedPrefixOnItsDeadline()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.CommitInterval = TimeSpan.FromMilliseconds(80);
+        var release = Signal();
+        scenario.Receive = context => Metadata(context).Offset == 7
+            ? release.Task.WaitAsync(context.CancellationToken) : Task.CompletedTask;
+        await using var app = await StartAsync(scenario, deadline.Token);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0);
+        consumer.Enqueue(KafkaScenario.Record(0, 3), KafkaScenario.Record(0, 7));
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).Length == 1, deadline.Token);
+        Assert.Equal([4L], Positions(consumer, 0));
+        release.SetResult();
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).Length == 2, deadline.Token);
     }
 
     [Theory]
@@ -456,7 +570,7 @@ public sealed class KafkaConsumerTests
         source.Message.Headers = new Headers { { "same", null }, { "same", [] }, { "same", headerValue } };
         consumer.Assign(0);
         consumer.Enqueue(source, KafkaScenario.Record(0, 1, null), KafkaScenario.Record(0, 2, ""));
-        await scenario.Signal.UntilAsync(() => consumer.Commits.Count == 3, deadline.Token);
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 3, deadline.Token);
         source.Message.Value[0] = 99;
         source.Message.Key[0] = 99;
         headerValue[0] = 99;
@@ -474,7 +588,7 @@ public sealed class KafkaConsumerTests
         Assert.Empty(metadata.Headers[1].Value!);
         Assert.Equal(new byte[] { 4, 129 }, metadata.Headers[2].Value);
         Assert.True(deliveries[0].CancellationToken.CanBeCanceled);
-        Assert.Equal([1L, 2L, 3L], Positions(consumer, 0));
+        Assert.Equal(3L, Positions(consumer, 0)[^1]);
     }
 
     [Fact]
@@ -508,11 +622,11 @@ public sealed class KafkaConsumerTests
         var consumer = Assert.Single(scenario.Clients.Consumers);
         consumer.Assign(0);
         consumer.Enqueue(KafkaScenario.Record(0, 0, ""), KafkaScenario.Record(0, 1, null));
-        await scenario.Signal.UntilAsync(() => consumer.Commits.Count == 2, deadline.Token);
+        await scenario.Signal.UntilAsync(() => Positions(consumer, 0).LastOrDefault() == 2, deadline.Token);
         var deliveries = scenario.Deliveries.ToArray();
         Assert.Equal("", Assert.IsType<string>(deliveries[0].Data));
         Assert.Null(deliveries[1].Data);
-        Assert.Equal([1L, 2L], Positions(consumer, 0));
+        Assert.Equal(2L, Positions(consumer, 0)[^1]);
     }
 
     [Fact]
@@ -520,6 +634,7 @@ public sealed class KafkaConsumerTests
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
+        scenario.Options.CommitBatchSize = 1;
         scenario.Options.ProcessingMaxAttempts = 3;
         scenario.Options.ProcessingFailureAction = KafkaFailureAction.LogAndSkip;
         scenario.Receive = context => Metadata(context).Offset == 7
@@ -549,6 +664,7 @@ public sealed class KafkaConsumerTests
     {
         using var deadline = Deadline();
         var scenario = new KafkaScenario();
+        scenario.Options.CommitBatchSize = 1;
         scenario.Options.ProcessingFailureAction = KafkaFailureAction.DeadLetter;
         scenario.Options.DeadLetterTopic = "failed-sync";
         scenario.Options.ProcessingMaxAttempts = 1;
