@@ -1,0 +1,165 @@
+@inject MoTimeFormatter UiTime
+@inject NavigationManager Navigation
+
+@{
+    var model = new MemoryAnalysisAssessment(Snapshot);
+    var (value, unit) = ByteParts(Snapshot.WorkingSetBytes);
+}
+<section class="mo-vl-surface ma-signature" aria-labelledby="ma-working-set">
+    <div class="ma-decision">
+        <div class="ma-display">
+            <p id="ma-working-set" class="ma-display-label">@L["Signature:WorkingSet"]</p>
+            <MoDisplayValue Value="@value" Unit="@unit" Compact AccessibleLabel="@Bytes(Snapshot.WorkingSetBytes)" />
+            <p class="ma-population">@L["Signature:Population", Bytes(Snapshot.TotalManagedMemory), UiTime.FormatTime(Snapshot.CapturedAt)]</p>
+            <div class="ma-signals">
+                @if (model.Collection is { } gc)
+                {
+                    @Signal(L["Signature:GcIndex", Count(gc.GCIndex), Generation(gc.Generation)], MoIcons.Layers, MoVisualRole.Third, "raw")
+                    @if (model.HostStanding == HostMemoryStanding.Breached)
+                    {
+                        @Signal(L["Signature:LoadHigh", RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)], MoIcons.Warning, MoVisualRole.Error, "host-load")
+                    }
+                    @if (model.HostStanding == HostMemoryStanding.Approaching)
+                    {
+                        @Signal(L["Signature:LoadNear", RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)], MoIcons.Warning, MoVisualRole.Warning, "host-load")
+                    }
+                    @if (model.ElevatedFragmentation)
+                    {
+                        var target = model.MostFragmented is { } row ? MemoryAnalysisAssessment.GenerationTarget(row.Generation) : "raw";
+                        @Signal(L["Signature:Fragmentation", Percent(gc.FragmentationPercent)], MoIcons.Split, MoVisualRole.Warning, target)
+                    }
+                    @if (model.ElevatedPause)
+                    {
+                        @Signal(L["Signature:Pause", Milliseconds(gc.PauseDuration)], MoIcons.Timer, MoVisualRole.Warning, "raw")
+                    }
+                    @if (model.ElevatedFinalizers)
+                    {
+                        @Signal(L["Signature:Finalizers", Count(gc.FinalizationPendingCount)], MoIcons.Hourglass, MoVisualRole.Warning, "raw")
+                    }
+                    @if (!model.NeedsAttention && model.HostStanding == HostMemoryStanding.Headroom)
+                    {
+                        <span class="mo-vl-capsule mo-vl-role--success"><MoIcon Icon="@MoIcons.Check" Size=".8rem" />@L["Page:Status:Calm"]</span>
+                    }
+                }
+                else
+                {
+                    <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Layers" Size=".8rem" />@L["Signature:NoGc"]</span>
+                }
+            </div>
+        </div>
+        <p class="ma-finding">@Finding(model)</p>
+    </div>
+
+    <MemoryStrataPanel Snapshot="Snapshot" />
+
+    <MoFactGrid Class="mo-vl-facts--strip" Facts="@Facts(model)" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+
+    private string Generation(int value) => MemoryAnalysisEvidence.Generation(L, value);
+
+    private RenderFragment Signal(string label, string icon, MoVisualRole role, string target) =>
+        @<button type="button" class="mo-vl-capsule @role.ToCssClass()"
+                 @onclick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target)))">
+            <MoIcon Icon="@icon" Size=".8rem" />@label
+        </button>;
+
+    private MoFact[] Facts(MemoryAnalysisAssessment model)
+    {
+        var gc = model.Collection;
+        var (pause, frag) = gc is null
+            ? ("—", "—")
+            : (gc.PauseDuration.TotalMilliseconds.ToString("0.00"), gc.HeapSizeBytes > 0 ? gc.FragmentationPercent.ToString("0.0") : "—");
+
+        return
+        [
+            new(L["Gc:Labels:PauseDuration"], pause, gc is null ? null : "ms")
+            {
+                Role = gc is null ? MoVisualRole.Neutral : model.ElevatedPause ? MoVisualRole.Warning : MoVisualRole.Info,
+                Detail = gc is null ? L["Signature:Waiting"] : L["Signature:PauseSub", Percent(gc.PauseTimePercentage)]
+            },
+            new(L["Signature:PostGcFragmentation"], frag, gc is { HeapSizeBytes: > 0 } ? "%" : null)
+            {
+                Role = gc is null ? MoVisualRole.Neutral : model.ElevatedFragmentation ? MoVisualRole.Warning : MoVisualRole.Primary,
+                Detail = gc is null ? L["Signature:Waiting"] : L["Signature:FragmentationSub", Bytes(gc.FragmentedBytes), Bytes(gc.HeapSizeBytes)]
+            },
+            new(L["Signature:Collections"], $"{Count(Snapshot.Gen0Collections)} / {Count(Snapshot.Gen1Collections)} / {Count(Snapshot.Gen2Collections)}")
+            {
+                Role = MoVisualRole.Neutral,
+                Detail = L["Signature:CollectionsSub"]
+            },
+            new(L["Signature:Policy"], MemoryAnalysisEvidence.Policy(L, Snapshot.IsServerGC))
+            {
+                Role = MoVisualRole.Info,
+                Detail = L["Signature:PolicySub", MemoryAnalysisEvidence.Latency(L, Snapshot.LatencyMode)]
+            }
+        ];
+    }
+
+    private RenderFragment Finding(MemoryAnalysisAssessment model)
+    {
+        var working = Mark(Bytes(Snapshot.WorkingSetBytes), MoVisualRole.Info);
+        var managed = Mark(Bytes(Snapshot.TotalManagedMemory), MoVisualRole.Primary);
+        if (model.Collection is not { } gc)
+            return MoRichFinding.Compose(L["Finding:NoGc"], working, managed);
+
+        if (!model.NeedsAttention && model.HostStanding == HostMemoryStanding.Headroom)
+            return MoRichFinding.Compose(L["Finding:Calm"], working, managed, Text(Generation(gc.Generation)),
+                Text(Count(gc.GCIndex)), Mark(Milliseconds(gc.PauseDuration), MoVisualRole.Info),
+                Mark(RatioPercent(gc.FragmentedBytes, gc.HeapSizeBytes), MoVisualRole.Success),
+                Mark(Bytes(gc.HighMemoryLoadThresholdBytes), MoVisualRole.Neutral));
+
+        var findings = new List<RenderFragment>();
+        if (model.HostStanding == HostMemoryStanding.Breached)
+            findings.Add(MoRichFinding.Compose(L["Finding:Pressure"],
+                Mark(Bytes(gc.MemoryLoadBytes), MoVisualRole.Error),
+                Mark(RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes), MoVisualRole.Error),
+                Text(Bytes(gc.TotalAvailableMemoryBytes)), Mark(Bytes(gc.HighMemoryLoadThresholdBytes), MoVisualRole.Neutral)));
+
+        if (model.ElevatedFragmentation)
+        {
+            var mode = gc.WasCompacting ? L["Gc:Types:Compacting"] : L["Gc:Types:NonCompacting"];
+            RenderFragment[] evidence =
+            [
+                Text(Generation(gc.Generation)), Text(mode), Text(Count(gc.GCIndex)),
+                Mark(Percent(gc.FragmentationPercent), MoVisualRole.Warning), Text(Bytes(gc.FragmentedBytes))
+            ];
+            findings.Add(model.MostFragmented is { } row
+                ? MoRichFinding.Compose(L["Finding:FragmentationWithGeneration"], [.. evidence,
+                    Mark(Generation(row.Generation), MoVisualRole.Primary,
+                         MemoryAnalysisEvidence.Route(Navigation, MemoryAnalysisAssessment.GenerationTarget(row.Generation)))])
+                : MoRichFinding.Compose(L["Finding:Fragmentation"], evidence));
+        }
+
+        if (model.ElevatedPause)
+            findings.Add(MoRichFinding.Compose(L["Finding:Pause"], Mark(Milliseconds(gc.PauseDuration), MoVisualRole.Warning),
+                Mark(Percent(gc.PauseTimePercentage), MoVisualRole.Warning)));
+
+        if (model.HostStanding == HostMemoryStanding.Approaching)
+            findings.Add(MoRichFinding.Compose(L["Finding:Near"],
+                Mark(Bytes(gc.MemoryLoadBytes), MoVisualRole.Warning), Text(RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)),
+                Text(Bytes(gc.TotalAvailableMemoryBytes)), Text(Bytes(gc.HighMemoryLoadThresholdBytes)),
+                Mark(Bytes(gc.HighMemoryLoadThresholdBytes - gc.MemoryLoadBytes), MoVisualRole.Warning)));
+        else if (model.HostStanding == HostMemoryStanding.Unreported)
+            findings.Add(Text(L["Finding:HostUnreported"]));
+
+        if (model.ElevatedFinalizers && model.NoteworthyPinned)
+            findings.Add(MoRichFinding.Compose(L["Finding:Drag"], Mark(Count(gc.PinnedObjectsCount), MoVisualRole.Third),
+                Mark(Count(gc.FinalizationPendingCount), MoVisualRole.Warning)));
+        else if (model.ElevatedFinalizers)
+            findings.Add(MoRichFinding.Compose(L["Finding:Finalizers"],
+                Mark(Count(gc.FinalizationPendingCount), MoVisualRole.Warning)));
+
+        var finding = findings[0];
+        foreach (var clause in findings.Skip(1))
+            finding = MoRichFinding.Compose(L["Finding:Join"], finding, clause);
+        return MoRichFinding.Compose(L["Finding:End"], finding);
+    }
+
+    private static RenderFragment Text(string value) => builder => builder.AddContent(0, value);
+
+    private static RenderFragment Mark(string value, MoVisualRole role, string? href = null) =>
+        @<MoValueMark Role="role" Href="@href">@value</MoValueMark>;
+}

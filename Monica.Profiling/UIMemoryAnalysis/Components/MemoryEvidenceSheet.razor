@@ -1,0 +1,107 @@
+@inject NavigationManager Navigation
+
+@{
+    var model = new MemoryAnalysisAssessment(Snapshot);
+    var gc = model.Collection;
+    var generation = model.Generations.FirstOrDefault(row => MemoryAnalysisAssessment.GenerationTarget(row.Generation) == Target);
+    var rawOnly = Target == "raw";
+    var isProcess = Target == "process";
+    var isHost = Target == "host-load" && gc is { TotalAvailableMemoryBytes: > 0 };
+    var canFocus = generation is not null || isProcess || isHost;
+    var role = generation is not null ? (MemoryAnalysisAssessment.IsTargeted(gc!, generation) ? MoVisualRole.Primary : MoVisualRole.Third)
+        : isProcess ? MoVisualRole.Info : isHost ? model.HostRole : rawOnly ? MoVisualRole.Third : MoVisualRole.Warning;
+    RenderFragment? panels = canFocus ? Panels(generation) : null;
+}
+<MoSideSheet Open="true" DismissRequested="Close" Width="560px" Compact InsetHeader
+             CloseLabel="@L["Evidence:Close"]" FocusHeadingOnOpen
+             TabPanels="panels" ActiveTabIndex="@(Tab == "raw" ? 1 : 0)" ActiveTabIndexChanged="ChangeTab">
+    <TitleContent>
+        <div class="ma-sheet-heading">
+            <span class="mo-vl-tile @role.ToCssClass()">
+                <MoIcon Icon="@(generation is not null ? MoIcons.Layers : isProcess ? MoIcons.Cpu : isHost ? MoIcons.Server : rawOnly ? MoIcons.Code : MoIcons.SearchOff)" Size="1rem" />
+            </span>
+            <div>
+                <p>@(generation is not null ? L["Evidence:Generation"] : isProcess ? L["Evidence:Process"] :
+                    isHost ? L["Evidence:Host"] : rawOnly ? L["Evidence:RawEyebrow"] : L["Evidence:UnknownEyebrow"])</p>
+                <h2>@(generation is not null ? GenerationName(generation.Generation) : isProcess ? L["Evidence:ProcessTitle"].Value :
+                    isHost ? L["Strata:Host"].Value : rawOnly ? L["Gc:Raw:Title"].Value : Target)</h2>
+                @if (canFocus || rawOnly && gc is not null)
+                {
+                    <div class="ma-sheet-tags">
+                        @if (isProcess)
+                        {
+                            <span class="mo-vl-capsule mo-vl-role--info">@MemoryAnalysisEvidence.Policy(L, Snapshot.IsServerGC)</span>
+                            <span class="mo-vl-capsule mo-vl-role--neutral mo-vl-capsule--outline">@MemoryAnalysisEvidence.Latency(L, Snapshot.LatencyMode)</span>
+                        }
+                        else if (gc is not null)
+                        {
+                            <span class="mo-vl-capsule @(generation is null ? "mo-vl-role--third" : "mo-vl-role--primary")">GC #@Count(gc.GCIndex)</span>
+                            @if (generation is not null)
+                            {
+                                var targeted = MemoryAnalysisAssessment.IsTargeted(gc, generation);
+                                <span class="mo-vl-capsule @(targeted ? "mo-vl-role--info" : "mo-vl-role--neutral mo-vl-capsule--outline")">
+                                    @(targeted ? L["Gc:Generations:Targeted"] : L["Gc:Generations:Untargeted"])
+                                </span>
+                            }
+                            else if (rawOnly)
+                            {
+                                <span class="mo-vl-capsule mo-vl-role--neutral mo-vl-capsule--outline">@Milliseconds(gc.PauseDuration)</span>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </TitleContent>
+    <ChildContent>
+        @if (rawOnly)
+        {
+            <MemoryRawEvidence Snapshot="Snapshot" />
+        }
+        else if (!canFocus)
+        {
+            <div class="ma-unrecognized">
+                <MoSemanticCallout Compact Severity="MoVisualRole.Warning" Title="@L["Evidence:UnknownTitle"]">
+                    @L["Evidence:UnknownBody", Target]
+                </MoSemanticCallout>
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" OnClick="Close">@L["Evidence:ClearSelection"]</MudButton>
+            </div>
+        }
+    </ChildContent>
+</MoSideSheet>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+    [Parameter, EditorRequired] public required string Target { get; set; }
+    [Parameter] public string? Tab { get; set; }
+
+    private string GenerationName(int generation) => generation switch
+    {
+        0 => L["Evidence:Generation0"],
+        1 => L["Evidence:Generation1"],
+        2 => L["Evidence:Generation2"],
+        3 when Snapshot.LargeObjectThresholdBytes is { } threshold => L["Evidence:LargeObjectHeapThreshold", Count(threshold)],
+        3 => L["Evidence:LargeObjectHeap"],
+        4 => L["Evidence:PinnedObjectHeap"],
+        _ => MemoryAnalysisEvidence.Generation(L, generation)
+    };
+
+    private RenderFragment Panels(GcGenerationDetails? generation) =>
+        @<text>
+            <MudTabPanel Text="@L["Evidence:Focus"]">
+                <MemoryFocusedEvidence Snapshot="Snapshot" Target="@Target" Generation="generation" />
+            </MudTabPanel>
+            <MudTabPanel Text="@L["Gc:Raw:Title"]">
+                <MemoryRawEvidence Snapshot="Snapshot" />
+            </MudTabPanel>
+        </text>;
+
+    private void ChangeTab(int index)
+    {
+        var tab = index == 1 ? "raw" : "focus";
+        if ((Tab == "raw" ? "raw" : "focus") != tab)
+            Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, Target, tab));
+    }
+
+    private void Close() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, null));
+}

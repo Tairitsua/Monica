@@ -40,6 +40,11 @@ public sealed class ModuleMemoryAnalysisUITests
         var snapshot = read.Data!;
         snapshot.CapturedAt.Should().BeOnOrAfter(before).And.BeOnOrBefore(DateTimeOffset.UtcNow);
         snapshot.WorkingSetBytes.Should().BePositive();
+        snapshot.ProcessId.Should().Be(Environment.ProcessId);
+        if (GC.GetConfigurationVariables().TryGetValue("LOHThreshold", out var threshold) && threshold is long bytes && bytes > 0)
+            snapshot.LargeObjectThresholdBytes.Should().Be(bytes);
+        else
+            snapshot.LargeObjectThresholdBytes.Should().BeNull();
 
         if (snapshot.LastCollection is { } collection)
         {

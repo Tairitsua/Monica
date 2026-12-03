@@ -5,12 +5,19 @@ namespace Monica.Profiling.MemoryDiagnostics.Services;
 
 internal sealed class MemoryDiagnosticsService
 {
+    private readonly long? _largeObjectThresholdBytes =
+        GC.GetConfigurationVariables().TryGetValue("LOHThreshold", out var threshold) && threshold is long bytes && bytes > 0
+            ? bytes
+            : null;
+
     public MemorySnapshot CaptureSnapshot()
     {
         var gcInfo = GC.GetGCMemoryInfo();
 
         return new MemorySnapshot
         {
+            ProcessId = Environment.ProcessId,
+            LargeObjectThresholdBytes = _largeObjectThresholdBytes,
             WorkingSetBytes = Environment.WorkingSet,
             TotalManagedMemory = GC.GetTotalMemory(forceFullCollection: false),
             Gen0Collections = GC.CollectionCount(0),

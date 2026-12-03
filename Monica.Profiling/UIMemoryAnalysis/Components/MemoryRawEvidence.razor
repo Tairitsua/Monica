@@ -1,0 +1,99 @@
+<div class="ma-raw">
+    <div class="ma-raw-toolbar">
+        <p>@L["Gc:Raw:Scope"]</p>
+        <MoCopyButton AsCommand Value="@MemoryAnalysisEvidence.ToJson(Snapshot)" Label="@L["Evidence:CopyJson"]" />
+    </div>
+    <section>
+        <h3>@L["Evidence:ProcessRaw"]</h3>
+        <dl>
+            @Exact(L["Page:SnapshotReadAt"], Snapshot.CapturedAt.ToString("O"))
+            @Exact(L["Evidence:Pid"], Snapshot.ProcessId > 0 ? Raw(Snapshot.ProcessId) : "—", copy: Snapshot.ProcessId > 0)
+            @RawBytes(L["Overview:WorkingSet"], Snapshot.WorkingSetBytes)
+            @RawBytes(L["Overview:ManagedMemory"], Snapshot.TotalManagedMemory)
+            @if (Snapshot.LargeObjectThresholdBytes is { } threshold)
+            {
+                @RawBytes(L["Evidence:LargeObjectAllocationThreshold"], threshold)
+            }
+            @Exact(L["Overview:Collections:Title"], $"{Raw(Snapshot.Gen0Collections)} / {Raw(Snapshot.Gen1Collections)} / {Raw(Snapshot.Gen2Collections)}")
+        </dl>
+    </section>
+    @if (Snapshot.LastCollection is { } gc)
+    {
+        <section>
+            <h3>@L["Evidence:GcRaw"]</h3>
+            <dl>
+                @Exact(L["Gc:Labels:Index"], Raw(gc.GCIndex))
+                @RawBytes(L["Gc:Labels:HeapSize"], gc.HeapSizeBytes)
+                @RawBytes(L["Gc:Labels:Committed"], gc.CommittedBytes)
+                @RawBytes(L["Gc:Labels:Fragmentation"], gc.FragmentedBytes)
+                @Exact(L["Gc:Raw:FragmentationPercent"], gc.HeapSizeBytes > 0 ? Raw(gc.FragmentationPercent) : "—", copy: gc.HeapSizeBytes > 0)
+                @RawBytes(L["Gc:Labels:Promoted"], gc.PromotedBytes)
+                @Exact(L["Gc:Labels:PinnedObjects"], Raw(gc.PinnedObjectsCount))
+                @Exact(L["Gc:Labels:FinalizationPending"], Raw(gc.FinalizationPendingCount))
+                @Exact(L["Gc:Raw:PauseMilliseconds"], Raw(gc.PauseDuration.TotalMilliseconds))
+                @Exact(L["Gc:Raw:PausePercent"], Raw(gc.PauseTimePercentage))
+                @RawBytes(L["Gc:Labels:MemoryLoad"], gc.MemoryLoadBytes)
+                @RawBytes(L["Gc:Labels:AvailableMemory"], gc.TotalAvailableMemoryBytes)
+                @RawBytes(L["Gc:Labels:HighMemoryThreshold"], gc.HighMemoryLoadThresholdBytes)
+            </dl>
+        </section>
+        @if (gc.GenerationDetails.Count > 0)
+        {
+            <section>
+                <h3>@L["Evidence:GenerationRaw"]</h3>
+                <div class="ma-raw-generations">
+                    @foreach (var row in gc.GenerationDetails)
+                    {
+                        <article @key="row.Generation">
+                            <header><strong>@MemoryAnalysisEvidence.Generation(L, row.Generation)</strong><code>gen=@row.Generation</code></header>
+                            <dl class="ma-raw-values">
+                                @Entry(L["Gc:Raw:Columns:BeforeSize"], row.SizeBeforeBytes)
+                                @Entry(L["Gc:Raw:Columns:AfterSize"], row.SizeAfterBytes)
+                                @Entry(L["Gc:Raw:Columns:Decrease"], row.CollectedBytes)
+                                @Entry(L["Gc:Raw:Columns:BeforeFragmentation"], row.FragmentationBeforeBytes)
+                                @Entry(L["Gc:Raw:Columns:AfterFragmentation"], row.FragmentationAfterBytes)
+                            </dl>
+                        </article>
+                    }
+                </div>
+            </section>
+        }
+    }
+    else
+    {
+        <MoSemanticCallout Compact Severity="MoVisualRole.Neutral" Icon="@MoIcons.Layers" Title="@L["Gc:LastCollection:NoCollectionTitle"]">
+            @L["Gc:LastCollection:NoCollectionHelp"]
+        </MoSemanticCallout>
+    }
+
+    <section>
+        <h3>@L["Evidence:Commands"]</h3>
+        @if (Snapshot.ProcessId > 0)
+        {
+            <p>@L["Evidence:CommandsNote"]</p>
+            <div class="ma-cli-list">
+                @Command($"dotnet-gcdump collect -p {Raw(Snapshot.ProcessId)}", "dotnet-gcdump")
+                @Command($"dotnet-trace collect -p {Raw(Snapshot.ProcessId)} --profile gc-verbose", "dotnet-trace")
+            </div>
+        }
+        else
+        {
+            <p>@L["Evidence:MissingPid"]</p>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+
+    private static RenderFragment Exact(string label, string value, string? note = null, bool copy = true) =>
+        @<MemoryEvidenceField Label="@label" Value="@value" Note="@note" Copy="@(copy ? value : null)" />;
+
+    private RenderFragment RawBytes(string label, long value) => Exact(label, Raw(value), L["Common:RawBytes"]);
+
+    private static RenderFragment Entry(string label, long value) =>
+        @<div><dt>@label</dt><dd><code>@Raw(value)</code></dd></div>;
+
+    private RenderFragment Command(string command, string tool) =>
+        @<div class="ma-cli"><code>@command</code><MoCopyButton Label="@L["Evidence:CopyCommand", tool]" Value="@command" /></div>;
+}

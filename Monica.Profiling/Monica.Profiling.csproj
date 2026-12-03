@@ -17,6 +17,7 @@
 
 	<ItemGroup>
 		<EmbeddedResource Include="Localization\**\*.json" />
+		<StaticWebAssetFingerprintPattern Include="MemoryAnalysisKeyboard" Pattern="js/memory-analysis.js" Expression="#[.{fingerprint}]" />
 	</ItemGroup>
 
 </Project>

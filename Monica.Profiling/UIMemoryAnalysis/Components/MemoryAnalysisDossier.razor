@@ -1,0 +1,179 @@
+@using Monica.UI.Shell.Support
+@inject PageAccessEvaluator Access
+@inject NavigationManager Navigation
+@implements IAsyncDisposable
+
+@{
+    var assessment = new MemoryAnalysisAssessment(Snapshot);
+}
+<div class="ma-lower @(assessment.Collection is null ? "ma-lower--single" : null)">
+    @if (assessment.Collection is { } gc)
+    {
+        <section class="mo-vl-surface">
+            @Heading(L["Dossier:Title", Count(gc.GCIndex)], L["Dossier:Description"], MoIcons.Gauge, MoVisualRole.Third)
+            <div class="ma-dossier-body mo-vl-surface-body">
+                <section>
+                    <h3>@L["Dossier:Identity"]</h3>
+                    <dl class="ma-field-grid">
+                        <MemoryEvidenceField Label="@L["Gc:Labels:Index"]" Value="@($"#{Count(gc.GCIndex)}")" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:HighestGeneration"]" Value="@Name(gc.Generation)" Capsule Role="MoVisualRole.Primary" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:Concurrency"]"
+                            Value="@(gc.WasConcurrent ? L["Gc:Types:Concurrent"] : L["Gc:Types:NonConcurrent"])"
+                            Capsule Role="@(gc.WasConcurrent ? MoVisualRole.Info : MoVisualRole.Neutral)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:Compaction"]"
+                            Value="@(gc.WasCompacting ? L["Gc:Types:Compacting"] : L["Gc:Types:NonCompacting"])"
+                            Capsule Role="@(gc.WasCompacting ? MoVisualRole.Success : MoVisualRole.Warning)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:PauseDuration"]" Value="@Milliseconds(gc.PauseDuration)"
+                            Note="@L["Gc:Pause:DurationHelp"]" Role="@(assessment.ElevatedPause ? MoVisualRole.Warning : MoVisualRole.Neutral)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:TimeShare"]" Value="@Percent(gc.PauseTimePercentage)"
+                            Note="@L["Gc:Pause:ShareHelp"]" Role="@(assessment.ElevatedPause ? MoVisualRole.Warning : MoVisualRole.Neutral)" />
+                    </dl>
+                </section>
+                <section>
+                    <h3>@L["Dossier:Heap"]</h3>
+                    <dl class="ma-field-grid">
+                        <MemoryEvidenceField Label="@L["Gc:Labels:HeapSize"]" Value="@Bytes(gc.HeapSizeBytes)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:Committed"]" Value="@Bytes(gc.CommittedBytes)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:HeapUtilization"]" Value="@RatioPercent(gc.HeapSizeBytes, gc.CommittedBytes)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:Fragmentation"]" Value="@Bytes(gc.FragmentedBytes)"
+                            Note="@RatioPercent(gc.FragmentedBytes, gc.HeapSizeBytes)" Role="@(assessment.ElevatedFragmentation ? MoVisualRole.Warning : MoVisualRole.Neutral)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:Promoted"]" Value="@Bytes(gc.PromotedBytes)" Role="MoVisualRole.Third" />
+                    </dl>
+                </section>
+                <section>
+                    <h3>@L["Dossier:Drag"]</h3>
+                    <dl class="ma-field-grid">
+                        <MemoryEvidenceField Label="@L["Gc:Labels:PinnedObjects"]" Value="@Count(gc.PinnedObjectsCount)"
+                            Note="@(gc.PinnedObjectsCount > 0 ? L["Dossier:PinnedNote"] : L["Dossier:NoPinned"])"
+                            Role="@(assessment.NoteworthyPinned ? MoVisualRole.Third : MoVisualRole.Neutral)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:FinalizationPending"]" Value="@Count(gc.FinalizationPendingCount)"
+                            Note="@FinalizerNote(assessment, gc)" Role="@(assessment.ElevatedFinalizers ? MoVisualRole.Warning : MoVisualRole.Neutral)" />
+                    </dl>
+                </section>
+                <section>
+                    <h3>@L["Dossier:Host"]</h3>
+                    <dl class="ma-field-grid">
+                        <MemoryEvidenceField Label="@L["Gc:Labels:MemoryLoad"]" Value="@Bytes(gc.MemoryLoadBytes)" Role="@assessment.HostRole" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:AvailableMemory"]" Value="@AvailableBytes(gc.TotalAvailableMemoryBytes)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:HighMemoryThreshold"]" Value="@AvailableBytes(gc.HighMemoryLoadThresholdBytes)" />
+                        <MemoryEvidenceField Label="@L["Gc:Labels:MemoryLoadShare"]" Value="@RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)" Role="@assessment.HostRole" />
+                    </dl>
+                </section>
+            </div>
+        </section>
+    }
+    <div class="ma-side">
+        <section class="mo-vl-surface">
+            @Heading(L["Dossier:PolicyTitle"], L["Dossier:PolicyDescription"], MoIcons.Sliders, MoVisualRole.Info)
+            <div class="mo-vl-surface-body ma-policy-body">
+                <dl>
+                    <MemoryEvidenceField Label="@L["Overview:Configuration:GcType"]" Value="@MemoryAnalysisEvidence.Policy(L, Snapshot.IsServerGC)" Capsule Role="MoVisualRole.Info" />
+                    <MemoryEvidenceField Label="@L["Overview:Configuration:LatencyMode"]" Value="@MemoryAnalysisEvidence.Latency(L, Snapshot.LatencyMode)" Capsule />
+                </dl>
+                <div class="ma-lifetime">
+                    <header>
+                        <h3>@L["Overview:Collections:Title"]</h3>
+                        @if (Snapshot.Gen0Collections > 0)
+                        {
+                            <span>@L["Dossier:Gen2Share", RatioPercent(Snapshot.Gen2Collections, Snapshot.Gen0Collections), Count(Snapshot.Gen2Collections), Count(Snapshot.Gen0Collections)]</span>
+                        }
+                    </header>
+                    @Counter(0, Snapshot.Gen0Collections, MoVisualRole.Info)
+                    @Counter(1, Snapshot.Gen1Collections, MoVisualRole.Primary)
+                    @Counter(2, Snapshot.Gen2Collections, MoVisualRole.Third)
+                    <p>@L["Dossier:InclusiveCollections"]</p>
+                </div>
+            </div>
+        </section>
+        <section class="mo-vl-surface">
+            @Heading(L["Dossier:RelatedTitle"], L["Dossier:RelatedDescription"], MoIcons.Link, MoVisualRole.Primary)
+            <div class="mo-vl-surface-body">
+                <div class="ma-related-actions">
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Code"
+                               OnClick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))">
+                        @L["Dossier:InspectExact"]
+                    </MudButton>
+                    <MoCopyButton AsCommand CommandVariant="Variant.Text" Value="@MemoryAnalysisEvidence.ToJson(Snapshot)" Label="@L["Evidence:CopyJson"]" />
+                </div>
+                @if (_visible.Count > 0)
+                {
+                    <ul class="ma-related-list">
+                        @Related(METRICS_ROUTE, MoIcons.ChartLine, MoVisualRole.Primary, L["Dossier:MetricsTitle"], L["Dossier:MetricsDescription"])
+                        @Related(TIMING_ROUTE, MoIcons.Timer, MoVisualRole.Info, L["Dossier:TimingTitle"], L["Dossier:TimingDescription"])
+                        @Related(SYSTEM_ROUTE, MoIcons.Server, MoVisualRole.Neutral, L["Dossier:SystemTitle"], L["Dossier:SystemDescription"])
+                    </ul>
+                }
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    private const string METRICS_ROUTE = "opentelemetry-dashboard";
+    private const string TIMING_ROUTE = "execution-timing";
+    private const string SYSTEM_ROUTE = "system-info";
+
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly HashSet<string> _visible = [];
+    private Task? _linkLoad;
+
+    protected override Task OnInitializedAsync() => _linkLoad = ReadLinksAsync(_lifetime.Token);
+
+    private async Task ReadLinksAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            foreach (var route in new[] { METRICS_ROUTE, TIMING_ROUTE, SYSTEM_ROUTE })
+            {
+                if (await Access.IsAuthorizedAsync(route, cancellationToken)) _visible.Add(route);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private string Name(int generation) => MemoryAnalysisEvidence.Generation(L, generation);
+    private static string AvailableBytes(long bytes) => bytes > 0 ? Bytes(bytes) : "—";
+
+    private string FinalizerNote(MemoryAnalysisAssessment assessment, GcDetails gc) =>
+        assessment.ElevatedFinalizers ? L["Dossier:BusyFinalizers"]
+        : gc.FinalizationPendingCount > 0 ? L["Dossier:PendingFinalizers"] : L["Dossier:NoFinalizers"];
+
+    private static RenderFragment Heading(string title, string description, string icon, MoVisualRole role) =>
+        @<header class="mo-vl-surface-heading">
+            <span class="mo-vl-tile @role.ToCssClass()"><MoIcon Icon="@icon" Size="1rem" /></span>
+            <div><h2>@title</h2><p>@description</p></div>
+        </header>;
+
+    private RenderFragment Counter(int generation, int count, MoVisualRole role) =>
+        @<div class="ma-counter">
+            <span>@Name(generation)</span>
+            <span class="mo-vl-meter" aria-hidden="true">
+                <i class="@role.ToCssClass()" style="width:@TrackWidth(count, Snapshot.Gen0Collections)"></i>
+            </span>
+            <b>@Count(count)</b>
+        </div>;
+
+    private RenderFragment Related(string route, string icon, MoVisualRole role, string title, string description) =>
+        @<text>
+            @if (_visible.Contains(route))
+            {
+                <li>
+                    <a href="@route" class="ma-related-link">
+                        <span class="mo-vl-tile @role.ToCssClass()"><MoIcon Icon="@icon" Size=".95rem" /></span>
+                        <span><strong>@title</strong><small>@description</small></span>
+                        <MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" />
+                    </a>
+                </li>
+            }
+        </text>;
+
+    /// <summary>Retires related-page access checks for this view.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        if (_linkLoad is not null) await _linkLoad;
+        _lifetime.Dispose();
+    }
+}

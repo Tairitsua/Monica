@@ -9,6 +9,10 @@
         <MudText Typo="Typo.overline" Class="profiling-module-unavailable__eyebrow">@Eyebrow</MudText>
         <MudText Typo="Typo.h5" id="@HeadingId">@Title</MudText>
         <MudText Typo="Typo.body1" Color="Color.Secondary">@Description</MudText>
+        @if (RegistrationHint is not null)
+        {
+            <code>@RegistrationHint</code>
+        }
     </div>
 </section>
 
@@ -42,4 +46,7 @@
     /// </summary>
     [Parameter, EditorRequired]
     public required string Description { get; set; }
+
+    /// <summary>Gets or sets the optional registration call shown to the operator.</summary>
+    [Parameter] public string? RegistrationHint { get; set; }
 }

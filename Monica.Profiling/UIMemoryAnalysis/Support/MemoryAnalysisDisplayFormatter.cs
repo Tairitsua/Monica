@@ -44,7 +44,19 @@ internal static class MemoryAnalysisDisplayFormatter
     /// <summary>Formats an unscaled floating-point measurement as culture-independent round-trip evidence.</summary>
     public static string Raw(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
+    public static string TrackWidth(long part, long scale) => scale > 0
+        ? Math.Clamp((double)part / scale, 0d, 1d).ToString("0.###%", CultureInfo.InvariantCulture)
+        : "0%";
+
+    public static (string Value, string Unit) ByteParts(long value) => ByteParts(value, signed: false);
+
     private static string FormatBytes(decimal value, bool signed)
+    {
+        var (number, unit) = ByteParts(value, signed);
+        return $"{number} {unit}";
+    }
+
+    private static (string Value, string Unit) ByteParts(decimal value, bool signed)
     {
         var unit = 0;
         while (Math.Abs(value) >= 1024m && unit < BYTE_UNITS.Length - 1)
@@ -54,7 +66,7 @@ internal static class MemoryAnalysisDisplayFormatter
         }
 
         var format = signed ? "+0.##;-0.##;0" : "0.##";
-        return $"{value.ToString(format, CultureInfo.CurrentCulture)} {BYTE_UNITS[unit]}";
+        return (value.ToString(format, CultureInfo.CurrentCulture), BYTE_UNITS[unit]);
     }
 
 }

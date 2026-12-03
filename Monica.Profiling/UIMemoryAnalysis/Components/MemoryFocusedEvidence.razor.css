@@ -1,0 +1,21 @@
+.ma-focus, .ma-focus-hero { display: grid; gap: 16px; min-width: 0; }
+.ma-peers { display: flex; flex-wrap: wrap; gap: 6px; }
+.ma-focus-hero { padding: 16px; border-radius: 10px; background: var(--mud-palette-background-gray); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); }
+.ma-focus-hero ::deep .ma-generation-bars { border-top: 1px solid var(--mud-palette-divider); padding-top: 10px; }
+.ma-focus-pair { display: grid; gap: 10px 15px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ma-focus-stat { display: grid; min-width: 0; gap: 3px; }
+.ma-focus-stat strong {
+    color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mud-palette-text-primary));
+    font-size: 21px;
+    font-family: var(--mo-font-family-mono);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.ma-focus-stat strong.mo-vl-role--neutral { color: var(--mud-palette-text-primary); }
+.ma-focus-stat span, .ma-focus-stat small, .ma-focus section p { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.ma-focus-stat small { font-family: var(--mo-font-family-mono); overflow-wrap: anywhere; }
+.ma-focus section h3 { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.ma-focus section p { margin-top: 8px; }
+@media (max-width: 520px) { .ma-focus-pair { grid-template-columns: minmax(0, 1fr); } }
+.ma-focus ::deep .ma-field { grid-template-columns: minmax(112px, 148px) minmax(0, 1fr); }
+@media (max-width: 520px) { .ma-focus ::deep .ma-field { grid-template-columns: minmax(85px, 35%) minmax(0, 1fr); } }

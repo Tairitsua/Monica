@@ -1,25 +1,30 @@
 using Monica.Core.Results;
-using Monica.Profiling.MemoryDiagnostics.Facades;
 using Monica.Profiling.MemoryDiagnostics.Models;
 
 namespace Monica.Profiling.UIMemoryAnalysis.State;
 
-internal sealed class MemoryAnalysisPageState(MemoryDiagnosticsFacade diagnostics)
+internal sealed class MemoryAnalysisPageState(Func<Result<MemorySnapshot>> capture)
 {
     public MemorySnapshot? Snapshot { get; private set; }
-
+    public MemorySnapshot? Baseline { get; private set; }
     public Result? Failure { get; private set; }
 
-    public void Refresh()
+    public bool Refresh()
     {
-        var read = diagnostics.GetCurrentSnapshot();
+        var read = capture();
         if (read.IsFailure())
         {
             Failure = read.WithoutData();
-            return;
+            return false;
         }
 
+        Baseline ??= Snapshot;
         Snapshot = read.Data;
         Failure = null;
+        return true;
     }
+
+    public void PinBaseline() => Baseline = Snapshot;
+
+    public void ClearBaseline() => Baseline = null;
 }

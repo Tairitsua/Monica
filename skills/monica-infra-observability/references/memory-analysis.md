@@ -17,10 +17,17 @@ For backend use, register `monica.AddMemoryDiagnostics()` and resolve the scoped
 
 ## Read the snapshot
 
-- `CapturedAt` is the UTC snapshot read time. It is not the timestamp of the garbage collection.
+- `CapturedAt` is the UTC snapshot read time. The runtime does not supply the completion timestamp with this report.
+- `ProcessId` identifies the process in its own host or container PID namespace. `LargeObjectThresholdBytes` is the runtime’s effective allocation threshold when reported.
 - Working set is resident process memory. `TotalManagedMemory` is the runtime's current estimate of managed memory. The lifetime collection counts and runtime GC options describe the current process.
 - `LastCollection` is null until the runtime reports a completed GC. Its heap size, committed bytes, fragmentation, promotion and generation details belong to that collection. These values are independent of the current working set and managed memory reading.
 - `PauseDuration` is the longest pause reported for that collection. `PauseTimePercentage` is the runtime-reported pause share. Per-generation `CollectedBytes` is the signed difference between before and after sizes. It is not an exact reclaimed-object measurement.
-- A failed page refresh leaves the previous snapshot and its read time visible with the failure. A successful refresh replaces the complete snapshot.
+## Compare and inspect readings
 
-Use the .NET [GC dump tool](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-gcdump) or [trace tool](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-trace) for explicit heap and allocation investigations. The host environment owns permissions, tool availability and output handling.
+Refresh on demand to compare working set, estimated managed memory, and GC index with the page session baseline. Pin the current reading as a new baseline or clear the comparison. A failed refresh keeps the last successful snapshot and read time. Reloading the page starts a new comparison session.
+
+The workbench flags load at 85% of the runtime's high-memory threshold and flags a breach at the threshold itself. A fragmentation signal requires both 20% post-GC fragmentation and 16 MiB of fragmented heap (8 MiB for one generation). A longest pause of at least 100 ms or a running pause share of at least 5% triggers the pause signal. The object counts highlight at 100 pending finalizers or 50 pinned objects.
+
+Open a measurement or use **Raw evidence** for exact values and a copyable JSON snapshot. The URL holds the selected evidence and tab. Reloading reads a new snapshot and restores the selection when the evidence is available.
+
+Use the .NET [GC dump tool](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-gcdump) or [trace tool](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/dotnet-trace) for explicit heap and allocation investigations. Use the recorded PID from the same PID namespace. The host environment owns permissions, tool availability and output handling.

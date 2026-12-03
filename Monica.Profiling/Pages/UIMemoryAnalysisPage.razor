@@ -1,68 +1,210 @@
 @attribute [Route(PAGE_URL)]
+@using Microsoft.JSInterop
+@using Monica.Modules
 @using Monica.Profiling.UIMemoryAnalysis.Components
+@using Monica.Profiling.UIMemoryAnalysis.Support
+@using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject IServiceProvider Services
+@inject IOptions<ModuleShellUIOption> Shell
+@inject NavigationManager Navigation
 @inject IStringLocalizer<MemoryAnalysisResource> L
 @inject IStringLocalizer<ProfilingResource> ProfilingL
 @inject MoTimeFormatter UiTime
+@inject IJSRuntime Js
+@inject ISnackbar Snackbar
+@implements IAsyncDisposable
 
 <PageTitle>@(_state is null ? ProfilingL["Unavailable:MemoryAnalysis:PageTitle"] : L["Page:Title"])</PageTitle>
 
-<div class="memory-workspace">
-    @if (_state is null)
-    {
-        <ProfilingModuleUnavailable HeadingId="memory-analysis-unavailable-title"
-                                    Icon="@MoIcons.Cpu"
-                                    Eyebrow="@ProfilingL["Unavailable:Eyebrow"]"
-                                    Title="@ProfilingL["Unavailable:MemoryAnalysis:Title"]"
-                                    Description="@ProfilingL["Unavailable:MemoryAnalysis:Description"]" />
-    }
-    else
-    {
-        <header class="memory-workspace-header">
-            <div>
-                <h1>@L["Page:Title"]</h1>
-                <p>@L["Page:Description"]</p>
-            </div>
-            <div class="memory-workspace-actions">
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
-                           OnClick="@_state.Refresh">@L["Page:Actions:Refresh"]</MudButton>
-                @if (_state.Snapshot is { CapturedAt: var capturedAt })
-                {
-                    <span>@L["Page:Captured"] <time datetime="@capturedAt.ToString("O")">@UiTime.Format(capturedAt)</time></span>
-                }
-            </div>
-        </header>
-
-        @if (_state.Failure is { } failure)
+<div class="mo-workbench-container">
+    <monica-memory-workbench class="mo-page-shell mo-page-shell--workbench ma-workbench">
+        @if (_state is null)
         {
-            <MudAlert Severity="Severity.Error" role="alert">
-                <strong>@L["Page:Messages:RefreshFailed"]</strong>
-                <p>@(_state.Snapshot is null ? L["Page:Messages:NoSnapshot"] : L["Page:Messages:Retained"])</p>
-                @if (!string.IsNullOrEmpty(failure.Message))
-                {
-                    <p>@failure.Message</p>
-                }
-            </MudAlert>
+            <ProfilingModuleUnavailable HeadingId="memory-analysis-unavailable-title"
+                                        Icon="@MoIcons.Cpu"
+                                        Eyebrow="@ProfilingL["Unavailable:Eyebrow"]"
+                                        Title="@ProfilingL["Unavailable:MemoryAnalysis:Title"]"
+                                        Description="@ProfilingL["Unavailable:MemoryAnalysis:Description"]"
+                                        RegistrationHint="AddMemoryAnalysisUI()" />
         }
-
-        @if (_state.Snapshot is { } snapshot)
+        else
         {
-            <MemoryOverviewCard Snapshot="snapshot" />
-            <GCStatisticsCard GCInfo="snapshot.LastCollection" />
+            var snapshot = _state.Snapshot;
+            var (standing, role) = Standing();
+            <MoPageMasthead Class="ma-masthead" Icon="@MoIcons.Cpu" SealAccent Title="@L["Page:Title"]"
+                            Meta="@MastheadMeta(standing, role, snapshot?.CapturedAt)">
+                <Actions>
+                    @if (snapshot is not null)
+                    {
+                        <div class="ma-stamp">
+                            <span>@L["Page:SnapshotReadAt"]</span>
+                            <time datetime="@snapshot.CapturedAt.ToString("O")" title="@UiTime.Format(snapshot.CapturedAt)">
+                                @UiTime.FormatTime(snapshot.CapturedAt)
+                            </time>
+                        </div>
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Code"
+                                   OnClick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))">
+                            @L["Page:Actions:Raw"]
+                        </MudButton>
+                    }
+                    @if (snapshot is not null || _state.Failure is null)
+                    {
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
+                                   StartIcon="@MoIcons.Refresh" Disabled="_reading" OnClick="RefreshAsync">
+                            @(_reading ? L["Page:Actions:Refreshing"] : L["Page:Actions:Refresh"])
+                        </MudButton>
+                    }
+                </Actions>
+            </MoPageMasthead>
+
+            @if (_state.Failure is { } failure)
+            {
+                if (snapshot is null)
+                {
+                    <section class="mo-vl-surface ma-failed" role="alert">
+                        <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Page:Messages:RefreshFailed"]">
+                            <p>@L["Page:Messages:NoSnapshot"]</p>
+                            <code>@failure.Status</code>
+                        </MoSemanticCallout>
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
+                                   StartIcon="@MoIcons.Refresh" Disabled="_reading" OnClick="RefreshAsync">
+                            @(_reading ? L["Page:Actions:Refreshing"] : L["Page:Actions:Retry"])
+                        </MudButton>
+                    </section>
+                }
+                else
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Page:Messages:RefreshFailed"]">
+                        <p>@L["Page:Messages:Retained", UiTime.FormatTime(snapshot.CapturedAt)]</p>
+                        <code>@failure.Status</code>
+                    </MoSemanticCallout>
+                }
+            }
+
+            @if (snapshot is not null)
+            {
+                @if (_state.Baseline is { } baseline && !ReferenceEquals(snapshot, baseline))
+                {
+                    <MemorySessionComparison Baseline="baseline" Snapshot="snapshot" OnPin="PinBaseline" OnClear="_state.ClearBaseline" />
+                }
+                <MemoryAnalysisSignature Snapshot="snapshot" />
+                <MemoryGenerationLanes Snapshot="snapshot" Selected="@Inspect" />
+                <MemoryAnalysisDossier Snapshot="snapshot" />
+                @if (!string.IsNullOrEmpty(Inspect))
+                {
+                    <MemoryEvidenceSheet Snapshot="snapshot" Target="@Inspect" Tab="@Tab" />
+                }
+            }
+            else if (_reading && _state.Failure is null)
+            {
+                <section class="mo-vl-surface">
+                    <MoContentState Loading="true">
+                        <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+                        <p>@L["Page:Loading"]</p>
+                    </MoContentState>
+                </section>
+            }
         }
-    }
+    </monica-memory-workbench>
 </div>
 
 @code {
     /// <summary>Route for reading the current process memory and GC snapshot.</summary>
     public const string PAGE_URL = "/memory-analysis";
 
-    private MemoryAnalysisPageState? _state;
+    /// <summary>Evidence target selected by the URL.</summary>
+    [SupplyParameterFromQuery(Name = "inspect")] public string? Inspect { get; set; }
 
-    protected override void OnInitialized()
+    /// <summary>Evidence tab selected by the URL. Known targets other than raw default to the focus tab.</summary>
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+
+    private MemoryAnalysisPageState? _state;
+    private readonly CancellationTokenSource _keyboardLifetime = new();
+    private Task? _bindTask;
+    private bool _reading = true;
+    private bool _retired;
+    private string AppId => Shell.Value.GetAppId();
+
+    protected override void OnInitialized() => _state = Services.GetService<MemoryAnalysisPageState>();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _state = Services.GetService<MemoryAnalysisPageState>();
-        _state?.Refresh();
+        if (!firstRender || _state is null || _retired) return;
+
+        _state.Refresh();
+        _reading = false;
+        StateHasChanged();
+
+        _bindTask = LoadKeyboardAsync(_keyboardLifetime.Token);
+        await _bindTask;
+    }
+
+    private async Task LoadKeyboardAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var asset = Assets["_content/Monica.Profiling/js/memory-analysis.js"];
+            await Js.InvokeVoidAsync("import", cancellationToken, new Uri(new Uri(Navigation.BaseUri), asset).AbsoluteUri);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+        catch (JSDisconnectedException) { }
+    }
+
+    private RenderFragment MastheadMeta(string standing, MoVisualRole role, DateTimeOffset? capturedAt) =>
+        @<text>
+            <span class="mo-vl-capsule @role.ToCssClass()"><i class="mo-vl-swatch" aria-hidden="true"></i>@standing</span>
+            <MoCopyButton Value="@AppId" Label="@L["Page:Actions:CopyHost", AppId]"><code>@AppId</code></MoCopyButton>
+            <span>@L["Page:Scope"] <span class="ma-zone">· @UiTime.FormatZoneLabel(capturedAt)</span></span>
+        </text>;
+
+    private (string Label, MoVisualRole Role) Standing()
+    {
+        var state = _state!;
+        if (state.Failure is not null)
+            return state.Snapshot is null ? (L["Page:Status:Failed"], MoVisualRole.Error) : (L["Page:Status:Stale"], MoVisualRole.Warning);
+        if (state.Snapshot is not { } snapshot)
+            return (L["Page:Loading"], MoVisualRole.Neutral);
+
+        var assessment = new MemoryAnalysisAssessment(snapshot);
+        if (assessment.Collection is null) return (L["Page:Status:NoGc"], MoVisualRole.Neutral);
+        if (assessment.HostStanding == HostMemoryStanding.Breached) return (L["Page:Status:Pressure"], MoVisualRole.Error);
+        if (assessment.NeedsAttention) return (L["Page:Status:Attention"], MoVisualRole.Warning);
+        return assessment.HostStanding == HostMemoryStanding.Unreported
+            ? (L["Page:Status:Partial"], MoVisualRole.Neutral)
+            : (L["Page:Status:Calm"], MoVisualRole.Success);
+    }
+
+    private async Task RefreshAsync()
+    {
+        if (_reading || _state is null) return;
+
+        _reading = true;
+        try
+        {
+            await Task.Yield();
+            if (!_retired && _state.Refresh()) Snackbar.Add(L["Page:Messages:Refreshed"], Severity.Success);
+        }
+        finally { _reading = false; }
+    }
+
+    private void PinBaseline()
+    {
+        _state!.PinBaseline();
+        Snackbar.Add(L["Comparison:Pinned"], Severity.Success);
+    }
+
+    /// <summary>Cancels and drains module loading when the page retires.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_retired) return;
+        _retired = true;
+        _keyboardLifetime.Cancel();
+        try
+        {
+            if (_bindTask is not null) await _bindTask;
+        }
+        finally { _keyboardLifetime.Dispose(); }
     }
 }

@@ -1,0 +1,108 @@
+@inject MoTimeFormatter UiTime
+@inject NavigationManager Navigation
+
+<div class="ma-focus">
+    @if (Generation is { } row && Snapshot.LastCollection is { } collection)
+    {
+        var fragDelta = row.FragmentationAfterBytes - row.FragmentationBeforeBytes;
+        <nav class="ma-peers" aria-label="@L["Gc:Generations:Title"]">
+            @foreach (var peer in collection.GenerationDetails)
+            {
+                var target = MemoryAnalysisAssessment.GenerationTarget(peer.Generation);
+                <MoFilterChip Label="@MemoryAnalysisEvidence.Generation(L, peer.Generation)" Pill ShowDot="false"
+                              Role="MoVisualRole.Primary" Selected="@(target == Target)"
+                              SelectedChanged="@(_ => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target)))" />
+            }
+        </nav>
+        <section class="ma-focus-hero">
+            <div class="ma-focus-pair">
+                @Stat(L["Evidence:AfterSize"], Bytes(row.SizeAfterBytes), L["Strata:ExactBytes", Raw(row.SizeAfterBytes)])
+                @Stat(L["Evidence:NetDecrease"], SignedBytes(row.CollectedBytes), L["Strata:ExactBytes", Raw(row.CollectedBytes)],
+                    MemoryAnalysisAssessment.MovementRole(row.CollectedBytes))
+            </div>
+            <MemoryGenerationBars Row="row" Scale="@Math.Max(row.SizeBeforeBytes, row.SizeAfterBytes)" ShowValues />
+        </section>
+        <section>
+            <h3>@L["Evidence:SizeComparison"]</h3>
+            <dl>
+                @ByteField(L["Evidence:BeforeSize"], row.SizeBeforeBytes)
+                @ByteField(L["Evidence:AfterSize"], row.SizeAfterBytes)
+                @ByteField(L["Evidence:NetDecrease"], row.CollectedBytes, signed: true, role: MemoryAnalysisAssessment.MovementRole(row.CollectedBytes))
+            </dl>
+        </section>
+        <section>
+            <h3>@L["Evidence:FragmentationChange"]</h3>
+            <dl>
+                @ByteField(L["Evidence:BeforeFrag"], row.FragmentationBeforeBytes)
+                @ByteField(L["Evidence:AfterFrag"], row.FragmentationAfterBytes)
+                @ByteField(L["Evidence:FragDelta"], fragDelta, signed: true)
+                <MemoryEvidenceField Label="@L["Evidence:FragShare"]" Value="@RatioPercent(row.FragmentationAfterBytes, row.SizeAfterBytes)" />
+            </dl>
+            <p>@L["Gc:Generations:Scope"]</p>
+        </section>
+    }
+    else if (Target == "process")
+    {
+        var iso = Snapshot.CapturedAt.ToString("O");
+        <section class="ma-focus-hero ma-focus-pair">
+            @Stat(L["Overview:WorkingSet"], Bytes(Snapshot.WorkingSetBytes), L["Strata:ExactBytes", Raw(Snapshot.WorkingSetBytes)], MoVisualRole.Info)
+            @Stat(L["Overview:ManagedMemory"], Bytes(Snapshot.TotalManagedMemory), L["Strata:ExactBytes", Raw(Snapshot.TotalManagedMemory)], MoVisualRole.Primary)
+        </section>
+        <section>
+            <h3>@L["Evidence:ProcessRaw"]</h3>
+            <dl>
+                <MemoryEvidenceField Label="@L["Overview:WorkingSet"]" Value="@L["Strata:ExactBytes", Raw(Snapshot.WorkingSetBytes)]"
+                                     Note="Environment.WorkingSet" Copy="@Raw(Snapshot.WorkingSetBytes)" />
+                <MemoryEvidenceField Label="@L["Overview:ManagedMemory"]" Value="@L["Strata:ExactBytes", Raw(Snapshot.TotalManagedMemory)]"
+                                     Note="GC.GetTotalMemory(false)" Copy="@Raw(Snapshot.TotalManagedMemory)" />
+                <MemoryEvidenceField Label="@L["Page:SnapshotReadAt"]" Value="@UiTime.Format(Snapshot.CapturedAt)" Note="@iso" Copy="@iso" />
+                <MemoryEvidenceField Label="@L["Overview:Configuration:GcType"]" Value="@MemoryAnalysisEvidence.Policy(L, Snapshot.IsServerGC)" />
+                <MemoryEvidenceField Label="@L["Overview:Configuration:LatencyMode"]" Value="@MemoryAnalysisEvidence.Latency(L, Snapshot.LatencyMode)" />
+            </dl>
+        </section>
+    }
+    else if (Snapshot.LastCollection is { } gc)
+    {
+        var role = new MemoryAnalysisAssessment(Snapshot).HostRole;
+        <section class="ma-focus-hero ma-focus-pair">
+            @Stat(L["Gc:Labels:MemoryLoad"], Bytes(gc.MemoryLoadBytes),
+                L["Evidence:LoadDetail", RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes), Raw(gc.MemoryLoadBytes)], role)
+            @if (gc.HighMemoryLoadThresholdBytes > 0)
+            {
+                @Stat(L["Gc:Labels:HighMemoryThreshold"], Bytes(gc.HighMemoryLoadThresholdBytes), L["Strata:ExactBytes", Raw(gc.HighMemoryLoadThresholdBytes)])
+            }
+            else
+            {
+                @Stat(L["Gc:Labels:HighMemoryThreshold"], "—", L["Strata:ThresholdMissing"])
+            }
+        </section>
+        <section>
+            <h3>@L["Dossier:Host"]</h3>
+            <dl>
+                @ByteField(L["Gc:Labels:MemoryLoad"], gc.MemoryLoadBytes, role: role)
+                @ByteField(L["Gc:Labels:AvailableMemory"], gc.TotalAvailableMemoryBytes)
+                @if (gc.HighMemoryLoadThresholdBytes > 0)
+                {
+                    @ByteField(L["Gc:Labels:HighMemoryThreshold"], gc.HighMemoryLoadThresholdBytes)
+                }
+                <MemoryEvidenceField Label="@L["Gc:Labels:MemoryLoadShare"]" Value="@RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)" />
+            </dl>
+            <p>@L["Strata:Hint"]</p>
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+    [Parameter, EditorRequired] public required string Target { get; set; }
+    [Parameter] public GcGenerationDetails? Generation { get; set; }
+
+    private static RenderFragment Stat(string label, string value, string detail, MoVisualRole role = MoVisualRole.Neutral) =>
+        @<div class="ma-focus-stat">
+            <span>@label</span><strong class="@role.ToCssClass()">@value</strong><small>@detail</small>
+        </div>;
+
+    private RenderFragment ByteField(string label, long value, bool signed = false, MoVisualRole role = MoVisualRole.Neutral) =>
+        @<MemoryEvidenceField Label="@label" Value="@(signed ? SignedBytes(value) : Bytes(value))"
+                              Note="@L["Strata:ExactBytes", Raw(value)]" Copy="@Raw(value)" Role="role" />;
+}

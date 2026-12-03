@@ -1,88 +1,177 @@
 {
   "Page": {
     "Actions": {
-      "Refresh": "刷新快照"
+      "Refresh": "刷新快照",
+      "Refreshing": "正在读取快照…",
+      "Retry": "重试读取",
+      "Raw": "精确记录证据",
+      "CopyHost": "复制服务标识 {0}"
     },
     "Messages": {
-      "RefreshFailed": "刷新内存证据失败。",
-      "Retained": "保留最近成功的视图及其读取时间。",
-      "NoSnapshot": "当前尚无成功读取的视图。"
+      "RefreshFailed": "读取内存证据失败",
+      "Retained": "仍显示 {0} 成功读取的最近一次快照。",
+      "NoSnapshot": "尚无成功读取的快照。",
+      "Refreshed": "已刷新内存快照。"
     },
-    "Captured": "快照读取于",
+    "SnapshotReadAt": "快照读取于",
+    "Loading": "正在读取内存证据…",
     "Title": "内存分析",
-    "Description": "查看当前实例的内存占用和最近一次已完成的垃圾回收。"
+    "Description": "查看当前实例的内存占用和最近一次已完成的垃圾回收。",
+    "Scope": "当前进程按需读取",
+    "Status": {
+      "Failed": "读取失败",
+      "Stale": "保留上次快照",
+      "NoGc": "等待首次回收报告",
+      "Partial": "部分证据",
+      "Pressure": "内存负载超阈",
+      "Attention": "需关注信号",
+      "Calm": "无压力信号"
+    }
+  },
+  "Comparison": {
+    "Title": "与 {0} 的基准快照对比",
+    "WorkingSet": "工作集",
+    "Managed": "托管内存",
+    "Same": "GC 索引未变（#{0}）",
+    "Moved": "GC 索引 #{0} → #{1} · Gen 0 / 1 / 2：{2} / {3} / {4}",
+    "Pin": "以此快照为新基准",
+    "Clear": "关闭对比",
+    "Pinned": "已将当前快照固定为会话对比基准。"
   },
   "Overview": {
-    "MetricsAriaLabel": "内存快照摘要",
     "WorkingSet": "工作集",
-    "ManagedMemory": "托管内存",
+    "ManagedMemory": "托管内存（估算）",
     "Collections": {
-      "Title": "自进程启动以来的回收次数",
-      "Help": "GC.CollectionCount 提供累计值；刷新视图不会重置这些计数。"
+      "Title": "自进程启动以来的回收次数"
     },
     "Configuration": {
-      "Title": "运行时的回收方式",
       "GcType": "GC 类型",
       "ServerGc": "服务器 GC",
       "WorkstationGc": "工作站 GC",
       "LatencyMode": "延迟模式",
       "LatencyModes": {
-        "Batch": "批处理",
-        "Interactive": "交互式",
-        "LowLatency": "低延迟",
-        "SustainedLowLatency": "持续低延迟",
-        "NoGCRegion": "无 GC 区域"
+        "Batch": "批处理 (Batch)",
+        "Interactive": "交互式 (Interactive)",
+        "LowLatency": "低延迟 (LowLatency)",
+        "SustainedLowLatency": "持续低延迟 (SustainedLowLatency)",
+        "NoGCRegion": "无 GC 区域 (NoGCRegion)"
       }
-    },
-    "Sources": {
-      "Immediate": "从运行进程读取",
-      "ImmediateHelp": "工作集和托管内存从当前进程读取，不会主动触发回收。"
     }
+  },
+  "Signature": {
+    "WorkingSet": "进程工作集（OS 常驻内存）",
+    "Population": "同期估算托管内存 {0} · 读取于 {1}",
+    "GcIndex": "GC #{0} · {1}",
+    "LoadHigh": "宿主负载 {0} · 达到或超过阈值",
+    "LoadNear": "宿主负载 {0} · 接近阈值",
+    "Fragmentation": "堆碎片 {0}",
+    "Pause": "暂停 {0}",
+    "Finalizers": "待终结 {0}",
+    "NoGc": "GC 索引 0",
+    "Waiting": "等待首次 GC 报告",
+    "PauseSub": "累计暂停占比 {0}",
+    "PostGcFragmentation": "回收后堆碎片",
+    "FragmentationSub": "{0} / {1} 堆",
+    "Collections": "累计回收次数",
+    "CollectionsSub": "Gen 0 / 1 / 2 · 进程启动至今",
+    "Policy": "运行时回收方式",
+    "PolicySub": "延迟模式：{0}"
+  },
+  "Finding": {
+    "NoGc": "进程工作集为 {0}（托管内存估算 {1}）。GC 索引为 0，运行时报告已完成的回收后将显示堆与分代证据。",
+    "Calm": "进程常驻工作集 {0}（托管内存估算 {1}）。最近一次 {2} 回收 #{3} 最长暂停 {4}，碎片占比 {5}。宿主内存负载低于 {6} 高内存阈值。",
+    "Pressure": "最近报告的回收时宿主内存负载已达 {0}（占可用 {2} 的 {1}），达到或超过 {3} 高内存阈值",
+    "Near": "宿主内存负载达 {0}（{1} / {2}），距 {3} 高内存阈值还剩 {4}",
+    "Fragmentation": "最近一次 {0} 回收 #{2}（{1}）后堆碎片占比 {3}（{4}）",
+    "FragmentationWithGeneration": "最近一次 {0} 回收 #{2}（{1}）后堆碎片占比 {3}（{4}），主要集中在 {5}",
+    "Pause": "最长报告暂停 {0}（累计暂停占比 {1}）",
+    "Drag": "记录到 {0} 个固定对象与 {1} 个待终结对象",
+    "Finalizers": "终结队列中仍有 {0} 个待终结对象",
+    "HostUnreported": "当前 GC 报告无法确定宿主内存余量",
+    "Join": "{0}。{1}",
+    "End": "{0}。"
+  },
+  "Strata": {
+    "Title": "双口径内存剖面",
+    "Hint": "进程实时读取与最近一次 GC 报告属于不同采样时刻，各行按标尺对齐，保留各自的测量口径。",
+    "Now": "实时进程读取 · {0}",
+    "LatestGc": "最近完成的 GC #{0} 报告（独立采样）",
+    "Unobserved": "最近完成的 GC 报告（尚未发生）",
+    "ProcessScale": "进程字节标尺 0 → {0}",
+    "Host": "回收时的宿主 / 容器内存上下文",
+    "HostScale": "GC 报告可用内存 0 → {0}",
+    "CommittedHeap": "GC 已提交堆与占用",
+    "CommittedSub": "{0} 已提交",
+    "Live": "存活对象占用",
+    "Free": "碎片空闲块",
+    "Reserve": "已提交未占段",
+    "ReportedLoad": "GC 报告内存负载",
+    "ThresholdFlag": "高内存阈值 {0}",
+    "Below": "低于阈值 {0}",
+    "ThresholdMissing": "高内存阈值不可用",
+    "CapacityMissing": "当前 GC 报告未提供用于绘制负载标尺的可用内存。",
+    "NoGcBody": "堆大小、提交内存、碎片与宿主负载均在首次回收完成后由 GC.GetGCMemoryInfo() 提供。上方进程读数当前可用。",
+    "ExactBytes": "{0} 字节",
+    "OfWorkingSet": "占工作集 {0}",
+    "ReadDefault": "使用 ↑ / ↓ 或选择分层查看精确字节与来源。按 Enter 打开证据抽屉。",
+    "ReadProcess": "{0}：{1}（{2} 字节 · {3}）",
+    "ReadHeap": "回收后堆占用：存活 {0} + 碎片 {1}，已提交总量 {2}（保留余量 {3}）。",
+    "ReadHost": "回收时宿主负载：{0} / {1}（{2}），高内存阈值 {3}。",
+    "Above": "高于阈值 {0}",
+    "AtThreshold": "达到高内存阈值"
   },
   "Gc": {
     "LastCollection": {
-      "Eyebrow": "最近报告的回收",
-      "Title": "回收证据",
-      "Scope": "GC.GetGCMemoryInfo · 最近报告的回收",
       "NoCollectionTitle": "尚未报告回收",
-      "NoCollectionHelp": "GC 索引为 0 表示运行时尚未报告已完成的回收；进程内存仍可读取。"
-    },
-    "Heap": {
-      "Eyebrow": "回收后的证据",
-      "Title": "堆与对象计数",
-      "Scope": "由本次 GC 报告；固定对象和待终结对象均为对象数量。"
-    },
-    "SystemMemory": {
-      "Eyebrow": "GC 报告的上下文",
-      "Title": "回收时的内存上下文",
-      "Scope": "负载、可用内存和阈值属于 GC 报告，不是当前操作系统空闲内存探测。"
+      "NoCollectionHelp": "GC 索引为 0 表示运行时尚未报告已完成的回收。进程内存与累计计数仍可读取。"
     },
     "Generations": {
-      "Eyebrow": "分代变化",
-      "Title": "本次回收前后",
-      "Empty": "未记录分代变化。",
+      "Title": "本次回收分代变化与碎片分布",
+      "Scope": "净减少 = 回收前 − 回收后。负值表示净增长，例如低代晋升。此差值无法衡量精确释放的字节数。",
+      "EmptyTitle": "未记录分代变化",
+      "Empty": "本次 GC 报告未包含各代大小明细（GenerationDetails 为空）。",
       "Columns": {
         "Generation": "分代",
-        "Before": "回收前",
-        "After": "回收后",
-        "Collected": "净大小减少"
+        "Visual": "回收前 / 回收后（含碎片）",
+        "BeforeAfter": "回收前 → 回收后",
+        "Collected": "净大小减少",
+        "Fragmentation": "回收后碎片"
       },
-      "Scope": "净减少 = 回收前 − 回收后。负值表示增长，不代表故障，也不是精确的已释放对象数量。",
       "Names": {
         "Loh": "LOH",
         "Poh": "POH"
-      }
+      },
+      "Before": "前",
+      "After": "后",
+      "Scale": "共享标尺峰值 {0}",
+      "LegendBefore": "回收前大小",
+      "LegendLive": "回收后存活",
+      "LegendFrag": "回收后碎片",
+      "Targeted": "本次参与回收",
+      "Untargeted": "未触发本代",
+      "Inspect": "查看 {0} 详细证据",
+      "Unchanged": "无变化",
+      "FragmentChange": "变化 {0}",
+      "ReadDefault": "选择或使用 ↑ / ↓ 浏览分代，查看回收前后的精确大小与碎片变化。",
+      "ReadSelected": "{0}：{1} → {2}（净减少 {3}）· 碎片 {4} → {5}",
+      "RowCollected": "已回收",
+      "RowOutside": "本次未触发",
+      "RecordedCount": "记录的分代数 {0}"
     },
     "Labels": {
-      "Index": "索引",
+      "Index": "GC 索引",
+      "HighestGeneration": "最高回收代",
+      "Concurrency": "并发模式",
+      "Compaction": "压缩行为",
       "PauseDuration": "最长报告暂停",
       "TimeShare": "累计暂停占比",
       "HeapSize": "堆大小",
+      "HeapUtilization": "堆 / 已提交",
       "Fragmentation": "碎片",
-      "Committed": "已提交",
-      "Promoted": "已提升",
+      "Committed": "已提交内存",
+      "Promoted": "本次晋升",
       "PinnedObjects": "固定对象",
-      "FinalizationPending": "待终结",
+      "FinalizationPending": "待终结对象",
       "AvailableMemory": "报告的可用内存",
       "MemoryLoad": "内存负载",
       "MemoryLoadShare": "负载 / 可用内存",
@@ -96,11 +185,11 @@
     },
     "Pause": {
       "DurationHelp": "最多两段报告暂停时间中的最大值。",
-      "ShareHelp": "自运行时加载以来的暂停占比，在回收完成时更新。"
+      "ShareHelp": "自运行时加载以来，回收完成时更新。"
     },
     "Raw": {
       "Title": "精确记录证据",
-      "Scope": "未缩放的字节和计数保留报告精度。",
+      "Scope": "保留未经单位换算的字节整数与往返精度浮点数，供故障单与离线比对使用。",
       "Columns": {
         "BeforeSize": "回收前大小 · 字节",
         "AfterSize": "回收后大小 · 字节",
@@ -113,10 +202,75 @@
       "FragmentationPercent": "碎片 / 堆 · %"
     }
   },
+  "Dossier": {
+    "Title": "回收证据与堆力学 · GC #{0}",
+    "Description": "全部数值来自最近一次 GC.GetGCMemoryInfo() 报告。固定对象与待终结对象均为对象计数。",
+    "Identity": "回收标识与暂停",
+    "Heap": "堆容量与晋升",
+    "Drag": "回收阻力与对象队列",
+    "Host": "回收时的宿主上下文",
+    "PinnedNote": "固定对象会限制压缩。",
+    "NoPinned": "未报告固定对象。",
+    "BusyFinalizers": "待终结对象队列偏长。",
+    "PendingFinalizers": "等待终结器线程处理。",
+    "NoFinalizers": "终结队列为空。",
+    "PolicyTitle": "运行时回收策略与累计计数",
+    "PolicyDescription": "进程级 GC 设置与自进程启动以来的累计回收计数。刷新后计数继续累计。",
+    "Gen2Share": "第 2 代占总次数 {0}（{1} / {2}）",
+    "InclusiveCollections": "GC.CollectionCount 包含高代联动计数。每次第 2 代回收同时计入第 1 代与第 0 代。",
+    "RelatedTitle": "精确证据与延伸排查",
+    "RelatedDescription": "打开页面或手动刷新时读取。历史时序请查看运行时指标。",
+    "InspectExact": "查看精确未缩放字节",
+    "MetricsTitle": "OpenTelemetry 指标",
+    "MetricsDescription": "查看持续趋势与历史曲线。",
+    "TimingTitle": "执行耗时",
+    "TimingDescription": "按操作排查内存分配与执行耗时。",
+    "SystemTitle": "系统信息",
+    "SystemDescription": "核对进程运行时长、宿主架构与部署标识。"
+  },
+  "Evidence": {
+    "Close": "关闭证据抽屉",
+    "Focus": "所选焦点",
+    "Generation": "分代回收证据",
+    "Process": "进程实时读取",
+    "ProcessTitle": "工作集与托管内存",
+    "Host": "宿主内存上下文",
+    "RawEyebrow": "未缩放精确字节与原始计数",
+    "UnknownEyebrow": "未找到对应证据",
+    "UnknownTitle": "未找到指定的诊断项",
+    "UnknownBody": "当前快照中不存在标识“{0}”对应的分代或视图。运行时报告已完成的回收后才会提供回收证据。",
+    "ClearSelection": "返回内存分析",
+    "SizeComparison": "分代大小对比",
+    "FragmentationChange": "分代碎片变化",
+    "BeforeSize": "回收前大小",
+    "AfterSize": "回收后大小",
+    "NetDecrease": "净大小减少（前 − 后）",
+    "BeforeFrag": "回收前碎片",
+    "AfterFrag": "回收后碎片",
+    "FragDelta": "碎片变化（后 − 前）",
+    "FragShare": "回收后碎片占比",
+    "ProcessRaw": "进程实时读取（原始字节）",
+    "GcRaw": "最近一次 GC 标量证据（原始值）",
+    "GenerationRaw": "分代明细（原始字节）",
+    "LoadDetail": "{0} · {1} 字节",
+    "Pid": "进程 ID",
+    "Commands": "宿主侧深入采集命令",
+    "CommandsNote": "请在进程所在宿主或容器中执行，确保能访问该进程的 PID 命名空间。",
+    "MissingPid": "此快照没有记录进程 ID。",
+    "CopyJson": "复制快照 JSON",
+    "CopyField": "复制{0}",
+    "CopyCommand": "复制 {0} 命令",
+    "Generation0": "第 0 代（短生命周期临时对象）",
+    "Generation1": "第 1 代（过渡缓冲代）",
+    "Generation2": "第 2 代（长生命周期对象）",
+    "LargeObjectHeap": "LOH（大对象堆）",
+    "PinnedObjectHeap": "POH（固定对象堆）",
+    "LargeObjectHeapThreshold": "LOH（大对象堆，≥ {0} B）",
+    "LargeObjectAllocationThreshold": "大对象分配阈值"
+  },
   "Common": {
-    "Unavailable": "—",
     "Unknown": "未知",
     "Generation": "第 {0} 代",
-    "RawBytes": "字节 · 精确值"
+    "RawBytes": "精确字节"
   }
 }

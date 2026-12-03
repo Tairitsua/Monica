@@ -10,6 +10,12 @@ public sealed class MemorySnapshot
     /// <summary>Gets the UTC time when the snapshot was captured.</summary>
     public DateTimeOffset CapturedAt { get; init; }
 
+    /// <summary>Gets the process ID as seen by the runtime in the host PID namespace.</summary>
+    public int ProcessId { get; init; }
+
+    /// <summary>Gets the effective large object heap threshold in bytes, or null when the runtime does not report it.</summary>
+    public long? LargeObjectThresholdBytes { get; init; }
+
     /// <summary>Gets the current process working set in bytes.</summary>
     public long WorkingSetBytes { get; init; }
 

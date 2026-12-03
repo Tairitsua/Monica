@@ -1,0 +1,30 @@
+<div class="ma-field">
+    <dt>@Label</dt>
+    <dd>
+        @if (Capsule)
+        {
+            <span class="mo-vl-capsule @Role.ToCssClass() @(Role == MoVisualRole.Neutral ? "mo-vl-capsule--outline" : null)">@Value</span>
+        }
+        else
+        {
+            <code class="ma-field-value @Role.ToCssClass()">@Value</code>
+        }
+        @if (Note is not null)
+        {
+            <small>@Note</small>
+        }
+        @if (Copy is not null)
+        {
+            <MoCopyButton Value="@Copy" Label="@L["Evidence:CopyField", Label]" />
+        }
+    </dd>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required string Label { get; set; }
+    [Parameter, EditorRequired] public required string Value { get; set; }
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public string? Copy { get; set; }
+    [Parameter] public bool Capsule { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; }
+}

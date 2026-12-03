@@ -1,0 +1,125 @@
+@inject NavigationManager Navigation
+
+@{
+    var model = new MemoryAnalysisAssessment(Snapshot);
+    var gc = model.Collection;
+}
+<section class="mo-vl-surface ma-generations" aria-labelledby="ma-generation-title">
+    <header class="mo-vl-surface-heading ma-generation-heading">
+        <span class="mo-vl-tile @(gc is null ? "mo-vl-role--neutral" : "mo-vl-role--primary")"><MoIcon Icon="@MoIcons.Layers" Size="1rem" /></span>
+        <div class="ma-generation-name">
+            <h2 id="ma-generation-title">@L["Gc:Generations:Title"]</h2>
+            <p>@L["Gc:Generations:Scope"]</p>
+        </div>
+        @if (gc is not null)
+        {
+            <div class="ma-generation-tags">
+                @if (model.Generations.Count > 0)
+                {
+                    <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral" aria-label="@L["Gc:Generations:RecordedCount", model.Generations.Count]">
+                        @Count(model.Generations.Count)
+                    </span>
+                }
+                <span class="mo-vl-capsule mo-vl-role--primary">@L["Signature:GcIndex", Count(gc.GCIndex), Name(gc.Generation)]</span>
+                <span class="mo-vl-capsule @(gc.WasConcurrent ? "mo-vl-role--info" : "mo-vl-role--neutral mo-vl-capsule--outline")">
+                    @(gc.WasConcurrent ? L["Gc:Types:Concurrent"] : L["Gc:Types:NonConcurrent"])
+                </span>
+                <span class="mo-vl-capsule @(gc.WasCompacting ? "mo-vl-role--success" : "mo-vl-role--warning")">
+                    @(gc.WasCompacting ? L["Gc:Types:Compacting"] : L["Gc:Types:NonCompacting"])
+                </span>
+            </div>
+        }
+    </header>
+    @if (model.Generations.Count == 0)
+    {
+        <MoContentState>
+            <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Layers" Size="1rem" /></span>
+            <h3>@(gc is null ? L["Gc:LastCollection:NoCollectionTitle"] : L["Gc:Generations:EmptyTitle"])</h3>
+            <p>@(gc is null ? L["Gc:LastCollection:NoCollectionHelp"] : L["Gc:Generations:Empty"])</p>
+        </MoContentState>
+    }
+    else
+    {
+        var focus = model.Generations.FirstOrDefault(row => MemoryAnalysisAssessment.GenerationTarget(row.Generation) == (_highlighted ?? Selected));
+        <div class="ma-generation-legend">
+            <div>
+                @Legend(L["Gc:Generations:LegendBefore"], MoVisualRole.Neutral)
+                @Legend(L["Gc:Generations:LegendLive"], MoVisualRole.Primary)
+                @Legend(L["Gc:Generations:LegendFrag"], MoVisualRole.Warning)
+            </div>
+            <span class="ma-scale">@L["Gc:Generations:Scale", Bytes(model.GenerationScale)]</span>
+        </div>
+        <div class="ma-gen-grid ma-gen-head" aria-hidden="true">
+            <span>@L["Gc:Generations:Columns:Generation"]</span>
+            <span>@L["Gc:Generations:Columns:Visual"]</span>
+            <span>@L["Gc:Generations:Columns:BeforeAfter"]</span>
+            <span>@L["Gc:Generations:Columns:Collected"]</span>
+            <span>@L["Gc:Generations:Columns:Fragmentation"]</span>
+        </div>
+        <div role="list" aria-label="@L["Gc:Generations:Title"]" class="ma-gen-list" data-memory-lanes>
+            @foreach (var row in model.Generations)
+            {
+                var slug = MemoryAnalysisAssessment.GenerationTarget(row.Generation);
+                var decrease = row.CollectedBytes;
+                var fragmentDelta = row.FragmentationAfterBytes - row.FragmentationBeforeBytes;
+                var targeted = MemoryAnalysisAssessment.IsTargeted(gc!, row);
+                <div class="ma-gen-item" role="listitem" @key="slug">
+                    <button type="button" class="ma-gen-grid ma-generation-row @(Selected == slug ? "is-selected" : null) @(_highlighted == slug ? "is-highlighted" : null)"
+                            data-memory-lane data-lane="@slug"
+                            aria-label="@L["Gc:Generations:Inspect", Name(row.Generation)]"
+                            @onfocus="@(() => _highlighted = slug)" @onmouseenter="@(() => _highlighted = slug)"
+                            @onkeydown="ClearOnEscape" @onclick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, slug)))">
+                        <span class="ma-generation-id">
+                            <b>@Name(row.Generation)</b>
+                            <small class="mo-vl-badge @(targeted ? "mo-vl-role--primary" : "mo-vl-role--neutral")">
+                                @(targeted ? L["Gc:Generations:RowCollected"] : L["Gc:Generations:RowOutside"])
+                            </small>
+                        </span>
+                        <MemoryGenerationBars Row="row" Scale="model.GenerationScale" />
+                        <span class="ma-gen-cell" data-label="@L["Gc:Generations:Columns:BeforeAfter"]">
+                            <b>@Bytes(row.SizeAfterBytes)</b><small>@L["Gc:Generations:Before"] @Bytes(row.SizeBeforeBytes)</small>
+                        </span>
+                        <span class="ma-gen-cell" data-label="@L["Gc:Generations:Columns:Collected"]">
+                            <b class="ma-role-text @MemoryAnalysisAssessment.MovementRole(decrease).ToCssClass()">@SignedBytes(decrease)</b>
+                            <small aria-hidden="true">@(decrease > 0 ? "↓" : decrease < 0 ? "↑" : "—")</small>
+                        </span>
+                        <span class="ma-gen-cell" data-label="@L["Gc:Generations:Columns:Fragmentation"]">
+                            <b class="@(MemoryAnalysisAssessment.IsFragmented(row) ? "ma-role-text mo-vl-role--warning" : null)">
+                                @Bytes(row.FragmentationAfterBytes)
+                                @if (row.SizeAfterBytes > 0)
+                                {
+                                    <span>(@RatioPercent(row.FragmentationAfterBytes, row.SizeAfterBytes))</span>
+                                }
+                            </b>
+                            <small>@(fragmentDelta == 0 ? L["Gc:Generations:Unchanged"] : L["Gc:Generations:FragmentChange", SignedBytes(fragmentDelta)])</small>
+                        </span>
+                        <span class="ma-generation-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" /></span>
+                    </button>
+                </div>
+            }
+        </div>
+        <div class="ma-readout" aria-live="polite">
+            <MoIcon Icon="@MoIcons.Crosshair" Size=".9rem" />
+            <span>@(focus is null
+                ? L["Gc:Generations:ReadDefault"]
+                : L["Gc:Generations:ReadSelected", Name(focus.Generation), Bytes(focus.SizeBeforeBytes), Bytes(focus.SizeAfterBytes),
+                    SignedBytes(focus.CollectedBytes), Bytes(focus.FragmentationBeforeBytes), Bytes(focus.FragmentationAfterBytes)])</span>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+    [Parameter] public string? Selected { get; set; }
+
+    private string? _highlighted;
+    private string Name(int generation) => MemoryAnalysisEvidence.Generation(L, generation);
+
+    private RenderFragment Legend(string label, MoVisualRole role) =>
+        @<span><i class="mo-vl-swatch @role.ToCssClass()" aria-hidden="true"></i>@label</span>;
+
+    private void ClearOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") _highlighted = null;
+    }
+}

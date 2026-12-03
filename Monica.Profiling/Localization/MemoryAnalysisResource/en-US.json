@@ -1,27 +1,50 @@
 {
   "Page": {
     "Actions": {
-      "Refresh": "Refresh snapshot"
+      "Refresh": "Refresh snapshot",
+      "Refreshing": "Reading snapshot…",
+      "Retry": "Retry read",
+      "Raw": "Raw evidence",
+      "CopyHost": "Copy service ID {0}"
     },
     "Messages": {
-      "RefreshFailed": "Failed to refresh memory evidence.",
-      "Retained": "The last successful view and its read time remain visible.",
-      "NoSnapshot": "No successful view is available yet."
+      "RefreshFailed": "Failed to read memory evidence",
+      "Retained": "Showing the last successful snapshot read at {0}.",
+      "NoSnapshot": "No successful snapshot is available yet.",
+      "Refreshed": "Memory snapshot refreshed."
     },
-    "Captured": "Snapshot read at",
+    "SnapshotReadAt": "Snapshot read at",
+    "Loading": "Reading memory evidence…",
     "Title": "Memory Analysis",
-    "Description": "Inspect the memory footprint and the latest completed garbage collection for this instance."
+    "Description": "Inspect the memory footprint and the latest completed garbage collection for this instance.",
+    "Scope": "Process on-demand read",
+    "Status": {
+      "Failed": "Read failed",
+      "Stale": "Retained snapshot",
+      "NoGc": "Awaiting first GC report",
+      "Partial": "Partial evidence",
+      "Pressure": "High memory pressure",
+      "Attention": "Attention signals",
+      "Calm": "No pressure signals"
+    }
+  },
+  "Comparison": {
+    "Title": "Compared with the {0} baseline",
+    "WorkingSet": "Working set",
+    "Managed": "Managed",
+    "Same": "GC index unchanged (#{0})",
+    "Moved": "GC index #{0} → #{1} · Gen 0 / 1 / 2: {2} / {3} / {4}",
+    "Pin": "Pin as new baseline",
+    "Clear": "Clear diff",
+    "Pinned": "Current snapshot pinned as the session baseline."
   },
   "Overview": {
-    "MetricsAriaLabel": "Memory snapshot summary",
     "WorkingSet": "Working set",
-    "ManagedMemory": "Managed memory",
+    "ManagedMemory": "Managed memory (est.)",
     "Collections": {
-      "Title": "Collections since process start",
-      "Help": "Lifetime totals from GC.CollectionCount; refreshing this view does not reset them."
+      "Title": "Collections since process start"
     },
     "Configuration": {
-      "Title": "How this runtime collects",
       "GcType": "GC type",
       "ServerGc": "Server GC",
       "WorkstationGc": "Workstation GC",
@@ -33,54 +56,120 @@
         "SustainedLowLatency": "Sustained low latency",
         "NoGCRegion": "No GC region"
       }
-    },
-    "Sources": {
-      "Immediate": "READ FROM THE PROCESS",
-      "ImmediateHelp": "Working set and managed memory are read from the running process without requesting a collection."
     }
+  },
+  "Signature": {
+    "WorkingSet": "Process working set (OS resident memory)",
+    "Population": "Estimated managed memory {0} · Read at {1}",
+    "GcIndex": "GC #{0} · {1}",
+    "LoadHigh": "Host load {0} · At or above threshold",
+    "LoadNear": "Host load {0} · Near threshold",
+    "Fragmentation": "Fragmentation {0}",
+    "Pause": "Pause {0}",
+    "Finalizers": "Finalization {0}",
+    "NoGc": "GC index 0",
+    "Waiting": "Awaiting first GC report",
+    "PauseSub": "Running pause share {0}",
+    "PostGcFragmentation": "Post-GC fragmentation",
+    "FragmentationSub": "{0} / {1} heap",
+    "Collections": "Lifetime collections",
+    "CollectionsSub": "Gen 0 / 1 / 2 · Process start",
+    "Policy": "Runtime GC policy",
+    "PolicySub": "Latency: {0}"
+  },
+  "Finding": {
+    "NoGc": "Process working set is {0} (estimated managed memory {1}). GC index is 0. Heap and generation evidence appears after the runtime reports a completed collection.",
+    "Calm": "The process holds {0} (estimated managed memory {1}). Latest {2} GC #{3} reported a longest pause of {4} and fragmentation of {5}. Host memory load stayed below the {6} high-memory threshold.",
+    "Pressure": "At the latest reported collection, host memory load reached {0} ({1} of {2}), meeting or exceeding the {3} high-memory threshold",
+    "Near": "Host memory load is {0} ({1} of {2}), leaving {4} below the {3} high-memory threshold",
+    "Fragmentation": "Latest {0} GC #{2} ({1}) left {3} heap fragmentation ({4})",
+    "FragmentationWithGeneration": "Latest {0} GC #{2} ({1}) left {3} heap fragmentation ({4}), concentrated in {5}",
+    "Pause": "Longest reported pause was {0} (running share {1})",
+    "Drag": "{0} objects were pinned and {1} were pending finalization",
+    "Finalizers": "{0} objects remained pending finalization",
+    "HostUnreported": "The GC report could not establish host memory headroom",
+    "Join": "{0}. {1}",
+    "End": "{0}."
+  },
+  "Strata": {
+    "Title": "Dual-scope memory strata",
+    "Hint": "Live process reads and the latest GC report belong to separate instants. The rows align on comparable scales and keep their measurement bases separate.",
+    "Now": "Read from process now · {0}",
+    "LatestGc": "Reported by latest completed GC #{0} (independent read)",
+    "Unobserved": "Latest GC report (unobserved)",
+    "ProcessScale": "Process byte axis 0 → {0}",
+    "Host": "Memory context at the GC",
+    "HostScale": "GC available memory 0 → {0}",
+    "CommittedHeap": "GC committed & heap occupancy",
+    "CommittedSub": "{0} committed",
+    "Live": "Live heap occupancy",
+    "Free": "Fragmented free-list",
+    "Reserve": "Committed reserve",
+    "ReportedLoad": "GC-reported memory load",
+    "ThresholdFlag": "High-memory threshold {0}",
+    "Below": "{0} below threshold",
+    "ThresholdMissing": "High-memory threshold unavailable",
+    "CapacityMissing": "The GC report did not provide available memory for a load scale.",
+    "NoGcBody": "Heap size, committed bytes, fragmentation and host load come from GC.GetGCMemoryInfo() after the first completed collection. The process readings above are available now.",
+    "ExactBytes": "{0} B",
+    "OfWorkingSet": "{0} of working set",
+    "ReadDefault": "Use ↑ / ↓ or select a stratum to inspect exact bytes and source. Press Enter to open evidence.",
+    "ReadProcess": "{0}: {1} ({2} bytes · {3})",
+    "ReadHeap": "Post-GC heap: {0} live + {1} fragmented. {2} committed with {3} in reserve.",
+    "ReadHost": "Host load at GC: {0} / {1} ({2}), high-memory threshold {3}.",
+    "Above": "{0} above threshold",
+    "AtThreshold": "At high-memory threshold"
   },
   "Gc": {
     "LastCollection": {
-      "Eyebrow": "LAST REPORTED COLLECTION",
-      "Title": "Collection evidence",
-      "Scope": "GC.GetGCMemoryInfo · most recent reported collection",
       "NoCollectionTitle": "No reported collection yet",
-      "NoCollectionHelp": "GC index 0 means this runtime has not reported a completed collection. Process memory reads can still be available."
-    },
-    "Heap": {
-      "Eyebrow": "POST-COLLECTION EVIDENCE",
-      "Title": "Heap and object counters",
-      "Scope": "Reported by this GC; pinned and pending values are object counts."
-    },
-    "SystemMemory": {
-      "Eyebrow": "GC-REPORTED CONTEXT",
-      "Title": "Memory context at the GC",
-      "Scope": "Load, availability and threshold belong to the GC report. This is not a current OS free-memory probe."
+      "NoCollectionHelp": "GC index 0 means the runtime has yet to report a completed collection. Process memory and lifetime counters remain available."
     },
     "Generations": {
-      "Eyebrow": "GENERATION MOVEMENT",
-      "Title": "Before and after this collection",
-      "Empty": "No generation movement was recorded.",
+      "Title": "Generation movement & fragmentation",
+      "Scope": "Net decrease = before − after. A negative value means net growth, for example from promotion. This difference does not measure exactly how many bytes were freed.",
+      "EmptyTitle": "No generation movement recorded",
+      "Empty": "This GC report did not include per-generation sizes (GenerationDetails is empty).",
       "Columns": {
         "Generation": "Generation",
-        "Before": "Before",
-        "After": "After",
-        "Collected": "Net size decrease"
+        "Visual": "Before / after (incl. fragmentation)",
+        "BeforeAfter": "Before → after",
+        "Collected": "Net size decrease",
+        "Fragmentation": "Post-GC fragmentation"
       },
-      "Scope": "Signed decrease = before − after. A negative value is growth; it is not a failure or an exact freed-object count.",
       "Names": {
         "Loh": "LOH",
         "Poh": "POH"
-      }
+      },
+      "Before": "Before",
+      "After": "After",
+      "Scale": "Shared peak scale {0}",
+      "LegendBefore": "Before size",
+      "LegendLive": "After live",
+      "LegendFrag": "After fragmented",
+      "Targeted": "Collected in this GC",
+      "Untargeted": "Outside collection scope",
+      "Inspect": "Inspect {0} evidence",
+      "Unchanged": "No change",
+      "FragmentChange": "Change {0}",
+      "ReadDefault": "Select a generation or use ↑ / ↓ to inspect exact size and fragmentation changes.",
+      "ReadSelected": "{0}: {1} → {2} (net decrease {3}) · Fragmentation {4} → {5}",
+      "RowCollected": "Collected",
+      "RowOutside": "Outside scope",
+      "RecordedCount": "Recorded generations: {0}"
     },
     "Labels": {
-      "Index": "Index",
+      "Index": "GC index",
+      "HighestGeneration": "Highest generation",
+      "Concurrency": "Concurrency",
+      "Compaction": "Compaction",
       "PauseDuration": "Longest reported pause",
       "TimeShare": "Running pause share",
       "HeapSize": "Heap size",
+      "HeapUtilization": "Heap / committed",
       "Fragmentation": "Fragmentation",
       "Committed": "Committed",
-      "Promoted": "Promoted",
+      "Promoted": "Promoted in this GC",
       "PinnedObjects": "Pinned objects",
       "FinalizationPending": "Finalization pending",
       "AvailableMemory": "Reported available memory",
@@ -96,11 +185,11 @@
     },
     "Pause": {
       "DurationHelp": "Maximum of up to two reported pause durations.",
-      "ShareHelp": "Pause percentage since runtime load, updated when GC completes."
+      "ShareHelp": "Since runtime load, updated when GC completes."
     },
     "Raw": {
       "Title": "Exact recorded evidence",
-      "Scope": "Unscaled bytes and counters preserve the reported precision.",
+      "Scope": "Unscaled bytes and round-trip floating-point values for incident records and offline comparison.",
       "Columns": {
         "BeforeSize": "Before size · bytes",
         "AfterSize": "After size · bytes",
@@ -113,8 +202,73 @@
       "FragmentationPercent": "Fragmented / heap · %"
     }
   },
+  "Dossier": {
+    "Title": "Collection mechanics & object drag · GC #{0}",
+    "Description": "Values come from the latest GC.GetGCMemoryInfo() report. Pinned and pending figures count objects.",
+    "Identity": "Identity & pause",
+    "Heap": "Heap capacity & promotion",
+    "Drag": "Reclamation blockers",
+    "Host": "Host context at the GC",
+    "PinnedNote": "Pinned objects constrain compaction.",
+    "NoPinned": "No pinned objects reported.",
+    "BusyFinalizers": "Elevated finalization backlog.",
+    "PendingFinalizers": "Waiting for the finalizer thread.",
+    "NoFinalizers": "Finalization queue is empty.",
+    "PolicyTitle": "Runtime GC policy & lifetime counts",
+    "PolicyDescription": "Process-wide GC settings and lifetime counts. Counts continue across reads.",
+    "Gen2Share": "Gen 2 share {0} ({1} / {2})",
+    "InclusiveCollections": "GC.CollectionCount includes higher generations. A Gen 2 collection also counts toward Gen 1 and Gen 0.",
+    "RelatedTitle": "Exact evidence & related diagnostics",
+    "RelatedDescription": "Reads on open and explicit refresh. Use runtime metrics for time-series history.",
+    "InspectExact": "Inspect exact unscaled bytes",
+    "MetricsTitle": "OpenTelemetry Metrics",
+    "MetricsDescription": "Inspect runtime trends and historical series.",
+    "TimingTitle": "Execution Timing",
+    "TimingDescription": "Investigate allocations and timing by operation.",
+    "SystemTitle": "System Information",
+    "SystemDescription": "Verify process uptime, host architecture and deployment identity."
+  },
+  "Evidence": {
+    "Close": "Close evidence sheet",
+    "Focus": "Selected focus",
+    "Generation": "Generation evidence",
+    "Process": "Live process read",
+    "ProcessTitle": "Working set & managed memory",
+    "Host": "Host memory context",
+    "RawEyebrow": "Unscaled bytes and raw counters",
+    "UnknownEyebrow": "Evidence unavailable",
+    "UnknownTitle": "Selected evidence was not found",
+    "UnknownBody": "This snapshot has no generation or view for “{0}”. Collection evidence is available once the runtime reports a completed GC.",
+    "ClearSelection": "Return to Memory Analysis",
+    "SizeComparison": "Generation size comparison",
+    "FragmentationChange": "Generation fragmentation change",
+    "BeforeSize": "Size before GC",
+    "AfterSize": "Size after GC",
+    "NetDecrease": "Net size decrease (before − after)",
+    "BeforeFrag": "Fragmentation before GC",
+    "AfterFrag": "Fragmentation after GC",
+    "FragDelta": "Fragmentation change (after − before)",
+    "FragShare": "Fragmentation share after GC",
+    "ProcessRaw": "Live process read (raw bytes)",
+    "GcRaw": "Latest GC scalars (raw values)",
+    "GenerationRaw": "Generation details (raw bytes)",
+    "LoadDetail": "{0} · {1} B",
+    "Pid": "Process ID",
+    "Commands": "Host-side collection commands",
+    "CommandsNote": "Run these commands from the process’s host or container with access to its PID namespace.",
+    "MissingPid": "This snapshot did not record a process ID.",
+    "CopyJson": "Copy snapshot JSON",
+    "CopyField": "Copy {0}",
+    "CopyCommand": "Copy {0} command",
+    "Generation0": "Gen 0 (short-lived allocations)",
+    "Generation1": "Gen 1 (survivor buffer)",
+    "Generation2": "Gen 2 (long-lived heap)",
+    "LargeObjectHeap": "LOH (Large Object Heap)",
+    "PinnedObjectHeap": "POH (Pinned Object Heap)",
+    "LargeObjectHeapThreshold": "LOH (Large Object Heap, ≥ {0} B)",
+    "LargeObjectAllocationThreshold": "Large-object allocation threshold"
+  },
   "Common": {
-    "Unavailable": "—",
     "Unknown": "Unknown",
     "Generation": "Gen {0}",
     "RawBytes": "bytes · exact"

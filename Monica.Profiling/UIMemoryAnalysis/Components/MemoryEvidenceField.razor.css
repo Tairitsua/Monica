@@ -1,0 +1,20 @@
+.ma-field {
+    display: grid;
+    grid-template-columns: minmax(82px, 36%) minmax(0, 1fr);
+    align-items: baseline;
+    gap: 5px 12px;
+    min-width: 0;
+    border-bottom: 1px dashed var(--mud-palette-divider);
+    padding-block: 8px;
+    font-size: 12.5px;
+}
+
+.ma-field dt { color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.ma-field dd { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 7px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ma-field dd small { color: var(--mud-palette-text-secondary); font-size: 11px; line-height: 1.45; }
+.ma-field-value { font-family: var(--mo-font-family-mono); font-variant-numeric: tabular-nums; }
+.ma-field-value:not(.mo-vl-role--neutral) {
+    color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mud-palette-text-primary));
+}
+
+.ma-field dd ::deep .mo-copy-button { margin-block: -4px; }

@@ -1,0 +1,24 @@
+<span class="ma-generation-bars" aria-hidden="true">
+    @Bar(L["Gc:Generations:Before"], Row.SizeBeforeBytes, Row.FragmentationBeforeBytes, before: true)
+    @Bar(L["Gc:Generations:After"], Row.SizeAfterBytes, Row.FragmentationAfterBytes, before: false)
+</span>
+
+@code {
+    [Parameter, EditorRequired] public required GcGenerationDetails Row { get; set; }
+    [Parameter, EditorRequired] public long Scale { get; set; }
+    [Parameter] public bool ShowValues { get; set; }
+
+    private RenderFragment Bar(string label, long size, long fragmented, bool before) =>
+        @<span class="ma-generation-bar @(ShowValues ? "ma-generation-bar--numbered" : null)">
+            <span class="ma-bar-label">@label</span>
+            <span class="ma-generation-track @(before ? "ma-before-track" : null)">
+                <i class="@(before ? "mo-vl-role--neutral" : "mo-vl-role--primary")"
+                   style="width:@TrackWidth(Math.Max(0, size - fragmented), Scale)"></i>
+                <i class="mo-vl-role--warning" style="width:@TrackWidth(fragmented, Scale)"></i>
+            </span>
+            @if (ShowValues)
+            {
+                <span class="ma-bar-value">@Bytes(size)</span>
+            }
+        </span>;
+}

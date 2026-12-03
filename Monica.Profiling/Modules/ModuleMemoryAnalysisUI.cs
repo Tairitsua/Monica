@@ -3,6 +3,7 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Profiling.Localization;
+using Monica.Profiling.MemoryDiagnostics.Facades;
 using Monica.Profiling.Pages;
 using Monica.Profiling.UIMemoryAnalysis.State;
 using Monica.UI.Icons;
@@ -59,7 +60,8 @@ public class ModuleMemoryAnalysisUI : MonicaModule<ModuleMemoryAnalysisUIOption>
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleMemoryAnalysisUIOption> context)
     {
-        context.Services.AddTransient<MemoryAnalysisPageState>();
+        context.Services.AddTransient(services => new MemoryAnalysisPageState(
+            services.GetRequiredService<MemoryDiagnosticsFacade>().GetCurrentSnapshot));
     }
 }
 

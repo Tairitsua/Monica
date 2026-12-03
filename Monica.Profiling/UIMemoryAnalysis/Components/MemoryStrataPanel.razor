@@ -1,0 +1,189 @@
+@inject MoTimeFormatter UiTime
+@inject NavigationManager Navigation
+
+@{
+    var model = new MemoryAnalysisAssessment(Snapshot);
+    var gc = model.Collection;
+    var axis = model.ProcessScale;
+}
+<section class="ma-strata" aria-labelledby="ma-strata-title" data-memory-lanes>
+    <header class="ma-strata-heading">
+        <div>
+            <h2 id="ma-strata-title">@L["Strata:Title"]</h2>
+            <p>@L["Strata:Hint"]</p>
+        </div>
+        <div class="ma-legend">
+            @Legend(L["Overview:WorkingSet"], MoVisualRole.Info)
+            @Legend(L["Strata:Live"], MoVisualRole.Primary)
+            @Legend(L["Strata:Free"], MoVisualRole.Warning)
+            @if (gc is null)
+            {
+                <span><i class="ma-hatch ma-legend-hatch" aria-hidden="true"></i>@L["Strata:Unobserved"]</span>
+            }
+            else
+            {
+                @Legend(L["Strata:Reserve"], MoVisualRole.Neutral)
+            }
+        </div>
+    </header>
+    <div class="ma-strata-block">
+        <div class="ma-axis-grid">
+            <strong class="ma-scope mo-vl-role--info"><i class="mo-vl-swatch mo-vl-role--info" aria-hidden="true"></i>@L["Strata:Now", UiTime.FormatTime(Snapshot.CapturedAt)]</strong>
+            @Axis(axis)
+            <span class="ma-axis-caption">@L["Strata:ProcessScale", Bytes(axis)]</span>
+        </div>
+        @ProcessLane(0, L["Overview:WorkingSet"], "Environment.WorkingSet", Snapshot.WorkingSetBytes,
+            L["Strata:ExactBytes", Raw(Snapshot.WorkingSetBytes)], MoVisualRole.Info, axis)
+        @ProcessLane(1, L["Overview:ManagedMemory"], "GC.GetTotalMemory(false)", Snapshot.TotalManagedMemory,
+            L["Strata:OfWorkingSet", RatioPercent(Snapshot.TotalManagedMemory, Snapshot.WorkingSetBytes)], MoVisualRole.Primary, axis)
+
+        <div class="ma-scope-divider">
+            <strong class="ma-scope mo-vl-role--third"><i class="mo-vl-swatch mo-vl-role--third" aria-hidden="true"></i>
+                @(gc is null ? L["Strata:Unobserved"] : L["Strata:LatestGc", Count(gc.GCIndex)])
+            </strong>
+        </div>
+        @if (gc is null)
+        {
+            <div class="ma-unobserved">
+                <div class="ma-hatch" aria-hidden="true"></div>
+                <strong>@L["Gc:LastCollection:NoCollectionTitle"]</strong>
+                <p>@L["Strata:NoGcBody"]</p>
+            </div>
+        }
+        else
+        {
+            var live = Math.Max(0, gc.HeapSizeBytes - gc.FragmentedBytes);
+            var reserve = Math.Max(0, gc.CommittedBytes - gc.HeapSizeBytes);
+            var readout = L["Strata:ReadHeap", Bytes(live), Bytes(gc.FragmentedBytes), Bytes(gc.CommittedBytes), Bytes(reserve)];
+            <button type="button" class="@LaneClass(2)" data-memory-lane data-lane="gc-heap"
+                    @onfocus="@(() => _active = 2)" @onmouseenter="@(() => _active = 2)" @onkeydown="ClearOnEscape"
+                    @onclick="@(() => Open("raw"))" aria-label="@readout">
+                <span class="ma-stratum-label"><b>@L["Strata:CommittedHeap"]</b><small>GC.GetGCMemoryInfo()</small></span>
+                <span class="ma-track" aria-hidden="true">
+                    @Segment(live, axis, MoVisualRole.Primary)
+                    @Segment(gc.FragmentedBytes, axis, MoVisualRole.Warning)
+                    @Segment(reserve, axis, MoVisualRole.Neutral, "ma-reserve")
+                </span>
+                <span class="ma-value"><b>@Bytes(gc.HeapSizeBytes)</b><small>@L["Strata:CommittedSub", Bytes(gc.CommittedBytes)]</small></span>
+                <span class="ma-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" /></span>
+            </button>
+        }
+    </div>
+
+    @if (gc is not null)
+    {
+        <div class="ma-host-block">
+            @if (gc.TotalAvailableMemoryBytes > 0)
+            {
+                var threshold = gc.HighMemoryLoadThresholdBytes;
+                var role = model.HostRole.ToCssClass();
+                <div class="ma-axis-grid">
+                    <strong class="ma-host-title">@L["Strata:Host"]</strong>
+                    @Axis(gc.TotalAvailableMemoryBytes)
+                    <span class="ma-axis-caption">@L["Strata:HostScale", Bytes(gc.TotalAvailableMemoryBytes)]</span>
+                </div>
+                <button type="button" class="@LaneClass(3)" data-memory-lane data-lane="host-load"
+                        @onfocus="@(() => _active = 3)" @onmouseenter="@(() => _active = 3)" @onkeydown="ClearOnEscape"
+                        @onclick="@(() => Open("host-load"))" aria-label="@HostReadout(gc)">
+                    <span class="ma-stratum-label">
+                        <b>@L["Strata:ReportedLoad"]</b>
+                        <small class="ma-role-text @role">@ThresholdNote(gc)</small>
+                    </span>
+                    <span class="ma-host-track" aria-hidden="true">
+                        <span class="ma-track">
+                            @Segment(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes, model.HostRole)
+                            @if (threshold > 0)
+                            {
+                                <i class="ma-threshold" style="inset-inline-start:@TrackWidth(threshold, gc.TotalAvailableMemoryBytes)"></i>
+                            }
+                        </span>
+                        @if (threshold > 0)
+                        {
+                            <span class="ma-threshold-caption">
+                                <span class="ma-threshold-flag @(threshold > gc.TotalAvailableMemoryBytes / 2 ? "ma-threshold-flag--end" : null)"
+                                      style="inset-inline-start:@TrackWidth(threshold, gc.TotalAvailableMemoryBytes)">
+                                    @L["Strata:ThresholdFlag", Bytes(threshold)]
+                                </span>
+                            </span>
+                        }
+                    </span>
+                    <span class="ma-value">
+                        <b class="ma-role-text @role">@RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes)</b>
+                        <small>@Bytes(gc.MemoryLoadBytes) / @Bytes(gc.TotalAvailableMemoryBytes)</small>
+                    </span>
+                    <span class="ma-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" /></span>
+                </button>
+            }
+            else
+            {
+                <div class="ma-unobserved">
+                    <div class="ma-hatch" aria-hidden="true"></div>
+                    <strong>@L["Strata:Host"]</strong>
+                    <p>@L["Strata:CapacityMissing"]</p>
+                </div>
+            }
+        </div>
+    }
+    <div class="ma-readout" aria-live="polite"><MoIcon Icon="@MoIcons.Crosshair" Size=".9rem" /><span>@Readout(gc)</span></div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+
+    private int? _active;
+
+    private string LaneClass(int index) => index == _active ? "ma-stratum ma-stratum--active" : "ma-stratum";
+
+    private RenderFragment Legend(string label, MoVisualRole role) =>
+        @<span><i class="mo-vl-swatch @role.ToCssClass()" aria-hidden="true"></i>@label</span>;
+
+    private RenderFragment Axis(long maximum) =>
+        @<span class="ma-axis-ticks" aria-hidden="true"><span>0</span><span>@Bytes(maximum / 2)</span><span>@Bytes(maximum)</span></span>;
+
+    private static RenderFragment Segment(long value, long axis, MoVisualRole role, string? extra = null) =>
+        @<span class="ma-segment @role.ToCssClass() @extra" style="width:@TrackWidth(value, axis)"></span>;
+
+    private RenderFragment ProcessLane(int index, string label, string source, long bytes, string note, MoVisualRole role, long axis) =>
+        @<button type="button" class="@LaneClass(index)" data-memory-lane data-lane="@(index == 0 ? "working-set" : "managed")"
+                 @onfocus="@(() => _active = index)" @onmouseenter="@(() => _active = index)" @onkeydown="ClearOnEscape"
+                 @onclick="@(() => Open("process"))" aria-label="@ReadProcess(label, bytes, source)">
+            <span class="ma-stratum-label"><b>@label</b><small>@source</small></span>
+            <span class="ma-track" aria-hidden="true">@Segment(bytes, axis, role)</span>
+            <span class="ma-value"><b>@Bytes(bytes)</b><small>@note</small></span>
+            <span class="ma-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" /></span>
+        </button>;
+
+    private string Readout(GcDetails? gc) => _active switch
+    {
+        0 => ReadProcess(L["Overview:WorkingSet"], Snapshot.WorkingSetBytes, "Environment.WorkingSet"),
+        1 => ReadProcess(L["Overview:ManagedMemory"], Snapshot.TotalManagedMemory, "GC.GetTotalMemory(false)"),
+        2 when gc is not null => L["Strata:ReadHeap", Bytes(Math.Max(0, gc.HeapSizeBytes - gc.FragmentedBytes)),
+            Bytes(gc.FragmentedBytes), Bytes(gc.CommittedBytes), Bytes(Math.Max(0, gc.CommittedBytes - gc.HeapSizeBytes))],
+        3 when gc is { TotalAvailableMemoryBytes: > 0 } => HostReadout(gc),
+        _ => L["Strata:ReadDefault"]
+    };
+
+    private string ReadProcess(string label, long bytes, string api) => L["Strata:ReadProcess", label, Bytes(bytes), Raw(bytes), api];
+
+    private string HostReadout(GcDetails gc) => L["Strata:ReadHost", Bytes(gc.MemoryLoadBytes), Bytes(gc.TotalAvailableMemoryBytes),
+        RatioPercent(gc.MemoryLoadBytes, gc.TotalAvailableMemoryBytes), gc.HighMemoryLoadThresholdBytes > 0 ? Bytes(gc.HighMemoryLoadThresholdBytes) : "—"];
+
+    private string ThresholdNote(GcDetails gc)
+    {
+        if (gc.HighMemoryLoadThresholdBytes <= 0) return L["Strata:ThresholdMissing"];
+        var gap = gc.HighMemoryLoadThresholdBytes - gc.MemoryLoadBytes;
+        return gap switch
+        {
+            > 0 => L["Strata:Below", Bytes(gap)],
+            < 0 => L["Strata:Above", Bytes(-gap)],
+            _ => L["Strata:AtThreshold"]
+        };
+    }
+
+    private void ClearOnEscape(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape") _active = null;
+    }
+
+    private void Open(string target) => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target));
+}

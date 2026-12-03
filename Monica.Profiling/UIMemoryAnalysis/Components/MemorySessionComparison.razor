@@ -1,0 +1,40 @@
+@inject MoTimeFormatter UiTime
+
+<div class="ma-comparison mo-vl-role--info" role="status">
+    <strong><MoIcon Icon="@MoIcons.History" Size=".95rem" /> @L["Comparison:Title", UiTime.FormatTime(Baseline.CapturedAt)]</strong>
+    <div class="ma-comparison-metrics">
+        <span>@L["Comparison:WorkingSet"] <MoValueMark Role="@(WorkingSetDelta > 0 ? MoVisualRole.Warning : DeltaRole(WorkingSetDelta))">@SignedBytes(WorkingSetDelta)</MoValueMark></span>
+        <span>@L["Comparison:Managed"] <MoValueMark Role="@DeltaRole(ManagedDelta)">@SignedBytes(ManagedDelta)</MoValueMark></span>
+        <span>@(PreviousCollection == CurrentCollection
+            ? L["Comparison:Same", Count(CurrentCollection)]
+            : L["Comparison:Moved", Count(PreviousCollection), Count(CurrentCollection),
+                SignedCount(Snapshot.Gen0Collections - Baseline.Gen0Collections),
+                SignedCount(Snapshot.Gen1Collections - Baseline.Gen1Collections),
+                SignedCount(Snapshot.Gen2Collections - Baseline.Gen2Collections)])</span>
+    </div>
+    <div class="ma-comparison-actions">
+        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="OnPin">@L["Comparison:Pin"]</MudButton>
+        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="OnClear">@L["Comparison:Clear"]</MudButton>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required MemorySnapshot Baseline { get; set; }
+    [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
+    [Parameter] public EventCallback OnPin { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+
+    private long WorkingSetDelta => Snapshot.WorkingSetBytes - Baseline.WorkingSetBytes;
+    private long ManagedDelta => Snapshot.TotalManagedMemory - Baseline.TotalManagedMemory;
+    private long PreviousCollection => Baseline.LastCollection?.GCIndex ?? 0;
+    private long CurrentCollection => Snapshot.LastCollection?.GCIndex ?? 0;
+
+    private static string SignedCount(int count) => count.ToString("+0;-0;0", System.Globalization.CultureInfo.CurrentCulture);
+
+    private static MoVisualRole DeltaRole(long delta) => delta switch
+    {
+        > 0 => MoVisualRole.Primary,
+        < 0 => MoVisualRole.Success,
+        _ => MoVisualRole.Neutral
+    };
+}
