@@ -65,6 +65,19 @@ public class KafkaEventBusSubscriptionHostedServiceTests
         read.Should().Throw<KafkaEventBusSubscriptionHostedService.KafkaNativeEnvelopeException>().WithMessage($"*'{missingHeader}'*");
     }
 
+    [Theory]
+    [InlineData(0, 64, 250)]
+    [InlineData(4, 0, 250)]
+    [InlineData(4, 64, 0)]
+    public void ConsumerSettings_RejectInvalidConcurrencyAndCommitLimits(int concurrency, int size, int intervalMs)
+    {
+        var options = new ModuleEventBusKafkaOption
+        {
+            MaxConcurrentPartitions = concurrency, CommitBatchSize = size, CommitInterval = TimeSpan.FromMilliseconds(intervalMs)
+        };
+        Assert.Throws<ArgumentOutOfRangeException>(options.ValidateConsumerSettings);
+    }
+
     [Fact]
     public void ResolveFailurePolicy_SelectsExactGroupAndPreservesSingleAndBatchDefaults()
     {
@@ -72,14 +85,14 @@ public class KafkaEventBusSubscriptionHostedServiceTests
         {
             SubscriptionFailurePolicies = [new("changes", KafkaFailureAction.DeadLetter, "audit", "secondary", "changes-dlq")]
         };
-        options.ValidateSubscriptionFailurePolicies();
+        options.ValidateConsumerSettings();
         Assert.Equal("changes-dlq", options.ResolveFailurePolicy("changes", "audit", "secondary", true).DeadLetterTopic);
         Assert.Equal(KafkaFailureAction.Block, options.ResolveFailurePolicy("changes", "audit", "another", true).Action);
         Assert.Equal(KafkaFailureAction.LogAndSkip, options.ResolveFailurePolicy("changes", null, "secondary", false).Action);
         options.SubscriptionFailurePolicies.Add(new("changes", KafkaFailureAction.LogAndSkip, "audit", "secondary"));
-        Assert.Throws<ArgumentException>(options.ValidateSubscriptionFailurePolicies);
+        Assert.Throws<ArgumentException>(options.ValidateConsumerSettings);
         options.SubscriptionFailurePolicies = [new("changes", KafkaFailureAction.DeadLetter, DeadLetterTopic: "changes")];
-        Assert.Throws<ArgumentException>(options.ValidateSubscriptionFailurePolicies);
+        Assert.Throws<ArgumentException>(options.ValidateConsumerSettings);
     }
 
     [Fact]

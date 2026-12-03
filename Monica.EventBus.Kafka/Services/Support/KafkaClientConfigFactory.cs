@@ -29,8 +29,6 @@ internal static class KafkaClientConfigFactory
     public static ConsumerConfig BuildConsumerConfig(KafkaClusterConfig cluster, ModuleEventBusKafkaOption option,
         string? serviceKey, string? workloadOwner = null, Guid? receiverInstanceId = null)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(option.ConsumerFetchMessageMaxBytes, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(option.ConsumerFetchMaxBytes, 1);
         if (!Enum.IsDefined(option.AutoOffsetReset))
         {
             throw new ArgumentOutOfRangeException(nameof(option.AutoOffsetReset), option.AutoOffsetReset,
@@ -51,13 +49,12 @@ internal static class KafkaClientConfigFactory
         {
             GroupId = BuildConsumerGroupId(option, serviceKey, workloadOwner, receiverInstanceId),
             AutoOffsetReset = receiverInstanceId.HasValue ? AutoOffsetReset.Latest : option.AutoOffsetReset,
-            MaxPartitionFetchBytes = option.ConsumerFetchMessageMaxBytes,
-            FetchMaxBytes = option.ConsumerFetchMaxBytes,
             SessionTimeoutMs = sessionTimeoutMs,
             MaxPollIntervalMs = maxPollIntervalMs,
             EnableAutoCommit = false,
             EnableAutoOffsetStore = false
         };
+        config.ConfigureFetchLimits(option.ConsumerFetchMessageMaxBytes, option.ConsumerFetchMaxBytes, option.ConsumerReceiveMessageMaxBytes);
         cluster.ConfigureClient(config, option.ClientId, option.AdminRequestTimeout, option.ConnectionSetupTimeout);
         return config;
     }

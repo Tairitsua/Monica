@@ -220,6 +220,8 @@ internal sealed class ScriptedKafkaConsumer
     private int _polls;
     private int _disposed;
     internal int CommitFailuresRemaining;
+    internal Func<TopicPartition, WatermarkOffsets> CachedWatermarks { get; init; } =
+        _ => new WatermarkOffsets(Offset.Unset, Offset.Unset);
     internal Func<TopicPartitionOffset, ErrorCode>? CommitError { get; set; }
     internal ConcurrentQueue<TopicPartitionOffset[]> CommitBatches { get; } = new();
     internal IConsumer<byte[], byte[]> Client { get; }
@@ -269,6 +271,7 @@ internal sealed class ScriptedKafkaConsumer
             method.Name == "Consume" ? (TimeSpan)arguments[0]! : null));
         switch (method.Name)
         {
+            case "GetWatermarkOffsets": return CachedWatermarks((TopicPartition)arguments[0]!);
             case "Subscribe": return null;
             case "Consume":
                 Interlocked.Increment(ref _polls);

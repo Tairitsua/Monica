@@ -54,7 +54,7 @@ public sealed class ModuleEventBusKafka : MonicaModule<ModuleEventBusKafkaOption
 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleEventBusKafkaOption> context)
-        => context.Options.ValidateSubscriptionFailurePolicies();
+        => context.Options.ValidateConsumerSettings();
 }
 
 public static class ModuleEventBusKafkaRegistrationExtensions
@@ -135,16 +135,30 @@ public sealed class ModuleEventBusKafkaOption : ModuleOptions<ModuleEventBusKafk
 
     /// <summary>
     /// Bounds collection for explicit distributed batch handlers: 100 records, 1 MiB and 50 ms by default.
-    /// Single-event subscriptions retain their existing receive behavior. Each batch has one partition and
-    /// transaction. By default an exhausted singleton stops its topic/owner consumer.
+    /// Each batch has one partition and transaction. By default an exhausted singleton blocks its partition.
     /// </summary>
     public KafkaEventBatchOptions ReceiveBatch { get; set; } = new();
+
+    /// <summary>Maximum partitions dispatched concurrently per subscription. Defaults to four; use one to serialize this member's handlers.</summary>
+    public int MaxConcurrentPartitions { get; set; } = 4;
+
+    /// <summary>Completed records per commit across this member's partitions, 64 by default. One delivers singletons
+    /// even to batch handlers and waits for confirmation before the next record in the same partition.</summary>
+    public int CommitBatchSize { get; set; } = 64;
+
+    /// <summary>Target maximum age of a completed prefix before attempting a commit. Defaults to 250 ms; idle polling can flush earlier.</summary>
+    public TimeSpan CommitInterval { get; set; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>Overrides by exact topic, service key and workload owner. Single delivery defaults to LogAndSkip and batch delivery to Block.</summary>
     public List<KafkaSubscriptionFailurePolicy> SubscriptionFailurePolicies { get; set; } = [];
 
-    internal void ValidateSubscriptionFailurePolicies()
+    internal void ValidateConsumerSettings()
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(MaxConcurrentPartitions, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(CommitBatchSize, 1);
+        if (CommitInterval.TotalMilliseconds is < 1 or > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(CommitInterval));
+
         var groups = new HashSet<(string Topic, string? ServiceKey, string? WorkloadOwner)>();
         foreach (var policy in SubscriptionFailurePolicies)
         {
@@ -179,6 +193,10 @@ public sealed class ModuleEventBusKafkaOption : ModuleOptions<ModuleEventBusKafk
     /// The first batch can exceed this target so an existing large message does not block progress.
     /// </summary>
     public int ConsumerFetchMaxBytes { get; set; } = 50 * 1024 * 1024;
+
+    /// <summary>Optional native response ceiling in bytes. Unset uses the native default. To admit a large first batch
+    /// with a smaller fetch target, include its wire overhead and allow at least the total fetch target plus 512 bytes.</summary>
+    public int? ConsumerReceiveMessageMaxBytes { get; set; }
 
     /// <summary>
     /// Gets or sets the native consumer maximum interval between polls, five minutes by default.

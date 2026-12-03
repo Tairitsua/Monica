@@ -2,12 +2,29 @@ using Confluent.Kafka;
 using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Kafka.Services.Support;
 using Monica.Modules;
+using Monica.Kafka;
 using Xunit;
 
 namespace Test.Monica.EventBus.Kafka.Services.Support;
 
 public sealed class KafkaClientConfigFactoryTests
 {
+    [Fact]
+    public void ConfigureFetchLimits_WhenReusingConfig_ShouldRestoreNativeResponseCeiling()
+    {
+        var config = new ConsumerConfig();
+        config.ConfigureFetchLimits(1024, 4096, 8192);
+        config.ConfigureFetchLimits(1024, 4096, null);
+        Assert.Null(config.ReceiveMessageMaxBytes);
+    }
+
+    [Fact]
+    public void BuildConsumerConfig_WhenResponseCeilingCannotFitFetchFrame_ShouldRejectIt()
+    {
+        var option = new ModuleEventBusKafkaOption { ConsumerFetchMaxBytes = 1024 * 1024, ConsumerReceiveMessageMaxBytes = 1024 * 1024 };
+        Assert.Throws<ArgumentOutOfRangeException>(() => KafkaClientConfigFactory.BuildConsumerConfig(Cluster(), option, null));
+    }
+
     [Fact]
     public void BuildProducerConfig_WhenUsingDefaults_ShouldRequireBrokerAcknowledgmentAndBoundRetries()
     {
@@ -42,8 +59,9 @@ public sealed class KafkaClientConfigFactoryTests
             ConsumerGroupId = "fips.site-a",
             ProducerMessageMaxBytes = 100 * 1024 * 1024,
             ProducerDeliveryTimeout = TimeSpan.FromSeconds(90),
-            ConsumerFetchMessageMaxBytes = 100 * 1024 * 1024,
-            ConsumerFetchMaxBytes = 100 * 1024 * 1024,
+            ConsumerFetchMessageMaxBytes = 4 * 1024 * 1024,
+            ConsumerFetchMaxBytes = 16 * 1024 * 1024,
+            ConsumerReceiveMessageMaxBytes = 101 * 1024 * 1024,
             ConsumerSessionTimeout = TimeSpan.FromSeconds(30),
             ConsumerMaxPollInterval = TimeSpan.FromMinutes(10),
             AutoOffsetReset = AutoOffsetReset.Earliest
@@ -54,8 +72,9 @@ public sealed class KafkaClientConfigFactoryTests
 
         Assert.Equal(100 * 1024 * 1024, producer.MessageMaxBytes);
         Assert.Equal(90_000, producer.MessageTimeoutMs);
-        Assert.Equal(100 * 1024 * 1024, consumer.MaxPartitionFetchBytes);
-        Assert.Equal(100 * 1024 * 1024, consumer.FetchMaxBytes);
+        Assert.Equal(4 * 1024 * 1024, consumer.MaxPartitionFetchBytes);
+        Assert.Equal(16 * 1024 * 1024, consumer.FetchMaxBytes);
+        Assert.Equal(101 * 1024 * 1024, consumer.ReceiveMessageMaxBytes);
         Assert.Equal(30_000, consumer.SessionTimeoutMs);
         Assert.Equal(600_000, consumer.MaxPollIntervalMs);
         Assert.Equal(AutoOffsetReset.Earliest, consumer.AutoOffsetReset);

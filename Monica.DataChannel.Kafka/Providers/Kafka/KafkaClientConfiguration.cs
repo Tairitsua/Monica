@@ -28,10 +28,9 @@ internal static class KafkaClientConfiguration
             AutoOffsetReset = options.AutoOffsetReset,
             MaxPollIntervalMs = (int)options.ConsumerMaxPollInterval.TotalMilliseconds,
             SessionTimeoutMs = (int)options.ConsumerSessionTimeout.TotalMilliseconds,
-            MaxPartitionFetchBytes = options.ConsumerFetchMessageMaxBytes,
-            FetchMaxBytes = options.ConsumerFetchMaxBytes,
             QueuedMaxMessagesKbytes = options.ConsumerQueuedMaxMessagesKbytes
         };
+        config.ConfigureFetchLimits(options.ConsumerFetchMessageMaxBytes, options.ConsumerFetchMaxBytes, options.ConsumerReceiveMessageMaxBytes);
         ApplyConnection(config, options);
         return config;
     }

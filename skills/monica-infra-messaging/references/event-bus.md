@@ -77,6 +77,8 @@ Key `ModuleEventBusKafkaOption` defaults:
 | `ConsumerErrorBackoff` | 5 s | Delay between transport recovery attempts |
 | `ProducerFlushTimeout` | 10 s | Maximum producer flush wait on shutdown |
 
+When the largest accepted batch exceeds the routine fetch target, set `ConsumerReceiveMessageMaxBytes` to admit its framed response (at least `ConsumerFetchMaxBytes + 512`). Unset keeps the native default.
+
 ## Bounded transport batches
 
 `BulkPublishAsync` keeps one event contract and identity per item (still staging inside the transaction for `[Outbox]` events). For immediate Kafka publication, providers implementing `IEventBatchTransport` send bounded native groups (`ModuleEventBusKafkaOption.PublishBatch` defaults to `new EventBatchLimits(maxMessages: 100, maxBytes: 1024 * 1024)`):
@@ -102,7 +104,7 @@ Implement `IDistributedBatchEventHandler<TEvent>` (or `DistributedBatchEventHand
 
 `ModuleEventBusOption.MessageRetryCount` defaults to **1 retry** after the first attempt (`0` disables retries). All processing exceptions, timeouts, malformed payloads, and handler-originated cancellations consume the same per-delivery budget in fresh scopes/transactions (host/transport shutdown cancels without consuming retries or committing offsets).
 
-Kafka uses the same partition scheduler as DataChannel. It preserves partition order and can dispatch up to four partitions concurrently per subscription. Keep cross-partition handler state concurrency-safe. Completed prefixes advance a local checkpoint; broker confirmation is batched (64 records, 250 ms, or idle). A retryable commit failure retries the checkpoint within the current assignment. Revocation, process loss or shutdown can replay work the broker has not confirmed. Keep external side effects idempotent.
+Kafka dispatches up to `MaxConcurrentPartitions` partitions concurrently per subscription (default 4). On migration from serialized handling, verify ordering keys and shared state across partitions. One serializes this member only. Completed prefixes commit at `CommitBatchSize` (64), `CommitInterval` (250 ms), or idle. A size of one delivers singleton batches and requires confirmation before that partition starts another record. A retryable commit failure retries the checkpoint within the current assignment. Revocation, process loss or shutdown can replay work the broker has not confirmed. Keep external side effects idempotent.
 
 After retries are exhausted, single-record Kafka delivery defaults to `LogAndSkip` and batch delivery defaults to `Block`. Override per exact `(topic, serviceKey, workloadOwner)` via `SubscriptionFailurePolicies`:
 

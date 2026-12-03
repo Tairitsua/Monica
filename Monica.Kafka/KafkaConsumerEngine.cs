@@ -195,7 +195,7 @@ public sealed partial class KafkaConsumerEngine(
                 continue;
             }
 
-            ApplyBackpressure(consumer, buffered, bytes, demand);
+            ApplyBackpressure(consumer, buffered, bytes, demand, serviceInterval);
             PublishSnapshot();
             try
             {
@@ -206,7 +206,7 @@ public sealed partial class KafkaConsumerEngine(
                 if (record is not null && !record.IsPartitionEOF)
                 {
                     Accept(consumer, record);
-                    if (demand && options.Batch is { } batch)
+                    if (demand && options.CommitBatchSize > 1 && options.Batch is { } batch)
                         CollectAvailable(consumer, batch, record);
                 }
                 else if (demand && _workers.Count == 0) FlushOffsets(consumer, force: true);
@@ -355,7 +355,7 @@ public sealed partial class KafkaConsumerEngine(
             state.IsRunning = true;
             state.LastStarted = ++_workSequence;
             var token = state.Cancellation.Token;
-            var records = state.TakeDelivery(processingFailure is null ? options.Batch : null,
+            var records = state.TakeDelivery(processingFailure is null && options.CommitBatchSize > 1 ? options.Batch : null,
                 options.MaxUncommittedMessages - pending - ActiveRecords());
             state.ActiveRecordCount = records.Count;
             if (state.RemainingDelivery == 0) state.RemainingDelivery = records.Count;
@@ -446,26 +446,58 @@ public sealed partial class KafkaConsumerEngine(
 
     private bool IsRetiring(TopicPartition partition) => _retiredStates.Any(state => state.Partition == partition);
 
-    private void ApplyBackpressure(IConsumer<byte[], byte[]> consumer, int buffered, long bytes, bool demand)
+    private void ApplyBackpressure(IConsumer<byte[], byte[]> consumer, int buffered, long bytes, bool demand, TimeSpan serviceInterval)
     {
         var shares = Math.Clamp(_partitions.Count, 1, options.MaxConcurrentPartitions);
         var countLimit = Math.Max(1, options.MaxBufferedMessages / shares);
         var byteLimit = Math.Max(1, options.MaxBufferedBytes / shares);
+        var now = Environment.TickCount64;
+        bool? waitingPeer = null;
         foreach (var state in _partitions.Values)
         {
             // Keep native prefetch intact while waiting for work. Limit an occupied partition when
             // looking for work elsewhere, or when a mandatory service poll has exhausted headroom.
             if (state.BufferPaused)
                 state.BufferPaused = state.Count > countLimit / 2 || state.Bytes > byteLimit / 2;
-            else if (demand || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes)
-                state.BufferPaused = state.Count >= countLimit || state.Bytes >= byteLimit;
+            else if ((demand || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes)
+                && (state.Count >= countLimit || state.Bytes >= byteLimit))
+                state.BufferPaused = options.Batch is null || now >= state.NextShareCheck
+                    || (waitingPeer ??= HasWaitingPartition(consumer));
 
+            // A byte-deferred partition drains its admitted backlog before reopening native prefetch.
             var pause = state.BufferPaused || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes
-                || !CanFit(state.DeferredBytes, buffered, bytes) || _drainRequested || state.Blocked is not null
+                || (state.DeferredBytes > 0 && (state.Head is not null || !CanFit(state.DeferredBytes, buffered, bytes)))
+                || _drainRequested || state.Blocked is not null
                 || IsRetiring(state.Partition);
             if (pause) PausePartition(consumer, state.Partition);
-            else if (_paused.Remove(state.Partition)) consumer.Resume([state.Partition]);
+            else if (_paused.Remove(state.Partition))
+            {
+                consumer.Resume([state.Partition]);
+                // Cached watermarks can lag a new arrival. Periodically let idle partitions poll first even
+                // when the last fetch showed them caught up. Neither path enlarges the application buffer.
+                if (options.Batch is not null) state.NextShareCheck = now + (long)Math.Ceiling(4 * serviceInterval.TotalMilliseconds);
+            }
         }
+    }
+
+    private bool HasWaitingPartition(IConsumer<byte[], byte[]> consumer)
+    {
+        foreach (var peer in _partitions.Values)
+        {
+            if (peer.Head is not null || peer.Blocked is not null || IsRetiring(peer.Partition)) continue;
+            // A new assignment starts with no accepted records. Unknown lag uses normal fair sharing.
+            try
+            {
+                var end = consumer.GetWatermarkOffsets(peer.Partition).High;
+                if (end == Offset.Unset || end.Value > peer.NextAcceptedOffset) return true;
+            }
+            catch (KafkaException error) when (!error.Error.IsFatal)
+            {
+                // A cached watermark can disappear as metadata changes. The owner still handles rebalance on poll.
+                return true;
+            }
+        }
+        return false;
     }
 
     private long RecordBytes(ConsumeResult<byte[], byte[]> record)
@@ -560,11 +592,14 @@ public sealed partial class KafkaConsumerEngine(
         internal int Count => _records.Count;
         internal long Bytes { get; private set; }
         internal long DeferredBytes { get; set; }
+        internal long NextAcceptedOffset { get; private set; }
         internal bool BufferPaused { get; set; }
+        internal long NextShareCheck { get; set; }
 
         internal void Enqueue(ConsumeResult<byte[], byte[]> record, long size)
         {
             _records.Enqueue((record, size));
+            NextAcceptedOffset = record.Offset.Value + 1;
             Bytes += size;
         }
 

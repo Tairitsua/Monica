@@ -12,7 +12,7 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly SemaphoreSlim _sending = new(1, 1);
     private IConnection? _connection;
-    private ISession? _session;
+    private ISession? _outputSession;
     private IMessageProducer? _producer;
     private CancellationTokenSource? _receiving;
 
@@ -21,9 +21,9 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
         await _sending.WaitAsync(data.CancellationToken);
         try
         {
-            if (_producer is null || _session is null)
+            if (_producer is null || _outputSession is null)
                 throw new InvalidOperationException("The ActiveMQ endpoint is not open for output.");
-            var message = await _session.CreateTextMessageAsync(data.Data?.ToString());
+            var message = await _outputSession.CreateTextMessageAsync(data.Data?.ToString());
             message.Properties.SetString("Type", data.DataType?.Name);
             await _producer.SendAsync(message);
         }
@@ -39,12 +39,11 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
             var factory = new NMSConnectionFactory(Metadata.BrokerUri);
             _connection = await factory.CreateConnectionAsync(Metadata.AccessKey, Metadata.SecretKey);
             _connection.ClientId = Metadata.ClientId;
-            var session = await _connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge);
-            _receiving = new CancellationTokenSource();
-            var receiving = _receiving.Token;
-            var queue = string.IsNullOrEmpty(Metadata.QueueName) ? null : await session.GetQueueAsync(Metadata.QueueName);
             if (Metadata.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
             {
+                var session = await _connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge);
+                _receiving = new CancellationTokenSource();
+                var receiving = _receiving.Token;
                 async Task Receive(IMessage message, CancellationToken _)
                 {
                     try
@@ -63,8 +62,9 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
                     }
                 }
 
-                if (queue is not null)
+                if (!string.IsNullOrEmpty(Metadata.QueueName))
                 {
+                    var queue = await session.GetQueueAsync(Metadata.QueueName);
                     var consumer = await session.CreateConsumerAsync(queue, null, false);
                     consumer.AsyncListener += Receive;
                 }
@@ -77,10 +77,13 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
             }
             if (Metadata.Direction is ConnectionDirection.Output or ConnectionDirection.InputAndOutput)
             {
-                if (queue is null) throw new ArgumentException("ActiveMQ output requires a queue name.");
+                if (string.IsNullOrEmpty(Metadata.QueueName)) throw new ArgumentException("ActiveMQ output requires a queue name.");
+                // NMS dispatches listeners on the input session while callers can send independently.
+                var session = await _connection.CreateSessionAsync(AcknowledgementMode.AutoAcknowledge);
+                var queue = await session.GetQueueAsync(Metadata.QueueName);
                 var producer = await session.CreateProducerAsync(queue);
                 producer.DeliveryMode = MsgDeliveryMode.NonPersistent;
-                _session = session;
+                _outputSession = session;
                 _producer = producer;
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -110,7 +113,7 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
         finally
         {
             await _sending.WaitAsync();
-            try { _producer = null; _session = null; }
+            try { _producer = null; _outputSession = null; }
             finally { _sending.Release(); }
             var connection = _connection;
             _connection = null;

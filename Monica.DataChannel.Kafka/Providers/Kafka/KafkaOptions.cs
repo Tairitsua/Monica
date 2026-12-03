@@ -64,6 +64,10 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
     public int ConsumerFetchMessageMaxBytes { get; set; } = 1024 * 1024;
     /// <summary>Gets or sets the native fetch-response target. Defaults to 50 MiB.</summary>
     public int ConsumerFetchMaxBytes { get; set; } = 50 * 1024 * 1024;
+
+    /// <summary>Optional native response ceiling in bytes. Unset uses the native default. To admit a large first batch
+    /// with a smaller fetch target, include its wire overhead and allow at least the total fetch target plus 512 bytes.</summary>
+    public int? ConsumerReceiveMessageMaxBytes { get; set; }
     /// <summary>Gets or sets the native receive queue target in KiB. Defaults to 64 MiB.</summary>
     public int ConsumerQueuedMaxMessagesKbytes { get; set; } = 64 * 1024;
     /// <summary>Gets or sets the native producer message limit, including protocol overhead. Defaults to 1,000,012 bytes.</summary>

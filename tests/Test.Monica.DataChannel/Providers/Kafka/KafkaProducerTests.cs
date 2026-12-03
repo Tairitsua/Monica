@@ -192,6 +192,7 @@ public sealed class KafkaProducerTests
         options.ConsumerSessionTimeout = TimeSpan.FromSeconds(7);
         options.ConsumerFetchMessageMaxBytes = 2 * 1024 * 1024;
         options.ConsumerFetchMaxBytes = 3 * 1024 * 1024;
+        options.ConsumerReceiveMessageMaxBytes = 6 * 1024 * 1024;
         options.ConsumerQueuedMaxMessagesKbytes = 8192;
         options.ProducerMessageMaxBytes = 5 * 1024 * 1024;
         options.ProducerDeliveryTimeout = TimeSpan.FromSeconds(17);
@@ -207,6 +208,7 @@ public sealed class KafkaProducerTests
         Assert.Equal(7000, consumer.SessionTimeoutMs);
         Assert.Equal(2 * 1024 * 1024, consumer.MaxPartitionFetchBytes);
         Assert.Equal(3 * 1024 * 1024, consumer.FetchMaxBytes);
+        Assert.Equal(6 * 1024 * 1024, consumer.ReceiveMessageMaxBytes);
         Assert.Equal(8192, consumer.QueuedMaxMessagesKbytes);
         var producer = scenario.Clients.ProducerConfiguration!;
         Assert.Equal(5 * 1024 * 1024, producer.MessageMaxBytes);

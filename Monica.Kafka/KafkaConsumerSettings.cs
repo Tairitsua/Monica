@@ -9,7 +9,7 @@ public sealed record KafkaConsumerSettings(string Topic, string ConsumerGroupId)
     public int MaxBufferedMessages { get; init; } = 64;
     /// <summary>Maximum application-buffered bytes. A single larger record can run alone. Native prefetch and transient deserialization allocations are separate.</summary>
     public long MaxBufferedBytes { get; init; } = 64L * 1024 * 1024;
-    /// <summary>Number of completed records that triggers a commit. A value of one also holds the next record in each partition until its previous commit succeeds.</summary>
+    /// <summary>Number of completed records that triggers a commit. One delivers a singleton and holds the next record in that partition until the broker confirms the previous offset.</summary>
     public int CommitBatchSize { get; init; } = 64;
     /// <summary>Gets or sets the target maximum age of a completed record before attempting a commit. Defaults to 250 ms.</summary>
     public TimeSpan CommitInterval { get; init; } = TimeSpan.FromMilliseconds(250);

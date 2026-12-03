@@ -118,7 +118,10 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
             var settings = new KafkaConsumerSettings(group.TopicName, config.GroupId)
             {
                 Batch = batch is null ? null : new(window.MaxMessages, window.MaxBytes, window.MaxWait),
-                MaxBufferedMessages = batch is null ? 64 : Math.Max(64, window.MaxMessages),
+                MaxConcurrentPartitions = options.Value.MaxConcurrentPartitions,
+                CommitBatchSize = options.Value.CommitBatchSize,
+                CommitInterval = options.Value.CommitInterval,
+                MaxBufferedMessages = Math.Max(options.Value.MaxConcurrentPartitions, batch is null ? 64 : Math.Max(64, window.MaxMessages)),
                 MaxBufferedBytes = batch is null ? 64L << 20 : Math.Max(64L << 20, window.MaxBytes),
                 MaxUncommittedMessages = batch is null ? 256 : Math.Max(256, window.MaxMessages),
                 ConsumerMaxPollInterval = options.Value.ConsumerMaxPollInterval,
