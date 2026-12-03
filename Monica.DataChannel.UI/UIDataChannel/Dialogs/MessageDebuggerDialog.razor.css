@@ -3,9 +3,77 @@
 .debugger-heading h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .debugger-heading p { margin-top: 2px; color: var(--mud-palette-text-secondary); font-size: 13px; }
 .debugger-console { display: flex; flex-direction: column; gap: 14px; padding: 0 22px 16px; min-width: 0; }
+.debugger-switcher {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 14px;
+}
+.debugger-switcher h3,
+.debugger-bounds h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mud-palette-text-secondary);
+}
+.debugger-switcher__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--mud-palette-background-gray);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+}
+.debugger-switcher__point {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 7px;
+    min-height: 28px;
+    min-width: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--mud-palette-text-secondary);
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+.debugger-switcher__point[aria-pressed="true"] {
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    color: var(--mud-palette-text-primary);
+}
+.debugger-switcher__point:hover { color: var(--mud-palette-text-primary); }
+.debugger-switcher__point:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.debugger-switcher__point code,
+.debugger-bound {
+    font: 500 11.5px/1.5 var(--mo-font-family-mono);
+    overflow-wrap: anywhere;
+}
+.debugger-switcher__point .mo-vl-status-dot {
+    display: inline-block;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--mo-vl-role);
+}
 .debugger-scope { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--mud-palette-info) 24%, var(--mud-palette-divider)); border-radius: 10px; background: color-mix(in srgb, var(--mud-palette-info) 7%, var(--mud-palette-surface)); color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.5; }
 .debugger-scope .mo-vl-tile { width: 28px; height: 28px; }
 .debugger-controls { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; align-items: end; gap: 10px; padding: 14px; border-radius: 10px; background: var(--mud-palette-background-gray); }
+.debugger-controls.is-typed { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.debugger-bounds { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.debugger-bounds__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.debugger-bound {
+    min-width: 0;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 57%, var(--mud-palette-text-primary));
+}
 .debugger-field { display: grid; gap: 5px; min-width: 0; }
 .debugger-field > span { color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 500; }
 .debugger-field ::deep .mud-input-control { margin: 0; }
@@ -60,6 +128,10 @@
 @media (max-width: 710px) {
     .debugger-controls { grid-template-columns: minmax(0, 1fr) minmax(100px, .55fr); }
     .debugger-controls__actions { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+    .debugger-controls.is-typed { grid-template-columns: minmax(0, 1fr); }
+    .debugger-switcher__point { flex: 1 1 auto; }
 }
 @media (max-width: 540px) {
     .debugger-console { padding-inline: 14px; }

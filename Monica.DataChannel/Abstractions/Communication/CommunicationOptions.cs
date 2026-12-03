@@ -11,6 +11,17 @@ public abstract class CommunicationOptions
     /// </summary>
     public ConnectionDirection Direction { get; set; }
     public abstract Type GetCommunicationCoreType();
+
+    /// <summary>Creates an independent snapshot for a typed channel declaration. Providers with mutable nested settings override this method.</summary>
+    protected virtual CommunicationOptions CopyForChannel() => (CommunicationOptions)MemberwiseClone();
+
+    internal CommunicationOptions ForFlow(ConnectionDirection direction)
+    {
+        var options = CopyForChannel();
+        options.Direction = direction;
+        options.EnrichOrValidate();
+        return options;
+    }
     /// <summary>
     /// Validates the metadata or enriches it with derived values after creation.
     /// Throw an exception directly when validation fails.

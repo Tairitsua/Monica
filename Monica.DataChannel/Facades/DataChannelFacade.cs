@@ -190,7 +190,9 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     public Task<Result<T?>> GetMiddlewareByKeyAsync<T>(string channelId, string componentKey) where T : class =>
         Capture<T?>(() =>
         {
-            var middleware = RequireChannel(channelId).Pipe.ResolveMiddleware(componentKey);
+            var pipe = RequireChannel(channelId).Pipe;
+            var middleware = pipe.ResolveMiddleware(componentKey) as object
+                ?? pipe.ResolveTypedState(componentKey);
             return middleware is not TransientComponentProxyBase && middleware is T value ? value :
                 throw new InvalidOperationException($"Middleware registration '{componentKey}' is unavailable in DataChannel '{channelId}'.");
         }, $"retrieve middleware registration '{componentKey}' from DataChannel '{channelId}'");
@@ -216,13 +218,23 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
 
     private static DataChannelStatusInfo CaptureStatus(DataChannel channel, ObservableInstanceSnapshot tracker)
     {
-        var components = channel.Pipe.GetComponentRegistrations().Select(registration => new PipelineComponentInfo(registration)).ToList();
+        var plan = channel.Pipe.TypedPlan;
+        var components = channel.Pipe.GetComponentRegistrations().Select(registration => new PipelineComponentInfo(registration,
+            registration.Stage == PipelineComponentStage.InnerEndpoint && plan?.Local is Providers.Default.DefaultEndpointOptions
+                ? plan.LocalDeclaration : null)).ToList();
+        var generation = channel.Pipe.CurrentGeneration;
+        components.AddRange(channel.Pipe.TypedStages(generation).Select(stage => stage.Info));
         var initialization = channel.Pipe.CaptureInitializationState();
         var retainedExceptions = tracker.History.Count(entry => entry.Exception is not null);
         return new DataChannelStatusInfo
         {
             Id = channel.Id,
             GroupId = channel.Pipe.GroupId,
+            Flow = plan?.Flow,
+            Generation = generation?.Id,
+            LocalContract = plan is null ? null : ChannelEndpointContract.From(plan.Local, plan.ToPeer, plan.ToLocal,
+                typeof(ApplicationEndpointOptions).IsAssignableFrom(plan.LocalDeclaration)),
+            PeerContract = plan is null ? null : ChannelEndpointContract.From(plan.Peer, plan.ToLocal, plan.ToPeer),
             CapturedAt = tracker.CapturedAt,
             MaxHistorySize = tracker.MaxHistorySize,
             Middlewares = components.Where(component => component.Stage is PipelineComponentStage.EndpointConfiguration or PipelineComponentStage.Transform).ToList(),

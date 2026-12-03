@@ -4,6 +4,8 @@
 @using Monica.DataChannel.Pipeline
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<DataChannelResource> L
+@inject DataChannelFacade Facade
+@inject NavigationManager Navigation
 @inject ISnackbar Snackbar
 @inject Microsoft.Extensions.Logging.ILogger<MessageDebuggerDialog> Logger
 @implements IAsyncDisposable
@@ -12,47 +14,104 @@
     <TitleContent>
         <div class="debugger-heading">
             <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Bug" Size="16px" /></span>
-            <div><h2>@L["Workbench:DebuggerDialogTitle"] · @ChannelId</h2><p>@L["Debugger:Eyebrow"]</p></div>
+            <div>
+                <h2>@L[IsTyped ? "Typed:Debugger:Title" : "Workbench:DebuggerDialogTitle"] · @Channel.Id</h2>
+                <p>@L[IsTyped ? "Typed:Debugger:Eyebrow" : "Debugger:Eyebrow"]</p>
+            </div>
             <MudIconButton @ref="_close" Icon="@MoIcons.Close" Size="Size.Small" OnClick="Dismiss" aria-label="@L["Design:Close"]" />
         </div>
     </TitleContent>
     <DialogContent>
         <div class="debugger-console">
+            @if (Channel.CapturePoints.Count > 1)
+            {
+                <section class="debugger-switcher" aria-labelledby="dc-sampling-points">
+                    <h3 id="dc-sampling-points">@L["Typed:Debugger:SamplingPoints"]</h3>
+                    <div class="debugger-switcher__buttons">
+                        @foreach (var point in Channel.CapturePoints)
+                        {
+                            var active = CaptureIsActive(point);
+                            var key = DataChannelVisual.SelectionKey(point);
+                            var status = L[active ? "Debugger:States:Listening" : "Debugger:States:Paused"];
+                            <button type="button" class="debugger-switcher__point" @key="point.ComponentKey"
+                                    aria-label="@L["Typed:Debugger:SamplingPoint", key, point.InputType ?? point.Name, status.Value]"
+                                    aria-pressed="@(point == _point ? "true" : "false")"
+                                    @onclick="() => SwitchAsync(point)">
+                                <span class="mo-vl-status-dot @(active ? "mo-vl-role--info" : "mo-vl-role--neutral")" aria-hidden="true"></span>
+                                <code>@DataChannelVisual.BreakableIdentifier(key)</code>
+                                @if (point.InputType is { } type)
+                                {
+                                    <code>@DataChannelVisual.BreakableIdentifier(type)</code>
+                                }
+                            </button>
+                        }
+                    </div>
+                </section>
+            }
             <div class="debugger-scope" role="note">
                 <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Info" Size="15px" /></span>
-                <span>@L["Debugger:CaptureScope"]</span>
+                <span>@(IsTyped && _point is { } scope
+                    ? L["Typed:Debugger:Scope", scope.SlotKey ?? string.Empty, scope.InputType ?? string.Empty]
+                    : L["Debugger:CaptureScope"])</span>
             </div>
+            @if (_unavailable)
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["Design:DebuggerUnavailable"]</MudAlert>
+            }
             @if (_readError is not null)
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["Debugger:Messages:ReadFailed", _readError]</MudAlert>
             }
 
-            <section class="debugger-controls" aria-label="@L["Debugger:Controls:AriaLabel"]">
-                <div class="debugger-field">
-                    <span id="dc-debug-keyword-label">@L["Debugger:Fields:FilterKeyword"]</span>
-                    <MudTextField T="string" Value="_filterKeyword" ValueChanged="SetFilterKeyword" Variant="Variant.Outlined"
-                                  aria-labelledby="dc-debug-keyword-label" Placeholder="@L["Debugger:Fields:FilterPlaceholder"]"
-                                  Margin="Margin.Dense" Immediate="true" Disabled="_isListening" />
-                </div>
-                <div class="debugger-field">
-                    <span id="dc-debug-capacity-label">@L["Debugger:Fields:QueueLength"]</span>
-                    <MudNumericField T="int" Value="_maxQueueSize" ValueChanged="SetCapacity" Min="1" Max="1000"
-                                     aria-labelledby="dc-debug-capacity-label" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                     HideSpinButtons="true" Disabled="_isListening" />
-                </div>
+            <section class="debugger-controls @(IsTyped ? "is-typed" : null)" aria-label="@L["Debugger:Controls:AriaLabel"]">
+                @if (IsTyped && _point is { } typed)
+                {
+                    <div class="debugger-bounds">
+                        <h3>@L["Typed:Debugger:Bounds"]</h3>
+                        <div class="debugger-bounds__pills">
+                            <span class="debugger-bound @(typed.Direction == ChannelFlow.PeerToLocal ? "mo-vl-role--info" : "mo-vl-role--primary")">
+                                @L[DataChannelVisual.TrackNameKey(typed.Direction)] · @typed.SlotKey
+                            </span>
+                            @if (typed.MaxMessages is { } messages)
+                            {
+                                <span class="debugger-bound mo-vl-role--neutral">@L["Typed:Debugger:MaxMessages", messages.ToString("N0")]</span>
+                            }
+                            @if (typed.MaxBytesPerMessage is { } bytes)
+                            {
+                                <span class="debugger-bound mo-vl-role--neutral">@L["Typed:Debugger:MaxBytes", bytes.ToString("N0")]</span>
+                            }
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="debugger-field">
+                        <span id="dc-debug-keyword-label">@L["Debugger:Fields:FilterKeyword"]</span>
+                        <MudTextField T="string" Value="_filterKeyword" ValueChanged="SetFilterKeyword" Variant="Variant.Outlined"
+                                      aria-labelledby="dc-debug-keyword-label" Placeholder="@L["Debugger:Fields:FilterPlaceholder"]"
+                                      Margin="Margin.Dense" Immediate="true" Disabled="_isListening" />
+                    </div>
+                    <div class="debugger-field">
+                        <span id="dc-debug-capacity-label">@L["Debugger:Fields:QueueLength"]</span>
+                        <MudNumericField T="int" Value="_maxQueueSize" ValueChanged="SetCapacity" Min="1" Max="1000"
+                                         aria-labelledby="dc-debug-capacity-label" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                         HideSpinButtons="true" Disabled="_isListening" />
+                    </div>
+                }
                 <div class="debugger-controls__actions">
                     <MudButton StartIcon="@(_isListening ? MoIcons.Stop : MoIcons.Play)"
                                Color="@(_isListening ? Color.Default : Color.Primary)"
-                               Variant="@(_isListening ? Variant.Outlined : Variant.Filled)" OnClick="ToggleListening">
+                               Variant="@(_isListening ? Variant.Outlined : Variant.Filled)" OnClick="ToggleListening"
+                               Disabled="@(_middleware is null || _isExecutingCommand)">
                         @L[_isListening ? "Debugger:Actions:Stop" : "Debugger:Actions:Start"]
                     </MudButton>
-                    @if (_isListening)
+                    @if (_isListening && !IsTyped)
                     {
                         <MudButton Class="debugger-simulate" StartIcon="@MoIcons.Zap" OnClick="SimulateMessage" Disabled="_isExecutingCommand"
                                    title="@L["Design:Debugger:SampleScope"]">@L["Design:Debugger:Simulate"]</MudButton>
                     }
                 </div>
-                <p>@L["Debugger:SettingsHelp"]</p>
+                <p>@L[IsTyped ? "Typed:Debugger:SettingsHelp" : "Debugger:SettingsHelp"]</p>
                 @if (_settingsDirty)
                 {
                     <p class="debugger-draft-help">@L["Debugger:DraftHelp", string.IsNullOrEmpty(_observedKeyword) ? L["Debugger:NoKeyword"].Value : _observedKeyword, _observedCapacity]</p>
@@ -66,16 +125,18 @@
                             <span class="mo-vl-status-dot" aria-hidden="true"></span>@L[_isListening ? "Debugger:States:Listening" : "Debugger:States:Paused"]
                         </span>
                         <h3 id="debugger-stream-title">@L["Debugger:CapturedMessages"]</h3>
-                        <span class="debugger-count">@L["Debugger:MessageCount", _messages.Count]</span>
+                        <span class="debugger-count">@(IsTyped && _point?.MaxMessages is { } limit
+                            ? L["Typed:Debugger:RetainedCount", _messages.Count, limit]
+                            : L["Debugger:MessageCount", _messages.Count])</span>
                     </div>
                     <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ClearList" OnClick="ClearMessages"
-                               Disabled="@(_messages.Count == 0 || _isExecutingCommand)">@L["Debugger:Actions:Clear"]</MudButton>
+                               Disabled="@(_middleware is null || _messages.Count == 0 || _isExecutingCommand)">@L["Debugger:Actions:Clear"]</MudButton>
                 </header>
                 @if (_messages.Count == 0)
                 {
                     <MoContentState Compact="true">
                         <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Inbox" Size="18px" /></span>
-                        <h3>@L["Debugger:States:NoMessages"]</h3><p>@L["Debugger:States:NoMessagesDescription"]</p>
+                        <h3>@L["Debugger:States:NoMessages"]</h3><p>@L[IsTyped ? "Typed:Debugger:EmptyHelp" : "Debugger:States:NoMessagesDescription"]</p>
                     </MoContentState>
                 }
                 else
@@ -90,7 +151,11 @@
                                 <span class="debugger-message__summary">
                                     <span class="debugger-message__source @role">@SourceLabel(message)</span>
                                     <span class="debugger-ordinal">#@message.Sequence</span>
-                                    <code>@message.MessageType</code>
+                                    <code>@DisplayMessageType(message)</code>
+                                    @if (IsTyped)
+                                    {
+                                        <span class="debugger-ordinal">@Bytes(message)</span>
+                                    }
                                     <time>@UiTime.Format(message.Timestamp)</time>
                                 </span>
                                 <span class="debugger-message__preview">@Preview(message.FormattedContent)</span>
@@ -104,7 +169,7 @@
                 <section class="debugger-inspector" aria-labelledby="debugger-inspector-title">
                     <header>
                         <p>@L["Debugger:SelectedEvidence", selected.Sequence] · @UiTime.Format(selected.Timestamp)</p>
-                        <h3 id="debugger-inspector-title">@selected.MessageType</h3>
+                        <h3 id="debugger-inspector-title">@DisplayMessageType(selected)</h3>
                     </header>
                     @if (!_messages.Any(message => message.Sequence == selected.Sequence))
                     {
@@ -112,27 +177,35 @@
                             <MoIcon Icon="@MoIcons.History" Size="16px" />@L["Debugger:DetachedSelection"]
                         </div>
                     }
-                    <MudTabs Class="debugger-tabs" Elevation="0" Rounded="false" HideSlider="true" MinimumTabWidth="0"
+                    <MudTabs @key="_point" Class="debugger-tabs" Elevation="0" Rounded="false" HideSlider="true" MinimumTabWidth="0"
                              PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
                         <MudTabPanel Text="@L["Debugger:Tabs:FormattedContent"]">
                             <div class="debugger-payload">
                                 <div class="debugger-copy">
-                                    <span>@SourceLabel(selected)</span>
+                                    <span>@SourceLabel(selected)@if (IsTyped) { <text> · @Bytes(selected)</text> }</span>
                                     <MoCopyButton Value="@selected.FormattedContent" Label="@L["Design:Debugger:CopyPayload"]" />
                                 </div>
                                 <MoJson Value="@selected.FormattedContent" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false"
                                         FormatOnDisplay="false" AllowPlainText="true" WrapLines="true" MaxHeight="300px" />
                             </div>
                         </MudTabPanel>
-                        <MudTabPanel Text="@L["Debugger:Tabs:PayloadSnapshot"]">
+                        <MudTabPanel Text="@L[IsTyped ? "Typed:Debugger:Projection" : "Debugger:Tabs:PayloadSnapshot"]">
                             <MetadataDisplay Metadata="selected.Payload" />
                         </MudTabPanel>
-                        <MudTabPanel Text="@L["Debugger:Tabs:Metadata"]">
-                            @if (selected.Metadata.Count == 0)
+                        <MudTabPanel Text="@L[IsTyped ? "Typed:Debugger:Context" : "Debugger:Tabs:Metadata"]">
+                            @if (IsTyped && _point is { } location)
+                            {
+                                <dl class="debugger-metadata">
+                                    <div><dt>@L["Typed:Stage"]</dt><dd><code>@location.SlotKey</code></dd></div>
+                                    <div><dt>@L["Typed:Debugger:CapturedType"]</dt><dd><code>@DisplayMessageType(selected)</code></dd></div>
+                                    <div><dt>@L["Typed:Debugger:CapturedBytes"]</dt><dd><code>@Bytes(selected)</code></dd></div>
+                                </dl>
+                            }
+                            @if (selected.Metadata.Count == 0 && !IsTyped)
                             {
                                 <p class="debugger-metadata-empty">@L["Debugger:NoMetadata"]</p>
                             }
-                            else
+                            else if (selected.Metadata.Count > 0)
                             {
                                 <dl class="debugger-metadata">
                                     @foreach (var entry in selected.Metadata)
@@ -148,37 +221,31 @@
         </div>
     </DialogContent>
     <DialogActions>
-        <div class="debugger-footer"><span>@L["Debugger:CloseHelp"]</span>
+        <div class="debugger-footer"><span>@L[IsTyped ? "Typed:Debugger:CloseHelp" : "Debugger:CloseHelp"]</span>
             <MudButton Variant="Variant.Outlined" OnClick="Dismiss">@L["Design:Close"]</MudButton>
         </div>
     </DialogActions>
 </MudDialog>
 
 @code {
-    /// <summary>Gets or sets the borrowed persistent host capture. Closing retires polling and never disposes or stops the middleware.</summary>
-    [Parameter, EditorRequired]
-    public MessageDebuggerMiddleware Middleware { get; set; } = null!;
-
-    /// <summary>Gets or sets the exact identity of the channel that owns the capture middleware.</summary>
-    [Parameter, EditorRequired]
-    public string ChannelId { get; set; } = string.Empty;
+    /// <summary>Gets or sets the detached channel registration and capture-point list.</summary>
+    [Parameter, EditorRequired] public ChannelEvidence Channel { get; set; } = null!;
+    /// <summary>Gets or sets the capture point selected by the route when the dialog opens.</summary>
+    [Parameter, EditorRequired] public string InitialKey { get; set; } = string.Empty;
+    /// <summary>Updates the route after the operator selects a different capture point.</summary>
+    [Parameter] public EventCallback<string> OnCapturePointChanged { get; set; }
 
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
-    private MudIconButton? _close;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || _close is null) return;
-        try { await _close.FocusAsync(); }
-        catch (JSDisconnectedException) { }
-    }
-
-    private void Dismiss() => Dialog.Cancel();
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly object _retirementGate = new();
+    private readonly Dictionary<string, MessageDebuggerMiddleware> _knownStores = new(StringComparer.Ordinal);
     private Task? _pollTask;
     private Task? _disposeTask;
+    private MudIconButton? _close;
+    private string _route = string.Empty;
+    private PipelineComponentInfo? _point;
+    private MessageDebuggerMiddleware? _middleware;
     private IReadOnlyList<DebugMessageSnapshot> _messages = [];
     private DebugMessageSnapshot? _selectedMessage;
     private string _filterKeyword = string.Empty;
@@ -189,22 +256,92 @@
     private bool _settingsDirty;
     private bool _isListening;
     private bool _isExecutingCommand;
+    private bool _unavailable;
     private bool _retired;
+    private bool IsTyped => Channel.Status.Flow is not null;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        _filterKeyword = Middleware.FilterKeyword;
-        _maxQueueSize = Middleware.MaxQueueSize;
-        ReadCapture();
-        _selectedMessage = _messages.LastOrDefault();
-        _pollTask = PollAsync(_lifetime.Token);
+        _route = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+        Navigation.LocationChanged += OnLocationChanged;
+        await SelectAsync(Channel.FindDebugger(InitialKey));
+        if (!_retired) _pollTask = PollAsync(_lifetime.Token);
     }
-    private void ReadCapture()
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var active = Middleware.IsActive;
-        var keyword = Middleware.FilterKeyword;
-        var capacity = Middleware.MaxQueueSize;
-        var messages = Middleware.GetDebugMessageSnapshots();
+        if (!firstRender || _close is null) return;
+        var query = DataChannelQuery.Read(Navigation.ToAbsoluteUri(Navigation.Uri));
+        if (!query.Debugger || query.Inspect != Channel.Id)
+        {
+            Dismiss();
+            return;
+        }
+        try { await _close.FocusAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void Dismiss() => Dialog.Cancel();
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(async () =>
+    {
+        if (_retired) return;
+        var uri = Navigation.ToAbsoluteUri(args.Location);
+        var query = DataChannelQuery.Read(uri);
+        if (!_route.Equals(uri.AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase) ||
+            query.Inspect != Channel.Id || !query.Debugger)
+        {
+            Dismiss();
+            return;
+        }
+
+        await SelectAsync(Channel.FindDebugger(query.CaptureKey));
+        if (!_retired) StateHasChanged();
+    });
+
+    private async Task SwitchAsync(PipelineComponentInfo point)
+    {
+        if (_retired || _point == point || _isExecutingCommand) return;
+        await OnCapturePointChanged.InvokeAsync(DataChannelVisual.SelectionKey(point));
+        await SelectAsync(point);
+    }
+
+    private bool CaptureIsActive(PipelineComponentInfo point) =>
+        _knownStores.TryGetValue(point.ComponentKey, out var store) ? store.IsActive : point.IsDebuggerActive;
+
+    private async Task SelectAsync(PipelineComponentInfo? point)
+    {
+        if (_retired || (_point == point && !_unavailable)) return;
+        _point = point;
+        _middleware = null;
+        _messages = [];
+        _selectedMessage = null;
+        _settingsDirty = false;
+        _unavailable = false;
+        _isListening = false;
+        _readError = null;
+        await ReadSelectedAsync(point);
+        if (_point == point) _selectedMessage = _messages.LastOrDefault();
+    }
+
+    private async Task ReadSelectedAsync(PipelineComponentInfo? point)
+    {
+        var result = point is null ? null : await Facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(Channel.Id, point.ComponentKey);
+        if (_retired || _point != point) return;
+
+        _middleware = result?.Data;
+        if (_middleware is null)
+        {
+            if (point is not null) _knownStores.Remove(point.ComponentKey);
+            _unavailable = true;
+            _isListening = false;
+            return;
+        }
+        _knownStores[point!.ComponentKey] = _middleware;
+        var active = _middleware.IsActive;
+        var keyword = _middleware.FilterKeyword;
+        var capacity = _middleware.MaxQueueSize;
+        _messages = _middleware.GetDebugMessageSnapshots();
         _isListening = active;
         _observedKeyword = keyword;
         _observedCapacity = capacity;
@@ -214,68 +351,68 @@
             _maxQueueSize = capacity;
             _settingsDirty = false;
         }
-        _messages = messages;
-        if (!active) { ReconcileDraft(); }
+        if (!active) ReconcileDraft();
         _readError = null;
     }
+
     private void SetFilterKeyword(string keyword)
     {
-        if (_retired) { return; }
-        if (Middleware.IsActive) { ReadCapture(); return; }
+        if (_retired || _middleware?.IsActive != false) return;
         _filterKeyword = keyword;
         ReconcileDraft();
     }
+
     private void SetCapacity(int capacity)
     {
-        if (_retired) { return; }
-        if (Middleware.IsActive) { ReadCapture(); return; }
+        if (_retired || _middleware?.IsActive != false) return;
         _maxQueueSize = capacity;
         ReconcileDraft();
     }
+
     private void ReconcileDraft() => _settingsDirty =
         !string.Equals(_filterKeyword, _observedKeyword, StringComparison.Ordinal) || _maxQueueSize != _observedCapacity;
-    private void ToggleListening()
+
+    private Task ToggleListening()
     {
-        if (_retired) { return; }
         var displayedActive = _isListening;
-        ExecuteCommand(() =>
+        return ExecuteCommandAsync(store =>
         {
-            ReadCapture();
-            if (displayedActive != _isListening) { return; }
-            if (_isListening) { Middleware.IsActive = false; }
-            else
+            if (displayedActive != store.IsActive) return;
+            if (!displayedActive && !IsTyped)
             {
-                Middleware.FilterKeyword = _filterKeyword;
-                Middleware.MaxQueueSize = _maxQueueSize;
-                Middleware.IsActive = true;
+                store.FilterKeyword = _filterKeyword;
+                store.MaxQueueSize = _maxQueueSize;
             }
+            store.IsActive = !displayedActive;
         });
     }
-    private void ClearMessages()
+
+    private Task ClearMessages() => ExecuteCommandAsync(store => store.ClearDebugMessages());
+
+    private Task SimulateMessage() => ExecuteCommandAsync(store =>
     {
-        if (_retired || _isExecutingCommand || _messages.Count == 0) { return; }
-        ExecuteCommand(() =>
-        {
-            ReadCapture();
-            if (_messages.Count > 0) { Middleware.ClearDebugMessages(); }
-        });
-    }
-    private void SimulateMessage() => ExecuteCommand(() =>
-    {
-        if (!Middleware.CaptureSample()) Snackbar.Add(L["Design:Debugger:SampleNotCaptured"], Severity.Info);
+        if (!store.CaptureSample()) Snackbar.Add(L["Design:Debugger:SampleNotCaptured"], Severity.Info);
     });
-    private void ExecuteCommand(Action command)
+
+    private async Task ExecuteCommandAsync(Action<MessageDebuggerMiddleware> command)
     {
-        if (_retired || _isExecutingCommand) { return; }
+        if (_retired || _isExecutingCommand || _point is not { } point || _middleware is null) return;
         _isExecutingCommand = true;
-        try { command(); ReadCapture(); }
+        try
+        {
+            await ReadSelectedAsync(point);
+            if (_retired || _point != point || _middleware is not { } store) return;
+            command(store);
+            await ReadSelectedAsync(point);
+        }
         catch (Exception exception)
         {
-            Microsoft.Extensions.Logging.LoggerExtensions.LogError(Logger, exception, "DataChannel debugger command failed for channel {ChannelId}.", ChannelId);
-            if (!_retired) { Snackbar.Add(L["Workbench:OperationFailedDetail", exception.Message], Severity.Error); }
+            Microsoft.Extensions.Logging.LoggerExtensions.LogError(Logger, exception, "DataChannel debugger command failed for channel {ChannelId}.", Channel.Id);
+            if (!_retired) Snackbar.Add(L["Workbench:OperationFailedDetail", exception.Message], Severity.Error);
         }
         finally { _isExecutingCommand = false; }
     }
+
     private async Task PollAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(500));
@@ -283,28 +420,37 @@
         {
             while (await timer.WaitForNextTickAsync(cancellationToken))
             {
-                await InvokeAsync(() =>
+                await InvokeAsync(async () =>
                 {
-                    if (_retired) { return; }
-                    try { ReadCapture(); }
+                    if (_retired || _middleware is null || _isExecutingCommand) return;
+                    try { await ReadSelectedAsync(_point); }
                     catch (Exception exception) { _readError = exception.Message; }
-                    StateHasChanged();
+                    if (!_retired) StateHasChanged();
                 });
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
+
     private static bool IsSample(DebugMessageSnapshot message) =>
         message.Metadata.TryGetValue(MessageDebuggerMiddleware.SampleMetadataKey, out var value) && value.Json == "true";
 
-    private string SourceLabel(DebugMessageSnapshot message) => L[IsSample(message) ? "Design:Debugger:Sample" :
-        message.Source == ChannelSide.Inner ? "Debugger:Sources:Ingress" : "Debugger:Sources:Egress"];
+    private string SourceLabel(DebugMessageSnapshot message) => IsTyped ? L[DataChannelVisual.TrackNameKey(_point?.Direction)] :
+        L[IsSample(message) ? "Design:Debugger:Sample" : message.Source == ChannelSide.Inner ? "Debugger:Sources:Ingress" : "Debugger:Sources:Egress"];
+
+    private string DisplayMessageType(DebugMessageSnapshot message) => IsTyped && _point?.InputType is { } type
+        ? type : message.MessageType;
+
+    private string Bytes(DebugMessageSnapshot message) =>
+        L["Typed:Debugger:ByteCount", System.Text.Encoding.UTF8.GetByteCount(message.FormattedContent).ToString("N0")];
+
     private string Preview(string content)
     {
-        if (string.IsNullOrEmpty(content)) { return L["Debugger:Values:EmptyMessage"]; }
+        if (string.IsNullOrEmpty(content)) return L["Debugger:Values:EmptyMessage"];
         var singleLine = string.Join(' ', content.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         return singleLine.Length > 160 ? singleLine[..160].TrimEnd() + "…" : singleLine;
     }
+
     public ValueTask DisposeAsync()
     {
         lock (_retirementGate)
@@ -313,10 +459,12 @@
             return new ValueTask(_disposeTask ??= RetireAsync());
         }
     }
+
     private async Task RetireAsync()
     {
+        Navigation.LocationChanged -= OnLocationChanged;
         _lifetime.Cancel();
-        try { if (_pollTask is { } poll) { await poll; } }
+        try { if (_pollTask is { } poll) await poll; }
         finally { _lifetime.Dispose(); }
     }
 }

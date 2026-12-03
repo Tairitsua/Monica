@@ -69,6 +69,7 @@
                 }
                 <dl class="dc-kf-funnel">
                     @Count(L["KafkaInput:Processed"], progress.ProcessedMessages)
+                    @Count(L["KafkaInput:Filtered"], progress.FilteredMessages)
                     @Count(L["KafkaInput:Committed"], progress.CommittedMessages)
                     <div>
                         <dt>@L["KafkaInput:Uncommitted"]</dt>

@@ -3,9 +3,7 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
-using Monica.DataChannel.Facades;
 using Monica.DataChannel.Localization;
-using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.UIDataChannel.Dialogs;
 using Monica.DataChannel.Models;
 using Monica.DataChannel.UIDataChannel.State;
@@ -19,7 +17,6 @@ namespace Monica.DataChannel.UIDataChannel.Components;
 public partial class DataChannelWorkbench : IAsyncDisposable
 {
     [Inject] private DataChannelWorkbenchState State { get; set; } = null!;
-    [Inject] private DataChannelFacade Facade { get; set; } = null!;
     [Inject] private IDialogService DialogService { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
     [Inject] private IStringLocalizer<DataChannelResource> L { get; set; } = null!;
@@ -101,37 +98,44 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         {
             return Task.CompletedTask;
         }
-        var component = Query.Component is null ? channel.Debugger :
-            channel.Status.Middlewares.FirstOrDefault(item => item.CanDebugMessages && item.ComponentKey == Query.Component);
+        var component = channel.FindDebugger(Query.CaptureKey);
         _debuggerOpen = true;
         return RunOwned(async token =>
         {
             try
             {
-                var result = component is null ? null :
-                    await Facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(id, component.ComponentKey);
-                token.ThrowIfCancellationRequested();
-                if (result?.Data is not { } middleware)
+                if (component is null)
                 {
                     Snackbar.Add(L["Design:DebuggerUnavailable"], Severity.Warning);
                     return;
                 }
-                await ShowOwnedAsync<MessageDebuggerDialog>(L["Workbench:DebuggerDialogTitle"].Value, new DialogParameters
+
+                var title = L[channel.Status.Flow is null ? "Workbench:DebuggerDialogTitle" : "Typed:Debugger:Title"];
+                await ShowOwnedAsync<MessageDebuggerDialog>(title.Value, new DialogParameters
                 {
-                    [nameof(MessageDebuggerDialog.Middleware)] = middleware,
-                    [nameof(MessageDebuggerDialog.ChannelId)] = id
-                }, token, MaxWidth.False, closeButton: false);
+                    [nameof(MessageDebuggerDialog.Channel)] = channel,
+                    [nameof(MessageDebuggerDialog.InitialKey)] = DataChannelVisual.SelectionKey(component),
+                    [nameof(MessageDebuggerDialog.OnCapturePointChanged)] = EventCallback.Factory.Create<string>(this, ChangeCapturePoint)
+                }, token, MaxWidth.False, closeButton: false, closeOnNavigation: false);
                 if (!_retired) await State.RefreshAsync(token);
             }
             finally
             {
                 _debuggerOpen = false;
-                if (!_retired && Query.Inspect == id && Query.Debugger)
+                if (!_retired)
                 {
-                    Navigate(Query with { Debugger = false }, replace: true);
+                    if (Query.Inspect == id && Query.Debugger)
+                        Navigate(Query with { Debugger = false, DebuggerKey = null }, replace: true);
+                    else
+                        await InvokeAsync(StateHasChanged);
                 }
             }
         });
+    }
+
+    private void ChangeCapturePoint(string key)
+    {
+        if (Query.Debugger) Navigate(Query with { DebuggerKey = key, Component = key }, replace: true);
     }
 
     private Task StartSetupAsync(string setupId) => ExecuteSetupAsync(setupId, State.StartSetupAsync, "Setup:Started");
@@ -191,12 +195,20 @@ public partial class DataChannelWorkbench : IAsyncDisposable
     }
 
     private async Task<DialogResult?> ShowOwnedAsync<T>(string title, DialogParameters parameters,
-        CancellationToken cancellationToken, MaxWidth maxWidth = MaxWidth.Large, bool closeButton = true)
+        CancellationToken cancellationToken, MaxWidth maxWidth = MaxWidth.Large, bool closeButton = true,
+        bool? closeOnNavigation = null)
         where T : IComponent
     {
         cancellationToken.ThrowIfCancellationRequested();
         var reference = await DialogService.ShowAsync<T>(title, parameters,
-            new DialogOptions { FullWidth = true, MaxWidth = maxWidth, CloseButton = closeButton, CloseOnEscapeKey = true });
+            new DialogOptions
+            {
+                FullWidth = true,
+                MaxWidth = maxWidth,
+                CloseButton = closeButton,
+                CloseOnEscapeKey = true,
+                CloseOnNavigation = closeOnNavigation
+            });
         lock (_ownershipGate)
         {
             if (_retired || cancellationToken.IsCancellationRequested) { CancelDialog(reference); return null; }

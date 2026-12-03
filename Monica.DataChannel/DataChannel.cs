@@ -61,3 +61,9 @@ public class DataChannel(ChannelPipeline pipeline)
         await Pipe.SendDataAsync(new ChannelDataContext(ChannelSide.Outer, data) { CancellationToken = cancellationToken });
     }
 }
+
+internal sealed class ChannelWriter<T>(ChannelPipeline pipeline) : IChannelWriter<T>
+{
+    public ValueTask WriteAsync(T message, CancellationToken cancellationToken = default) =>
+        new(pipeline.SendDataAsync(new ChannelDataContext(ChannelSide.Inner, message) { CancellationToken = cancellationToken }));
+}

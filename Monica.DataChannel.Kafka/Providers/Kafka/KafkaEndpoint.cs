@@ -1,4 +1,5 @@
 using System.Text;
+using System.Runtime.InteropServices;
 using Confluent.Kafka;
 using Microsoft.Extensions.Logging;
 using Monica.Kafka;
@@ -20,7 +21,7 @@ public class KafkaEndpoint(
     ILogger<KafkaEndpoint> logger,
     IKafkaDataChannelClientFactory? clients = null,
     IDataChannelPartitionKeyResolver? partitionKeyResolver = null,
-    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata)
+    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata), IChannelIngress
 {
     private readonly IKafkaDataChannelClientFactory _clients = clients ?? new KafkaDataChannelClientFactory();
     private static readonly UTF8Encoding UTF8 = new(false, true);
@@ -51,6 +52,19 @@ public class KafkaEndpoint(
     {
         var token = data.CancellationToken;
         token.ThrowIfCancellationRequested();
+        if (data.Data is KafkaOutboundMessage publication)
+        {
+            var wire = new Message<byte[], byte[]>
+            {
+                Key = GetWireBytes(publication.Key)!,
+                Value = GetWireBytes(publication.Value)!,
+                Headers = new Headers()
+            };
+            foreach (var header in publication.Headers ?? [])
+                wire.Headers.Add(header.Key, header.Value?.ToArray());
+            await PublishAsync(producer, wire, token);
+            return;
+        }
         var entries = (IDictionary<string, object?>)data.Metadata;
         byte[]? key;
         if (entries.TryGetValue(KafkaMessageMetadata.OUTPUT_KEY_METADATA_KEY, out var explicitKey))
@@ -78,10 +92,23 @@ public class KafkaEndpoint(
             Value = Encode(data.Data, allowNull: true)!,
             Headers = headers
         };
+        await PublishAsync(producer, message, token);
+    }
+
+    private async Task PublishAsync(IProducer<byte[], byte[]> producer, Message<byte[], byte[]> message, CancellationToken token)
+    {
         var delivery = await producer.ProduceAsync(Metadata.Topic!, message, token);
         token.ThrowIfCancellationRequested();
         if (delivery.Status != PersistenceStatus.Persisted)
             throw new IOException("Kafka did not confirm persistence of the output record.");
+    }
+
+    private static byte[]? GetWireBytes(ReadOnlyMemory<byte>? value)
+    {
+        if (value is not { } bytes) return null;
+        if (MemoryMarshal.TryGetArray(bytes, out var segment) && segment is { Array: { } array, Offset: 0 } && segment.Count == array.Length)
+            return array;
+        return bytes.ToArray();
     }
 
     private static byte[]? Encode(object? value, bool allowNull) => value switch
@@ -130,8 +157,8 @@ public class KafkaEndpoint(
                     var configuration = KafkaClientConfiguration.Consumer(Metadata);
                     _consumer = new KafkaConsumerEngine(settings,
                         callbacks => _clients.CreateConsumer(new ConsumerConfig(configuration), callbacks), _producer,
-                        async (records, token) => { await DeliverAsync(records[0], token); return 1; },
-                        () => Pipe.IsRoleQuarantined, ReportFailure, unavailable => Pipe.IsNotAvailable = unavailable);
+                        (records, token) => DeliverAsync(records[0], token),
+                        () => Pipe.IsRoleQuarantined || Pipe.IsIngressClosed, ReportFailure, unavailable => Pipe.IsNotAvailable = unavailable);
                     await _consumer.StartAsync(cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
@@ -149,21 +176,28 @@ public class KafkaEndpoint(
         finally { _lifecycle.Release(); }
     }
 
-    private async Task DeliverAsync(ConsumeResult<byte[], byte[]> record, CancellationToken cancellationToken)
+    private async Task<KafkaDeliveryPrefix> DeliverAsync(ConsumeResult<byte[], byte[]> record, CancellationToken cancellationToken)
     {
         if (record.Message is null) throw new InvalidDataException("Kafka supplied a record without a message.");
         var value = record.Message.Value;
-        object? payload = value is null ? null : Metadata.InputPayloadFormat == KafkaInputPayloadFormat.RawBytes
-            ? value.ToArray() : UTF8.GetString(value);
-        var context = CreateData(payload);
-        context.CancellationToken = cancellationToken;
-        ((IDictionary<string, object?>)context.Metadata)[KafkaMessageMetadata.METADATA_KEY] = new KafkaMessageMetadata(
+        var metadata = new KafkaMessageMetadata(
             record.Topic, record.Partition.Value, record.Offset.Value, record.Message.Key?.ToArray(),
             Array.AsReadOnly(record.Message.Headers?.Select(header => new KafkaMessageHeader(header.Key, header.GetValueBytes()?.ToArray())).ToArray() ?? []),
             record.Message.Timestamp);
+        object? payload = Pipe.UsesTypedMessages
+            ? new KafkaInboundMessage(value is null ? (ReadOnlyMemory<byte>?)null : value.AsMemory(), metadata)
+            : value is null ? null : Metadata.InputPayloadFormat == KafkaInputPayloadFormat.RawBytes
+                ? value.ToArray() : UTF8.GetString(value);
+        var context = CreateData(payload);
+        context.CancellationToken = cancellationToken;
+        if (!Pipe.UsesTypedMessages) ((IDictionary<string, object?>)context.Metadata)[KafkaMessageMetadata.METADATA_KEY] = metadata;
         await SendDataAsync(context);
         cancellationToken.ThrowIfCancellationRequested();
+        return new(1, context.FilterReason is null ? 0 : 1);
     }
+
+    /// <inheritdoc />
+    public Task DrainIngressAsync(CancellationToken deadline) => _consumer?.StopAsync(deadline) ?? Task.CompletedTask;
 
     /// <inheritdoc />
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)
@@ -245,6 +279,7 @@ internal sealed record KafkaEndpointMetadata(KafkaOptions Options, KafkaConsumer
                 Consumer.DeadLetteredMessages, Consumer.BlockedPartitions.Select(blocked =>
                     new BlockedInputPartition(blocked.Topic, blocked.Partition, blocked.Offset, blocked.Reason)).ToArray())
             {
+                FilteredMessages = Consumer.FilteredMessages,
                 State = Consumer.State, AssignedPartitions = Consumer.AssignedPartitions, PausedPartitions = Consumer.PausedPartitions,
                 BackpressurePausedPartitions = Consumer.BackpressurePausedPartitions, ActiveWorkers = Consumer.ActiveWorkers,
                 BufferedMessages = Consumer.BufferedMessages, BufferedBytes = Consumer.BufferedBytes, ReceivedMessages = Consumer.ReceivedMessages,

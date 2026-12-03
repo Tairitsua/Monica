@@ -2,12 +2,14 @@ using Monica.DataChannel.Abstractions.Communication;
 
 namespace Monica.DataChannel.Providers.ActiveMQ;
 
-public class ActiveMqOptions : CommunicationOptions<ActiveMqEndpoint>
+public class ActiveMqOptions : TransportOptions<ActiveMqEndpoint, string, string>
 {
     public required string BrokerUri { get; set; }
     public string TopicName { get; set; } = string.Empty;
     public string QueueName { get; set; } = string.Empty;
+    [System.Text.Json.Serialization.JsonIgnore]
     public string AccessKey { get; set; } = string.Empty;
+    [System.Text.Json.Serialization.JsonIgnore]
     public string SecretKey { get; set; } = string.Empty;
 
     public string SubscriptionName { get; set; } = nameof(ActiveMqOptions);

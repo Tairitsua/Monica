@@ -1,0 +1,142 @@
+@inject IStringLocalizer<DataChannelResource> L
+
+@{
+    var source = ToLocal ? Channel.Status.OuterEndpoint : Channel.Status.InnerEndpoint;
+    var target = ToLocal ? Channel.Status.InnerEndpoint : Channel.Status.OuterEndpoint;
+    var sourceContract = ToLocal ? Channel.Status.PeerContract : Channel.Status.LocalContract;
+    var targetContract = ToLocal ? Channel.Status.LocalContract : Channel.Status.PeerContract;
+    var steps = ToLocal ? Channel.ToLocal : Channel.ToPeer;
+    var direction = ToLocal ? ChannelFlow.PeerToLocal : ChannelFlow.LocalToPeer;
+    var title = L[DataChannelVisual.TrackTitleKey(ToLocal)];
+    var role = ToLocal ? "mo-vl-role--info" : "mo-vl-role--primary";
+    var entryType = sourceContract?.SourceType ?? steps.FirstOrDefault()?.InputType;
+}
+<section class="dc-track">
+    <header class="dc-track-head">
+        <div class="dc-track-title">
+            <span class="dc-track-dir @role">
+                <MoIcon Icon="@(ToLocal ? MoIcons.ArrowDown : MoIcons.ArrowUp)" Size="13px" />
+                @L[DataChannelVisual.TrackNameKey(direction)]
+            </span>
+            <h4>@title</h4>
+        </div>
+        <span class="dc-pill mo-vl-role--neutral">@L[DataChannelVisual.StepCountKey(steps.Count), steps.Count]</span>
+    </header>
+    <ol class="dc-spine is-typed" aria-label="@title">
+        @Endpoint(source, sourceContract, ToLocal, true)
+        @if (steps.Count == 0)
+        {
+            <li class="dc-spine-item is-direct">
+                <div class="dc-spine-direct">
+                    <span class="dc-spine-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowDown" Size="14px" /></span>
+                    <span class="mono">@(entryType is null ? L["Design:DirectShort"] : L["Typed:DirectType", entryType])</span>
+                </div>
+            </li>
+        }
+        else
+        {
+            @TypeEdge(entryType)
+            @foreach (var component in steps)
+            {
+                var key = DataChannelVisual.SelectionKey(component);
+                <li class="dc-spine-item is-mw" @key="key">
+                    <div class="dc-spine-mw-card">
+                        <button type="button" class="dc-spine-node is-mw" @onclick="() => OnSelectMiddleware.InvokeAsync(key)">
+                            <span class="dc-spine-ord mono @role">@(component.Ordinal + 1)</span>
+                            <span class="dc-spine-copy">
+                                <span class="dc-spine-top">
+                                    <b class="mono">@DataChannelVisual.BreakableIdentifier(component.Name)</b>
+                                    <span class="dc-pill is-tiny @DataChannelVisual.StepKindRole(component)">@L[DataChannelVisual.StepKindKey(component)]</span>
+                                </span>
+                                <small class="dc-spine-sub-row">
+                                    <code>@key</code>
+                                    @if (component.MaxMessages is { } messages && component.MaxBytesPerMessage is { } bytes)
+                                    {
+                                        <span>@L["Typed:CaptureBounds", messages.ToString("N0"), bytes.ToString("N0")]</span>
+                                    }
+                                    @if (component.FilteredMessages is { } filtered && filtered > 0)
+                                    {
+                                        <span class="dc-step-filtered">@L["Typed:FilteredCount", filtered.ToString("N0")]</span>
+                                    }
+                                </small>
+                            </span>
+                        </button>
+                        @if (component.CanDebugMessages)
+                        {
+                            <button type="button" class="btn btn-sm dc-spine-dbg @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
+                                    @onclick="() => OnOpenDebugger.InvokeAsync(key)">
+                                <MoIcon Icon="@MoIcons.Bug" Size="14px" />@L[component.IsDebuggerActive ? "Design:Sheet:DebuggerRunning" : "Design:Sheet:OpenDebuggerShort"]
+                            </button>
+                        }
+                    </div>
+                </li>
+                @TypeEdge(component.OutputType)
+            }
+        }
+        @Endpoint(target, targetContract, !ToLocal, false)
+    </ol>
+</section>
+
+@code {
+    /// <summary>Gets or sets the detached channel capture that owns the track.</summary>
+    [Parameter, EditorRequired] public ChannelEvidence Channel { get; set; } = null!;
+    /// <summary>Shows peer-to-local delivery when true and local-to-peer delivery otherwise.</summary>
+    [Parameter] public bool ToLocal { get; set; }
+    /// <summary>Selects endpoint evidence.</summary>
+    [Parameter] public EventCallback OnOpenEndpoints { get; set; }
+    /// <summary>Selects middleware evidence by its declared slot.</summary>
+    [Parameter] public EventCallback<string> OnSelectMiddleware { get; set; }
+    /// <summary>Opens the capture point registered in this slot.</summary>
+    [Parameter] public EventCallback<string> OnOpenDebugger { get; set; }
+
+    private RenderFragment Endpoint(PipelineComponentInfo endpoint, ChannelEndpointContract? contract, bool peer, bool source) => @<li class="dc-spine-item is-endpoint">
+        @{
+            var role = peer ? "mo-vl-role--info" : "mo-vl-role--primary";
+            var writerType = !peer && source && contract is { IsApplication: true } ? contract.SourceType : null;
+            var name = writerType is not null ? DataChannelVisual.WriterName(writerType) :
+                !peer && !source ? contract?.ReceiverType ?? endpoint.Name : endpoint.Name;
+            var icon = writerType is not null ? MoIcons.Send : contract?.IsApplication == true ? MoIcons.Code : DataChannelVisual.TransportIcon(endpoint);
+        }
+        <button type="button" class="dc-spine-node is-ep @role" @onclick="OnOpenEndpoints">
+            <span class="dc-spine-marker" aria-hidden="true"><MoIcon Icon="@icon" Size="15px" /></span>
+            <span class="dc-spine-copy">
+                <span class="dc-spine-top">
+                    <span class="dc-spine-side">@L[peer ? "Typed:Peer" : "Typed:Local"]</span>
+                    <b class="mono">@DataChannelVisual.BreakableIdentifier(name)</b>
+                </span>
+                @if (name != endpoint.TypeName && !(source && contract?.ReceiverType is not null))
+                {
+                    <small class="mono dc-spine-fqn">@DataChannelVisual.BreakableIdentifier(endpoint.TypeName)</small>
+                }
+            </span>
+            <span class="dc-pill @role">@L[source ? "Typed:Source" : "Design:Sheet:SpineTarget"]</span>
+        </button>
+        @if (source && contract?.FrameType is { } frame)
+        {
+            <div class="dc-framer-strip mo-vl-role--info">
+                <MoIcon Icon="@MoIcons.Layers" Size="13px" />
+                @if (contract.FramerType is { } framer)
+                {
+                    <code class="mono">@DataChannelVisual.BreakableIdentifier(framer)</code>
+                }
+                <span>@L[DataChannelVisual.FramingTitleKey(contract.FramingLifetime)]</span>
+                @if (contract.FramerType is null)
+                {
+                    <code class="mono">@DataChannelVisual.BreakableIdentifier(frame)</code>
+                }
+                @if (contract.ActiveReaders is { } readers)
+                {
+                    <span>@L["Typed:Framing:OpenReaders", readers.ToString("N0")]</span>
+                }
+            </div>
+        }
+    </li>;
+
+    private RenderFragment TypeEdge(string? type) => @<li class="dc-type-edge">
+        <span class="dc-type-edge-rail" aria-hidden="true"></span>
+        @if (type is not null)
+        {
+            <code class="dc-type-pill mono">@DataChannelVisual.BreakableIdentifier(type)</code>
+        }
+    </li>;
+}

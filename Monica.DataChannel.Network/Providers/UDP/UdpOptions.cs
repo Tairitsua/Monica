@@ -2,7 +2,7 @@ using Monica.DataChannel.Abstractions.Communication;
 
 namespace Monica.DataChannel.Providers.UDP;
 
-public class UdpOptions : CommunicationOptions<UdpEndpoint>
+public class UdpOptions : FramedTransportOptions<UdpEndpoint, UdpDatagram, ReadOnlyMemory<byte>>
 {
     /// <summary>Gets or sets the local IP address to bind. Use 0.0.0.0 for all IPv4 interfaces.</summary>
     public required string Address { get; set; }
@@ -14,6 +14,12 @@ public class UdpOptions : CommunicationOptions<UdpEndpoint>
 
     /// <summary>Gets or sets the remote port for outbound datagrams. Required for output directions.</summary>
     public int? RemotePort { get; set; }
+
+    /// <summary>When framing is enabled, retain fragments across consecutive datagrams from the same sender.
+    /// Defaults to per-datagram framing. A different sender always starts with a fresh decoder.</summary>
+    public bool ContinueFramesFromSameSender { get; set; }
+    /// <inheritdoc />
+    protected override string FramingLifetime => ContinueFramesFromSameSender ? "ConsecutiveSender" : "Datagram";
 
     public string? SubscriptionName { get; set; } = nameof(UdpOptions);
 

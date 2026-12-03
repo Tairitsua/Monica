@@ -50,25 +50,44 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
 
     private async Task ReceiveAsync(UdpClient client, CancellationToken cancellationToken)
     {
-        while (!cancellationToken.IsCancellationRequested)
+        FrameReader? reader = null;
+        IPEndPoint? sender = null;
+        try
         {
-            try
+            while (!cancellationToken.IsCancellationRequested)
             {
-                var received = await client.ReceiveAsync(cancellationToken);
-                var context = CreateData(received.Buffer);
-                context.CancellationToken = cancellationToken;
-                context.Metadata.Set("RemoteEndpoint", received.RemoteEndPoint.ToString());
-                await SendDataAsync(context);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
-            catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { break; }
-            catch (SocketException) when (cancellationToken.IsCancellationRequested) { break; }
-            catch (Exception exception)
-            {
-                CollectException(exception, description: "UDP receive or pipeline delivery failed.", logger: logger);
-                await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+                try
+                {
+                    var received = await client.ReceiveAsync(cancellationToken);
+                    if (Pipe.UsesTypedMessages && Metadata.Framing is { } framing)
+                    {
+                        if (reader is null || !Metadata.ContinueFramesFromSameSender || !received.RemoteEndPoint.Equals(sender))
+                        {
+                            var previous = reader;
+                            reader = null;
+                            if (previous is not null) await previous.DisposeAsync();
+                            reader = framing.CreateReader();
+                        }
+                        sender = received.RemoteEndPoint;
+                        await reader!.DeliverAsync(received.Buffer, DeliverMessageAsync, cancellationToken);
+                        continue;
+                    }
+                    var context = CreateData(Pipe.UsesTypedMessages ? new UdpDatagram(received.Buffer, received.RemoteEndPoint) : received.Buffer);
+                    context.CancellationToken = cancellationToken;
+                    if (!Pipe.UsesTypedMessages) context.Metadata.Set("RemoteEndpoint", received.RemoteEndPoint.ToString());
+                    await SendDataAsync(context);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
+                catch (ObjectDisposedException) when (cancellationToken.IsCancellationRequested) { break; }
+                catch (SocketException) when (cancellationToken.IsCancellationRequested) { break; }
+                catch (Exception exception)
+                {
+                    CollectException(exception, description: "UDP receive or pipeline delivery failed.", logger: logger);
+                    await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+                }
             }
         }
+        finally { if (reader is not null) await reader.DisposeAsync(); }
     }
 
     /// <inheritdoc />

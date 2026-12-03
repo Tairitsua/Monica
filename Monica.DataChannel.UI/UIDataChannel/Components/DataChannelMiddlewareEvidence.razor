@@ -7,10 +7,11 @@
 
 @{
     var ordered = Channel.Configuration.Concat(Channel.Transforms).ToArray();
-    var selected = ordered.FirstOrDefault(c => c.ComponentKey == SelectedKey) ?? ordered.FirstOrDefault();
+    var typed = Channel.Status.Flow is not null;
+    var selected = ordered.FirstOrDefault(component => DataChannelVisual.MatchesKey(component, SelectedKey)) ?? ordered.FirstOrDefault();
 }
 <div class="dc-tab-stack">
-    @if (selected is null)
+    @if (selected is null && !typed)
     {
         <MoContentState Compact="true" Class="dc-empty">
             <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Layers" Size="18px" /></span>
@@ -19,70 +20,97 @@
     }
     else
     {
-        <p class="dc-tab-help">@L["Design:Sheet:MwTableHelp"]</p>
-        <div class="dc-mw-list" role="list">
-            @foreach (var component in ordered)
-            {
-                var active = component.ComponentKey == selected.ComponentKey;
-                <div class="dc-mw-row @(active ? "is-selected" : null)" role="listitem" @key="component.ComponentKey">
-                    <button type="button" class="dc-mw-select" aria-pressed="@(active ? "true" : "false")"
-                            @onclick="() => OnSelectMiddleware.InvokeAsync(component.ComponentKey)">
-                        <span class="dc-mw-stage mono mo-vl-role--third">@L[component.Stage == PipelineComponentStage.Transform ?
-                            "Design:Sheet:MwStageTransform" : "Design:Sheet:MwStageConfig"] @(component.Ordinal + 1)</span>
-                        <span class="dc-mw-ident">
-                            <b class="mono">@component.Name</b>
-                            <small>@L[$"Pipeline:ComponentKinds:{DataChannelPresentation.KindKey(component.Type)}"]
-                                @if (component.IsTransient) { <text> · @L["Design:Sheet:TransientTag"]</text> }
-                            </small>
-                        </span>
-                    </button>
-                    @if (component.CanDebugMessages)
-                    {
-                        <div class="dc-mw-row-actions">
-                            <button type="button" class="btn btn-sm @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
-                                    @onclick="() => OnOpenDebugger.InvokeAsync(component.ComponentKey)">
-                                <MoIcon Icon="@MoIcons.Bug" Size="14px" />
-                                <span>@L["Design:Sheet:OpenDebugger"]@if (component.IsDebuggerActive) { <text> · @L["Design:Sheet:DebuggerRunning"]</text> }</span>
-                            </button>
-                        </div>
-                    }
-                </div>
-            }
-        </div>
-        <section class="dc-panel dc-mw-evidence" @key="selected.ComponentKey">
-            <header class="dc-panel-head">
-                <h3 class="mono">@selected.TypeName</h3>
-                <p>@L["Design:Sheet:FrozenNote", UiTime.Format(selected.CapturedAt)]</p>
-            </header>
-            @if (selected.InfoDictionary is { Count: > 0 } info)
-            {
-                <div class="dc-mw-info">
-                    <h4>@L["Design:Sheet:MwInfoTitle"]</h4>
+        <p class="dc-tab-help">@L[typed ? "Typed:MiddlewareHelp" : "Design:Sheet:MwTableHelp"]</p>
+        @if (typed)
+        {
+            @if (Channel.HasToLocal) { @Group(Channel.ToLocal, true, selected) }
+            @if (Channel.HasToPeer) { @Group(Channel.ToPeer, false, selected) }
+        }
+        else
+        {
+            @Rows(ordered, selected, "mo-vl-role--third")
+        }
+
+        @if (selected is not null)
+        {
+            <section class="dc-panel dc-mw-evidence" @key="selected.ComponentKey">
+                <header class="dc-panel-head">
+                    <h3 class="mono">@DataChannelVisual.BreakableIdentifier(selected.TypeName)</h3>
+                    <p>@L["Design:Sheet:FrozenNote", UiTime.Format(selected.CapturedAt)]</p>
+                </header>
+                @if (typed)
+                {
                     <dl class="dc-key-values">
-                        @foreach (var (key, value) in info)
+                        <div>
+                            <dt>@L["Typed:Stage"]</dt>
+                            <dd class="mono">
+                                @selected.SlotKey
+                                @if (Channel.Status.Generation is { } generation)
+                                {
+                                    <span title="@generation"> · @L["Typed:Generation", generation.ToString("N")[..8]]</span>
+                                }
+                            </dd>
+                        </div>
+                        @if (selected.InputType is { } input && selected.OutputType is { } output)
                         {
                             <div>
-                                <dt>@key</dt>
-                                <dd class="mono">
-                                    @if (value.CaptureError is { } error)
-                                    {
-                                        <span class="dc-info-error" title="@error">@L["Metadata:CaptureFailed"]</span>
-                                    }
-                                    else
-                                    {
-                                        @ReadValue(value.Json)
-                                    }
-                                </dd>
+                                <dt>@L["Typed:TypeContract"]</dt>
+                                <dd class="mono">@DataChannelVisual.BreakableIdentifier(input) → @DataChannelVisual.BreakableIdentifier(output)</dd>
+                            </div>
+                        }
+                        @if (selected.IsFilter)
+                        {
+                            <div>
+                                <dt>@L["Typed:FilterStats"]</dt>
+                                <dd>@(selected.FilteredMessages is { } count ? count.ToString("N0") : L["Typed:FilterStatsUnavailable"].Value)</dd>
                             </div>
                         }
                     </dl>
+                }
+
+                @if (selected.InfoDictionary is { Count: > 0 } info)
+                {
+                    <div class="dc-mw-info">
+                        <h4>@L["Design:Sheet:MwInfoTitle"]</h4>
+                        <dl class="dc-key-values">
+                            @foreach (var (key, value) in info)
+                            {
+                                <div>
+                                    <dt>@key</dt>
+                                    <dd class="mono">
+                                        @if (value.CaptureError is { } error)
+                                        {
+                                            <span class="dc-info-error" title="@error">@L["Metadata:CaptureFailed"]</span>
+                                        }
+                                        else
+                                        {
+                                            @ReadValue(value.Json)
+                                        }
+                                    </dd>
+                                </div>
+                            }
+                        </dl>
+                    </div>
+                }
+                <div class="dc-ep-meta">
+                    @if (!typed)
+                    {
+                        <h4>@L["Design:Sheet:MetadataTitle"]</h4>
+                        <MetadataDisplay Metadata="selected.Metadata" />
+                    }
+                    else if (selected.RegisteredOptions is { } options)
+                    {
+                        <h4>@L["Typed:OptionsNamed", options.TypeName ?? string.Empty]</h4>
+                        <MetadataDisplay Metadata="options" />
+                    }
+                    else
+                    {
+                        <h4>@L["Typed:Options"]</h4>
+                        <p class="dc-evidence-help">@L["Typed:NoOptions"]</p>
+                    }
                 </div>
-            }
-            <div class="dc-ep-meta">
-                <h4>@L["Design:Sheet:MetadataTitle"]</h4>
-                <MetadataDisplay Metadata="selected.Metadata" />
-            </div>
-        </section>
+            </section>
+        }
     }
 </div>
 
@@ -95,6 +123,75 @@
     [Parameter] public EventCallback<string> OnSelectMiddleware { get; set; }
     /// <summary>Opens the debugger for the selected persistent middleware.</summary>
     [Parameter] public EventCallback<string> OnOpenDebugger { get; set; }
+
+    private RenderFragment Group(IReadOnlyList<PipelineComponentInfo> items, bool toLocal, PipelineComponentInfo? selected) => @<section class="dc-mw-group">
+        @{
+            var role = toLocal ? "mo-vl-role--info" : "mo-vl-role--primary";
+        }
+        <header class="dc-mw-group-head">
+            <span class="dc-track-dir @role">@L[toLocal ? "Design:Sheet:ToLocal" : "Design:Sheet:ToPeer"]</span>
+            <h4>@L[DataChannelVisual.TrackTitleKey(toLocal)]</h4>
+            <span class="count mono">@items.Count</span>
+        </header>
+        @if (items.Count == 0)
+        {
+            <p class="dc-empty-inline">@L["Typed:MiddlewareEmpty"]</p>
+        }
+        else
+        {
+            @Rows(items, selected, role)
+        }
+    </section>;
+
+    private RenderFragment Rows(IReadOnlyList<PipelineComponentInfo> items, PipelineComponentInfo? selected, string role) => @<div class="dc-mw-list" role="list">
+        @foreach (var component in items)
+        {
+            var key = DataChannelVisual.SelectionKey(component);
+            var active = ReferenceEquals(component, selected);
+            <div class="dc-mw-row @(active ? "is-selected" : null)" role="listitem" @key="key">
+                <button type="button" class="dc-mw-select" aria-pressed="@(active ? "true" : "false")"
+                        @onclick="() => OnSelectMiddleware.InvokeAsync(key)">
+                    <span class="dc-mw-stage mono @role">
+                        @if (component.Direction is not null)
+                        {
+                            <text>#@(component.Ordinal + 1)</text>
+                        }
+                        else
+                        {
+                            @L[component.Stage == PipelineComponentStage.Transform ? "Design:Sheet:MwStageTransform" : "Design:Sheet:MwStageConfig"] @(component.Ordinal + 1)
+                        }
+                    </span>
+                    <span class="dc-mw-ident">
+                        @if (component.InputType is { } input && component.OutputType is { } output)
+                        {
+                            <span class="dc-mw-ident-top">
+                                <b class="mono">@DataChannelVisual.BreakableIdentifier(component.Name)</b>
+                                <span class="dc-pill is-tiny @DataChannelVisual.StepKindRole(component)">@L[DataChannelVisual.StepKindKey(component)]</span>
+                            </span>
+                            <small class="mono">@DataChannelVisual.BreakableIdentifier(input) → @DataChannelVisual.BreakableIdentifier(output)</small>
+                        }
+                        else
+                        {
+                            <b class="mono">@DataChannelVisual.BreakableIdentifier(component.Name)</b>
+                            <small>@L[DataChannelVisual.StepKindKey(component)]
+                                @if (component.IsTransient) { <text> · @L["Design:Sheet:TransientTag"]</text> }
+                            </small>
+                        }
+                    </span>
+                </button>
+                @if (component.CanDebugMessages)
+                {
+                    <div class="dc-mw-row-actions">
+                        <button type="button" class="btn btn-sm @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
+                                @onclick="() => OnOpenDebugger.InvokeAsync(key)">
+                            <MoIcon Icon="@MoIcons.Bug" Size="14px" />
+                            <span>@L["Design:Sheet:OpenDebugger"]@if (component.IsDebuggerActive) { <text> · @L["Design:Sheet:DebuggerRunning"]</text> }</span>
+                        </button>
+                    </div>
+                }
+            </div>
+        }
+    </div>;
 
     private RenderFragment ReadValue(string? json)
     {

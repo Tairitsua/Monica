@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using Monica.DataChannel.Abstractions.Communication;
 using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Providers.TCP.Utils;
 
@@ -13,6 +14,7 @@ internal sealed partial class TcpClientExtends
     {
         metadata.EnrichOrValidate();
         ConnectionName = metadata.ClientAddress.Key;
+        Framing = metadata.Direction == ConnectionDirection.Output ? null : metadata.Framing;
         _source = new CancellationTokenSource();
         _runTask = RunClientLoopAsync(metadata, logger, _source.Token);
     }

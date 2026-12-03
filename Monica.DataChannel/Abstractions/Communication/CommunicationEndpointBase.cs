@@ -41,6 +41,14 @@ public abstract class CommunicationEndpointBase : ICommunicationEndpoint
         await Pipe.SendDataAsync(data);
     }
 
+    /// <summary>Delivers a protocol message with the read loop's cancellation token.</summary>
+    protected Task DeliverMessageAsync(object? value, CancellationToken token)
+    {
+        var context = CreateData(value);
+        context.CancellationToken = token;
+        return SendDataAsync(context);
+    }
+
     /// <summary>
     /// Sends a raw payload asynchronously.
     /// </summary>

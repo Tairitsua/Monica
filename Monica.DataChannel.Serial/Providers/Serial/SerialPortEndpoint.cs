@@ -54,6 +54,7 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
 
     private async Task ReceiveAsync(Stream stream, CancellationToken cancellationToken)
     {
+        await using var reader = Pipe.UsesTypedMessages ? Metadata.Framing?.CreateReader() : null;
         var buffer = new byte[4096];
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -72,7 +73,12 @@ public class SerialPortEndpoint(SerialPortOptions metadata, ILogger<SerialPortEn
             }
             try
             {
-                var data = CreateData(buffer[..count]);
+                if (reader is not null)
+                {
+                    await reader.DeliverAsync(buffer.AsMemory(0, count), DeliverMessageAsync, cancellationToken);
+                    continue;
+                }
+                var data = CreateData(Pipe.UsesTypedMessages ? (object)new ReadOnlyMemory<byte>(buffer, 0, count) : buffer[..count]);
                 data.CancellationToken = cancellationToken;
                 await SendDataAsync(data);
             }

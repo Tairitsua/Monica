@@ -201,6 +201,7 @@ public sealed class TcpConnectionRuntime
         var buffer = new byte[4096];
         try
         {
+            await using var reader = connection.Framing?.CreateReader();
             var stream = connection.Client?.GetStream()
                 ?? throw new IOException("TCP connection has no stream.");
             while (connection.Connected && !cancellationToken.IsCancellationRequested)
@@ -213,6 +214,7 @@ public sealed class TcpConnectionRuntime
                 {
                     await handler(new MsgReceivedEventArgs
                     {
+                        Reader = reader,
                         Data = buffer[..count],
                         ConnectionName = connection.ConnectionName,
                         ConnectionEpoch = connection.ConnectionEpoch

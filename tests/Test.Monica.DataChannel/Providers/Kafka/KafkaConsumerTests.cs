@@ -1,6 +1,7 @@
 using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.ApplicationRoles;
+using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Pipeline;
 using Monica.DataChannel.Providers.Kafka;
@@ -42,6 +43,44 @@ public sealed class KafkaConsumerTests
         Assert.All(scenario.Clients.Producers, producer => Assert.Empty(producer.Records));
         Assert.Equal(0, KafkaScenario.Snapshot(channel).DeadLetteredMessages);
         Assert.Equal(0, KafkaScenario.Snapshot(channel).SkippedMessages);
+    }
+
+    [Fact]
+    public async Task TypedInput_ConfirmsFilteredEmptyValueButBlocksRejectedTombstone()
+    {
+        using var deadline = Deadline();
+        var scenario = new KafkaScenario();
+        scenario.Options.ProcessingMaxAttempts = 1;
+        scenario.Options.CommitBatchSize = 1;
+        scenario.RegisterTyped = registrar => registrar.Add(new ChannelOptions
+        {
+            Id = KafkaScenario.CHANNEL_ID, Local = new ApplicationEndpoint<TypedReceiver>(), Peer = scenario.Options,
+            Flow = ChannelFlow.PeerToLocal, ToLocalMiddleware = [Middleware.Use<EmptyValueFilter>()]
+        });
+        await using var application = await StartAsync(scenario, deadline.Token);
+        var channel = Channel(application);
+        var consumer = Assert.Single(scenario.Clients.Consumers);
+        consumer.Assign(0);
+        consumer.Enqueue(KafkaScenario.Record(0, 20, ""), KafkaScenario.Record(0, 21, "valid"), KafkaScenario.Record(0, 22, null));
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).BlockedPartitions.Count == 1, deadline.Token);
+        var status = KafkaScenario.Snapshot(channel);
+        Assert.Equal(1, status.FilteredMessages);
+        Assert.Equal(1, status.ProcessedMessages);
+        Assert.Equal(2, status.CommittedMessages);
+        Assert.Equal(0, status.SkippedMessages);
+        Assert.Equal(22, Assert.Single(status.BlockedPartitions).Offset);
+    }
+
+    private sealed class TypedReceiver : IChannelReceiver<KafkaInboundMessage>
+    {
+        public ValueTask ReceiveAsync(KafkaInboundMessage message, ChannelContext context, CancellationToken token) =>
+            message.Value is null ? throw new InvalidDataException("Tombstone rejected.") : ValueTask.CompletedTask;
+    }
+
+    private sealed class EmptyValueFilter : IChannelFilter<KafkaInboundMessage>
+    {
+        public ValueTask<FilterResult> EvaluateAsync(KafkaInboundMessage message, ChannelContext context, CancellationToken token) =>
+            ValueTask.FromResult(message.Value is { IsEmpty: true } ? FilterResult.Filtered("empty") : FilterResult.Continue);
     }
 
     private sealed class ChannelRole : IRoleHealthStateProvider

@@ -5,6 +5,15 @@ namespace Monica.DataChannel.Abstractions;
 /// </summary>
 public interface IDataChannelManager
 {
+    /// <summary>Resolves a writer for a materialized channel with an enabled local application writer of exactly T.</summary>
+    IChannelWriter<T> GetWriter<T>(string id)
+    {
+        var channel = Fetch(id) ?? throw new KeyNotFoundException($"Unknown data channel '{id}'.");
+        if (channel.Pipe.TypedPlan?.WriterType != typeof(T))
+            throw new InvalidOperationException($"Channel '{id}' does not accept local writes of {typeof(T)}.");
+        return new ChannelWriter<T>(channel.Pipe);
+    }
+
     /// <summary>
     /// Gets the data channel instance for the specified identifier.
     /// </summary>

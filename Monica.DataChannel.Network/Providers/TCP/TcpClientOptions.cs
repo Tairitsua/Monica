@@ -6,7 +6,7 @@ namespace Monica.DataChannel.Providers.TCP
     /// <summary>
     /// Configures an outbound TCP endpoint for a data-channel pipeline.
     /// </summary>
-    public class TcpClientOptions : CommunicationOptions<TcpClientEndpoint>
+    public class TcpClientOptions : FramedTransportOptions<TcpClientEndpoint, TcpChunk, TcpWrite>
     {
         /// <summary>
         /// Gets or sets the connection name and resolved TCP address.
@@ -26,6 +26,15 @@ namespace Monica.DataChannel.Providers.TCP
         {
             Type = CommunicationType.TCP;
             Direction = direction;
+        }
+
+        /// <inheritdoc />
+        protected override CommunicationOptions CopyForChannel()
+        {
+            var copy = (TcpClientOptions)base.CopyForChannel();
+            if (ClientAddress.Value is { } address)
+                copy.ClientAddress = new(ClientAddress.Key, new ConnectedExtend { Address = address.Address, IsMainConnected = address.IsMainConnected });
+            return copy;
         }
 
         /// <inheritdoc />

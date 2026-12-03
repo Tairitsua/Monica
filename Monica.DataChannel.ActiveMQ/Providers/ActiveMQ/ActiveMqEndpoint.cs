@@ -7,7 +7,7 @@ namespace Monica.DataChannel.Providers.ActiveMQ;
 
 /// <summary>Owns an OpenWire connection and awaits each text delivery before automatic acknowledgement.</summary>
 public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint> logger)
-    : CommunicationEndpointBase<ActiveMqOptions>(metadata)
+    : CommunicationEndpointBase<ActiveMqOptions>(metadata), IChannelIngress
 {
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private readonly SemaphoreSlim _sending = new(1, 1);
@@ -96,6 +96,15 @@ public class ActiveMqEndpoint(ActiveMqOptions metadata, ILogger<ActiveMqEndpoint
             throw;
         }
         finally { _lifecycle.Release(); }
+    }
+
+    /// <inheritdoc />
+    public Task DrainIngressAsync(CancellationToken deadline)
+    {
+        if (_connection is not { } connection || _receiving is null) return Task.CompletedTask;
+        // OpenWire's StopAsync joins the dispatch runner synchronously. Schedule both bridge sides
+        // independently so a listener can finish its target send and the provider can acknowledge it.
+        return Task.Run(connection.StopAsync);
     }
 
     public override async Task DisposeAsync(CancellationToken cancellationToken = default)

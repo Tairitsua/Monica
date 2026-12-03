@@ -35,74 +35,101 @@
     <section class="dc-panel dc-spine-panel">
         <header class="dc-panel-head">
             <div class="dc-spine-head-row">
-                <h3>@L["Design:Sheet:SpineTitle"]</h3>
-                <span class="dc-pill @DirectionRole.ToCssClass()">@DirectionLabel</span>
+                <h3>@L[Channel.Status.Flow is null ? "Design:Sheet:SpineTitle" : "Typed:PipelineTitle"]</h3>
+                <div class="dc-spine-badges">
+                    <span class="dc-pill @DirectionRole.ToCssClass()">@DirectionLabel</span>
+                    @if (Channel.Status.Generation is { } generation)
+                    {
+                        <span class="dc-pill mo-vl-role--neutral mono" title="@generation">@L["Typed:Generation", generation.ToString("N")[..8]]</span>
+                    }
+                </div>
             </div>
             <p>@DirectionHelp</p>
         </header>
-        <ol class="dc-spine @(twoWay ? "is-bidi" : null) @(!hasDirection ? "is-unknown" : null)" aria-label="@L["Design:Sheet:SpineTitle"]">
-            @Endpoint(first, inbound, twoWay || !hasDirection, twoWay, false)
-            @if (twoWay)
-            {
-                @BidirectionalConnector
-                @if (Channel.Transforms.Count > 0)
-                {
-                    <li class="dc-spine-bidi-item">
-                        <div class="dc-spine-bidi-box">
-                            <div class="dc-spine-bidi-head">
-                                <span class="dc-pill mo-vl-role--third"><MoIcon Icon="@MoIcons.ArrowLeftRight" Class="dc-icon-vert" Size="14px" />@L["Design:Sheet:SpineSameOrderPill"]</span>
-                            </div>
-                            <ol class="dc-spine dc-spine-inner" aria-label="@L["PipelineInspector:TransformChain"]">
-                                @foreach (var transform in Channel.Transforms)
-                                {
-                                    @Transform(transform, ReferenceEquals(transform, Channel.Transforms[^1]))
-                                }
-                            </ol>
-                        </div>
-                    </li>
-                }
-                else
-                {
-                    @Direct(twoWay)
-                }
-                @BidirectionalConnector
-            }
-            else if (Channel.Transforms.Count > 0)
-            {
-                @foreach (var transform in Channel.Transforms) { @Transform(transform, false) }
-            }
-            else
-            {
-                @Direct(false)
-            }
-            @Endpoint(last, !inbound, true, twoWay, true)
-        </ol>
-    </section>
-    <section class="dc-panel">
-        <header class="dc-panel-head">
-            <h3>@L["Design:Sheet:EndpointConfig"] <span class="count mono">@settings.Count</span></h3>
-            <p>@L["Design:Sheet:EndpointConfigHelp"]</p>
-        </header>
-        @if (settings.Count == 0)
+        @if (Channel.Status.Flow is not null)
         {
-            <p class="dc-empty-inline">@L["Design:Sheet:NoEndpointConfig"]</p>
+            <div class="dc-tracks-stack">
+                @if (Channel.HasToLocal)
+                {
+                    <DataChannelDirectionalTrack Channel="Channel" ToLocal="true" OnOpenEndpoints="OnOpenEndpoints"
+                                                 OnSelectMiddleware="OnSelectMiddleware" OnOpenDebugger="OnOpenDebugger" />
+                }
+                @if (Channel.HasToPeer)
+                {
+                    <DataChannelDirectionalTrack Channel="Channel" OnOpenEndpoints="OnOpenEndpoints"
+                                                 OnSelectMiddleware="OnSelectMiddleware" OnOpenDebugger="OnOpenDebugger" />
+                }
+            </div>
         }
         else
         {
-            <ol class="dc-chain-list">
-                @foreach (var component in settings)
+            <ol class="dc-spine @(twoWay ? "is-bidi" : null) @(!hasDirection ? "is-unknown" : null)" aria-label="@L["Design:Sheet:SpineTitle"]">
+                @Endpoint(first, inbound, twoWay || !hasDirection, twoWay, false)
+                @if (twoWay)
                 {
-                    <li @key="component.ComponentKey">
-                        <span class="dc-chain-num mono">@(component.Ordinal + 1)</span>
-                        <div class="dc-chain-copy">
-                            <button type="button" class="dc-link mono" @onclick="() => OnSelectMiddleware.InvokeAsync(component.ComponentKey)">@component.TypeName</button>
-                            <span class="dc-chain-meta">@L[$"Pipeline:ComponentKinds:{DataChannelPresentation.KindKey(component.Type)}"]</span>
-                        </div>
-                    </li>
+                    @BidirectionalConnector
+                    @if (Channel.Transforms.Count > 0)
+                    {
+                        <li class="dc-spine-bidi-item">
+                            <div class="dc-spine-bidi-box">
+                                <div class="dc-spine-bidi-head">
+                                    <span class="dc-pill mo-vl-role--third"><MoIcon Icon="@MoIcons.ArrowLeftRight" Class="dc-icon-vert" Size="14px" />@L["Design:Sheet:SpineSameOrderPill"]</span>
+                                </div>
+                                <ol class="dc-spine dc-spine-inner" aria-label="@L["PipelineInspector:TransformChain"]">
+                                    @foreach (var transform in Channel.Transforms)
+                                    {
+                                        @Transform(transform, ReferenceEquals(transform, Channel.Transforms[^1]))
+                                    }
+                                </ol>
+                            </div>
+                        </li>
+                    }
+                    else
+                    {
+                        @Direct(twoWay)
+                    }
+                    @BidirectionalConnector
                 }
+                else if (Channel.Transforms.Count > 0)
+                {
+                    @foreach (var transform in Channel.Transforms) { @Transform(transform, false) }
+                }
+                else
+                {
+                    @Direct(false)
+                }
+                @Endpoint(last, !inbound, true, twoWay, true)
             </ol>
         }
     </section>
+    @if (Channel.Status.Flow is null)
+    {
+        <section class="dc-panel">
+            <header class="dc-panel-head">
+                <h3>@L["Design:Sheet:EndpointConfig"] <span class="count mono">@settings.Count</span></h3>
+                <p>@L["Design:Sheet:EndpointConfigHelp"]</p>
+            </header>
+            @if (settings.Count == 0)
+            {
+                <p class="dc-empty-inline">@L["Design:Sheet:NoEndpointConfig"]</p>
+            }
+            else
+            {
+                <ol class="dc-chain-list">
+                    @foreach (var component in settings)
+                    {
+                        <li @key="component.ComponentKey">
+                            <span class="dc-chain-num mono">@(component.Ordinal + 1)</span>
+                            <div class="dc-chain-copy">
+                                <button type="button" class="dc-link mono" @onclick="() => OnSelectMiddleware.InvokeAsync(component.ComponentKey)">@component.TypeName</button>
+                                <span class="dc-chain-meta">@L[$"Pipeline:ComponentKinds:{DataChannelPresentation.KindKey(component.Type)}"]</span>
+                            </div>
+                        </li>
+                    }
+                </ol>
+            }
+        </section>
+    }
 </div>
 
 @code {
@@ -122,14 +149,14 @@
         ConnectionDirection.InputAndOutput => MoVisualRole.Third,
         _ => MoVisualRole.Neutral
     };
-    private string DirectionLabel => L[Channel.Direction switch
+    private string DirectionLabel => Channel.Status.Flow is { } flow ? flow.ToString() : L[Channel.Direction switch
     {
         ConnectionDirection.Input => "Design:Sheet:DirTagInput",
         ConnectionDirection.Output => "Design:Sheet:DirTagOutput",
         ConnectionDirection.InputAndOutput => "Design:Sheet:DirTagBidi",
         _ => "Design:Sheet:DirectionUnknown"
     }];
-    private string DirectionHelp => L[Channel.Direction switch
+    private string DirectionHelp => Channel.Status.Flow is not null ? L["Design:Sheet:TypedDirectionHelp"] : L[Channel.Direction switch
     {
         ConnectionDirection.Input => "Design:Sheet:SpineHelpInput",
         ConnectionDirection.Output => "Design:Sheet:SpineHelpOutput",

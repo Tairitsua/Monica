@@ -10,6 +10,7 @@ public sealed partial class KafkaConsumerEngine
         internal TopicPartitionOffset? Next { get; set; }
         internal int Count { get; set; }
         internal int Skipped { get; set; }
+        internal int Filtered { get; set; }
         internal int DeadLettered { get; set; }
         internal long Due { get; set; }
         internal string? Error { get; set; }
@@ -106,10 +107,11 @@ public sealed partial class KafkaConsumerEngine
         _state = "Polling";
         _uncommitted -= checkpoint.Count;
         _committed += checkpoint.Count;
-        var processed = checkpoint.Count - checkpoint.Skipped - checkpoint.DeadLettered;
+        var processed = checkpoint.Count - checkpoint.Skipped - checkpoint.DeadLettered - checkpoint.Filtered;
+        _filtered += checkpoint.Filtered;
         _skipped += checkpoint.Skipped;
         _deadLettered += checkpoint.DeadLettered;
-        checkpoint.Count = checkpoint.Skipped = checkpoint.DeadLettered = 0;
+        checkpoint.Count = checkpoint.Skipped = checkpoint.DeadLettered = checkpoint.Filtered = 0;
         checkpoint.Next = null;
         checkpoint.Error = null;
         reportConfirmed?.Invoke(processed);

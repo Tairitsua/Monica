@@ -23,9 +23,13 @@
                         <span class="dc-outline-chip mono">@DataChannelVisual.ShortOwner(owner)</span>
                     }
                     <span class="dc-sheet-summary mono">
-                        @DataChannelVisual.EndpointName(channel.Status.InnerEndpoint)
+                        @(channel.Status.Flow is null ? DataChannelVisual.EndpointName(channel.Status.InnerEndpoint) : DataChannelVisual.LocalName(channel))
                         <MoIcon Icon="@DataChannelVisual.DirectionIcon(channel.Direction)" Size="13px" />
                         @DataChannelVisual.Transport(channel.Status.OuterEndpoint)
+                        @if (channel.Status.PeerContract?.FrameType is not null)
+                        {
+                            <span>· @L["Typed:Framed"]</span>
+                        }
                     </span>
                 </div>
             }
@@ -102,17 +106,17 @@
     }
 
     private Task SelectMiddleware(string key) => OnQuery.InvokeAsync(Query with { Tab = "middleware", Component = key });
-    private Task OpenDebugger(string key) => OnQuery.InvokeAsync(Query with { Debugger = true, Component = key });
+    private Task OpenDebugger(string key) => OnQuery.InvokeAsync(Query with { Debugger = true, DebuggerKey = key, Component = key });
 
     private RenderFragment Tabs(ChannelEvidence channel) => @<text>
-        <MudTabPanel Text="@L["Design:Sheet:Tabs:Pipeline"]">
+        <MudTabPanel Text="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Pipeline" : "Typed:PipelineTab"]">
             <div class="dc-sheet-body">
                 <DataChannelPipelineSpine Channel="channel" OnOpenEndpoints="() => SetTab(1)"
                                           OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" />
             </div>
         </MudTabPanel>
-        <MudTabPanel Text="@L["Design:Sheet:Tabs:Endpoints"]">
-            <TabContent><span>@L["Design:Sheet:Tabs:Endpoints"]</span><span class="dc-tab-count mono">2</span></TabContent>
+        <MudTabPanel Text="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]">
+            <TabContent><span>@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]</span><span class="dc-tab-count mono">2</span></TabContent>
             <ChildContent><div class="dc-sheet-body"><DataChannelEndpointEvidence Channel="channel" /></div></ChildContent>
         </MudTabPanel>
         <MudTabPanel Text="@L["Design:Sheet:Tabs:Middleware"]">

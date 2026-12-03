@@ -15,13 +15,24 @@ public sealed partial class KafkaConsumerEngine(
     KafkaConsumerSettings options,
     Func<KafkaConsumerCallbacks, IConsumer<byte[], byte[]>> createConsumer,
     IProducer<byte[], byte[]>? deadLetterProducer,
-    Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, CancellationToken, Task<int>> deliver,
+    Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, CancellationToken, Task<KafkaDeliveryPrefix>> deliver,
     Func<bool> isAdmissionClosed,
     Action<Exception, string> reportFailure,
     Action<bool> reportAvailability,
     Func<Exception, bool>? isAdmissionRefusal = null,
     Action<int>? reportConfirmed = null)
 {
+    /// <summary>Creates an engine for a receiver that processes every record in its completed prefix.</summary>
+    public KafkaConsumerEngine(KafkaConsumerSettings options,
+        Func<KafkaConsumerCallbacks, IConsumer<byte[], byte[]>> createConsumer,
+        IProducer<byte[], byte[]>? deadLetterProducer,
+        Func<IReadOnlyList<ConsumeResult<byte[], byte[]>>, CancellationToken, Task<int>> deliver,
+        Func<bool> isAdmissionClosed, Action<Exception, string> reportFailure, Action<bool> reportAvailability,
+        Func<Exception, bool>? isAdmissionRefusal = null, Action<int>? reportConfirmed = null)
+        : this(options, createConsumer, deadLetterProducer,
+            async (records, token) => new KafkaDeliveryPrefix(await deliver(records, token)),
+            isAdmissionClosed, reportFailure, reportAvailability, isAdmissionRefusal, reportConfirmed) { }
+
     private static readonly TimeSpan POLL_TIMEOUT = TimeSpan.FromMilliseconds(100);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -40,6 +51,7 @@ public sealed partial class KafkaConsumerEngine(
     private long _commitFailureSequence;
     private long _received;
     private long _processed;
+    private long _filtered;
     private long _committed;
     private int _uncommitted;
     private long _skipped;
@@ -366,7 +378,7 @@ public sealed partial class KafkaConsumerEngine(
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    var completed = 1;
+                    var completed = new KafkaDeliveryPrefix(1);
                     if (processingFailure is null)
                         completed = await deliver(records, token);
                     else
@@ -375,7 +387,7 @@ public sealed partial class KafkaConsumerEngine(
                     token.ThrowIfCancellationRequested();
                     return new DeliveryResult(completed, null);
                 }
-                catch (Exception exception) { return new DeliveryResult(0, exception); }
+                catch (Exception exception) { return new DeliveryResult(default, exception); }
             }, CancellationToken.None);
             _workers.Add(new Worker(state, records.Count, task));
         }
@@ -396,10 +408,12 @@ public sealed partial class KafkaConsumerEngine(
             var record = state.Head!;
             if (failure is null)
             {
-                if (result.Completed < 1 || result.Completed > worker.Count)
+                var prefix = result.Completed;
+                if (prefix.Count < 1 || prefix.Count > worker.Count || prefix.Filtered < 0 || prefix.Filtered > prefix.Count)
                     throw new InvalidOperationException("Kafka delivery reported an invalid completed prefix.");
-                if (state.ProcessingFailure is null) _processed += result.Completed;
-                for (var settled = 0; settled < result.Completed; settled++) SettleHead(state);
+                if (state.ProcessingFailure is null) _processed += prefix.Count - prefix.Filtered;
+                state.Checkpoint.Filtered += prefix.Filtered;
+                for (var settled = 0; settled < prefix.Count; settled++) SettleHead(state);
                 continue;
             }
             if (isAdmissionClosed() || isAdmissionRefusal?.Invoke(failure) == true)
@@ -584,7 +598,7 @@ public sealed partial class KafkaConsumerEngine(
             _received, _processed, _committed, blocked is null ? [] : blocked.AsReadOnly())
         {
             BufferedBytes = BufferedBytes(), BackpressurePausedPartitions = pressure, LastCommitError = lastFailure?.Error,
-            SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered, UncommittedMessages = _uncommitted
+            FilteredMessages = _filtered, SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered, UncommittedMessages = _uncommitted
         });
         reportAvailability(stateName is "Recovering" or "Retrying" or "Blocked" or "Stopped");
     }
@@ -654,5 +668,5 @@ public sealed partial class KafkaConsumerEngine(
     }
 
     private sealed record Worker(PartitionState State, int Count, Task<DeliveryResult> Task);
-    private readonly record struct DeliveryResult(int Completed, Exception? Failure);
+    private readonly record struct DeliveryResult(KafkaDeliveryPrefix Completed, Exception? Failure);
 }

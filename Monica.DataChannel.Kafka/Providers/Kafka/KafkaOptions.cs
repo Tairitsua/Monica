@@ -6,7 +6,7 @@ using Monica.DataChannel.Abstractions.Communication;
 namespace Monica.DataChannel.Providers.Kafka;
 
 /// <summary>Configures one host-owned Kafka endpoint and its bounded, explicitly acknowledged input.</summary>
-public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
+public class KafkaOptions : TransportOptions<KafkaEndpoint, KafkaInboundMessage, KafkaOutboundMessage>
 {
     /// <summary>Gets or sets the required comma-separated broker endpoints.</summary>
     public required string BootstrapServers { get; set; }

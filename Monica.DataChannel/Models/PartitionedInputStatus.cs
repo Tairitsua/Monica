@@ -39,6 +39,8 @@ public sealed record InputDeliveryProgress(long ProcessedMessages, long SkippedM
     public long BufferedBytes { get; init; }
     /// <summary>Total records admitted since the consumer engine started.</summary>
     public long ReceivedMessages { get; init; }
+    /// <summary>Deliberately filtered messages acknowledged by the broker.</summary>
+    public long FilteredMessages { get; init; }
     /// <summary>Deliveries or terminal dispositions confirmed by the broker.</summary>
     public long CommittedMessages { get; init; }
     /// <summary>Completed records awaiting broker confirmation within the current assignment.</summary>

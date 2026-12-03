@@ -12,6 +12,13 @@ namespace Monica.DataChannel.Abstractions;
 /// </remarks>
 public interface IDataChannelRegistrar
 {
+    /// <summary>Registers a typed declaration and validates its enabled directions before opening endpoints.</summary>
+    void Add(ChannelOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        Add(options.Id, builder => builder.Configure(options), options.GroupId);
+    }
+
     /// <summary>
     /// Adds a pipeline definition to the current application host.
     /// </summary>

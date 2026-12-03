@@ -17,6 +17,7 @@ internal sealed partial class TcpClientExtends : IAsyncDisposable
     internal Func<MsgReceivedEventArgs, CancellationToken, Task>? MsgReceivedEvent { get; set; }
     internal bool IsMainThread { get; set; }
     internal bool IsServerConnection { get; set; }
+    internal ChannelFraming? Framing { get; set; }
     internal string? ConnectionName { get; set; }
     internal Guid ConnectionEpoch { get; set; } = Guid.NewGuid();
 

@@ -31,6 +31,16 @@ public class ChannelPipeline : IObservableInstance
     private string? _roleId;
     private RoleWorkAdmission? _admission;
     private CancellationToken _hostStopping;
+    private IServiceProvider? _services;
+    internal TypedChannelPlan? TypedPlan { get; private set; }
+    private volatile ChannelGeneration? _generation;
+    internal ChannelGeneration? CurrentGeneration => _generation;
+    internal Guid Generation => _generation?.Id ?? Guid.Empty;
+    /// <summary>Whether a typed channel is draining. Source adapters retain ownership until admitted work is settled.</summary>
+    public bool IsIngressClosed => _generation?.Closing == true;
+    /// <summary>Whether providers should emit their typed transport envelopes.</summary>
+    public bool UsesTypedMessages => TypedPlan is not null;
+    internal void SetTypedPlan(TypedChannelPlan plan, IServiceProvider services) => (TypedPlan, _services) = (plan, services);
 
     internal void BindRole(string roleId, IRoleHealthStateProvider health, CancellationToken hostStopping) =>
         (_roleId, _roleHealth, _hostStopping, _admission) = (roleId, health, hostStopping, new RoleWorkAdmission());
@@ -235,6 +245,48 @@ public class ChannelPipeline : IObservableInstance
         }
     }
 
+    internal object? ResolveTypedState(string key)
+    {
+        var generation = _generation;
+        if (generation is null || TypedPlan is not { } plan) return null;
+        var parts = key.Split('/');
+        if (parts.Length != 3 || !Guid.TryParseExact(parts[0], "N", out var id) || id != generation.Id
+            || !int.TryParse(parts[2], out var index)) return null;
+        var direction = parts[1] switch
+        {
+            nameof(ChannelFlow.PeerToLocal) => plan.ToLocal,
+            nameof(ChannelFlow.LocalToPeer) => plan.ToPeer,
+            _ => null
+        };
+        if (direction is null || (uint)index >= (uint)direction.MiddlewareCount) return null;
+        return GetTypedStageState(generation, direction, index)?.Value;
+    }
+
+    private ChannelStageState? GetTypedStageState(ChannelGeneration? generation, ChannelDeliveryPlan direction, int index)
+    {
+        var state = generation?.GetStage(direction.Direction, index, this);
+        var step = direction.Steps[index];
+        if (step.ComponentType.IsGenericType && step.ComponentType.GetGenericTypeDefinition() == typeof(Middlewares.MessageDebugger<>)
+            && step.Options is Middlewares.CaptureOptions capture)
+            state?.GetOrCreate(() => new Middlewares.MessageDebuggerMiddleware(capture.MaxMessages));
+        return state;
+    }
+
+    internal IEnumerable<(PipelineComponentInfo Info, object? State)> TypedStages(ChannelGeneration? generation)
+    {
+        if (TypedPlan is not { } plan) yield break;
+        foreach (var direction in new[] { plan.ToLocal, plan.ToPeer }.OfType<ChannelDeliveryPlan>())
+        {
+            for (var i = 0; i < direction.MiddlewareCount; i++)
+            {
+                var step = direction.Steps[i];
+                var state = GetTypedStageState(generation, direction, i);
+                var key = $"{generation?.Id:N}/{direction.Direction}/{i}";
+                yield return (new PipelineComponentInfo(step, direction.Direction, i, key, state), state?.Value);
+            }
+        }
+    }
+
     internal IPipelineMiddleware? ResolveMiddleware(string componentKey)
     {
         lock (_registrationGate)
@@ -339,6 +391,20 @@ public class ChannelPipeline : IObservableInstance
             if (!_isInitialized && !_isInitializing)
                 throw new InvalidOperationException($"Data channel '{Id}' is not running. Start its setup explicitly before sending.");
         }
+        if (TypedPlan is not null)
+        {
+            var generation = _generation ?? throw new InvalidOperationException($"Channel '{Id}' has no active generation.");
+            using var admitted = generation.Enter();
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, generation.Cancellation);
+            data.CancellationToken = cancellation.Token;
+            try
+            {
+                await generation.Ready.WaitAsync(cancellation.Token);
+                await DeliverAsync(data, cancellation.Token);
+            }
+            finally { data.CancellationToken = cancellationToken; }
+            return;
+        }
         if (!_hostStopping.CanBeCanceled)
         {
             await DeliverAsync(data, cancellationToken);
@@ -355,6 +421,14 @@ public class ChannelPipeline : IObservableInstance
     private async Task DeliverAsync(ChannelDataContext data, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (TypedPlan is { } typed)
+        {
+            var toLocal = data.Source == ChannelSide.Outer;
+            var direction = (toLocal ? typed.ToLocal : typed.ToPeer)
+                ?? throw new InvalidOperationException($"Delivery direction from {data.Source} is disabled on '{Id}'.");
+            await direction.DeliverAsync(_services!, data, this, toLocal ? InnerEndpoint : OuterEndpoint, cancellationToken);
+            return;
+        }
         // Run transform middleware.
         await TransformMiddlewares.DoAsync(async p =>
         {
@@ -423,6 +497,11 @@ public class ChannelPipeline : IObservableInstance
             lock (_initializationGate)
                 ObjectDisposedException.ThrowIf(_isDisposed, this);
 
+            if (TypedPlan is not null)
+            {
+                if (_generation is not null) await ReleaseTypedEndpointsAsync();
+                _generation = new ChannelGeneration();
+            }
             var endpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToArray();
             InnerEndpoint.Pipe = this;
             OuterEndpoint.Pipe = this;
@@ -443,10 +522,17 @@ public class ChannelPipeline : IObservableInstance
                     }
                 }
                 cancellationToken.ThrowIfCancellationRequested();
+                _generation?.Open();
                 completed = true;
             }
             catch
             {
+                if (_generation is not null)
+                {
+                    try { await ReleaseTypedEndpointsAsync(); }
+                    catch (Exception cleanupException) { CollectException(cleanupException, this); }
+                    throw;
+                }
                 // Release partial and previous resources, stopping ingress before the inner receiver.
                 foreach (var endpoint in endpoints.Reverse())
                 {
@@ -498,6 +584,11 @@ public class ChannelPipeline : IObservableInstance
                 _isNotAvailable = true;
                 _initializationError = null;
             }
+            if (TypedPlan is not null)
+            {
+                await ReleaseTypedEndpointsAsync();
+                return;
+            }
             List<Exception>? failures = null;
             foreach (var endpoint in GetEndpoints().Reverse().OfType<ICommunicationEndpoint>())
             {
@@ -513,6 +604,30 @@ public class ChannelPipeline : IObservableInstance
         finally { _lifecycleLock.Release(); }
     }
 
+    private async Task ReleaseTypedEndpointsAsync()
+    {
+        var endpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToArray();
+        var failures = new List<Exception>();
+        var generation = _generation;
+        if (generation is not null)
+        {
+            var drained = generation.Close(TypedPlan!.DrainTimeout);
+            var flushes = endpoints.OfType<IChannelIngress>()
+                .Select(async ingress => await ingress.DrainIngressAsync(generation.Cancellation));
+            var settlement = Task.WhenAll(flushes.Append(drained));
+            try { await settlement; }
+            catch (Exception error) { failures.Add((Exception?)settlement.Exception ?? error); }
+        }
+        foreach (var endpoint in endpoints.Reverse())
+        {
+            try { await endpoint.DisposeAsync(); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        _generation = null;
+        generation?.Dispose();
+        if (failures.Count != 0) throw new AggregateException(failures);
+    }
+
     private async Task DisposeCoreAsync()
     {
         await _lifecycleLock.WaitAsync();
@@ -525,6 +640,12 @@ public class ChannelPipeline : IObservableInstance
                 _isNotAvailable = true;
             }
 
+            if (TypedPlan is not null)
+            {
+                try { await ReleaseTypedEndpointsAsync(); }
+                finally { ObservableTracker?.Dispose(); }
+                return;
+            }
             List<Exception>? failures = null;
             // Stop ingress first: inner endpoints may be awaiting work with the outer receiver's token.
             foreach (var endpoint in GetEndpoints().Reverse().OfType<ICommunicationEndpoint>())

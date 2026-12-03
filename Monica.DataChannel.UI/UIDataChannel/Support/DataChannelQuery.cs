@@ -22,7 +22,12 @@ public sealed record DataChannelQuery
     public string? Tab { get; init; }
     public string? Component { get; init; }
     public long? Sequence { get; init; }
+    /// <summary>Whether the inspector should open the message debugger.</summary>
     public bool Debugger { get; init; }
+    /// <summary>The stable capture slot or legacy registration key selected in the debugger.</summary>
+    public string? DebuggerKey { get; init; }
+
+    internal string? CaptureKey => DebuggerKey ?? Component;
     public bool AllRetained { get; init; }
     public string? RecordSearch { get; init; }
     public bool Stack { get; init; }
@@ -33,6 +38,8 @@ public sealed record DataChannelQuery
         string? Get(string key) => values.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value[0])
             ? value[0] : null;
         string? Filter(string key) => Get(key) is "all" or "All" ? null : Get(key);
+
+        var debugger = Get("debugger");
 
         return new()
         {
@@ -50,7 +57,8 @@ public sealed record DataChannelQuery
             Tab = Get("tab") is "pipeline" or "endpoints" or "middleware" or "exceptions" ? Get("tab") : null,
             Component = Get("component"),
             Sequence = long.TryParse(Get("seq"), NumberStyles.None, CultureInfo.InvariantCulture, out var sequence) && sequence > 0 ? sequence : null,
-            Debugger = Get("debugger") == "1",
+            Debugger = debugger is not null,
+            DebuggerKey = debugger is "1" ? null : debugger,
             AllRetained = Get("allRetained") == "1",
             RecordSearch = Get("recordQ"),
             Stack = Get("detail") == "stack"
@@ -78,7 +86,7 @@ public sealed record DataChannelQuery
             values["tab"] = Tab;
             values["component"] = Component;
             values["seq"] = Sequence?.ToString(CultureInfo.InvariantCulture);
-            values["debugger"] = Debugger ? "1" : null;
+            values["debugger"] = Debugger ? DebuggerKey ?? "1" : null;
             values["allRetained"] = AllRetained ? "1" : null;
             values["recordQ"] = RecordSearch;
             values["detail"] = Stack ? "stack" : null;
@@ -88,11 +96,11 @@ public sealed record DataChannelQuery
     }
 
     public DataChannelQuery Open(string id, string? tab = null, string? component = null, bool debugger = false) =>
-        Close() with { Inspect = id, Tab = tab, Component = component, Debugger = debugger };
+        Close() with { Inspect = id, Tab = tab, Component = component, Debugger = debugger, DebuggerKey = debugger ? component : null };
 
     public DataChannelQuery Close() => this with
     {
-        Inspect = null, Tab = null, Component = null, Sequence = null, Debugger = false,
+        Inspect = null, Tab = null, Component = null, Sequence = null, Debugger = false, DebuggerKey = null,
         AllRetained = false, RecordSearch = null, Stack = false
     };
 }

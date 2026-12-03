@@ -31,7 +31,10 @@ public class ChannelDataContext
     /// Gets or sets the metadata bag.
     /// Stores additional contextual information that endpoints or middleware can inspect and use.
     /// </summary>
-    public ExpandoObject Metadata { get; set; } = new();
+    public ExpandoObject Metadata { get => field ??= new(); set; }
+
+    /// <summary>Stable reason when a typed inbound filter intentionally completed the delivery.</summary>
+    public string? FilterReason { get; internal set; }
 
     /// <summary>
     /// Gets or sets the payload.

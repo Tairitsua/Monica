@@ -4,6 +4,7 @@ namespace Monica.DataChannel.Providers.TCP
 
     public class MsgReceivedEventArgs
     {
+        internal FrameReader? Reader { get; init; }
         public byte[] Data { get; set; } = Array.Empty<byte>();
 
         public string? ConnectionName { get; set; }

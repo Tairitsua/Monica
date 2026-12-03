@@ -48,6 +48,7 @@ internal sealed class KafkaScenario
     internal IRoleHealthStateProvider? RoleHealth { get; init; }
     internal const string CHANNEL_ID = "kafka-contract";
     internal const string TOPIC = "scenario-topic";
+    internal Action<IDataChannelRegistrar>? RegisterTyped { get; set; }
     internal KafkaOptions Options { get; } = new(ConnectionDirection.Input)
     {
         BootstrapServers = "scripted.invalid:9092", Topic = TOPIC, ConsumerGroupId = "scenario-owner",
@@ -83,8 +84,11 @@ internal sealed class KafkaScenario
 
 internal sealed class KafkaScenarioSetup(KafkaScenario scenario) : IDataChannelSetup
 {
-    public void Setup(IDataChannelRegistrar registrar) => registrar.Add(KafkaScenario.CHANNEL_ID,
-        pipe => pipe.SetOuterEndpoint(scenario.Options).SetInnerEndpoint<KafkaScenarioReceiver>());
+    public void Setup(IDataChannelRegistrar registrar)
+    {
+        if (scenario.RegisterTyped is { } register) register(registrar);
+        else registrar.Add(KafkaScenario.CHANNEL_ID, pipe => pipe.SetOuterEndpoint(scenario.Options).SetInnerEndpoint<KafkaScenarioReceiver>());
+    }
 }
 
 internal sealed class KafkaScenarioReceiver(KafkaScenario scenario) : DefaultChannelEndpoint

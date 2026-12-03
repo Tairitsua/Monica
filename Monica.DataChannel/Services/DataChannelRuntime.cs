@@ -150,7 +150,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
         {
             try
             {
-                await channel.Pipe.DrainRoleDeliveriesAsync();
+                if (!channel.Pipe.UsesTypedMessages) await channel.Pipe.DrainRoleDeliveriesAsync();
                 await channel.Pipe.DisposeAsync();
             }
             catch (Exception failure) { failures.Add(failure); }
@@ -256,6 +256,7 @@ internal sealed class DataChannelRuntime : IDataChannelRegistrar, IDataChannelMa
             setup.Setup(registrar);
         }
         finally { registrar.Close(); }
+        foreach (var builder in registrar.Builders) builder.ValidateTypedServices(_services);
         lock (_syncRoot)
         {
             foreach (var builder in registrar.Builders)

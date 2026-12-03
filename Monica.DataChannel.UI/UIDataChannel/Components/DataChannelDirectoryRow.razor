@@ -6,6 +6,13 @@
     var endpoint = Channel.Status.OuterEndpoint;
     var inner = Channel.Status.InnerEndpoint;
     var debugger = Channel.Debugger;
+    var typed = Channel.Status.Flow is not null;
+    var writerOnly = Channel.Status.Flow == ChannelFlow.LocalToPeer && Channel.Status.LocalContract is { IsApplication: true, SourceType: not null };
+    var activeCaptureCount = Channel.ActiveCaptureCount;
+    var filteredStage = Channel.Transforms.FirstOrDefault(step => step.FilteredMessages is > 0);
+    var liveLabel = activeCaptureCount > 1
+        ? L["Typed:MultipleLiveSampling", activeCaptureCount]
+        : L["Design:BlueprintDebugLive"];
     var hasMiddleware = Channel.Status.Middlewares.Count > 0;
 }
 <tr class="dc-ch-row @(Channel.NeedsAttention ? "is-attention" : null)">
@@ -25,29 +32,45 @@
         <div class="dc-conduit-cell">
             <a class="dc-conduit-btn" href="@pipeline" title="@MiddlewareHint" aria-label="@L["Design:InspectChannel", id]">
                 <span class="dc-ep-node is-inner" title="@inner.TypeName">
-                    <span class="dc-ep-tag mo-vl-role--primary">@L["Design:InnerShort"]</span>
-                    <span class="mono">@(inner.Name == "DefaultChannelEndpoint" ? L["Design:DefaultEndpointShort"].Value : DataChannelVisual.EndpointName(inner))</span>
+                    <span class="dc-ep-tag mo-vl-role--primary">@L[writerOnly ? "Typed:WriterShort" : typed ? "Typed:LocalShort" : "Design:InnerShort"]</span>
+                    <span class="mono">@(typed ? DataChannelVisual.LocalName(Channel) : inner.Name == "DefaultChannelEndpoint"
+                        ? L["Design:DefaultEndpointShort"].Value : DataChannelVisual.EndpointName(inner))</span>
                 </span>
                 <span class="dc-bridge">
                     <span class="dc-bridge-line" aria-hidden="true"></span>
                     <span class="dc-bridge-pill @(hasMiddleware ? "mo-vl-role--third" : "mo-vl-role--neutral")">
-                        <MoIcon Icon="@DataChannelVisual.DirectionIcon(Channel.Direction)" Size="13px" />
+                        @if (Channel.Status.Flow != ChannelFlow.Duplex || !hasMiddleware)
+                        {
+                            <MoIcon Icon="@DataChannelVisual.DirectionIcon(Channel.Direction)" Size="13px" />
+                        }
                         <span>@ConduitLabel</span>
                         @if (debugger?.IsDebuggerActive == true)
                         {
-                            <span class="dc-bridge-dot mo-vl-role--info" title="@L["Design:BlueprintDebugLive"]"></span>
+                            <span class="dc-bridge-dot mo-vl-role--info" title="@liveLabel"></span>
                         }
                     </span>
                     <span class="dc-bridge-line" aria-hidden="true"></span>
                 </span>
                 <span class="dc-ep-node is-outer mo-vl-role--info" title="@endpoint.TypeName">
                     <MoIcon Icon="@DataChannelVisual.TransportIcon(endpoint)" Size="13px" /><span class="mono">@DataChannelVisual.Transport(endpoint)</span>
+                    @if (Channel.Status.PeerContract?.FrameType is not null)
+                    {
+                        <span class="dc-ep-sub">@L["Typed:Framed"]</span>
+                    }
                 </span>
             </a>
+            @if (Channel.FilteredMessages is { } filtered && filteredStage is not null)
+            {
+                <a href="@Query.Open(id, "middleware", DataChannelVisual.SelectionKey(filteredStage)).Url(false)"
+                   class="dc-pill is-btn mo-vl-role--warning dc-filtered">
+                    <MoIcon Icon="@MoIcons.Filter" Size="12px" />@L["Typed:FilteredCount", filtered.ToString("N0")]
+                </a>
+            }
             @if (debugger?.IsDebuggerActive == true)
             {
-                <a href="@Query.Open(id, "middleware", debugger.ComponentKey, debugger: true).Url(false)" class="dc-pill is-btn mo-vl-role--info dc-live-dbg">
-                    <MoIcon Icon="@MoIcons.Bug" Size="12px" />@L["Design:BlueprintDebugLive"]
+                <a href="@Query.Open(id, "middleware", DataChannelVisual.SelectionKey(debugger), debugger: true).Url(false)"
+                   class="dc-pill is-btn mo-vl-role--info dc-live-dbg">
+                    <MoIcon Icon="@MoIcons.Bug" Size="12px" />@liveLabel
                 </a>
             }
         </div>
@@ -110,10 +133,33 @@
     /// <summary>Requests confirmation to clear the channel's history.</summary>
     [Parameter] public EventCallback<string> OnClear { get; set; }
 
-    private string MiddlewareHint => Channel.Status.Middlewares.Count == 0 ? L["Design:DirectBridge"].Value :
-        string.Join(" → ", Channel.Configuration.Select(c => $"C{c.Ordinal + 1} {c.Name}")
-            .Concat(Channel.Transforms.Select(c => $"T{c.Ordinal + 1} {c.Name}")));
+    private string MiddlewareHint
+    {
+        get
+        {
+            if (Channel.Status.Flow is null)
+                return Channel.Status.Middlewares.Count == 0 ? L["Design:DirectBridge"].Value :
+                    string.Join(" → ", Channel.Configuration.Select(c => $"C{c.Ordinal + 1} {c.Name}")
+                        .Concat(Channel.Transforms.Select(c => $"T{c.Ordinal + 1} {c.Name}")));
+
+            var paths = new List<string>(2);
+            if (Channel.HasToLocal) paths.Add(DescribeTrack(true, Channel.ToLocal));
+            if (Channel.HasToPeer) paths.Add(DescribeTrack(false, Channel.ToPeer));
+            return string.Join(" · ", paths);
+        }
+    }
+
+    private string DescribeTrack(bool toLocal, IReadOnlyList<PipelineComponentInfo> steps) =>
+        L["Typed:TrackHint", L[DataChannelVisual.TrackTitleKey(toLocal)].Value,
+            steps.Count == 0 ? L["Design:DirectShort"].Value : string.Join(" → ", steps.Select(step => step.Name))];
+
     private string ConduitLabel => Channel.Status.Middlewares.Count == 0 ? L["Design:DirectShort"].Value :
-        Channel.Configuration.Count == 0 ? L["Design:TfBadge", Channel.Transforms.Count].Value :
-        $"{L["Design:CfgBadge", Channel.Configuration.Count]} · {L["Design:TfBadge", Channel.Transforms.Count]}";
+        Channel.Status.Flow switch
+        {
+            ChannelFlow.Duplex => L["Typed:DuplexSteps", Channel.ToLocal.Count, Channel.ToPeer.Count],
+            ChannelFlow.PeerToLocal => L[DataChannelVisual.StepCountKey(Channel.ToLocal.Count), Channel.ToLocal.Count],
+            ChannelFlow.LocalToPeer => L[DataChannelVisual.StepCountKey(Channel.ToPeer.Count), Channel.ToPeer.Count],
+            _ => Channel.Configuration.Count == 0 ? L["Design:TfBadge", Channel.Transforms.Count].Value :
+                $"{L["Design:CfgBadge", Channel.Configuration.Count]} · {L["Design:TfBadge", Channel.Transforms.Count]}"
+        };
 }

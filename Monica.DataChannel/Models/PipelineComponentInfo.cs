@@ -20,15 +20,15 @@ public class PipelineComponentInfo
     {
     }
 
-    internal PipelineComponentInfo(PipelineComponentRegistration registration)
-        : this(registration.Component, registration.Stage, registration.Ordinal, registration.Key)
+    internal PipelineComponentInfo(PipelineComponentRegistration registration, Type? declaration = null)
+        : this(registration.Component, registration.Stage, registration.Ordinal, registration.Key, declaration)
     {
     }
 
-    private PipelineComponentInfo(IPipelineComponent component, PipelineComponentStage stage, int ordinal, string componentKey)
+    private PipelineComponentInfo(IPipelineComponent component, PipelineComponentStage stage, int ordinal, string componentKey, Type? declaration = null)
     {
-        var componentType = component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType();
-        Type = GetPipeComponentType(componentType);
+        var componentType = declaration ?? (component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType());
+        Type = component is IPipelineEndpoint ? PipelineComponentKind.Endpoint : GetPipeComponentType(componentType);
         Stage = stage;
         Ordinal = ordinal;
         ComponentKey = componentKey;
@@ -57,6 +57,59 @@ public class PipelineComponentInfo
                 .ToDictionary(entry => entry.Key, entry => DataChannelValueSnapshot.Capture(entry.Value), StringComparer.Ordinal));
         }
     }
+
+    internal PipelineComponentInfo(ChannelStep step, ChannelFlow direction, int index, string key, ChannelStageState? stageState)
+    {
+        Type = PipelineComponentKind.TransformMiddleware;
+        Stage = PipelineComponentStage.Transform;
+        Direction = direction;
+        SlotKey = $"{(direction == ChannelFlow.PeerToLocal ? "to-local" : "to-peer")}#{index + 1}";
+        var state = stageState?.Value;
+        InputType = step.Input.GetCleanName();
+        OutputType = step.Output.GetCleanName();
+        IsFilter = step.IsFilter;
+        FilteredMessages = step.IsFilter ? stageState?.Filtered : null;
+        if (step.Options is { } options)
+        {
+            var snapshot = DataChannelValueSnapshot.Capture(options.GetDiagnostics);
+            RegisteredOptions = snapshot with { TypeName = options.GetType().GetCleanName() };
+        }
+        if (step.Options is CaptureOptions capture)
+            (MaxMessages, MaxBytesPerMessage) = (capture.MaxMessages, capture.MaxBytesPerMessage);
+        Ordinal = index;
+        ComponentKey = key;
+        CapturedAt = DateTime.UtcNow;
+        Name = step.ComponentType.GetCleanName();
+        TypeName = step.ComponentType.GetCleanFullName();
+        AssemblyQualifiedName = step.ComponentType.AssemblyQualifiedName ?? TypeName;
+        IsTransient = true;
+        CanDebugMessages = state is MessageDebuggerMiddleware;
+        IsDebuggerActive = state is MessageDebuggerMiddleware { IsActive: true };
+        Metadata = DataChannelValueSnapshot.Capture(new { Input = step.Input.GetCleanFullName(), Output = step.Output.GetCleanFullName() });
+        if (state is PipelineInfoDisplayMiddlewareBase info)
+            InfoDictionary = new ReadOnlyDictionary<string, DataChannelValueSnapshot>(info.GetInfoDictionary()
+                .ToDictionary(entry => entry.Key, entry => DataChannelValueSnapshot.Capture(entry.Value), StringComparer.Ordinal));
+    }
+
+    /// <summary>Stable one-based registration address within the declared direction.</summary>
+    public string? SlotKey { get; }
+    /// <summary>Declared type accepted by this middleware.</summary>
+    public string? InputType { get; }
+    /// <summary>Declared type produced by this middleware.</summary>
+    public string? OutputType { get; }
+    /// <summary>Operator-safe projection supplied by the registered options.</summary>
+    public DataChannelValueSnapshot? RegisteredOptions { get; }
+    /// <summary>Whether this registration can deliberately filter an inbound record.</summary>
+    public bool IsFilter { get; }
+    /// <summary>Filter decisions at this stage in the observed generation, before source acknowledgement.</summary>
+    public long? FilteredMessages { get; }
+    /// <summary>Configured maximum number of samples at this capture point.</summary>
+    public int? MaxMessages { get; }
+    /// <summary>Configured UTF-8 byte limit for each sampled projection.</summary>
+    public int? MaxBytesPerMessage { get; }
+
+    /// <summary>Execution direction of a typed step. Legacy shared transforms have no assigned direction.</summary>
+    public ChannelFlow? Direction { get; }
 
     /// <summary>Gets the classification of the declared CLR type, independent of stage membership.</summary>
     public PipelineComponentKind Type { get; }

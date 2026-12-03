@@ -15,6 +15,17 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
 {
     /// <summary>Metadata marker for a locally simulated debugger sample.</summary>
     public const string SampleMetadataKey = "DataChannel.DebugSample";
+    private readonly int? _fixedCapacity;
+
+    /// <summary>Creates a legacy capture queue with a configurable capacity.</summary>
+    public MessageDebuggerMiddleware() { }
+
+    internal MessageDebuggerMiddleware(int capacityLimit)
+    {
+        _fixedCapacity = capacityLimit;
+        MaxQueueSize = capacityLimit;
+    }
+
     /// <summary>
     /// Represents the legacy live debug message view. Raw payload and nested metadata values may be mutable.
     /// </summary>
@@ -97,7 +108,7 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
         {
             lock (_queueLock)
             {
-                _maxQueueSize = Math.Max(1, value);
+                _maxQueueSize = _fixedCapacity ?? Math.Max(1, value);
                 SetInfo("Queue capacity", _maxQueueSize);
                 TrimQueue();
                 SetInfo("Captured message count", _debugMessages.Count);
@@ -153,12 +164,26 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
     /// <summary>Records a local diagnostic sample while capture is active.</summary>
     public bool CaptureSample()
     {
+        if (_fixedCapacity.HasValue) return false;
         var sample = new ChannelDataContext(ChannelSide.Inner, new DebugCaptureSample(true, FilterKeyword));
         ((IDictionary<string, object?>)sample.Metadata)[SampleMetadataKey] = true;
         return TryCapture(sample);
     }
 
     private sealed record DebugCaptureSample(bool Sample, string Keyword);
+
+    internal void CaptureProjection(Type messageType, ChannelFlow direction, string text)
+    {
+        var sample = new DebugMessage
+        {
+            Timestamp = DateTime.UtcNow,
+            Source = direction == ChannelFlow.PeerToLocal ? ChannelSide.Outer : ChannelSide.Inner,
+            MessageType = messageType.GetCleanFullName(),
+            FormattedContent = text,
+            RawData = text
+        };
+        AddDebugMessage(sample, DataChannelValueSnapshot.Capture(text), ReadOnlyDictionary<string, DataChannelValueSnapshot>.Empty);
+    }
 
     private bool TryCapture(ChannelDataContext context)
     {

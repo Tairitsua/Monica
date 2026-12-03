@@ -556,6 +556,14 @@
 }
 .dc-page ::deep .dc-ep-node.is-outer .mo-icon { width: 12px; height: 12px; flex: none; }
 
+.dc-page ::deep .dc-ep-sub {
+    padding-inline-start: 4px;
+    border-inline-start: 1px solid color-mix(in srgb, var(--mo-vl-role) 42%, transparent);
+    font-size: 10px;
+    font-weight: 500;
+}
+.dc-page ::deep .dc-filtered { min-width: 0; }
+
 .dc-page ::deep .dc-bridge {
     display: inline-flex;
     align-items: center;

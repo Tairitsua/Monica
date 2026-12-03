@@ -13,14 +13,26 @@
     [Parameter, EditorRequired] public ChannelEvidence Channel { get; set; } = null!;
 
     private RenderFragment Endpoint(PipelineComponentInfo endpoint, bool inner) => @<section class="dc-panel dc-ep-card">
+        @{
+            var contract = inner ? Channel.Status.LocalContract : Channel.Status.PeerContract;
+            var name = inner && contract?.IsApplication == true ? DataChannelVisual.LocalName(Channel) : endpoint.Name;
+        }
         <header class="dc-ep-head">
             <div class="dc-ep-badges">
-                <span class="dc-pill @(inner ? "mo-vl-role--primary" : "mo-vl-role--info")">@L[inner ? "Design:Sheet:InnerLabel" : "Design:Sheet:OuterLabel"]</span>
-                @if (!inner || endpoint.Transport is not null)
+                <span class="dc-pill @(inner ? "mo-vl-role--primary" : "mo-vl-role--info")">
+                    @L[contract is not null ? inner ? "Typed:Local" : "Typed:Peer" : inner ? "Design:Sheet:InnerLabel" : "Design:Sheet:OuterLabel"]
+                </span>
+                @if (contract is not null)
+                {
+                    <span class="dc-pill mo-vl-role--neutral">@L[contract.IsApplication
+                        ? contract.ReceiverType is null ? "Typed:Writer" : "Typed:Application"
+                        : "Typed:Transport"]</span>
+                }
+                @if (!inner || contract is { IsApplication: false } || endpoint.Transport is not null)
                 {
                     <span class="dc-transport mono mo-vl-role--info">@DataChannelVisual.Transport(endpoint)</span>
                 }
-                @if (endpoint.EndpointDirection is { } direction && direction != ConnectionDirection.None)
+                @if (contract is null && endpoint.EndpointDirection is { } direction && direction != ConnectionDirection.None)
                 {
                     <span class="dc-pill mo-vl-role--neutral">@L[direction switch
                     {
@@ -30,9 +42,23 @@
                     }]</span>
                 }
             </div>
-            <h3 class="mono">@endpoint.Name</h3>
-            <p class="dc-ep-fqn mono">@endpoint.TypeName</p>
-            @if (endpoint.IsTransient)
+            <h3 class="mono">@DataChannelVisual.BreakableIdentifier(name)</h3>
+            <p class="dc-ep-fqn mono">@DataChannelVisual.BreakableIdentifier(endpoint.TypeName)</p>
+            @if (contract is not null)
+            {
+                <div class="dc-contract-strip">
+                    @if (contract.DestinationType is { } destination)
+                    {
+                        @ContractChip(inner ? "Typed:ReceivesType" : "Typed:SendsType", destination, inner ? "mo-vl-role--info" : "mo-vl-role--primary")
+                    }
+                    @if (contract.SourceType is { } source)
+                    {
+                        @ContractChip(inner && contract.IsApplication ? "Typed:WritesType" : "Typed:ProducesType",
+                            source, inner && contract.IsApplication ? "mo-vl-role--primary" : "mo-vl-role--info")
+                    }
+                </div>
+            }
+            else if (endpoint.IsTransient)
             {
                 <p class="dc-ep-transient"><MoIcon Icon="@MoIcons.Zap" Size="14px" /><span>@L["Design:Sheet:TransientTag"]</span></p>
             }
@@ -64,6 +90,7 @@
                     @if (input.Progress is { } consumer)
                     {
                         <div><dt>@L["KafkaInput:Processed"]</dt><dd class="mono">@consumer.ProcessedMessages.ToString("N0")</dd></div>
+                        <div><dt>@L["KafkaInput:Filtered"]</dt><dd class="mono">@consumer.FilteredMessages.ToString("N0")</dd></div>
                         <div><dt>@L["KafkaInput:Skipped"]</dt><dd class="mono">@consumer.SkippedMessages.ToString("N0")</dd></div>
                         @if (input.Disposition == InputFailureDisposition.DeadLetter)
                         {
@@ -77,9 +104,51 @@
                 </dl>
             </div>
         }
-        <div class="dc-ep-meta">
-            <h4>@L["Design:Sheet:MetadataTitle"]</h4>
-            <MetadataDisplay Metadata="endpoint.Metadata" />
-        </div>
+        @if (contract?.FrameType is { } frame)
+        {
+            <section class="dc-kafka-box">
+                <h4>@L[DataChannelVisual.FramingTitleKey(contract.FramingLifetime)]</h4>
+                <p class="dc-evidence-help">@L["Typed:Framing:Help"]</p>
+                <dl class="dc-key-values">
+                    @if (contract.FramerType is { } framer)
+                    {
+                        <div><dt>@L["Typed:Framing:Decoder"]</dt><dd class="mono">@DataChannelVisual.BreakableIdentifier(framer)</dd></div>
+                    }
+                    <div><dt>@L["Typed:Framing:FrameType"]</dt><dd class="mono">@DataChannelVisual.BreakableIdentifier(frame)</dd></div>
+                    @if (contract.ActiveReaders is { } readers)
+                    {
+                        <div><dt>@L["Typed:Framing:ReaderCount"]</dt><dd class="mono">@readers.ToString("N0")</dd></div>
+                    }
+                </dl>
+            </section>
+        }
+        @if (DataChannelVisual.Transport(endpoint) == "ActiveMQ")
+        {
+            <section class="dc-kafka-box">
+                <h4>@L["Typed:ActiveMq:Title"]</h4>
+                <dl class="dc-key-values">
+                    <div><dt>@L["Typed:ActiveMq:Acknowledgement"]</dt><dd><code>AutoAcknowledge</code></dd></div>
+                    @if (endpoint.EndpointDirection == ConnectionDirection.InputAndOutput)
+                    {
+                        <div><dt>@L["Typed:ActiveMq:Session"]</dt><dd>@L["Typed:ActiveMq:DuplexSessions"]</dd></div>
+                    }
+                    @if (endpoint.EndpointDirection is ConnectionDirection.Input or ConnectionDirection.InputAndOutput)
+                    {
+                        <div><dt>@L["Typed:ActiveMq:DeliveryFailure"]</dt><dd>@L["Typed:ActiveMq:ListenerFailure"]</dd></div>
+                    }
+                </dl>
+            </section>
+        }
+        @if (contract?.IsApplication != true)
+        {
+            <div class="dc-ep-meta">
+                <h4>@L["Design:Sheet:MetadataTitle"]</h4>
+                <MetadataDisplay Metadata="endpoint.Metadata" />
+            </div>
+        }
     </section>;
+
+    private RenderFragment ContractChip(string labelKey, string type, string role) => @<span class="dc-contract-chip @role">
+        <span>@L[labelKey]</span><code class="mono">@DataChannelVisual.BreakableIdentifier(type)</code>
+    </span>;
 }

@@ -6,28 +6,36 @@ A Generic Host declares and starts automatic channels through hosted services. I
 
 ## Register setups and send messages
 
-Implement `IDataChannelSetup` and register one or more setups via `AddDataChannel().UseSetup<TSetup>()` (chaining multiple role-owned setups is supported; duplicate channel IDs or conflicting owners fail startup):
+Register each setup with `AddDataChannel().UseSetup<TSetup>()`. Within its callback, declare an ID, two endpoints and the allowed flow. An application's receiver may accept a different type from its writer.
 
 ```csharp
 public sealed class OrderChannelSetup : IDataChannelSetup
 {
-    public void Setup(IDataChannelRegistrar channels) => channels.Add(
-        "orders", pipeline => pipeline.SetOuterEndpoint(new KafkaOptions(ConnectionDirection.Output)
+    public void Setup(IDataChannelRegistrar channels) => channels.Add(new ChannelOptions
+    {
+        Id = "orders",
+        Local = new WriterEndpoint<KafkaOutboundMessage>(),
+        Peer = new KafkaOptions
         {
             BootstrapServers = "localhost:9092",
             Topic = "orders",
             SecurityProtocol = SecurityProtocol.Plaintext
-        }));
+        },
+        Flow = ChannelFlow.LocalToPeer
+    });
 }
 
 builder.AddMonica(monica => monica.AddDataChannel().UseSetup<OrderChannelSetup>());
-
-var channel = channels.Fetch("orders")
-    ?? throw new InvalidOperationException("orders channel is not registered");
-await channel.SendDataFromInnerAsync("order-42", cancellationToken);
+var writer = manager.GetWriter<KafkaOutboundMessage>("orders");
+await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancellationToken);
 ```
 
-- `SendDataFromInnerAsync` flows inner → outer; `SendDataFromOuterAsync` flows outer → inner. Transform middleware (`AddPipeMiddleware<T>()`) runs in registration order in both directions; the inner endpoint defaults to `DefaultChannelEndpoint`.
+- `PeerToLocal` runs `ToLocalMiddleware` top to bottom before calling the local receiver. `LocalToPeer` runs `ToPeerMiddleware` top to bottom before sending to the peer. `Duplex` enables both directions on the same connection. The framework derives the provider direction from the flow. `ApplicationEndpoint<TReceiver, TWrite>` accepts an independent receiver and writer type. A disabled receiver stays inactive.
+- Use `Middleware.Use<TStep>(options)` for one registration-local configuration. `IChannelMiddleware<TIn,TOut>` returns the next value. Its other dependencies and the `IChannelReceiver<T>` share one async DI scope per delivery attempt. Each registration has its own instance and the framework releases them in reverse order before reporting completion. A direct provider-to-provider delivery omits the business scope. A typed Kafka filter may return `FilterResult.Filtered(reasonCode)` only on the path to Local. Broker-confirmed filtered records have their own counter.
+- `DataChannelRegistrationValidator.Validate(definitions)` reports duplicate IDs, incompatible message types and invalid local options before a connection opens. The host also checks available DI registrations. Treat local option objects as immutable. Observe typed stages by direction and ordinal. Enable bounded sampling with `Middleware.Use<MessageDebugger<T>>(new CaptureOptions(32, 2048))`; the default projection retains only the message type. A custom redacted projection is evaluated while capture is enabled.
+- Typed Kafka input is `KafkaInboundMessage`; a null value represents a tombstone and an empty value represents a zero-length record. `KafkaOutboundMessage` carries the raw value, optional key and ordered headers. Typed UDP input is a `UdpDatagram` with its sender, TCP emits `TcpChunk` and accepts `TcpWrite`, serial uses `ReadOnlyMemory<byte>`, and OpenWire text channels use `string`. TCP and serial framing factories create a decoder per socket epoch or port opening. UDP frames each datagram independently unless consecutive datagrams from the same sender are explicitly enabled.
+- On shutdown a typed channel closes admission in both directions, keeps targets available for admitted sends and permits source acknowledgement. `DrainTimeout` defaults to 30 seconds and requests cooperative cancellation when it expires. A target can have accepted a send whose source offset later replays.
+- Existing builder setups still use `SetOuterEndpoint`, `SetInnerEndpoint`, `ChannelDataContext` and the same registered transforms in both directions. Existing byte/string and metadata conventions below apply to that API.
 - **Lifecycle & Manual mode:** with `Application:AutonomousWork = false`, setups stay `Held` until explicitly started via `IDataChannelLifecycle` or `/datachannel-manage` (or Minimal APIs `GET /channel-setups` and `POST /channel-setups/{id}/start|stop|restart` when enabled). Components requiring startup-time HTTP middleware/routes cannot materialize manually and require Automatic startup (TCP, UDP, serial, and Kafka support manual start).
 - **Role fault & quarantine:** startup faults isolate all channels owned by the failed role; runtime quarantine stops both directions, drains admitted work, and disposes endpoints. Report critical hook faults via `IRoleFaultCoordinator.ReportRuntimeResourceFault`.
 
@@ -51,7 +59,7 @@ await channel.SendDataFromInnerAsync("order-42", cancellationToken);
 
 ## Raw transport pipelines (TCP, UDP, Serial)
 
-TCP, UDP, and serial endpoints accept `byte[]`, `Memory<byte>`, `ReadOnlyMemory<byte>`, or UTF-8 `string` and provide **no** durable queue, framing, or receipt protocol:
+For legacy pipelines, TCP, UDP, and serial endpoints accept `byte[]`, `Memory<byte>`, `ReadOnlyMemory<byte>`, or UTF-8 `string`. Typed channels use the provider contracts above. A protocol that spans reads supplies `ChannelFraming` on its transport. Network and serial transports do not provide a durable queue or receipt protocol.
 
 | Options | Key configuration and behavior |
 | --- | --- |
@@ -67,4 +75,5 @@ Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints m
 Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions`, or inject `DataChannelFacade`:
 - `GetManagementSnapshotAsync()` returns consistent per-channel status and exception summaries; `ModuleDataChannelOption.RecentExceptionToKeep` (default 10) bounds each channel's shared observable history pool (lifetime counts survive trimming and `ClearChannelExceptionsAsync(id)`).
 - `ClearChannelExceptionsAsync(id)` clears retained observable records only—it never resolves or recovers a blocked/failed channel.
-- Use opaque `ComponentKey` with `GetMiddlewareByKeyAsync<T>(channelId, key)` for runtime actions. `MessageDebuggerMiddleware` captures payloads before endpoint dispatch (captured messages do not prove downstream receipt; Simulate message tests formatter/filter/queue without dispatching).
+- Typed steps expose direction, message types, generation and a stable `SlotKey` for workbench links. For example, `/datachannel-manage?inspect=orders&debugger=to-local%231` opens the first inbound sampling slot across channel rebuilds. `debugger=1` opens the default sampler. Local options can opt into a safe diagnostic projection with `IChannelMiddlewareOptions.GetDiagnostics()`. A stage’s filtered count measures evaluations. Kafka separately reports filters confirmed by the broker.
+- Use the current opaque `ComponentKey` with `GetMiddlewareByKeyAsync<T>(channelId, key)` for runtime actions. `MessageDebuggerMiddleware` captures payloads before endpoint dispatch (captured messages do not prove downstream receipt; Simulate message tests formatter/filter/queue without dispatching).

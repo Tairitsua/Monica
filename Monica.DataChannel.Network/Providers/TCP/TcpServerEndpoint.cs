@@ -23,8 +23,9 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
     {
         if (Metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The TCP endpoint is input-only.");
-        var key = data.Metadata.GetOrDefault("ConnectionName") as string;
-        var bytes = TransportPayload.GetBytes(data.Data);
+        var write = data.Data as TcpWrite;
+        var key = write is null ? data.Metadata.GetOrDefault("ConnectionName") as string : write.ConnectionName;
+        var bytes = write?.Payload ?? TransportPayload.GetBytes(data.Data);
         var clients = runtime.GetServerClients(Metadata.ServerAddress.Key)
             .Where(client => client.Connected && (key is null || client.ConnectionName == key)).ToArray();
         if (clients.Length == 0)
@@ -42,10 +43,19 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
         _server.ReceivedMsgEvent = async (eventArgs, token) =>
         {
             if (Metadata.Direction == ConnectionDirection.Output) return;
-            var data = CreateData(eventArgs.Data);
+            if (Pipe.UsesTypedMessages && eventArgs.Reader is { } reader)
+            {
+                await reader.DeliverAsync(eventArgs.Data, DeliverMessageAsync, token);
+                return;
+            }
+            var data = CreateData(Pipe.UsesTypedMessages
+                ? new TcpChunk(eventArgs.Data, eventArgs.ConnectionName, eventArgs.ConnectionEpoch) : eventArgs.Data);
             data.CancellationToken = token;
-            data.Metadata.Set("ConnectionName", eventArgs.ConnectionName);
-            data.Metadata.Set("ConnectionEpoch", eventArgs.ConnectionEpoch);
+            if (!Pipe.UsesTypedMessages)
+            {
+                data.Metadata.Set("ConnectionName", eventArgs.ConnectionName);
+                data.Metadata.Set("ConnectionEpoch", eventArgs.ConnectionEpoch);
+            }
             await SendDataAsync(data);
         };
         _server.Init(metadata, logger);

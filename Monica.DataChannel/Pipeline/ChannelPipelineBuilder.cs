@@ -16,6 +16,30 @@ namespace Monica.DataChannel.Pipeline;
 /// </summary>
 public class ChannelPipelineBuilder
 {
+    internal TypedChannelPlan? TypedPlan { get; private set; }
+
+    internal void Configure(ChannelOptions options)
+    {
+        var plan = DataChannelRegistrationValidator.Require(options);
+        _innerEndpointMetadata = plan.Local;
+        InnerCoreType = plan.Local.GetCommunicationCoreType();
+        _outerEndpointMetadata = plan.Peer;
+        OuterCoreType = plan.Peer.GetCommunicationCoreType();
+        TypedPlan = plan;
+    }
+
+    internal void ValidateTypedServices(IServiceProvider provider)
+    {
+        if (TypedPlan is not { } plan || provider.GetService<IServiceProviderIsService>() is not { } registry) return;
+        foreach (var direction in new[] { plan.ToLocal, plan.ToPeer }.OfType<ChannelDeliveryPlan>())
+            for (var i = 0; i < direction.Steps.Length; i++)
+                try { direction.Steps[i].ValidateServices(registry); }
+                catch (InvalidOperationException error)
+                {
+                    throw new InvalidOperationException($"Channel '{Id}', {direction.Direction}, stage {i}: {error.Message}", error);
+                }
+    }
+
     private CommunicationOptions? _innerEndpointMetadata;
     private CommunicationOptions? _outerEndpointMetadata;
 
@@ -172,6 +196,7 @@ public class ChannelPipelineBuilder
 
             pipeline = new ChannelPipeline(inner, outer, Id, observableManager, logger, options.RecentExceptionToKeep, GroupId);
             pipeline.SetMiddlewares(middlewares);
+            if (TypedPlan is { } typed) pipeline.SetTypedPlan(typed, provider);
             return pipeline;
         }
         catch (Exception original)

@@ -1,4 +1,5 @@
 using System.Net;
+using Monica.DataChannel.Abstractions.Communication;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 
@@ -41,6 +42,7 @@ internal sealed partial class TcpServerExtends
             {
                 Client = client,
                 Connected = true,
+                Framing = metadata.Direction == ConnectionDirection.Output ? null : metadata.Framing,
                 ConnectionName = name
             };
             _runtime.RegisterServerClient(group, name, connection);

@@ -123,6 +123,9 @@ public sealed class ChannelEvidence
             .OrderBy(component => component.Ordinal).ToArray();
         Transforms = status.Middlewares.Where(component => component.Stage == PipelineComponentStage.Transform)
             .OrderBy(component => component.Ordinal).ToArray();
+        ToLocal = Transforms.Where(component => component.Direction == ChannelFlow.PeerToLocal).ToArray();
+        ToPeer = Transforms.Where(component => component.Direction == ChannelFlow.LocalToPeer).ToArray();
+        CapturePoints = status.Middlewares.Where(component => component.CanDebugMessages).ToArray();
         var consumers = new[] { status.OuterEndpoint.InputStatus?.Progress, status.InnerEndpoint.InputStatus?.Progress }
             .OfType<InputDeliveryProgress>().ToArray();
         Blocked = consumers.SelectMany(progress => progress.BlockedPartitions).ToArray();
@@ -140,6 +143,15 @@ public sealed class ChannelEvidence
     public string Initialization { get; }
     public IReadOnlyList<PipelineComponentInfo> Configuration { get; }
     public IReadOnlyList<PipelineComponentInfo> Transforms { get; }
+    public IReadOnlyList<PipelineComponentInfo> ToLocal { get; }
+    public IReadOnlyList<PipelineComponentInfo> ToPeer { get; }
+    public IReadOnlyList<PipelineComponentInfo> CapturePoints { get; }
+    public bool HasToLocal => Status.Flow is ChannelFlow.PeerToLocal or ChannelFlow.Duplex;
+    public bool HasToPeer => Status.Flow is ChannelFlow.LocalToPeer or ChannelFlow.Duplex;
+    public long? FilteredMessages => Transforms.Any(component => component.FilteredMessages.HasValue)
+        ? Transforms.Sum(component => component.FilteredMessages.GetValueOrDefault())
+        : null;
+    public int ActiveCaptureCount => CapturePoints.Count(component => component.IsDebuggerActive);
     public IReadOnlyList<BlockedInputPartition> Blocked { get; }
     public IReadOnlyList<string> CommitErrors { get; }
     public long UncommittedRetry { get; }
@@ -152,10 +164,19 @@ public sealed class ChannelEvidence
     internal bool MatchesTransport(string transport) =>
         string.Equals(DataChannelVisual.Transport(Status.OuterEndpoint), transport, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(DataChannelVisual.Transport(Status.InnerEndpoint), transport, StringComparison.OrdinalIgnoreCase);
-    public PipelineComponentInfo? Debugger =>
-        Status.Middlewares.FirstOrDefault(component => component.IsDebuggerActive) ??
-        Status.Middlewares.FirstOrDefault(component => component.CanDebugMessages);
-    public ConnectionDirection? Direction => Status.OuterEndpoint.EndpointDirection;
+    public PipelineComponentInfo? Debugger => CapturePoints.FirstOrDefault(component => component.IsDebuggerActive) ??
+        CapturePoints.FirstOrDefault();
+
+    public PipelineComponentInfo? FindDebugger(string? key) => key is null
+        ? Debugger
+        : CapturePoints.FirstOrDefault(component => DataChannelVisual.MatchesKey(component, key));
+    public ConnectionDirection? Direction => Status.Flow switch
+    {
+        ChannelFlow.PeerToLocal => ConnectionDirection.Input,
+        ChannelFlow.LocalToPeer => ConnectionDirection.Output,
+        ChannelFlow.Duplex => ConnectionDirection.InputAndOutput,
+        _ => Status.OuterEndpoint.EndpointDirection
+    };
     public string Id => Status.Id;
     public string? Group => string.IsNullOrEmpty(Status.GroupId) ? null : Status.GroupId;
     public int Retained => Status.ExceptionCount;
@@ -218,6 +239,41 @@ internal static partial class DataChannelVisual
             builder.CloseElement();
             builder.AddContent(1, part);
         }
+    };
+
+    public static string SelectionKey(PipelineComponentInfo component) => component.SlotKey ?? component.ComponentKey;
+
+    public static bool MatchesKey(PipelineComponentInfo component, string? key) =>
+        key is not null && (key == component.SlotKey || key == component.ComponentKey);
+
+    public static string LocalName(ChannelEvidence channel) =>
+        channel.Status.LocalContract?.ReceiverType ??
+        (channel.Status.LocalContract is { IsApplication: true, SourceType: { } writerType }
+            ? WriterName(writerType) : EndpointName(channel.Status.InnerEndpoint));
+
+    public static string WriterName(string type) => $"Writer<{type}>";
+
+    public static string StepKindKey(PipelineComponentInfo component) => component.IsFilter ? "Typed:Filter" :
+        component.CanDebugMessages && component.Direction is not null ? "Typed:Capture" :
+        $"Pipeline:ComponentKinds:{DataChannelPresentation.KindKey(component.Type)}";
+
+    public static string StepKindRole(PipelineComponentInfo component) => component.IsFilter ? "mo-vl-role--warning" :
+        component.CanDebugMessages ? "mo-vl-role--info" : "mo-vl-role--third";
+
+    public static string StepCountKey(int count) => count == 1 ? "Typed:SingleStep" : "Typed:Steps";
+
+    public static string TrackTitleKey(bool toLocal) => toLocal ? "Typed:ToLocalTitle" : "Typed:ToPeerTitle";
+
+    public static string TrackNameKey(ChannelFlow? direction) =>
+        direction == ChannelFlow.LocalToPeer ? "Design:Sheet:ToPeer" : "Design:Sheet:ToLocal";
+
+    public static string FramingTitleKey(string? lifetime) => lifetime switch
+    {
+        "Connection" => "Typed:Framing:Connection",
+        "PortOpen" => "Typed:Framing:PortOpen",
+        "Datagram" => "Typed:Framing:Datagram",
+        "ConsecutiveSender" => "Typed:Framing:ConsecutiveSender",
+        _ => "Typed:Framing:Title"
     };
 
     public static string ShortOwner(string owner) => owner[(owner.LastIndexOf('.') + 1)..];

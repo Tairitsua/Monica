@@ -27,7 +27,7 @@ public class TcpClientEndpoint(
     {
         if (Metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The TCP endpoint is input-only.");
-        return GetClient().SendMsg(TransportPayload.GetBytes(data.Data), logger, data.CancellationToken);
+        return GetClient().SendMsg(data.Data is TcpWrite write ? write.Payload : TransportPayload.GetBytes(data.Data), logger, data.CancellationToken);
     }
 
     /// <inheritdoc />
@@ -39,10 +39,19 @@ public class TcpClientEndpoint(
         _client.MsgReceivedEvent = async (eventArgs, token) =>
         {
             if (Metadata.Direction == ConnectionDirection.Output) return;
-            var data = CreateData(eventArgs.Data);
+            if (Pipe.UsesTypedMessages && eventArgs.Reader is { } reader)
+            {
+                await reader.DeliverAsync(eventArgs.Data, DeliverMessageAsync, token);
+                return;
+            }
+            var data = CreateData(Pipe.UsesTypedMessages
+                ? new TcpChunk(eventArgs.Data, eventArgs.ConnectionName, eventArgs.ConnectionEpoch) : eventArgs.Data);
             data.CancellationToken = token;
-            data.Metadata.Set("ConnectionName", eventArgs.ConnectionName);
-            data.Metadata.Set("ConnectionEpoch", eventArgs.ConnectionEpoch);
+            if (!Pipe.UsesTypedMessages)
+            {
+                data.Metadata.Set("ConnectionName", eventArgs.ConnectionName);
+                data.Metadata.Set("ConnectionEpoch", eventArgs.ConnectionEpoch);
+            }
             await SendDataAsync(data);
         };
         _client.Init(metadata, logger);
