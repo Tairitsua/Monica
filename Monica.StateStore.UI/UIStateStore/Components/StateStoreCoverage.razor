@@ -36,7 +36,7 @@
                     Result.TotalCount > 0 ? ((double)shown / Result.TotalCount).ToString("P2", CultureInfo.CurrentCulture) : "0"]
                 @if (main is not null)
                 {
-                    <span> @L["Evidence:NamespaceFinding", Number(main.Count), Label(main.Prefix)]</span>
+                    @(" ")@L["Evidence:NamespaceFinding", Number(main.Count), Label(main.Prefix)]
                 }
             }
         </p>

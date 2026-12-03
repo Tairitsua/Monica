@@ -268,7 +268,7 @@
                                                 <td role="cell" data-label="@L["EnumInfoViewer:Panels:DescriptionColumn"]">
                                                     @if (description.Text is { } text)
                                                     {
-                                                        <MudHighlighter Text="@text" HighlightedTexts="@desk.Terms" Class="er-mark" />
+                                                        <span><MudHighlighter Text="@text" HighlightedTexts="@desk.Terms" Class="er-mark" /></span>
                                                     }
                                                     else
                                                     {
