@@ -20,8 +20,7 @@ public sealed partial class ChatPageState
     /// <summary>Creates and selects a durable conversation.</summary>
     public async Task CreateNewSessionAsync() => _ = await RunHistoryOperationAsync(async () =>
     {
-        if (!await DiscardAttachmentsAsync()) return false;
-        if (await TryCreateSessionAsync() is null) return false;
+        if (await TryCreateSessionAsync(discardAttachments: true) is null) return false;
         InspectedStep = null;
         return true;
     });
@@ -93,15 +92,12 @@ public sealed partial class ChatPageState
         finally { IsHistoryUpdating = false; NotifyStateChanged(); }
     }
 
-    private async Task<ChatSession?> TryCreateSessionAsync()
+    private async Task<ChatSession?> TryCreateSessionAsync(bool discardAttachments = false)
     {
         if (_disposed || workspace.HasLoadFailure) return null;
         RefreshProviders();
-        if (string.IsNullOrWhiteSpace(CurrentProviderId))
-        {
-            SetError(localizer["Provider:NoChatProvider"]);
-            return null;
-        }
+        if (Providers.Count == 0) return null;
+        if (discardAttachments && !await DiscardAttachmentsAsync()) return null;
         var result = await chatFacade.CreateSessionAsync(CurrentProviderId, CurrentModelName,
             systemPrompt: _options.DefaultSystemPrompt, runtimeContext: BuildRuntimeContext(SelectedKnowledgeBaseIds), ct: _lifetime.Token);
         var error = result.WithoutData();

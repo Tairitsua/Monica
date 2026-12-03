@@ -1,30 +1,31 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
 
 @if (_visible && !string.IsNullOrEmpty(ErrorMessage))
 {
-    <MudAlert Icon="@MoIcons.Error" CloseIcon="@MoIcons.Close" Severity="Severity.Error"
-              Variant="Variant.Outlined"
-              Dense="true"
-              Class="chat-error-alert"
-              ShowCloseIcon="Dismissible"
-              CloseIconClicked="@HandleDismiss">
-        <div class="error-content">
-            <MudText Typo="Typo.body2">@ErrorMessage</MudText>
-            @if (ShowRetry)
-            {
-                <MudButton Ripple="false" Variant="Variant.Text"
-                           Color="Color.Error"
-                           Size="Size.Small"
-                           StartIcon="@MoIcons.Refresh"
-                           OnClick="@HandleRetry"
-                           Class="mo-vl-button retry-button">
-                    @L["Chat:Actions:Retry"]
-                </MudButton>
-            }
-        </div>
-    </MudAlert>
+    <div class="chat-error-alert" role="alert">
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">
+            <div class="error-content">
+                <span>@ErrorMessage</span>
+                @if (ShowRetry || Dismissible)
+                {
+                    <div class="error-actions">
+                        @if (ShowRetry)
+                        {
+                            <button type="button" class="mo-vl-link" @onclick="HandleRetry">@L["Chat:Actions:Retry"]</button>
+                        }
+                        @if (Dismissible)
+                        {
+                            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Close" Size="Size.Small"
+                                           OnClick="HandleDismiss" aria-label="@L["Common:Close"]" />
+                        }
+                    </div>
+                }
+            </div>
+        </MoSemanticCallout>
+    </div>
 }
 
 @code {

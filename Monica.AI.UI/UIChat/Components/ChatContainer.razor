@@ -4,6 +4,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Support
 @using Monica.UI.Shell.Support
+@using Monica.UI.Shared.Components.Visual
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 @inject IJSRuntime JSRuntime
@@ -13,27 +14,27 @@
         @ReadingGuide("left")
         @ReadingGuide("right")
     </div>
-    @if (State.HasHistoryConflict)
+    @if (!ReadySelection)
     {
-        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
-            @L["Workbench:HistoryConflict"]
-            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
-        </MudAlert>
+        <div class="chat-stage-notice">
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error"
+                               Title="@L[HasReadyModel ? "Workspace:ChatSelectionUnavailable" : "Workspace:ChatNoReadyModels"]">
+                @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
+                @if (CanManageProviders)
+                {
+                    @(" ")<a class="mo-vl-link chat-stage-action" href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@(L[HasReadyModel ? "Workspace:ChatOpenProviders" : "Workspace:ChatFixProviders"].Value) <span aria-hidden="true">→</span></a>
+                }
+            </MoSemanticCallout>
+        </div>
     }
-    else if (State.HasHistoryLoadFailure)
+    @if (State.HasHistoryConflict || State.HasHistoryLoadFailure)
     {
-        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">
-            @L["Chat:History:Warnings:StorageUnavailable"]
-            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" OnClick="@State.ReloadHistoryAsync" Disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</MudButton>
-        </MudAlert>
-    }
-    @if (!HasReadyModel || !ReadySelection)
-    {
-        <div class="chat-readiness-block">
-            <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Error" Variant="Variant.Outlined">
-                <strong>@L[HasReadyModel ? "Workspace:ChatSelectionUnavailable" : "Workspace:ChatNoReadyModels"]</strong> @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
-                @if (CanManageProviders) { <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@L["Workspace:ChatOpenProviders"]</MudButton> }
-            </MudAlert>
+        <div class="chat-stage-notice">
+            <MoSemanticCallout Compact="true" Severity="@(State.HasHistoryConflict ? MoVisualRole.Warning : MoVisualRole.Error)"
+                               Title="@L[State.HasHistoryConflict ? "Workbench:HistoryConflictTitle" : "Workbench:HistoryUnavailableTitle"]">
+                @L[State.HasHistoryConflict ? "Workbench:HistoryConflict" : "Chat:History:Warnings:StorageUnavailable"]
+                @(" ")<button type="button" class="mo-vl-link chat-stage-action" @onclick="State.ReloadHistoryAsync" disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</button>
+            </MoSemanticCallout>
         </div>
     }
     <ChatErrorDisplay ErrorMessage="@State.ErrorMessage" OnDismissed="@State.DismissError" />
@@ -51,14 +52,17 @@
     else
     {
         <ChatMessageList @key="State.CurrentSessionId" Session="@State.CurrentSession" EnableMarkdown="@State.EnableMarkdown"
-                         EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending" Starters="@ConversationStarters" OnStarter="UseStarterAsync"
-                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
-    }
-    @if (!ShowTrajectory && State.PendingExternalApproval is { } pending)
-    {
-        <div class="chat-readiness-block"><MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">
-            <strong>@L["Chat:Approval:Title"]</strong> <code>@pending.SkillName / @pending.ScriptName</code>
-        </MudAlert></div>
+                         EnableAutoScroll="@State.EnableAutoScroll" IsSending="@State.IsSending" CanSend="@(ReadySelection && !State.IsInputBlocked)" Starters="@ConversationStarters" OnStarter="UseStarterAsync"
+                         OnEditMessage="@State.EditMessageAsync" OnRetryMessage="@State.RetryMessageAsync" OnInspect="@OnInspect" OnInspectSystem="@OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel">
+            <PendingApproval>
+                @if (State.PendingExternalApproval is { } pending)
+                {
+                    <ChatExternalApprovalCard @key="pending.ApprovalId" Request="@pending"
+                                              Decision="@(approved => State.DecideExternalApproval(pending, approved))"
+                                              Review="@(() => State.ReviewExternalApprovalAsync(pending))" />
+                }
+            </PendingApproval>
+        </ChatMessageList>
     }
     <div class="chat-composer-host" hidden="@ShowTrajectory">
     <ChatInputArea @ref="_composer" CanSend="@ReadySelection" Disabled="@State.IsInputBlocked" IsSending="@State.IsSending" IsUploading="@State.IsUploading"
@@ -94,8 +98,8 @@
     [Parameter] public string? TrajectoryTab { get; set; }
     /// <summary>Reports inspection tab changes to the route owner.</summary>
     [Parameter] public EventCallback<string?> TrajectoryTabChanged { get; set; }
-    private bool HasReadyModel => State.Providers.Any(provider => provider.IsValid && provider.SupportedModels?.OfType<LLMModelInfo>().Any() == true);
-    private bool ReadySelection => State.CurrentModel is not null && State.Providers.Any(provider => provider.IsValid && provider.ProviderId == State.CurrentProviderId);
+    private bool HasReadyModel => State.Providers.Count > 0;
+    private bool ReadySelection => State.CurrentModel is not null;
     private ElementReference _root;
     private ChatInputArea? _composer;
 

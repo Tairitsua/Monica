@@ -1,0 +1,10 @@
+.chat-approval-card { min-width: 0; }
+.chat-approval-card p { margin: 0 0 8px; }
+.approval-card-actions { margin-top: 10px; }
+.chat-approval-card ::deep .approval-reject {
+    background: color-mix(in srgb, var(--mud-palette-error) 10%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mud-palette-error) 82%, var(--mud-palette-text-primary));
+}
+.chat-approval-card ::deep .approval-reject:hover {
+    background: color-mix(in srgb, var(--mud-palette-error) 18%, var(--mud-palette-surface));
+}

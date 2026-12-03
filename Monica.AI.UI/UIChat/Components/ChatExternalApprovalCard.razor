@@ -1,0 +1,32 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@using Monica.UI.Shared.Components.Json
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<AIResource> L
+
+<div class="chat-approval-card">
+    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Chat:Approval:PendingTitle"]">
+        <p>@L["Chat:Approval:PendingDescription", Request.SkillName, Request.ScriptName]</p>
+        <MoJson Value="@Request.Arguments" AllowPlainText="true" WrapLines="true" MaxHeight="200px"
+                ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" Label="@L["Chat:Approval:Arguments"]" />
+        <div class="mo-vl-actions approval-card-actions">
+            <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small"
+                       StartIcon="@MoIcons.Check" OnClick="@(() => Decision.InvokeAsync(true))">@L["Chat:Approval:Approve"]</MudButton>
+            <MudButton Class="mo-vl-button approval-reject" Ripple="false" Color="Color.Error" Variant="Variant.Text" Size="Size.Small"
+                       StartIcon="@MoIcons.Close" OnClick="@(() => Decision.InvokeAsync(false))">@L["Chat:Approval:Reject"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small"
+                       OnClick="Review">@L["Chat:Approval:Review"]</MudButton>
+        </div>
+    </MoSemanticCallout>
+</div>
+
+@code {
+    /// <summary>The pending external script and its captured arguments.</summary>
+    [Parameter, EditorRequired] public required ChatApprovalRequestEvent Request { get; set; }
+
+    /// <summary>Applies the operator's explicit approval or rejection.</summary>
+    [Parameter, EditorRequired] public EventCallback<bool> Decision { get; set; }
+
+    /// <summary>Opens the full review for the same request.</summary>
+    [Parameter, EditorRequired] public EventCallback Review { get; set; }
+}

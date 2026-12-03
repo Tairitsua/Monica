@@ -1,4 +1,5 @@
 @using Monica.UI.Shared.Components.Json
+@using Monica.UI.Shared.Components.Visual
 @using Monica.AI.Chat.Models
 @using Monica.AI.UI.Localization
 @using Microsoft.Extensions.Localization
@@ -7,9 +8,9 @@
 <MudDialog DefaultFocus="DefaultFocus.FirstChild" ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
     <DialogContent>
         <div class="approval-content">
-            <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Chat:Approval:PendingTitle"]">
                 @L["Chat:Approval:Warning"]
-            </MudAlert>
+            </MoSemanticCallout>
             <dl>
                 <dt>@L["Chat:Approval:Skill"]</dt><dd>@Request.SkillName</dd>
                 <dt>@L["Chat:Approval:Script"]</dt><dd>@Request.ScriptName</dd>

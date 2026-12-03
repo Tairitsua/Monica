@@ -101,6 +101,9 @@
       "Title": "Generation failed"
     },
     "Approval": {
+      "PendingTitle": "External script awaiting approval",
+      "PendingDescription": "Skill \"{0}\" is requesting permission to run subprocess script {1}. Review its source and arguments before continuing.",
+      "Review": "Review & decide",
       "Title": "External script approval",
       "Warning": "This skill is requesting permission to run an external file or subprocess script. Review its identity and arguments before continuing.",
       "Skill": "Skill",
@@ -129,7 +132,6 @@
   },
   "Provider": {
     "Label": "Provider",
-    "NoChatProvider": "No enabled chat-capable provider is available. Configure at least one provider with an LLM model and valid credentials.",
     "Settings": {
       "SystemPrompt": "System Prompt",
       "ReadOnlyMessage": "This view does not allow editing. You can select and copy the instructions.",
@@ -576,7 +578,9 @@
     "ZoomIn": "Zoom in",
     "ResetZoom": "Reset",
     "TimelineHelp": "Drag an interval to focus. Scroll to zoom. Input markers have no duration.",
-    "HistoryConflict": "This conversation changed elsewhere. Reload its saved version before continuing.",
+    "HistoryConflict": "Sending and edits are paused to avoid overwriting newer history. Reloading discards conflicting local changes.",
+    "HistoryConflictTitle": "Conversation history changed elsewhere",
+    "HistoryUnavailableTitle": "Conversation history is unavailable",
     "ReloadHistory": "Reload history",
     "ReloadHistoryConfirm": "Reloading discards your conflicting local edits. Continue?",
     "CompactionSettings": "Compaction settings",
@@ -977,8 +981,9 @@
     "Probe": "Probe",
     "NotProbed": "Not yet probed",
     "Duration": "Duration",
-    "ChatNoReadyModels": "No chat models are ready",
-    "ChatNoReadyHelp": "Enable a provider with a valid chat model before sending a message.",
+    "ChatNoReadyModels": "No enabled chat-capable provider is available",
+    "ChatNoReadyHelp": "Sending is locked: resolve provider validation errors or enable at least one chat provider with valid credentials in Providers & Models.",
+    "ChatFixProviders": "Fix in Providers & Models",
     "ChatOpenProviders": "Open Providers & Models",
     "ConversationSettingsHint": "Configure reading width, system prompt, and context compaction in one place.",
     "ReadingWidth": "Reading width",

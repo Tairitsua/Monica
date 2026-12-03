@@ -160,33 +160,55 @@ public sealed partial class ChatPageState
         }
         ct.ThrowIfCancellationRequested();
         if (approval is null || _disposed) return;
+        var decision = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _externalApprovalDecision = decision;
         PendingExternalApproval = approval;
         NotifyStateChanged();
-        DialogResult? resultDialog;
-        try
-        {
-            resultDialog = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer["Chat:Approval:Title"],
-                new DialogParameters { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
-                new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseOnEscapeKey = false }, ct);
-        }
+
+        bool approved;
+        try { approved = await decision.Task.WaitAsync(ct); }
         finally
         {
-            if (!_disposed)
-            {
-                PendingExternalApproval = null;
-                NotifyStateChanged();
-            }
+            _externalApprovalDecision = null;
+            PendingExternalApproval = null;
+            NotifyStateChanged();
         }
         ct.ThrowIfCancellationRequested();
         if (_disposed) return;
-        if (resultDialog is not { Canceled: false })
-        {
-            _ = await chatFacade.CancelAsync(session, CancellationToken.None);
-            return;
-        }
-        var approved = resultDialog.Data is true;
         await ConsumeStreamAsync(session, chatFacade.ContinueApprovalAsync(session, approval.ApprovalId, approved,
             approved ? localizer["Chat:Approval:ApprovedReason"] : localizer["Chat:Approval:RejectedReason"], ct), ct);
+    }
+
+    private TaskCompletionSource<bool>? _externalApprovalDecision;
+    private bool _reviewingExternalApproval;
+
+    internal void DecideExternalApproval(ChatApprovalRequestEvent approval, bool approved)
+    {
+        if (!_disposed && ReferenceEquals(PendingExternalApproval, approval))
+            _externalApprovalDecision?.TrySetResult(approved);
+    }
+
+    internal Task ReviewExternalApprovalAsync(ChatApprovalRequestEvent approval)
+    {
+        if (_disposed || _reviewingExternalApproval || !ReferenceEquals(PendingExternalApproval, approval)
+            || _requestCancellation is not { } request) return Task.CompletedTask;
+
+        _reviewingExternalApproval = true;
+        var token = request.Token;
+        return _operations.RunAsync(async _ =>
+        {
+            try
+            {
+                var result = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer["Chat:Approval:Title"],
+                    new DialogParameters { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
+                    new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true }, token);
+                if (result is { Canceled: false, Data: bool approved })
+                    DecideExternalApproval(approval, approved);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+            catch (Exception exception) { SetError(exception.Message); }
+            finally { _reviewingExternalApproval = false; }
+        });
     }
 
     /// <summary>Persists selected files before accepting them into a request.</summary>

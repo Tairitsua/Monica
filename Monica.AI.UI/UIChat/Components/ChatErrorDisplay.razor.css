@@ -1,15 +1,10 @@
-.chat-error-alert {
-    margin: 8px 16px;
-}
+.chat-error-alert { flex: none; margin: 12px 18px 0; }
 
 .error-content {
     display: flex;
-    align-items: center;
+    align-items: start;
     justify-content: space-between;
-    gap: 12px;
-    width: 100%;
+    gap: 8px 12px;
 }
-
-.retry-button {
-    flex-shrink: 0;
-}
+.error-content > span { min-width: 0; }
+.error-actions { display: flex; flex: none; align-items: center; gap: 6px; }

@@ -4,6 +4,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Models
 @using Monica.AI.UI.UIChat.Support
+@using Monica.UI.Shared.Components.Visual
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 @inject IStringLocalizer<AIResource> L
@@ -12,7 +13,9 @@
     <div class="composer-column">
     @if (ImageIncompatible || DocumentIncompatible)
     {
-        <MudAlert Icon="@MoIcons.Warning" Dense="true" Severity="Severity.Warning">@L[ImageIncompatible ? "Workbench:ImageUnsupported" : "Workbench:DocumentUnsupported"]</MudAlert>
+        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
+            @L[ImageIncompatible ? "Workbench:ImageUnsupported" : "Workbench:DocumentUnsupported"]
+        </MoSemanticCallout>
     }
     <ChatAttachments Attachments="@Attachments" SessionId="@SessionId" Removable="true" Disabled="@(IsSending || IsUploading || Disabled)" OnRemove="@OnRemoveAttachment" />
     <MudPaper Elevation="0" Class="input-container mo-self-painted">

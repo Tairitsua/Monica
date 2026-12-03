@@ -101,6 +101,9 @@
       "Title": "生成失败"
     },
     "Approval": {
+      "PendingTitle": "等待操作员审批外部脚本",
+      "PendingDescription": "技能「{0}」请求运行外部子进程脚本 {1}。请核验参数后再决定是否放行。",
+      "Review": "审查并决定",
       "Title": "外部脚本审批",
       "Warning": "此 Skill 正在请求运行外部文件或子进程脚本。继续前请检查脚本身份和参数。",
       "Skill": "Skill",
@@ -129,7 +132,6 @@
   },
   "Provider": {
     "Label": "Provider",
-    "NoChatProvider": "当前没有可用的聊天 Provider。请至少配置一个包含 LLM 模型且凭据有效的 Provider。",
     "Settings": {
       "SystemPrompt": "系统提示词",
       "ReadOnlyMessage": "此视图不允许编辑，可以选择并复制指令内容。",
@@ -576,7 +578,9 @@
     "ZoomIn": "放大",
     "ResetZoom": "重置",
     "TimelineHelp": "拖选区间以聚焦，滚动以缩放。输入标记不表示耗时。",
-    "HistoryConflict": "此会话已在其他位置更新，请重新加载已保存版本后继续。",
+    "HistoryConflict": "为避免覆盖更新后的对话记录，保存和发送操作已暂停。重新加载历史将丢弃本地冲突草稿。",
+    "HistoryConflictTitle": "会话历史已在其他标签页变更",
+    "HistoryUnavailableTitle": "会话历史不可用",
     "ReloadHistory": "重新加载历史",
     "ReloadHistoryConfirm": "重新加载将丢弃本地冲突的修改，是否继续？",
     "CompactionSettings": "压缩设置",
@@ -977,8 +981,9 @@
     "Probe": "探测",
     "NotProbed": "尚未探测",
     "Duration": "耗时",
-    "ChatNoReadyModels": "暂无可用的对话模型",
-    "ChatNoReadyHelp": "发送消息前，需启用一个配置有效对话模型的提供方。",
+    "ChatNoReadyModels": "当前没有可用的聊天提供方",
+    "ChatNoReadyHelp": "发送功能已锁定：请先在「提供方与模型」中修复配置校验错误或启用至少一个包含有效聊天模型的提供方。",
+    "ChatFixProviders": "前往提供方管理修复",
     "ChatOpenProviders": "前往提供方与模型",
     "ConversationSettingsHint": "集中调整会话阅读宽度、系统提示词与上下文压缩策略。",
     "ReadingWidth": "阅读宽度",

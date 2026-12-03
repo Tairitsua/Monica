@@ -27,19 +27,20 @@
             @foreach (var turn in Session.Turns)
             {
                 <section class="conversation-turn" @key="turn.Id">
-                    <ChatMessageItem Message="@turn.UserMessage" SessionId="@Session.SessionId" Disabled="@IsSending" OnEdit="@OnEditMessage" OnInspectReference="OnInspectReference" />
+                    <ChatMessageItem Message="@turn.UserMessage" SessionId="@Session.SessionId" Disabled="@(!CanSend || IsSending)" OnEdit="@OnEditMessage" OnInspectReference="OnInspectReference" />
                     @if (turn.AssistantMessage is { } assistant)
                     {
                         <ChatMessageItem Message="@assistant" SessionId="@Session.SessionId" EnableMarkdown="@EnableMarkdown"
                                          Steps="@turn.Steps" Status="@turn.Status" Running="@(turn.Status is ChatExecutionStatus.Running or ChatExecutionStatus.AwaitingApproval)"
-                                         Disabled="@IsSending" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" SystemChanges="@_systemChanges" OnInspectSystem="OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
+                                         Disabled="@(!CanSend || IsSending)" OnRetry="@OnRetryMessage" OnInspect="@OnInspect" SystemChanges="@_systemChanges" OnInspectSystem="OnInspectSystem" OnInspectReference="OnInspectReference" OnInspectModel="OnInspectModel" />
                     }
                     @foreach (var error in turn.ErrorMessages)
                     {
-                        <ChatErrorMessageItem Message="@error" OnRetry="@OnRetryMessage" />
+                        <ChatErrorMessageItem Message="@error" Disabled="@(!CanSend || IsSending)" OnRetry="@OnRetryMessage" />
                     }
                 </section>
             }
+            @PendingApproval
         </div>
     }
 </div>
@@ -49,6 +50,10 @@
 
     [Parameter] public ChatSession? Session { get; set; }
     [Parameter] public bool IsSending { get; set; }
+    /// <summary>Whether the selected route can regenerate a turn.</summary>
+    [Parameter] public bool CanSend { get; set; } = true;
+    /// <summary>The pending request control appended after the active turn.</summary>
+    [Parameter] public RenderFragment? PendingApproval { get; set; }
     [Parameter] public IReadOnlyList<string> Starters { get; set; } = [];
     [Parameter] public EventCallback<string> OnStarter { get; set; }
     [Parameter] public bool EnableMarkdown { get; set; } = true;
