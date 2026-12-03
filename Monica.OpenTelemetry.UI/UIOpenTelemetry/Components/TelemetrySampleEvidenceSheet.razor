@@ -4,18 +4,20 @@
 @inject MoTimeFormatter UiTime
 
 <MoSideSheet Open="Open" OpenChanged="OpenChanged" Title="@L["Inspector:Title"]" Width="540px"
-             Compact="true" FocusHeadingOnOpen="true">
+             Compact="true" InsetHeader="true" FocusHeadingOnOpen="true">
     <TitleContent>
         @if (Evidence is { } item)
         {
             var kindRole = new TelemetryInstrumentSummary(item.Instrument, 0).KindRole;
             <div class="telemetry-evidence-heading">
-                <MoIcon Icon="@MoIcons.ScanSearch" Size="1.3rem" />
+                <span class="mo-vl-tile @((double.IsFinite(item.Point.Value) ? kindRole : MoVisualRole.Error).ToCssClass())">
+                    <MoIcon Icon="@MoIcons.ScanSearch" Size="18px" />
+                </span>
                 <div>
                     <p class="telemetry-evidence-eyebrow">@L["Inspector:Title"]</p>
                     <h2>@L["Inspector:SampleTitle", item.SourceIndex]</h2>
                     <div class="telemetry-evidence-flags">
-                        <span class="mo-vl-badge @kindRole.ToCssClass()">@item.Instrument.Kind</span>
+                        <span class="mo-vl-capsule @kindRole.ToCssClass()">@item.Instrument.Kind</span>
                         @if (!double.IsFinite(item.Point.Value))
                         {
                             <span class="mo-vl-status mo-vl-status--pill mo-vl-role--error">@TelemetrySeriesData.Raw(item.Point.Value)</span>
@@ -54,7 +56,9 @@
                     <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
                                Disabled="@(evidence.SourceIndex >= series.Samples.Count - 1)"
                                OnClick="@(() => Step.InvokeAsync(evidence.SourceIndex + 1))">@L["Inspector:Next"]</MudButton>
-                    <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
+                    <span class="telemetry-evidence-copy mo-vl-role--primary">
+                        <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
+                    </span>
                 </div>
                 <section class="telemetry-evidence-primary">
                     <p>@L["Inspector:Reading"]</p>
@@ -69,7 +73,7 @@
                     <div class="telemetry-evidence-meta" title="@L["Inspector:DeploymentTime", UiTime.FormatZoneLabel(point.TimestampUtc)]">
                         <time class="mo-vl-mono" datetime="@utc">@UiTime.Format(point.TimestampUtc)</time>
                         <span class="mo-vl-sep" aria-hidden="true"></span>
-                        <MoCopyButton Value="@utc" Label="@L["Inspector:CopyUtc"]"><code>@utc</code></MoCopyButton>
+                        <code>@utc</code><MoCopyButton Value="@utc" Label="@L["Inspector:CopyUtc"]" />
                     </div>
                 </section>
                 <section>
@@ -77,13 +81,19 @@
                     <dl class="telemetry-evidence-lines">
                         <div>
                             <dt>@L["Inspector:InstrumentId"]</dt>
-                            <dd><MoCopyButton Value="@instrument.InstrumentId" Label="@L["Inspector:CopyInstrument"]"><code>@(instrument.InstrumentId ?? "—")</code></MoCopyButton></dd>
+                            <dd><code>@(instrument.InstrumentId ?? "—")</code><MoCopyButton Value="@instrument.InstrumentId" Label="@L["Inspector:CopyInstrument"]" /></dd>
                         </div>
                         <div>
                             <dt>@L["Inspector:Meter"]</dt>
-                            <dd><code>@instrument.MeterName@if (instrument.MeterVersion is { Length: > 0 } version) { @($" · v{version}") }</code></dd>
+                            <dd>
+                                <code>@instrument.MeterName</code>
+                                @if (instrument.MeterVersion is { Length: > 0 } version)
+                                {
+                                    <span class="mo-vl-badge mo-vl-role--neutral">@($"v{version}")</span>
+                                }
+                            </dd>
                         </div>
-                        <div><dt>@L["Registry:KindSource"]</dt><dd>@instrument.Kind · @L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]</dd></div>
+                        <div><dt>@L["Inspector:KindSource"]</dt><dd>@instrument.Kind · @L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]</dd></div>
                         <div><dt>@L["Inspector:DeclaredUnit"]</dt><dd><code>@(instrument.Unit ?? L["Series:Unitless"].Value)</code></dd></div>
                         <div><dt>@L["Inspector:SnapshotBuilt"]</dt><dd><code>@UtcText(evidence.SnapshotTimestampUtc)</code></dd></div>
                         <div><dt>@L["Inspector:ViewRead"]</dt><dd><code>@UtcText(evidence.CapturedAt)</code></dd></div>
@@ -95,11 +105,11 @@
                         <div><dt>@L["Inspector:SourceIndex"]</dt><dd><code>#@evidence.SourceIndex</code></dd></div>
                         <div>
                             <dt>@L["Inspector:SeriesKey"]</dt>
-                            <dd><MoCopyButton Value="@escaped" Label="@L["Inspector:CopyKey"]"><code>@escaped</code></MoCopyButton></dd>
+                            <dd><code>@escaped</code><MoCopyButton Value="@escaped" Label="@L["Inspector:CopyKey"]" /></dd>
                         </div>
                         <div>
                             <dt>@L["Inspector:SeriesUtf16"]</dt>
-                            <dd><MoCopyButton Value="@encoded" Label="@L["Inspector:CopyUtf16"]"><code>@encoded</code></MoCopyButton></dd>
+                            <dd><code>@encoded</code><MoCopyButton Value="@encoded" Label="@L["Inspector:CopyUtf16"]" /></dd>
                         </div>
                         <div><dt>@L["TagTable:Samples"]</dt><dd>@series.RetainedSampleCount.ToString("N0")</dd></div>
                         <div><dt>@L["Series:SampleValidity"]</dt><dd>@L["Series:ValiditySummary", series.FiniteSampleCount, series.NonFiniteSampleCount]</dd></div>
@@ -120,7 +130,7 @@
                             @foreach (var tag in series.Tags)
                             {
                                 <div><dt><code>@tag.Key</code></dt>
-                                    <dd><MoCopyButton Value="@($"{tag.Key}={tag.Value}")" Label="@L["Inspector:CopyTag", tag.Key]"><code>@tag.Value</code></MoCopyButton></dd>
+                                    <dd><code>@tag.Value</code><MoCopyButton Value="@($"{tag.Key}={tag.Value}")" Label="@L["Inspector:CopyTag", tag.Key]" /></dd>
                                 </div>
                             }
                         </dl>

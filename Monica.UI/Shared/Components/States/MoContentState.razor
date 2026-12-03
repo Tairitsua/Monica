@@ -1,4 +1,4 @@
-<div class="mo-content-state @(Compact ? "mo-content-state--compact" : null) @Class"
+<div class="mo-content-state @(Compact ? "mo-content-state--compact" : null) @(AlignStart ? "mo-content-state--start" : null) @Class"
      role="@(Loading ? "status" : null)" aria-busy="@(Loading ? "true" : null)" @attributes="AdditionalAttributes">
     @ChildContent
 </div>
@@ -12,6 +12,9 @@
 
     /// <summary>Gets or sets the compact treatment for a nested card or table; false reserves a standard results region.</summary>
     [Parameter] public bool Compact { get; set; }
+
+    /// <summary>Aligns standalone state content to the reading edge and sizes the region to its content.</summary>
+    [Parameter] public bool AlignStart { get; set; }
 
     /// <summary>Gets or sets an optional identification class. The shared component owns alignment and spacing.</summary>
     [Parameter] public string? Class { get; set; }

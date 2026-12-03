@@ -11,30 +11,41 @@
     @if (CurrentGroup is { IsValid: false } invalidGroup)
     {
         <MoContentState Class="doc-content-state">
-            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size="18px" /></span>
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size="22px" /></span>
             <h2>@L["MarkdownViewer:States:GroupUnavailable"]</h2>
             <p>@L["MarkdownViewer:States:GroupUnavailableDescription"]</p>
-            <code class="state-path">@invalidGroup.BasePath</code>
+            <div class="state-evidence mo-vl-role--warning">
+                <span class="state-evidence-label">@L["MarkdownViewer:Workbench:RegisteredPath"]</span>
+                <div class="state-path-row">
+                    <code>@invalidGroup.BasePath</code>
+                    <MoCopyButton Value="@invalidGroup.BasePath" Label="@L["MarkdownViewer:Workbench:CopyPath"]" />
+                </div>
+            </div>
+            @CatalogFaultActions
         </MoContentState>
     }
     else if (CurrentGroup is { MultilingualLayoutError: not null } layoutErrorGroup)
     {
         <MoContentState Class="doc-content-state">
-            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.FolderCheck" Size="18px" /></span>
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.FolderCheck" Size="22px" /></span>
             <h2>@L["MarkdownViewer:States:MultilingualLayoutInvalid"]</h2>
             <p>@L["MarkdownViewer:States:MultilingualLayoutInvalidDescription"]</p>
             @if (layoutErrorGroup.MultilingualLayoutErrorPaths.Count > 0)
             {
-                <div class="state-paths">
-                    <b>@L["MarkdownViewer:States:InvalidLanguageLayoutPaths"]</b>
-                    <ul>
+                <div class="state-evidence mo-vl-role--warning">
+                    <span class="state-evidence-label">@L["MarkdownViewer:States:InvalidLanguageLayoutPaths"]</span>
+                    <ul class="state-path-list">
                         @foreach (var path in layoutErrorGroup.MultilingualLayoutErrorPaths)
                         {
-                            <li><code>@path</code></li>
+                            <li class="state-path-row">
+                                <code>@path</code>
+                                <MoCopyButton Value="@path" Label="@L["MarkdownViewer:Workbench:CopyPath"]" />
+                            </li>
                         }
                     </ul>
                 </div>
             }
+            @CatalogFaultActions
         </MoContentState>
     }
     else if (IsLoading)
@@ -44,48 +55,56 @@
             <h2>@L["MarkdownViewer:States:LoadingDocument"]</h2>
         </MoContentState>
     }
-    else if (ContentError is not null || IsTreeUnavailable)
-    {
-        <MoContentState Class="doc-content-state">
-            <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
-            <h2>@(IsTreeUnavailable ? L["MarkdownViewer:States:TreeFailed"] : L["MarkdownViewer:States:ContentFailed"])</h2>
-            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Ripple="false" OnClick="OnRetry">
-                @L["MarkdownViewer:Workbench:Retry"]
-            </MudButton>
-        </MoContentState>
-    }
     else if (MissingTranslation is { } missing)
     {
         <MoContentState Class="doc-content-state">
-            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Languages" Size="18px" /></span>
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Languages" Size="22px" /></span>
             <h2>@L["MarkdownViewer:States:DocumentLanguageMissing", GetMissingTranslationLanguageLabel()]</h2>
             <p>@L["MarkdownViewer:States:DocumentLanguageMissingDescription"]</p>
-            <code class="state-path">@missing.DocumentRelativePath</code>
-            <div class="translation-actions">
+            <div class="state-evidence mo-vl-role--info">
+                <span class="state-evidence-label">@L["MarkdownViewer:Workbench:DocumentPath"]</span>
+                <code>@missing.DocumentRelativePath</code>
+            </div>
+            <span class="state-note">@L["MarkdownViewer:Workbench:AvailableTranslations"]</span>
+            <div class="state-actions">
                 @foreach (var language in Languages.Where(language => CurrentGroup?.FindDocument(missing.DocumentRelativePath, language.Culture) is not null))
                 {
-                    <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Outlined" StartIcon="@MoIcons.Globe" Ripple="false"
+                    <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Globe" Ripple="false"
                                OnClick="@(() => OnLanguageChanged.InvokeAsync(language.Culture))">
                         @L["MarkdownViewer:Workbench:SwitchTo", MarkdownLanguageLabels.GetLabel(language, L)]
                     </MudButton>
                 }
+                @BackToAtlas
             </div>
         </MoContentState>
     }
     else if (UnknownDocumentPath is { } unknown)
     {
         <MoContentState Class="doc-content-state">
-            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.SearchOff" Size="18px" /></span>
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.FileSearch" Size="22px" /></span>
             <h2>@L["MarkdownViewer:Workbench:UnknownDocument"]</h2>
-            <p>@L["MarkdownViewer:Workbench:UnknownDocumentHelp"]</p>
-            <code class="state-path">@unknown</code>
-            @if (CurrentGroup is { } group)
-            {
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" StartIcon="@MoIcons.Grid"
-                           Href="@(new MarkdownViewerLocation(group.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri())">
-                    @L["MarkdownViewer:Workbench:Atlas"]
-                </MudButton>
-            }
+            <p>@L["MarkdownViewer:Workbench:UnknownDocumentHelp", unknown]</p>
+            <div class="state-actions">
+                @if (OnDocumentSelected.HasDelegate && Chapters.FirstOrDefault() is { } first)
+                {
+                    <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" Ripple="false" StartIcon="@MoIcons.FileText"
+                               OnClick="@(() => OnDocumentSelected.InvokeAsync(first))">
+                        @L["MarkdownViewer:Workbench:OpenFirstDocument"]
+                    </MudButton>
+                }
+                @BackToAtlas
+            </div>
+        </MoContentState>
+    }
+    else if (ContentError is not null || Document is null && IsTreeUnavailable)
+    {
+        <MoContentState Class="doc-content-state" role="alert">
+            <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="22px" /></span>
+            <h2>@(ContentError is not null ? L["MarkdownViewer:States:ContentFailed"] : L["MarkdownViewer:States:TreeFailed"])</h2>
+            <p>@L["MarkdownViewer:Workbench:RetryDocumentHelp"]</p>
+            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Refresh" Ripple="false" OnClick="OnRetry">
+                @L["MarkdownViewer:Workbench:Retry"]
+            </MudButton>
         </MoContentState>
     }
     else if (Document is null)
@@ -122,15 +141,14 @@
         </nav>
         @if (SearchHit is { } hit && ContentError is null)
         {
-            <div class="article-search-hit">
-                <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true">
-                    <div class="article-search-message">
-                        <span>@(SearchHitFound == false ? L["MarkdownViewer:Workbench:HitUnavailable", hit] : L["MarkdownViewer:Workbench:Hit", hit])</span>
-                        <MudButton Class="mo-vl-button" Variant="Variant.Text" Size="Size.Small" Ripple="false" OnClick="OnClearSearchHit">
-                            @L["MarkdownViewer:Workbench:ClearHit"]
-                        </MudButton>
-                    </div>
-                </MoSemanticCallout>
+            <div class="article-search-hit" role="status">
+                <span class="article-search-message">
+                    <MoIcon Icon="@MoIcons.Search" Size="14px" />
+                    <span>@(SearchHitFound == false ? L["MarkdownViewer:Workbench:HitUnavailable", hit] : L["MarkdownViewer:Workbench:Hit", hit])</span>
+                </span>
+                <MudButton Class="mo-vl-button" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Close" Ripple="false" OnClick="OnClearSearchHit">
+                    @L["MarkdownViewer:Workbench:ClearHit"]
+                </MudButton>
             </div>
         }
         <article class="content-body" data-markdown-content-root="true"
@@ -146,15 +164,15 @@
             <div class="markdown-body" data-markdown-body="true">
                 @if (string.IsNullOrWhiteSpace(_strippedContent))
                 {
-                    <MoContentState Compact="true" Class="doc-content-state">
-                        <MoIcon Icon="@MoIcons.FileText" Size="20px" />
-                        <p>@L["MarkdownViewer:States:EmptyDocument"]</p>
-                    </MoContentState>
+                    <p class="empty-article">@L["MarkdownViewer:States:EmptyDocument"]</p>
                 }
                 else
                 {
                     <MoMarkdown @key="(DocumentIdentity, _strippedContent)"
                                 Value="@_strippedContent" ScopeKey="@Document.GroupKey"
+                                Styling="@ArticleStyling"
+                                FencedCodeCopyLabel="@L["MarkdownViewer:Workbench:CopyCode"]"
+                                FrameMermaidReader="true"
                                 DocumentRelativePath="@Document.RelativePath" DocumentCulture="@Document.Culture"
                                 HasTableOfContents="false" HeadingsChanged="OnHeadingsChanged" />
                 }
@@ -177,6 +195,11 @@
 </div>
 
 @code {
+    private static readonly MudMarkdownStyling ArticleStyling = new()
+    {
+        Table = { IsStriped = false, IsBordered = false, Elevation = 0 }
+    };
+
     [Parameter]
     public MarkdownDocumentGroup? CurrentGroup { get; set; }
 
@@ -219,6 +242,36 @@
     [Parameter] public TreeNode<MarkdownDocumentNodeData>? CurrentTree { get; set; }
     [Parameter] public IReadOnlyList<MarkdownDocument> Chapters { get; set; } = [];
     [Parameter] public EventCallback OnRetry { get; set; }
+
+    /// <summary>Whether the page is currently rescanning the library catalog.</summary>
+    [Parameter] public bool IsRescanning { get; set; }
+
+    /// <summary>Requests a page-owned rescan from the path or layout recovery state.</summary>
+    [Parameter] public EventCallback OnRescan { get; set; }
+
+    /// <summary>Opens the first available chapter from an unknown document location.</summary>
+    [Parameter] public EventCallback<MarkdownDocument> OnDocumentSelected { get; set; }
+
+    private RenderFragment BackToAtlas => @<text>
+        @if (CurrentGroup is { } group)
+        {
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Grid" Ripple="false"
+                       Href="@(new MarkdownViewerLocation(group.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri())">
+                @L["MarkdownViewer:Workbench:BackToAtlas"]
+            </MudButton>
+        }
+    </text>;
+
+    private RenderFragment CatalogFaultActions => @<div class="state-actions">
+        @BackToAtlas
+        @if (OnRescan.HasDelegate)
+        {
+            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Refresh" Ripple="false"
+                       Disabled="IsRescanning" OnClick="OnRescan">
+                @L[IsRescanning ? "MarkdownViewer:Workbench:Rescanning" : "MarkdownViewer:Workbench:Rescan"]
+            </MudButton>
+        }
+    </div>;
     [Parameter] public EventCallback OnClearSearchHit { get; set; }
     [Parameter] public EventCallback<string> OnLanguageChanged { get; set; }
     [Parameter] public EventCallback<IReadOnlyList<MoMarkdownHeading>> HeadingsChanged { get; set; }
@@ -267,7 +320,7 @@
         }
 
         var segments = Document.NavigationRelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        var folder = CurrentTree;
+        var folder = CurrentTree ?? CurrentGroup?.GetDocumentTree(CurrentCulture);
         for (var i = 0; i < segments.Length - 1; i++)
         {
             var segment = segments[i];
@@ -504,12 +557,14 @@
     }
 
     private RenderFragment ChapterLink(MarkdownDocument document, bool next) =>
-        @<a class="@(next ? "chapter-link is-next" : "chapter-link")"
+        @<a class="@(next ? "chapter-link is-next" : "chapter-link")" title="@document.Title"
             href="@(new MarkdownViewerLocation(document.GroupKey, document.NavigationRelativePath, Culture: CurrentCulture)
                 { TreeFilter = TreeFilter }.ToRelativeUri())">
-            <MoIcon Icon="@(next ? MoIcons.ArrowRight : MoIcons.ArrowLeft)" Size="17px" />
-            <span><small>@(next ? L["MarkdownViewer:Workbench:Next"] : L["MarkdownViewer:Workbench:Previous"])</small>
-                <b>@document.NavigationTitle</b></span>
+            <span class="chapter-direction">
+                <MoIcon Icon="@(next ? MoIcons.ArrowRight : MoIcons.ArrowLeft)" Size="13px" />
+                @(next ? L["MarkdownViewer:Workbench:Next"] : L["MarkdownViewer:Workbench:Previous"])
+            </span>
+            <b>@document.Title</b>
         </a>;
 
     private static BreadcrumbItem CreateBreadcrumbItem(

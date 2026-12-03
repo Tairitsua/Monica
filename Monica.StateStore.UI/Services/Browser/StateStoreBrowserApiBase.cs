@@ -50,13 +50,12 @@ public abstract class StateStoreBrowserApiBase : IStateStoreBrowserApi
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(request);
 
-        var query = request.Query.Trim();
+        var appliedMode = ResolveSearchMode(provider, request);
+        var query = appliedMode == EStateStoreKeySearchMode.PatternScan ? request.Query.Trim() : request.Query;
         if (string.IsNullOrWhiteSpace(query))
         {
             throw new InvalidOperationException("Key query cannot be empty.");
         }
-
-        var appliedMode = ResolveSearchMode(provider, request);
 
         var result = appliedMode switch
         {

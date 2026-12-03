@@ -34,6 +34,9 @@ public sealed class TerminalCommandRunner
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
+    internal int ResolveTimeoutSeconds(int? requestedSeconds) =>
+        Math.Clamp(requestedSeconds ?? _options.DefaultTimeoutSeconds, 1, _options.MaxTimeoutSeconds);
+
     /// <summary>Executes one command, preserving plaintext output and observing every callback.</summary>
     /// <remarks>Cancellation requests tree termination, then joins the associated process, output readers and
     /// callback consumer with uncanceled cleanup. This does not guarantee all descendants have exited.
@@ -50,7 +53,13 @@ public sealed class TerminalCommandRunner
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(command);
         ArgumentException.ThrowIfNullOrWhiteSpace(workingDirectory);
-        var timeout = Math.Clamp(timeoutSeconds ?? _options.DefaultTimeoutSeconds, 1, _options.MaxTimeoutSeconds);
+        return await ExecuteWithTimeoutAsync(command, workingDirectory, ResolveTimeoutSeconds(timeoutSeconds),
+            outputCallback, ct).ConfigureAwait(false);
+    }
+
+    internal async Task<TerminalCommandResult> ExecuteWithTimeoutAsync(string command, string workingDirectory,
+        int timeout, Func<TerminalOutputLine, CancellationToken, ValueTask>? outputCallback, CancellationToken ct)
+    {
         using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(timeout), _timeProvider);
         using var executionCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
         var result = new TerminalCommandResult { Command = command, WorkingDirectory = workingDirectory };
@@ -98,8 +107,9 @@ public sealed class TerminalCommandRunner
                 catch (Exception exception) { failures.Add(exception); }
             }
             if (result.Canceled)
-                Capture(TerminalOutputStreams.System, result.TimedOut
-                    ? $"Command timed out after {timeout} second(s)." : "Command canceled.");
+                CaptureLine(TerminalOutputStreams.System,
+                    result.TimedOut ? $"Command timed out after {timeout} second(s)." : "Command canceled.",
+                    result.TimedOut ? new(TerminalOutputNoticeKind.TimedOut, Count: timeout) : new(TerminalOutputNoticeKind.Canceled));
             lock (captureLock)
             {
                 accepting = false;
@@ -117,11 +127,15 @@ public sealed class TerminalCommandRunner
 
         void Capture(string stream, string? text)
         {
-            if (text is null) return;
+            if (text is not null) CaptureLine(stream, text);
+        }
+
+        void CaptureLine(string stream, string text, TerminalOutputNotice? notice = null)
+        {
             lock (captureLock)
             {
                 if (!accepting) return;
-                var line = new TerminalOutputLine { Stream = stream, Text = text };
+                var line = new TerminalOutputLine { Stream = stream, Text = text, Notice = notice };
                 result.Output.Add(line);
                 queue.Writer.TryWrite(line);
             }
@@ -157,6 +171,10 @@ public sealed class TerminalCommandRunner
         if (output.Count <= maximum) return;
         var removed = output.Count - maximum + 1;
         output.RemoveRange(0, removed);
-        output.Insert(0, new TerminalOutputLine { Text = $"Output truncated. Removed {removed} earlier line(s)." });
+        output.Insert(0, new TerminalOutputLine
+        {
+            Text = $"Output truncated. Removed {removed} earlier line(s).",
+            Notice = new(TerminalOutputNoticeKind.ResultTruncated, Count: removed)
+        });
     }
 }

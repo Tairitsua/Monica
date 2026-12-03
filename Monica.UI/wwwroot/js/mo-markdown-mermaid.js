@@ -302,6 +302,7 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         element.addEventListener(event, handler, { ...options, signal: listeners.signal });
     }
     function active() { return !retired && root.isConnected; }
+    function isFramed() { return dialog.classList.contains('mo-mermaid-reader--framed'); }
     function hasLink(target) { return target instanceof Element && Boolean(target.closest('a, [data-mo-mermaid-node], [data-mo-mermaid-inspect]')); }
     function activateNode(event) {
         const node = event.target.closest?.('[data-mo-mermaid-node]');
@@ -328,11 +329,11 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         return true;
     }
     function fitScale() {
-        return Math.min(MAX_SCALE, Math.max(0.000001,
+        return Math.min(isFramed() ? 2.2 : MAX_SCALE, Math.max(0.000001,
             Math.min(Math.max(1, viewport.clientWidth - 48) / width,
                 Math.max(1, viewport.clientHeight - 48) / height)));
     }
-    function minimumScale() { return Math.min(0.05, fitScale()); }
+    function minimumScale() { return Math.min(isFramed() ? 0.15 : 0.05, fitScale()); }
     function paint() {
         canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
         // Tiny fitted diagrams still need a useful, nonzero percentage indicator.
@@ -396,7 +397,7 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         lastWidth = viewport.clientWidth;
         lastHeight = viewport.clientHeight;
         fit();
-        closeButton.focus({ preventScroll: true });
+        (isFramed() && !zoomOut.disabled ? zoomOut : closeButton).focus({ preventScroll: true });
     }
     function close() {
         if (dialog.open) dialog.close();

@@ -72,6 +72,17 @@
 </div>
 
 @code {
+    /// <summary>Formats strict JSON for an external editor while preserving number literals and duplicate properties.</summary>
+    /// <param name="source">The editor's input. Null, empty, and non-JSON input return false.</param>
+    /// <param name="formatted">The indented JSON when the input is valid, or an empty string otherwise.</param>
+    /// <returns>Whether the source is valid JSON.</returns>
+    public static bool TryFormat(string? source, out string formatted)
+    {
+        var presentation = JsonTextPresentation.Create(source);
+        formatted = presentation.Validation.IsValid ? presentation.Formatted : string.Empty;
+        return presentation.Validation.IsValid;
+    }
+
     /// <summary>Gets or sets the untrusted source, rendered as encoded text. Formatting a preview never changes this value.</summary>
     [Parameter] public string? Value { get; set; }
     /// <summary>Publishes every native input edit and explicit format/minify action, including invalid and empty drafts.</summary>
@@ -103,6 +114,12 @@
     /// <summary>Publishes changed strict JSON syntax evidence, including initial parameters. Callers own schema validation, submission and persistence.</summary>
     [Parameter] public EventCallback<MoJsonValidation> ValidationChanged { get; set; }
 
+    /// <summary>Highlights literal, case-insensitive matches on each line of a read-only projection. Null or empty disables highlighting.</summary>
+    [Parameter] public string? SearchText { get; set; }
+    /// <summary>Publishes the line and match counts whenever the read-only projection or its search term changes.</summary>
+    [Parameter] public EventCallback<MoJsonReadout> ReadoutChanged { get; set; }
+
+    private MoJsonReadout? _lastReadout;
     private readonly string _feedbackId = $"json-status-{Guid.NewGuid():N}";
     private ElementReference _root;
     private JsonTextPresentation _presentation = JsonTextPresentation.Create(null);
@@ -143,6 +160,30 @@
         if (_lastFormat != FormatOnDisplay) { _lastFormat = FormatOnDisplay; _formatted = FormatOnDisplay; }
         SetSource(Value ?? string.Empty);
         await NotifyValidationAsync();
+        await PublishReadoutAsync();
+    }
+
+    private async Task PublishReadoutAsync()
+    {
+        if (_retired || !ReadOnly || !ReadoutChanged.HasDelegate) return;
+        var lines = NormalizedDisplay.Split('\n');
+        var readout = new MoJsonReadout(lines.Length, lines.Sum(line => FindOffsets(line, SearchText).Count));
+        if (readout == _lastReadout) return;
+        _lastReadout = readout;
+        await ReadoutChanged.InvokeAsync(readout);
+    }
+
+    private static IReadOnlyList<int> FindOffsets(string line, string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return [];
+        var offsets = new List<int>();
+        var position = 0;
+        while ((position = line.IndexOf(value, position, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            offsets.Add(position);
+            position += value.Length;
+        }
+        return offsets;
     }
 
     private void SetSource(string source)
@@ -171,22 +212,50 @@
     private Task MinifyAsync() => CanFormat ? ChangeAsync(_presentation.Compact) : Task.CompletedTask;
     private void ToggleLines() { if (!_retired && !Disabled) _lineNumbers = !_lineNumbers; }
     private void ToggleWrap() { if (!_retired && !Disabled) _wrap = !_wrap; }
-    private void SetFormat(bool formatted) { if (!_retired && !Disabled && (!formatted || CanFormat)) _formatted = formatted; }
+    private async Task SetFormat(bool formatted)
+    {
+        if (_retired || Disabled || formatted && !CanFormat) return;
+        _formatted = formatted;
+        await PublishReadoutAsync();
+    }
     private Task CopyAsync() => !_retired && !Disabled && _copy is { } copy ? copy.CopyAsync() : Task.CompletedTask;
 
     private RenderFragment Highlight(string text) => builder =>
     {
-        if (AllowPlainText && !_presentation.Validation.IsValid) { builder.AddContent(0, text); return; }
-        foreach (var token in JsonTextPresentation.Tokenize(text))
+        var tokens = AllowPlainText && !_presentation.Validation.IsValid
+            ? new[] { new JsonTextToken(text, null) }
+            : JsonTextPresentation.Tokenize(text);
+        var matches = ReadOnly ? FindOffsets(text, SearchText) : [];
+        var length = SearchText?.Length ?? 0;
+        var position = 0;
+        var matchIndex = 0;
+        foreach (var token in tokens)
         {
-            if (token.Role is null) builder.AddContent(1, token.Text);
-            else
+            var end = position + token.Text.Length;
+            var tokenStart = position;
+            if (token.Role is not null)
             {
-                builder.OpenElement(2, "span");
-                builder.AddAttribute(3, "class", $"json-token-{token.Role}");
-                builder.AddContent(4, token.Text);
-                builder.CloseElement();
+                builder.OpenElement(1, "span");
+                builder.AddAttribute(2, "class", $"json-token-{token.Role}");
             }
+            while (matchIndex < matches.Count && matches[matchIndex] < end)
+            {
+                var highlightStart = Math.Max(position, matches[matchIndex]);
+                var highlightEnd = Math.Min(end, matches[matchIndex] + length);
+                if (highlightStart > position)
+                    builder.AddContent(3, token.Text[(position - tokenStart)..(highlightStart - tokenStart)]);
+                builder.OpenElement(4, "mark");
+                builder.AddAttribute(5, "class", "json-match");
+                builder.AddContent(6, token.Text[(highlightStart - tokenStart)..(highlightEnd - tokenStart)]);
+                builder.CloseElement();
+                position = highlightEnd;
+                if (matches[matchIndex] + length > end) break;
+                matchIndex++;
+            }
+            if (position < end)
+                builder.AddContent(7, token.Text[(position - tokenStart)..]);
+            if (token.Role is not null) builder.CloseElement();
+            position = end;
         }
     };
 

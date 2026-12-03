@@ -263,7 +263,6 @@ public sealed class MarkdownViewerPageStateTests
 
     [Theory]
     [InlineData("catalog")]
-    [InlineData("tree")]
     [InlineData("content")]
     public async Task InitializeAsync_WhenSourceReadFails_ShouldExposeOwningFailureWithoutEmptySuccess(string stage)
     {
@@ -273,9 +272,7 @@ public sealed class MarkdownViewerPageStateTests
         catalog.GetAllDocumentGroupsAsync().Returns(_ => stage == "catalog"
             ? Task.FromException<List<MarkdownDocumentGroup>>(new InvalidOperationException("catalog failure"))
             : Task.FromResult(new List<MarkdownDocumentGroup> { group }));
-        catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(_ => stage == "tree"
-            ? Task.FromException<TreeNode<MarkdownDocumentNodeData>>(new InvalidOperationException("tree failure"))
-            : Task.FromResult(group.RootNode));
+        catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
         catalog.GetDocumentContentAsync(document).Returns(_ =>
             Task.FromException<string>(new InvalidOperationException("content failure")));
         var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
@@ -284,7 +281,6 @@ public sealed class MarkdownViewerPageStateTests
         await fixture.WaitForStateAsync(() => (stage switch
         {
             "catalog" => state.CatalogError,
-            "tree" => state.TreeError,
             _ => state.ContentError
         }) is not null);
 
@@ -294,17 +290,38 @@ public sealed class MarkdownViewerPageStateTests
             state.Groups.Should().BeNull();
             state.CatalogError.Should().Contain("catalog failure");
         }
-        else if (stage == "tree")
-        {
-            state.CurrentTree.Should().BeNull();
-            state.TreeError.Should().Contain("tree failure");
-            _ = catalog.DidNotReceive().GetDocumentContentAsync(Arg.Any<MarkdownDocument>());
-        }
         else
         {
             state.SelectedDocument.Should().BeSameAs(document);
             state.ContentError.Should().Contain("content failure");
         }
+    }
+
+    [Theory]
+    [InlineData("/markdown-docs")]
+    [InlineData("/markdown-docs?group=docs&document=guide.md")]
+    public async Task InitializeAsync_WhenTreeReadFails_ShouldKeepTheCatalogArticleReadable(string route)
+    {
+        var document = CreateDocument();
+        var group = CreateGroup(document);
+        group.RootNode.AddChild(new TreeNode<MarkdownDocumentNodeData>(
+            new MarkdownDocumentNodeData("guide.md", IsDocument: true, Document: document)));
+        var catalog = Substitute.For<IMarkdownDocumentCatalog>();
+        catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
+        catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(
+            Task.FromException<TreeNode<MarkdownDocumentNodeData>>(new InvalidOperationException("tree failure")));
+        catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("readable article"));
+        var fixture = CreateFixture(catalog, route);
+        await using var state = fixture.State;
+
+        await state.InitializeAsync();
+        await fixture.WaitForStateAsync(() => state.DocumentContent == "readable article");
+
+        state.CurrentTree.Should().BeNull();
+        state.TreeError.Should().Contain("tree failure");
+        state.SelectedDocument.Should().BeSameAs(document);
+        state.Chapters.Should().ContainSingle().Which.Should().BeSameAs(document);
+        state.ContentError.Should().BeNull();
     }
 
     [Fact]
@@ -621,7 +638,7 @@ public sealed class MarkdownViewerPageStateTests
             try
             {
                 Changed();
-                await completion.Task.WaitAsync(TestContext.Current.CancellationToken);
+                await completion.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
             }
             finally { StateChanged -= Changed; }
         }

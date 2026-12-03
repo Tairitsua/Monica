@@ -4,7 +4,7 @@
     min-width: 0;
     min-height: 100%;
     gap: 16px;
-    padding: 22px 26px 36px;
+    padding: 21px 25px 36px;
 }
 
 .doc-masthead-library {
@@ -72,7 +72,13 @@
 }
 
 .doc-catalog-state {
-    padding: 26px;
+    padding: 32px 26px;
+}
+
+.doc-catalog-state ::deep .mo-content-state {
+    min-height: 0;
+    padding: 0;
+    gap: 12px;
 }
 
 .doc-catalog-state h2 {
@@ -99,7 +105,7 @@
 
 .doc-sidebar-rail, .doc-toc-rail {
     position: sticky;
-    top: 12px;
+    top: 14px;
     min-width: 0;
 }
 
@@ -111,13 +117,15 @@
 .doc-reader-toolbar {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 4;
     border-radius: 12px 12px 0 0;
-    background: var(--mud-palette-surface);
+    background: color-mix(in srgb, var(--mud-palette-surface) 94%, var(--mud-palette-background));
+    backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--mud-palette-lines-default);
 }
 
-.doc-pane-content { min-width: 0; }
+.doc-pane-content { min-width: 0; max-height: 100dvh; }
+.doc-pane-content ::deep :is(.sidebar, .toc-panel) { max-height: 100dvh; }
 
 @container page (max-width: 720px) {
     .doc-page { --mo-vl-masthead-seal-size: 48px; padding: 16px 14px 32px; gap: 12px; }

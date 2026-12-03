@@ -1,3 +1,6 @@
+.telemetry-masthead-layout ::deep .telemetry-masthead { gap: 12px 18px; }
+.telemetry-masthead-layout ::deep .mo-vl-masthead__identity { gap: 14px; }
+.telemetry-masthead-layout ::deep .mo-vl-crumb { font-size: 12px; color: var(--mud-palette-text-secondary); letter-spacing: .01em; }
 .telemetry-host-id { min-width: 0; overflow-wrap: anywhere; }
 .telemetry-host-wide, .telemetry-host-detail, .telemetry-desktop-actions {
     display: inline-flex;
@@ -5,7 +8,16 @@
     gap: 8px;
 }
 .telemetry-host-detail { flex-wrap: wrap; padding-block-start: 5px; }
+.telemetry-host-wide .mo-vl-status--pill, .telemetry-host-detail .mo-vl-status--pill {
+    min-height: 24px;
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    color: var(--mud-palette-text-secondary);
+    font: 500 11.5px/1.5 var(--mo-font-family-mono);
+}
+.telemetry-zone { color: var(--mud-palette-text-secondary); font-size: 11.5px; letter-spacing: 0; }
 .telemetry-host-phone, .telemetry-phone-actions { display: none; }
+.telemetry-phone-action-label { padding: 6px 10px 4px; color: var(--mud-palette-text-secondary); font-size: 11px; font-weight: 600; }
 .telemetry-host-phone summary { cursor: pointer; }
 .telemetry-auto { min-width: 112px; }
 .telemetry-clocks {
@@ -14,15 +26,21 @@
     margin-inline-end: 2px;
     color: var(--mud-palette-text-secondary);
     font-size: 11.5px;
+    line-height: 1.35;
     text-align: end;
 }
 .telemetry-clocks:has(time:nth-of-type(2)) { grid-template-columns: auto auto; }
-.telemetry-clocks time { color: var(--mud-palette-text-primary); font-size: 12.5px; font-weight: 600; }
+.telemetry-clocks time { color: var(--mud-palette-text-primary); font: 500 13px var(--mo-font-family-mono); letter-spacing: 0; }
+@container (721px <= width <= 1164px) {
+    .telemetry-masthead-layout:lang(en) ::deep .mo-vl-actions { width: 100%; }
+}
 @container (max-width: 720px) {
     .telemetry-masthead-layout { --mo-vl-masthead-seal-size: 36px; }
-    .telemetry-masthead-layout ::deep .mo-vl-masthead__identity { gap: 14px; }
+    .telemetry-masthead-layout ::deep .telemetry-masthead { gap: 8px 12px; }
+    .telemetry-masthead-layout ::deep .mo-vl-masthead__seal { border-radius: 10px; }
+    .telemetry-masthead-layout ::deep .mo-vl-masthead__seal .mo-icon { width: 18px; height: 18px; }
     .telemetry-masthead-layout ::deep .mo-vl-title { font-size: 20px; }
-    .telemetry-masthead-layout ::deep .mo-vl-actions { width: 100%; gap: 6px; }
+    .telemetry-masthead-layout ::deep .mo-vl-actions { width: 100%; gap: 8px; }
     .telemetry-host-wide, .telemetry-desktop-actions { display: none; }
     .telemetry-host-phone, .telemetry-phone-actions { display: block; }
     .telemetry-clocks { margin-inline-end: auto; text-align: start; }

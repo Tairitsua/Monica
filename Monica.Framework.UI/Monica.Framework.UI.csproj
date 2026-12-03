@@ -22,5 +22,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="EnumReferenceModule"
+                                     Pattern="UIBuildingBlocks/enumInfoViewer.js"
+                                     Expression="#[.{fingerprint}]" />
   </ItemGroup>
 </Project>

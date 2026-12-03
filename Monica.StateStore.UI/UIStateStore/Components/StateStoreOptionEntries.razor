@@ -1,0 +1,51 @@
+@using Monica.Core.Modularity.Diagnostics.Models
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<StateStoreResource> L
+
+@foreach (var entry in Entries)
+{
+    <div class="ss-option-row @(Depth > 0 ? "is-nested" : null)" style="@($"--option-depth:{Math.Min(Depth, 4)}")" @key="entry.Path">
+        <div class="ss-option-key">
+            <code class="mo-vl-mono">@entry.Name</code>
+            <span>@entry.TypeName</span>
+        </div>
+        <div class="ss-option-value">
+            @if (entry.Kind == ModuleOptionDiagnosticValueKind.Presence)
+            {
+                <span class="ss-option-hidden mo-vl-mono" aria-hidden="true">@(entry.IsPresent == true ? "••••••" : "—")</span>
+                <span class="mo-vl-capsule @(entry.IsPresent == true ? "mo-vl-role--warning" : "mo-vl-role--neutral")">
+                    <MoIcon Icon="@MoIcons.Lock" Size="12px" />@L[entry.IsPresent == true ? "Evidence:OptionConfigured" : "Evidence:OptionUnset"]
+                </span>
+            }
+            else if (entry.IsNull)
+            {
+                <span class="ss-option-hidden">@L["Evidence:OptionNull"]</span>
+            }
+            else if (entry.Kind == ModuleOptionDiagnosticValueKind.Value)
+            {
+                <code class="mo-vl-mono">@entry.Value</code>
+            }
+            else if (entry.Kind == ModuleOptionDiagnosticValueKind.Object)
+            {
+                <span class="mo-vl-badge mo-vl-role--info">@L["Evidence:OptionProperties", entry.Children.Length]</span>
+            }
+            else if (entry.Count is { } count)
+            {
+                <span class="mo-vl-badge mo-vl-role--neutral">@L["Evidence:OptionItems", count]</span>
+            }
+            else
+            {
+                <span class="ss-option-hidden">@L["Evidence:OptionUnavailable"]</span>
+            }
+        </div>
+    </div>
+    @if (!entry.Children.IsEmpty)
+    {
+        <StateStoreOptionEntries Entries="entry.Children" Depth="@(Depth + 1)" />
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ModuleOptionDiagnosticEntry> Entries { get; set; } = [];
+    [Parameter] public int Depth { get; set; }
+}

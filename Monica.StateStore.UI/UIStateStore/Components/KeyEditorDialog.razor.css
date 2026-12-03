@@ -1,155 +1,26 @@
-.key-dialog-heading,
-.key-dialog-body,
-.key-dialog-actions {
-    box-sizing: border-box;
-    min-width: 0;
-    color: var(--mud-palette-text-primary);
-}
-
-.key-dialog-heading {
-    padding: 20px 56px 16px 24px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
-.key-dialog-heading ::deep .mo-dialog-heading {
-    font-family: var(--mud-typography-default-family);
-    font-size: 1.25rem;
-    font-weight: 600;
-    line-height: 1.4;
-}
-
-.key-dialog-provider {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    margin: 8px 0 0;
-    font-size: .875rem;
-    line-height: 1.5;
-}
-
-.key-dialog-provider span {
-    color: var(--mud-palette-text-secondary);
-}
-
-.key-dialog-provider code {
-    min-width: 0;
-    overflow-wrap: anywhere;
-    font-family: var(--mo-font-family-mono);
-    font-size: inherit;
-}
-
-.key-dialog-body {
+.key-dialog-identity {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 24px;
-}
-
-.key-dialog-body ::deep .mud-input-control {
-    min-width: 0;
-}
-
-.key-dialog-body ::deep .mud-input-helper-text {
-    overflow-wrap: anywhere;
-    line-height: 1.5;
-}
-
-.key-dialog-body ::deep .mud-alert-message {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.key-dialog-actions ::deep .mud-button-label {
-    white-space: normal;
-}
-
-.key-dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    align-items: center;
     gap: 8px;
-    width: 100%;
-    padding: 16px 24px 20px;
-    border-top: 1px solid var(--mud-palette-lines-default);
-}
-
-.key-dialog-body {
-    container: key-editor / inline-size;
-}
-
-.key-dialog-identity,
-.key-dialog-fact {
     min-width: 0;
     margin: 0;
-}
-
-.key-dialog-identity {
-    padding-bottom: 20px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-}
-
-.key-dialog-identity dt,
-.key-dialog-fact dt {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--mud-palette-background-gray);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
     color: var(--mud-palette-text-secondary);
-    font-size: .8125rem;
-    line-height: 1.5;
+    font-size: 12.5px;
 }
-
-.key-dialog-identity dd,
-.key-dialog-fact dd {
-    margin: 6px 0 0;
-    overflow-wrap: anywhere;
-    font-family: var(--mo-font-family-mono);
-    font-size: .875rem;
-    line-height: 1.6;
-}
-
-.key-dialog-identity dd {
-    font-weight: 600;
-}
-
+.key-dialog-key { display: flex; flex-direction: column; gap: 3px; }
+.key-dialog-identity dt { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.key-dialog-identity dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.key-dialog-key dd { font-weight: 600; }
 .key-dialog-metadata {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 20px;
-    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--mud-palette-divider);
 }
-
-@container key-editor (max-width: 520px) {
-    .key-dialog-metadata {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 600px) {
-    .key-dialog-heading {
-        padding: 16px 48px 16px 18px;
-    }
-
-    .key-dialog-body {
-        gap: 18px;
-        padding: 20px 18px;
-    }
-
-    .key-dialog-actions {
-        padding: 16px 18px;
-    }
-}
-
-.key-dialog-body,
-.key-dialog-actions {
-    --state-dialog-primary-ink: color-mix(in srgb, var(--mud-palette-primary) 70%, var(--mud-palette-text-primary));
-}
-
-.key-dialog-actions ::deep .state-dialog-primary-text.mud-button-text-primary:not(:disabled):not(.mud-disabled) {
-    color: var(--state-dialog-primary-ink) !important;
-}
-
-.key-dialog-body ::deep .mud-input-control:not(.mud-input-error):not(.mud-disabled):not(:has(input:disabled, textarea:disabled)) .mud-input:not(.mud-input-error):focus-within ~ label.mud-input-label-inputcontrol:not(.mud-input-error):not(.mud-disabled) {
-    color: var(--state-dialog-primary-ink) !important;
-}
-
-
-.key-dialog-hint {margin:-8px 0 0;color:var(--mud-palette-text-secondary);font-size:12px;line-height:1.6;}
+.key-dialog-metadata > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.key-dialog-dirty-note { margin-inline-end: auto; align-self: flex-start; color: var(--mud-palette-text-secondary); font-size: 12px; }

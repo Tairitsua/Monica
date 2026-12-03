@@ -8,21 +8,17 @@
         series.Tags.Count == 0 && L["Series:Untagged"].Value.Contains(search, StringComparison.OrdinalIgnoreCase))).ToArray();
     var page = Math.Min(1 + Math.Max(0, results.Length - 1) / PAGE_SIZE, TelemetryRoute.PositivePage(Query.GetValueOrDefault("tagPage")));
 }
-<TelemetryRecords Id="telemetry-tag-table" Title="@L["TagTable:Title"]" Description="@L["TagTable:Help"]" Icon="@MoIcons.Table">
+<TelemetryRecords Id="telemetry-tag-table" Title="@L["TagTable:Title"]" Description="@L["TagTable:Help"]" Icon="@MoIcons.Table"
+                  Count="@($"{results.Length:N0} / {Instrument.TagSets.Count:N0}")">
     <ChildContent>
         <div class="telemetry-toolbar">
-            <div class="mo-vl-search-clearable">
-                <input type="search" value="@search" aria-label="@L["TagTable:Search"]" placeholder="@L["TagTable:Search"]"
-                       @oninput="@(args => SetAsync("tagQ", args.Value?.ToString()))" />
-                @if (search.Length > 0)
-                {
-                    <button type="button" class="mo-vl-search-clear" aria-label="@L["Action:ClearSearch"]" @onclick="@(() => SetAsync("tagQ", null))">
-                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
-                    </button>
-                }
+            <div class="telemetry-tag-search">
+                <TelemetrySearch Label="@L["TagTable:Search"]" Value="@search" ValueChanged="@(value => SetAsync("tagQ", value))" />
             </div>
-            <TelemetrySelect Label="@L["TagTable:Sort"]" Value="@(Query.GetValueOrDefault("tagSort") ?? "samples")"
-                             Choices="SortChoices" ValueChanged="@(value => SetAsync("tagSort", value))" />
+            <div class="telemetry-tag-sort">
+                <TelemetrySelect Label="@L["TagTable:Sort"]" Value="@(Query.GetValueOrDefault("tagSort") ?? "samples")"
+                                 Choices="SortChoices" ValueChanged="@(value => SetAsync("tagSort", value))" />
+            </div>
         </div>
         @if (results.Length == 0)
         {
@@ -32,31 +28,31 @@
         {
             <table class="telemetry-table">
                 <colgroup>
-                    <col style="width:@(IsHistogram ? "48%" : "40%")"/><col style="width:14%"/>
-                    @if (!IsHistogram) { <col style="width:14%"/> }
-                    <col style="width:18%"/><col style="width:14%"/>
+                    <col style="width:@(IsHistogram ? "65%" : "54%")"/><col style="width:10%"/>
+                    @if (!IsHistogram) { <col style="width:11%"/> }
+                    <col style="width:13%"/><col style="width:12%"/>
                 </colgroup>
                 <thead>
-                    <tr><th scope="col">@L["TagTable:Exact"]</th><th scope="col">@L["TagTable:Current"]</th>
-                        @if (!IsHistogram) { <th scope="col">@L["Series:AdjacentDelta"]</th> }
-                        <th scope="col">@L["TagTable:Samples"]</th><th scope="col">@L["Series:LastObservation"]</th></tr>
+                    <tr><th scope="col">@L["TagTable:Exact"]</th><th scope="col" class="is-end">@L["TagTable:Current"]</th>
+                        @if (!IsHistogram) { <th scope="col" class="is-end">@L["Series:AdjacentDelta"]</th> }
+                        <th scope="col">@L["TagTable:Samples"]</th><th scope="col" class="is-end">@L["Series:LastObservation"]</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var series in results.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
                     {
                         var current = series.Key == SelectedKey;
                         <tr class="@(current ? "is-current" : null)" @key="series.Key">
-                            <td data-label="@L["TagTable:Exact"]">
+                            <td class="is-record" data-label="@L["TagTable:Exact"]">
                                 <button class="telemetry-tag-choice" type="button" aria-pressed="@(current ? "true" : "false")"
                                         @onclick="() => SeriesPicked.InvokeAsync(series)">
                                     @if (current) { <i class="mo-vl-swatch mo-vl-role--primary" aria-hidden="true"></i> }
                                     <TelemetryTagList Tags="series.Tags" />
                                 </button>
                             </td>
-                            <td data-label="@L["TagTable:Current"]"><code class="mo-vl-mono @(!double.IsFinite(series.CurrentValue) ? "telemetry-table-error" : null)">@Display(series.CurrentValue)</code></td>
+                            <td class="is-numeric" data-label="@L["TagTable:Current"]"><span class="@(!double.IsFinite(series.CurrentValue) ? "telemetry-table-error" : null)">@Display(series.CurrentValue)</span></td>
                             @if (!IsHistogram)
                             {
-                                <td data-label="@L["Series:AdjacentDelta"]"><code class="mo-vl-mono">@(series.RetainedSampleCount < 2 ? "—" : Display(series.Delta, signed: true))</code></td>
+                                <td class="is-numeric" data-label="@L["Series:AdjacentDelta"]">@(series.RetainedSampleCount < 2 ? "—" : Display(series.Delta, signed: true))</td>
                             }
                             <td data-label="@L["TagTable:Samples"]">
                                 <div class="telemetry-series-retention">
@@ -64,7 +60,7 @@
                                     <TelemetrySaturation Count="series.RetainedSampleCount" Maximum="Capacity" Role="@(series.RetainedSampleCount >= Capacity ? MoVisualRole.Warning : MoVisualRole.Primary)" />
                                 </div>
                             </td>
-                            <td data-label="@L["Series:LastObservation"]"><time class="mo-vl-mono" datetime="@series.LastUpdatedUtc.ToString("O")">@UiTime.FormatTime(series.LastUpdatedUtc)</time></td>
+                            <td class="is-numeric" data-label="@L["Series:LastObservation"]"><time datetime="@series.LastUpdatedUtc.ToString("O")">@UiTime.FormatTime(series.LastUpdatedUtc)</time></td>
                         </tr>
                     }
                 </tbody>

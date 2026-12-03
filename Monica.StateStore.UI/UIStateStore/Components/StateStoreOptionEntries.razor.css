@@ -1,0 +1,21 @@
+.ss-option-row {
+    display: grid;
+    grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 14px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    font-size: 12px;
+}
+.ss-option-row.is-nested {
+    padding-inline-start: calc(12px + var(--option-depth) * 11px);
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 2%, var(--mud-palette-surface));
+}
+.ss-option-key { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ss-option-key code { font-weight: 600; }
+.ss-option-key span, .ss-option-hidden { color: var(--mud-palette-text-secondary); font-size: 11px; }
+.ss-option-value { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.ss-option-value .mo-vl-capsule { min-height: 20px; }
+@media (max-width: 480px) {
+    .ss-option-row { grid-template-columns: minmax(0, 1fr); }
+}

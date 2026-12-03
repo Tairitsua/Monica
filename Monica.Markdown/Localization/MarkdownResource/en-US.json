@@ -5,9 +5,6 @@
     }
   },
   "MarkdownViewer": {
-    "Actions": {
-      "Refresh": "Refresh"
-    },
     "Placeholders": {
       "SearchFiles": "Filter files in tree…",
       "SearchKnowledgeBases": "Find a document library..."
@@ -15,7 +12,6 @@
     "States": {
       "LoadingDocuments": "Loading documents...",
       "LoadingDocument": "Loading document...",
-      "RefreshingKnowledgeBases": "Refreshing document libraries...",
       "NoKnowledgeBasesRegistered": "No document libraries registered",
       "NoKnowledgeBases": "No document libraries available",
       "NoMatchingKnowledgeBases": "No matching document libraries",
@@ -48,7 +44,7 @@
       "DocumentTree": "Document tree",
       "ShowOutline": "Show outline",
       "HideOutline": "Hide outline",
-      "OutlineDescription": "Jump to a section. The outline follows your scroll.",
+      "OutlineDescription": "Jump to a section in this document.",
       "NoOutlineAvailable": "The outline appears once the current document exposes headings.",
       "NoDocumentOutline": "Select a document to browse its outline."
     },
@@ -58,11 +54,13 @@
         "Title": "Search documents",
         "IncludeAllKnowledgeBases": "Search across document libraries",
         "InputPlaceholder": "Type a title, topic, or folder",
-        "Hint": "Enter keywords to search document content in the current document library.",
+        "Hint": "Enter at least {0} characters to search titles, headings, and body text. Libraries with configuration faults are skipped.",
+        "CurrentLibraryScope": "Current library: {0}",
+        "AllLibrariesScope": "Searching across {0} available libraries",
         "Searching": "Searching documents...",
         "ResultCount": "{0} documents",
         "MinimumQueryLength": "Enter at least {0} characters.",
-        "NoResults": "No matching documents found.",
+        "NoResults": "No matching documents found. Try a broader term or enable cross-library search.",
         "SearchFailed": "Search failed. Try again."
       },
       "AllLanguagesCount": "All registered languages · {0} documents"
@@ -121,9 +119,9 @@
       "Parity": "Multilingual parity",
       "ParityTitle": "Translation parity · {0}",
       "ParityHelp": "Translation coverage by document path and registered language.",
-      "Document": "Document",
+      "Document": "Logical path / Document",
       "OpenTranslation": "Open {0} in {1}",
-      "Translated": "Translated",
+      "Translated": "Available",
       "Missing": "Missing",
       "MissingCount": "{0} missing",
       "Aligned": "Aligned",
@@ -133,7 +131,15 @@
       "Valid": "Valid",
       "SwitchTo": "Switch to {0}",
       "UnknownDocument": "Document not found",
-      "UnknownDocumentHelp": "The shared path does not match any document in this library.",
+      "UnknownDocumentHelp": "The shared path “{0}” does not match any document in this library.",
+      "OpenFirstDocument": "Open first document",
+      "BackToAtlas": "Back to library atlas",
+      "RegisteredPath": "Registered library path",
+      "CopyPath": "Copy path",
+      "CopyCode": "Copy code",
+      "DocumentPath": "Document path",
+      "AvailableTranslations": "Available languages",
+      "RetryDocumentHelp": "Try loading the current document again.",
       "Breadcrumbs": "Document location",
       "Hit": "Search match for “{0}”",
       "HitUnavailable": "The match for “{0}” is no longer available.",
@@ -147,8 +153,7 @@
       "SimplifiedChinese": "Simplified Chinese",
       "English": "English",
       "ReadingProgress": "Reading progress",
-      "SearchKeyboard": "↑ ↓ to move · Enter to open · Esc to close",
-      "SwitcherHelp": "Find a registered library and check its availability."
+      "SearchKeyboard": "↑↓ select · Enter open & highlight · Esc close"
     }
   },
   "Navigation": {

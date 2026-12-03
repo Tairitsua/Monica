@@ -27,13 +27,6 @@
       "PreviousMatch": "上一个匹配",
       "NextMatch": "下一个匹配"
     },
-    "Labels": {
-      "Unknown": "未知"
-    },
-    "Messages": {
-      "LoadFailed": "加载失败: {0}",
-      "LoadException": "加载异常: {0}"
-    },
     "BuildingBlockKinds": {
       "ApplicationRequestHandler": "应用请求处理程序",
       "CrudApplicationService": "CRUD应用服务",
@@ -129,38 +122,79 @@
     }
   },
   "EnumInfoViewer": {
-    "Header": {
-      "Title": "枚举信息查看器",
-      "Description": "在保留技术上下文的同时，浏览宿主中的程序集、枚举与枚举值目录。"
+    "Desk": {
+      "Eyebrow": "Monica / 文档 · 枚举参考",
+      "Captured": "采集时间",
+      "NotCaptured": "未采集",
+      "Live": "实时目录",
+      "DisplayLabel": "当前宿主已发现的公开枚举",
+      "DisplayUnit": "分布于 {0}",
+      "Finding": "共收录 {0} 个枚举成员。枚举最集中的程序集为 {1}（{2}）。位置序号从 0 起，按声明顺序排列，与底层数值无关。",
+      "EmptyFinding": "当前宿主未发现公开枚举类型。",
+      "PositionHint": "位置序号从 0 起，按成员的声明顺序排列，与枚举的底层数值无关。",
+      "Scope": "公开枚举目录来自当前宿主已发现的程序集（BuildingBlocksFacade.GetEnumReferenceAsync）。刷新时重新读取 CLR 元数据。"
     },
-    "Search": {
-      "Placeholder": "搜索程序集、枚举和值",
-      "Hint": "全部关键词须共同匹配某个程序集、枚举或枚举值；匹配结果用于在完整目录中导航。"
-    },
-    "Panels": {
-      "Assemblies": "程序集",
-      "Enums": "枚举列表",
-      "Values": "枚举值"
+    "Status": {
+      "Ready": "目录就绪",
+      "Stale": "快照已陈旧",
+      "Failed": "加载失败",
+      "Loading": "读取中",
+      "Empty": "未发现枚举"
     },
     "States": {
-      "Empty": "当前主机未发现枚举。",
-      "SelectAssembly": "选择程序集以查看其枚举。",
-      "SelectEnum": "选择枚举以查看其枚举值。"
+      "StaleTitle": "本次刷新失败，继续显示上次已采集的枚举目录",
+      "StaleBody": "上次成功采集于 {0}。请检查宿主后重试。",
+      "FailedTitle": "无法加载当前宿主枚举目录",
+      "FailedBody": "宿主无法读取枚举目录。请检查宿主后重试。",
+      "ReadDiagnostic": "BuildingBlocksFacade.GetEnumReferenceAsync · 无法读取枚举元数据",
+      "LoadingTitle": "正在读取当前宿主枚举目录",
+      "LoadingBody": "正在读取程序集、枚举类型、成员序号及说明…",
+      "EmptyTitle": "当前宿主未发现公开枚举",
+      "EmptyBody": "在已发现的程序集范围内未找到公开枚举类型。",
+      "SelectEnum": "请选择一个枚举以查看其成员。"
     },
-    "Summaries": {
-      "NotLoaded": "未加载数据",
-      "SelectAssembly": "选择程序集后显示",
-      "SelectEnum": "选择枚举后显示",
-      "StartSearch": "输入关键词开始搜索",
-      "MatchProgress": "{0} / {1} 个匹配"
+    "Search": {
+      "Label": "搜索完整枚举目录",
+      "Placeholder": "搜索程序集、枚举名、成员名或说明（空格分隔多词，须全部命中同一项）…",
+      "Hint": "全部关键词须共同匹配某个程序集、枚举或成员。匹配结果用于在完整目录中定位跳转，周围的记录仍然可见。",
+      "Idle": "输入关键词跨三级目录定位",
+      "Progress": "第 {0} / {1} 个匹配",
+      "OneHit": "{0} 处命中",
+      "Hits": "{0} 处命中"
     },
-    "Desk": {
-      "Eyebrow": "枚举参考",
-      "SearchLabel": "搜索完整枚举目录",
-      "StagesLabel": "参考面板",
-      "PositionHint": "位置表示枚举顺序，不是枚举的数值。",
-      "Position": "位置",
-      "NavigationFailed": "枚举导航不可用：{0}"
+    "Facts": {
+      "Assemblies": "程序集数量",
+      "Enums": "枚举类型数",
+      "Members": "枚举成员总数",
+      "Position": "序号含义",
+      "PositionOrder": "0 基声明顺序",
+      "PositionDetail": "与枚举底层整数值无关"
+    },
+    "Panels": {
+      "StagesLabel": "枚举参考三级面板",
+      "StageAssemblies": "01 · 程序集 ({0})",
+      "StageEnums": "02 · 枚举列表 ({0})",
+      "StageValues": "03 · 枚举值 ({0})",
+      "Assemblies": "程序集",
+      "Enums": "枚举列表",
+      "Values": "枚举值与说明",
+      "PositionColumn": "位置",
+      "NameColumn": "成员名称",
+      "DescriptionColumn": "说明（Description）",
+      "NoDescription": "未声明说明",
+      "NoTranslation": "未声明当前语言的说明"
+    },
+    "Actions": {
+      "Clear": "清除",
+      "Retry": "重试",
+      "OpenCatalog": "查看构件目录"
+    },
+    "Copy": {
+      "Host": "复制宿主 ID",
+      "Assembly": "复制完整程序集名",
+      "Enum": "复制枚举名",
+      "Members": "复制全部成员",
+      "Member": "复制 {0}"
     }
   },
   "BuildingBlockVisualization": {

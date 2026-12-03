@@ -5,7 +5,7 @@ namespace Monica.DevOps.Terminal.Support;
 
 /// <summary>Owns scrolling, workspace observation, and their actual browser producers for one transcript.</summary>
 internal sealed class TerminalScrollInteropSession(
-    IJSRuntime runtime, Func<bool, bool, bool, Task>? stateChanged = null) : IAsyncDisposable
+    IJSRuntime runtime, Func<bool, bool, Task>? stateChanged = null) : IAsyncDisposable
 {
     internal const string MODULE_PATH = "./_content/Monica.DevOps/Terminal/Pages/UITerminalPage.razor.js";
     private readonly object _sync = new();
@@ -18,7 +18,7 @@ internal sealed class TerminalScrollInteropSession(
     private bool _retired;
 
     /// <summary>Updates the rendered output and its nearest workspace; only an explicit reveal resets a paused reader to the end.</summary>
-    internal Task<bool> UpdateAsync(ElementReference outputRoot, bool revealLatest = false) =>
+    internal Task<bool> UpdateAsync(ElementReference outputRoot, bool revealLatest = false, int? line = null) =>
         AdmitAsync(async () =>
         {
             await _gate.WaitAsync();
@@ -34,16 +34,16 @@ internal sealed class TerminalScrollInteropSession(
                         "createTerminalScroller", outputRoot, _receiver);
                 }
                 if (IsRetired()) return false;
-                return await _controller.InvokeAsync<bool>("update", revealLatest);
+                return await _controller.InvokeAsync<bool>("update", revealLatest, line);
             }
             finally { _gate.Release(); }
         });
 
     /// <summary>Publishes instance-owned resize/scroll evidence and keeps its actual callback observable.</summary>
     [JSInvokable]
-    public Task ReceiveStateAsync(bool compact, bool unseen, bool flow) => AdmitAsync(async () =>
+    public Task ReceiveStateAsync(bool compact, bool paused) => AdmitAsync(async () =>
     {
-        if (stateChanged is not null) await stateChanged(compact, unseen, flow);
+        if (stateChanged is not null) await stateChanged(compact, paused);
         return true;
     });
 

@@ -1,104 +1,43 @@
-@using Monica.UI.Shared.Components.States
 @attribute [Route(PAGE_URL)]
 @using Microsoft.Extensions.Options
 @using Monica.Modules
 @using Monica.StateStore.UI.Models
-@using Monica.StateStore.UI.Services
 @using Monica.StateStore.UI.UIStateStore.Components
-@using Monica.StateStore.UI.Support
-@using Monica.Core.Results
-@inject StateStoreUIService StateStoreService
 @inject IOptions<ModuleStateStoreUIOption> Options
 @inject IStringLocalizer<StateStoreResource> L
-@inject NavigationManager Navigation
-@implements IDisposable
 
-<PageTitle>@L["Dashboard:PageTitle"]</PageTitle>
-
-<div class="state-store-dashboard-page">
-    @if (_providerError is not null)
-    {
-        <div class="provider-discovery-error">
-            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
-                @_providerError
-                <MudButton Color="Color.Error" Variant="Variant.Text" OnClick="LoadProvidersAsync">
-                    @L["Dashboard:Actions:Retry"]
-                </MudButton>
-            </MudAlert>
-        </div>
-    }
-
-    @if (_providers.Count > 0)
-    {
-        <StateStoreKeyExplorer Providers="_providers"
-                               Options="Options.Value"
-                               ProviderIdentity="@ProviderIdentity"
-                               ProviderIdentityChanged="ChangeProviderRoute"
-                               OnRefreshProviders="LoadProvidersAsync">
-            <HeaderContent>@PageIdentity</HeaderContent>
-            <NavigationContent><StateStoreWorkbenchNavigation ProviderIdentity="@ProviderIdentity" ProviderCount="@_providers.Count" /></NavigationContent>
-        </StateStoreKeyExplorer>
-    }
-    else
-    {
-        @PageIdentity
-        <StateStoreWorkbenchNavigation ProviderIdentity="@ProviderIdentity" ProviderCount="@_providers.Count" />
-        @if (_providerError is null)
-        {
-            <section class="provider-empty-state" role="status"><MoContentState>
-                <MoIcon Icon="@MoIcons.Database" Size="1.5rem" Style="color:var(--mud-palette-primary);" />
-                <div>
-                    <h2>@L["Dashboard:Messages:NoProviders"]</h2>
-                    <p>@L["Dashboard:Messages:NoProvidersDescription"]</p>
-                </div>
-                <MudButton Color="Color.Primary" Variant="Variant.Outlined" OnClick="LoadProvidersAsync">
-                    @L["KeyExplorer:Actions:RefreshProviders"]
-                </MudButton>
-            </MoContentState></section>
-        }
-    }
-</div>
+<PageTitle>@L["Workbench:Browser"]</PageTitle>
+<StateStoreWorkspace>
+    <Header Context="work">
+        @{ var active = work.Inventory.Resolve(ProviderIdentity); }
+        <StateStoreWorkbenchHeader Workspace="work" ProviderIdentity="@(active?.UniqueId ?? ProviderIdentity)">
+            <PrimaryAction>
+                @if (active?.SupportsKeyCreation == true && Options.Value.AllowKeyCreation)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Class="mo-vl-button" Ripple="false" OnClick="CreateAsync">
+                        @L["KeyExplorer:Actions:Create"]
+                    </MudButton>
+                }
+            </PrimaryAction>
+        </StateStoreWorkbenchHeader>
+    </Header>
+    <ChildContent Context="work">
+        <StateStoreKeyExplorer @ref="_explorer" Inventory="work.Inventory" Options="Options.Value"
+                               Route="@(new StateStoreBrowserRoute(ProviderIdentity, Query, Mode, KeyName, Namespace, LocalFilter, View, Inspect, Tab))" />
+    </ChildContent>
+</StateStoreWorkspace>
 
 @code {
     public const string PAGE_URL = "/state-store-dashboard";
-    /// <summary>Gets or sets the exact registration selected by a provider-page deep link.</summary>
     [SupplyParameterFromQuery(Name = "provider")] public string? ProviderIdentity { get; set; }
-
-    private List<StateStoreProviderInfo> _providers = [];
-    private string? _providerError;
-    private bool _disposed;
-
-    private RenderFragment PageIdentity => @<header class="state-page-identity">
-        <span class="eyebrow">@L["Workbench:Eyebrow"]</span>
-        <h1>@L["Dashboard:Title"]</h1>
-    </header>;
-
-    private void ChangeProviderRoute(string? identity) => Navigation.NavigateTo(StateStoreUi.Browser(identity));
-
-    protected override Task OnInitializedAsync() => LoadProvidersAsync();
-
-    private Task LoadProvidersAsync()
-    {
-        if (_disposed)
-        {
-            return Task.CompletedTask;
-        }
-
-        // Discovery is synchronous. Keep the mounted explorer and its accepted query
-        // alive while replacing only a successfully retrieved registration snapshot.
-        var result = StateStoreService.GetRegisteredProviders();
-        if (result.IsFailure() || result.Data is not { } data)
-        {
-            _providerError = L["Dashboard:Messages:LoadProviderFailed", result.Message ?? string.Empty];
-        }
-        else
-        {
-            _providers = data;
-            _providerError = null;
-        }
-
-        return Task.CompletedTask;
-    }
-
-    public void Dispose() => _disposed = true;
+    [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "mode")] public string? Mode { get; set; }
+    [SupplyParameterFromQuery(Name = "key")] public string? KeyName { get; set; }
+    [SupplyParameterFromQuery(Name = "ns")] public string? Namespace { get; set; }
+    [SupplyParameterFromQuery(Name = "filter")] public string? LocalFilter { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? View { get; set; }
+    [SupplyParameterFromQuery(Name = "inspect")] public string? Inspect { get; set; }
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    private StateStoreKeyExplorer? _explorer;
+    private Task CreateAsync() => _explorer?.OpenCreateKeyDialog() ?? Task.CompletedTask;
 }

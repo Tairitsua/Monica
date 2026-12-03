@@ -3,6 +3,7 @@ using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Monica.UI.Shared.Components.Visual;
 using MudBlazor;
 
 namespace Monica.UI.Shared.Components.Markdown;
@@ -21,6 +22,9 @@ public class MoMudMarkdown : MudMarkdown
     [Parameter]
     public bool EnableMermaid { get; set; } = true;
 
+    /// <summary>Uses the framed treatment for Mermaid previews and their reader.</summary>
+    [Parameter] public bool FrameMermaidReader { get; set; }
+
     /// <summary>Host-owned flowchart aliases, accessible labels and trusted kind icons.</summary>
     [Parameter] public IReadOnlyDictionary<string, MoMermaidNode>? MermaidNodes { get; set; }
 
@@ -34,6 +38,9 @@ public class MoMudMarkdown : MudMarkdown
     /// </summary>
     [Parameter]
     public bool EnableCodeCopy { get; set; } = true;
+
+    /// <summary>Optional localized copy command for the toolbar on ordinary fenced code blocks.</summary>
+    [Parameter] public string? FencedCodeCopyLabel { get; set; }
 
     /// <summary>
     /// Raised when the parsed markdown headings change.
@@ -176,6 +183,7 @@ public class MoMudMarkdown : MudMarkdown
             builder.AddComponentParameter(6, nameof(MoMarkdownMermaidViews.Styling), Styling);
             builder.AddComponentParameter(7, nameof(MoMarkdownMermaidViews.LinkTemplate), LinkTemplate);
             builder.AddComponentParameter(8, nameof(MoMarkdownMermaidViews.EnableCodeCopy), EnableCodeCopy);
+            builder.AddComponentParameter(9, nameof(MoMarkdownMermaidViews.FrameReader), FrameMermaidReader);
             builder.CloseComponent();
             elementIndex += 2;
             return;
@@ -187,7 +195,33 @@ public class MoMudMarkdown : MudMarkdown
             builder.AddComponentParameter(1, nameof(MoMarkdownMermaidBlock.Definition), CreateCodeBlockText(code));
             builder.AddComponentParameter(2, nameof(MoMarkdownMermaidBlock.Nodes), MermaidNodes);
             builder.AddComponentParameter(3, nameof(MoMarkdownMermaidBlock.NodeActivated), MermaidNodeActivated);
+            builder.AddComponentParameter(4, nameof(MoMarkdownMermaidBlock.FrameReader), FrameMermaidReader);
             builder.CloseComponent();
+            elementIndex += 2;
+            return;
+        }
+
+        if (code is FencedCodeBlock && FencedCodeCopyLabel is { } copyLabel && !string.IsNullOrWhiteSpace(copyLabel))
+        {
+            builder.OpenRegion(0);
+            builder.OpenElement(1, "figure");
+            builder.AddAttribute(2, "class", "mo-markdown-fence");
+            builder.OpenElement(3, "figcaption");
+            builder.AddAttribute(4, "class", "mo-markdown-fence-heading");
+            builder.OpenElement(5, "span");
+            builder.AddContent(6, info);
+            builder.CloseElement();
+            builder.OpenComponent<MoCopyButton>(7);
+            builder.AddComponentParameter(8, nameof(MoCopyButton.Value), CreateCodeBlockText(code));
+            builder.AddComponentParameter(9, nameof(MoCopyButton.Label), copyLabel);
+            builder.AddComponentParameter(10, nameof(MoCopyButton.AsCommand), true);
+            builder.AddComponentParameter(11, nameof(MoCopyButton.CommandVariant), Variant.Text);
+            builder.CloseComponent();
+            builder.CloseElement();
+            var contentIndex = 12;
+            base.RenderCodeBlock(builder, ref contentIndex, code, info, typo);
+            builder.CloseElement();
+            builder.CloseRegion();
             elementIndex += 2;
             return;
         }
@@ -203,15 +237,17 @@ public class MoMudMarkdown : MudMarkdown
         }
 
         var builder = new StringBuilder();
+        var isFirstLine = true;
 
         foreach (var line in code.Lines)
         {
-            if (builder.Length != 0)
+            if (!isFirstLine)
             {
                 builder.AppendLine();
             }
 
             builder.Append(line.ToString());
+            isFirstLine = false;
         }
 
         return builder.ToString();

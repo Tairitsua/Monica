@@ -7,6 +7,8 @@ namespace Monica.StateStore.UI.Support;
 
 internal static class StateStoreUi
 {
+    public static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
     public static string Browser(string? identity) => WithProvider(UIStateStoreDashboardPage.PAGE_URL, identity);
     public static string Providers(string? identity) => WithProvider(UIStateStoreProvidersPage.PAGE_URL, identity);
     private static string WithProvider(string route, string? identity) =>
@@ -16,7 +18,7 @@ internal static class StateStoreUi
     {
         EStateStoreProviderType.Memory => "info",
         EStateStoreProviderType.Redis => "primary",
-        _ => "secondary"
+        _ => "neutral"
     };
 
     public static string Icon(StateStoreProviderInfo provider) => provider.ProviderType switch

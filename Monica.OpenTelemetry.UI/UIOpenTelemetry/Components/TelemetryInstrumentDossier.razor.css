@@ -1,24 +1,27 @@
 .telemetry-series-gate { min-height: 238px; }
 .telemetry-inst-bar {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 8px 18px;
-    padding: 14px 24px 16px;
+    gap: 10px 20px;
+    padding: 14px 24px 12px;
     border-radius: 12px 12px 0 0;
     background: linear-gradient(180deg, color-mix(in srgb, var(--mud-palette-primary) 4%, var(--mud-palette-surface)), var(--mud-palette-surface));
 }
-.telemetry-inst-identity { display: grid; gap: 6px; min-width: 0; }
-.telemetry-inst-identity h2 { font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
-.telemetry-inst-identity p { margin: 0; color: var(--mud-palette-text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.telemetry-inst-identity { display: grid; flex: 1 1 360px; gap: 4px; min-width: 0; }
+.telemetry-inst-identity h2 { font-size: 19px; font-weight: 600; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.telemetry-inst-identity p { max-width: 72ch; margin: 0; color: var(--mud-palette-text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
 .telemetry-inst-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; font-size: 12px; }
-.telemetry-inst-meta code { color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
-.telemetry-series-back { display: inline-flex; align-items: center; gap: 5px; color: var(--mud-palette-primary); }
+.telemetry-inst-meta code { color: var(--mud-palette-text-secondary); letter-spacing: 0; overflow-wrap: anywhere; }
+.telemetry-inst-meta:has(.mo-vl-capsule) { margin-block-start: 2px; }
+.telemetry-inst-meta .mo-vl-mono { font-size: 11.5px; letter-spacing: 0; }
+.telemetry-series-back { display: inline-flex; align-items: center; gap: 5px; color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary)); font-weight: 500; }
 .telemetry-series-back:hover { text-decoration: underline; }
-.telemetry-inst-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
-.telemetry-overflow-evidence { padding: 13px 24px 14px; border-block-start: 1px solid var(--mud-palette-divider); }
+.telemetry-inst-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.telemetry-overflow-evidence { padding: 14px 24px; border-block-start: 1px solid var(--mud-palette-divider); }
 .telemetry-overflow-keys { margin-block-start: 3px; color: var(--mud-palette-text-primary); font-size: 12px; overflow-wrap: anywhere; }
-.telemetry-reading-band { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr); }
+.telemetry-reading-band { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(360px, 1fr); }
 .telemetry-reading-primary {
     display: grid;
     align-content: center;
@@ -27,15 +30,19 @@
     padding: 14px 24px 16px;
     --mo-vl-display-size: clamp(42px, 4.4vw, 58px);
 }
-.telemetry-reading-primary > p { color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.6; }
+.telemetry-reading-primary > p { color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.65; }
+.telemetry-reading-primary .telemetry-reading-label { font-size: 12.5px; font-weight: 500; line-height: 1.5; }
 .telemetry-reading-finding { overflow-wrap: anywhere; }
 .telemetry-reading-band ::deep .telemetry-reading-facts { border: 0; border-inline-start: 1px solid var(--mud-palette-divider); border-radius: 0; }
+.telemetry-reading-band ::deep .mo-vl-fact { padding: 12px 18px 13px; }
+.telemetry-reading-band ::deep .mo-vl-fact dd { margin-block-start: 3px; font-size: 19px; font-weight: 350; letter-spacing: -.025em; }
+.telemetry-reading-band ::deep .mo-vl-fact-detail { margin-block-start: 3px; }
 .telemetry-reading-error ::deep .mo-vl-display__value { color: color-mix(in srgb, var(--mud-palette-error) 74%, var(--mud-palette-text-primary)); }
 .telemetry-unmeasured { display: flex; align-items: flex-start; gap: 12px; padding: 17px 24px; border-block-start: 1px solid var(--mud-palette-divider); }
 .telemetry-unmeasured h3 { font-size: 14px; }
 .telemetry-unmeasured p { color: var(--mud-palette-text-secondary); font-size: 13px; }
 @container (max-width: 720px) {
-    .telemetry-inst-bar { flex-direction: column; padding-inline: 16px; }
+    .telemetry-inst-bar { padding-inline: 16px; }
     .telemetry-inst-actions { align-items: flex-start; }
     .telemetry-overflow-evidence, .telemetry-reading-primary, .telemetry-unmeasured { padding-inline: 16px; }
 }

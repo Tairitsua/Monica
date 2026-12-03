@@ -156,7 +156,7 @@ internal sealed class BuildingBlockProjectionService(
             .ToList();
     }
 
-    private BuildingBlockServiceIdentity CreateServiceIdentity(RoleHealthSnapshot? health)
+    internal BuildingBlockServiceIdentity CreateServiceIdentity(RoleHealthSnapshot? health = null)
     {
         var projectName = Normalize(applicationOptions.ProjectName) ?? "Unknown";
         return new BuildingBlockServiceIdentity

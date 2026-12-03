@@ -26,6 +26,7 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     private Task? _retirement;
     private Task? _poll;
     private string? _owner;
+    private string? _requestedSessionId;
     private bool _reading;
     private long _evidenceGeneration;
     private long _draftGeneration;
@@ -49,13 +50,19 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     internal string? SelectedSessionId { get; private set; }
     internal TerminalSessionSnapshot? ActiveSession => Sessions.FirstOrDefault(x => x.Id == SelectedSessionId);
     internal string Draft { get; private set; } = string.Empty;
+    internal string BrowserDraft { get; private set; } = string.Empty;
+    internal (long Revision, string ExpectedInput, string Value)? DraftReplacement { get; private set; }
     internal bool IsInitialized { get; private set; }
     internal bool IsLoading { get; private set; }
     internal bool IsOperationPending { get; private set; }
     internal bool IsRetired => _retired;
+    internal bool IsRefreshing { get; private set; }
     internal bool IsRunning => ActiveSession?.IsRunning == true;
-    internal bool CanChangeSession => IsInitialized && !_retired && !IsLoading && !IsOperationPending && !IsRunning;
-    internal bool CanRun => CanChangeSession && ActiveSession is not null && !string.IsNullOrWhiteSpace(Draft);
+    internal bool HasRunningSessions => Sessions.Any(static session => session.IsRunning);
+    internal bool CanChangeSession => IsInitialized && !_retired && !IsLoading && !IsOperationPending;
+    internal bool CanEditDraft => CanChangeSession && ActiveSession is { IsRunning: false };
+    internal bool CanRun => CanEditDraft && !string.IsNullOrWhiteSpace(Draft);
+    internal string? OwnerKey => _owner;
     internal bool CanCancel => IsInitialized && !_retired && !IsOperationPending && ActiveSession?.ActiveCommand is { CancellationRequested: false };
     internal string? InitializationFailure { get; private set; }
     internal BrowserStorageWriteFailureKind? OwnerStorageFailure { get; private set; }
@@ -68,7 +75,15 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     {
         if (_retired) return;
         Draft = value ?? string.Empty;
+        BrowserDraft = Draft;
         _draftGeneration++;
+    }
+
+    internal void ReplaceDraft(string value)
+    {
+        if (_retired) return;
+        Draft = value;
+        DraftReplacement = (++_draftGeneration, BrowserDraft, value);
     }
 
     internal Task InitializeAsync()
@@ -146,43 +161,54 @@ internal sealed class TerminalVisitController : IAsyncDisposable
 
     internal Task RefreshAsync()
     {
-        if (!IsInitialized || _retired || _reading) return Task.CompletedTask;
+        if (!CanChangeSession || _reading || IsRefreshing) return Task.CompletedTask;
+        IsRefreshing = true;
         return Track(async () =>
         {
-            await ReadCoreAsync();
-            await PublishAsync();
+            try
+            {
+                await PublishAsync();
+                await ReadCoreAsync();
+            }
+            finally
+            {
+                IsRefreshing = false;
+                await PublishAsync();
+            }
         });
     }
 
-    internal Task CreateSessionAsync()
+    internal Task CreateSessionAsync(TerminalSessionCreateRequest? request = null)
     {
-        if (!TryReserveMutation(requireSession: false)) return Task.CompletedTask;
+        if (!TryReserveMutation(requireSession: false, allowRunning: true)) return Task.CompletedTask;
         var owner = _owner!;
-        var directory = ActiveSession?.WorkingDirectory;
         return MutateAsync(async () =>
         {
-            var result = await _facade.CreateSessionAsync(owner, new() { WorkingDirectory = directory });
+            var result = await _facade.CreateSessionAsync(owner, request);
             if (_retired) return;
             var error = result;
             var session = result.Data;
             if (result.IsFailure() || session is null) { OperationFailure = error.Message ?? string.Empty; return; }
-            Sessions = new[] { session }.Concat(Sessions.Where(x => x.Id != session.Id)).ToArray();
-            SelectedSessionId = session.Id;
+            Sessions = [.. Sessions, session];
+            _requestedSessionId = SelectedSessionId = session.Id;
+            ObservedAt = _clock.GetUtcNow();
             RequestFocus();
         });
     }
 
-    internal Task CloseSessionAsync()
+    internal Task CloseSessionAsync(string id)
     {
-        if (!TryReserveMutation()) return Task.CompletedTask;
+        if (ActiveSession?.Id != id || !TryReserveMutation(allowRunning: true)) return Task.CompletedTask;
         var owner = _owner!;
-        var id = SelectedSessionId!;
         return MutateAsync(async () =>
         {
             var result = await _facade.CloseSessionAsync(owner, id);
             if (_retired) return;
             var error = result;
             if (result.IsFailure()) { OperationFailure = error.Message ?? string.Empty; return; }
+            Sessions = Sessions.Where(session => session.Id != id).ToArray();
+            if (_requestedSessionId == id) _requestedSessionId = null;
+            SelectFromEvidence(SelectedSessionId);
             if (!await ReadCoreAsync() || _retired) return;
             if (Sessions.Count == 0)
             {
@@ -193,6 +219,7 @@ internal sealed class TerminalVisitController : IAsyncDisposable
                 if (replacement.IsFailure() || session is null) { OperationFailure = createError.Message ?? string.Empty; return; }
                 Sessions = [session];
                 SelectedSessionId = session.Id;
+                ObservedAt = _clock.GetUtcNow();
             }
             RequestFocus();
         });
@@ -214,16 +241,17 @@ internal sealed class TerminalVisitController : IAsyncDisposable
         });
     }
 
-    internal Task StartCommandAsync()
+    internal async Task StartCommandAsync(int? timeoutSeconds = null)
     {
-        if (!CanRun || !TryReserveMutation()) return Task.CompletedTask;
+        if (!CanRun || !TryReserveMutation()) return;
         var owner = _owner!;
         var id = SelectedSessionId!;
         var command = Draft.Trim();
         var generation = _draftGeneration;
-        return MutateAsync(async () =>
+        TerminalActiveCommandSnapshot? accepted = null;
+        await MutateAsync(async () =>
         {
-            var result = await _facade.StartCommandAsync(owner, id, new() { Command = command });
+            var result = await _facade.StartCommandAsync(owner, id, new() { Command = command, TimeoutSeconds = timeoutSeconds });
             if (_retired) return;
             var error = result;
             var acceptance = result.Data;
@@ -231,22 +259,70 @@ internal sealed class TerminalVisitController : IAsyncDisposable
             long? focusGeneration = null;
             if (_draftGeneration == generation)
             {
-                SetDraft(string.Empty);
+                ReplaceDraft(string.Empty);
                 focusGeneration = _draftGeneration;
             }
             _ownedCommand = (id, acceptance.CommandId, focusGeneration);
             AdoptSession(acceptance.Session);
             ObserveOwnedCompletion();
+            if (acceptance.Session.ActiveCommand is { } active && active.CommandId == acceptance.CommandId)
+                accepted = active;
         });
+        if (accepted is not null) _ = Track(() => ObserveCommandAsync(owner, id, accepted));
     }
 
-    internal Task CancelCommandAsync()
+    private async Task ObserveCommandAsync(string owner, string sessionId, TerminalActiveCommandSnapshot command)
     {
-        if (!CanCancel || ActiveSession?.ActiveCommand is not { } active) return Task.CompletedTask;
-        if (!TryReserveMutation(allowRunning: true)) return Task.CompletedTask;
+        try
+        {
+            var completion = _facade.WaitForCommandCompletionAsync(owner, sessionId, command.CommandId, _lifetimeToken);
+            var untilProgress = command.StartedAt + TerminalPresentation.ProgressDelay - DateTimeOffset.UtcNow;
+            if (!completion.IsCompleted && untilProgress > TimeSpan.Zero)
+            {
+                try { await completion.WaitAsync(untilProgress, _clock, _lifetimeToken); }
+                catch (TimeoutException)
+                {
+                    await _dispatcher(async () =>
+                    {
+                        if (_retired || IsOperationPending || completion.IsCompleted) return;
+                        // Recheck the host before showing progress when completion races the deadline.
+                        if (await ReadCoreAsync()) await PublishAsync();
+                    });
+                }
+            }
+
+            var response = await completion;
+            await _dispatcher(async () =>
+            {
+                if (_retired) return;
+                if (response.IsFailure()) ReadFailure = response.Message ?? string.Empty;
+                else if (response.Data is { } snapshot &&
+                         Sessions.Any(previous => previous.Id == snapshot.Id && previous.Revision < snapshot.Revision))
+                {
+                    _evidenceGeneration++;
+                    AdoptSession(snapshot);
+                    ObserveOwnedCompletion();
+                }
+                else return;
+                await PublishAsync();
+            });
+        }
+        catch (OperationCanceledException error) when (_retired && error.CancellationToken == _lifetimeToken) { }
+        catch (Exception error)
+        {
+            NotificationError = error;
+            if (!_retired) ReadFailure = error.Message ?? string.Empty;
+        }
+    }
+
+    internal Task CancelCommandAsync() => ActiveSession is { ActiveCommand: { } command } session
+        ? CancelCommandAsync(session.Id, command.CommandId) : Task.CompletedTask;
+
+    internal Task CancelCommandAsync(string id, string commandId)
+    {
+        if (!CanCancel || ActiveSession?.Id != id || ActiveSession.ActiveCommand?.CommandId != commandId ||
+            !TryReserveMutation(allowRunning: true)) return Task.CompletedTask;
         var owner = _owner!;
-        var id = SelectedSessionId!;
-        var commandId = active.CommandId;
         return MutateAsync(async () =>
         {
             var result = await _facade.CancelCommandAsync(owner, id, commandId);
@@ -262,19 +338,32 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     internal Task SelectSessionAsync(string id)
     {
         if (!CanChangeSession || Sessions.All(x => x.Id != id)) return Task.CompletedTask;
-        SelectedSessionId = id;
-        _ownedCommand = null;
+        SetRouteSelection(id);
+        return Track(PublishAsync);
+    }
+
+    internal void SetRouteSelection(string? sessionId)
+    {
+        _requestedSessionId = sessionId;
+        SelectFromEvidence(sessionId);
+    }
+
+    internal Task LoadDraftAsync(string command)
+    {
+        if (!CanEditDraft) return Task.CompletedTask;
+        ReplaceDraft(command);
         RequestFocus();
         return Track(PublishAsync);
     }
 
-    internal Task UseHistoryAsync(string command)
+    internal void DismissOperationFailure() => OperationFailure = null;
+
+    private void SelectFromEvidence(string? id)
     {
-        if (!CanChangeSession || ActiveSession?.History.Contains(command, StringComparer.Ordinal) != true)
-            return Task.CompletedTask;
-        SetDraft(command);
-        RequestFocus();
-        return Track(PublishAsync);
+        var selected = Sessions.FirstOrDefault(session => session.Id == id)?.Id ?? Sessions.FirstOrDefault()?.Id;
+        if (selected == SelectedSessionId) return;
+        SelectedSessionId = selected;
+        _focusIntent = null;
     }
 
     internal TerminalFocusIntent? TakeFocusIntent()
@@ -285,7 +374,7 @@ internal sealed class TerminalVisitController : IAsyncDisposable
     }
 
     internal bool IsFocusIntentCurrent(TerminalFocusIntent intent) =>
-        CanChangeSession && _focusVersion == intent.Version && SelectedSessionId == intent.SessionId &&
+        CanEditDraft && _focusVersion == intent.Version && SelectedSessionId == intent.SessionId &&
         _draftGeneration == intent.DraftGeneration;
 
     /// <summary>Tracks the actual native focus or presentation producer until retirement.</summary>
@@ -345,8 +434,8 @@ internal sealed class TerminalVisitController : IAsyncDisposable
                 else ReadFailure = error.Message ?? string.Empty;
                 return false;
             }
-            Sessions = sessions.ToArray();
-            SelectedSessionId = Sessions.FirstOrDefault(x => x.Id == SelectedSessionId)?.Id ?? Sessions.FirstOrDefault()?.Id;
+            Sessions = sessions.OrderBy(session => session.CreatedAt).ThenBy(session => session.Id, StringComparer.Ordinal).ToArray();
+            SelectFromEvidence(_requestedSessionId ?? SelectedSessionId);
             ObservedAt = _clock.GetUtcNow();
             ReadFailure = null;
             ObserveOwnedCompletion();
@@ -398,11 +487,11 @@ internal sealed class TerminalVisitController : IAsyncDisposable
             {
                 while (!_retired)
                 {
-                    await Task.Delay(TimeSpan.FromMilliseconds(IsRunning ? 350 : 1500), _clock, _lifetimeToken);
+                    await Task.Delay(TimeSpan.FromMilliseconds(HasRunningSessions ? 350 : 1500), _clock, _lifetimeToken);
                     if (_retired) break;
                     await _dispatcher(async () =>
                     {
-                        if (_retired) return;
+                        if (_retired || IsOperationPending) return;
                         await ReadCoreAsync();
                         await PublishAsync();
                     });

@@ -42,6 +42,12 @@ public class StateStoreKeyInfo
     /// Error message captured while loading the value preview.
     /// </summary>
     public string? Error { get; set; }
+
+    /// <summary>Gets or sets the classified reason when a provider reports a missing or incompatible key.</summary>
+    public StateStoreDiagnosticKeyOutcome? ReadFailure { get; set; }
+
+    /// <summary>Gets or sets whether the displayed payload is a committed write awaiting a verified read-back.</summary>
+    public bool IsUnverifiedWrite { get; set; }
 }
 
 /// <summary>

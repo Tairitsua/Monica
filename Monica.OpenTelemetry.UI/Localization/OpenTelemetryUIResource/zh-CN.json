@@ -23,6 +23,7 @@
   },
   "Export": {
     "Copy": "复制导出内容",
+    "Description": "读取全量已发布指标的最新进程内快照；可直接预览并复制到剪贴板。",
     "Failed": "读取导出快照失败",
     "Format": "导出格式",
     "Json": "JSON 摘要",
@@ -35,15 +36,15 @@
     "Title": "导出快照"
   },
   "Facet": {
-    "AllKeys": "全部键",
-    "AllValues": "全部值",
+    "AllValues": "全部取值",
     "EmptyValue": "空值",
     "FilterAll": "筛选全部 {0:N0} 组标签",
     "Keys": "标签键",
     "None": "没有符合当前分面的精确标签组。",
-    "Results": "匹配 {0:N0} / {1:N0} 组保留标签",
-    "Search": "搜索标签键或值",
-    "Title": "选择精确标签序列",
+    "Reset": "清除分面",
+    "Results": "匹配 {0:N0} 个精确标签序列",
+    "Search": "搜索标签值或键…",
+    "Title": "按标签键分面选择精确序列",
     "Values": "不同标签值"
   },
   "Filter": {
@@ -59,7 +60,7 @@
     "MostSamples": "保留样本最多",
     "Name": "名称",
     "RecentlyObserved": "最近观测",
-    "SearchInstruments": "搜索指标…",
+    "SearchInstruments": "搜索指标名称、Meter、单位或描述…",
     "Sort": "排序"
   },
   "Histogram": {
@@ -82,6 +83,7 @@
     "Title": "保留分布"
   },
   "Inspector": {
+    "KindSource": "类型 / 来源",
     "Bucket": "分桶区间",
     "ContainingBucket": "包含当前样本",
     "CopyInstrument": "复制指标 ID",
@@ -193,7 +195,9 @@
     "IncrementBasis": "每根柱表示两个相邻保留样本的差值，不按时间归一化。",
     "Increments": "相邻增量（Δ）",
     "NoFinite": "当前保留窗口中没有有限值观测。",
+    "NoFiniteTitle": "保留值均为非有限值",
     "NoIncrements": "当前保留窗口中没有可计算有限增量的相邻样本对。",
+    "NonFiniteCount": "{0:N0} 非有限",
     "Probe": "样本 {0}，共 {1:N0} 个保留样本。观测时间 {2}，读数 {3}",
     "Scrub": "沿时间图查看保留样本",
     "Spans": "{0:N0} 有限 · 共 {1:N0} 保留",
@@ -205,12 +209,14 @@
     "Custom": "应用",
     "Help": "对比订阅范围内的指标发布情况、标签组压力和观测完整性。",
     "InspectNamed": "查证指标 {0}",
-    "Instrument": "指标",
+    "Instrument": "指标名称与所属 Meter",
     "Integrity": "完整性",
-    "KindSource": "类型 / 来源",
+    "KindSource": "类型 / 单位",
     "Latest": "最近观测 / 保留",
     "Monica": "Monica",
     "NoMatches": "没有符合当前筛选条件的指标。",
+    "NoMatchesHelp": "请调整搜索关键词、Meter、类型或状态筛选。顶部摘要仍反映完整采集快照。",
+    "OverflowStatus": "溢出 · 丢弃 {0:N0}",
     "RetainedSamples": "保留 {0:N0} 个",
     "Sdk": "SDK",
     "TagSets": "标签组 / 上限",
@@ -242,6 +248,7 @@
     "RingFilling": "未满 · 完整保留",
     "RingFull": "已满 · 新观测滚动替换",
     "SampleValidity": "样本有效性",
+    "SearchInstruments": "筛选指标名称或 Meter…",
     "SwitchInstrument": "切换指标",
     "Unitless": "无单位",
     "UnknownInstrument": "指标不可用",
@@ -268,7 +275,7 @@
     "Jump": "标签对比表（{0:N0}）",
     "None": "没有符合搜索的标签组。",
     "Samples": "保留样本",
-    "Search": "搜索标签组…",
+    "Search": "按标签 key=value 搜索…",
     "Sort": "标签组排序",
     "SortValue": "最新值最大",
     "Title": "精确标签组对比"

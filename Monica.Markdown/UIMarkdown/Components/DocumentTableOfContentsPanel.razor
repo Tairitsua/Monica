@@ -30,18 +30,20 @@
     }
     else
     {
-        <div class="toc-list" role="navigation" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
-            @foreach (var heading in _outlineHeadings)
-            {
-                <button type="button"
-                        class="@GetHeadingClass(heading)"
-                        title="@heading.Title"
-                        data-anchor-id="@heading.LocationId"
-                        @onclick="@(() => SelectHeadingAsync(heading.LocationId))"
-                        aria-current="@(IsCurrentHeading(heading) ? "location" : null)">
-                    <span class="toc-link-text">@heading.Title</span>
-                </button>
-            }
+        <div class="toc-scroll">
+            <nav class="toc-list" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
+                @foreach (var heading in _outlineHeadings)
+                {
+                    <button type="button"
+                            class="@GetHeadingClass(heading)"
+                            title="@heading.Title"
+                            data-anchor-id="@heading.LocationId"
+                            @onclick="@(() => SelectHeadingAsync(heading.LocationId))"
+                            aria-current="@(IsCurrentHeading(heading) ? "location" : null)">
+                        <span class="toc-link-text">@heading.Title</span>
+                    </button>
+                }
+            </nav>
         </div>
         <div class="toc-progress">
             <span id="@_progressLabelId">@L["MarkdownViewer:Workbench:ReadingProgress"]</span>

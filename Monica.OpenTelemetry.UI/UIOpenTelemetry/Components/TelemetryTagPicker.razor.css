@@ -1,43 +1,158 @@
 .telemetry-facet-strip {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px 10px;
-    padding: 11px 24px;
+    gap: 8px 12px;
+    padding: 10px 24px;
     border-block: 1px solid var(--mud-palette-divider);
     background: var(--mud-palette-background-gray);
 }
-.telemetry-facet-label, .telemetry-facet-count, .telemetry-facet-result small { color: var(--mud-palette-text-secondary); font-size: 12px; }
-.telemetry-facet-label { flex: none; }
-.telemetry-facet-tags { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
-.telemetry-facet-trigger { min-width: 0; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
-.telemetry-facet-trigger strong { color: var(--mud-palette-text-primary); }
-.telemetry-facet-anchor { position: relative; margin-inline-start: auto; flex: none; max-width: 100%; }
-.telemetry-facet-panel { display: grid; gap: 8px; min-width: 0; width: min(400px, calc(100vw - 34px)); padding: 12px; }
-.telemetry-facet-heading { display: flex; align-items: center; justify-content: space-between; }
-.telemetry-facet-search {
-    width: 100%;
-    height: 32px;
-    padding-inline: 9px;
-    border: 1px solid var(--mud-palette-lines-inputs);
-    border-radius: var(--mo-radius-control);
-    color: var(--mud-palette-text-primary);
+.telemetry-facet-label { flex: none; color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 500; }
+.telemetry-facet-tags { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.telemetry-facet-tag {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 8px;
+    max-width: 100%;
+    min-width: 0;
+    border-radius: var(--mo-radius-control, 6px);
     background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    font-size: 11.5px;
+    line-height: 1.45;
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
 }
-.telemetry-facet-layout { display: grid; gap: 7px; }
-.telemetry-facet-keys, .telemetry-facet-values { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow: auto; }
-.telemetry-facet-keys button, .telemetry-facet-values button { cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
-.telemetry-facet-results { display: grid; max-height: min(290px, 38vh); overflow: auto; }
-.telemetry-facet-result {
-    display: grid;
-    justify-items: start;
-    gap: 3px;
-    padding: 6px;
-    text-align: start;
+.telemetry-facet-tag.mo-vl-mono { font-family: var(--mo-font-family-mono); }
+.telemetry-facet-tag strong { color: var(--mud-palette-text-primary); font-weight: 600; }
+.telemetry-tag-equals { margin-inline: 1px; color: var(--mud-palette-text-secondary); }
+.telemetry-facet-trigger { cursor: pointer; }
+.telemetry-facet-trigger:hover { box-shadow: inset 0 0 0 1px var(--mud-palette-primary); }
+.telemetry-facet-trigger ::deep .mo-icon { color: var(--mud-palette-text-secondary); margin-inline-start: 3px; }
+.telemetry-facet-anchor { flex: none; max-width: 100%; }
+.telemetry-facet-panel {
+    width: min(520px, calc(100vw - 32px));
+    margin-block: 6px;
+    overflow: hidden;
+    border-radius: var(--mo-radius-panel, 12px);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    box-shadow: 0 0 0 1px var(--mud-palette-lines-inputs),
+        var(--mo-shadow-overlay, 0 10px 28px color-mix(in srgb, var(--mud-palette-overlay-dark) 58%, transparent));
+    font: 400 13.5px/1.5 var(--mo-font-family-body);
+    font-synthesis-weight: none;
+}
+.telemetry-facet-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
     border-block-end: 1px solid var(--mud-palette-divider);
+}
+.telemetry-facet-heading strong { margin-inline-end: auto; font-size: 13px; font-weight: 600; }
+.telemetry-facet-panel ::deep .telemetry-search-field.is-flush { padding: 8px 14px; }
+.telemetry-facet-panel ::deep .telemetry-search-field input { font-size: 12.5px; }
+.telemetry-facet-keys, .telemetry-facet-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: auto;
+    border-block-end: 1px solid var(--mud-palette-divider);
+}
+.telemetry-facet-keys { max-height: 96px; padding: 8px 14px; background: var(--mud-palette-background-gray); }
+.telemetry-facet-values { max-height: min(118px, 18dvh); gap: 5px; padding: 10px 14px; }
+.telemetry-facet-keys button, .telemetry-facet-values button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: var(--mo-radius-control, 6px);
+    font-size: 11.5px;
+    letter-spacing: 0;
     cursor: pointer;
 }
-.telemetry-facet-result:is(:hover, [aria-pressed="true"]) { background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); }
+.telemetry-facet-keys button {
+    min-height: 26px;
+    padding: 0 9px;
+    color: var(--mud-palette-text-secondary);
+    background: var(--mud-palette-surface);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    font-weight: 500;
+}
+.telemetry-facet-keys .mo-vl-mono, .telemetry-facet-values button > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.telemetry-facet-keys .mo-vl-badge--count { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 500; }
+.telemetry-facet-keys .has-value::before {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--mud-palette-primary);
+}
+.telemetry-facet-values button { padding: 3px 8px; color: var(--mud-palette-text-primary); background: var(--mud-palette-background-gray); }
+.telemetry-facet-values small { color: var(--mud-palette-text-secondary); font-size: 10.5px; }
+.telemetry-facet-panel :is(.telemetry-facet-keys, .telemetry-facet-values) button[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 36%, transparent);
+    color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary));
+    font-weight: 600;
+}
+.telemetry-facet-panel button:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.telemetry-facet-count {
+    padding: 7px 14px;
+    border-block-end: 1px solid var(--mud-palette-divider);
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
+    font-weight: 500;
+}
+.telemetry-facet-results {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: min(210px, 30dvh);
+    padding: 6px;
+    overflow: auto;
+}
+.telemetry-facet-result {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: var(--mo-radius-control, 6px);
+    text-align: start;
+    cursor: pointer;
+}
+.telemetry-facet-result:hover { background: var(--mud-palette-action-default-hover); }
+.telemetry-facet-result[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
+}
+.telemetry-facet-result-tags {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    letter-spacing: 0;
+}
+.telemetry-facet-reading { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--mud-palette-text-secondary); font-size: 11.5px; letter-spacing: 0; }
+.telemetry-facet-reading .mo-vl-status-dot { box-shadow: none; border-radius: 2px; }
+.telemetry-facet-empty { padding: 8px; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
 @container (max-width: 720px) {
-    .telemetry-facet-strip { flex-wrap: wrap; align-items: flex-start; flex-direction: column; padding-inline: 16px; }
-    .telemetry-facet-anchor { margin-inline-start: 0; }
+    .telemetry-facet-strip { padding-inline: 16px; }
+}
+@media (max-width: 960px) {
+    .telemetry-facet-panel { width: min(358px, calc(100vw - 32px)); }
 }

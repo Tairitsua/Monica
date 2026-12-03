@@ -10,7 +10,7 @@
     </div>
     <div class="sidebar-pane-header">
         <h2 class="sidebar-pane-label">@L["MarkdownViewer:Toolbar:DocumentTree"]</h2>
-        <MudButton Size="Size.Small" Ripple="false" Class="mo-vl-button" StartIcon="@MoIcons.Grid" OnClick="OnOpenAtlas">
+        <MudButton Size="Size.Small" Ripple="false" Class="mo-vl-button sidebar-atlas" StartIcon="@MoIcons.Grid" OnClick="OnOpenAtlas">
             @L["MarkdownViewer:Workbench:Atlas"]
         </MudButton>
     </div>
@@ -25,12 +25,13 @@
         }
         else if (TreeError is not null)
         {
-            <MoContentState Compact="true">
-                <span>@L["MarkdownViewer:States:TreeFailed"]</span>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="OnRetry">
+            <div class="sidebar-tree-error" role="alert">
+                <strong><MoIcon Icon="@MoIcons.Error" Size="14px" />@L["MarkdownViewer:States:TreeFailed"]</strong>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false"
+                           StartIcon="@MoIcons.Refresh" OnClick="OnRetry">
                     @L["MarkdownViewer:Workbench:Retry"]
                 </MudButton>
-            </MoContentState>
+            </div>
         }
         else if (CurrentGroup is { HasConfigurationError: true })
         {

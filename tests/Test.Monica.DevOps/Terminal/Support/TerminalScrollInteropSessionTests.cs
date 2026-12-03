@@ -104,7 +104,7 @@ public sealed class TerminalScrollInteropSessionTests
         var controller = new ControlledReference();
         var module = Module(controller);
         var callbacks = 0;
-        var session = new TerminalScrollInteropSession(Runtime(module), async (_, _, _) =>
+        var session = new TerminalScrollInteropSession(Runtime(module), async (_, _) =>
         {
             callbacks++;
             publicationStarted.TrySetResult(true);
@@ -112,7 +112,7 @@ public sealed class TerminalScrollInteropSessionTests
         });
         await session.UpdateAsync(output);
         Assert.Equal(output, module.OutputRoot);
-        var callback = module.Receiver!.Value.ReceiveStateAsync(true, true, true);
+        var callback = module.Receiver!.Value.ReceiveStateAsync(true, true);
         await publicationStarted.Task.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         var retirement = session.DisposeAsync().AsTask();
         try
@@ -120,7 +120,7 @@ public sealed class TerminalScrollInteropSessionTests
             Assert.False(retirement.IsCompleted);
             Assert.Equal(0, controller.Shutdowns);
             Assert.Same(session, module.Receiver.Value);
-            await session.ReceiveStateAsync(false, false, false);
+            await session.ReceiveStateAsync(false, false);
             Assert.Equal(1, callbacks);
             publication.SetResult(true);
             await callback.WaitAsync(Deadline, TestContext.Current.CancellationToken);
@@ -206,7 +206,7 @@ public sealed class TerminalScrollInteropSessionTests
         {
             Create = () => ++attempts == 1 ? factory.Task : Task.FromResult<IJSObjectReference>(controller)
         };
-        var session = new TerminalScrollInteropSession(Runtime(module), async (_, _, _) =>
+        var session = new TerminalScrollInteropSession(Runtime(module), async (_, _) =>
         {
             callbacks++;
             publicationStarted.TrySetResult(true);
@@ -239,13 +239,13 @@ public sealed class TerminalScrollInteropSessionTests
             Assert.Equal(1, controller.Updates);
             Assert.True(controller.LastReveal);
 
-            var callback = receiver.Value.ReceiveStateAsync(true, true, true);
+            var callback = receiver.Value.ReceiveStateAsync(true, true);
             await publicationStarted.Task.WaitAsync(Deadline, TestContext.Current.CancellationToken);
             var retirement = session.DisposeAsync().AsTask();
             Assert.False(retirement.IsCompleted);
             Assert.Same(session, receiver.Value);
             Assert.Equal(0, controller.Shutdowns);
-            await session.ReceiveStateAsync(false, false, false);
+            await session.ReceiveStateAsync(false, false);
             Assert.Equal(1, callbacks);
 
             publication.SetResult(true);

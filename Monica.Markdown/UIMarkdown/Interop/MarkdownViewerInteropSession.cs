@@ -25,6 +25,7 @@ internal sealed class MarkdownViewerInteropSession(
     private IJSObjectReference? _viewerSession;
     private DotNetObjectReference<MarkdownViewerInteropSession>? _callbackReference;
     private int _disposeRequested;
+    private int _headingTrackerVersion;
 
     /// <summary>
     /// Imports the viewer module and creates the instance-scoped JavaScript session.
@@ -112,17 +113,24 @@ internal sealed class MarkdownViewerInteropSession(
     }
 
     /// <summary>
+    /// Retires heading notifications from the browser's previous tracker before the next render.
+    /// </summary>
+    internal void InvalidateHeadingTracker() => Interlocked.Increment(ref _headingTrackerVersion);
+
+    /// <summary>
     /// Replaces the active-heading tracker for the current rendered document.
     /// </summary>
     internal Task RefreshHeadingTrackerAsync(
         IReadOnlyList<MoMarkdownHeading> headings,
         string? currentAnchorId)
     {
+        var version = Volatile.Read(ref _headingTrackerVersion);
         return InvokeViewerAsync(
             viewerSession => viewerSession.InvokeVoidAsync(
                 "observeActiveHeading",
                 headings,
-                currentAnchorId));
+                currentAnchorId,
+                version));
     }
 
     /// <summary>
@@ -158,13 +166,13 @@ internal sealed class MarkdownViewerInteropSession(
     /// Receives active-heading changes from this viewer's JavaScript session.
     /// </summary>
     [JSInvokable]
-    public async Task OnHashChangedAsync(string? anchorId)
+    public async Task OnHashChangedAsync(string? anchorId, int trackerVersion)
     {
         await _gate.WaitAsync();
 
         try
         {
-            if (!IsDisposeRequested)
+            if (!IsDisposeRequested && trackerVersion == Volatile.Read(ref _headingTrackerVersion))
             {
                 await hashChangedAsync(anchorId);
             }

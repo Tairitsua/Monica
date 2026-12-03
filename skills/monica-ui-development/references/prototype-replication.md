@@ -33,7 +33,7 @@ Use whole-page captures for orientation and native-scale paired crops at matched
 
 - **Root & layout geometry:** Verify full shell-width usage, content insets (including nested dialog/sheet tabs), flush rounded-list inner radii on first/last/only rows, and stacked record/date-field label clearance.
 - **Component layers & controls:** Inspect individual layers (icon glyphs/backings/alignment, marker shapes/optical centers, card sections, chart datum-to-tick alignment, compact dropdown height/intrinsic option width, compound search clear-before-apply behavior, and independent multi-signal cells). Verify rest, hover, focus, press, and disabled states across themes—a native `Small` or `Dense` flag does not guarantee Monica scale.
-- **Portaled inspectors & pickers:** Inspect the portal root directly (styles resolve outside the page wrapper). Verify stationary `TitleContent`, toolbars, tab insets, single body scroll owner, scroll-position reset on tab switch, and themed picker popups (valid/invalid/clear input, seconds precision, declared timezone, keyboard selection, and Escape dismissal).
+- **Portaled inspectors & pickers:** Inspect the portal root directly (styles resolve outside the page wrapper). Verify stationary `TitleContent`, toolbars, tab insets, single body scroll owner, scroll-position reset on tab switch, and themed picker popups (valid/invalid/clear input, seconds precision, declared timezone, keyboard selection, and Escape dismissal). Compare each open popup edge against its full trigger and check the focus outline and shadow in both themes.
 
 ### Core interactive smoke paths
 
@@ -44,7 +44,9 @@ Exercise each path whenever the corresponding controls exist:
 - **Contextual navigation (`MoWorkbenchNavigation`):** Check natural wrapping, row count, and rail height at matched phone width in both locales.
 - **Pagination (`MoCompactPager`):** Exercise zero, single, and multi-page states, range text, page-size selector, previous/next bounds, URL query preservation, and Escape dismissal from the last page inside a sheet.
 
-## Feed verified results back into the skill route
+## Close the review and maintain the guidance
+
+Review user corrections alongside the verified before-and-after evidence. Turn any recurring or costly defect into a reusable check with an observable pass condition. Keep screenshots and one-off measurements with the task evidence.
 
 Keep executable components in production code and consumer usage contracts in the owning `monica-ui-components` or `monica-infra-*` reference. Keep authoring workflows here, recurring audit checks in `monica-ui-audit`, and palette/signature grammar in `monica-visual-language.md`. Update existing guidance in place instead of creating duplicate manuals.
 

@@ -35,16 +35,17 @@ else
                 <h2 class="mo-vl-mono">@instrument.Name</h2>
                 @if (!string.IsNullOrWhiteSpace(instrument.Description)) { <p>@instrument.Description</p> }
                 <div class="telemetry-inst-meta">
-                    <span class="mo-vl-status mo-vl-status--pill @_summary.KindRole.ToCssClass()">@instrument.Kind</span>
-                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral">@L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]</span>
-                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral mo-vl-mono">@UnitLabel(instrument.Unit)</span>
-                    <span class="mo-vl-status mo-vl-status--pill @(_summary.Instrument.Overflow || _summary.NearCap ? "mo-vl-role--warning" : "mo-vl-role--neutral") mo-vl-mono">
+                    <span class="mo-vl-capsule @_summary.KindRole.ToCssClass()">@instrument.Kind</span>
+                    <span class="mo-vl-capsule mo-vl-role--neutral">@L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]</span>
+                    <span class="mo-vl-capsule mo-vl-role--neutral mo-vl-mono">@UnitLabel(instrument.Unit)</span>
+                    <span class="mo-vl-capsule @(_summary.Instrument.Overflow || _summary.NearCap ? "mo-vl-role--warning" : "mo-vl-role--neutral") mo-vl-mono">
                         @(_summary.Unmeasured ? "—" : instrument.TagSets.Count.ToString("N0")) / @Snapshot.MaxTagSetsPerInstrument
                     </span>
                 </div>
             </div>
             <div class="telemetry-inst-actions">
-                <TelemetryInstrumentSwitcher Instruments="Snapshot.Instruments" CurrentId="@instrument.InstrumentId" InstrumentPicked="SelectInstrumentAsync" />
+                <TelemetryInstrumentSwitcher Instruments="Snapshot.Instruments" Capacity="Snapshot.MaxTagSetsPerInstrument"
+                                             CurrentId="@instrument.InstrumentId" InstrumentPicked="SelectInstrumentAsync" />
                 @if (instrument.TagSets.Count > 1)
                 {
                     <a href="#telemetry-tag-table" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.Table" Size="14px" />@L["TagTable:Jump", instrument.TagSets.Count]</a>
@@ -67,7 +68,8 @@ else
         }
         @if (_series is { } series)
         {
-            <TelemetryTagPicker AllSeries="instrument.TagSets" Selected="series" SeriesPicked="SelectSeriesAsync" />
+            <TelemetryTagPicker @key="instrument.InstrumentId" AllSeries="instrument.TagSets" Selected="series"
+                                Unit="@instrument.Unit" SeriesPicked="SelectSeriesAsync" />
             @if (series.Samples.Count > 0)
             {
                 var histogram = series.Histogram;
@@ -75,7 +77,7 @@ else
                 var (value, unit) = Parts(display);
                 <div class="telemetry-reading-band">
                     <div class="telemetry-reading-primary">
-                        <p>@(IsHistogram ? L["Series:P95Label", series.FiniteSampleCount] : L["Series:LatestLabel"])</p>
+                        <p class="telemetry-reading-label">@(IsHistogram ? L["Series:P95Label", series.FiniteSampleCount] : L["Series:LatestLabel"])</p>
                         <div title="@(display is null ? null : TelemetrySeriesData.Raw(display.Value))"
                              class="@(display is { } reading && !double.IsFinite(reading) ? "telemetry-reading-error" : null)">
                             <MoDisplayValue Value="@value" Unit="@unit" Compact="true" />

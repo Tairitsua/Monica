@@ -7,7 +7,13 @@ Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and includ
 | Which units lack context or need attention? | `/building-blocks` shows catalog coverage. An empty catalog has no coverage percentage. |
 | Which request, response or handler was discovered? | `/building-blocks/catalog` opens the unit by full CLR identity. A request handler's `ResponseType` is its complete declared response, including an adopted custom envelope. |
 | What depends on a unit? | `/building-blocks/graph` shows edges from consumer to dependency. The accessible ledger follows the visible graph. Isolating a connected component follows both directions. |
-| What do enum positions mean in this host? | `/enum-reference` displays the host catalog's enum names, descriptions and positions. |
+| What do enum positions mean in this host? | `/enum-reference` displays each named member at its zero-based CLR declaration position, including aliases. |
+
+## Read and share enum reference entries
+
+`BuildingBlocksFacade.GetEnumReferenceAsync()` reads public enums from the host's discovered business assemblies. The page retains its last successful capture if refresh fails. Search requires all terms to match one entry in the assembly, enum, or member pane. Share a selection through `q`, `assembly`, `enum`, and `member`. For colliding short names, the page links using full identities. Copy commands provide the assembly identity, enum name, member name, or member list in declaration order.
+
+Apply `DescriptionAttribute` for invariant text, or `EnumMemberDescriptionAttribute(cultureName, description)` from `Monica.BuildingBlocks.Annotations` for each translation. The page checks the active culture and its parents before using invariant text. For English, an invariant description containing Han characters is reported as missing a translation and remains visible in Chinese. Search includes the declared translations. The catalog reads attribute metadata without running constructors.
 
 ## Interpret discovery and naming
 

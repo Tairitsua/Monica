@@ -179,15 +179,45 @@ public sealed class TerminalSessionServiceTests
         Assert.Equal(child, retained.WorkingDirectory);
         Assert.Equal(new[] { "cd .", "cd ." }, retained.History);
         Assert.Equal(2, retained.Output.Length);
-        Assert.Contains(retained.Output, line => line.Text.Contains("truncated", StringComparison.Ordinal));
+        Assert.Equal(5L, retained.RemovedOutputLines);
+        Assert.Equal("Session output truncated. Removed 5 earlier line(s).", retained.Output[0].Text);
         fixture.SessionService.ClearOutput("owner", session.Id);
         var cleared = fixture.SessionService.GetSession("owner", session.Id);
         Assert.Equal(child, cleared.WorkingDirectory);
         Assert.Equal(retained.History.ToArray(), cleared.History.ToArray());
         Assert.Empty(cleared.Output);
+        Assert.Equal(0L, cleared.RemovedOutputLines);
         Assert.Null(cleared.LastResult);
         Assert.Null(cleared.LastExecutionFailure);
         Assert.Equal(2, retained.Output.Length);
+    }
+
+    [Fact]
+    public async Task StartCommand_WhenOverrideExceedsHostLimit_ShouldExposeCapturedTimingAndRejectConcurrentClear()
+    {
+        await using var fixture = new TerminalRuntimeFixture(new ModuleTerminalOption
+        {
+            DefaultTimeoutSeconds = 15, MaxTimeoutSeconds = 45, MaxOutputLines = 24, MaxHistoryEntries = 6
+        });
+        var environment = fixture.SessionService.GetEnvironment();
+        Assert.Equal(15, environment.DefaultTimeoutSeconds);
+        Assert.Equal(45, environment.MaxTimeoutSeconds);
+        Assert.Equal(24, environment.MaxOutputLines);
+        Assert.Equal(6, environment.MaxHistoryEntries);
+
+        var session = fixture.CreateSession();
+        var process = fixture.Factory.NextProcess;
+        var before = DateTimeOffset.UtcNow;
+        var admission = fixture.SessionService.StartCommand("owner", session.Id, new() { Command = "probe", TimeoutSeconds = 60 });
+        await process.Started.WaitAsync(TestContext.Current.CancellationToken);
+
+        var active = Assert.IsType<TerminalActiveCommandSnapshot>(admission.Session.ActiveCommand);
+        Assert.Equal(admission.CommandId, active.CommandId);
+        Assert.InRange(active.StartedAt, before, DateTimeOffset.UtcNow);
+        Assert.Equal(45, active.EffectiveTimeoutSeconds);
+        Assert.Throws<InvalidOperationException>(() => fixture.SessionService.ClearOutput("owner", session.Id));
+        Assert.Equal(active, fixture.SessionService.GetSession("owner", session.Id).ActiveCommand);
+        process.Complete();
     }
 
     private sealed class ControlledTerminalLogger : ILogger<TerminalSessionService>

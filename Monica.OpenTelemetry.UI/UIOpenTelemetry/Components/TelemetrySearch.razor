@@ -1,0 +1,33 @@
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+
+<div class="telemetry-search-field mo-vl-search-clearable @(Flush ? "is-flush" : null)">
+    <MoIcon Icon="@MoIcons.Search" Size="14px" />
+    <input @ref="_input" type="search" value="@Value" aria-label="@Label" placeholder="@Label"
+           @oninput="UpdateAsync" />
+    @if (!string.IsNullOrEmpty(Value))
+    {
+        <button type="button" class="mo-vl-search-clear" aria-label="@L["Action:ClearSearch"]" @onclick="ClearAsync">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public bool Flush { get; set; }
+
+    private ElementReference _input;
+
+    /// <summary>Focuses the search input without scrolling its owner.</summary>
+    public ValueTask FocusAsync() => _input.FocusAsync(preventScroll: true);
+
+    private Task UpdateAsync(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
+
+    private async Task ClearAsync()
+    {
+        await ValueChanged.InvokeAsync(string.Empty);
+        await FocusAsync();
+    }
+}

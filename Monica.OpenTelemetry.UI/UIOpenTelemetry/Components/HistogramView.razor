@@ -1,6 +1,7 @@
 @inject IStringLocalizer<OpenTelemetryUIResource> L
 
-<TelemetryRecords Title="@L["Histogram:Title"]" Description="@L["Histogram:Help", Histogram.Count]" Icon="@MoIcons.ChartColumn">
+<TelemetryRecords Title="@L["Histogram:Title"]" Description="@L["Histogram:Help", Histogram.Count]" Icon="@MoIcons.ChartColumn"
+                  Count="@Histogram.Count.ToString("N0")">
     <Aside>
         <div class="telemetry-hist-actions">
             <div class="mo-vl-segment" role="group" aria-label="@L["Histogram:Mode"]">
@@ -18,7 +19,7 @@
         </div>
     </Aside>
     <ChildContent>
-        <MoFactGrid Class="mo-vl-facts--strip" Facts="Statistics" />
+        <div class="telemetry-hist-facts"><MoFactGrid Class="mo-vl-facts--strip" Facts="Statistics" /></div>
         <div class="telemetry-hist-body">
             @if (Histogram.NonFiniteSampleCount > 0)
             {
@@ -44,7 +45,7 @@
                                 title="@($"{TelemetrySeriesData.Raw(bucket.LowerBound)} – {TelemetrySeriesData.Raw(bucket.UpperBound)}")"
                                 disabled="@(bucket.Count == 0 && !selected)"
                                 @onclick="() => BucketChanged.InvokeAsync(selected ? null : i)">
-                            <span class="mo-vl-mono">@Range(bucket, i)</span>
+                            <span class="telemetry-bucket-bounds mo-vl-mono">@Range(bucket, i)</span>
                             <TelemetrySaturation Count="bucket.Count" Maximum="Largest" Role="role" />
                             <span class="telemetry-bucket-total mo-vl-mono">
                                 <strong>@bucket.Count.ToString("N0")</strong>

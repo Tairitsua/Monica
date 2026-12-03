@@ -27,8 +27,21 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
     private int MaxHistory => Math.Max(0, _options.MaxHistoryEntries);
     private int MaxOutput => Math.Max(0, _options.MaxOutputLines);
 
-    /// <summary>Gets detached immutable host environment evidence.</summary>
-    public TerminalEnvironmentSnapshot GetEnvironment() => TerminalEnvironmentSnapshot.From(environmentDetector.Detect());
+    /// <summary>Gets detached immutable host identity, environment, and effective execution limits.</summary>
+    public TerminalEnvironmentSnapshot GetEnvironment()
+    {
+        var environment = environmentDetector.Detect();
+        return new(environment.OperatingSystemFamily, environment.OperatingSystemDescription, environment.Architecture,
+            environment.RuntimeIdentifier, environment.ShellPath, [.. environment.ShellArguments],
+            environment.DefaultWorkingDirectory, environment.ApplicationBaseDirectory)
+        {
+            HostName = Environment.MachineName,
+            DefaultTimeoutSeconds = commandRunner.ResolveTimeoutSeconds(null),
+            MaxTimeoutSeconds = _options.MaxTimeoutSeconds,
+            MaxOutputLines = MaxOutput,
+            MaxHistoryEntries = MaxHistory
+        };
+    }
     /// <summary>Gets immutable owner-scoped snapshots sorted by latest activity.</summary>
     public IReadOnlyList<TerminalSessionSnapshot> GetSessions(string ownerKey) => GetOwner(ownerKey).Sessions.Values
         .Select(session => session.Snapshot()).OrderByDescending(session => session.LastActivityAt).ToList();
@@ -54,6 +67,18 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         var (session, run) = Admit(ownerKey, sessionId, request, null, CancellationToken.None);
         return new(run.Id, session.Snapshot());
     }
+    /// <summary>Observes a specific admitted command until its result is visible in the session snapshot.</summary>
+    /// <remarks>Cancellation releases the observer. Execution remains owned by the host.</remarks>
+    internal async Task<TerminalSessionSnapshot?> WaitForCommandCompletionAsync(string ownerKey, string sessionId,
+        string commandId, CancellationToken ct)
+    {
+        var sessions = GetOwner(ownerKey).Sessions;
+        if (!sessions.TryGetValue(sessionId, out var session)) return null;
+        if (session.FindRun(commandId) is { } run)
+            await run.Completion.WaitAsync(ct).ConfigureAwait(false);
+        return sessions.ContainsKey(sessionId) ? session.Snapshot() : null;
+    }
+
     /// <summary>Admits and awaits the same host-owned producer used by StartCommand.</summary>
     /// <remarks>The caller token explicitly cancels execution. Output observers are serialized, awaited and
     /// drained; observer faults propagate after cleanup. They must not await their own command's completion.</remarks>
@@ -88,7 +113,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         var run = session.Close();
         if (run is not null) await run.RequestCancellationAsync().ConfigureAwait(false);
     }
-    /// <summary>Clears retained transcript, latest result and failed-attempt evidence, preserving history and directory.</summary>
+    /// <summary>Clears retained transcript, latest result and failed-attempt evidence for an idle session.</summary>
+    /// <remarks>Preserves command history and the session directory. A running session rejects the clear.</remarks>
     public void ClearOutput(string ownerKey, string sessionId) => FindSession(ownerKey, sessionId).Clear();
 
     private (SessionState Session, RunningCommand Run) Admit(string ownerKey, string sessionId,
@@ -102,7 +128,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         lock (_lifetimeLock)
         {
             ObjectDisposedException.ThrowIf(_retired, this);
-            run = session.Begin(command, request.TimeoutSeconds, ct);
+            run = session.Begin(command, commandRunner.ResolveTimeoutSeconds(request.TimeoutSeconds), ct);
             _runs.Add(run);
         }
         // Reserve and publish observation before external producer code can reenter host retirement.
@@ -128,7 +154,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
             }
             else
             {
-                result = await commandRunner.ExecuteAsync(run.Command, run.Directory, run.TimeoutSeconds,
+                result = await commandRunner.ExecuteWithTimeoutAsync(run.Command, run.Directory, run.TimeoutSeconds,
                     async (line, token) =>
                     {
                         session.AddOutput(line, MaxOutput);
@@ -233,13 +259,22 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         if (!Directory.Exists(directory))
         {
             result.ExitCode = 1;
-            result.Output.Add(new TerminalOutputLine { Stream = TerminalOutputStreams.Stderr, Text = $"Directory not found: {directory}" });
+            result.Output.Add(new TerminalOutputLine
+            {
+                Stream = TerminalOutputStreams.Stderr,
+                Text = $"Directory not found: {directory}",
+                Notice = new(TerminalOutputNoticeKind.DirectoryMissing, directory)
+            });
         }
         else
         {
             session.SetDirectory(directory);
             result.WorkingDirectory = directory;
-            result.Output.Add(new TerminalOutputLine { Text = $"Working directory changed to {directory}" });
+            result.Output.Add(new TerminalOutputLine
+            {
+                Text = $"Working directory changed to {directory}",
+                Notice = new(TerminalOutputNoticeKind.DirectoryChanged, directory)
+            });
         }
         return result;
     }
@@ -263,7 +298,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         private bool _finishing;
         private int _requested;
         public string Id { get; } = Guid.NewGuid().ToString("N");
-        public RunningCommand(string command, string directory, int? timeoutSeconds, CancellationToken ct)
+        public RunningCommand(string command, string directory, int timeoutSeconds, CancellationToken ct)
         {
             Command = command;
             Directory = directory;
@@ -275,7 +310,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         }
         public string Command { get; }
         public string Directory { get; }
-        public int? TimeoutSeconds { get; }
+        public int TimeoutSeconds { get; }
+        public DateTimeOffset StartedAt { get; } = DateTimeOffset.UtcNow;
         public CancellationToken Token { get; }
         public bool CancellationRequested => Volatile.Read(ref _requested) != 0;
         public Task<ExecutionOutcome> Completion => _completion;
@@ -318,6 +354,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         private string _directory = directory;
         private DateTimeOffset _activity = DateTimeOffset.Now;
         private long _revision;
+        private long _removedOutputLines;
         private RunningCommand? _run;
         private TerminalCommandResultSnapshot? _result;
         private TerminalExecutionFailureSnapshot? _failure;
@@ -326,10 +363,21 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         private DateTimeOffset CreatedAt { get; } = DateTimeOffset.Now;
         public TerminalSessionSnapshot Snapshot()
         {
-            lock (_sync) return new(Id, name, _directory, CreatedAt, _activity, _revision,
-                [.. _history], [.. _output], _run is null ? null : new(_run.Id, _run.Command, _run.Directory, _run.CancellationRequested), _result, _failure);
+            lock (_sync)
+            {
+                TerminalActiveCommandSnapshot? active = _run is null ? null :
+                    new(_run.Id, _run.Command, _run.Directory, _run.CancellationRequested)
+                    {
+                        StartedAt = _run.StartedAt,
+                        EffectiveTimeoutSeconds = _run.TimeoutSeconds
+                    };
+                return new(Id, name, _directory, CreatedAt, _activity, _revision, [.. _history], [.. _output], active, _result, _failure)
+                {
+                    RemovedOutputLines = _removedOutputLines
+                };
+            }
         }
-        public RunningCommand Begin(string command, int? timeout, CancellationToken ct)
+        public RunningCommand Begin(string command, int timeout, CancellationToken ct)
         {
             lock (_sync)
             {
@@ -341,13 +389,12 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
                 return _run;
             }
         }
-        public RunningCommand CaptureRun(string id)
+        public RunningCommand CaptureRun(string id) =>
+            FindRun(id) ?? throw new InvalidOperationException("The requested terminal command is no longer active.");
+
+        public RunningCommand? FindRun(string id)
         {
-            lock (_sync)
-            {
-                if (_run is null || _run.Id != id) throw new InvalidOperationException("The requested terminal command is no longer active.");
-                return _run;
-            }
+            lock (_sync) return _run?.Id == id ? _run : null;
         }
         public void MarkCancellation(RunningCommand run) { lock (_sync) { if (ReferenceEquals(_run, run)) Touch(); } }
         public RunningCommand? Close() { lock (_sync) { _closed = true; return _run; } }
@@ -369,15 +416,32 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         public void AddOutput(TerminalOutputLine line, int maximum) { lock (_sync) { AddOutputCore(line, maximum); Touch(); } }
         private void AddOutputCore(TerminalOutputLine line, int maximum)
         {
-            if (maximum <= 0) return;
+            if (maximum == 0) return;
             _output.Add(line);
             if (_output.Count <= maximum) return;
+
             var removed = _output.Count - maximum + 1;
+            _removedOutputLines += removed - (_removedOutputLines == 0 ? 0 : 1);
             _output.RemoveRange(0, removed);
-            _output.Insert(0, new TerminalOutputLine { Text = $"Session output truncated. Removed {removed} earlier line(s)." });
+            _output.Insert(0, new TerminalOutputLine
+            {
+                Text = $"Session output truncated. Removed {_removedOutputLines} earlier line(s).",
+                Notice = new(TerminalOutputNoticeKind.SessionTruncated, Count: _removedOutputLines)
+            });
         }
         public void SetDirectory(string directory) { lock (_sync) { _directory = directory; Touch(); } }
-        public void Clear() { lock (_sync) { _output.Clear(); _result = null; _failure = null; Touch(); } }
+        public void Clear()
+        {
+            lock (_sync)
+            {
+                if (_run is not null) throw new InvalidOperationException("The terminal transcript cannot be cleared while a command is running.");
+                _output.Clear();
+                _removedOutputLines = 0;
+                _result = null;
+                _failure = null;
+                Touch();
+            }
+        }
         public void Complete(RunningCommand run, TerminalCommandResult? result, Exception? failure)
         {
             lock (_sync)

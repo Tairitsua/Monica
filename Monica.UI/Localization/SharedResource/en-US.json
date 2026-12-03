@@ -263,7 +263,11 @@
       },
       "Open": "Open diagram in immersive reader",
       "Expand": "Expand",
+      "Inspect": "Inspect diagram",
+      "DiagramLabel": "Mermaid diagram",
       "Title": "Diagram reader",
+      "FramedTitle": "Immersive diagram reader",
+      "Layout": "securityLevel: strict · Flowcharts: ELK",
       "Controls": "Diagram view controls",
       "ZoomOut": "Zoom out (−)",
       "SelectedNode": "Selected diagram node",
@@ -272,9 +276,11 @@
       "Reset": "Actual size: 100% (0)",
       "FitHint": "Fit diagram to window (F)",
       "Fit": "Fit to window",
+      "FitToView": "Fit to view (F)",
       "Close": "Close diagram reader (Escape)",
       "Canvas": "Diagram canvas; drag to pan",
-      "Hint": "Scroll to zoom · Drag to pan · Arrow keys to move · F to fit · 0 for 100% · Esc to close"
+      "Hint": "Scroll to zoom · Drag to pan · Arrow keys to move · F to fit · 0 for 100% · Esc to close",
+      "FramedHint": "Drag or arrow keys to pan · Wheel or +/− to zoom · F fit · 0 reset · Esc close"
     }
   },
   "StackTrace": {

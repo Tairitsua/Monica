@@ -1,0 +1,39 @@
+@using Monica.Core.Modularity.Diagnostics.Models
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<StateStoreResource> L
+
+@{
+    var (role, icon, label) = Inventory.HasOverlap(Provider)
+        ? (MoVisualRole.Warning, MoIcons.Warning, string.IsNullOrEmpty(Provider.Target?.KeyPrefix) ? "Evidence:UnprefixedRisk" : "Evidence:PrefixRisk")
+        : Provider.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback
+            ? (MoVisualRole.Warning, MoIcons.Info, "Evidence:ProfileFallback")
+            : !Provider.SupportsKeyScanning && Provider.SupportsExactLookup
+                ? (MoVisualRole.Third, MoIcons.Key, "Workbench:ExactOnly")
+                : Inventory.IsIsolated(Provider)
+                    ? (MoVisualRole.Success, MoIcons.Check, "Evidence:Isolated")
+                    : (MoVisualRole.Neutral, MoIcons.Minus, "Evidence:IsolationUnknown");
+}
+@if (AsStatus)
+{
+    <span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()">
+        <span class="mo-vl-status-dot" aria-hidden="true"></span>@L[label]
+    </span>
+}
+else
+{
+    <span class="mo-vl-capsule @role.ToCssClass()">
+        @if (label != "Workbench:ExactOnly")
+        {
+            <MoIcon Icon="@icon" Size="13px" />
+        }
+        @L[label]
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired] public StateStoreInventory Inventory { get; set; } = null!;
+    [Parameter, EditorRequired] public StateStoreProviderInfo Provider { get; set; } = null!;
+    [Parameter] public bool AsStatus { get; set; }
+}

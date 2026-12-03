@@ -1,0 +1,48 @@
+@using System.Globalization
+@using Monica.StateStore.Abstractions
+@using Monica.StateStore.UI.Models
+@inject IStringLocalizer<StateStoreResource> L
+
+<div class="key-ttl-field">
+    <label for="@_inputId">@L[Provider?.ProviderType == EStateStoreProviderType.Memory ? "KeyEditor:Labels:MemoryTtl" : "KeyEditor:Labels:TTL"]</label>
+    <input id="@_inputId" class="mo-vl-mono" type="number" min="0" max="@int.MaxValue" step="1" spellcheck="false"
+           disabled="@Disabled" aria-invalid="@(!IsValid ? "true" : null)" aria-describedby="@_hintId"
+           value="@Value" @oninput="OnInput" />
+    <p id="@_hintId">@Hint</p>
+    @if (!IsValid)
+    {
+        <p class="key-ttl-error" role="alert">@L["KeyEditor:Labels:InvalidTtl"]</p>
+    }
+</div>
+
+@code {
+    [Parameter] public StateStoreProviderInfo? Provider { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private readonly string _inputId = $"ss-key-ttl-{Guid.NewGuid():N}";
+    private readonly string _hintId = $"ss-key-ttl-help-{Guid.NewGuid():N}";
+    private bool IsValid => TryReadSeconds(Value, out _);
+
+    private string Hint => Provider?.ProviderType switch
+    {
+        EStateStoreProviderType.Memory => L["Evidence:TtlMemoryHint"],
+        EStateStoreProviderType.Redis when Provider.Target?.DefaultTTL is { } ttl && ttl > TimeSpan.Zero
+            => L["KeyEditor:Labels:RedisDefaultHint", ttl.ToString("c")],
+        EStateStoreProviderType.Redis => L["KeyEditor:Labels:RedisTtlHint"],
+        _ => L["Evidence:TtlEditHint"]
+    };
+
+    private Task OnInput(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? "");
+
+    internal static bool TryReadSeconds(string value, out int? seconds)
+    {
+        seconds = null;
+        if (value.Length == 0) return true;
+        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) || parsed < 0)
+            return false;
+        seconds = parsed;
+        return true;
+    }
+}

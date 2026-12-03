@@ -13,7 +13,8 @@
             @foreach (var view in _parsed.Views)
             {
                 <MudTabPanel @key="view" Text="@view.Title">
-                    <MoMarkdownMermaidBlock Definition="@view.Definition" Title="@view.Title" Nodes="Nodes" NodeActivated="NodeActivated" />
+                    <MoMarkdownMermaidBlock Definition="@view.Definition" Title="@view.Title" Nodes="Nodes"
+                                            NodeActivated="NodeActivated" FrameReader="FrameReader" />
                     @if (!string.IsNullOrWhiteSpace(view.Description))
                     {
                         <div class="mo-mermaid-view__description">
@@ -44,6 +45,8 @@
     [Parameter] public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
     /// <summary>Enables path copying in view descriptions. Defaults to true.</summary>
     [Parameter] public bool EnableCodeCopy { get; set; } = true;
+    /// <summary>Uses the framed diagram presentation for each named view.</summary>
+    [Parameter] public bool FrameReader { get; set; }
 
     private string? _lastDefinition;
     private int _activeIndex;

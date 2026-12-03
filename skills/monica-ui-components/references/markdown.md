@@ -39,7 +39,9 @@ Enable Markdown on the UI foundation with `monica.AddUI(options => options.Enabl
 ````
 
 - `EnableMermaid` defaults to `true`, using the offline packaged Mermaid runtime (ELK layout for flowcharts) and active Monica theme. Every diagram includes an immersive zoom/pan/fit reader (5%–800%, `F` to fit, `0` to reset, `Escape` to close). Select an unbound flowchart node in the reader to inspect its alias and label.
+- The Markdown library sets `FrameMermaidReader` for a labeled inline preview and a centered reader with a grid canvas. The zoom range is normally 15%–800%. The lower bound follows the fitted scale when a large diagram needs more room.
 - Use [named diagram views](mermaid-views.md) for tabbed views, synchronized explanations, and legends. Set `Props.Body.OverrideTypo` when overriding body typography.
+- Set `FencedCodeCopyLabel` to a localized command label to show the language and copy command above ordinary fenced code. The pane keeps syntax highlighting and scrolls long lines inside the code block. Omit it to use the renderer's default code block presentation.
 - With the default Markdown style, set `--mo-markdown-inline-code-foreground` on the code element or a containing surface when matching an editorial colour role. Inline code uses the theme primary colour by default.
 
 ### Open application details from flowchart nodes
@@ -60,6 +62,7 @@ var href = new MarkdownViewerLocation(
 - The bare route opens the first scanner-ordered document in the first library without a blocking fault. Use `view=atlas` for the library inventory, folders, recent documents, and translation parity across detected languages.
 - The URL stores the tree filter in `q`, the section in the fragment (including authored {#id} anchors), and the selected search match in `hit`. Changing document language keeps the logical path and offers translations that exist.
 - Rescan failure retains the last accepted catalog. The snapshot time records the last successful catalog read in the current visit.
+- A tree read failure keeps articles available from the accepted catalog and puts Retry in the library rail. Path and language-layout faults show the affected paths and offer path copying and a rescan.
 - The shell scrolls the article. With at least 560px of viewport height, the library pins at 760px of workspace width and the outline at 1020px when headings exist. Smaller workspaces use temporary drawers.
 - When embedding viewer subcomponents directly, keep pane visibility and load/error state page-owned: wire sidebar/search/language/outline toggles on `DocumentViewerToolbar`, pass the full catalog `Document` to `DocumentMetadataPanel` (which renders non-reserved front-matter fields as chips), and keep one visible `DocumentLibrarySwitcher` per composition.
 

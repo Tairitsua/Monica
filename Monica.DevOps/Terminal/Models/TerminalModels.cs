@@ -51,6 +51,21 @@ public sealed record TerminalOutputLine
     /// Gets the timestamp when the line was captured.
     /// </summary>
     public DateTimeOffset Timestamp { get; init; } = DateTimeOffset.Now;
+
+    // Preserve the raw public text while allowing the UI to localize framework-owned output.
+    internal TerminalOutputNotice? Notice { get; init; }
+}
+
+internal sealed record TerminalOutputNotice(TerminalOutputNoticeKind Kind, string? Path = null, long Count = 0);
+
+internal enum TerminalOutputNoticeKind
+{
+    SessionTruncated,
+    ResultTruncated,
+    DirectoryChanged,
+    DirectoryMissing,
+    TimedOut,
+    Canceled
 }
 
 /// <summary>

@@ -372,7 +372,7 @@ internal sealed class MarkdownViewerPageState(
 
     private async Task OpenDocumentSearchCoreAsync()
     {
-        if (IsDisposeRequested || Groups is not { Count: > 0 })
+        if (IsDisposeRequested || Groups is not { Count: > 0 } groups)
         {
             return;
         }
@@ -384,7 +384,8 @@ internal sealed class MarkdownViewerPageState(
         var parameters = new DialogParameters<DocumentSearchDialog>
         {
             { x => x.CurrentGroup, CurrentGroup },
-            { x => x.CurrentCulture, SelectedCulture }
+            { x => x.CurrentCulture, SelectedCulture },
+            { x => x.SearchableLibraryCount, groups.Count(static group => !group.HasConfigurationError) }
         };
 
         var originCulture = SelectedCulture;
@@ -520,7 +521,7 @@ internal sealed class MarkdownViewerPageState(
         if (IsSidebarTemporary) SetSidebarOpen(false);
         ClearMissingTranslation();
         CurrentAnchorId = null;
-        _pendingHeadingTrackerRefresh = true;
+        ScheduleHeadingTrackerRefresh();
         NavigateToLocation(new MarkdownViewerLocation(
             document?.GroupKey ?? SelectedGroupKey,
             document?.NavigationRelativePath,
@@ -547,7 +548,7 @@ internal sealed class MarkdownViewerPageState(
         CurrentAnchorId = null;
         DocumentHeadings = [];
         ShowTableOfContents = false;
-        _pendingHeadingTrackerRefresh = true;
+        ScheduleHeadingTrackerRefresh();
 
         var targetDocumentRelativePath =
             SelectedDocument?.NavigationRelativePath
@@ -648,7 +649,7 @@ internal sealed class MarkdownViewerPageState(
             ShowTableOfContents = CanPinOutline && _wideOutlineVisible;
         if (!HasOutline) ShowTableOfContents = false;
         CurrentAnchorId = ResolveCurrentAnchorId(CurrentAnchorId);
-        _pendingHeadingTrackerRefresh = true;
+        ScheduleHeadingTrackerRefresh();
         return NotifyStateChangedAsync();
     }
 
@@ -666,7 +667,7 @@ internal sealed class MarkdownViewerPageState(
 
         CurrentAnchorId = anchorId;
         if (IsOutlineTemporary) SetOutlineOpen(false);
-        _pendingHeadingTrackerRefresh = true;
+        ScheduleHeadingTrackerRefresh();
         NavigateToLocation(new MarkdownViewerLocation(
             SelectedGroupKey,
             SelectedDocument.NavigationRelativePath,
@@ -880,7 +881,7 @@ internal sealed class MarkdownViewerPageState(
         }
 
         var requestedPath = location.DocumentRelativePath;
-        if (targetGroup.HasConfigurationError || IsAtlas || TreeError is not null)
+        if (targetGroup.HasConfigurationError || IsAtlas)
         {
             ClearMissingTranslation();
             ClearDocumentSelection();
@@ -932,7 +933,7 @@ internal sealed class MarkdownViewerPageState(
         {
             DocumentHeadings = [];
             ShowTableOfContents = false;
-            _pendingHeadingTrackerRefresh = true;
+            ScheduleHeadingTrackerRefresh();
             if (requestedAnchorId is null) _pendingScrollToTop = true;
             await LoadDocumentAsync(targetDocument, requestedAnchorId, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -940,7 +941,7 @@ internal sealed class MarkdownViewerPageState(
         else if (!string.Equals(_routeAnchor, requestedAnchorId, StringComparison.Ordinal))
         {
             CurrentAnchorId = ResolveCurrentAnchorId(requestedAnchorId);
-            _pendingHeadingTrackerRefresh = true;
+            ScheduleHeadingTrackerRefresh();
         }
         _routeAnchor = requestedAnchorId;
 
@@ -1013,6 +1014,7 @@ internal sealed class MarkdownViewerPageState(
         if (response.IsFailure())
         {
             TreeError = response.Message ?? string.Empty;
+            Chapters = MarkdownLibrarySummary.DocumentsInOrder(group.GetDocumentTree(culture)).ToArray();
             await NotifyStateChangedAsync();
             return;
         }
@@ -1131,6 +1133,12 @@ internal sealed class MarkdownViewerPageState(
         CurrentAnchorId = null;
         DocumentHeadings = [];
         ShowTableOfContents = false;
+        ScheduleHeadingTrackerRefresh();
+    }
+
+    private void ScheduleHeadingTrackerRefresh()
+    {
+        _interopSession?.InvalidateHeadingTracker();
         _pendingHeadingTrackerRefresh = true;
     }
 

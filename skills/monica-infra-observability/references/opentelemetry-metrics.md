@@ -67,7 +67,7 @@ Key local measurement semantics:
 ## Diagnose a metric in the workbench
 
 1. Open **Operations → Telemetry → OpenTelemetry Metrics**. Review overflow and near-cap instruments on the cardinality ladder. Distinct counts describe retained tag values. The summary flags non-finite latest readings and deltas across series.
-2. Open an instrument and select an exact tag set in **Series Workbench**. Histograms show percentiles from the retained finite window. The optional logarithmic display groups that window at positive 1–2–5 edges. Counter increments show adjacent differences.
+2. Open an instrument in **Series Workbench** and select an exact tag set. Combine values from different tag keys in the selector to narrow the list. You can clear one key or reset all facets before selecting a series. Histograms show percentiles from the retained finite window. The optional logarithmic display groups that window at positive 1–2–5 edges. Counter increments show adjacent differences.
 3. Inspect a retained sample for its original binary64 value and exact UTC timestamp. The evidence stays frozen while the page rereads the collector. Instrument and sample links depend on the current process and retention window.
 
 Page reads start in Manual mode and can switch to one- or five-second polling. The collector reports its effective observable callback interval independently of the selected polling interval.

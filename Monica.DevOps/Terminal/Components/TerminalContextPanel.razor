@@ -1,97 +1,233 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using Monica.DevOps.Localization
 @using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.Terminal.State
 @using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
 @inject IStringLocalizer<TerminalResource> L
+@inject MoTimeFormatter UiTime
 
-@{
-    RenderFragment heading = @<div class="terminal-context-title"><h2 id="terminal-context-title">@(Result is not null ? L["Labels:LatestResult"] : CurrentCommand is not null ? L["Labels:CurrentCommand"] : History ? L["Labels:History"] : L["Labels:SessionHost"])</h2><span class="terminal-context__session">@(InspectedSessionName ?? Session.Name)</span></div>;
-    RenderFragment evidence = @<div>
-        @if (Result is not null || CurrentCommand is not null)
-        {
-            <div class="terminal-facts"><h3>@L["Labels:Command"]</h3><code>@(Result?.Command ?? CurrentCommand!.Command)</code></div>
-            <div class="terminal-facts"><h3>@(Result is not null ? L["Labels:ResultDirectory"] : L["Labels:RunningDirectory"])</h3><code>@(Result?.WorkingDirectory ?? CurrentCommand!.WorkingDirectory)</code></div>
-            <div class="terminal-facts"><h3>@L["Labels:SessionId"]</h3><code>@(InspectedSessionId ?? Session.Id)</code></div>
-            @if (Result is not null)
-            {
-                <div class="terminal-facts"><dl><dt>@L["Labels:ExitCode"]</dt><dd>@Result.ExitCode</dd><dt>@L["Labels:Duration"]</dt><dd>@L["Labels:DurationValue", Result.Duration.TotalSeconds.ToString("0.00")]</dd></dl></div>
-            }
-        }
-        else if (History)
-        {
-            <p class="terminal-context__intro">@L["History:Scope", Math.Min(12, Session.History.Length), Session.History.Length]</p>
-            @if (Session.History.Length == 0)
-            {
-                <MoContentState Compact="true">@L["History:Empty"]</MoContentState>
-            }
-            else
-            {
-                <div class="terminal-history">
-                    @foreach (var command in Session.History.Reverse().Take(12))
-                    {
-                        <MudButton Variant="Variant.Text" Disabled="@Disabled" OnClick="@(() => Reuse.InvokeAsync(command))"
-                                   aria-label="@L["History:Reuse", command]">
-                            <span class="terminal-history__row"><code>@command</code><MoIcon Icon="@MoIcons.ArrowUpLeft" Size="1.25rem" /></span>
-                        </MudButton>
-                    }
-                </div>
-            }
-        }
-        else
-        {
-            <div class="terminal-facts">
-                <h3>@L["Labels:Session"]</h3>
-                <dl><dt>@L["Labels:SessionName"]</dt><dd>@Session.Name</dd>
-                    <dt>@L["Labels:SessionId"]</dt><dd><code>@Session.Id</code></dd>
-                    <dt>@L["Labels:WorkingDirectory"]</dt><dd><code>@Session.WorkingDirectory</code></dd>
-                    <dt>@L["Labels:CreatedAt"]</dt><dd>@UiTime.Format(Session.CreatedAt)</dd>
-                    <dt>@L["Labels:ActivityAt"]</dt><dd>@UiTime.Format(Session.LastActivityAt)</dd></dl>
+<MoSideSheet Open="@(Mode is not null)" DismissRequested="Close" Width="560px" Compact="true" InsetHeader="true" WrapTabs="true"
+             FocusCloseOnOpen="true" CloseLabel="@L["Actions:CloseContext"]"
+             ActiveTabIndex="ActiveTab" ActiveTabIndexChanged="SwitchTabAsync">
+    <TitleContent>
+        <div class="tm-sheet-heading">
+            <h2>@Heading</h2>
+            <div class="tm-sheet-sub">
+                <span class="mo-vl-capsule mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Terminal" Size="13px" />@Session.Name</span>
+                <span class="tm-sheet-dir mo-vl-mono" title="@Session.WorkingDirectory">@Session.WorkingDirectory</span>
             </div>
-            @if (Environment is not null)
-            {
-                <div class="terminal-facts">
+        </div>
+    </TitleContent>
+    <TabPanels>
+        <MudTabPanel Text="@L["Labels:SessionHost"]" TabContent="@TabLabel(L["Labels:SessionHost"], MoIcons.Info)">
+            <div class="tm-sheet-stack">
+                <section class="tm-sheet-section">
+                    <h3>@L["Labels:Session"]</h3>
+                    <dl class="tm-key-values">
+                        @Value(L["Labels:SessionName"], Session.Name, mono: false)
+                        @Value(L["Labels:SessionId"], Session.Id, copy: true)
+                        @Value(L["Labels:WorkingDirectory"], Session.WorkingDirectory, copy: true)
+                        @Value(L["Labels:CreatedAt"], UiTime.Format(Session.CreatedAt))
+                        @Value(L["Labels:ActivityAt"], UiTime.Format(Session.LastActivityAt))
+                        @Value(L["Labels:Revision"], $"#{Session.Revision:N0}")
+                        @Value(L["Labels:OwnerPartition"], OwnerKey, copy: true, note: L["Behavior:Partition"])
+                    </dl>
+                </section>
+                <section class="tm-sheet-section">
                     <h3>@L["Labels:Host"]</h3>
-                    <dl><dt>@L["Labels:OperatingSystem"]</dt><dd>@Environment.OperatingSystemDescription</dd>
-                        <dt>@L["Labels:Architecture"]</dt><dd>@Environment.Architecture</dd>
-                        <dt>@L["Labels:Runtime"]</dt><dd><code>@Environment.RuntimeIdentifier</code></dd>
-                        <dt>@L["Labels:Shell"]</dt><dd><code>@Environment.ShellPath</code></dd>
-                        <dt>@L["Labels:ShellArguments"]</dt><dd><code>@string.Join(" ", Environment.ShellArguments)</code></dd>
-                        <dt>@L["Labels:DefaultDirectory"]</dt><dd><code>@Environment.DefaultWorkingDirectory</code></dd>
-                        <dt>@L["Labels:BaseDirectory"]</dt><dd><code>@Environment.ApplicationBaseDirectory</code></dd></dl>
-                </div>
-            }
-            <div class="terminal-facts"><h3>@L["Behavior:Title"]</h3><p>@L["Behavior:Shell"]</p><p>@L["Behavior:Directory"]</p><p>@L["Behavior:Lifetime"]</p><p>@L["Behavior:Partition"]</p></div>
-        }
-    </div>;
-}
-
-@if (Modal)
-{
-    <MoSideSheet Open="true" OpenChanged="@(open => open ? Task.CompletedTask : Close.InvokeAsync())"
-                 Width="35rem" CloseLabel="@L["Actions:CloseContext"]" TitleContent="heading" ChildContent="evidence" />
-}
-else
-{
-    <section class="terminal-context" aria-labelledby="terminal-context-title">
-        <header>
-            <MudIconButton Icon="@MoIcons.Close" OnClick="Close" aria-label="@L["Actions:CloseContext"]" />
-            @heading
-        </header>
-        <div class="terminal-context__body">@evidence</div>
-    </section>
-}
+                    <dl class="tm-key-values">
+                        @Value(L["Labels:OperatingSystem"], Environment.OperatingSystemDescription, mono: false)
+                        @Value(L["Labels:Architecture"], Environment.Architecture.ToString())
+                        @Value(L["Labels:Runtime"], Environment.RuntimeIdentifier, note: L["Evidence:RuntimeNote"])
+                        @Value(L["Labels:Shell"], Environment.ShellPath, copy: true)
+                        @Value(L["Labels:ShellArguments"], string.Join(" ", Environment.ShellArguments))
+                        @Value(L["Labels:DefaultDirectory"], Environment.DefaultWorkingDirectory, copy: true)
+                        @Value(L["Labels:BaseDirectory"], Environment.ApplicationBaseDirectory, copy: true)
+                    </dl>
+                </section>
+                <section class="tm-sheet-section">
+                    <h3>@L["Evidence:Limits"]</h3>
+                    <dl class="tm-key-values">
+                        @Value(L["Evidence:DefaultTimeout"], L["Labels:DurationValue", Environment.DefaultTimeoutSeconds])
+                        @Value(L["Evidence:MaxTimeout"], L["Labels:DurationValue", Environment.MaxTimeoutSeconds])
+                        @Value(L["Evidence:MaxOutput"], Environment.MaxOutputLines.ToString("N0"))
+                        @Value(L["Evidence:MaxHistory"], Environment.MaxHistoryEntries.ToString("N0"))
+                    </dl>
+                    <p class="tm-sheet-caveat">@L["Evidence:LimitsNote"]</p>
+                </section>
+                <section class="tm-sheet-section">
+                    <h3>@L["Behavior:Title"]</h3>
+                    <div class="tm-rules-list">
+                        @Behavior(L["Behavior:ShellTitle"], L["Behavior:Shell"])
+                        @Behavior(L["Behavior:DirectoryTitle"], L["Behavior:Directory"])
+                        @Behavior(L["Behavior:TimeoutTitle"], L["Behavior:Timeout"])
+                        @Behavior(L["Behavior:LifetimeTitle"], L["Behavior:Lifetime"])
+                        @Behavior(L["Behavior:ClearTitle"], L["Behavior:Clear"])
+                        @Behavior(L["Behavior:PartitionTitle"], L["Behavior:Partition"])
+                    </div>
+                </section>
+            </div>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Labels:History"]" TabContent="@TabLabel(L["Labels:History"], MoIcons.History, Session.History.Length)">
+            <TerminalHistory Session="Session" Limit="Environment.MaxHistoryEntries" Disabled="ReuseDisabled"
+                             Search="@HistorySearch" SearchChanged="HistorySearchChanged" Reuse="Reuse" />
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Labels:Evidence"]" TabContent="@TabLabel(L["Labels:Evidence"], MoIcons.Receipt)" Disabled="@(LatestMode is null && ActiveTab != 2)">
+            <div class="tm-sheet-stack">
+                @if (ResolvedMode == "current" && Session.ActiveCommand is { } command)
+                {
+                    <div class="tm-sheet-banner">
+                        <span class="mo-vl-status mo-vl-status--pill @(command.CancellationRequested ? "mo-vl-role--warning" : "mo-vl-role--info mo-vl-status--live")">
+                            <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                            @(command.CancellationRequested ? L["States:CancellationRequested"] : L["States:Running"])
+                        </span>
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--warning" disabled="@(!CanCancel || command.CancellationRequested)"
+                                @onclick="@(() => Cancel.InvokeAsync(command.CommandId))">
+                            <MoIcon Icon="@MoIcons.StopCircle" Size="16px" />
+                            @(command.CancellationRequested ? L["States:CancellationRequested"] : L["Actions:Cancel"])
+                        </button>
+                    </div>
+                    @CommandCard(command.Command, false)
+                    <dl class="tm-key-values">
+                        @Value(L["Evidence:CommandId"], command.CommandId, copy: true)
+                        @Value(L["Labels:RunningDirectory"], command.WorkingDirectory, copy: true)
+                        @Value(L["Labels:SessionId"], Session.Id, copy: true)
+                        @Value(L["Labels:Duration"], L["Labels:DurationValue", TerminalPresentation.ElapsedSeconds(command).ToString("F2")])
+                        @Value(L["Labels:Timeout"], L["Labels:DurationValue", command.EffectiveTimeoutSeconds])
+                    </dl>
+                }
+                else if (ResolvedMode == "failure" && Session.LastExecutionFailure is { } failure)
+                {
+                    <MoSemanticCallout Title="@L["Evidence:FailureTitle"]" Severity="MoVisualRole.Error">@failure.Message</MoSemanticCallout>
+                    @CommandCard(failure.Command, true)
+                    <dl class="tm-key-values">
+                        @Value(L["Evidence:CommandId"], failure.CommandId, copy: true)
+                        @Value(L["Labels:ResultDirectory"], failure.WorkingDirectory, copy: true)
+                        @Value(L["Labels:ExitCode"], L["Evidence:NoExitCode"], mono: false)
+                        @Value(L["Evidence:OccurredAt"], UiTime.Format(failure.OccurredAt))
+                        @Value(L["Labels:SessionId"], Session.Id, copy: true)
+                    </dl>
+                }
+                else if (ResolvedMode == "result" && Session.LastResult is { } result)
+                {
+                    var outcome = TerminalPresentation.Status(result, L);
+                    @CommandCard(result.Command, true)
+                    <dl class="tm-key-values">
+                        <div class="tm-key-row">
+                            <dt>@L["Evidence:Outcome"]</dt>
+                            <dd><span class="mo-vl-status mo-vl-status--pill @outcome.Role.ToCssClass()"><span class="mo-vl-status-dot" aria-hidden="true"></span>@outcome.Label</span></dd>
+                        </div>
+                        @Value(L["Labels:ExitCode"], result.ExitCode.ToString())
+                        @Value(L["Labels:Duration"], L["Labels:DurationValue", result.Duration.TotalSeconds.ToString("F2")])
+                        @Value(L["Labels:ResultDirectory"], result.WorkingDirectory, copy: true)
+                        @Value(L["Evidence:CommandId"], result.CommandId, copy: true)
+                        @Value(L["Labels:SessionId"], Session.Id, copy: true)
+                    </dl>
+                    <section class="tm-sheet-section">
+                        <div class="tm-sheet-section-head">
+                            <h3>@L["Evidence:CapturedOutput", result.Output.Length]</h3>
+                            @if (!result.Output.IsEmpty)
+                            {
+                                <MoCopyButton Value="@string.Join('\n', result.Output.Select(line => TerminalTranscriptView.OutputText(line, L)))"
+                                              Label="@L["Actions:CopyOutput"]">@L["Actions:Copy"]</MoCopyButton>
+                            }
+                        </div>
+                        @if (result.Output.IsEmpty)
+                        {
+                            <p class="tm-muted">@L["Evidence:NoCapturedOutput"]</p>
+                        }
+                        else
+                        {
+                            <div class="tm-sheet-output mo-vl-mono">
+                                @foreach (var line in result.Output)
+                                {
+                                    <div class="tm-sheet-out-line is-@line.Stream">
+                                        <span class="tm-out-cue" title="@TerminalTranscriptView.StreamLabel(line.Stream, L)">@TerminalTranscriptView.Cue(line.Stream)</span>
+                                        <span class="tm-out-time">@UiTime.FormatTime(line.Timestamp)</span>
+                                        <span class="tm-out-text">@TerminalTranscriptView.OutputText(line, L)</span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+                else
+                {
+                    <div class="tm-inline-empty"><MoIcon Icon="@MoIcons.Terminal" Size="20px" />@L["Evidence:None"]</div>
+                }
+            </div>
+        </MudTabPanel>
+    </TabPanels>
+</MoSideSheet>
 
 @code {
-    /// <summary>Uses the shared modal side sheet instead of the workspace's inline context panel.</summary>
-    [Parameter] public bool Modal { get; set; }
-    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = default!;
-    [Parameter] public TerminalEnvironmentSnapshot? Environment { get; set; }
-    [Parameter] public bool History { get; set; }
-    [Parameter] public TerminalCommandResultSnapshot? Result { get; set; }
-    [Parameter] public TerminalActiveCommandSnapshot? CurrentCommand { get; set; }
-    [Parameter] public string? InspectedSessionName { get; set; }
-    [Parameter] public string? InspectedSessionId { get; set; }
-    [Parameter] public bool Disabled { get; set; }
-    [Parameter] public EventCallback Close { get; set; }
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalEnvironmentSnapshot Environment { get; set; } = null!;
+    [Parameter] public string? Mode { get; set; }
+    [Parameter] public string OwnerKey { get; set; } = string.Empty;
+    [Parameter] public bool ReuseDisabled { get; set; }
+    [Parameter] public bool CanCancel { get; set; }
+    [Parameter] public string HistorySearch { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> HistorySearchChanged { get; set; }
+    [Parameter] public EventCallback<string> ModeChanged { get; set; }
     [Parameter] public EventCallback<string> Reuse { get; set; }
+    [Parameter] public EventCallback<string> Cancel { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+
+    private int ActiveTab => Mode switch { "history" => 1, "current" or "result" or "failure" => 2, _ => 0 };
+
+    private string? LatestMode => Session.ActiveCommand is not null ? "current"
+        : Session.LastExecutionFailure is not null ? "failure" : Session.LastResult is not null ? "result" : null;
+
+    private string? ResolvedMode => Mode switch
+    {
+        "current" when Session.ActiveCommand is not null => "current",
+        "failure" when Session.LastExecutionFailure is not null => "failure",
+        "result" when Session.LastResult is not null => "result",
+        _ => LatestMode
+    };
+
+    private string Heading => ActiveTab switch
+    {
+        1 => L["Labels:History"],
+        2 when ResolvedMode == "current" => L["Labels:CurrentCommand"],
+        2 when ResolvedMode == "failure" => L["Evidence:FailureTitle"],
+        2 => L["Evidence:ResultTitle"],
+        _ => L["Labels:SessionHost"]
+    };
+
+    private Task SwitchTabAsync(int index) => index == ActiveTab ? Task.CompletedTask
+        : ModeChanged.InvokeAsync(index switch { 1 => "history", 2 => LatestMode ?? "result", _ => "host" });
+
+    private static RenderFragment TabLabel(string label, string icon, int? count = null) => @<span class="tm-sheet-tab-label">
+        <MoIcon Icon="@icon" Size="14px" />@label
+        @if (count is not null) { <span class="tm-sheet-tab-count mo-vl-mono">@count</span> }
+    </span>;
+
+    private RenderFragment CommandCard(string text, bool canReuse) => @<div class="tm-sheet-cmd-card">
+        <div class="tm-sheet-cmd-head">
+            <span>@L["Labels:Command"]</span>
+            <div class="tm-sheet-cmd-btns">
+                @if (canReuse)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowUpLeft"
+                               Disabled="@ReuseDisabled" OnClick="@(() => Reuse.InvokeAsync(text))">@L["Actions:Reuse"]</MudButton>
+                }
+                <MoCopyButton Value="@text" Label="@L["Actions:Copy"]" />
+            </div>
+        </div>
+        <pre class="tm-sheet-cmd-code mo-vl-mono">@text</pre>
+    </div>;
+
+    private RenderFragment Value(string label, string text, bool mono = true, bool copy = false, string? note = null) => @<div class="tm-key-row">
+        <dt>@label</dt>
+        <dd>
+            <span class="@(mono ? "mo-vl-mono" : null)">@text</span>
+            @if (copy) { <MoCopyButton Value="@text" Label="@L["Evidence:CopyField", label]" /> }
+            @if (note is not null) { <span class="tm-key-note">@note</span> }
+        </dd>
+    </div>;
+
+    private static RenderFragment Behavior(string title, string body) => @<div class="tm-rule-item"><b>@title</b><p>@body</p></div>;
 }

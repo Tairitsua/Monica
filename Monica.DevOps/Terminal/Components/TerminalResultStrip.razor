@@ -1,23 +1,51 @@
 @using Monica.DevOps.Localization
 @using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.Terminal.State
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<TerminalResource> L
 
-<div class="terminal-result">
-    <div class="terminal-result__identity"><span>@L["Labels:LatestResult"]</span><code title="@Result.Command">@Result.Command</code></div>
-    <div class="terminal-result__outcome"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@OutcomeColor" Class="@OutcomeClass" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@Outcome</MudChip>
-        <span>@L["Labels:ExitCode"] <code>@Result.ExitCode</code></span><span>@L["Labels:Duration"] <code>@L["Labels:DurationValue", Result.Duration.TotalSeconds.ToString("0.00")]</code></span></div>
-    <MudButton @ref="_details" Size="Size.Small" Variant="Variant.Text" OnClick="DetailsAsync">@L["Actions:Details"]</MudButton>
+<div class="tm-result-strip">
+    <div class="tm-result-id">
+        @{
+            var label = IsPrevious && Result is not null ? L["Labels:PreviousResult"] : L["Labels:LatestResult"];
+        }
+        <span class="tm-result-label" title="@label">@label</span>
+        @if (Result is { } result)
+        {
+            <code class="mo-vl-mono" title="@result.Command">@result.Command</code>
+        }
+        else
+        {
+            <span class="tm-result-empty">@L["Facts:LatestNone"]</span>
+        }
+    </div>
+    @if (Result is { } completed)
+    {
+        var status = TerminalPresentation.Status(completed, L);
+        <div class="tm-result-meta">
+            <span class="mo-vl-status mo-vl-status--pill @status.Role.ToCssClass()">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>@status.Label
+            </span>
+            <span class="tm-result-kv">@L["Labels:ExitCode"] <code class="mo-vl-mono">@completed.ExitCode</code></span>
+            <span class="tm-result-kv">@L["Labels:Duration"] <code class="mo-vl-mono">@L["Labels:DurationValue", completed.Duration.TotalSeconds.ToString("F2")]</code></span>
+            @if (completed.WorkingDirectory != SessionDirectory)
+            {
+                <span class="tm-result-directory mo-vl-mono" title="@completed.WorkingDirectory">@@ @TerminalPresentation.Leaf(completed.WorkingDirectory)</span>
+            }
+        </div>
+        <div class="tm-result-actions">
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft" Disabled="@ReuseDisabled"
+                       OnClick="@(() => Reuse.InvokeAsync(completed.Command))">@L["Actions:Reuse"]</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Details">@L["Actions:Details"]</MudButton>
+        </div>
+    }
 </div>
 
 @code {
-    [Parameter, EditorRequired] public TerminalCommandResultSnapshot Result { get; set; } = default!;
-    /// <summary>Requests result inspection and identifies its native opening control for focus restoration.</summary>
-    [Parameter] public EventCallback<MudButton> Details { get; set; }
-    private MudButton? _details;
-    internal bool IsDetailsOpener(MudButton opener) => ReferenceEquals(_details, opener);
-    private Color OutcomeColor => Result.TimedOut || Result.Canceled ? Color.Warning : Result.ExitCode == 0 ? Color.Success : Color.Error;
-    private string OutcomeClass => Result.TimedOut || Result.Canceled ? "terminal-result__status terminal-result__status--warning" :
-        Result.ExitCode == 0 ? "terminal-result__status terminal-result__status--success" : "terminal-result__status terminal-result__status--error";
-    private string Outcome => Result.TimedOut ? L["States:TimedOut"] : Result.Canceled ? L["States:Canceled"] : Result.ExitCode == 0 ? L["States:Completed"] : L["States:Exited", Result.ExitCode];
-    private Task DetailsAsync() => _details is null ? Task.CompletedTask : Details.InvokeAsync(_details);
+    [Parameter] public TerminalCommandResultSnapshot? Result { get; set; }
+    [Parameter, EditorRequired] public string SessionDirectory { get; set; } = string.Empty;
+    [Parameter] public bool IsPrevious { get; set; }
+    [Parameter] public bool ReuseDisabled { get; set; }
+    [Parameter] public EventCallback<string> Reuse { get; set; }
+    [Parameter] public EventCallback Details { get; set; }
 }

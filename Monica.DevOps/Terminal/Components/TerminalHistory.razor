@@ -1,0 +1,62 @@
+@using Monica.DevOps.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<TerminalResource> L
+
+@{
+    var needle = Search.Trim();
+    var entries = Session.History.Select((command, index) => (Command: command, Sequence: index + 1))
+        .Reverse().Where(entry => needle.Length == 0 || entry.Command.Contains(needle, StringComparison.OrdinalIgnoreCase)).ToArray();
+}
+<div class="tm-history-body">
+    <p class="tm-history-scope">@L["History:Scope", entries.Length, Session.History.Length, Limit]</p>
+    @if (!Session.History.IsEmpty)
+    {
+        <div class="tm-search-box tm-history-search mo-vl-search-clearable">
+            <MoIcon Icon="@MoIcons.Search" Size="14px" />
+            <input type="search" aria-label="@L["History:Search"]" placeholder="@L["History:Search"]"
+                   spellcheck="false" autocomplete="off" value="@Search"
+                   @oninput="@(args => SearchChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty))" />
+            @if (Search.Length > 0)
+            {
+                <button type="button" class="mo-vl-search-clear" aria-label="@L["Actions:ClearSearch"]"
+                        @onclick="@(async () => await SearchChanged.InvokeAsync(string.Empty))">
+                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
+                </button>
+            }
+        </div>
+    }
+    @if (entries.Length == 0)
+    {
+        <div class="tm-inline-empty">
+            <MoIcon Icon="@(Session.History.IsEmpty ? MoIcons.History : MoIcons.SearchOff)" Size="18px" />
+            @(Session.History.IsEmpty ? L["History:Empty"] : L["History:NoMatch"])
+        </div>
+    }
+    else
+    {
+        <ul class="tm-history-list">
+            @foreach (var entry in entries)
+            {
+                <li @key="entry.Sequence" class="tm-history-item">
+                    <button type="button" class="tm-history-pick" disabled="@Disabled" aria-label="@L["History:Reuse", entry.Command]"
+                            @onclick="@(() => Reuse.InvokeAsync(entry.Command))">
+                        <span class="tm-history-seq mo-vl-mono">#@entry.Sequence</span>
+                        <code class="tm-history-cmd mo-vl-mono">@entry.Command</code>
+                        <MoIcon Icon="@MoIcons.ArrowUpLeft" Size="14px" />
+                    </button>
+                    <MoCopyButton Value="@entry.Command" Label="@L["Actions:Copy"]" />
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter] public int Limit { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string Search { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> SearchChanged { get; set; }
+    [Parameter] public EventCallback<string> Reuse { get; set; }
+}

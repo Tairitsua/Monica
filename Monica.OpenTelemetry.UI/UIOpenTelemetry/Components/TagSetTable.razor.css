@@ -1,4 +1,10 @@
-.telemetry-tag-choice { display: flex; align-items: center; min-width: 0; gap: 6px; cursor: pointer; }
+.telemetry-tag-search { flex: 1 1 250px; min-width: 0; }
+.telemetry-tag-sort { flex: 0 1 auto; min-width: min(155px, 100%); max-width: 100%; }
+.telemetry-tag-choice { display: flex; align-items: center; min-width: 0; gap: 8px; cursor: pointer; }
 .telemetry-tag-choice[aria-pressed="true"] { color: var(--mud-palette-primary); }
-.telemetry-series-retention { display: grid; grid-template-columns: max-content minmax(20px, 1fr); gap: 7px; align-items: center; }
+.telemetry-tag-choice .mo-vl-swatch { width: 7px; height: 7px; border-radius: 50%; }
+.telemetry-series-retention { display: grid; gap: 5px; }
 .telemetry-table-error { color: color-mix(in srgb, var(--mud-palette-error) 75%, var(--mud-palette-text-primary)); }
+@container (max-width: 720px) {
+    .telemetry-tag-sort { flex: 1 1 155px; }
+}

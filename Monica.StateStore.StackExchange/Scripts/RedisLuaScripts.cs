@@ -8,6 +8,15 @@ namespace Monica.StateStore.StackExchange.Scripts;
 /// </summary>
 public static class RedisLuaScripts
 {
+    internal const string ReadDiagnosticKey = """
+        local kind = redis.call('TYPE', KEYS[1]).ok
+        if kind == 'none' then return {1} end
+        if kind ~= 'hash' then return {2} end
+        local fields = redis.call('HMGET', KEYS[1], 'data', 'version')
+        if not fields[1] or not fields[2] or fields[2] == '' then return {2} end
+        return {0, fields[1], fields[2], redis.call('PTTL', KEYS[1])}
+        """;
+
     /// <summary>
     /// Reads JSON and its exact version string, or returns a null value and empty ETag for a missing key.
     /// A hash with data but no version is invalid state and raises an error.

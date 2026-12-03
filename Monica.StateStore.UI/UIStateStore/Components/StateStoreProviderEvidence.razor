@@ -1,0 +1,213 @@
+@using Microsoft.Extensions.Options
+@using Monica.Core.Modularity.Diagnostics.Models
+@using Monica.Modules
+@using Monica.StateStore.Abstractions
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<StateStoreResource> L
+@inject IOptions<ModuleStateStoreUIOption> Options
+
+@if (!string.IsNullOrEmpty(Identity))
+{
+    var provider = Inventory.Providers.FirstOrDefault(item => item.UniqueId == Identity);
+    if (provider is null)
+    {
+        <MoSideSheet Open="true" Width="560px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true"
+                     Title="@L["Evidence:UnknownProvider"]" DismissRequested="DismissRequested">
+            <ChildContent>
+                <MoContentState Compact="true"><MoIcon Icon="@MoIcons.SearchOff" Size="20px" />
+                    <p>@L["Evidence:UnknownProviderBody"]</p><code class="mo-vl-mono evidence-id">@Identity</code>
+                    <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="DismissRequested">@L["Evidence:Close"]</MudButton>
+                </MoContentState>
+            </ChildContent>
+        </MoSideSheet>
+    }
+    else
+    {
+        var role = StateStoreInventory.Role(provider).ToCssClass();
+        var siblings = Inventory.Group(provider).Providers.Where(other => other != provider).ToArray();
+        <MoSideSheet Open="true" Width="560px" Compact="true" InsetHeader="true" WrapTabs="true" TonalTabs="true" FocusHeadingOnOpen="true"
+                     DismissRequested="DismissRequested" ActiveTabIndex="ActiveTab" ActiveTabIndexChanged="ChangeTab">
+            <TitleContent>
+                <div class="ss-sheet-head">
+                    <span class="mo-vl-tile @role"><MoIcon Icon="@StateStoreUi.Icon(provider)" Size="16px" /></span>
+                    <div class="ss-sheet-id">
+                        <p class="ss-sheet-eyebrow">@L["Evidence:ProviderEvidence"]</p>
+                        <h2>@L.GetProviderDisplayName(provider)</h2>
+                        <div class="ss-sheet-flags">
+                            <span class="mo-vl-capsule @role">@L.GetProviderTypeText(provider.ProviderType)</span>
+                            <span class="mo-vl-capsule mo-vl-capsule--outline">@L[StorageMode(provider)]</span>
+                            @if (provider.IsDefaultStateStore)
+                            {
+                                <span class="mo-vl-capsule mo-vl-role--primary">@L["Workbench:DefaultRegistration"]</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </TitleContent>
+            <TabPanels>
+                <MudTabPanel Text="@L["Evidence:OverviewTab"]">
+                    <div class="ss-sheet-pane" @key="provider.UniqueId">
+                        @if (Inventory.HasOverlap(provider))
+                        {
+                            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L[string.IsNullOrEmpty(provider.Target?.KeyPrefix) ? "Evidence:UnprefixedRisk" : "Evidence:PrefixRisk"]">
+                                <p>@L[string.IsNullOrEmpty(provider.Target?.KeyPrefix) ? "Evidence:SharedDbBody" : "Evidence:SharedPrefixBody"]</p>
+                            </MoSemanticCallout>
+                        }
+                        @if (provider.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback)
+                        {
+                            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:ProfileFallback"]" Icon="@MoIcons.Info">
+                                <p>@L["Evidence:Sheet:Fallback", provider.ServiceKey ?? ""]</p>
+                            </MoSemanticCallout>
+                        }
+                        <dl class="ss-sheet-facts">
+                            <div>
+                                <dt>@L["ProviderDetail:Labels:ProviderType"]</dt>
+                                <dd><span class="mo-vl-capsule @role">@L.GetProviderTypeText(provider.ProviderType)</span></dd>
+                            </div>
+                            @Fact("ProviderDetail:Labels:StorageMode", L[StorageMode(provider)])
+                            @Fact("ProviderDetail:Labels:ServiceKey", provider.ServiceKey ?? L["ProviderDetail:Labels:DefaultNoKey"].Value, mono: true, copy: provider.ServiceKey)
+                            @Fact("ProviderDetail:Labels:ImplementationType", provider.ImplementationType, mono: true, copy: provider.ImplementationType)
+                            @Fact("Evidence:Sheet:DiBinding", provider.ServiceKey is { } key ? L["Evidence:Sheet:KeyedBinding", key] : L["Evidence:Sheet:DefaultBinding"])
+                            @Fact("Evidence:Sheet:PhysicalTarget", PhysicalTarget(provider), mono: true, copy: provider.Target?.Endpoint)
+                            @if (provider.Target?.DatabaseIndex is { } db)
+                            {
+                                @Fact("Evidence:Sheet:Database", L["Evidence:Db", db], mono: true)
+                            }
+                            @if (provider.ProviderType == EStateStoreProviderType.Redis && provider.Target is { } target)
+                            {
+                                if (string.IsNullOrEmpty(target.KeyPrefix))
+                                {
+                                    <div>
+                                        <dt>@L["Evidence:Sheet:KeyPrefix"]</dt>
+                                        <dd><span class="mo-vl-capsule mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@L["Evidence:NoPrefix"]</span></dd>
+                                    </div>
+                                }
+                                else
+                                {
+                                    @Fact("Evidence:Sheet:KeyPrefix", target.KeyPrefix, mono: true, copy: target.KeyPrefix)
+                                }
+                            }
+                            @Fact("Evidence:Sheet:DefaultTtl", DefaultTtl(provider), mono: provider.Target?.DefaultTTL > TimeSpan.Zero)
+                            <div>
+                                <dt>@L["Evidence:Sheet:Isolation"]</dt>
+                                <dd><StateStoreIsolationMark Inventory="Inventory" Provider="provider" AsStatus="true" /></dd>
+                            </div>
+                        </dl>
+                        @if (siblings.Length != 0)
+                        {
+                            <section class="ss-sheet-sec">
+                                <h3>@L["Evidence:Sheet:Siblings"]</h3>
+                                <div class="ss-sheet-siblings">
+                                    @foreach (var sibling in siblings)
+                                    {
+                                        <button type="button" class="ss-sib-chip" @onclick="() => Inspect.InvokeAsync(sibling)">
+                                            <MoIcon Icon="@StateStoreUi.Icon(sibling)" Size="14px" />
+                                            <span class="mo-vl-mono">@L.GetProviderDisplayName(sibling)</span>
+                                            <span class="ss-sib-prefix">@(sibling.Target?.KeyPrefix is { Length: > 0 } prefix ? prefix : L["Evidence:NoPrefix"].Value)</span>
+                                        </button>
+                                    }
+                                </div>
+                            </section>
+                        }
+                        <MoSemanticCallout Severity="MoVisualRole.Neutral" Title="@L["Evidence:Sheet:Serialization"]" Icon="@MoIcons.Info">
+                            <p>@L["Evidence:Sheet:SerializationBody"]</p>
+                        </MoSemanticCallout>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["Evidence:CapabilitiesTab"]">
+                    <div class="ss-sheet-pane" @key="provider.UniqueId">
+                        <section class="ss-sheet-sec">
+                            <h3>@L["Evidence:Sheet:BrowserCapabilities"]</h3>
+                            <ul class="ss-cap-list">
+                                @foreach (var (feature, label, _) in StateStoreInventory.Features)
+                                {
+                                    var supported = StateStoreInventory.Supports(provider, feature);
+                                    @Capability(label, supported, MoVisualRole.Success, supported && StateStoreInventory.IsBlocked(feature, Options.Value))
+                                }
+                            </ul>
+                        </section>
+                        <section class="ss-sheet-sec">
+                            <h3>@L["Evidence:Sheet:ProviderCapabilities"]</h3>
+                            <ul class="ss-cap-list">
+                                @foreach (var (feature, label) in ProviderCapabilities)
+                                {
+                                    @Capability(label, provider.Capabilities.HasFlag(feature), MoVisualRole.Info)
+                                }
+                            </ul>
+                        </section>
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="@L["Evidence:OptionsCol"]">
+                    <div class="ss-sheet-pane" @key="provider.UniqueId">
+                        <StateStoreProviderOptions Provider="provider" />
+                    </div>
+                </MudTabPanel>
+            </TabPanels>
+            <FooterContent>
+                <MudButton Href="@StateStoreUi.Browser(provider.UniqueId)" Variant="Variant.Filled" Color="Color.Primary" Class="mo-vl-button"
+                           Ripple="false" StartIcon="@MoIcons.Code">@L["Evidence:BrowseKeys"]</MudButton>
+                <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="DismissRequested">@L["Evidence:Close"]</MudButton>
+            </FooterContent>
+        </MoSideSheet>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public StateStoreInventory Inventory { get; set; } = null!;
+    [Parameter] public string? Identity { get; set; }
+    [Parameter] public string? Tab { get; set; }
+    [Parameter] public EventCallback<string?> TabChanged { get; set; }
+    [Parameter] public EventCallback DismissRequested { get; set; }
+    [Parameter] public EventCallback<StateStoreProviderInfo> Inspect { get; set; }
+    private int ActiveTab => Tab switch { "capabilities" => 1, "options" => 2, _ => 0 };
+    private Task ChangeTab(int index) => index == ActiveTab ? Task.CompletedTask : TabChanged.InvokeAsync(index switch
+        { 1 => "capabilities", 2 => "options", _ => null });
+
+    private static readonly (EStateStoreCapabilities Feature, string Label)[] ProviderCapabilities =
+    [
+        (EStateStoreCapabilities.KeyScanning, "Evidence:Sheet:KeyScanning"),
+        (EStateStoreCapabilities.RawStringRetrieval, "Evidence:Sheet:RawStringRetrieval"),
+        (EStateStoreCapabilities.QueryState, "Evidence:Sheet:QueryState"),
+        (EStateStoreCapabilities.BulkOperations, "Evidence:Sheet:BulkOperations")
+    ];
+
+    private static string StorageMode(StateStoreProviderInfo provider) =>
+        provider.IsDistributed ? "ProviderDetail:Labels:Distributed" : "ProviderDetail:Labels:LocalMemory";
+
+    private string PhysicalTarget(StateStoreProviderInfo provider) => provider.Target?.Endpoint
+        ?? L[provider.ProviderType == EStateStoreProviderType.Memory ? "Evidence:MemoryScope" : "Evidence:NotSupplied"].Value;
+
+    private string DefaultTtl(StateStoreProviderInfo provider) => provider.Target?.DefaultTTL switch
+    {
+        { } ttl when ttl > TimeSpan.Zero => ttl.ToString("c"),
+        { } ttl when ttl == TimeSpan.Zero => L["Evidence:Sheet:Permanent"],
+        _ when provider.ProviderType == EStateStoreProviderType.Memory => L["Evidence:Sheet:Permanent"],
+        _ => L["Evidence:NotSupplied"]
+    };
+
+    private RenderFragment Fact(string label, string value, bool mono = false, string? copy = null) => @<div>
+        <dt>@L[label]</dt>
+        <dd>
+            <span class="@(mono ? "mo-vl-mono" : null)">@value</span>
+            @if (!string.IsNullOrEmpty(copy))
+            {
+                <MoCopyButton Value="@copy" Label="@L["Evidence:Sheet:CopyFact", L[label]]" />
+            }
+        </dd>
+    </div>;
+
+    private RenderFragment Capability(string label, bool supported, MoVisualRole supportedRole, bool blocked = false)
+    {
+        var (text, role, icon) = blocked ? ("Evidence:HostBlocked", MoVisualRole.Warning, MoIcons.Lock)
+            : supported ? ("Evidence:Supported", supportedRole, MoIcons.Check)
+                : ("Evidence:Unsupported", MoVisualRole.Neutral, MoIcons.Minus);
+        return @<li class="ss-cap-row @(!supported ? "is-off" : null)">
+            <span>@L[label]</span>
+            <span class="mo-vl-capsule @role.ToCssClass()"><MoIcon Icon="@icon" Size="13px" />@L[text]</span>
+        </li>;
+    }
+}

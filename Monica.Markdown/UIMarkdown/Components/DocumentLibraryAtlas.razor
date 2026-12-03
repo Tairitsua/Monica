@@ -95,21 +95,23 @@
                     {
                         <MoContentState Compact="true">@L["MarkdownViewer:States:NoDocumentsFound"]</MoContentState>
                     }
-                    @foreach (var bucket in _folders)
-                    {
-                        <button type="button" class="atlas-folder" @onclick="@(() => OnSelectDocument.InvokeAsync(bucket.Documents[0]))">
-                            <span class="atlas-folder-label">
-                                <MoIcon Icon="@MoIcons.Folder" Size="15px" />
-                                <b>@(bucket.Label ?? L["MarkdownViewer:Workbench:RootFolder"].Value)</b>
-                                @if (bucket.Order is { } order)
-                                {
-                                    <span class="mo-vl-badge mo-vl-role--neutral">#@order</span>
-                                }
-                            </span>
-                            <span class="atlas-folder-count">@L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", bucket.Documents.Count]</span>
-                            <progress class="atlas-folder-meter" aria-hidden="true" value="@bucket.Documents.Count" max="@_folderTotal"></progress>
-                        </button>
-                    }
+                    <div class="atlas-folder-list">
+                        @foreach (var bucket in _folders)
+                        {
+                            <button type="button" class="atlas-folder" @onclick="@(() => OnSelectDocument.InvokeAsync(bucket.Documents[0]))">
+                                <span class="atlas-folder-label">
+                                    <MoIcon Icon="@MoIcons.Folder" Size="15px" />
+                                    <b>@(bucket.Label ?? L["MarkdownViewer:Workbench:RootFolder"].Value)</b>
+                                    @if (bucket.Order is { } order)
+                                    {
+                                        <span class="mo-vl-badge mo-vl-role--neutral">#@order</span>
+                                    }
+                                </span>
+                                <span class="atlas-folder-count">@L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", bucket.Documents.Count]</span>
+                                <progress class="atlas-folder-meter" aria-hidden="true" value="@bucket.Documents.Count" max="@_folderTotal"></progress>
+                            </button>
+                        }
+                    </div>
                 </section>
                 <section class="atlas-section">
                     <header class="atlas-section-heading">
@@ -120,13 +122,16 @@
                     {
                         <MoContentState Compact="true">@L["MarkdownViewer:States:NoDocumentsFound"]</MoContentState>
                     }
-                    @foreach (var document in _recent)
-                    {
-                        <button type="button" class="atlas-recent" @onclick="@(() => OnSelectDocument.InvokeAsync(document))">
-                            <span><b>@document.Title</b><small>@document.NavigationRelativePath</small></span>
-                            <time datetime="@document.LastModifiedUtc.ToString("O")" title="@UiTime.Format(document.LastModifiedUtc)">@UiTime.FormatDate(document.LastModifiedUtc)</time>
-                        </button>
-                    }
+                    <div class="atlas-recent-list">
+                        @foreach (var document in _recent)
+                        {
+                            <button type="button" class="atlas-recent" @onclick="@(() => OnSelectDocument.InvokeAsync(document))"
+                                    title="@document.Title">
+                                <span class="atlas-recent-copy"><b>@document.Title</b><small>@document.NavigationRelativePath</small></span>
+                                <time datetime="@document.LastModifiedUtc.ToString("O")" title="@UiTime.Format(document.LastModifiedUtc)">@UiTime.FormatDate(document.LastModifiedUtc)</time>
+                            </button>
+                        }
+                    </div>
                 </section>
             </div>
         }
@@ -162,14 +167,17 @@
                             @foreach (var row in parity.Rows)
                             {
                                 <tr @key="row.Path">
-                                    <th scope="row"><b>@GetParityTitle(row)</b><small>@row.Path</small></th>
+                                    <th scope="row">
+                                        <span class="atlas-compact-label" aria-hidden="true">@L["MarkdownViewer:Workbench:Document"]</span>
+                                        <b>@GetParityTitle(row)</b><small>@row.Path</small>
+                                    </th>
                                     @foreach (var language in parity.Group.Languages)
                                     {
                                         <td>
-                                            <span class="atlas-compact-language">@MarkdownLanguageLabels.GetLabel(language, L)</span>
+                                            <span class="atlas-compact-label" aria-hidden="true">@MarkdownLanguageLabels.GetLabel(language, L)</span>
                                             @if (row.Translations.TryGetValue(language.Culture, out var translation))
                                             {
-                                                <button type="button" class="atlas-parity-action mo-vl-badge mo-vl-role--success"
+                                                <button type="button" class="atlas-parity-action mo-vl-status mo-vl-status--pill mo-vl-role--success"
                                                         aria-label="@L["MarkdownViewer:Workbench:OpenTranslation", translation.Title, MarkdownLanguageLabels.GetLabel(language, L)]"
                                                         @onclick="@(() => OnSelectDocument.InvokeAsync(translation))">
                                                     <MoIcon Icon="@MoIcons.Check" Size="12px" />@L["MarkdownViewer:Workbench:Translated"]
@@ -177,7 +185,7 @@
                                             }
                                             else
                                             {
-                                                <a class="atlas-parity-action mo-vl-badge mo-vl-role--warning"
+                                                <a class="atlas-parity-action mo-vl-status mo-vl-status--pill mo-vl-role--warning"
                                                    aria-label="@L["MarkdownViewer:Workbench:OpenTranslation", row.Path, MarkdownLanguageLabels.GetLabel(language, L)]"
                                                    href="@(new MarkdownViewerLocation(parity.Group.Key, row.Path, Culture: language.Culture).ToRelativeUri())">
                                                     <MoIcon Icon="@MoIcons.Warning" Size="12px" />@L["MarkdownViewer:Workbench:Missing"]

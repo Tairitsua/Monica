@@ -1,0 +1,117 @@
+@using System.Globalization
+@using Monica.StateStore.UI.Models
+@using Monica.StateStore.UI.Support
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<StateStoreResource> L
+
+@{
+    var shown = Result.Items.Count;
+    var exact = Result.AppliedMode == EStateStoreKeySearchMode.ExactKey;
+    var remaining = Math.Max(0, Result.TotalCount - shown);
+    var focus = _reading ?? Namespace;
+    var active = _namespaces.FirstOrDefault(item => item.Prefix == focus);
+    var main = _namespaces.FirstOrDefault();
+}
+<section class="ss-sig ss-browser-sig" aria-label="@L["Evidence:SpectrumTitle"]">
+    <div class="ss-decision ss-browser-decision">
+        <div class="ss-decision-num">
+            <div class="ss-display-label">
+                <code class="mo-vl-mono">@Result.Query</code><i class="mo-vl-sep" aria-hidden="true"></i>
+                <span>@L[exact ? "KeyExplorer:Labels:ExactLookupMode" : "KeyExplorer:Labels:PatternSearchMode"]</span>
+                @if (Result.HasMore)
+                { <span class="mo-vl-capsule mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size="13px" />@L["Evidence:Unshown", Number(remaining)]</span> }
+                else if (shown > 0)
+                { <span class="mo-vl-capsule mo-vl-role--success"><MoIcon Icon="@MoIcons.Check" Size="13px" />@L["Evidence:CompleteWindow"]</span> }
+            </div>
+            <MoDisplayValue Compact="true" Class="ss-window-count" Value="@Number(shown)"
+                Unit="@(Result.HasMore ? L["Evidence:WindowUnit", Number(Result.TotalCount)] : L[exact && shown > 0 ? "Evidence:ExactUnit" : "Evidence:MatchesUnit"])" />
+        </div>
+        <p class="mo-vl-lede">
+            @if (Result.IsMissing) { @L["Evidence:ExactMissingBody", Result.Query] }
+            else if (exact) { @L["Evidence:ExactFindingBrowser"] }
+            else if (shown == 0) { @L["Evidence:NoKeysBody", Result.Query] }
+            else
+            {
+                @L[Result.HasMore ? "Evidence:TruncatedFinding" : "Evidence:CompleteFinding", Number(shown), Number(Result.TotalCount),
+                    Result.TotalCount > 0 ? ((double)shown / Result.TotalCount).ToString("P2", CultureInfo.CurrentCulture) : "0"]
+                @if (main is not null)
+                {
+                    @(" ")@L["Evidence:NamespaceFinding", Number(main.Count), Label(main.Prefix)]
+                }
+            }
+        </p>
+    </div>
+    @if (shown > 0 && !exact)
+    {
+        <div class="ss-spectrum">
+            <div class="ss-spectrum-head">
+                <span class="ss-spectrum-title">@L["Evidence:SpectrumTitle"]</span>
+                @if (Namespace is not null)
+                {
+                    <div class="ss-spectrum-actions">
+                        <button type="button" class="ss-inline-btn" @onclick="Clear">@L["Evidence:ClearNamespace"]</button>
+                        @if (Namespace.Length > 0)
+                        {
+                            <button type="button" class="ss-soft" @onclick="Drill"><MoIcon Icon="@MoIcons.ScanSearch" Size="14px" />@L["Evidence:ScanPrefix", StateStoreKeyExplorer.PrefixGlob(Namespace)]</button>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="ss-spectrum-bar" aria-hidden="true">
+                <div class="ss-spectrum-shown" style="@(Result.HasMore ? "flex:0 0 68%" : "flex:1 1 auto")">
+                    @foreach (var item in _namespaces)
+                    {
+                        <span class="ss-spec-seg @item.Role.ToCssClass() @(Namespace is not null && Namespace != item.Prefix ? "is-dim" : null) @(item.Light ? "is-light" : null)"
+                            style="@($"width:{Math.Max(4, (double)item.Count / shown * 100).ToString("F3", CultureInfo.InvariantCulture)}%")" title="@Readout(item, shown)"></span>
+                    }
+                </div>
+                @if (Result.HasMore) { <div class="ss-spectrum-tail ss-hatch"><span class="ss-tail-flag mo-vl-mono">+@Number(remaining)</span></div> }
+            </div>
+            <div class="ss-ns-chips" role="group" aria-label="@L["Evidence:SpectrumTitle"]" data-ss-roving>
+                @{ var index = 0; }
+                @foreach (var item in _namespaces)
+                {
+                    <button type="button" class="ss-fchip ss-ns-chip @item.Role.ToCssClass()" aria-pressed="@(Namespace == item.Prefix ? "true" : "false")"
+                            tabindex="@(index++ == 0 ? 0 : -1)" data-ss-roving-item
+                            @onfocus="() => _reading = item.Prefix" @onmouseover="() => _reading = item.Prefix" @onmouseleave="() => _reading = null"
+                            @onclick="() => NamespaceChanged.InvokeAsync(Namespace == item.Prefix ? null : item.Prefix)">
+                        <i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument" aria-hidden="true"></i><span class="mo-vl-mono">@Label(item.Prefix)</span><b>@item.Count</b>
+                    </button>
+                }
+                @if (Result.HasMore) { <span class="ss-ns-tail-note"><i class="ss-swatch mo-vl-swatch mo-vl-swatch--instrument ss-hatch" aria-hidden="true"></i>@L["Evidence:UnshownTail", Number(remaining), shown]</span> }
+            </div>
+            <div class="ss-spectrum-readout" aria-live="polite"><MoIcon Icon="@MoIcons.Crosshair" Size="13px" /><span>@(active is null ? L["Evidence:SpectrumIdle"].Value : Readout(active, shown))</span></div>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public StateStoreKeyBrowseResult Result { get; set; } = null!;
+    [Parameter] public string? Namespace { get; set; }
+    [Parameter] public EventCallback<string?> NamespaceChanged { get; set; }
+    [Parameter] public EventCallback<string> ScanPrefix { get; set; }
+    private IReadOnlyList<NamespaceSlice> _namespaces = [];
+    private StateStoreKeyBrowseResult? _result;
+    private string? _reading;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_result, Result)) return;
+        _result = Result;
+        _reading = null;
+        _namespaces = Result.Items.GroupBy(item => StateStoreUi.SplitKey(item.Key).Prefix)
+            .OrderByDescending(group => group.Count()).ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Select((group, index) => new NamespaceSlice(group.Key, group.Count(), index switch
+            {
+                0 => MoVisualRole.Primary, 1 => MoVisualRole.Info, 2 => MoVisualRole.Third, _ => MoVisualRole.Neutral
+            }, index > 2)).ToArray();
+    }
+
+    private string Label(string prefix) => prefix.Length == 0 ? L["Workbench:Ungrouped"] : prefix;
+    private static string Number(int value) => value.ToString("N0");
+    private string Readout(NamespaceSlice item, int shown) => L["Evidence:SpectrumReadout", Label(item.Prefix), item.Count,
+        ((double)item.Count / shown).ToString("P1", CultureInfo.CurrentCulture)];
+    private Task Clear() => NamespaceChanged.InvokeAsync(null);
+    private Task Drill() => Namespace is { Length: > 0 } prefix ? ScanPrefix.InvokeAsync(StateStoreKeyExplorer.PrefixGlob(prefix)) : Task.CompletedTask;
+    private sealed record NamespaceSlice(string Prefix, int Count, MoVisualRole Role, bool Light);
+}
