@@ -12,8 +12,12 @@ class MarkdownViewerSession {
         this.pendingCallbacks = new Set();
         this.pendingViewport = null;
         this.workspaceSize = null;
-        this.readingStage = null;
-        this.readingStageHeight = null;
+        this.scrollRoot = viewerRoot.closest(".mo-body-content") ?? viewerRoot.ownerDocument.scrollingElement;
+        this.activePane = null;
+        this.listeners = new AbortController();
+        const options = { signal: this.listeners.signal };
+        this.window.addEventListener("keydown", event => this.openSearchShortcut(event), { ...options, capture: true });
+        viewerRoot.addEventListener("click", event => void this.copySectionLink(event), options);
         this.lastViewport = null;
         this.viewportNotificationTask = null;
         this.disposed = false;
@@ -22,7 +26,7 @@ class MarkdownViewerSession {
             if (!this.viewerRoot?.isConnected) {
                 void this.shutdown();
             } else {
-                this.observeReadingStage();
+                this.syncTemporaryPane();
             }
         });
 
@@ -35,49 +39,102 @@ class MarkdownViewerSession {
             for (const entry of entries) {
                 if (entry.target === this.viewerRoot) {
                     this.workspaceSize = entry.contentRect;
-                } else if (entry.target === this.readingStage) {
-                    this.readingStageHeight = entry.contentRect.height;
+
                 }
             }
 
             this.queueMeasuredViewport();
         });
         this.viewportObserver.observe(viewerRoot);
-        this.observeReadingStage();
-    }
-
-    observeReadingStage() {
-        const stage = this.viewerRoot?.querySelector("[data-markdown-reading-stage='true']") ?? null;
-        if (stage === this.readingStage) {
-            return;
-        }
-
-        if (this.readingStage) {
-            this.viewportObserver.unobserve(this.readingStage);
-        }
-
-        this.readingStage = stage;
-        this.readingStageHeight = null;
-        if (stage) {
-            this.viewportObserver.observe(stage);
-        } else {
-            this.queueMeasuredViewport();
-        }
+        this.viewportObserver.observe(this.scrollRoot);
     }
 
     queueMeasuredViewport() {
-        if (!this.workspaceSize || (this.readingStage && this.readingStageHeight === null)) {
-            return;
-        }
+        if (!this.workspaceSize || !this.scrollRoot) return;
 
         const width = this.workspaceSize.width;
-        const height = this.readingStageHeight ?? this.workspaceSize.height;
-        if (this.lastViewport?.width === width && this.lastViewport?.height === height) {
-            return;
-        }
+        const height = this.scrollRoot.clientHeight;
+        if (this.lastViewport?.width === width && this.lastViewport?.height === height) return;
 
         this.lastViewport = { width, height };
         this.queueViewport(width, height);
+    }
+
+    openSearchShortcut(event) {
+        const isSearchKey = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
+        const isSlash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey;
+        const editing = event.target?.closest?.("input, textarea, [contenteditable='true']");
+        if ((!isSearchKey && (!isSlash || editing)) || event.defaultPrevented || event.repeat
+            || this.viewerRoot.ownerDocument.querySelector("dialog[open], .mud-dialog-container, .mud-popover-open [role='menu']"))
+            return;
+
+        const trigger = this.viewerRoot.querySelector("[data-markdown-search-trigger]");
+        if (!trigger || trigger.disabled) return;
+
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        trigger.focus({ preventScroll: true });
+        trigger.click();
+    }
+
+    async copySectionLink(event) {
+        const button = event.target?.closest?.(".doc-copy-anchor");
+        if (!button) return;
+
+        const content = button.closest("[data-markdown-content-root]");
+        const url = new URL(content.dataset.markdownDocumentUrl, this.window.location.href);
+        url.hash = button.dataset.anchorId;
+        let copied = false;
+        try {
+            await this.window.navigator.clipboard.writeText(url.href);
+            copied = true;
+        } catch {
+            // Clipboard availability and permission are browser decisions.
+        }
+
+        if (this.disposed || !button.isConnected) return;
+        const feedback = copied ? content.dataset.markdownCopySuccess : content.dataset.markdownCopyError;
+        button.textContent = copied ? "✓" : "!";
+        button.title = feedback;
+        this.viewerRoot.querySelector("[data-markdown-copy-feedback]").textContent = feedback;
+    }
+
+    syncTemporaryPane() {
+        const pane = this.viewerRoot.querySelector("[data-markdown-drawer]");
+        if (pane === this.activePane) return;
+
+        const previous = this.activePane;
+        this.activePane = pane;
+        this.window.requestAnimationFrame(() => {
+            if (this.disposed || this.activePane !== pane) return;
+            const doc = this.viewerRoot.ownerDocument;
+            if (pane) {
+                const target = pane.querySelector("input:not([disabled]), [data-markdown-close-pane]");
+                if (!pane.contains(doc.activeElement)) target?.focus({ preventScroll: true });
+                if (this.activeHeadingTracker) this.activeHeadingTracker.sync(false);
+            } else if (previous && !doc.querySelector(".mud-dialog-container, dialog[open]")
+                       && (doc.activeElement === doc.body || previous.contains(doc.activeElement))) {
+                this.viewerRoot.querySelector(`[data-markdown-pane="${previous.dataset.markdownDrawer}"]`)?.focus({ preventScroll: true });
+            }
+        });
+    }
+
+    rememberDialogOpener() {
+        const focused = this.viewerRoot.ownerDocument.activeElement;
+        this.dialogOpener = this.viewerRoot.contains(focused) ? focused : null;
+    }
+
+    async restoreDialogOpener(fallbackSelector) {
+        const opener = this.dialogOpener;
+        this.dialogOpener = null;
+        await new Promise(resolve => this.window.requestAnimationFrame(resolve));
+        if (this.disposed) return;
+        const target = opener?.isConnected ? opener : this.viewerRoot.querySelector(fallbackSelector);
+        target?.focus({ preventScroll: true });
+    }
+
+    scrollToTop() {
+        this.scrollRoot?.scrollTo({ top: 0, behavior: "instant" });
     }
 
     queueViewport(width, height) {
@@ -110,14 +167,14 @@ class MarkdownViewerSession {
         this.pendingCallbacks.add(task);
     }
 
-    observeActiveHeading(headingIds, currentAnchorId) {
+    observeActiveHeading(headingDescriptors, currentAnchorId) {
         if (this.disposed) {
             return;
         }
 
         this.disposeActiveHeadingTracker();
 
-        const tracker = createActiveHeadingTracker(this, headingIds, currentAnchorId);
+        const tracker = createActiveHeadingTracker(this, headingDescriptors, currentAnchorId);
         if (!tracker) {
             return;
         }
@@ -141,7 +198,7 @@ class MarkdownViewerSession {
         }
 
         const heading = content.querySelector("[data-markdown-document-heading='true']");
-        const scrollRoot = this.viewerRoot.querySelector("[data-markdown-scroll-root='true']");
+        const scrollRoot = this.scrollRoot;
         if (!heading || !scrollRoot) {
             return false;
         }
@@ -157,6 +214,7 @@ class MarkdownViewerSession {
             return;
         }
 
+        for (const control of tracker.controls) control.remove();
         tracker.scrollRoot.removeEventListener("scroll", tracker.handleScroll);
         this.window.removeEventListener("resize", tracker.handleResize);
 
@@ -195,7 +253,7 @@ class MarkdownViewerSession {
             return false;
         }
 
-        const scrollRoot = this.viewerRoot.querySelector("[data-markdown-scroll-root='true']");
+        const scrollRoot = this.scrollRoot;
         const contentRoot = this.viewerRoot.querySelector("[data-markdown-content-root='true']");
         if (!scrollRoot || !contentRoot) {
             return false;
@@ -227,6 +285,8 @@ class MarkdownViewerSession {
         }
 
         this.activeSearchHit = mark;
+        mark.tabIndex = -1;
+        mark.focus({ preventScroll: true });
         scrollElementIntoView(scrollRoot, mark);
         return true;
     }
@@ -253,39 +313,43 @@ class MarkdownViewerSession {
         this.disposed = true;
         this.removalObserver.disconnect();
         this.viewportObserver.disconnect();
+        this.listeners.abort();
         this.pendingViewport = null;
         this.disposeActiveHeadingTracker();
         this.dotNetReference = null;
         this.activeSearchHit = null;
         this.viewerRoot = null;
-        this.readingStage = null;
+        this.scrollRoot = null;
         this.workspaceSize = null;
-        this.readingStageHeight = null;
+        this.activePane = null;
+        this.dialogOpener = null;
         this.shutdownPromise = Promise.allSettled(Array.from(this.pendingCallbacks));
         return this.shutdownPromise;
     }
 }
 
-function createActiveHeadingTracker(session, headingIds, currentAnchorId) {
-    if (!Array.isArray(headingIds) || headingIds.length === 0) {
+function createActiveHeadingTracker(session, headingDescriptors, currentAnchorId) {
+    if (!Array.isArray(headingDescriptors) || headingDescriptors.length === 0) {
         return null;
     }
 
-    const scrollRoot = session.viewerRoot.querySelector("[data-markdown-scroll-root='true']");
+    const scrollRoot = session.scrollRoot;
     const markdownBody = session.viewerRoot.querySelector("[data-markdown-body='true']");
     if (!scrollRoot || !markdownBody) {
         return null;
     }
 
-    const headings = headingIds
-        .map(anchorId => {
-            const element = resolveHeadingElement(markdownBody, anchorId);
+    const headings = headingDescriptors
+        .map(descriptor => {
+            const element = resolveHeadingElement(markdownBody, descriptor.id);
             if (!element) {
                 return null;
             }
 
             return {
-                anchorId,
+                anchorId: descriptor.explicitId ?? descriptor.id,
+                explicitId: descriptor.explicitId,
+                level: descriptor.level,
                 element
             };
         })
@@ -295,10 +359,37 @@ function createActiveHeadingTracker(session, headingIds, currentAnchorId) {
         return null;
     }
 
+    const content = markdownBody.closest("[data-markdown-content-root]");
+    const controls = [];
+    for (const heading of headings) {
+        if (heading.explicitId && heading.explicitId !== heading.element.id
+            && !resolveHeadingElement(markdownBody, heading.explicitId)) {
+            const alias = content.ownerDocument.createElement("span");
+            alias.id = heading.explicitId;
+            alias.dataset.markdownHeadingAlias = "true";
+            heading.element.prepend(alias);
+            controls.push(alias);
+        }
+        if (!content?.dataset.markdownDocumentUrl) continue;
+
+        const button = content.ownerDocument.createElement("button");
+        button.type = "button";
+        button.className = "doc-copy-anchor";
+        button.dataset.anchorId = heading.anchorId;
+        button.dataset.markdownSearchIgnore = "true";
+        button.title = content.dataset.markdownCopyLabel;
+        button.setAttribute("aria-label", content.dataset.markdownCopyLabel + " · " + heading.element.textContent.trim());
+        button.textContent = "#";
+        heading.element.append(button);
+        controls.push(button);
+    }
+
     const tracker = {
         animationFrameId: null,
         currentAnchorId: null,
         headings,
+        content,
+        controls,
         session,
         scrollRoot,
         handleResize: () => scheduleSync(tracker, false),
@@ -328,32 +419,36 @@ function syncActiveHeading(tracker, alignCurrentAnchor) {
 
     const activeHeading = resolveActiveHeading(tracker, alignCurrentAnchor);
     const nextAnchorId = activeHeading?.anchorId ?? null;
+    updateReadingProgress(tracker);
 
     if (!nextAnchorId || nextAnchorId === tracker.currentAnchorId) {
         return;
     }
 
     tracker.currentAnchorId = nextAnchorId;
-    replaceLocationHash(tracker.session.window, nextAnchorId);
     tracker.session.notifyActiveHeadingChanged(nextAnchorId);
 }
 
 function resolveActiveHeading(tracker, alignCurrentAnchor) {
-    const scrollRootRect = tracker.scrollRoot.getBoundingClientRect();
-    const activationLine = scrollRootRect.top + Math.min(96, scrollRootRect.height * 0.2);
+    const top = viewportTop(tracker.scrollRoot);
+    const toolbar = tracker.session.viewerRoot.querySelector(".doc-reader-toolbar");
+    const inset = (toolbar?.offsetHeight ?? 0) + 14;
+    const activationLine = top + inset + 16;
 
     if (alignCurrentAnchor) {
         const currentHeading = tracker.headings.find(heading => heading.anchorId === tracker.currentAnchorId);
         if (currentHeading) {
-            scrollHeadingIntoView(tracker.scrollRoot, currentHeading.element);
+            scrollHeadingIntoView(tracker.scrollRoot, currentHeading.element, inset);
+            return currentHeading;
         }
     }
 
-    let activeHeading = tracker.headings[0];
+    const outline = tracker.headings.filter(heading => heading.level <= 3);
+    let activeHeading = outline[0];
 
-    for (const heading of tracker.headings) {
+    for (const heading of outline) {
         const rect = heading.element.getBoundingClientRect();
-        if (rect.bottom <= scrollRootRect.top) {
+        if (rect.bottom <= top) {
             activeHeading = heading;
             continue;
         }
@@ -369,10 +464,9 @@ function resolveActiveHeading(tracker, alignCurrentAnchor) {
     return activeHeading;
 }
 
-function scrollHeadingIntoView(scrollRoot, headingElement) {
-    const scrollRootRect = scrollRoot.getBoundingClientRect();
+function scrollHeadingIntoView(scrollRoot, headingElement, inset) {
     const headingRect = headingElement.getBoundingClientRect();
-    const targetTop = scrollRoot.scrollTop + (headingRect.top - scrollRootRect.top) - 24;
+    const targetTop = scrollRoot.scrollTop + headingRect.top - viewportTop(scrollRoot) - inset;
 
     scrollRoot.scrollTo({
         top: Math.max(targetTop, 0),
@@ -381,9 +475,8 @@ function scrollHeadingIntoView(scrollRoot, headingElement) {
 }
 
 function scrollElementIntoView(scrollRoot, element) {
-    const scrollRootRect = scrollRoot.getBoundingClientRect();
     const elementRect = element.getBoundingClientRect();
-    const targetTop = scrollRoot.scrollTop + (elementRect.top - scrollRootRect.top) - Math.max(48, scrollRootRect.height * 0.2);
+    const targetTop = scrollRoot.scrollTop + elementRect.top - viewportTop(scrollRoot) - Math.max(96, scrollRoot.clientHeight * 0.2);
 
     scrollRoot.scrollTo({
         top: Math.max(targetTop, 0),
@@ -391,16 +484,23 @@ function scrollElementIntoView(scrollRoot, element) {
     });
 }
 
-function replaceLocationHash(targetWindow, anchorId) {
-    const encodedAnchorId = normalizeAnchorId(anchorId);
-    const url = new URL(targetWindow.location.href);
-    const currentHash = normalizeAnchorId(targetWindow.location.hash);
-    if (currentHash === encodedAnchorId) {
-        return;
-    }
+function viewportTop(root) {
+    return root === root.ownerDocument.scrollingElement ? 0 : root.getBoundingClientRect().top;
+}
 
-    url.hash = encodedAnchorId ? `#${encodedAnchorId}` : "";
-    targetWindow.history.replaceState(targetWindow.history.state, "", url);
+function updateReadingProgress(tracker) {
+    if (!tracker.content?.isConnected) return;
+    const reader = tracker.session.viewerRoot;
+    const progress = reader.querySelector("[data-markdown-progress]");
+    const output = reader.querySelector("[data-markdown-progress-label]");
+    if (!progress || !output) return;
+    const bounds = tracker.content.getBoundingClientRect();
+    const top = viewportTop(tracker.scrollRoot);
+    const distance = Math.max(1, bounds.height - tracker.scrollRoot.clientHeight);
+    const value = Math.round(Math.max(0, Math.min(1, (top - bounds.top) / distance)) * 100);
+    const text = value + "%";
+    if (progress.value !== value) progress.value = value;
+    if (output.textContent !== text) output.textContent = text;
 }
 
 function normalizeAnchorId(anchorId) {
@@ -424,7 +524,7 @@ function resolveHeadingElement(markdownBody, anchorId) {
     for (const candidate of candidates) {
         const element = markdownBody.querySelector(`#${CSS.escape(candidate)}`);
         if (element) {
-            return element;
+            return element.dataset.markdownHeadingAlias ? element.parentElement : element;
         }
     }
 

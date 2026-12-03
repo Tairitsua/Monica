@@ -3,174 +3,176 @@
 @using Monica.Markdown.Models
 @using Monica.Markdown.UIMarkdown.Models
 @using Monica.Markdown.UIMarkdown.Support
-@using Monica.UI.Shared.Components.Markdown
+@using Monica.Tool.Algorithms.Trees
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<MarkdownResource> L
 
 <div class="content-container">
     @if (CurrentGroup is { IsValid: false } invalidGroup)
     {
-        <div class="center-state">
-            <MudStack AlignItems="AlignItems.Center" Spacing="4">
-                <MoIcon Icon="@MoIcons.Warning"
-                         Size="2.25rem"
-                         Class="state-icon state-icon-warning" Style="color:var(--mud-palette-warning);" />
-                <MudText Typo="Typo.h6" Color="Color.Warning">
-                    @L["MarkdownViewer:States:GroupUnavailable"]
-                </MudText>
-                <MudText Typo="Typo.body2" Align="Align.Center" Class="state-copy">
-                    @L["MarkdownViewer:States:GroupUnavailableDescription"]
-                </MudText>
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
-                    <MudText Typo="Typo.body2" Class="state-path">
-                        @invalidGroup.BasePath
-                    </MudText>
-                </MudAlert>
-            </MudStack>
-        </div>
+        <MoContentState Class="doc-content-state">
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size="18px" /></span>
+            <h2>@L["MarkdownViewer:States:GroupUnavailable"]</h2>
+            <p>@L["MarkdownViewer:States:GroupUnavailableDescription"]</p>
+            <code class="state-path">@invalidGroup.BasePath</code>
+        </MoContentState>
     }
     else if (CurrentGroup is { MultilingualLayoutError: not null } layoutErrorGroup)
     {
-        <div class="center-state">
-            <MudStack AlignItems="AlignItems.Center" Spacing="4">
-                <MoIcon Icon="@MoIcons.FolderCheck"
-                         Size="2.25rem"
-                         Class="state-icon state-icon-warning" Style="color:var(--mud-palette-warning);" />
-                <MudText Typo="Typo.h6" Color="Color.Warning">
-                    @L["MarkdownViewer:States:MultilingualLayoutInvalid"]
-                </MudText>
-                <MudText Typo="Typo.body2" Align="Align.Center" Class="state-copy">
-                    @L["MarkdownViewer:States:MultilingualLayoutInvalidDescription"]
-                </MudText>
-
-                @if (layoutErrorGroup.MultilingualLayoutErrorPaths.Count > 0)
-                {
-                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
-                        <MudText Typo="Typo.caption" Class="state-path-list-caption">
-                            @L["MarkdownViewer:States:InvalidLanguageLayoutPaths"]
-                        </MudText>
-                        <MudText Typo="Typo.body2" Class="state-path state-path-list">
-                            @BuildMultilingualLayoutPathPreview()
-                        </MudText>
-                    </MudAlert>
-                }
-            </MudStack>
-        </div>
+        <MoContentState Class="doc-content-state">
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.FolderCheck" Size="18px" /></span>
+            <h2>@L["MarkdownViewer:States:MultilingualLayoutInvalid"]</h2>
+            <p>@L["MarkdownViewer:States:MultilingualLayoutInvalidDescription"]</p>
+            @if (layoutErrorGroup.MultilingualLayoutErrorPaths.Count > 0)
+            {
+                <div class="state-paths">
+                    <b>@L["MarkdownViewer:States:InvalidLanguageLayoutPaths"]</b>
+                    <ul>
+                        @foreach (var path in layoutErrorGroup.MultilingualLayoutErrorPaths)
+                        {
+                            <li><code>@path</code></li>
+                        }
+                    </ul>
+                </div>
+            }
+        </MoContentState>
     }
     else if (IsLoading)
     {
-        <div class="center-state">
-            <MudStack AlignItems="AlignItems.Center" Spacing="4">
-                <MudProgressCircular Color="Color.Primary"
-                                     Size="Size.Large"
-                                     Indeterminate="true" />
-                <MudText Typo="Typo.body1" Color="Color.Primary">
-                    @L["MarkdownViewer:States:LoadingDocument"]
-                </MudText>
-            </MudStack>
-        </div>
+        <MoContentState Loading="true" Class="doc-content-state">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            <h2>@L["MarkdownViewer:States:LoadingDocument"]</h2>
+        </MoContentState>
     }
-    else if (!string.IsNullOrWhiteSpace(ContentError))
+    else if (ContentError is not null || IsTreeUnavailable)
     {
-        <div class="center-state" role="status">
-            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
-                <MudText Typo="Typo.h6">@L["MarkdownViewer:States:ContentFailed"]</MudText>
-                <div class="state-path">@ContentError</div>
-            </MudAlert>
-        </div>
+        <MoContentState Class="doc-content-state">
+            <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
+            <h2>@(IsTreeUnavailable ? L["MarkdownViewer:States:TreeFailed"] : L["MarkdownViewer:States:ContentFailed"])</h2>
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Ripple="false" OnClick="OnRetry">
+                @L["MarkdownViewer:Workbench:Retry"]
+            </MudButton>
+        </MoContentState>
     }
-    else if (MissingTranslation is not null)
+    else if (MissingTranslation is { } missing)
     {
-        <div class="center-state">
-            <MudStack AlignItems="AlignItems.Center" Spacing="4">
-                <MoIcon Icon="@MoIcons.Languages"
-                         Size="2.25rem"
-                         Class="state-icon state-icon-warning" Style="color:var(--mud-palette-warning);" />
-                <MudText Typo="Typo.h6" Color="Color.Warning">
-                    @L["MarkdownViewer:States:DocumentLanguageMissing", GetMissingTranslationLanguageLabel()]
-                </MudText>
-                <MudText Typo="Typo.body2" Align="Align.Center" Class="state-copy">
-                    @L["MarkdownViewer:States:DocumentLanguageMissingDescription"]
-                </MudText>
-            </MudStack>
-        </div>
+        <MoContentState Class="doc-content-state">
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Languages" Size="18px" /></span>
+            <h2>@L["MarkdownViewer:States:DocumentLanguageMissing", GetMissingTranslationLanguageLabel()]</h2>
+            <p>@L["MarkdownViewer:States:DocumentLanguageMissingDescription"]</p>
+            <code class="state-path">@missing.DocumentRelativePath</code>
+            <div class="translation-actions">
+                @foreach (var language in Languages.Where(language => CurrentGroup?.FindDocument(missing.DocumentRelativePath, language.Culture) is not null))
+                {
+                    <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Outlined" StartIcon="@MoIcons.Globe" Ripple="false"
+                               OnClick="@(() => OnLanguageChanged.InvokeAsync(language.Culture))">
+                        @L["MarkdownViewer:Workbench:SwitchTo", MarkdownLanguageLabels.GetLabel(language, L)]
+                    </MudButton>
+                }
+            </div>
+        </MoContentState>
+    }
+    else if (UnknownDocumentPath is { } unknown)
+    {
+        <MoContentState Class="doc-content-state">
+            <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.SearchOff" Size="18px" /></span>
+            <h2>@L["MarkdownViewer:Workbench:UnknownDocument"]</h2>
+            <p>@L["MarkdownViewer:Workbench:UnknownDocumentHelp"]</p>
+            <code class="state-path">@unknown</code>
+            @if (CurrentGroup is { } group)
+            {
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" StartIcon="@MoIcons.Grid"
+                           Href="@(new MarkdownViewerLocation(group.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri())">
+                    @L["MarkdownViewer:Workbench:Atlas"]
+                </MudButton>
+            }
+        </MoContentState>
     }
     else if (Document is null)
     {
-        <div class="center-state">
-            <MudStack AlignItems="AlignItems.Center" Spacing="4">
-                <MoIcon Icon="@MoIcons.FileText"
-                         Size="2.25rem"
-                         Class="state-icon state-icon-muted" Style="color:var(--mud-palette-text-secondary);" />
-                <MudText Typo="Typo.h6" Color="Color.Default" Class="state-copy state-copy-muted">
-                    @L["MarkdownViewer:States:NoDocumentSelected"]
-                </MudText>
-            </MudStack>
-        </div>
+        <MoContentState Class="doc-content-state">
+            <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.FileText" Size="18px" /></span>
+            <h2>@L["MarkdownViewer:States:NoDocumentsFound"]</h2>
+        </MoContentState>
     }
     else
     {
-                <div class="content-breadcrumb-bar">
-                    @if (_breadcrumbs.Count > 0)
-                    {
-                        <MudBreadcrumbs Items="_breadcrumbs" Class="content-breadcrumbs">
-                            <ItemTemplate Context="item">
-                                @if (ShouldRenderBreadcrumbLink(item))
-                                {
-                                    <a href="@item.Href">
-                                        @if (!string.IsNullOrWhiteSpace(item.Icon))
-                                        {
-                                            <MoIcon Icon="@item.Icon" Size="1.25rem" />
-                                        }
-
-                                        @item.Text
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="content-breadcrumb-label">
-                                        @if (!string.IsNullOrWhiteSpace(item.Icon))
-                                        {
-                                            <MoIcon Icon="@item.Icon" Size="1.25rem" />
-                                        }
-
-                                        @item.Text
-                                    </span>
-                                }
-                            </ItemTemplate>
-                        </MudBreadcrumbs>
-                    }
-                </div>
-        <div class="content-scroll" data-markdown-scroll-root="true">
-            <div class="content-body" data-markdown-content-root="true"
-                 data-markdown-group="@Document.GroupKey"
-                 data-markdown-document="@Document.RelativePath"
-                 data-markdown-culture="@Document.Culture">
-                <header class="article-heading">
-
-
-                <h1 class="doc-title" data-markdown-document-heading="true" tabindex="-1">@Document.Title</h1>
-
-                <DocumentMetadataPanel Document="Document" />
-                </header>
-
-                <div class="markdown-body" data-markdown-body="true">
-                    @if (string.IsNullOrWhiteSpace(_strippedContent))
-                    {
-                        <p class="empty-document">@L["MarkdownViewer:States:EmptyDocument"]</p>
-                    }
-                    else
-                    {
-                        <MoMarkdown @key="(DocumentIdentity, _strippedContent)"
-                                    Value="@_strippedContent"
-                                    ScopeKey="@Document.GroupKey"
-                                    DocumentRelativePath="@Document.RelativePath"
-                                    DocumentCulture="@Document.Culture"
-                                    HasTableOfContents="false"
-                                    HeadingsChanged="OnHeadingsChanged" />
-                    }
-                </div>
+        <nav class="content-breadcrumbs" aria-label="@L["MarkdownViewer:Workbench:Breadcrumbs"]">
+            @foreach (var item in _breadcrumbs)
+            {
+                @if (!ReferenceEquals(item, _breadcrumbs[0]))
+                {
+                    <span class="content-breadcrumb-separator" aria-hidden="true">/</span>
+                }
+                @if (ShouldRenderBreadcrumbLink(item))
+                {
+                    <a href="@item.Href">
+                        @if (item.Icon is not null)
+                        {
+                            <MoIcon Icon="@item.Icon" Size="12px" />
+                        }
+                        @item.Text
+                    </a>
+                }
+                else
+                {
+                    <span aria-current="@(ReferenceEquals(item, _breadcrumbs[^1]) ? "location" : null)">@item.Text</span>
+                }
+            }
+        </nav>
+        @if (SearchHit is { } hit && ContentError is null)
+        {
+            <div class="article-search-hit">
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true">
+                    <div class="article-search-message">
+                        <span>@(SearchHitFound == false ? L["MarkdownViewer:Workbench:HitUnavailable", hit] : L["MarkdownViewer:Workbench:Hit", hit])</span>
+                        <MudButton Class="mo-vl-button" Variant="Variant.Text" Size="Size.Small" Ripple="false" OnClick="OnClearSearchHit">
+                            @L["MarkdownViewer:Workbench:ClearHit"]
+                        </MudButton>
+                    </div>
+                </MoSemanticCallout>
             </div>
-        </div>
+        }
+        <article class="content-body" data-markdown-content-root="true"
+                 data-markdown-group="@Document.GroupKey" data-markdown-document="@Document.RelativePath"
+                 data-markdown-culture="@Document.Culture" data-markdown-document-url="@BuildDocumentHref()"
+                 data-markdown-copy-label="@L["MarkdownViewer:Workbench:CopySection"]"
+                 data-markdown-copy-success="@L["MarkdownViewer:Workbench:SectionCopied"]"
+                 data-markdown-copy-error="@L["MarkdownViewer:Workbench:SectionCopyFailed"]">
+            <header class="article-heading">
+                <h1 class="doc-title" data-markdown-document-heading="true" tabindex="-1">@Document.Title</h1>
+                <DocumentMetadataPanel Document="Document" />
+            </header>
+            <div class="markdown-body" data-markdown-body="true">
+                @if (string.IsNullOrWhiteSpace(_strippedContent))
+                {
+                    <MoContentState Compact="true" Class="doc-content-state">
+                        <MoIcon Icon="@MoIcons.FileText" Size="20px" />
+                        <p>@L["MarkdownViewer:States:EmptyDocument"]</p>
+                    </MoContentState>
+                }
+                else
+                {
+                    <MoMarkdown @key="(DocumentIdentity, _strippedContent)"
+                                Value="@_strippedContent" ScopeKey="@Document.GroupKey"
+                                DocumentRelativePath="@Document.RelativePath" DocumentCulture="@Document.Culture"
+                                HasTableOfContents="false" HeadingsChanged="OnHeadingsChanged" />
+                }
+            </div>
+            @if (_previous is not null || _next is not null)
+            {
+                <nav class="article-chapters" aria-label="@L["MarkdownViewer:Workbench:Chapters"]">
+                    @if (_previous is { } previous)
+                    {
+                        @ChapterLink(previous, false)
+                    }
+                    @if (_next is { } next)
+                    {
+                        @ChapterLink(next, true)
+                    }
+                </nav>
+            }
+        </article>
     }
 </div>
 
@@ -209,8 +211,20 @@
     [Parameter]
     public string? ContentError { get; set; }
 
-    [Parameter]
-    public EventCallback<IReadOnlyList<MoMarkdownHeading>> HeadingsChanged { get; set; }
+    [Parameter] public string? UnknownDocumentPath { get; set; }
+    [Parameter] public string? SearchHit { get; set; }
+    [Parameter] public bool? SearchHitFound { get; set; }
+    [Parameter] public string? TreeFilter { get; set; }
+    [Parameter] public bool IsTreeUnavailable { get; set; }
+    [Parameter] public TreeNode<MarkdownDocumentNodeData>? CurrentTree { get; set; }
+    [Parameter] public IReadOnlyList<MarkdownDocument> Chapters { get; set; } = [];
+    [Parameter] public EventCallback OnRetry { get; set; }
+    [Parameter] public EventCallback OnClearSearchHit { get; set; }
+    [Parameter] public EventCallback<string> OnLanguageChanged { get; set; }
+    [Parameter] public EventCallback<IReadOnlyList<MoMarkdownHeading>> HeadingsChanged { get; set; }
+
+    private MarkdownDocument? _previous;
+    private MarkdownDocument? _next;
 
     private List<BreadcrumbItem> _breadcrumbs = [];
     private IReadOnlyList<MoMarkdownHeading> _headings = [];
@@ -225,6 +239,7 @@
         _strippedContent = RewriteHtmlDocumentLinks(StripFrontMatterAndLeadingTitle(Content));
         var headingsChanged = ResetHeadingsIfDocumentChanged();
         BuildBreadcrumbs();
+        FindChapters();
 
         if (headingsChanged)
         {
@@ -241,9 +256,9 @@
         {
             var groupHref = string.IsNullOrWhiteSpace(currentGroup.Key)
                 ? null
-                : new MarkdownViewerLocation(currentGroup.Key, Culture: CurrentCulture).ToRelativeUri();
+                : new MarkdownViewerLocation(currentGroup.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri();
 
-            _breadcrumbs.Add(CreateBreadcrumbItem(currentGroup.Title, groupHref, disabled: Document is null));
+            _breadcrumbs.Add(CreateBreadcrumbItem(currentGroup.Title, groupHref, icon: MoIcons.Book));
         }
 
         if (Document is null)
@@ -252,9 +267,13 @@
         }
 
         var segments = Document.NavigationRelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var folder = CurrentTree;
         for (var i = 0; i < segments.Length - 1; i++)
         {
-            _breadcrumbs.Add(CreateBreadcrumbItem(segments[i]));
+            var segment = segments[i];
+            folder = folder?.Children.FirstOrDefault(child =>
+                string.Equals(child.Data.Name, segment, StringComparison.OrdinalIgnoreCase));
+            _breadcrumbs.Add(CreateBreadcrumbItem(folder?.Data.ResolvedDisplayName ?? segment));
         }
 
         var headingTrail = ResolveHeadingTrail();
@@ -267,8 +286,8 @@
         {
             _breadcrumbs.Add(CreateBreadcrumbItem(
                 heading.Title,
-                BuildDocumentHref(heading.Id),
-                disabled: string.Equals(heading.Id, CurrentAnchorId, StringComparison.Ordinal)));
+                BuildDocumentHref(heading.LocationId),
+                disabled: string.Equals(heading.LocationId, CurrentAnchorId, StringComparison.Ordinal)));
         }
     }
 
@@ -422,7 +441,7 @@
 
             trail.Add(heading);
 
-            if (string.Equals(heading.Id, CurrentAnchorId, StringComparison.Ordinal))
+            if (string.Equals(heading.LocationId, CurrentAnchorId, StringComparison.Ordinal))
             {
                 return trail.ToList();
             }
@@ -442,14 +461,14 @@
             Document.GroupKey,
             Document.NavigationRelativePath,
             anchorId,
-            CurrentCulture).ToRelativeUri();
+            CurrentCulture) { TreeFilter = TreeFilter }.ToRelativeUri();
     }
 
     private string GetCurrentLanguageLabel()
     {
         if (!string.IsNullOrWhiteSpace(CurrentLanguage?.DisplayName))
         {
-            return CurrentLanguage.DisplayName;
+            return MarkdownLanguageLabels.GetLabel(CurrentLanguage, L);
         }
 
         return string.IsNullOrWhiteSpace(CurrentCulture)
@@ -467,20 +486,31 @@
         var matchedLanguage = Languages.FirstOrDefault(language =>
             string.Equals(language.Culture, MissingTranslation.TargetCulture, StringComparison.OrdinalIgnoreCase));
 
-        return string.IsNullOrWhiteSpace(matchedLanguage?.DisplayName)
-            ? MissingTranslation.TargetCulture
-            : matchedLanguage.DisplayName;
+        return matchedLanguage is null ? MissingTranslation.TargetCulture : MarkdownLanguageLabels.GetLabel(matchedLanguage, L);
     }
 
-    private string BuildMultilingualLayoutPathPreview()
+    private void FindChapters()
     {
-        if (CurrentGroup is null || CurrentGroup.MultilingualLayoutErrorPaths.Count == 0)
+        _previous = null;
+        _next = null;
+        if (Document is null) return;
+        for (var i = 0; i < Chapters.Count; i++)
         {
-            return string.Empty;
+            if (!string.Equals(Chapters[i].RelativePath, Document.RelativePath, StringComparison.OrdinalIgnoreCase)) continue;
+            if (i > 0) _previous = Chapters[i - 1];
+            if (i + 1 < Chapters.Count) _next = Chapters[i + 1];
+            return;
         }
-
-        return string.Join(Environment.NewLine, CurrentGroup.MultilingualLayoutErrorPaths);
     }
+
+    private RenderFragment ChapterLink(MarkdownDocument document, bool next) =>
+        @<a class="@(next ? "chapter-link is-next" : "chapter-link")"
+            href="@(new MarkdownViewerLocation(document.GroupKey, document.NavigationRelativePath, Culture: CurrentCulture)
+                { TreeFilter = TreeFilter }.ToRelativeUri())">
+            <MoIcon Icon="@(next ? MoIcons.ArrowRight : MoIcons.ArrowLeft)" Size="17px" />
+            <span><small>@(next ? L["MarkdownViewer:Workbench:Next"] : L["MarkdownViewer:Workbench:Previous"])</small>
+                <b>@document.NavigationTitle</b></span>
+        </a>;
 
     private static BreadcrumbItem CreateBreadcrumbItem(
         string text,

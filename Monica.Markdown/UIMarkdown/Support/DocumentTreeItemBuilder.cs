@@ -174,6 +174,7 @@ public static class DocumentTreeItemBuilder
             Text = text;
             Path = path;
             Children = children;
+            DocumentCount = value.IsDocument ? 1 : children?.Sum(item => item.DocumentCount) ?? 0;
             Icon = string.Empty;
             Expanded = expanded;
             Expandable = children?.Count > 0;
@@ -183,6 +184,8 @@ public static class DocumentTreeItemBuilder
 
         public MarkdownDocumentNodeData Value { get; }
         public string Path { get; }
+        /// <summary>Counts document leaves in this rendered subtree.</summary>
+        public int DocumentCount { get; }
         public string? Text { get; set; }
         public string? Icon { get; set; }
         public bool Expanded { get; set; }

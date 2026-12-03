@@ -71,7 +71,7 @@
     background: var(--mo-markdown-inline-code-background);
     margin: 1px 3px;
     /*border: 1px solid var(--mo-markdown-panel-border);*/
-    color: var(--mud-palette-primary) !important;
+    color: var(--mo-markdown-inline-code-foreground, var(--mud-palette-primary)) !important;
     border-radius: 6px;
 }
 

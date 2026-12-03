@@ -20,16 +20,5 @@
     flex: 1;
 }
 
-.group-switcher-search-row ::deep .group-switcher-refresh {
-    flex: 0 0 auto;
-}
-
-.group-switcher-list {
-    max-height: calc(80dvh - 140px);
-    overflow-y: auto;
-    min-height: 0;
-    padding: 2px;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--mud-palette-lines-default) transparent;
-}
+.group-switcher-dialog p { color: var(--mud-palette-text-secondary); font-size: 13px; }
+.group-switcher-list { min-width: 0; padding: 2px; }

@@ -18,31 +18,15 @@
                            OnClick="OnClose"
                            title="@L["MarkdownViewer:Toolbar:HideOutline"]"
                            aria-label="@L["MarkdownViewer:Toolbar:HideOutline"]"
-                           Class="toc-close-button" />
+                           Class="mo-vl-icon-button" data-markdown-close-pane="true" />
         }
     </div>
 
-    @if (Document is null)
+    @if (_outlineHeadings.Count == 0)
     {
-        <div class="toc-empty-state">
-            <MoIcon Icon="@MoIcons.FileText"
-                     Size="2.25rem"
-                     Class="toc-empty-icon" />
-            <MudText Typo="Typo.body2" Align="Align.Center" Class="toc-empty-copy">
-                @L["MarkdownViewer:Toolbar:NoDocumentOutline"]
-            </MudText>
-        </div>
-    }
-    else if (_outlineHeadings.Count == 0)
-    {
-        <div class="toc-empty-state">
-            <MoIcon Icon="@MoIcons.List"
-                     Size="2.25rem"
-                     Class="toc-empty-icon" />
-            <MudText Typo="Typo.body2" Align="Align.Center" Class="toc-empty-copy">
-                @L["MarkdownViewer:Toolbar:NoOutlineAvailable"]
-            </MudText>
-        </div>
+        <MoContentState Compact="true">
+            @(Document is null ? L["MarkdownViewer:Toolbar:NoDocumentOutline"] : L["MarkdownViewer:Toolbar:NoOutlineAvailable"])
+        </MoContentState>
     }
     else
     {
@@ -52,19 +36,23 @@
                 <button type="button"
                         class="@GetHeadingClass(heading)"
                         title="@heading.Title"
-                        data-anchor-id="@heading.Id"
-                        @onclick="@(() => SelectHeadingAsync(heading.Id))"
+                        data-anchor-id="@heading.LocationId"
+                        @onclick="@(() => SelectHeadingAsync(heading.LocationId))"
                         aria-current="@(IsCurrentHeading(heading) ? "location" : null)">
                     <span class="toc-link-text">@heading.Title</span>
                 </button>
             }
         </div>
+        <div class="toc-progress">
+            <span id="@_progressLabelId">@L["MarkdownViewer:Workbench:ReadingProgress"]</span>
+            <output data-markdown-progress-label>0%</output>
+            <progress aria-labelledby="@_progressLabelId" max="100" value="0" data-markdown-progress></progress>
+        </div>
     }
 </div>
 
 @code {
-    [Parameter]
-    public MarkdownDocument? Document { get; set; }
+    [Parameter] public MarkdownDocument? Document { get; set; }
 
     [Parameter]
     public IReadOnlyList<MoMarkdownHeading> Headings { get; set; } = [];
@@ -82,6 +70,7 @@
     [Parameter]
     public EventCallback OnClose { get; set; }
 
+    private readonly string _progressLabelId = $"md-progress-{Guid.NewGuid():N}";
     private IReadOnlyList<MoMarkdownHeading> _outlineHeadings = [];
 
     protected override void OnParametersSet()
@@ -117,7 +106,7 @@
 
         foreach (var candidate in GetAnchorCandidates(normalizedCurrentAnchorId))
         {
-            if (string.Equals(heading.Id, candidate, StringComparison.Ordinal))
+            if (string.Equals(heading.LocationId, candidate, StringComparison.Ordinal))
             {
                 return true;
             }

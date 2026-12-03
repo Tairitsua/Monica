@@ -21,7 +21,7 @@
                 @if (!string.IsNullOrWhiteSpace(author))
                 {
                     <span class="metadata-author" title="@author">
-                        <span class="metadata-label">@L["MarkdownViewer:Metadata:Author"]</span>
+                        <MoIcon Icon="@MoIcons.User" Size="12px" /><span class="metadata-label">@L["MarkdownViewer:Metadata:Author"]</span>
                         <span class="metadata-author-value">@author</span>
                     </span>
                 }
@@ -34,7 +34,7 @@
                 @foreach (var field in customMetadata)
                 {
                     <span class="metadata-custom" title="@($"{field.Key}: {field.Value}")">
-                        <span class="metadata-custom-key">@field.Key:</span>
+                        <span class="metadata-custom-key">@field.Key</span>
                         <span class="metadata-custom-value">@field.Value</span>
                     </span>
                 }
@@ -52,7 +52,7 @@
     public MarkdownDocument Document { get; set; } = null!;
 
     private static readonly HashSet<string> ReservedKeys =
-        new(StringComparer.OrdinalIgnoreCase) { "title", "date", "tags", "author" };
+        new(StringComparer.OrdinalIgnoreCase) { "title", "date", "tags", "author", "sidebar_label", "sidebarLabel", "sidebar_position", "sidebarPosition", "position", "order" };
 
     private string? AuthorDisplay =>
         Document.FrontMatter is { } frontMatter

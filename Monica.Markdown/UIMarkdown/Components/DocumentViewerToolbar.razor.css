@@ -1,94 +1,31 @@
-.reader-toolbar {
-    display: flex;
-    align-items: center;
-    gap: 14px;
+.reader-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 9px; padding: 10px 16px; min-width: 0; }
+.reader-toolbar ::deep .reader-search-button {
+    flex: 1 1 10rem;
+    max-width: 340px;
     min-width: 0;
-    min-height: 68px;
-    padding: 18px 20px 10px;
-    background: var(--mud-palette-surface);
-}
-
-.reader-toolbar.has-library-switcher {
-    flex-wrap: wrap;
-}
-
-.reader-tool-actions {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.reader-tool-actions ::deep .mud-button {
-    min-height: 40px;
-    text-transform: none;
-    font-weight: 500;
-    white-space: nowrap;
-    border-radius: var(--mud-default-borderradius);
-}
-
-.reader-tool-actions ::deep .reader-documents-button {
-    min-width: 40px;
-    padding: 8px;
-    border: 1px solid var(--mud-palette-lines-default);
-}
-
-.reader-documents-button .reader-button-label {
-    display: none;
-}
-
-.reader-tool-actions ::deep .reader-documents-button .mud-button-icon-start {
-    margin: 0;
-}
-
-.reader-tool-actions ::deep .reader-search-button {
-    flex: 1;
-    min-width: 0;
-    justify-content: flex-start;
+    margin-inline-end: auto;
+    background: var(--mud-palette-background-gray);
     color: var(--mud-palette-text-secondary);
-    border-color: var(--mud-palette-lines-default);
-    background: var(--mud-palette-surface);
-    padding-inline: 12px;
 }
-
-.reader-tool-actions ::deep .reader-language-menu > .mud-button,
-.reader-tool-actions ::deep .reader-outline-button {
+.reader-toolbar ::deep .reader-search-button .mud-button-label { width: 100%; justify-content: start; }
+.reader-toolbar ::deep .reader-search-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-shortcut {
+    margin-inline-start: auto;
+    border-radius: 4px;
+    padding: 1px 5px;
     border: 1px solid var(--mud-palette-lines-default);
-    color: var(--mud-palette-text-primary);
-    padding-inline: 12px;
-}
-
-.reader-tool-actions ::deep .reader-outline-button.is-active {
-    border-color: color-mix(in srgb, var(--mud-palette-primary) 35%, var(--mud-palette-lines-default));
-    background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface));
-    color: var(--mud-palette-primary);
-}
-
-.reader-last-edited {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-    gap: 5px;
-    color: var(--mud-palette-text-secondary);
-    font-size: .8rem;
+    font: 11px var(--mo-font-family-mono);
     white-space: nowrap;
 }
+.reader-last-edited { display: flex; align-items: center; gap: 4px; color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.reader-last-edited time { font-family: var(--mo-font-family-mono); white-space: nowrap; }
 
-@container markdown-controls (max-width: 760px) {
+@container doc-folio (max-width: 710px) {
     .reader-last-edited { display: none; }
 }
-
-@container markdown-controls (max-width: 520px) {
-    .reader-toolbar { padding: 12px 16px 10px; }
-    .reader-tool-actions {
-        display: grid;
-        grid-template-columns: 40px minmax(0, 1fr) auto;
-        gap: 8px;
-    }
-    .reader-tool-actions ::deep .reader-documents-button { grid-column: 1; grid-row: 1; }
-    .reader-tool-actions ::deep .reader-search-button { grid-column: 2 / -1; grid-row: 1; }
-    .reader-tool-actions ::deep .reader-language-menu { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
-    .reader-tool-actions ::deep .reader-outline-button { grid-column: 3; grid-row: 2; }
-    .reader-last-edited { display: none; }
+@container doc-folio (max-width: 530px) {
+    .reader-toolbar { padding: 9px 13px; gap: 7px; }
+    .reader-toolbar ::deep .reader-search-button { max-width: none; flex: 1 1 8rem; }
+    .reader-toolbar:has([data-markdown-pane="outline"]) ::deep .reader-search-button { flex-basis: calc(100% - 45px); }
+    .reader-shortcut, .reader-toolbar ::deep .reader-outline-label { display: none; }
 }

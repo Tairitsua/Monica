@@ -4,12 +4,12 @@
 @inject IStringLocalizer<MarkdownResource> L
 
 <button type="button" class="knowledge-base-switcher" @onclick="OpenAsync"
-        title="@InspectionText" aria-label="@AccessibleLabel">
+        title="@InspectionText" aria-label="@AccessibleLabel" aria-haspopup="dialog">
     <span class="knowledge-base-switcher-leading">
         <span class="knowledge-base-switcher-icon-shell"><MoIcon Icon="@MoIcons.Book" Size="1rem" /></span>
         <span class="knowledge-base-switcher-copy">
             <span class="knowledge-base-switcher-label">@GroupTitle</span>
-            <span class="knowledge-base-switcher-description">@L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", DocumentCount]</span>
+            <span class="knowledge-base-switcher-description">@GroupStatus</span>
         </span>
     </span>
     @if (CurrentGroup is { HasConfigurationError: true })
@@ -39,7 +39,9 @@
     public EventCallback OnOpen { get; set; }
 
     private string GroupTitle => CurrentGroup?.Title ?? L["MarkdownViewer:Navbar:UnknownKnowledgeBase"].Value;
-    private int DocumentCount => CurrentGroup?.GetDocuments(CurrentCulture).Count ?? 0;
+    private string GroupStatus => CurrentGroup is { IsValid: false } ? L["MarkdownViewer:Workbench:PathUnavailable"]
+        : CurrentGroup is { HasConfigurationError: true } ? L["MarkdownViewer:Workbench:InvalidLayout"]
+        : L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", CurrentGroup?.GetDocuments(CurrentCulture).Count ?? 0];
     private string AccessibleLabel => $"{L["MarkdownViewer:Navbar:OpenKnowledgeBaseSwitcher"]}: {GroupTitle}";
     private string InspectionText => string.IsNullOrWhiteSpace(CurrentGroup?.Description)
         ? GroupTitle

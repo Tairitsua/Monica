@@ -1,93 +1,232 @@
 @attribute [Route(PAGE_URL)]
+@using Monica.Core
+@using Monica.Markdown.Models
 @using Monica.Markdown.UIMarkdown.Components
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject MonicaApplication Application
+@inject MoTimeFormatter UiTime
 
 <PageTitle>@L["Pages:MarkdownDocuments:Title"]</PageTitle>
-<div class="@LayoutClass">
-    <div @ref="_viewerRoot" class="@WorkspaceClass">
-        @if (PageState.IsLoading)
+<div class="doc-frame mo-workbench-container">
+    <div class="doc-page mo-page-shell mo-page-shell--full-width" @ref="_viewerRoot">
+        <MoPageMasthead Title="@L["Pages:MarkdownDocuments:Title"]" Icon="@MoIcons.Book"
+                        Crumb="@L["MarkdownViewer:Workbench:Crumb"]">
+            <Meta>
+                <span class="@($"mo-vl-status mo-vl-status--pill {CatalogRole.ToCssClass()}")">
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@CatalogLabel
+                </span>
+                @if (PageState.CurrentGroup is { } group)
+                {
+                    <button type="button" class="doc-masthead-library"
+                            aria-label="@L["MarkdownViewer:Navbar:OpenKnowledgeBaseSwitcher"]" aria-haspopup="dialog"
+                            @onclick="PageState.OpenGroupSwitcherAsync">
+                        <MoIcon Icon="@MoIcons.Library" Size="13px" />@group.Title
+                    </button>
+                }
+                <span class="doc-host">@Application.Application.ResolveAppId()</span>
+            </Meta>
+            <Actions>
+                <div class="doc-snapshot">
+                    <span>@L["MarkdownViewer:Workbench:Snapshot"]</span>
+                    @if (PageState.CapturedAt is { } timestamp)
+                    {
+                        <time datetime="@timestamp.ToString("O")" title="@UiTime.Format(timestamp)">@UiTime.FormatTime(timestamp)</time>
+                    }
+                    else
+                    {
+                        <b>—</b>
+                    }
+                </div>
+                <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" Ripple="false"
+                           StartIcon="@MoIcons.Refresh" Disabled="@(PageState.IsRescanning || PageState.IsLoading)"
+                           OnClick="PageState.RescanAsync">
+                    @(PageState.IsRescanning ? L["MarkdownViewer:Workbench:Rescanning"] : L["MarkdownViewer:Workbench:Rescan"])
+                </MudButton>
+            </Actions>
+        </MoPageMasthead>
+
+        @if (PageState.IsStale)
         {
-            <div class="doc-center-state" role="status">
-                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                <h1>@L["MarkdownViewer:States:LoadingDocuments"]</h1>
-            </div>
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["MarkdownViewer:Workbench:Stale"]">
+                @L["MarkdownViewer:Workbench:StaleDescription", UiTime.Format(PageState.CapturedAt)]
+            </MoSemanticCallout>
         }
-        else if (PageState.CatalogError is not null)
+
+        @if (PageState.IsLoading || PageState.CatalogError is not null || PageState.Summary is not { Groups.Count: > 0 } summary)
         {
-            <div class="doc-center-state">
-                <MoIcon Icon="@MoIcons.Error" Size="1.5rem" Style="color:var(--mud-palette-error);" />
-                <h1>@L["MarkdownViewer:States:CatalogFailed"]</h1><p>@PageState.CatalogError</p>
-                <MudButton OnClick="PageState.ReloadAsync" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh">@L["MarkdownViewer:Actions:Refresh"]</MudButton>
-            </div>
-        }
-        else if (PageState.Groups is null || PageState.Groups.Count == 0)
-        {
-            <div class="doc-center-state">
-                <MoIcon Icon="@MoIcons.FolderOff" Size="1.5rem" />
-                <h1>@L["MarkdownViewer:States:NoKnowledgeBasesRegistered"]</h1>
-                <p>@L["MarkdownViewer:States:NoLibrariesDescription"]</p>
-                <MudButton OnClick="PageState.ReloadAsync" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh">@L["MarkdownViewer:Actions:Refresh"]</MudButton>
-            </div>
+            <section class="mo-vl-surface doc-catalog-state" aria-busy="@PageState.IsLoading.ToString().ToLowerInvariant()">
+                <MoContentState Loading="PageState.IsLoading">
+                    @if (PageState.IsLoading)
+                    {
+                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                        <h2>@L["MarkdownViewer:States:LoadingDocuments"]</h2>
+                    }
+                    else if (PageState.CatalogError is not null)
+                    {
+                        <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="18px" /></span>
+                        <h2>@L["MarkdownViewer:States:CatalogFailed"]</h2>
+                        <p>@L["MarkdownViewer:Workbench:CatalogFailureHelp"]</p>
+                        <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" Ripple="false"
+                                   StartIcon="@MoIcons.Refresh" OnClick="PageState.RescanAsync" Disabled="PageState.IsRescanning">
+                            @L["MarkdownViewer:Workbench:Retry"]
+                        </MudButton>
+                    }
+                    else
+                    {
+                        <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.FolderOff" Size="18px" /></span>
+                        <h2>@L["MarkdownViewer:States:NoKnowledgeBasesRegistered"]</h2>
+                        <p>@L["MarkdownViewer:States:NoLibrariesDescription"]</p>
+                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" StartIcon="@MoIcons.Refresh"
+                                   OnClick="PageState.RescanAsync" Disabled="PageState.IsRescanning">@L["MarkdownViewer:Workbench:Rescan"]</MudButton>
+                    }
+                </MoContentState>
+            </section>
         }
         else
         {
-            @if (PageState.ShowSidebar && !PageState.IsSidebarTemporary)
-            {
-                <aside class="doc-sidebar-rail" aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">@LibraryContent</aside>
-            }
-            <main class="doc-reader-card">
-                <div class="doc-reader-toolbar">
-                    <DocumentViewerToolbar ShowSidebarToggle="@(!PageState.ShowSidebar || PageState.IsSidebarTemporary)" ShowLibrarySwitcher="false" Document="PageState.SelectedDocument" CurrentGroup="PageState.CurrentGroup" CurrentCulture="@PageState.SelectedCulture"
-                        CurrentLanguage="PageState.CurrentLanguage" Languages="PageState.CurrentLanguages"
-                        ShowLanguageSwitcher="PageState.ShowLanguageSwitcher" IsSidebarVisible="PageState.ShowSidebar"
-                        IsOutlineVisible="PageState.ShowTableOfContents" HasOutline="@(PageState.DocumentHeadings.Count > 0)" OnToggleSidebar="PageState.ToggleSidebar"
-                        OnOpenGroupSwitcher="PageState.OpenGroupSwitcherAsync" OnOpenDocumentSearch="PageState.OpenDocumentSearchAsync"
-                        OnLanguageChanged="PageState.OnLanguageSelectedAsync" OnToggleOutline="PageState.ToggleTableOfContents" />
+            <div class="mo-vl-surface doc-finding">
+                <p><MoRichFinding Template="@L["MarkdownViewer:Workbench:Finding"].Value"
+                                  Values="@([CountMark(summary.Groups.Count, MoVisualRole.Primary), CountMark(summary.Readable, MoVisualRole.Info), FindingDetails(summary)])" /></p>
+                <div class="mo-vl-segment" role="group" aria-label="@L["MarkdownViewer:Workbench:View"]">
+                    <button type="button" aria-pressed="@(!PageState.IsAtlas ? "true" : "false")" @onclick="PageState.ShowArticleAsync">
+                        <MoIcon Icon="@MoIcons.FileText" Size="14px" />@L["MarkdownViewer:Workbench:Article"]
+                    </button>
+                    <button type="button" aria-pressed="@(PageState.IsAtlas ? "true" : "false")" @onclick="PageState.ShowAtlasAsync">
+                        <MoIcon Icon="@MoIcons.Grid" Size="14px" />@L["MarkdownViewer:Workbench:Atlas"]
+                    </button>
                 </div>
-                <div class="doc-reader-stage" data-markdown-reading-stage="true">
-                    <DocumentContentViewer CurrentGroup="PageState.CurrentGroup" Document="PageState.SelectedDocument"
-                        Content="@PageState.DocumentContent" CurrentAnchorId="@PageState.CurrentAnchorId"
-                        CurrentCulture="@PageState.SelectedCulture" CurrentLanguage="PageState.CurrentLanguage"
-                        Languages="PageState.CurrentLanguages" MissingTranslation="PageState.MissingTranslation"
-                        IsLoading="PageState.IsContentLoading" ContentError="@PageState.ContentError"
-                        HeadingsChanged="PageState.OnDocumentHeadingsChangedAsync" />
-                </div>
-            </main>
-            @if (PageState.ShowTableOfContents && !PageState.IsOutlineTemporary)
-            {
-                <aside class="doc-toc-rail" aria-label="@L["MarkdownViewer:Navbar:Outline"]">@OutlineContent</aside>
-            }
-            @if (PageState.IsSidebarTemporary && PageState.ShowSidebar)
-            {
-                <MudDrawer Open="PageState.ShowSidebar" OpenChanged="PageState.SetSidebarOpen" Variant="DrawerVariant.Temporary"
-                    Width="min(360px, 92vw)" Elevation="1" Class="doc-temporary-pane" role="dialog" aria-modal="true"
-                    aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
-                    @if (PageState.ShowSidebar)
+            </div>
+
+            <div class="@WorkspaceClass">
+                @if (PageState.ShowSidebar && !PageState.IsSidebarTemporary)
+                {
+                    <aside class="doc-sidebar-rail mo-vl-surface" aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">@LibraryContent</aside>
+                }
+                <section class="doc-reader-card mo-vl-surface" aria-label="@L["MarkdownViewer:Workbench:View"]">
+                    <div class="doc-reader-toolbar">
+                        <DocumentViewerToolbar ShowSidebarToggle="@(!PageState.ShowSidebar || PageState.IsSidebarTemporary)"
+                            ShowLibrarySwitcher="false" Document="PageState.SelectedDocument" CurrentGroup="PageState.CurrentGroup"
+                            CurrentCulture="@PageState.SelectedCulture" CurrentLanguage="PageState.CurrentLanguage" Languages="PageState.CurrentLanguages"
+                            ShowLanguageSwitcher="PageState.ShowLanguageSwitcher" IsSidebarVisible="PageState.ShowSidebar"
+                            IsOutlineVisible="PageState.ShowTableOfContents" ShowOutlineToggle="@(!PageState.IsAtlas)"
+                            HasOutline="PageState.HasOutline" OnToggleSidebar="PageState.ToggleSidebar"
+                            OnOpenGroupSwitcher="PageState.OpenGroupSwitcherAsync" OnOpenDocumentSearch="PageState.OpenDocumentSearchAsync"
+                            OnLanguageChanged="PageState.OnLanguageSelectedAsync" OnToggleOutline="PageState.ToggleTableOfContents" />
+                    </div>
+                    @if (PageState.IsAtlas)
                     {
+                        <CascadingValue Value="summary">
+                            <DocumentLibraryAtlas CurrentGroup="PageState.CurrentGroup" Tree="PageState.CurrentTree"
+                                IsTreeLoading="PageState.IsTreeLoading" IsTreeUnavailable="@(PageState.TreeError is not null)"
+                                Culture="@PageState.SelectedCulture" OnSelectLibrary="PageState.OnGroupSelectedAsync"
+                                OnSelectDocument="PageState.OnDocumentSelectedAsync" />
+                        </CascadingValue>
+                    }
+                    else
+                    {
+                        <DocumentContentViewer CurrentGroup="PageState.CurrentGroup" Document="PageState.SelectedDocument"
+                            Content="@PageState.DocumentContent" CurrentAnchorId="@PageState.CurrentAnchorId"
+                            CurrentCulture="@PageState.SelectedCulture" CurrentLanguage="PageState.CurrentLanguage"
+                            Languages="PageState.CurrentLanguages" MissingTranslation="PageState.MissingTranslation"
+                            UnknownDocumentPath="@PageState.UnknownDocumentPath" SearchHit="@PageState.SearchHit"
+                            SearchHitFound="PageState.SearchHitFound" TreeFilter="@PageState.TreeFilter"
+                            CurrentTree="PageState.CurrentTree" Chapters="PageState.Chapters"
+                            IsLoading="@(PageState.IsContentLoading || PageState.IsTreeLoading || PageState.CurrentGroup is null)"
+                            IsTreeUnavailable="@(PageState.TreeError is not null)"
+                            ContentError="@PageState.ContentError" OnRetry="PageState.ReloadAsync"
+                            OnLanguageChanged="PageState.OnLanguageSelectedAsync" OnClearSearchHit="PageState.ClearSearchHitAsync"
+                            HeadingsChanged="PageState.OnDocumentHeadingsChangedAsync" />
+                    }
+                </section>
+                @if (!PageState.IsAtlas && PageState.ShowTableOfContents && !PageState.IsOutlineTemporary)
+                {
+                    <aside class="doc-toc-rail mo-vl-surface" aria-label="@L["MarkdownViewer:Navbar:Outline"]">@OutlineContent</aside>
+                }
+                @if (PageState.IsSidebarTemporary && PageState.ShowSidebar)
+                {
+                    <MudDrawer Open="true" OpenChanged="PageState.SetSidebarOpen" Variant="DrawerVariant.Temporary"
+                               Width="min(360px, 92vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
+                               aria-modal="true" data-markdown-drawer="tree" aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
                         <div class="doc-pane-content" @onkeydown="HandlePaneKeyDown"><MudFocusTrap>@LibraryContent</MudFocusTrap></div>
-                    }
-                </MudDrawer>
-            }
-            @if (PageState.IsOutlineTemporary && PageState.ShowTableOfContents)
-            {
-                <MudDrawer Open="PageState.ShowTableOfContents" OpenChanged="PageState.SetOutlineOpen" Anchor="Anchor.Right"
-                    Variant="DrawerVariant.Temporary" Width="min(336px, 92vw)" Elevation="1" Class="doc-temporary-pane"
-                    role="dialog" aria-modal="true" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
-                    @if (PageState.ShowTableOfContents)
-                    {
+                    </MudDrawer>
+                }
+                @if (!PageState.IsAtlas && PageState.IsOutlineTemporary && PageState.ShowTableOfContents)
+                {
+                    <MudDrawer Open="true" OpenChanged="PageState.SetOutlineOpen" Anchor="Anchor.Right" Variant="DrawerVariant.Temporary"
+                               Width="min(336px, 92vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
+                               aria-modal="true" data-markdown-drawer="outline" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
                         <div class="doc-pane-content" @onkeydown="HandlePaneKeyDown"><MudFocusTrap>@OutlineContent</MudFocusTrap></div>
-                    }
-                </MudDrawer>
-            }
+                    </MudDrawer>
+                }
+            </div>
         }
+        <span class="mud-sr-only" role="status" data-markdown-copy-feedback></span>
     </div>
 </div>
 
 @code {
     private RenderFragment LibraryContent => @<DocumentSidebar CurrentGroup="PageState.CurrentGroup"
         CurrentTree="PageState.CurrentTree" CurrentCulture="@PageState.SelectedCulture" SelectedDocument="PageState.SelectedDocument"
-        TreeError="@PageState.TreeError" SelectedDocumentChanged="PageState.OnDocumentSelectedAsync"
+        TreeError="@PageState.TreeError" IsLoading="PageState.IsTreeLoading" TreeFilter="@PageState.TreeFilter"
+        TreeFilterChanged="PageState.SetTreeFilterAsync" SelectedDocumentChanged="PageState.OnDocumentSelectedAsync"
+        OnRetry="PageState.ReloadAsync" OnOpenAtlas="PageState.ShowAtlasAsync"
         OnOpenGroupSwitcher="PageState.OpenGroupSwitcherAsync" OnCollapseRequested="PageState.ToggleSidebar" />;
     private RenderFragment OutlineContent => @<DocumentTableOfContentsPanel Document="PageState.SelectedDocument"
         Headings="PageState.DocumentHeadings" CurrentAnchorId="@PageState.CurrentAnchorId"
         OnClose="PageState.ToggleTableOfContents" OnHeadingSelected="PageState.OnHeadingSelectedAsync" />;
+
+    private MoVisualRole CatalogRole => PageState.CatalogError is not null ? MoVisualRole.Error
+        : PageState.IsStale || PageState.Summary is { Faults.Count: > 0 } ? MoVisualRole.Warning
+        : PageState.Summary is { Groups.Count: > 0 } ? MoVisualRole.Success : MoVisualRole.Neutral;
+
+    private string CatalogLabel => PageState.IsLoading ? L["MarkdownViewer:Workbench:LoadingCatalog"]
+        : PageState.CatalogError is not null ? L["MarkdownViewer:Workbench:CatalogFailed"]
+        : PageState.IsStale ? L["MarkdownViewer:Workbench:RescanFailed"]
+        : PageState.Summary is { Faults.Count: > 0 } summary ? L["MarkdownViewer:Workbench:FaultCount", summary.Faults.Count]
+        : PageState.Summary is { Groups.Count: > 0 } ? L["MarkdownViewer:Workbench:Ready"]
+        : L["MarkdownViewer:Workbench:EmptyCatalog"];
+
+    private static RenderFragment CountMark(int value, MoVisualRole role) => @<MoValueMark Role="role">@value.ToString("N0")</MoValueMark>;
+    private RenderFragment LibraryLink(MarkdownDocumentGroup group, bool atlas) =>
+        @<a class="doc-finding-link" href="@(PageState.LibraryLocation(group.Key, atlas).ToRelativeUri())">@group.Title</a>;
+
+    private RenderFragment FindingDetails(Monica.Markdown.UIMarkdown.Models.MarkdownLibrarySummary summary) => @<text>
+        @if (summary.Faults.Count == 0 && summary.Missing == 0)
+        {
+            @L["MarkdownViewer:Workbench:FindingCalm"]
+        }
+        else
+        {
+            foreach (var parity in summary.Parity.Where(parity => parity.Missing > 0))
+            {
+                <MoRichFinding Template="@L["MarkdownViewer:Workbench:FindingMissing"].Value"
+                               Values="@([LibraryLink(parity.Group, true), CountMark(parity.Missing, MoVisualRole.Warning)])" /><text> </text>
+            }
+            @if (summary.Faults.Count > 0)
+            {
+                <MoRichFinding Template="@L["MarkdownViewer:Workbench:FindingFaults"].Value"
+                               Values="@([CountMark(summary.Faults.Count, MoVisualRole.Warning)])" />
+                @for (var index = 0; index < summary.Faults.Count; index++)
+                {
+                    var fault = summary.Faults[index];
+                    @if (index > 0)
+                    {
+                        @L["MarkdownViewer:Workbench:FindingSeparator"]
+                    }
+                    @if (fault.IsValid)
+                    {
+                        <MoRichFinding Template="@L["MarkdownViewer:Workbench:FindingLayout"].Value"
+                                       Values="@([LibraryLink(fault, false), CountMark(fault.MultilingualLayoutErrorPaths.Count, MoVisualRole.Warning)])" />
+                    }
+                    else
+                    {
+                        <MoRichFinding Template="@L["MarkdownViewer:Workbench:FindingPath"].Value"
+                                       Values="@([LibraryLink(fault, false)])" />
+                    }
+                }
+                <text>.</text>
+            }
+        }
+    </text>;
 }

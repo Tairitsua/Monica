@@ -266,6 +266,7 @@
       "Title": "Diagram reader",
       "Controls": "Diagram view controls",
       "ZoomOut": "Zoom out (−)",
+      "SelectedNode": "Selected diagram node",
       "ZoomLevel": "Zoom",
       "ZoomIn": "Zoom in (+)",
       "Reset": "Actual size: 100% (0)",

@@ -141,6 +141,42 @@ public sealed class MarkdownViewerPageStateTests
         _ = catalog.Received(1).GetDocumentContentAsync(addedDocument);
     }
 
+    [Fact]
+    public async Task RescanAsync_WhenScanFailsThenSucceeds_ShouldKeepAcceptedSnapshotUntilRecovery()
+    {
+        var original = CreateDocument();
+        var updated = CreateDocument();
+        var oldGroup = CreateGroup(original);
+        var newGroup = CreateGroup(updated);
+        var catalog = Substitute.For<IMarkdownDocumentCatalog>();
+        catalog.GetAllDocumentGroupsAsync().Returns(
+            Task.FromResult(new List<MarkdownDocumentGroup> { oldGroup }),
+            Task.FromResult(new List<MarkdownDocumentGroup> { newGroup }));
+        catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(
+            Task.FromResult(oldGroup.RootNode), Task.FromResult(newGroup.RootNode));
+        catalog.GetDocumentContentAsync(original).Returns(Task.FromResult("accepted article"));
+        catalog.GetDocumentContentAsync(updated).Returns(Task.FromResult("rescanned article"));
+        catalog.RefreshAllAsync().Returns(Task.FromException(new IOException("scan failed")), Task.CompletedTask);
+        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md");
+        await using var state = fixture.State;
+        await state.InitializeAsync();
+        await fixture.WaitForStateAsync(() => state.DocumentContent == "accepted article");
+        var acceptedAt = state.CapturedAt;
+
+        await state.RescanAsync();
+
+        state.IsStale.Should().BeTrue();
+        state.CapturedAt.Should().Be(acceptedAt);
+        state.DocumentContent.Should().Be("accepted article");
+        _ = catalog.Received(1).GetAllDocumentGroupsAsync();
+
+        await state.RescanAsync();
+
+        state.IsStale.Should().BeFalse();
+        state.CurrentGroup.Should().BeSameAs(newGroup);
+        state.DocumentContent.Should().Be("rescanned article");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -192,7 +228,7 @@ public sealed class MarkdownViewerPageStateTests
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
         await state.OnDocumentHeadingsChangedAsync([new MoMarkdownHeading("first", "First", 2)]);
-        await state.OnViewportChangedAsync(889, 600);
+        await state.OnViewportChangedAsync(740, 600);
         if (switchGroups) state.SetSidebarOpen(true);
         else state.SetOutlineOpen(true);
         (state.ShowSidebar || state.ShowTableOfContents).Should().BeTrue();
@@ -364,20 +400,20 @@ public sealed class MarkdownViewerPageStateTests
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
         await state.OnDocumentHeadingsChangedAsync([new MoMarkdownHeading("first", "First", 2)]);
-        await state.OnViewportChangedAsync(1300, 600);
+        await state.OnViewportChangedAsync(1080, 600);
         state.CanPinSidebar.Should().BeTrue();
         state.CanPinOutline.Should().BeTrue();
         state.ShowSidebar.Should().BeTrue();
         state.ShowTableOfContents.Should().BeTrue();
         state.SetSidebarOpen(false);
-        await state.OnViewportChangedAsync(889, 600);
+        await state.OnViewportChangedAsync(740, 600);
         state.ShowSidebar.Should().BeFalse();
         state.ShowTableOfContents.Should().BeFalse();
         state.SetSidebarOpen(true);
         state.SetOutlineOpen(true);
         state.ShowSidebar.Should().BeFalse();
         state.ShowTableOfContents.Should().BeTrue();
-        await state.OnViewportChangedAsync(1300, 600);
+        await state.OnViewportChangedAsync(1080, 600);
         state.ShowSidebar.Should().BeFalse();
         state.ShowTableOfContents.Should().BeTrue();
         await state.OnViewportChangedAsync(1300, 540);
@@ -385,7 +421,7 @@ public sealed class MarkdownViewerPageStateTests
         state.CanPinOutline.Should().BeFalse();
         state.ShowTableOfContents.Should().BeFalse();
         await state.DisposeAsync();
-        await state.OnViewportChangedAsync(1300, 600);
+        await state.OnViewportChangedAsync(1080, 600);
         state.ShowSidebar.Should().BeFalse();
         state.ShowTableOfContents.Should().BeFalse();
     }
@@ -408,7 +444,7 @@ public sealed class MarkdownViewerPageStateTests
         _ = catalog.Received(1).GetDocumentContentAsync(document);
         var heading = new MoMarkdownHeading("first", "First", 2);
         await state.OnDocumentHeadingsChangedAsync([heading]);
-        await state.OnViewportChangedAsync(889, 600);
+        await state.OnViewportChangedAsync(740, 600);
         state.SetSidebarOpen(true);
 
         await state.OnDocumentSelectedAsync(document);

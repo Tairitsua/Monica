@@ -72,20 +72,13 @@ internal sealed class MarkdownViewerPageState(
     private readonly TaskCompletionSource _disposedCompletion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly LocalizationProfile _localizationProfile = localizationProfile;
-    private readonly DialogOptions _groupSwitcherDialogOptions = new()
+    private static readonly DialogOptions SideSheetOptions = new()
     {
-        MaxWidth = MaxWidth.Medium,
+        MaxWidth = MaxWidth.False,
         FullWidth = true,
-        CloseButton = true,
-        CloseOnEscapeKey = true
-    };
-
-    private readonly DialogOptions _documentSearchDialogOptions = new()
-    {
-        MaxWidth = MaxWidth.Medium,
-        FullWidth = true,
-        CloseButton = true,
-        CloseOnEscapeKey = true
+        Position = DialogPosition.CenterRight,
+        CloseOnEscapeKey = true,
+        BackgroundClass = "mo-side-sheet-backdrop"
     };
 
     private Func<Task>? _renderRequestedAsync;
@@ -95,7 +88,10 @@ internal sealed class MarkdownViewerPageState(
     private CancellationTokenSource? _activeLocationCancellation;
     private Task? _initializationTask;
     private bool _pendingHeadingTrackerRefresh;
+    private bool _pendingScrollToTop;
     private PendingSearchNavigation? _pendingSearchNavigation;
+    private string? _routeAnchor;
+    private string? _searchAnchor;
     private DocumentRevealRequest? _pendingDocumentReveal;
     private bool _pendingSearchHighlightClear;
     private string? _currentTreeCulture;
@@ -118,6 +114,18 @@ internal sealed class MarkdownViewerPageState(
     /// </summary>
     public bool IsContentLoading { get; private set; }
 
+    public bool IsTreeLoading { get; private set; }
+    public bool IsRescanning { get; private set; }
+    public bool IsStale { get; private set; }
+    public DateTimeOffset? CapturedAt { get; private set; }
+    public MarkdownLibrarySummary? Summary { get; private set; }
+    public bool IsAtlas { get; private set; }
+    public string? TreeFilter { get; private set; }
+    public string? UnknownDocumentPath { get; private set; }
+    public string? SearchHit { get; private set; }
+    public bool? SearchHitFound { get; private set; }
+    public IReadOnlyList<MarkdownDocument> Chapters { get; private set; } = [];
+
     /// <summary>
     /// Whether the sidebar is visible.
     /// </summary>
@@ -129,11 +137,11 @@ internal sealed class MarkdownViewerPageState(
     public bool ShowTableOfContents { get; private set; }
 
     /// <summary>Whether the measured workspace has room for a persistent library rail.</summary>
-    public bool CanPinSidebar => Groups is { Count: > 0 } && _ownerObserved && _ownerWidth >= 1040 && _ownerHeight >= 560;
+    public bool CanPinSidebar => Groups is { Count: > 0 } && _ownerObserved && _ownerWidth >= 760 && _ownerHeight >= 560;
 
     /// <summary>Whether the measured workspace has room for a persistent outline with actual headings.</summary>
-    public bool CanPinOutline => Groups is { Count: > 0 } && _ownerObserved && _ownerWidth >= 1280 && _ownerHeight >= 560
-                                 && DocumentHeadings.Count > 0;
+    public bool CanPinOutline => Groups is { Count: > 0 } && _ownerObserved && _ownerWidth >= 1020 && _ownerHeight >= 560
+                                 && HasOutline;
 
     /// <summary>Whether library visibility represents a temporary native drawer.</summary>
     public bool IsSidebarTemporary => !CanPinSidebar;
@@ -184,6 +192,7 @@ internal sealed class MarkdownViewerPageState(
     /// The headings reported by the markdown renderer.
     /// </summary>
     public IReadOnlyList<MoMarkdownHeading> DocumentHeadings { get; private set; } = [];
+    public bool HasOutline => DocumentHeadings.Any(static heading => heading.Level <= 3);
 
     /// <summary>
     /// The current anchor id reflected by navigation or heading observation.
@@ -217,7 +226,7 @@ internal sealed class MarkdownViewerPageState(
     /// Whether the current group should expose the language switcher.
     /// </summary>
     public bool ShowLanguageSwitcher =>
-        CurrentGroup is { IsMultilingual: true } group && group.Languages.Count > 1;
+        CurrentGroup is { IsMultilingual: true, HasConfigurationError: false } group && group.Languages.Count > 1;
 
     /// <summary>
     /// Attaches the page render callback and starts observing navigation changes.
@@ -274,6 +283,12 @@ internal sealed class MarkdownViewerPageState(
             await _interopSession.InitializeAsync(viewerRoot);
         }
 
+        if (_pendingScrollToTop)
+        {
+            _pendingScrollToTop = false;
+            await _interopSession.ScrollToTopAsync();
+        }
+
         if (_pendingHeadingTrackerRefresh)
         {
             await RefreshHeadingTrackerAsync();
@@ -281,7 +296,7 @@ internal sealed class MarkdownViewerPageState(
 
         if (_pendingSearchHighlightClear)
         {
-            await ClearSearchHitAsync();
+            await ClearRenderedSearchHitAsync();
         }
 
         if (_pendingSearchNavigation is not null && CanApplySearchNavigation(_pendingSearchNavigation))
@@ -307,14 +322,17 @@ internal sealed class MarkdownViewerPageState(
         {
             return;
         }
+        await _interopSession!.RememberDialogOpenerAsync();
         CloseTemporaryPanes();
         await NotifyStateChangedAsync();
         if (IsDisposeRequested) return;
 
+        bool? refreshSucceeded = null;
         var parameters = new DialogParameters<DocumentGroupSwitcherDialog>
         {
             { x => x.Groups, groups },
-            { x => x.SelectedGroupKey, SelectedGroupKey }
+            { x => x.SelectedGroupKey, SelectedGroupKey },
+            { x => x.RefreshCompleted, EventCallback.Factory.Create<bool>(this, (Action<bool>)(result => refreshSucceeded = result)) }
         };
 
         var originVersion = _locationVersion;
@@ -322,15 +340,25 @@ internal sealed class MarkdownViewerPageState(
         var result = await _dialogs!.ShowAsync<DocumentGroupSwitcherDialog>(
             localizer["MarkdownViewer:Dialogs:SwitchKnowledgeBaseTitle"],
             parameters,
-            _groupSwitcherDialogOptions);
+            SideSheetOptions);
 
         if (IsDisposeRequested) return;
+        await _interopSession!.RestoreDialogOpenerAsync(".doc-masthead-library");
 
         // The dialog may have refreshed even when it was canceled or selected the same group.
         // Its actual async work is drained before reading the catalog's new snapshot.
         var selectedGroupKey = originVersion == _locationVersion
             && result is { Canceled: false, Data: string key } ? key : null;
-        await ReloadAsync();
+        if (refreshSucceeded == false)
+        {
+            IsStale = true;
+            await NotifyStateChangedAsync();
+        }
+        else if (!IsStale || refreshSucceeded == true)
+        {
+            await ReloadAsync();
+        }
+
         if (!IsDisposeRequested && selectedGroupKey is not null
             && string.Equals(originUri, navigationManager.Uri, StringComparison.Ordinal)
             && !string.Equals(selectedGroupKey, SelectedGroupKey, StringComparison.Ordinal))
@@ -348,6 +376,7 @@ internal sealed class MarkdownViewerPageState(
         {
             return;
         }
+        await _interopSession!.RememberDialogOpenerAsync();
         CloseTemporaryPanes();
         await NotifyStateChangedAsync();
         if (IsDisposeRequested) return;
@@ -363,20 +392,21 @@ internal sealed class MarkdownViewerPageState(
         var result = await _dialogs!.ShowAsync<DocumentSearchDialog>(
             localizer["MarkdownViewer:Dialogs:Search:Title"],
             parameters,
-            _documentSearchDialogOptions);
+            SideSheetOptions);
 
         if (IsDisposeRequested)
         {
             return;
         }
 
-        if (IsDisposeRequested || originVersion != _locationVersion
-            || result is not { Canceled: false, Data: MarkdownDocumentSearchResult searchResult })
+        if (originVersion != _locationVersion
+            || result is not { Canceled: false, Data: MarkdownSearchSelection selection })
         {
+            await _interopSession!.RestoreDialogOpenerAsync("[data-markdown-search-trigger]");
             return;
         }
 
-        await OpenSearchResultAsync(searchResult, originCulture);
+        await OpenSearchResultAsync(selection, originCulture);
     }
 
     /// <summary>Reads a fresh catalog snapshot and reloads the latest route even when its URL is unchanged.</summary>
@@ -390,35 +420,88 @@ internal sealed class MarkdownViewerPageState(
         }
     });
 
-    /// <summary>
-    /// Handles a new group selection from the sidebar or switcher dialog.
-    /// </summary>
+    /// <summary>Rescans the source, retaining the last accepted view when the scan fails.</summary>
+    public Task RescanAsync() => _operations.RunAsync(async token =>
+    {
+        if (IsRescanning) return;
+        IsRescanning = true;
+        await NotifyStateChangedAsync();
+
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            var result = await markdownFacade.RefreshAllAsync();
+            token.ThrowIfCancellationRequested();
+            if (result.IsFailure())
+            {
+                IsStale = Groups is not null;
+                if (!IsStale) CatalogError = result.Message ?? string.Empty;
+                return;
+            }
+
+            await ReloadAsync();
+            if (!IsDisposeRequested && CatalogError is null && !IsStale)
+                snackbar.Add(localizer["MarkdownViewer:Workbench:Rescanned"], Severity.Success);
+        }
+        finally
+        {
+            if (!IsDisposeRequested)
+            {
+                IsRescanning = false;
+                await NotifyStateChangedAsync();
+            }
+        }
+    });
+
+    /// <summary>Opens the selected library's first article in scanner order.</summary>
     public Task OnGroupSelectedAsync(string groupKey)
     {
-        if (IsDisposeRequested)
+        if (IsDisposeRequested) return Task.CompletedTask;
+        CloseTemporaryPanes();
+        NavigateToLocation(LibraryLocation(groupKey, atlas: false));
+        return NotifyStateChangedAsync();
+    }
+
+    public MarkdownViewerLocation LibraryLocation(string groupKey, bool atlas)
+    {
+        var group = ResolveTargetGroup(groupKey);
+        var culture = ResolveGroupCulture(group, SelectedCulture);
+        return new(groupKey, Culture: culture)
         {
-            return Task.CompletedTask;
-        }
+            IsAtlas = atlas,
+            TreeFilter = string.Equals(SelectedGroupKey, groupKey, StringComparison.Ordinal) ? TreeFilter : null
+        };
+    }
 
-        if (string.Equals(groupKey, SelectedGroupKey, StringComparison.Ordinal)) return ReloadAsync();
+    public Task ShowAtlasAsync()
+    {
+        if (SelectedGroupKey is null) return Task.CompletedTask;
+        CloseTemporaryPanes();
+        NavigateToLocation(LibraryLocation(SelectedGroupKey, atlas: true));
+        return NotifyStateChangedAsync();
+    }
 
-        ResetSearchHighlight();
-        _pendingDocumentReveal = null;
-        ClearMissingTranslation();
-        CurrentAnchorId = null;
-        DocumentHeadings = [];
-        ShowTableOfContents = false;
-        _pendingHeadingTrackerRefresh = true;
-        var targetGroup = ResolveTargetGroup(groupKey);
-        var targetCulture = ResolveGroupCulture(targetGroup, SelectedCulture);
-        if (targetGroup?.IsMultilingual == true)
-        {
-            SelectedCulture = targetCulture;
-        }
-
-        NavigateToLocation(new MarkdownViewerLocation(groupKey, Culture: SelectedCulture));
+    public Task ShowArticleAsync()
+    {
+        NavigateToLocation(CurrentLocation() with { IsAtlas = false });
         return Task.CompletedTask;
     }
+
+    public Task SetTreeFilterAsync(string? value)
+    {
+        var location = CurrentLocation();
+        NavigateToLocation(location with { TreeFilter = value }, replaceHistory: true);
+        return Task.CompletedTask;
+    }
+
+    public Task ClearSearchHitAsync()
+    {
+        NavigateToLocation(CurrentLocation() with { SearchHit = null }, replaceHistory: true);
+        return Task.CompletedTask;
+    }
+
+    private MarkdownViewerLocation CurrentLocation() =>
+        MarkdownViewerLocation.FromAbsoluteUri(navigationManager.Uri);
 
     /// <summary>
     /// Handles a document selection from the document tree.
@@ -439,9 +522,9 @@ internal sealed class MarkdownViewerPageState(
         CurrentAnchorId = null;
         _pendingHeadingTrackerRefresh = true;
         NavigateToLocation(new MarkdownViewerLocation(
-            SelectedGroupKey,
+            document?.GroupKey ?? SelectedGroupKey,
             document?.NavigationRelativePath,
-            Culture: SelectedCulture));
+            Culture: document?.Culture ?? SelectedCulture) { TreeFilter = TreeFilter });
         return Task.CompletedTask;
     }
 
@@ -468,13 +551,14 @@ internal sealed class MarkdownViewerPageState(
 
         var targetDocumentRelativePath =
             SelectedDocument?.NavigationRelativePath
-            ?? MissingTranslation?.DocumentRelativePath;
+            ?? MissingTranslation?.DocumentRelativePath
+            ?? UnknownDocumentPath;
 
         NavigateToLocation(new MarkdownViewerLocation(
             SelectedGroupKey,
             targetDocumentRelativePath,
             targetAnchorId,
-            culture));
+            culture) { IsAtlas = IsAtlas, TreeFilter = TreeFilter });
 
         return Task.CompletedTask;
     }
@@ -518,7 +602,7 @@ internal sealed class MarkdownViewerPageState(
     public void SetOutlineOpen(bool open)
     {
         if (IsDisposeRequested) return;
-        ShowTableOfContents = open && Groups is { Count: > 0 } && DocumentHeadings.Count > 0;
+        ShowTableOfContents = open && Groups is { Count: > 0 } && HasOutline;
         if (CanPinOutline) _wideOutlineVisible = open;
         else if (open && IsSidebarTemporary) ShowSidebar = false;
     }
@@ -553,20 +637,16 @@ internal sealed class MarkdownViewerPageState(
             return Task.CompletedTask;
         }
 
-        var normalizedHeadings = headings
-            .Where(static heading => heading.Level <= 3)
-            .ToArray();
-
-        if (DocumentHeadings.SequenceEqual(normalizedHeadings))
+        if (DocumentHeadings.SequenceEqual(headings))
         {
             return Task.CompletedTask;
         }
 
         var outlineWasPinned = CanPinOutline;
-        DocumentHeadings = normalizedHeadings;
+        DocumentHeadings = headings.ToArray();
         if (outlineWasPinned != CanPinOutline)
             ShowTableOfContents = CanPinOutline && _wideOutlineVisible;
-        if (DocumentHeadings.Count == 0) ShowTableOfContents = false;
+        if (!HasOutline) ShowTableOfContents = false;
         CurrentAnchorId = ResolveCurrentAnchorId(CurrentAnchorId);
         _pendingHeadingTrackerRefresh = true;
         return NotifyStateChangedAsync();
@@ -586,11 +666,12 @@ internal sealed class MarkdownViewerPageState(
 
         CurrentAnchorId = anchorId;
         if (IsOutlineTemporary) SetOutlineOpen(false);
+        _pendingHeadingTrackerRefresh = true;
         NavigateToLocation(new MarkdownViewerLocation(
             SelectedGroupKey,
             SelectedDocument.NavigationRelativePath,
             anchorId,
-            SelectedCulture));
+            SelectedCulture) { TreeFilter = TreeFilter, SearchHit = SearchHit }, replaceHistory: true);
         return NotifyStateChangedAsync();
     }
 
@@ -673,7 +754,7 @@ internal sealed class MarkdownViewerPageState(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var readVersion = Interlocked.Increment(ref _catalogReadVersion);
-        IsLoading = true;
+        IsLoading = Groups is null;
         CatalogError = null;
         await NotifyStateChangedAsync();
 
@@ -686,14 +767,16 @@ internal sealed class MarkdownViewerPageState(
 
             if (response.IsFailure())
             {
-                CatalogError = response.Message ?? string.Empty;
-                snackbar.Add(CatalogError, Severity.Error);
+                RecordCatalogFailure(response.Message);
                 return false;
             }
 
             var groups = response.Data ?? throw new InvalidOperationException("The document group read returned no data.");
             var sidebarWasPinned = CanPinSidebar;
             Groups = groups;
+            Summary = new MarkdownLibrarySummary(groups);
+            CapturedAt = DateTimeOffset.UtcNow;
+            IsStale = false;
             if (sidebarWasPinned != CanPinSidebar) ShowSidebar = CanPinSidebar && _wideSidebarVisible;
             if (groups.Count == 0)
             {
@@ -710,8 +793,7 @@ internal sealed class MarkdownViewerPageState(
         {
             if (!IsDisposeRequested && readVersion == _catalogReadVersion)
             {
-                CatalogError = ex.Message;
-                snackbar.Add(localizer["MarkdownViewer:Messages:LoadDataFailed", ex.Message], Severity.Error);
+                RecordCatalogFailure(ex.Message);
             }
         }
         finally
@@ -725,35 +807,32 @@ internal sealed class MarkdownViewerPageState(
         return false;
     }
 
-    private Task OpenSearchResultAsync(MarkdownDocumentSearchResult result, string? originCulture)
+    private void RecordCatalogFailure(string? message)
     {
-        if (IsDisposeRequested)
-        {
+        IsStale = Groups is not null;
+        if (!IsStale) CatalogError = message ?? string.Empty;
+    }
+
+    private Task OpenSearchResultAsync(MarkdownSearchSelection selection, string? originCulture)
+    {
+        if (IsDisposeRequested) return Task.CompletedTask;
+
+        var result = selection.Result;
+        var group = ResolveTargetGroup(result.GroupKey);
+        if (group is null || !string.Equals(group.Key, result.GroupKey, StringComparison.Ordinal))
             return Task.CompletedTask;
-        }
 
-        var resultGroup = Groups?.FirstOrDefault(group =>
-            string.Equals(group.Key, result.GroupKey, StringComparison.Ordinal));
-        if (resultGroup is null) return Task.CompletedTask;
-        var resultCulture = resultGroup.IsMultilingual
-            ? resultGroup.ResolvePreferredLanguage(originCulture) : null;
-        var navigation = new PendingSearchNavigation(result, resultCulture);
-        _pendingSearchNavigation = navigation;
-        _pendingSearchHighlightClear = false;
-
+        var culture = group.IsMultilingual ? group.ResolvePreferredLanguage(originCulture) : null;
+        _pendingSearchNavigation = new(result, culture);
         var location = new MarkdownViewerLocation(
-            result.GroupKey,
-            result.DocumentRelativePath,
-            result.AnchorId,
-            resultCulture ?? originCulture);
-        var targetUri = location.ToRelativeUri();
-        var currentUri = "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri);
-
-        if (string.Equals(targetUri, currentUri, StringComparison.Ordinal))
+            result.GroupKey, result.DocumentRelativePath, result.AnchorId, culture ?? originCulture)
         {
-            _ = QueueLocation(location);
-            return Task.CompletedTask;
-        }
+            SearchHit = selection.Query,
+            TreeFilter = string.Equals(SelectedGroupKey, group.Key, StringComparison.Ordinal) ? TreeFilter : null
+        };
+        if (string.Equals(location.ToRelativeUri(), "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri),
+                StringComparison.Ordinal))
+            return QueueLocation(location);
 
         NavigateToLocation(location);
         return Task.CompletedTask;
@@ -765,123 +844,139 @@ internal sealed class MarkdownViewerPageState(
         bool forceReload)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var requestedAnchorId = ResolveCurrentAnchorId(location.AnchorId);
-        CurrentAnchorId = requestedAnchorId;
+        TreeFilter = location.TreeFilter;
+        var requestedAnchorId = NormalizeAnchorId(location.AnchorId);
         SelectedCulture = ResolveGlobalCulturePreference(location.Culture);
 
-        if (Groups is not { Count: > 0 })
-        {
-            if (CatalogError is null)
-            {
-                SelectedGroupKey = null;
-                CurrentTree = null;
-                TreeError = null;
-                ClearMissingTranslation();
-                ClearDocumentSelection();
-                ResetSearchHighlight();
-                await NotifyStateChangedAsync();
-            }
-            return;
-        }
-
         var targetGroup = ResolveTargetGroup(location.GroupKey);
+        var isAtlas = location.IsAtlas && targetGroup is not null;
+        if (IsAtlas != isAtlas) _pendingScrollToTop = true;
+        IsAtlas = isAtlas;
+        UnknownDocumentPath = null;
+
         if (targetGroup is null)
         {
-            ResetSearchHighlight();
+            SelectedGroupKey = null;
+            CurrentTree = null;
+            Chapters = [];
+            TreeError = null;
+            IsTreeLoading = false;
             ClearMissingTranslation();
             ClearDocumentSelection();
+            ResetSearchHighlight();
             await NotifyStateChangedAsync();
-            cancellationToken.ThrowIfCancellationRequested();
             return;
         }
 
         var activeCulture = ResolveGroupCulture(targetGroup, location.Culture);
-        if (targetGroup.IsMultilingual)
-        {
-            SelectedCulture = activeCulture;
-        }
-
-        if (_pendingSearchNavigation is { } pendingSearch
-            && (!string.Equals(pendingSearch.Result.GroupKey, targetGroup.Key, StringComparison.Ordinal)
-                || !string.Equals(pendingSearch.Result.DocumentRelativePath, location.DocumentRelativePath,
-                    StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(pendingSearch.Culture, targetGroup.IsMultilingual ? activeCulture : null,
-                    StringComparison.OrdinalIgnoreCase)))
-            ResetSearchHighlight();
+        if (targetGroup.IsMultilingual) SelectedCulture = activeCulture;
 
         if (forceReload || !string.Equals(SelectedGroupKey, targetGroup.Key, StringComparison.Ordinal)
-            || CurrentTree is null
+            || (CurrentTree is null && !targetGroup.HasConfigurationError)
             || !string.Equals(_currentTreeCulture, activeCulture, StringComparison.OrdinalIgnoreCase))
         {
-            await LoadGroupTreeAsync(
-                targetGroup.Key,
-                activeCulture,
-                requestedAnchorId,
-                cancellationToken);
+            await LoadGroupTreeAsync(targetGroup.Key, activeCulture, requestedAnchorId, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            if (TreeError is not null) return;
         }
 
-        if (targetGroup.HasConfigurationError)
+        var requestedPath = location.DocumentRelativePath;
+        if (targetGroup.HasConfigurationError || IsAtlas || TreeError is not null)
         {
             ClearMissingTranslation();
             ClearDocumentSelection();
-            await NotifyStateChangedAsync();
-            cancellationToken.ThrowIfCancellationRequested();
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(location.DocumentRelativePath))
-        {
             ResetSearchHighlight();
-            ClearMissingTranslation();
-            ClearDocumentSelection();
             await NotifyStateChangedAsync();
-            cancellationToken.ThrowIfCancellationRequested();
             return;
         }
 
-        var targetDocument = targetGroup.FindDocument(location.DocumentRelativePath, activeCulture);
+        var targetDocument = string.IsNullOrWhiteSpace(requestedPath)
+            ? Chapters.FirstOrDefault()
+            : targetGroup.FindDocument(requestedPath, activeCulture);
         if (targetDocument is null)
         {
             ResetSearchHighlight();
             ClearDocumentSelection();
-
-            if (targetGroup.IsMultilingual && !string.IsNullOrWhiteSpace(activeCulture))
+            ClearMissingTranslation();
+            if (requestedPath is not null)
             {
-                SetMissingTranslation(location.DocumentRelativePath, activeCulture);
+                if (targetGroup.IsMultilingual && activeCulture is not null
+                    && targetGroup.Languages.Any(language => targetGroup.FindDocument(requestedPath, language.Culture) is not null))
+                    SetMissingTranslation(requestedPath, activeCulture);
+                else
+                    UnknownDocumentPath = requestedPath;
             }
-            else
-            {
-                ClearMissingTranslation();
-            }
-
             await NotifyStateChangedAsync();
-            cancellationToken.ThrowIfCancellationRequested();
             return;
         }
 
         ClearMissingTranslation();
 
-        var isCurrentDocument = SelectedDocument is not null
-                                && string.Equals(SelectedDocument.GroupKey, targetDocument.GroupKey, StringComparison.Ordinal)
-                                && string.Equals(SelectedDocument.RelativePath, targetDocument.RelativePath, StringComparison.OrdinalIgnoreCase)
-                                && string.Equals(SelectedDocument.Culture, targetDocument.Culture, StringComparison.OrdinalIgnoreCase)
-                                && string.Equals(SelectedDocument.FilePath, targetDocument.FilePath, StringComparison.OrdinalIgnoreCase);
+        var isCurrentDocument = SelectedDocument is { } selected
+                                && string.Equals(selected.GroupKey, targetDocument.GroupKey, StringComparison.Ordinal)
+                                && string.Equals(selected.RelativePath, targetDocument.RelativePath, StringComparison.OrdinalIgnoreCase)
+                                && string.Equals(selected.Culture, targetDocument.Culture, StringComparison.OrdinalIgnoreCase)
+                                && string.Equals(selected.FilePath, targetDocument.FilePath, StringComparison.OrdinalIgnoreCase);
+        var searchChanged = forceReload || !isCurrentDocument
+            || !string.Equals(SearchHit, location.SearchHit, StringComparison.Ordinal)
+            || (location.SearchHit is not null && !string.Equals(_searchAnchor, requestedAnchorId, StringComparison.Ordinal))
+            || (location.SearchHit is not null && _pendingSearchNavigation is not null);
+        var clickedResult = _pendingSearchNavigation;
+        if (searchChanged)
+        {
+            ResetSearchHighlight();
+            SearchHit = location.SearchHit;
+            _searchAnchor = requestedAnchorId;
+        }
 
         if (!isCurrentDocument || DocumentContent is null)
         {
             DocumentHeadings = [];
             ShowTableOfContents = false;
+            _pendingHeadingTrackerRefresh = true;
+            if (requestedAnchorId is null) _pendingScrollToTop = true;
             await LoadDocumentAsync(targetDocument, requestedAnchorId, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            return;
         }
+        else if (!string.Equals(_routeAnchor, requestedAnchorId, StringComparison.Ordinal))
+        {
+            CurrentAnchorId = ResolveCurrentAnchorId(requestedAnchorId);
+            _pendingHeadingTrackerRefresh = true;
+        }
+        _routeAnchor = requestedAnchorId;
 
-        CurrentAnchorId = requestedAnchorId;
+        if (searchChanged && SearchHit is { } query && ContentError is null)
+        {
+            if (clickedResult is not null && MatchesSearchTarget(clickedResult.Result, targetDocument)
+                && string.Equals(clickedResult.Culture, targetDocument.Culture, StringComparison.OrdinalIgnoreCase))
+                _pendingSearchNavigation = clickedResult;
+            else
+                await RestoreSearchHitAsync(query, requestedAnchorId, targetDocument, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
         await NotifyStateChangedAsync();
-        cancellationToken.ThrowIfCancellationRequested();
     }
+
+    private async Task RestoreSearchHitAsync(
+        string query, string? anchor, MarkdownDocument document, CancellationToken cancellationToken)
+    {
+        var response = await markdownFacade.SearchDocumentsAsync(
+            new(query, document.GroupKey, CurrentCulture: document.Culture), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var match = response.Data?.FirstOrDefault(result => MatchesSearchTarget(result, document)
+            && (anchor is null || SearchAnchorsEqual(result.AnchorId, anchor)));
+        if (match is not null)
+            _pendingSearchNavigation = new(match, document.Culture);
+        else
+            SearchHitFound = false;
+    }
+
+    private static bool SearchAnchorsEqual(string? left, string right) =>
+        left is not null && string.Equals(Uri.UnescapeDataString(left), Uri.UnescapeDataString(right), StringComparison.OrdinalIgnoreCase);
+
+    private static bool MatchesSearchTarget(MarkdownDocumentSearchResult result, MarkdownDocument document) =>
+        string.Equals(result.GroupKey, document.GroupKey, StringComparison.Ordinal)
+        && string.Equals(result.DocumentRelativePath, document.NavigationRelativePath, StringComparison.OrdinalIgnoreCase);
 
     private async Task LoadGroupTreeAsync(
         string groupKey,
@@ -895,8 +990,10 @@ internal sealed class MarkdownViewerPageState(
         ClearMissingTranslation();
         CurrentAnchorId = requestedAnchorId;
         CurrentTree = null;
+        Chapters = [];
         TreeError = null;
-        _currentTreeCulture = null;
+        IsTreeLoading = false;
+        _currentTreeCulture = culture;
 
         var group = CurrentGroup;
         if (group is null || group.HasConfigurationError)
@@ -906,19 +1003,22 @@ internal sealed class MarkdownViewerPageState(
             return;
         }
 
+        IsTreeLoading = true;
+        await NotifyStateChangedAsync();
+        cancellationToken.ThrowIfCancellationRequested();
         var response = await markdownFacade.GetDocumentTreeAsync(groupKey, culture);
         cancellationToken.ThrowIfCancellationRequested();
+        IsTreeLoading = false;
 
         if (response.IsFailure())
         {
             TreeError = response.Message ?? string.Empty;
-            snackbar.Add(TreeError, Severity.Error);
             await NotifyStateChangedAsync();
             return;
         }
 
         CurrentTree = response.Data;
-        _currentTreeCulture = group.IsMultilingual ? culture : null;
+        Chapters = MarkdownLibrarySummary.DocumentsInOrder(CurrentTree).ToArray();
         await NotifyStateChangedAsync();
         cancellationToken.ThrowIfCancellationRequested();
     }
@@ -954,7 +1054,6 @@ internal sealed class MarkdownViewerPageState(
             if (response.IsFailure())
             {
                 ContentError = response.Message ?? string.Empty;
-                snackbar.Add(ContentError, Severity.Error);
                 return;
             }
 
@@ -987,11 +1086,6 @@ internal sealed class MarkdownViewerPageState(
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(SelectedGroupKey) && CurrentGroup is not null)
-        {
-            return CurrentGroup;
-        }
-
         return Groups.FirstOrDefault(static group => !group.HasConfigurationError)
                ?? Groups.FirstOrDefault(static group => group.IsValid)
                ?? Groups[0];
@@ -1015,7 +1109,6 @@ internal sealed class MarkdownViewerPageState(
     {
         return _localizationProfile.ResolveCulture(
             requestedCulture,
-            SelectedCulture,
             CultureInfo.CurrentUICulture.Name);
     }
 
@@ -1049,16 +1142,16 @@ internal sealed class MarkdownViewerPageState(
         }
 
         _pendingHeadingTrackerRefresh = false;
-        var headingIds = SelectedDocument is null
-            ? Array.Empty<string>()
-            : DocumentHeadings.Select(static heading => heading.Id).ToArray();
-
-        await _interopSession.RefreshHeadingTrackerAsync(headingIds, CurrentAnchorId);
+        await _interopSession.RefreshHeadingTrackerAsync(
+            SelectedDocument is null ? [] : DocumentHeadings, CurrentAnchorId);
     }
 
     private void ResetSearchHighlight()
     {
         _pendingSearchNavigation = null;
+        SearchHit = null;
+        SearchHitFound = null;
+        _searchAnchor = null;
         _pendingSearchHighlightClear = true;
     }
 
@@ -1099,10 +1192,18 @@ internal sealed class MarkdownViewerPageState(
         }
 
         _pendingSearchNavigation = null;
-        await _interopSession.HighlightSearchHitAsync(navigation.Result.Locator);
+        var searchHit = SearchHit;
+        var version = _locationVersion;
+        var found = await _interopSession.HighlightSearchHitAsync(navigation.Result.Locator);
+        if (IsDisposeRequested || version != _locationVersion || searchHit != SearchHit) return;
+        if (!found)
+        {
+            SearchHitFound = false;
+            await NotifyStateChangedAsync();
+        }
     }
 
-    private async Task ClearSearchHitAsync()
+    private async Task ClearRenderedSearchHitAsync()
     {
         if (IsDisposeRequested || _interopSession is null)
         {
@@ -1124,10 +1225,11 @@ internal sealed class MarkdownViewerPageState(
         foreach (var candidate in GetAnchorCandidates(normalizedAnchorId))
         {
             var matchedHeading = DocumentHeadings.FirstOrDefault(
-                heading => string.Equals(heading.Id, candidate, StringComparison.Ordinal));
+                heading => string.Equals(heading.Id, candidate, StringComparison.Ordinal)
+                    || string.Equals(heading.ExplicitId, candidate, StringComparison.Ordinal));
             if (matchedHeading is not null)
             {
-                return matchedHeading.Id;
+                return matchedHeading.LocationId;
             }
         }
 
@@ -1176,7 +1278,7 @@ internal sealed class MarkdownViewerPageState(
         return string.IsNullOrWhiteSpace(normalizedAnchorId) ? null : normalizedAnchorId;
     }
 
-    private void NavigateToLocation(MarkdownViewerLocation location)
+    private void NavigateToLocation(MarkdownViewerLocation location, bool replaceHistory = false)
     {
         if (IsDisposeRequested)
         {
@@ -1191,12 +1293,14 @@ internal sealed class MarkdownViewerPageState(
             return;
         }
 
-        navigationManager.NavigateTo(targetUri);
+        navigationManager.NavigateTo(targetUri, replace: replaceHistory);
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        _ = QueueLocation(MarkdownViewerLocation.FromAbsoluteUri(e.Location));
+        var path = navigationManager.ToBaseRelativePath(e.Location).Split('?', '#')[0];
+        if (string.Equals("/" + path, MarkdownViewerLocation.PAGE_URL, StringComparison.OrdinalIgnoreCase))
+            _ = QueueLocation(MarkdownViewerLocation.FromAbsoluteUri(e.Location));
     }
 
     private Task QueueLocation(MarkdownViewerLocation location, bool forceReload = false)
@@ -1256,11 +1360,11 @@ internal sealed class MarkdownViewerPageState(
         catch (OperationCanceledException) when (operationCancellation.IsCancellationRequested)
         {
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             if (!IsDisposeRequested && !operationCancellation.IsCancellationRequested)
             {
-                snackbar.Add(localizer["MarkdownViewer:Messages:LoadDataFailed", ex.Message], Severity.Error);
+                snackbar.Add(localizer["MarkdownViewer:Messages:LoadDataFailed"], Severity.Error);
             }
         }
         finally

@@ -18,6 +18,15 @@ public sealed record MarkdownViewerLocation(
     private const string DOCUMENT_QUERY_KEY = "document";
     private const string CULTURE_QUERY_KEY = "culture";
 
+    /// <summary>Whether the URL opens the library atlas instead of the article view.</summary>
+    public bool IsAtlas { get; init; }
+
+    /// <summary>The optional quick filter for the active library's document tree.</summary>
+    public string? TreeFilter { get; init; }
+
+    /// <summary>The query used to restore the selected full-text match in the article.</summary>
+    public string? SearchHit { get; init; }
+
     /// <summary>
     /// Creates the markdown viewer state from an absolute URI.
     /// </summary>
@@ -30,7 +39,12 @@ public sealed record MarkdownViewerLocation(
             GetQueryValue(query, GROUP_QUERY_KEY),
             GetQueryValue(query, DOCUMENT_QUERY_KEY),
             NormalizeAnchorId(uri.Fragment),
-            GetQueryValue(query, CULTURE_QUERY_KEY));
+            GetQueryValue(query, CULTURE_QUERY_KEY))
+        {
+            IsAtlas = string.Equals(GetQueryValue(query, "view"), "atlas", StringComparison.Ordinal),
+            TreeFilter = GetQueryValue(query, "q"),
+            SearchHit = GetQueryValue(query, "hit")
+        };
     }
 
     /// <summary>
@@ -54,6 +68,10 @@ public sealed record MarkdownViewerLocation(
         {
             query[CULTURE_QUERY_KEY] = Culture;
         }
+
+        if (IsAtlas) query["view"] = "atlas";
+        if (!string.IsNullOrWhiteSpace(TreeFilter)) query["q"] = TreeFilter;
+        if (!string.IsNullOrWhiteSpace(SearchHit)) query["hit"] = SearchHit;
 
         var uri = query.Count == 0
             ? PAGE_URL

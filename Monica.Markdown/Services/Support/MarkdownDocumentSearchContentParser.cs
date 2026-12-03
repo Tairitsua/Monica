@@ -30,7 +30,7 @@ internal static partial class MarkdownDocumentSearchContentParser
                 continue;
             }
 
-            if (!insideCodeFence && TryParseHeading(rawLine, out var headingLevel, out var headingTitle))
+            if (!insideCodeFence && TryParseHeading(rawLine, out var headingLevel, out var headingTitle, out var explicitAnchor))
             {
                 sections.Add(CreateSection(
                     currentTitle,
@@ -47,7 +47,7 @@ internal static partial class MarkdownDocumentSearchContentParser
                     headingTrail.RemoveAt(headingTrail.Count - 1);
                 }
 
-                var anchorId = CreateAnchorId(headingTitle);
+                var anchorId = explicitAnchor ?? CreateAnchorId(headingTitle);
                 headingTrail.Add(new HeadingFrame(headingLevel, headingTitle));
 
                 currentTitle = headingTitle;
@@ -194,10 +194,11 @@ internal static partial class MarkdownDocumentSearchContentParser
                || trimmed.StartsWith("~~~", StringComparison.Ordinal);
     }
 
-    private static bool TryParseHeading(string line, out int level, out string title)
+    private static bool TryParseHeading(string line, out int level, out string title, out string? explicitAnchor)
     {
         level = default;
         title = string.Empty;
+        explicitAnchor = null;
 
         var match = HeadingPattern().Match(line);
         if (!match.Success)
@@ -206,7 +207,15 @@ internal static partial class MarkdownDocumentSearchContentParser
         }
 
         level = match.Groups["hash"].Value.Length;
-        title = NormalizeLine(match.Groups["title"].Value, insideCodeFence: false);
+        var rawTitle = match.Groups["title"].Value;
+        var attributes = HeadingAnchorPattern().Match(rawTitle);
+        if (attributes.Success)
+        {
+            explicitAnchor = attributes.Groups["id"].Value;
+            rawTitle = rawTitle[..attributes.Index];
+        }
+
+        title = NormalizeLine(rawTitle, insideCodeFence: false);
         return !string.IsNullOrWhiteSpace(title);
     }
 
@@ -282,6 +291,9 @@ internal static partial class MarkdownDocumentSearchContentParser
 
     [GeneratedRegex(@"^\s*(?<hash>#{1,6})\s+(?<title>.*?)\s*$", RegexOptions.Compiled)]
     private static partial Regex HeadingPattern();
+
+    [GeneratedRegex(@"\s+\{#(?<id>[A-Za-z0-9_.:-]+)\s*\}\s*$", RegexOptions.Compiled)]
+    private static partial Regex HeadingAnchorPattern();
 
     [GeneratedRegex(@"^\s{0,3}>\s?", RegexOptions.Compiled)]
     private static partial Regex BlockquotePattern();

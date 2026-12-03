@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text;
 using Markdig;
+using Markdig.Extensions.AutoIdentifiers;
+using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
@@ -8,9 +10,15 @@ namespace Monica.UI.Shared.Components.Markdown;
 
 internal static class MoMarkdownHeadingParser
 {
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .Build();
+    private static readonly MarkdownPipeline Pipeline = CreatePipeline();
+
+    private static MarkdownPipeline CreatePipeline()
+    {
+        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions();
+        // The renderer already assigns IDs. Preserve only IDs actually declared in Markdown as aliases.
+        builder.Extensions.TryRemove<AutoIdentifierExtension>();
+        return builder.Build();
+    }
 
     public static IReadOnlyList<MoMarkdownHeading> Parse(string? markdown)
     {
@@ -88,7 +96,7 @@ internal static class MoMarkdownHeadingParser
         return new MoMarkdownHeading(
             WebUtility.UrlEncode(idBuilder.ToString()),
             textBuilder.ToString(),
-            heading.Level);
+            heading.Level) { ExplicitId = heading.TryGetAttributes()?.Id };
     }
 
     private static void AppendHeadingIdSegment(StringBuilder builder, string text)

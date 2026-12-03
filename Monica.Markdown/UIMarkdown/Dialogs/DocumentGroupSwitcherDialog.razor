@@ -6,12 +6,11 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<MarkdownResource> L
 @inject MarkdownFacade MarkdownFacade
-@inject ISnackbar Snackbar
 
-<MudDialog Style="width: min(720px, calc(100vw - 32px));">
-    <TitleContent><MoDialogHeading Text="@L["MarkdownViewer:Dialogs:SwitchKnowledgeBaseTitle"]" /></TitleContent>
-    <DialogContent>
+<MoSideSheet Title="@L["MarkdownViewer:Dialogs:SwitchKnowledgeBaseTitle"]" Width="570px" Compact="true" InsetHeader="true" FocusSelector=".group-switcher-search input">
+    <HeaderContent>
         <div class="group-switcher-dialog">
+            <p>@L["MarkdownViewer:Workbench:SwitcherHelp"]</p>
             <div class="group-switcher-search-row">
                 <MudTextField T="string"
                               @bind-Value="_searchText"
@@ -27,13 +26,15 @@
                     <MudIconButton Icon="@MoIcons.Refresh"
                                    Color="Color.Primary"
                                    Size="Size.Medium"
-                                   Disabled="_refreshing"
+                                   aria-disabled="@_refreshing.ToString().ToLowerInvariant()"
                                    OnClick="RefreshGroupsAsync"
-                                   Class="group-switcher-refresh" aria-label="@L["MarkdownViewer:Actions:Refresh"]" />
+                                   Class="mo-vl-icon-button mo-vl-icon-button--regular" aria-label="@L["MarkdownViewer:Actions:Refresh"]" />
                 </MudTooltip>
             </div>
-
-            <div class="group-switcher-list">
+        </div>
+    </HeaderContent>
+    <ChildContent>
+        <div class="group-switcher-list">
                 @if (_refreshing)
                 {
                     <MoContentState Loading="true" Compact="true">
@@ -45,7 +46,7 @@
                 }
                 else if (RefreshError is not null)
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@RefreshError</MudAlert>
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["MarkdownViewer:Workbench:RescanFailed"]</MudAlert>
                 }
                 else if (FilteredGroups.Count == 0)
                 {
@@ -64,7 +65,6 @@
                                            SelectedGroupKey="@SelectedGroupKey"
                                            SelectedGroupKeyChanged="SelectGroupAsync" />
                 }
-            </div>
         </div>
-    </DialogContent>
-</MudDialog>
+    </ChildContent>
+</MoSideSheet>

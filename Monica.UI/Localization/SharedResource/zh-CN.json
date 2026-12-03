@@ -266,6 +266,7 @@
       "Title": "图表阅读",
       "Controls": "图表视图控制",
       "ZoomOut": "缩小（−）",
+      "SelectedNode": "选中的图表节点",
       "ZoomLevel": "缩放",
       "ZoomIn": "放大（+）",
       "Reset": "原始大小：100%（0）",

@@ -16,6 +16,9 @@ public partial class DocumentGroupSwitcherDialog : IAsyncDisposable
     /// <summary>Gets or sets the exact selected group key; the default is no selection.</summary>
     [Parameter] public string? SelectedGroupKey { get; set; }
 
+    /// <summary>Notifies the catalog owner whether the completed rescan accepted a new snapshot.</summary>
+    [Parameter] public EventCallback<bool> RefreshCompleted { get; set; }
+
     private MarkdownGroupSwitcherState _refreshState = null!;
     private string? _searchText;
     private bool _refreshing => _refreshState.IsRefreshing;
@@ -32,10 +35,11 @@ public partial class DocumentGroupSwitcherDialog : IAsyncDisposable
 
     private async Task RefreshGroupsAsync()
     {
+        if (_refreshing || _refreshState.IsRetired) return;
         await _refreshState.RefreshAsync();
         if (_refreshState.IsRetired) return;
         Groups = _refreshState.Groups;
-        if (RefreshError is { } error) Snackbar.Add(error, Severity.Error);
+        await RefreshCompleted.InvokeAsync(RefreshError is null);
     }
 
     private bool MatchesSearch(MarkdownDocumentGroup group)

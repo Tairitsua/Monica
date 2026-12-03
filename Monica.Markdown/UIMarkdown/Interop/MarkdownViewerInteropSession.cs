@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.Markdown.Models;
+using Monica.UI.Shared.Components.Markdown;
 
 namespace Monica.Markdown.UIMarkdown.Interop;
 
@@ -114,13 +115,13 @@ internal sealed class MarkdownViewerInteropSession(
     /// Replaces the active-heading tracker for the current rendered document.
     /// </summary>
     internal Task RefreshHeadingTrackerAsync(
-        IReadOnlyList<string> headingIds,
+        IReadOnlyList<MoMarkdownHeading> headings,
         string? currentAnchorId)
     {
         return InvokeViewerAsync(
             viewerSession => viewerSession.InvokeVoidAsync(
                 "observeActiveHeading",
-                headingIds,
+                headings,
                 currentAnchorId));
     }
 
@@ -186,6 +187,14 @@ internal sealed class MarkdownViewerInteropSession(
         }
         finally { _gate.Release(); }
     }
+
+    internal Task RememberDialogOpenerAsync() => InvokeViewerAsync(session => session.InvokeVoidAsync("rememberDialogOpener"));
+
+    internal Task RestoreDialogOpenerAsync(string fallbackSelector) =>
+        InvokeViewerAsync(session => session.InvokeVoidAsync("restoreDialogOpener", fallbackSelector));
+
+    /// <summary>Returns the shell's reading viewport to the start of the workspace.</summary>
+    internal Task ScrollToTopAsync() => InvokeViewerAsync(session => session.InvokeVoidAsync("scrollToTop"));
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

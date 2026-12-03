@@ -180,16 +180,21 @@ export async function renderMermaid(element, definition, theme, isCurrent = () =
     return true;
 }
 
+function* flowchartNodes(svg) {
+    const prefix = svg.id + '-flowchart-';
+    for (const node of svg.querySelectorAll('g.node')) {
+        const alias = node.id.startsWith(prefix) && /^(.+)-\d+$/.exec(node.id.slice(prefix.length))?.[1];
+        if (alias) yield { node, alias };
+    }
+}
+
 function decorateNodes(surface, nodes, interactive) {
     const svg = surface.querySelector('svg');
     if (!svg) return;
 
     const svgNamespace = 'http://www.w3.org/2000/svg';
-    const nodePrefix = svg.id + '-flowchart-';
-    for (const node of svg.querySelectorAll('g.node')) {
-        if (!node.id.startsWith(nodePrefix)) continue;
-        const alias = /^([A-Za-z][A-Za-z0-9_]*)-\d+$/.exec(node.id.slice(nodePrefix.length))?.[1];
-        if (!alias || !Object.hasOwn(nodes, alias)) continue;
+    for (const { node, alias } of flowchartNodes(svg)) {
+        if (!Object.hasOwn(nodes, alias)) continue;
         const presentation = nodes[alias];
         const label = [presentation.kind, presentation.label].filter(Boolean).join(' · ');
         const title = document.createElementNS(svgNamespace, 'title');
@@ -224,6 +229,16 @@ function diagramRoles(surface) {
 
 function cloneDiagram(source) {
     const clone = source.cloneNode(true);
+    for (const { node, alias } of flowchartNodes(clone)) {
+        if (node.hasAttribute('data-mo-mermaid-node') || node.querySelector('a[href], a[xlink\\:href]')) continue;
+        const label = node.querySelector('.nodeLabel, .label text')?.textContent.trim();
+        const identity = label && label !== alias ? alias + ' · ' + label : alias;
+        node.dataset.moMermaidInspect = identity;
+        node.setAttribute('role', 'button');
+        node.setAttribute('tabindex', '0');
+        node.setAttribute('aria-label', identity);
+        node.setAttribute('aria-pressed', 'false');
+    }
     const prefix = `${createDiagramId()}-reader-`;
     const ids = new Map();
     for (const element of [clone, ...clone.querySelectorAll('[id]')]) {
@@ -263,6 +278,7 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
     const viewport = dialog.querySelector('[data-mo-mermaid-viewport]');
     const canvas = dialog.querySelector('[data-mo-mermaid-canvas]');
     const zoomLabel = dialog.querySelector('[data-mo-mermaid-zoom]');
+    const selection = dialog.querySelector('[data-mo-mermaid-selection]');
     const zoomOut = dialog.querySelector('[data-mo-mermaid-action="out"]');
     const zoomIn = dialog.querySelector('[data-mo-mermaid-action="in"]');
     const closeButton = dialog.querySelector('[data-mo-mermaid-action="close"]');
@@ -280,12 +296,13 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
     let focusFrame = 0;
     let nodeLabels = {};
     let navigatingNode = false;
+    let inspectedNode;
 
     function listen(element, event, handler, options = {}) {
         element.addEventListener(event, handler, { ...options, signal: listeners.signal });
     }
     function active() { return !retired && root.isConnected; }
-    function hasLink(target) { return target instanceof Element && Boolean(target.closest('a, [data-mo-mermaid-node]')); }
+    function hasLink(target) { return target instanceof Element && Boolean(target.closest('a, [data-mo-mermaid-node], [data-mo-mermaid-inspect]')); }
     function activateNode(event) {
         const node = event.target.closest?.('[data-mo-mermaid-node]');
         const alias = node?.dataset.moMermaidNode;
@@ -295,6 +312,19 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         if (dialog.open) { navigatingNode = true; close(); }
         // The .NET callback performs application navigation; no diagram-authored script is evaluated.
         nodeTarget.invokeMethodAsync('ActivateNode', alias).catch(() => {});
+        return true;
+    }
+    function inspectNode(event) {
+        const node = event.target.closest?.('[data-mo-mermaid-inspect]');
+        if (!dialog.open || !node || !canvas.contains(node)) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        const deselected = node === inspectedNode;
+        inspectedNode?.setAttribute('aria-pressed', 'false');
+        inspectedNode = deselected ? undefined : node;
+        inspectedNode?.setAttribute('aria-pressed', 'true');
+        selection.textContent = inspectedNode?.dataset.moMermaidInspect ?? '';
+        selection.hidden = !inspectedNode;
         return true;
     }
     function fitScale() {
@@ -354,6 +384,9 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         // The source was already sanitized/rendered. Cloning preserves direct SVG links without
         // rerendering Mermaid or binding a second set of handlers against the source diagram.
         canvas.replaceChildren(clone);
+        inspectedNode = undefined;
+        selection.hidden = true;
+        selection.textContent = '';
         return true;
     }
     function open(trigger) {
@@ -386,13 +419,13 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         else if (name === 'reset') { fitted = false; center(1); }
     }
     listen(root, 'click', event => {
-        if (activateNode(event)) return;
+        if (activateNode(event) || inspectNode(event)) return;
         const button = event.target.closest?.('button[data-mo-mermaid-action]');
         if (button && root.contains(button)) { action(button.dataset.moMermaidAction, button); return; }
         if (surface.contains(event.target) && !hasLink(event.target)) open(surface);
     });
     listen(root, 'keydown', event => {
-        if (['Enter', ' '].includes(event.key)) activateNode(event);
+        if (['Enter', ' '].includes(event.key) && !activateNode(event)) inspectNode(event);
     }, { capture: true });
     listen(surface, 'keydown', event => {
         if (event.target !== surface || !['Enter', ' '].includes(event.key)) return;

@@ -10,7 +10,7 @@
         <button type="button"
                 class="group-item @(isActive ? "active" : "")"
                 @onclick="() => OnGroupClicked(group.Key)"
-                title="@GetItemTitle(group)">
+                title="@GetItemTitle(group)" aria-pressed="@isActive.ToString().ToLowerInvariant()">
             <span class="group-mark @(group.HasConfigurationError ? "invalid" : string.Empty)" aria-hidden="true">
                 <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
             </span>
@@ -38,8 +38,9 @@
                 </div>
 
                 <span class="group-description">@GetDescription(group)</span>
-                <span class="group-count">@(group.IsMultilingual
-                    ? L["MarkdownViewer:Dialogs:AllLanguagesCount", group.DocumentCount]
+                <span class="group-count">@(group is { IsValid: false } ? L["MarkdownViewer:Workbench:PathUnavailable"]
+                    : group.HasConfigurationError ? L["MarkdownViewer:Workbench:InvalidLayout"]
+                    : group.IsMultilingual ? L["MarkdownViewer:Dialogs:AllLanguagesCount", group.DocumentCount]
                     : L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", group.DocumentCount])</span>
             </div>
         </button>

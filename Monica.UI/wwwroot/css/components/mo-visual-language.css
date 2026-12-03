@@ -40,7 +40,7 @@
 .mo-vl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* Workbench commands opt into Precision's action sizes without changing MudBlazor defaults. */
-.mo-vl-button.mud-button {
+.mo-vl-button.mud-button, .mo-vl-button > .mud-menu-button-activator {
     min-width: 0;
     min-height: 34px;
     max-width: 100%;
@@ -55,38 +55,38 @@
     transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
         box-shadow var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
         color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
+    &:is(.mud-button-text-size-small, .mud-button-outlined-size-small, .mud-button-filled-size-small) {
+        min-height: 28px;
+        padding-inline: 10px;
+        font-size: 12.5px;
+    }
+    & .mud-button-label { gap: 7px; }
+    & :is(.mud-button-icon-start, .mud-button-icon-end) { margin: 0; flex: none; }
+    & :is(.mud-button-icon-start, .mud-button-icon-end) .mud-icon-root { width: 15px; height: 15px; }
+    &.mud-button-outlined {
+        color: var(--mud-palette-text-primary);
+        background: var(--mud-palette-surface);
+        box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs),
+            var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent));
+    }
+    &.mud-button-outlined:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
+        background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, var(--mud-palette-surface));
+    }
+    &.mud-button-filled-primary {
+        color: var(--mud-palette-primary-text);
+        background: var(--mud-palette-primary);
+        box-shadow: var(--mo-shadow-brand, inset 0 1px 0 color-mix(in srgb, var(--mud-palette-primary-text) 14%, transparent),
+            0 1px 2px color-mix(in srgb, var(--mud-palette-primary) 26%, transparent));
+    }
+    &.mud-button-filled-primary:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover { background: var(--mud-palette-primary-darken); }
+    &.mud-button-text-default { color: var(--mud-palette-text-secondary); }
+    &.mud-button-text-default:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
+        color: var(--mud-palette-text-primary);
+        background: var(--mud-palette-action-default-hover);
+    }
+    &:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):active { transform: translateY(.5px); }
+    &:is(:disabled, [aria-disabled="true"]) { opacity: .5; }
 }
-.mo-vl-button.mud-button:is(.mud-button-text-size-small, .mud-button-outlined-size-small, .mud-button-filled-size-small) {
-    min-height: 28px;
-    padding-inline: 10px;
-    font-size: 12.5px;
-}
-.mo-vl-button.mud-button .mud-button-label { gap: 7px; }
-.mo-vl-button.mud-button :is(.mud-button-icon-start, .mud-button-icon-end) { margin: 0; flex: none; }
-.mo-vl-button.mud-button :is(.mud-button-icon-start, .mud-button-icon-end) .mud-icon-root { width: 15px; height: 15px; }
-.mo-vl-button.mud-button.mud-button-outlined {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs),
-        var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent));
-}
-.mo-vl-button.mud-button-outlined:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, var(--mud-palette-surface));
-}
-.mo-vl-button.mud-button.mud-button-filled-primary {
-    color: var(--mud-palette-primary-text);
-    background: var(--mud-palette-primary);
-    box-shadow: var(--mo-shadow-brand, inset 0 1px 0 color-mix(in srgb, var(--mud-palette-primary-text) 14%, transparent),
-        0 1px 2px color-mix(in srgb, var(--mud-palette-primary) 26%, transparent));
-}
-.mo-vl-button.mud-button-filled-primary:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover { background: var(--mud-palette-primary-darken); }
-.mo-vl-button.mud-button-text-default { color: var(--mud-palette-text-secondary); }
-.mo-vl-button.mud-button-text-default:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-action-default-hover);
-}
-.mo-vl-button.mud-button:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):active { transform: translateY(.5px); }
-.mo-vl-button.mud-button:is(:disabled, [aria-disabled="true"]) { opacity: .5; }
 
 :is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator) {
     flex: none;
@@ -107,7 +107,7 @@
     color: var(--mud-palette-text-primary);
     background: var(--mud-palette-action-default-hover);
 }
-:is(.mo-vl-button.mud-button, .mo-vl-icon-button.mud-icon-button,
+:is(.mo-vl-button.mud-button, .mo-vl-button > .mud-menu-button-activator, .mo-vl-icon-button.mud-icon-button,
     .mo-vl-icon-button > .mud-menu-icon-button-activator):focus-visible {
     outline: 2px solid var(--mud-palette-primary);
     outline-offset: -2px;

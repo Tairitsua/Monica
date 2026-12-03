@@ -8,8 +8,7 @@
 <div class="tree-container">
     <div class="tree-header">
         <MudTextField T="string"
-                      @bind-Value="SearchText"
-                      Label="@L["MarkdownViewer:Placeholders:SearchFiles"]"
+                      Value="@FilterText" ValueChanged="ChangeFilterAsync" Clearable="true"
                       aria-label="@L["MarkdownViewer:Placeholders:SearchFiles"]"
                       Placeholder="@L["MarkdownViewer:Placeholders:SearchFiles"]"
                       Adornment="Adornment.Start"
@@ -17,7 +16,7 @@
                       Variant="Variant.Outlined"
                       Margin="Margin.Dense"
                       Immediate="true"
-                      Class="tree-search" />
+                      Class="tree-search mo-vl-search-clearable" />
     </div>
 
     <div class="tree-content @(IsTreeEmpty ? "tree-content--empty" : null)">
@@ -36,27 +35,9 @@
         }
         else
         {
-            <MudTreeView T="MarkdownDocumentNodeData"
-                         Items="_treeItems"
-                         SelectedValue="_selectedValue"
-                         SelectedValueChanged="OnItemSelected"
-                         Hover="true"
-                         Dense="true"
-                         Ripple="false"
-                         Class="doc-tree-view" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus">
-                <ItemTemplate>
-                    <MudTreeViewItem T="MarkdownDocumentNodeData"
-                                     Items="@context.Children"
-                                     Value="@context.Value"
-                                     Text="@context.Text"
-                                     title="@context.Text"
-                                     TextClass="@GetTextClass(context.Value)"
-                                     Icon="@GetIcon(context.Value)"
-                                     IconColor="Color.Inherit"
-                                     Expanded="@context.Expanded"
-                                     ExpandedChanged="@((bool expanded) => OnExpandedChanged(context, expanded))" ExpandButtonIcon="@MoIcons.ChevronRight" LoadingIcon="@MoIcons.Refresh" />
-                </ItemTemplate>
-            </MudTreeView>
+            <nav aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
+                @TreeItems(_treeItems!, nested: false)
+            </nav>
         }
     </div>
 </div>
@@ -73,28 +54,23 @@
 
     private readonly HashSet<string> _expandedPaths = new(StringComparer.OrdinalIgnoreCase);
     private TreeNode<MarkdownDocumentNodeData>? _lastTreeRoot;
-    private string? _searchText;
+    [Parameter] public string? TreeFilter { get; set; }
+    [Parameter] public EventCallback<string?> TreeFilterChanged { get; set; }
     private MarkdownDocumentNodeData? _selectedValue;
     private List<DocumentTreeItemBuilder.DocumentTreeItem>? _treeItems;
-    private bool HasSearchText => !string.IsNullOrWhiteSpace(_searchText);
+    private string? _localFilter;
+    private string? FilterText => TreeFilterChanged.HasDelegate ? TreeFilter : TreeFilter ?? _localFilter;
+    private bool HasSearchText => !string.IsNullOrWhiteSpace(FilterText);
+
+    private Task ChangeFilterAsync(string? value)
+    {
+        if (TreeFilterChanged.HasDelegate) return TreeFilterChanged.InvokeAsync(value);
+        _localFilter = value;
+        ApplyTreeFilter();
+        return Task.CompletedTask;
+    }
 
     private bool IsTreeEmpty => _treeItems is null || _treeItems.Count == 0;
-
-    private string? SearchText
-    {
-        get => _searchText;
-        set
-        {
-            var normalized = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-            if (_searchText == normalized)
-            {
-                return;
-            }
-
-            _searchText = normalized;
-            ApplyTreeFilter();
-        }
-    }
 
     protected override void OnParametersSet()
     {
@@ -110,43 +86,47 @@
 
     private void ApplyTreeFilter()
     {
-        _treeItems = DocumentTreeItemBuilder.BuildTreeItems(TreeRoot, _searchText, _expandedPaths);
+        _treeItems = DocumentTreeItemBuilder.BuildTreeItems(TreeRoot, FilterText?.Trim(), _expandedPaths);
     }
 
-    private async Task OnItemSelected(MarkdownDocumentNodeData? data)
+    private RenderFragment TreeItems(IEnumerable<DocumentTreeItemBuilder.DocumentTreeItem> items, bool nested) =>
+        @<ul class="@(nested ? "doc-tree-items is-nested" : "doc-tree-items")">
+            @foreach (var item in items)
+            {
+                <li @key="item.Path">
+                    @if (item.Value.Document is { } document)
+                    {
+                        var selected = ReferenceEquals(item.Value, _selectedValue);
+                        <button type="button" class="@(selected ? "doc-tree-button is-current" : "doc-tree-button")"
+                                aria-current="@(selected ? "page" : null)" title="@item.Text"
+                                @onclick="@(() => SelectedDocumentChanged.InvokeAsync(document))">
+                            <MoIcon Icon="@MoIcons.FileText" Size="13px" />
+                            <span class="doc-tree-label">@item.Text</span>
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="doc-tree-button doc-tree-folder" disabled="@(!item.HasChildren)"
+                                aria-expanded="@item.Expanded.ToString().ToLowerInvariant()" title="@item.Text"
+                                @onclick="@(() => ToggleFolder(item))">
+                            <MoIcon Icon="@(item.Expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="12px" />
+                            <MoIcon Icon="@(item.Expanded ? MoIcons.FolderOpen : MoIcons.Folder)" Size="14px" Class="doc-tree-folder-icon" />
+                            <span class="doc-tree-label">@item.Text</span>
+                            <span class="tree-count">@item.DocumentCount</span>
+                        </button>
+                        @if (item.Expanded && item.Children is { } children)
+                        {
+                            @TreeItems(children.OfType<DocumentTreeItemBuilder.DocumentTreeItem>(), nested: true)
+                        }
+                    }
+                </li>
+            }
+        </ul>;
+
+    private void ToggleFolder(DocumentTreeItemBuilder.DocumentTreeItem item)
     {
-        if (data?.IsDocument == true && data.Document is not null)
-        {
-            _selectedValue = data;
-            await SelectedDocumentChanged.InvokeAsync(data.Document);
-        }
+        item.Expanded = !item.Expanded;
+        if (item.Expanded) _expandedPaths.Add(item.Path);
+        else _expandedPaths.Remove(item.Path);
     }
-
-    private void OnExpandedChanged(ITreeItemData<MarkdownDocumentNodeData> item, bool expanded)
-    {
-        if (item is not DocumentTreeItemBuilder.DocumentTreeItem documentTreeItem)
-        {
-            return;
-        }
-
-        documentTreeItem.Expanded = expanded;
-
-        if (expanded)
-        {
-            _expandedPaths.Add(documentTreeItem.Path);
-            return;
-        }
-
-        _expandedPaths.Remove(documentTreeItem.Path);
-    }
-
-    private static string GetIcon(MarkdownDocumentNodeData? data) =>
-        data?.IsDocument == true
-            ? MoIcons.FileText
-            : MoIcons.Folder;
-
-    private static string GetTextClass(MarkdownDocumentNodeData? data) =>
-        data?.IsDocument == true
-            ? "tree-item-label tree-item-label-file"
-            : "tree-item-label tree-item-label-folder";
 }

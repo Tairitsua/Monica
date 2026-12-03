@@ -2,46 +2,57 @@
 @using Microsoft.Extensions.Localization
 @using Monica.Markdown.Localization
 @using Monica.Markdown.Models
+@using Monica.Markdown.UIMarkdown.Support
 @inject IStringLocalizer<MarkdownResource> L
 
-<header class="@(ShowLibrarySwitcher ? "reader-toolbar has-library-switcher" : "reader-toolbar")">
+<header class="reader-toolbar">
     @if (ShowLibrarySwitcher)
     {
         <DocumentLibrarySwitcher CurrentGroup="CurrentGroup" CurrentCulture="@CurrentCulture" OnOpen="OnOpenGroupSwitcher" />
     }
-    <div class="reader-tool-actions">
-        @if (ShowSidebarToggle)
-        {
-        <MudButton OnClick="OnToggleSidebar" StartIcon="@MoIcons.FolderOpen" Class="reader-documents-button"
-            aria-label="@(IsSidebarVisible ? L["MarkdownViewer:Navbar:HideSidebar"] : L["MarkdownViewer:Navbar:ShowSidebar"])"
-            aria-expanded="@IsSidebarVisible.ToString().ToLowerInvariant()" aria-pressed="@IsSidebarVisible.ToString().ToLowerInvariant()"><span class="reader-button-label">@L["MarkdownViewer:Toolbar:DocumentTree"]</span></MudButton>
-        }
-        <MudButton OnClick="OnOpenDocumentSearch" StartIcon="@MoIcons.Search" Variant="Variant.Outlined"
-            Class="reader-search-button">@L["MarkdownViewer:Toolbar:SearchPlaceholder"]</MudButton>
-        @if (ShowLanguageSwitcher)
-        {
-            <MudMenu Label="@LanguageLabel" StartIcon="@MoIcons.Globe" EndIcon="@MoIcons.ChevronDown"
-                AriaLabel="@L["MarkdownViewer:Toolbar:SwitchLanguage"]" Variant="Variant.Text" Dense="true"
-                AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="reader-language-menu">
-                @foreach (var language in Languages)
-                {
-                    <MudMenuItem role="menuitem" OnClick="@(() => OnLanguageChanged.InvokeAsync(language.Culture))"
-                        Icon="@(string.Equals(language.Culture, CurrentCulture, StringComparison.OrdinalIgnoreCase) ? MoIcons.Check : null)">@language.DisplayName</MudMenuItem>
-                }
-            </MudMenu>
-        }
-        <MudButton OnClick="OnToggleOutline" StartIcon="@MoIcons.ListTree" Disabled="@(!HasOutline)"
-            aria-label="@(IsOutlineVisible ? L["MarkdownViewer:Toolbar:HideOutline"] : L["MarkdownViewer:Toolbar:ShowOutline"])"
-            aria-pressed="@IsOutlineVisible.ToString().ToLowerInvariant()"
-            aria-expanded="@IsOutlineVisible.ToString().ToLowerInvariant()"
-            Class="@(IsOutlineVisible ? "reader-outline-button is-active" : "reader-outline-button")"><span class="reader-button-label">@(IsOutlineVisible ? L["MarkdownViewer:Toolbar:HideOutline"] : L["MarkdownViewer:Toolbar:ShowOutline"])</span></MudButton>
-    </div>
+    @if (ShowSidebarToggle)
+    {
+        <MudIconButton Icon="@MoIcons.FolderOpen" Size="Size.Small" Class="mo-vl-icon-button mo-vl-icon-button--regular"
+                       OnClick="OnToggleSidebar" data-markdown-pane="tree"
+                       aria-label="@(IsSidebarVisible ? L["MarkdownViewer:Navbar:HideSidebar"] : L["MarkdownViewer:Navbar:ShowSidebar"])"
+                       aria-expanded="@IsSidebarVisible.ToString().ToLowerInvariant()" />
+    }
+    <MudButton OnClick="OnOpenDocumentSearch" StartIcon="@MoIcons.Search" Variant="Variant.Outlined" Ripple="false"
+               Size="Size.Small" Class="mo-vl-button reader-search-button" aria-haspopup="dialog" data-markdown-search-trigger="true"
+               aria-keyshortcuts="Control+K Meta+K /">
+        <span class="reader-search-text">@L["MarkdownViewer:Toolbar:SearchPlaceholder"]</span><kbd class="reader-shortcut">Ctrl K</kbd>
+    </MudButton>
+    @if (ShowLanguageSwitcher)
+    {
+        <MudMenu Label="@LanguageLabel" StartIcon="@MoIcons.Globe" EndIcon="@MoIcons.ChevronDown"
+                 AriaLabel="@L["MarkdownViewer:Toolbar:SwitchLanguage"]" Variant="Variant.Outlined" Size="Size.Small" Dense="true"
+                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" Class="mo-vl-button">
+            @foreach (var language in Languages)
+            {
+                var selected = string.Equals(language.Culture, CurrentCulture, StringComparison.OrdinalIgnoreCase);
+                <MudMenuItem role="menuitemradio" aria-checked="@selected.ToString().ToLowerInvariant()"
+                             OnClick="@(() => OnLanguageChanged.InvokeAsync(language.Culture))"
+                             Icon="@(selected ? MoIcons.Check : null)">@MarkdownLanguageLabels.GetLabel(language, L)</MudMenuItem>
+            }
+        </MudMenu>
+    }
     @if (Document is not null)
     {
         <span class="reader-last-edited" title="@UiTime.Format(Document.LastModifiedUtc)">
-            <MoIcon Icon="@MoIcons.Clock" Size="1rem" />
-            @L["MarkdownViewer:Metadata:Modified"] @UiTime.FormatDate(Document.LastModifiedUtc)
+            <span>@L["MarkdownViewer:Metadata:Modified"]</span>
+            <time datetime="@Document.LastModifiedUtc.ToString("O")">@UiTime.FormatDate(Document.LastModifiedUtc)</time>
         </span>
+    }
+    @if (ShowOutlineToggle)
+    {
+        <MudButton OnClick="OnToggleOutline" StartIcon="@MoIcons.ListTree" Disabled="@(!HasOutline)"
+                   Variant="@(IsOutlineVisible ? Variant.Text : Variant.Outlined)" Color="@(IsOutlineVisible ? Color.Primary : Color.Default)"
+                   Ripple="false" Size="Size.Small" data-markdown-pane="outline"
+                   aria-label="@(IsOutlineVisible ? L["MarkdownViewer:Toolbar:HideOutline"] : L["MarkdownViewer:Toolbar:ShowOutline"])"
+                   aria-expanded="@IsOutlineVisible.ToString().ToLowerInvariant()"
+                   Class="@(IsOutlineVisible ? "mo-vl-button mo-vl-soft-action mo-vl-role--primary" : "mo-vl-button")">
+            <span class="reader-outline-label">@(IsOutlineVisible ? L["MarkdownViewer:Toolbar:HideOutline"] : L["MarkdownViewer:Toolbar:ShowOutline"])</span>
+        </MudButton>
     }
 </header>
 
@@ -80,5 +91,10 @@
     [Parameter] public EventCallback<string> OnLanguageChanged { get; set; }
     /// <summary>Requests heading-outline visibility through the owning page state.</summary>
     [Parameter] public EventCallback OnToggleOutline { get; set; }
-    private string LanguageLabel => CurrentLanguage?.DisplayName ?? CurrentCulture ?? L["MarkdownViewer:Toolbar:SwitchLanguage"];
+    /// <summary>Whether the article outline control belongs in the current view. Defaults to true.</summary>
+    [Parameter] public bool ShowOutlineToggle { get; set; } = true;
+
+    private string LanguageLabel => CurrentLanguage is { } language
+        ? MarkdownLanguageLabels.GetLabel(language, L)
+        : CurrentCulture ?? L["MarkdownViewer:Toolbar:SwitchLanguage"].Value;
 }

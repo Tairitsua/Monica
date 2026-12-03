@@ -10,24 +10,36 @@
     </div>
     <div class="sidebar-pane-header">
         <h2 class="sidebar-pane-label">@L["MarkdownViewer:Toolbar:DocumentTree"]</h2>
-        <span class="sidebar-pane-rule" aria-hidden="true"></span>
+        <MudButton Size="Size.Small" Ripple="false" Class="mo-vl-button" StartIcon="@MoIcons.Grid" OnClick="OnOpenAtlas">
+            @L["MarkdownViewer:Workbench:Atlas"]
+        </MudButton>
     </div>
 
     <div class="sidebar-tree">
-        @if (!string.IsNullOrWhiteSpace(TreeError))
+        @if (IsLoading)
         {
-            <div class="sidebar-error" role="status">
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Error">
-                    <MudText Typo="Typo.body2">@L["MarkdownViewer:States:TreeFailed"]</MudText>
-                    <div class="sidebar-error-detail">@TreeError</div>
-                </MudAlert>
-            </div>
+            <MoContentState Compact="true" Loading="true">
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                <span>@L["MarkdownViewer:Workbench:LoadingTree"]</span>
+            </MoContentState>
+        }
+        else if (TreeError is not null)
+        {
+            <MoContentState Compact="true">
+                <span>@L["MarkdownViewer:States:TreeFailed"]</span>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="OnRetry">
+                    @L["MarkdownViewer:Workbench:Retry"]
+                </MudButton>
+            </MoContentState>
+        }
+        else if (CurrentGroup is { HasConfigurationError: true })
+        {
+            <MoContentState Compact="true"><span>@L["MarkdownViewer:Workbench:TreeUnavailable"]</span></MoContentState>
         }
         else if (CurrentTree is not null)
         {
-            <DocumentTreePanel TreeRoot="CurrentTree"
-                               SelectedDocument="SelectedDocument"
-                               SelectedDocumentChanged="SelectedDocumentChanged" />
+            <DocumentTreePanel TreeRoot="CurrentTree" SelectedDocument="SelectedDocument" TreeFilter="@TreeFilter"
+                               TreeFilterChanged="TreeFilterChanged" SelectedDocumentChanged="SelectedDocumentChanged" />
         }
     </div>
     <div class="sidebar-footer">
@@ -37,7 +49,7 @@
                        OnClick="OnCollapseRequested"
                        title="@L["MarkdownViewer:Navbar:HideSidebar"]"
                        aria-label="@L["MarkdownViewer:Navbar:HideSidebar"]"
-                       Class="sidebar-collapse-button" />
+                       Class="mo-vl-icon-button" data-markdown-close-pane="true" />
     </div>
 </div>
 
@@ -53,7 +65,7 @@
 
     /// <summary>
     /// Gets or sets the page-owned tree load error. Defaults to null.
-    /// A nonempty error replaces the tree with encoded diagnostic text; loading and retry remain page-owned.
+    /// An error replaces the tree with a localized state; loading and retry remain page-owned.
     /// </summary>
     [Parameter]
     public string? TreeError { get; set; }
@@ -72,6 +84,12 @@
     /// </summary>
     [Parameter]
     public EventCallback OnOpenGroupSwitcher { get; set; }
+
+    [Parameter] public bool IsLoading { get; set; }
+    [Parameter] public string? TreeFilter { get; set; }
+    [Parameter] public EventCallback<string?> TreeFilterChanged { get; set; }
+    [Parameter] public EventCallback OnOpenAtlas { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
 
     private string FooterValue => !string.IsNullOrWhiteSpace(CurrentGroup?.Key)
         ? CurrentGroup.Key

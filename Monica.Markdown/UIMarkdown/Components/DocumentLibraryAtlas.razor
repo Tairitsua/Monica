@@ -1,0 +1,238 @@
+@using Microsoft.Extensions.Localization
+@using Monica.Markdown.Localization
+@using Monica.Markdown.Models
+@using Monica.Markdown.UIMarkdown.Models
+@using Monica.Markdown.UIMarkdown.Support
+@using Monica.Tool.Algorithms.Trees
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@inject IStringLocalizer<MarkdownResource> L
+@inject MoTimeFormatter UiTime
+
+<div class="atlas">
+    <section class="atlas-decision">
+        <p class="atlas-display-label">@L["MarkdownViewer:Workbench:AtlasDisplayLabel"]</p>
+        <MoDisplayValue Value="@Summary.Readable.ToString("N0")" Compact="true"
+                        Unit="@L["MarkdownViewer:Workbench:AtlasUnit", Summary.Valid.Count, Summary.Groups.Count]" />
+    </section>
+    <MoFactGrid Class="mo-vl-facts--strip atlas-facts" Facts="@Facts" />
+
+    <section class="atlas-section">
+        <header class="atlas-section-heading">
+            <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Library" Size="16px" /></span>
+            <div><h2>@L["MarkdownViewer:Workbench:Libraries"]</h2><p>@L["MarkdownViewer:Workbench:LibrariesHelp"]</p></div>
+            <span class="atlas-count">@Summary.Groups.Count</span>
+        </header>
+        <div class="atlas-libraries">
+            @foreach (var group in Summary.Groups)
+            {
+                var current = string.Equals(group.Key, CurrentGroup?.Key, StringComparison.Ordinal);
+                <div @key="group.Key" class="@($"atlas-library {(current ? "is-current" : "")} {(group.HasConfigurationError ? "is-fault" : "")}")">
+                    <div class="atlas-library-main">
+                        <div class="atlas-library-line">
+                            <strong>@group.Title</strong>
+                            @if (current)
+                            {
+                                <span class="mo-vl-badge mo-vl-role--primary">@L["MarkdownViewer:Workbench:Active"]</span>
+                            }
+                            <span class="@(group.HasConfigurationError ? "mo-vl-status mo-vl-status--pill mo-vl-role--warning" : "mo-vl-status mo-vl-status--pill mo-vl-role--success")">
+                                <span class="mo-vl-status-dot" aria-hidden="true"></span>@GetGroupStatus(group)
+                            </span>
+                            @if (group.IsMultilingual)
+                            {
+                                <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info"><MoIcon Icon="@MoIcons.Languages" Size="12px" />
+                                    @L["MarkdownViewer:Workbench:LanguageCount", group.Languages.Count]</span>
+                            }
+                            else
+                            {
+                                <span class="mo-vl-status mo-vl-status--pill mo-vl-role--third">@L["MarkdownViewer:Workbench:SingleLanguage"]</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(group.Description))
+                        {
+                            <p>@group.Description</p>
+                        }
+                        <div class="atlas-library-context">
+                            <span>@group.Key</span><span>@group.BasePath</span>
+                            @if (!group.HasConfigurationError)
+                            {
+                                <span>@(group.IsMultilingual
+                                            ? L["MarkdownViewer:Dialogs:AllLanguagesCount", group.DocumentCount]
+                                            : L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", group.DocumentCount])</span>
+                            }
+                        </div>
+                    </div>
+                    <MudButton Class="@(group.HasConfigurationError ? "mo-vl-button mo-vl-soft-action mo-vl-role--warning"
+                                            : current ? "mo-vl-button" : "mo-vl-button mo-vl-soft-action mo-vl-role--primary")"
+                               Variant="@(current && !group.HasConfigurationError ? Variant.Outlined : Variant.Text)" Size="Size.Small" Ripple="false"
+                               Color="@(group.HasConfigurationError ? Color.Warning : current ? Color.Default : Color.Primary)"
+                               StartIcon="@(group.HasConfigurationError ? MoIcons.Warning : MoIcons.Book)"
+                               OnClick="@(() => OnSelectLibrary.InvokeAsync(group.Key))">
+                        @(group.HasConfigurationError ? L["MarkdownViewer:Workbench:InspectFault"] : L["MarkdownViewer:Workbench:Read"])
+                    </MudButton>
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (CurrentGroup is { HasConfigurationError: false })
+    {
+        @if (IsTreeLoading || IsTreeUnavailable)
+        {
+            <MoContentState Loading="IsTreeLoading" Compact="true">
+                @(IsTreeLoading ? L["MarkdownViewer:Workbench:LoadingTree"] : L["MarkdownViewer:States:TreeFailed"])
+            </MoContentState>
+        }
+        else
+        {
+            <div class="atlas-pair">
+                <section class="atlas-section">
+                    <header class="atlas-section-heading">
+                        <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.FolderOpen" Size="16px" /></span>
+                        <div><h2>@L["MarkdownViewer:Workbench:Folders"]</h2><p>@L["MarkdownViewer:Workbench:FoldersHelp"]</p></div>
+                    </header>
+                    @if (_folders.Count == 0)
+                    {
+                        <MoContentState Compact="true">@L["MarkdownViewer:States:NoDocumentsFound"]</MoContentState>
+                    }
+                    @foreach (var bucket in _folders)
+                    {
+                        <button type="button" class="atlas-folder" @onclick="@(() => OnSelectDocument.InvokeAsync(bucket.Documents[0]))">
+                            <span class="atlas-folder-label">
+                                <MoIcon Icon="@MoIcons.Folder" Size="15px" />
+                                <b>@(bucket.Label ?? L["MarkdownViewer:Workbench:RootFolder"].Value)</b>
+                                @if (bucket.Order is { } order)
+                                {
+                                    <span class="mo-vl-badge mo-vl-role--neutral">#@order</span>
+                                }
+                            </span>
+                            <span class="atlas-folder-count">@L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", bucket.Documents.Count]</span>
+                            <progress class="atlas-folder-meter" aria-hidden="true" value="@bucket.Documents.Count" max="@_folderTotal"></progress>
+                        </button>
+                    }
+                </section>
+                <section class="atlas-section">
+                    <header class="atlas-section-heading">
+                        <span class="mo-vl-tile mo-vl-role--third"><MoIcon Icon="@MoIcons.Clock" Size="16px" /></span>
+                        <div><h2>@L["MarkdownViewer:Workbench:Recent"]</h2><p>@L["MarkdownViewer:Workbench:RecentHelp"]</p></div>
+                    </header>
+                    @if (_recent.Count == 0)
+                    {
+                        <MoContentState Compact="true">@L["MarkdownViewer:States:NoDocumentsFound"]</MoContentState>
+                    }
+                    @foreach (var document in _recent)
+                    {
+                        <button type="button" class="atlas-recent" @onclick="@(() => OnSelectDocument.InvokeAsync(document))">
+                            <span><b>@document.Title</b><small>@document.NavigationRelativePath</small></span>
+                            <time datetime="@document.LastModifiedUtc.ToString("O")" title="@UiTime.Format(document.LastModifiedUtc)">@UiTime.FormatDate(document.LastModifiedUtc)</time>
+                        </button>
+                    }
+                </section>
+            </div>
+        }
+    }
+    @if (Summary.Parity.FirstOrDefault(item => item.Group.Key == CurrentGroup?.Key) is { } parity)
+    {
+        <section class="atlas-section">
+            <header class="atlas-section-heading">
+                <span class="@(parity.Missing > 0 ? "mo-vl-tile mo-vl-role--warning" : "mo-vl-tile mo-vl-role--success")">
+                    <MoIcon Icon="@MoIcons.Languages" Size="16px" />
+                </span>
+                <div><h2>@L["MarkdownViewer:Workbench:ParityTitle", parity.Group.Title]</h2><p>@L["MarkdownViewer:Workbench:ParityHelp"]</p></div>
+                <span class="atlas-count">@parity.Rows.Count</span>
+            </header>
+            @if (parity.Rows.Count == 0)
+            {
+                <MoContentState Compact="true">@L["MarkdownViewer:States:NoDocumentsFound"]</MoContentState>
+            }
+            else
+            {
+                <div class="atlas-parity-wrap">
+                    <table class="atlas-parity">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["MarkdownViewer:Workbench:Document"]</th>
+                                @foreach (var language in parity.Group.Languages)
+                                {
+                                    <th scope="col">@MarkdownLanguageLabels.GetLabel(language, L) <small>(@language.Culture)</small></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in parity.Rows)
+                            {
+                                <tr @key="row.Path">
+                                    <th scope="row"><b>@GetParityTitle(row)</b><small>@row.Path</small></th>
+                                    @foreach (var language in parity.Group.Languages)
+                                    {
+                                        <td>
+                                            <span class="atlas-compact-language">@MarkdownLanguageLabels.GetLabel(language, L)</span>
+                                            @if (row.Translations.TryGetValue(language.Culture, out var translation))
+                                            {
+                                                <button type="button" class="atlas-parity-action mo-vl-badge mo-vl-role--success"
+                                                        aria-label="@L["MarkdownViewer:Workbench:OpenTranslation", translation.Title, MarkdownLanguageLabels.GetLabel(language, L)]"
+                                                        @onclick="@(() => OnSelectDocument.InvokeAsync(translation))">
+                                                    <MoIcon Icon="@MoIcons.Check" Size="12px" />@L["MarkdownViewer:Workbench:Translated"]
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <a class="atlas-parity-action mo-vl-badge mo-vl-role--warning"
+                                                   aria-label="@L["MarkdownViewer:Workbench:OpenTranslation", row.Path, MarkdownLanguageLabels.GetLabel(language, L)]"
+                                                   href="@(new MarkdownViewerLocation(parity.Group.Key, row.Path, Culture: language.Culture).ToRelativeUri())">
+                                                    <MoIcon Icon="@MoIcons.Warning" Size="12px" />@L["MarkdownViewer:Workbench:Missing"]
+                                                </a>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private MarkdownLibrarySummary Summary { get; set; } = null!;
+    [Parameter] public MarkdownDocumentGroup? CurrentGroup { get; set; }
+    [Parameter] public TreeNode<MarkdownDocumentNodeData>? Tree { get; set; }
+    [Parameter] public string? Culture { get; set; }
+    [Parameter] public bool IsTreeLoading { get; set; }
+    [Parameter] public bool IsTreeUnavailable { get; set; }
+    [Parameter] public EventCallback<string> OnSelectLibrary { get; set; }
+    [Parameter] public EventCallback<MarkdownDocument> OnSelectDocument { get; set; }
+
+    private IReadOnlyList<MarkdownFolderBucket> _folders = [];
+    private IReadOnlyList<MarkdownDocument> _recent = [];
+    private int _folderTotal;
+
+    private IReadOnlyList<MoFact> Facts =>
+    [
+        new(L["MarkdownViewer:Workbench:Registered"], Summary.Groups.Count.ToString("N0")) { Role = MoVisualRole.Primary },
+        new(L["MarkdownViewer:Workbench:Readable"], Summary.Readable.ToString("N0")) { Role = MoVisualRole.Info },
+        new(L["MarkdownViewer:Workbench:Parity"], Summary.Missing > 0 ? L["MarkdownViewer:Workbench:MissingCount", Summary.Missing] : L["MarkdownViewer:Workbench:Aligned"])
+            { Role = Summary.Missing > 0 ? MoVisualRole.Warning : MoVisualRole.Success },
+        new(L["MarkdownViewer:Workbench:ConfigurationFaults"], Summary.Faults.Count.ToString("N0"))
+            { Role = Summary.Faults.Count > 0 ? MoVisualRole.Warning : MoVisualRole.Success }
+    ];
+
+    protected override void OnParametersSet()
+    {
+        _folders = MarkdownLibrarySummary.Folders(Tree);
+        _folderTotal = _folders.Sum(folder => folder.Documents.Count);
+        _recent = CurrentGroup?.GetDocuments(Culture).OrderByDescending(document => document.LastModifiedUtc)
+            .ThenBy(document => document.NavigationRelativePath, StringComparer.OrdinalIgnoreCase).Take(6).ToArray() ?? [];
+    }
+
+    private string GetParityTitle(MarkdownTranslationRow row) =>
+        Culture is { } culture && row.Translations.TryGetValue(culture, out var entry)
+            ? entry.Title
+            : row.Translations.Values.First().Title;
+
+    private string GetGroupStatus(MarkdownDocumentGroup group) => !group.IsValid
+        ? L["MarkdownViewer:Workbench:PathUnavailable"]
+        : group.HasConfigurationError ? L["MarkdownViewer:Workbench:InvalidLayout"] : L["MarkdownViewer:Workbench:Valid"];
+}

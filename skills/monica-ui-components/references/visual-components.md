@@ -24,7 +24,7 @@ Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `Moni
 
 Shared workbench CSS helpers (applied directly on native MudBlazor/HTML controls without page-local overrides):
 - `mo-workbench-container` around `mo-page-shell mo-page-shell--workbench` measures container-query breakpoints against available workspace width.
-- `mo-vl-button` (with `Ripple="false"`) and `mo-vl-icon-button` / `mo-vl-icon-button--regular` style Precision workbench `MudButton` / `MudIconButton` / `MudMenu` actions.
+- Use `mo-vl-button` and `Ripple="false"` on workbench `MudButton` actions. Set `Class="mo-vl-button"` on a `MudMenu` with a labeled activator to apply the same button treatment. `mo-vl-icon-button` and `mo-vl-icon-button--regular` style icon buttons and icon menu activators.
 - `mo-select-compact` + `PopoverClass="mo-select-compact-popover"` with `Dense="true"` and `MoIcons.ChevronDown` / `MoIcons.ChevronUp` style dense outlined `MudSelect` controls; `mo-vl-number-compact` styles compact numeric fields.
 - `mo-vl-soft-action`, `mo-vl-search-clearable` / `mo-vl-search-clear`, and `mo-vl-dialog` (`--compact` / `--wide`) cover inline actions, search clear controls, and decision dialogs.
 
@@ -47,7 +47,7 @@ Key contract points:
 - **Regions:** `TitleContent` replaces the text heading; `HeaderContent` renders a stationary toolbar (`InsetHeader="true"` aligns gutters with `Compact="true"` and `mo-side-sheet--separated-header`); `ChildContent` scrolls; `FooterContent` holds stationary decisions.
 - **Tabbed evidence:** supply `MudTabPanel` children via `TabPanels` and bind `ActiveTabIndex`; combine `InsetHeader` with `TabAccessory`, `WrapTabs="true"` (for narrow viewports), or `TonalTabs="true"` as needed.
 - **Sizing & dismissal:** `Width` defaults to `480px` (capped at viewport); `Expanded` + `ExpandedWidth` toggles wider layout. Set `Dismissible="false"` while admitted work runs, or handle `DismissRequested` to intercept Close/Escape/backdrop (e.g., draft discard confirmation or URL cleanup).
-- **Initial focus:** `FocusCloseOnOpen="true"` focuses Close for read-only sheets; `FocusHeadingOnOpen="true"` focuses the heading programmatically.
+- **Initial focus:** `FocusCloseOnOpen="true"` focuses Close for read-only sheets; `FocusHeadingOnOpen="true"` focuses the heading programmatically. Use `FocusSelector` when a field should receive initial focus.
 
 ## Shared cursor menus
 

@@ -10,12 +10,8 @@
 @inject MarkdownDocumentSearchStateFactory SearchStateFactory
 @inject IStringLocalizer<MarkdownResource> L
 
-<MudDialog Style="width: min(880px, calc(100vw - 32px));">
-    <TitleContent>
-        <MoDialogHeading Text="@L["MarkdownViewer:Dialogs:Search:Title"]" />
-    </TitleContent>
-
-    <DialogContent>
+<MoSideSheet Title="@L["MarkdownViewer:Dialogs:Search:Title"]" Width="610px" Compact="true" InsetHeader="true" FocusSelector=".document-search-input input">
+    <HeaderContent>
         <div class="document-search-dialog">
             <div class="document-search-header">
                 <div class="document-search-heading">
@@ -25,23 +21,24 @@
                 <div class="document-search-scope-card">
                     <MudSwitch T="bool"
                                Value="SearchState.IncludeAllKnowledgeBases"
-                               ValueChanged="SearchState.OnIncludeAllKnowledgeBasesChangedAsync"
+                               ValueChanged="OnScopeChangedAsync"
                                Color="Color.Primary" Label="@L["MarkdownViewer:Dialogs:Search:IncludeAllKnowledgeBases"]" />
                 </div>
             </div>
 
             <MudTextField T="string"
                           Value="SearchState.Query"
-                          ValueChanged="SearchState.OnQueryChanged"
+                          ValueChanged="OnQueryChanged"
                           Label="@L["MarkdownViewer:Dialogs:Search:InputPlaceholder"]"
                           Adornment="Adornment.Start"
                           AdornmentIcon="@MoIcons.Search"
                           Variant="Variant.Outlined"
                           Margin="Margin.Dense"
                           Immediate="true"
-                          AutoFocus="true"
+
                           DebounceInterval="@SearchState.SearchDebounceMilliseconds"
-                          OnDebounceIntervalElapsed="SearchState.OnQueryDebouncedAsync"
+                          OnDebounceIntervalElapsed="OnQueryDebouncedAsync"
+                          OnKeyDown="OnInputKeyDownAsync"
                           Class="document-search-input" />
 
             <div class="document-search-status-row" role="status" aria-live="polite">
@@ -56,17 +53,20 @@
                 {
                     <span>@L["MarkdownViewer:Dialogs:Search:ResultCount", SearchState.Results.Count]</span>
                 }
-                else if (SearchState.HasSearchQuery)
+                else if (SearchState.HasSearchQuery && !SearchState.HasEnoughQueryLength)
                 {
                     <span>@L["MarkdownViewer:Dialogs:Search:MinimumQueryLength", SearchState.MinimumQueryLength]</span>
                 }
+                <span class="document-search-keys">@L["MarkdownViewer:Workbench:SearchKeyboard"]</span>
             </div>
-
-            <div class="document-search-results">
+        </div>
+    </HeaderContent>
+    <ChildContent>
+        <div class="document-search-results">
                 @if (!string.IsNullOrWhiteSpace(SearchState.ErrorMessage))
                 {
                     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
-                        @L["MarkdownViewer:Dialogs:Search:SearchFailed", SearchState.ErrorMessage]
+                        @L["MarkdownViewer:Dialogs:Search:SearchFailed"]
                     </MudAlert>
                 }
                 else if (SearchState.IsSearching && SearchState.Results.Count == 0)
@@ -99,12 +99,17 @@
                 }
                 else if (SearchState.HasEnoughQueryLength)
                 {
-                    @foreach (var result in SearchState.Results)
+                    @for (var i = 0; i < SearchState.Results.Count; i++)
                     {
+                        var index = i;
+                        var result = SearchState.Results[i];
                         var locationText = GetResultLocationText(result);
 
-                        <button type="button"
-                                class="document-search-result"
+                        <button type="button" @key="(result.GroupKey, result.DocumentRelativePath)"
+                                @ref="_results[index]"
+                                class="@(index == _activeIndex ? "document-search-result is-active" : "document-search-result")"
+                                @onfocus="@(() => _activeIndex = index)"
+                                @onkeydown="@((KeyboardEventArgs args) => OnResultKeyDown(args, index))"
                                 @onclick="@(() => SelectResult(result))">
                             <div class="document-search-result-title">@result.DocumentTitle</div>
                             <div class="document-search-result-meta">
@@ -131,10 +136,9 @@
                         </button>
                     }
                 }
-            </div>
         </div>
-    </DialogContent>
-</MudDialog>
+    </ChildContent>
+</MoSideSheet>
 
 @code {
     [CascadingParameter]
@@ -147,6 +151,53 @@
     public string? CurrentCulture { get; set; }
 
     private MarkdownDocumentSearchState SearchState { get; set; } = null!;
+    private readonly Dictionary<int, ElementReference> _results = [];
+    private int _activeIndex;
+
+    private void OnQueryChanged(string? value)
+    {
+        _activeIndex = 0;
+        SearchState.OnQueryChanged(value);
+    }
+
+    private Task OnQueryDebouncedAsync(string value)
+    {
+        _activeIndex = 0;
+        return SearchState.OnQueryDebouncedAsync(value);
+    }
+
+    private Task OnScopeChangedAsync(bool value)
+    {
+        _activeIndex = 0;
+        return SearchState.OnIncludeAllKnowledgeBasesChangedAsync(value);
+    }
+
+    private async Task OnInputKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (SearchState.Results.Count == 0 || SearchState.IsSearching || !SearchState.HasEnoughQueryLength) return;
+        if (args.Key == "ArrowDown") await FocusResultAsync(0);
+        else if (args.Key == "ArrowUp") await FocusResultAsync(SearchState.Results.Count - 1);
+        else if (args.Key == "Enter") SelectResult(SearchState.Results[Math.Clamp(_activeIndex, 0, SearchState.Results.Count - 1)]);
+    }
+
+    private Task OnResultKeyDown(KeyboardEventArgs args, int index) => args.Key switch
+    {
+        "ArrowDown" => FocusResultAsync(Math.Min(index + 1, SearchState.Results.Count - 1)),
+        "ArrowUp" => FocusResultAsync(Math.Max(index - 1, 0)),
+        _ => Task.CompletedTask
+    };
+
+    private async Task FocusResultAsync(int index)
+    {
+        if (!_results.TryGetValue(index, out var result)) return;
+        try
+        {
+            await result.FocusAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
 
     protected override void OnInitialized()
     {
@@ -160,7 +211,7 @@
 
     private void SelectResult(MarkdownDocumentSearchResult result)
     {
-        MudDialog.Close(DialogResult.Ok(result));
+        MudDialog.Close(DialogResult.Ok(new MarkdownSearchSelection(result, SearchState.Query.Trim())));
     }
 
     private string GetCurrentGroupTitle()

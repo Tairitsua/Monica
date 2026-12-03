@@ -36,7 +36,17 @@
 .mo-mermaid-legend__swatch--persistent { border-color: var(--mud-palette-success); background: color-mix(in srgb,var(--mud-palette-success) 12%,var(--mud-palette-surface)); }
 .mo-mermaid-legend__swatch--external { border-color: var(--mud-palette-text-secondary); border-style: dashed; background: var(--mud-palette-surface); }
 .mo-mermaid-reader__footer { display: flex; flex: 0 0 auto; gap: 8px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--mud-palette-lines-default); color: var(--mud-palette-text-secondary); background: var(--mud-palette-surface); font-size: 12px; line-height: 1.6; }
-.mo-mermaid-reader__footer > ::deep .mo-icon { flex: 0 0 auto; }
+.mo-mermaid-reader__footer { justify-content: space-between; flex-wrap: wrap; }
+.mo-mermaid-reader__hint { display: inline-flex; gap: 8px; align-items: center; }
+.mo-mermaid-reader__hint > ::deep .mo-icon { flex: 0 0 auto; }
+.mo-mermaid-reader__selection[hidden] { display: none; }
+.mo-mermaid-reader .mo-mermaid-reader__selection { padding: 2px 8px; color: var(--mud-palette-text-primary); overflow-wrap: anywhere; }
+.mo-mermaid-reader__canvas ::deep [data-mo-mermaid-inspect] { cursor: pointer; }
+.mo-mermaid-reader__canvas ::deep [data-mo-mermaid-inspect]:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 3px; }
+.mo-mermaid-reader__canvas ::deep [data-mo-mermaid-inspect][aria-pressed="true"] .label-container {
+    stroke: var(--mud-palette-primary) !important;
+    stroke-width: 3px !important;
+}
 @media (max-width:760px) {
     .mo-mermaid-reader { inset: 6px; width: calc(100vw - 12px); height: calc(100dvh - 12px); border-radius: 9px; }
     .mo-mermaid-reader__header { padding: 10px; gap: 8px; }

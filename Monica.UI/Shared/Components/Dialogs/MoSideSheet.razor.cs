@@ -90,8 +90,14 @@ public partial class MoSideSheet : IAsyncDisposable
     /// </summary>
     [Parameter] public bool FocusHeadingOnOpen { get; set; }
 
+    /// <summary>
+    /// Optionally focuses the first matching descendant in the sheet after it opens.
+    /// The heading and Close focus options take precedence.
+    /// </summary>
+    [Parameter] public string? FocusSelector { get; set; }
+
     private string? InitialFocusSelector => FocusHeadingOnOpen ? ".mo-side-sheet-identity"
-        : FocusCloseOnOpen && Dismissible ? ".mo-side-sheet-close:not([disabled])" : null;
+        : FocusCloseOnOpen && Dismissible ? ".mo-side-sheet-close:not([disabled])" : FocusSelector;
 
     /// <summary>Gets or sets a contextual Close label; omission uses the shared localized Close text.</summary>
     [Parameter] public string? CloseLabel { get; set; }

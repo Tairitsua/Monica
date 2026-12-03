@@ -53,7 +53,11 @@
             <div class="mo-mermaid-reader__canvas" data-mo-mermaid-canvas></div>
         </div>
         @if (_roles.Length > 0) { @Legend }
-        <footer class="mo-mermaid-reader__footer" id="@_hintId"><MoIcon Icon="@MoIcons.Focus" Size="15px" /><span>@L["Markdown:Mermaid:Hint"]</span></footer>
+        <footer class="mo-mermaid-reader__footer">
+            <span id="@_hintId" class="mo-mermaid-reader__hint"><MoIcon Icon="@MoIcons.Focus" Size="15px" />@L["Markdown:Mermaid:Hint"]</span>
+            <output class="mo-vl-badge mo-vl-role--primary mo-mermaid-reader__selection" hidden
+                    data-mo-mermaid-selection aria-label="@L["Markdown:Mermaid:SelectedNode"]" aria-live="polite"></output>
+        </footer>
     </dialog>
 </div>
 
