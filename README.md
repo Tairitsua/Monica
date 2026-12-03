@@ -158,9 +158,9 @@ Applications can adopt Stable without taking a dependency on Labs. Integration p
 
 Monica includes operational Blazor surfaces for module dependencies, Building Blocks, configuration, jobs, dependency injection, telemetry, repositories, and other registered capabilities. They share a theme contract and first-party `en-US` and `zh-CN` localization resources.
 
-The one-minute demo shows JobScheduler operations, module dependency inspection, and runtime configuration:
+[![Watch Inside Monica, a 54-second tour of the operator workbenches](.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=en)
 
-https://github.com/user-attachments/assets/250e1e5f-0a78-4b8b-b832-756d682a01bd
+Follow a module dependency, inspect a failed job, trace a configuration value to its source, then open a telemetry sample and an AI tool call. The tour uses fictional retail operations from Northstar Commerce. [Explore the workbenches in Monica Docs](https://monica.dpdns.org/#example).
 
 ## Documentation and community
 

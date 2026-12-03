@@ -38,17 +38,11 @@ Monica 是面向 Agent 驱动开发的模块化 .NET 基础设施库。应用可
 - 每个组合都属于具体宿主；同一进程中的多个宿主不共享模块注册表、选项或构件目录。
 - 仓库以 `skills/` 作为 Monica Agent Skills 的唯一源码；`.agents/` 与 `.claude/` 下的投影由 `python scripts/sync_agent_skills.py --write` 按需生成，属于本地 Agent 状态、不进入 git，生成器只接管受管 Monica 目录，外部 Skill 原样保留。
 
-## 演示视频
+## 工作台导览
 
-这段一分钟演示覆盖 Monica 面向运维的几个核心界面：
+[![观看《走进 Monica》，54 秒实机工作台导览](.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
 
-- JobScheduler 运行概览、owner 定义状态、执行记录和手动触发。
-- 作业启停与历史保留策略管理，无需为后台作业手写运维页。
-- ModuleSystem 对运行中宿主的性能视图和依赖视图。
-- 运行时配置查看和主题切换。
-
-
-https://github.com/user-attachments/assets/250e1e5f-0a78-4b8b-b832-756d682a01bd
+沿着模块依赖图查看上下游，打开一次失败的作业执行，追溯生效配置的来源，再查看遥测采样和 AI 工具调用。视频使用 Northstar Commerce 的虚构零售数据。[在 Monica 文档中体验工作台](https://monica.dpdns.org/zh-CN#example)。
 
 ## JobScheduler 代码示例
 
