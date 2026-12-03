@@ -17,6 +17,12 @@ public interface IBuildingBlockCatalog
     IReadOnlyDictionary<string, Type> EnumTypes { get; }
 
     /// <summary>
+    /// Gets the visible enum types in the discovery scope, including types that share a short name.
+    /// </summary>
+    /// <remarks>Implementations that retain a wider discovery set should return it here. The default uses the visible entries in <see cref="EnumTypes"/>.</remarks>
+    IEnumerable<Type> PublicEnumTypes => EnumTypes.Values.Where(static type => type.IsVisible);
+
+    /// <summary>
     /// Gets all building blocks discovered for the host.
     /// </summary>
     /// <returns>A snapshot of the current catalog.</returns>

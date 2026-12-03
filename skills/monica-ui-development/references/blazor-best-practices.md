@@ -11,6 +11,8 @@ This reference owns Monica-specific Blazor and MudBlazor v9 component mechanics:
 - **Consistent `@ref` capture across branches:** When adjacent render branches reuse the same keyed child and the parent needs its reference for post-render interop, attach `@ref` in every branch that can produce that child so a live transition never leaves the reference null.
 - **Debounced input resets:** In MudBlazor v9, updating only the parent `Value` on a debounced `MudTextField` can leave stale input text visible while restoring rows. Capture `@ref` and await `ClearAsync()` before resetting the state owner (do not use the removed `TextUpdateSuppression` parameter); verify visible text, cleared pending debounce, and re-entering the same query.
 
+For immediate URL-backed search in interactive server components, keep the native field in charge of the typing draft. Initialize it from the URL and explicitly restore it on Clear and browser history navigation. Treat the acknowledgements for the component’s own URL writes separately so those acknowledgements cannot restore an older query over fresh input. Verify uninterrupted burst typing, the committed URL, and the visible field after Back and Forward.
+
 ### 1.4 Native Dialog Headings
 
 Use `Monica.UI.Shared.Components.Dialogs.MoDialogHeading` inside a native `MudDialog`'s `TitleContent` (or inside an intentionally headerless dialog's content) to give the modal a localized accessible name.

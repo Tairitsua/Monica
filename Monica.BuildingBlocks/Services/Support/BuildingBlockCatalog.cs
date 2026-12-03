@@ -18,6 +18,7 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
     private readonly Dictionary<string, BuildingBlock> _unitsByFullName = [];
     private readonly Dictionary<string, BuildingBlock?> _unitsByName = [];
     private readonly Dictionary<string, Type> _enumTypes = [];
+    private readonly List<Type> _publicEnumTypes = [];
     private readonly BuildingBlockFactory _unitFactory;
     private int _documentationAttached;
 
@@ -41,6 +42,8 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
     internal BuildingBlockDocumentationResolver Documentation { get; } = new(null);
 
     public IReadOnlyDictionary<string, Type> EnumTypes => _enumTypes;
+
+    public IEnumerable<Type> PublicEnumTypes => _publicEnumTypes;
 
     /// <summary>
     /// Creates and structurally completes one host catalog during module composition.
@@ -211,6 +214,10 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
         if (type.IsEnum && !type.IsGenericTypeDefinition && !type.ContainsGenericParameters)
         {
             _enumTypes.TryAdd(type.Name, type);
+            if (type.IsVisible)
+            {
+                _publicEnumTypes.Add(type);
+            }
         }
     }
 
