@@ -6,6 +6,9 @@
 @using Monica.Modules
 @inject IPageCatalog PageCatalog
 @inject IOptions<ModuleUIHostOption> Options
+@inject INavigationInterception NavigationInterception
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 <UIProviders>
 <Router AppAssembly="@typeof(AppRouter).Assembly" 
@@ -18,6 +21,27 @@
 </UIProviders>
 
 @code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var boot = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/Monica.UI/js/shell-initial-location.js");
+            // A history traversal can land between StartCircuit sampling the URL and the router attaching.
+            await NavigationInterception.EnableNavigationInterceptionAsync();
+            await boot.InvokeVoidAsync("reconcileInitialLocation", Navigation.Uri);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The document can leave while the initial render is being acknowledged.
+        }
+    }
+
     private Type ResolveLayout(Type page) => Options.Value.CatalogPageLayout is { } shellLayout
         && PageCatalog.GetRegisteredPages().Any(entry => entry.ComponentType == page)
             ? shellLayout : Options.Value.DefaultLayout;
