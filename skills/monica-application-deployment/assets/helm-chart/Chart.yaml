@@ -1,0 +1,5 @@
+apiVersion: v2
+name: monica-app
+description: Deploy a Monica host under one or more logical application identities
+type: application
+version: 0.1.0

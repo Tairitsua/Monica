@@ -1,0 +1,26 @@
+{{- if .Values.migration.hook.enabled }}
+{{- if not .Values.migration.args }}{{ fail "Specify the runner's explicit migration arguments" }}{{ end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migration
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: runner
+          image: {{ include "monica.image" (dict "root" . "family" "migration") | quote }}
+          args: {{ .Values.migration.args | toJson }}
+          envFrom:
+            - secretRef:
+                name: {{ required "Provide an existing migration Secret" .Values.migration.existingSecret | quote }}
+{{- end }}

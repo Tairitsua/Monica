@@ -1,0 +1,4 @@
+interface:
+  display_name: "Monica Application Deployment"
+  short_description: "Deploy Monica apps to Kubernetes with Helm and CI/CD"
+  default_prompt: "Use $monica-application-deployment to package and deploy a Monica application."

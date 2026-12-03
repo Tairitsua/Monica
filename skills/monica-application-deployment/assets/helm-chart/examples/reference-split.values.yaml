@@ -1,0 +1,14 @@
+deployment:
+  scope: reference
+startup:
+  ReferenceUI:
+    EnableDiagnostics: true
+workloads:
+  monica-ordering-reference:
+    appName: Ordering
+    replicas: 1
+    roles: [ordering]
+  monica-ordering-reports:
+    appName: Reports
+    replicas: 1
+    roles: [ordering.reporting]

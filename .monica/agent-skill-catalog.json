@@ -75,6 +75,7 @@
       "routes": [
         "monica-guide",
         "monica-application-building-block-development",
+        "monica-application-deployment",
         "monica-application-unit-testing",
         "monica-infra-persistence",
         "monica-infra-messaging",
@@ -103,6 +104,7 @@
           "monica-infra-web"
         ],
         "recommended": [
+          "monica-application-deployment",
           "monica-application-unit-testing"
         ],
         "conditional": [
@@ -129,6 +131,18 @@
         "recommended": [
           "monica-application-unit-testing"
         ],
+        "conditional": [],
+        "external": []
+      }
+    },
+    "monica-application-deployment": {
+      "path": "skills/monica-application-deployment",
+      "role": "capability",
+      "ownership": "monica",
+      "managed": true,
+      "dependencies": {
+        "required": ["monica-application"],
+        "recommended": [],
         "conditional": [],
         "external": []
       }
@@ -888,6 +902,7 @@
           "monica-infra-web"
         ],
         "recommended": [
+          "monica-application-deployment",
           "monica-application-unit-testing",
           "monica-contribution",
           "monica-infra-devops"

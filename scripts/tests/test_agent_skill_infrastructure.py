@@ -67,6 +67,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
 
     def test_direct_application_skill_installations_include_specification_router_without_cycles(self) -> None:
         granular_skills = {
+            "monica-application-deployment",
             "monica-application-ui",
             "monica-application-ui-development",
             "monica-application-building-block-development",
@@ -100,6 +101,11 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             self.catalog["skills"], application
         )
         self.assertIn("monica-application", application_default)
+        self.assertNotIn("monica-application-deployment", application_default)
+        self.assertIn(
+            "monica-application-deployment",
+            validator.profile_selection_closure(self.catalog["skills"], application, include_recommended=True),
+        )
         self.assertIn("monica-application-building-block-development", application_default)
         self.assertEqual(
             ["ui"], [entry["capability"] for entry in application["skills"]["conditional"]]
@@ -167,7 +173,9 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                             errors = [
                                 error
                                 for skill in selected
-                                if skill.startswith("monica-infra-") or skill == "monica-troubleshooting"
+                                if skill.startswith("monica-infra-") or skill in {
+                                    "monica-troubleshooting", "monica-application-deployment"
+                                }
                                 for error in validator.validate_reference_navigation(
                                     workspace / "skills" / skill, workspace
                                 )

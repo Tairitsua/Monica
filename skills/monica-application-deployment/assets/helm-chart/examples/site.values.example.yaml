@@ -1,0 +1,14 @@
+global:
+  imageRegistry: registry.site.example:5000
+deployment:
+  scope: orders-west
+existingSecret: orders-startup
+workloads:
+  business:
+    roles: [ordering]
+    replicas: 2
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+  integration:
+    roles: [ordering.reporting]
+    replicas: 1

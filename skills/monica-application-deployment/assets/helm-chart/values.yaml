@@ -1,0 +1,19 @@
+# The packaging stage supplies release-images.json alongside Chart.yaml.
+global:
+  imageRegistry: ""
+deployment:
+  scope: ""
+# Public Startup sections. Supply credentials from an existing Secret.
+startup: {}
+# The site provides the complete map. Each key is a logical AppId.
+workloads: {}
+# Reference an existing Secret containing .NET environment variable names.
+existingSecret: ""
+imagePullSecrets: []
+probes:
+  enabled: true
+migration:
+  hook:
+    enabled: false
+  existingSecret: ""
+  args: []

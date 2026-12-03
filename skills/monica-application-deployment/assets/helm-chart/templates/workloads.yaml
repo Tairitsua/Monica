@@ -1,0 +1,81 @@
+{{- $environment := include "monica.environment" . }}
+{{- range $appId, $workload := .Values.workloads }}
+{{- $name := include "monica.workloadName" (dict "release" $.Release.Name "appId" $appId "workload" $workload) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: {{ dig "replicas" 1 $workload }}
+  {{- with $workload.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+      annotations:
+        checksum/environment: {{ $environment | sha256sum | quote }}
+    spec:
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: host
+          image: {{ include "monica.image" (dict "root" $ "family" "host") | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ASPNETCORE_HTTP_PORTS
+              value: "8080"
+            - name: Application__AppId
+              value: {{ $appId | quote }}
+            - name: Application__EnvironmentFiles__0
+              value: /app/config/monica-environment.json
+          {{- with $.Values.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . | quote }}
+          {{- end }}
+          {{- if $.Values.probes.enabled }}
+          startupProbe:
+            httpGet: {path: /alive, port: http}
+            periodSeconds: 2
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /alive, port: http}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+          {{- end }}
+          {{- with $workload.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: environment
+              mountPath: /app/config
+              readOnly: true
+      volumes:
+        - name: environment
+          configMap:
+            name: {{ $.Release.Name }}-environment
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+{{- end }}

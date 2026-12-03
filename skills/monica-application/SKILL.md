@@ -11,6 +11,8 @@ Compose existing Building Blocks and documented infrastructure capabilities firs
 
 ## Routing
 
+- Container images, Kubernetes placement, Helm packaging, CI promotion or site upgrades: use `$monica-application-deployment`.
+
 - Runtime failures, missing routes, inactive UI, or unsuccessful infrastructure operations: use `$monica-troubleshooting` to select the failed boundary and its diagnostic guidance.
 
 - Business presentation layout, references, product navigation, or local/remote calls: use `$monica-application-ui`; implement its pages and state with `$monica-application-ui-development`.
