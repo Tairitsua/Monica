@@ -7,56 +7,34 @@
 @inject IStringLocalizer<MarkdownResource> L
 @inject MarkdownFacade MarkdownFacade
 
-<MoSideSheet Title="@L["MarkdownViewer:Dialogs:SwitchKnowledgeBaseTitle"]" Width="570px" Compact="true" InsetHeader="true" FocusSelector=".group-switcher-search input">
+<MoSideSheet Width="760px" Compact="true" InsetHeader="true" FocusSelector=".group-switcher-search input">
+    <TitleContent>
+        <MarkdownDrawerHeading Title="@L["MarkdownViewer:Dialogs:SwitchKnowledgeBaseTitle"]" Icon="@MoIcons.Library" />
+    </TitleContent>
     <HeaderContent>
-        <div class="group-switcher-dialog">
-            <p>@L["MarkdownViewer:Workbench:SwitcherHelp"]</p>
-            <div class="group-switcher-search-row">
-                <MudTextField T="string"
-                              @bind-Value="_searchText"
-                              Label="@L["MarkdownViewer:Placeholders:SearchKnowledgeBases"]"
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@MoIcons.Search"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Immediate="true"
-                              Class="group-switcher-search" />
-
-                <MudTooltip Text="@L["MarkdownViewer:Actions:Refresh"]">
-                    <MudIconButton Icon="@MoIcons.Refresh"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   aria-disabled="@_refreshing.ToString().ToLowerInvariant()"
-                                   OnClick="RefreshGroupsAsync"
-                                   Class="mo-vl-icon-button mo-vl-icon-button--regular" aria-label="@L["MarkdownViewer:Actions:Refresh"]" />
-                </MudTooltip>
-            </div>
+        <div class="group-switcher-search-row">
+            <MudTextField T="string" @bind-Value="_searchText" Class="group-switcher-search mo-vl-search-clearable"
+                          Placeholder="@L["MarkdownViewer:Placeholders:SearchKnowledgeBases"]"
+                          aria-label="@L["MarkdownViewer:Placeholders:SearchKnowledgeBases"]"
+                          Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Clearable="true" Immediate="true" />
+            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Ripple="false"
+                       aria-disabled="@_refreshing.ToString().ToLowerInvariant()" OnClick="RefreshGroupsAsync">
+                @L[_refreshing ? "MarkdownViewer:Workbench:Rescanning" : "MarkdownViewer:Workbench:Rescan"]
+            </MudButton>
         </div>
     </HeaderContent>
     <ChildContent>
         <div class="group-switcher-list">
-                @if (_refreshing)
-                {
-                    <MoContentState Loading="true" Compact="true">
-                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">
-                            @L["MarkdownViewer:States:RefreshingKnowledgeBases"]
-                        </MudText>
-                    </MoContentState>
-                }
-                else if (RefreshError is not null)
+                @if (RefreshError is not null)
                 {
                     <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["MarkdownViewer:Workbench:RescanFailed"]</MudAlert>
                 }
-                else if (FilteredGroups.Count == 0)
+                @if (FilteredGroups.Count == 0)
                 {
                     <MoContentState Compact="true">
-                        <MoIcon Icon="@MoIcons.SearchOff"
-                                 Size="2.25rem"
-                                 Class="group-switcher-empty-icon" Style="color:var(--mud-palette-text-secondary);" />
-                        <MudText Typo="Typo.body2" Color="Color.Secondary">
-                            @GetEmptyStateText()
-                        </MudText>
+                        <MoIcon Icon="@MoIcons.SearchOff" Size="22px" />
+                        <span>@GetEmptyStateText()</span>
                     </MoContentState>
                 }
                 else

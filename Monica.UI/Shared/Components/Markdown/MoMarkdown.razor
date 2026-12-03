@@ -12,9 +12,11 @@
                    HasTableOfContents="@HasTableOfContents"
                    TableOfContentsHeader="@TableOfContentsHeader"
                    EnableMermaid="@EnableMermaid"
+                   FrameMermaidReader="@FrameMermaidReader"
                    MermaidNodes="@MermaidNodes"
                    MermaidNodeActivated="@MermaidNodeActivated"
                    EnableCodeCopy="@EnableCodeCopy"
+                   FencedCodeCopyLabel="@FencedCodeCopyLabel"
                    LinkTemplate="@LinkTemplate"
                    HeadingsChanged="@HeadingsChanged" />
 </div>
@@ -50,6 +52,11 @@
     [Parameter]
     public bool EnableMermaid { get; set; } = true;
 
+    /// <summary>
+    /// Shows a labeled diagram preview and a centered, bounded reader. Defaults to the viewport reader.
+    /// </summary>
+    [Parameter] public bool FrameMermaidReader { get; set; }
+
     /// <summary>Trusted flowchart node aliases mapped to accessible labels; authored callbacks remain disabled.</summary>
     [Parameter] public IReadOnlyDictionary<string, MoMermaidNode>? MermaidNodes { get; set; }
 
@@ -63,6 +70,12 @@
     /// </summary>
     [Parameter]
     public bool EnableCodeCopy { get; set; } = true;
+
+    /// <summary>
+    /// Localized text for the copy command above ordinary fenced code blocks.
+    /// Null keeps the renderer's default code block treatment. Rendered diagrams keep their own controls.
+    /// </summary>
+    [Parameter] public string? FencedCodeCopyLabel { get; set; }
 
     /// <summary>
     /// Gets or sets whether Markdig must treat raw HTML as plain Markdown text instead of renderable markup.
@@ -140,7 +153,10 @@
         resolved.Link.Underline = source.Link.Underline;
 
         resolved.CodeBlock.Theme = source.CodeBlock.Theme;
-        resolved.CodeBlock.CopyButton = source.CodeBlock.CopyButton;
+        if (string.IsNullOrWhiteSpace(FencedCodeCopyLabel))
+        {
+            resolved.CodeBlock.CopyButton = source.CodeBlock.CopyButton;
+        }
         resolved.CodeBlock.CopyButtonText = source.CodeBlock.CopyButtonText;
 
         return resolved;

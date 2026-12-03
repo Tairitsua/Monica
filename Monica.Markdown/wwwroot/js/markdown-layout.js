@@ -167,14 +167,14 @@ class MarkdownViewerSession {
         this.pendingCallbacks.add(task);
     }
 
-    observeActiveHeading(headingDescriptors, currentAnchorId) {
+    observeActiveHeading(headingDescriptors, currentAnchorId, version) {
         if (this.disposed) {
             return;
         }
 
         this.disposeActiveHeadingTracker();
 
-        const tracker = createActiveHeadingTracker(this, headingDescriptors, currentAnchorId);
+        const tracker = createActiveHeadingTracker(this, headingDescriptors, currentAnchorId, version);
         if (!tracker) {
             return;
         }
@@ -291,13 +291,13 @@ class MarkdownViewerSession {
         return true;
     }
 
-    notifyActiveHeadingChanged(anchorId) {
+    notifyActiveHeadingChanged(anchorId, version) {
         const callbackReference = this.dotNetReference;
         if (this.disposed || !callbackReference) {
             return;
         }
 
-        const callback = callbackReference.invokeMethodAsync("OnHashChangedAsync", anchorId);
+        const callback = callbackReference.invokeMethodAsync("OnHashChangedAsync", anchorId, version);
         this.pendingCallbacks.add(callback);
         callback
             .catch(() => {
@@ -328,7 +328,7 @@ class MarkdownViewerSession {
     }
 }
 
-function createActiveHeadingTracker(session, headingDescriptors, currentAnchorId) {
+function createActiveHeadingTracker(session, headingDescriptors, currentAnchorId, version) {
     if (!Array.isArray(headingDescriptors) || headingDescriptors.length === 0) {
         return null;
     }
@@ -387,11 +387,13 @@ function createActiveHeadingTracker(session, headingDescriptors, currentAnchorId
     const tracker = {
         animationFrameId: null,
         currentAnchorId: null,
+        revealedHeading: null,
         headings,
         content,
         controls,
         session,
         scrollRoot,
+        version,
         handleResize: () => scheduleSync(tracker, false),
         handleScroll: () => scheduleSync(tracker, false),
         sync: alignCurrentAnchor => syncActiveHeading(tracker, alignCurrentAnchor)
@@ -426,7 +428,7 @@ function syncActiveHeading(tracker, alignCurrentAnchor) {
     }
 
     tracker.currentAnchorId = nextAnchorId;
-    tracker.session.notifyActiveHeadingChanged(nextAnchorId);
+    tracker.session.notifyActiveHeadingChanged(nextAnchorId, tracker.version);
 }
 
 function resolveActiveHeading(tracker, alignCurrentAnchor) {
@@ -439,8 +441,24 @@ function resolveActiveHeading(tracker, alignCurrentAnchor) {
         const currentHeading = tracker.headings.find(heading => heading.anchorId === tracker.currentAnchorId);
         if (currentHeading) {
             scrollHeadingIntoView(tracker.scrollRoot, currentHeading.element, inset);
+            tracker.revealedHeading = {
+                heading: currentHeading,
+                scrollTop: tracker.scrollRoot.scrollTop,
+                atEnd: isAtScrollEnd(tracker.scrollRoot)
+            };
             return currentHeading;
         }
+    }
+
+    if (tracker.revealedHeading) {
+        const { heading, scrollTop, atEnd } = tracker.revealedHeading;
+        // A heading near the end can be visible without reaching the activation line.
+        if (Math.abs(tracker.scrollRoot.scrollTop - scrollTop) <= 1
+            || (atEnd && isAtScrollEnd(tracker.scrollRoot))) {
+            return heading;
+        }
+
+        tracker.revealedHeading = null;
     }
 
     const outline = tracker.headings.filter(heading => heading.level <= 3);
@@ -462,6 +480,10 @@ function resolveActiveHeading(tracker, alignCurrentAnchor) {
     }
 
     return activeHeading;
+}
+
+function isAtScrollEnd(scrollRoot) {
+    return scrollRoot.scrollHeight - scrollRoot.clientHeight - scrollRoot.scrollTop <= 1;
 }
 
 function scrollHeadingIntoView(scrollRoot, headingElement, inset) {
@@ -494,10 +516,10 @@ function updateReadingProgress(tracker) {
     const progress = reader.querySelector("[data-markdown-progress]");
     const output = reader.querySelector("[data-markdown-progress-label]");
     if (!progress || !output) return;
-    const bounds = tracker.content.getBoundingClientRect();
-    const top = viewportTop(tracker.scrollRoot);
-    const distance = Math.max(1, bounds.height - tracker.scrollRoot.clientHeight);
-    const value = Math.round(Math.max(0, Math.min(1, (top - bounds.top) / distance)) * 100);
+
+    const root = tracker.scrollRoot;
+    const distance = Math.max(1, root.scrollHeight - root.clientHeight);
+    const value = Math.round(Math.max(0, Math.min(1, root.scrollTop / distance)) * 100);
     const text = value + "%";
     if (progress.value !== value) progress.value = value;
     if (output.textContent !== text) output.textContent = text;

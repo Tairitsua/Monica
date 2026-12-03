@@ -135,6 +135,8 @@
                             IsLoading="@(PageState.IsContentLoading || PageState.IsTreeLoading || PageState.CurrentGroup is null)"
                             IsTreeUnavailable="@(PageState.TreeError is not null)"
                             ContentError="@PageState.ContentError" OnRetry="PageState.ReloadAsync"
+                            IsRescanning="PageState.IsRescanning" OnRescan="PageState.RescanAsync"
+                            OnDocumentSelected="PageState.OnDocumentSelectedAsync"
                             OnLanguageChanged="PageState.OnLanguageSelectedAsync" OnClearSearchHit="PageState.ClearSearchHitAsync"
                             HeadingsChanged="PageState.OnDocumentHeadingsChangedAsync" />
                     }
@@ -146,7 +148,7 @@
                 @if (PageState.IsSidebarTemporary && PageState.ShowSidebar)
                 {
                     <MudDrawer Open="true" OpenChanged="PageState.SetSidebarOpen" Variant="DrawerVariant.Temporary"
-                               Width="min(360px, 92vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
+                               Width="min(330px, 88vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
                                aria-modal="true" data-markdown-drawer="tree" aria-label="@L["MarkdownViewer:Toolbar:DocumentTree"]">
                         <div class="doc-pane-content" @onkeydown="HandlePaneKeyDown"><MudFocusTrap>@LibraryContent</MudFocusTrap></div>
                     </MudDrawer>
@@ -154,7 +156,7 @@
                 @if (!PageState.IsAtlas && PageState.IsOutlineTemporary && PageState.ShowTableOfContents)
                 {
                     <MudDrawer Open="true" OpenChanged="PageState.SetOutlineOpen" Anchor="Anchor.Right" Variant="DrawerVariant.Temporary"
-                               Width="min(336px, 92vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
+                               Width="min(330px, 88vw)" Elevation="1" Class="doc-temporary-pane mo-viewport-drawer" role="dialog"
                                aria-modal="true" data-markdown-drawer="outline" aria-label="@L["MarkdownViewer:Navbar:Outline"]">
                         <div class="doc-pane-content" @onkeydown="HandlePaneKeyDown"><MudFocusTrap>@OutlineContent</MudFocusTrap></div>
                     </MudDrawer>

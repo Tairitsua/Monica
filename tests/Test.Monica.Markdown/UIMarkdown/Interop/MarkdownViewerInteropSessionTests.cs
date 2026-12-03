@@ -168,6 +168,35 @@ public sealed class MarkdownViewerInteropSessionTests
     }
 
     [Fact]
+    public async Task OnHashChangedAsync_WhenTrackerIsInvalidated_ShouldIgnorePreviousHeading()
+    {
+        var publishedHeadings = new List<string?>();
+        var fixture = await InteropFixture.CreateInitializedAsync(anchor =>
+        {
+            publishedHeadings.Add(anchor);
+            return Task.CompletedTask;
+        });
+        var firstTrack = fixture.ViewerSession.Plan("observeActiveHeading");
+        firstTrack.Complete();
+        await fixture.Session.RefreshHeadingTrackerAsync([], "first");
+        var previousVersion = (int)fixture.ViewerSession.Invocations.Last().Arguments[2]!;
+
+        fixture.Session.InvalidateHeadingTracker();
+        await fixture.Session.OnHashChangedAsync("previous-heading", previousVersion);
+
+        var nextTrack = fixture.ViewerSession.Plan("observeActiveHeading");
+        nextTrack.Complete();
+        await fixture.Session.RefreshHeadingTrackerAsync([], "next");
+        var currentVersion = (int)fixture.ViewerSession.Invocations.Last().Arguments[2]!;
+        await fixture.Session.OnHashChangedAsync("current-heading", currentVersion);
+
+        publishedHeadings.Should().Equal("current-heading");
+        var shutdown = fixture.ViewerSession.Plan("shutdown");
+        shutdown.Complete();
+        await fixture.Session.DisposeAsync();
+    }
+
+    [Fact]
     public async Task OnHashChangedAsync_WhenDisposed_ShouldIgnoreLateCallback()
     {
         var callbackCount = 0;
@@ -183,13 +212,13 @@ public sealed class MarkdownViewerInteropSessionTests
             .Single();
         var callbackTarget = callbackReference.Value;
 
-        await callbackTarget.OnHashChangedAsync("before-disposal");
+        await callbackTarget.OnHashChangedAsync("before-disposal", trackerVersion: 0);
         callbackCount.Should().Be(1);
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         shutdown.Complete();
         await fixture.Session.DisposeAsync();
 
-        await callbackTarget.OnHashChangedAsync("after-disposal");
+        await callbackTarget.OnHashChangedAsync("after-disposal", trackerVersion: 0);
 
         callbackCount.Should().Be(1);
     }
@@ -214,7 +243,7 @@ public sealed class MarkdownViewerInteropSessionTests
         var disposal = fixture.Session.DisposeAsync().AsTask();
         await shutdown.Started.WaitAsync(TestContext.Current.CancellationToken);
 
-        await callbackTarget.OnHashChangedAsync("during-shutdown");
+        await callbackTarget.OnHashChangedAsync("during-shutdown", trackerVersion: 0);
 
         callbackCount.Should().Be(0);
         fixture.ViewerSession.DisposeCount.Should().Be(0);

@@ -5,7 +5,7 @@
 @inject ThemeState ThemeService
 @inject IStringLocalizer<SharedResource> L
 
-<div class="mo-markdown-mermaid-block" @ref="_blockRef">
+<div class="mo-markdown-mermaid-block @(FrameReader ? "mo-markdown-mermaid-block--framed" : null)" @ref="_blockRef">
     @if (_renderError is not null)
     {
         <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Error">
@@ -17,17 +17,21 @@
         <div class="mo-markdown-mermaid-loading" role="status" data-markdown-search-ignore="true">@L["Markdown:Mermaid:Rendering"]</div>
     }
     <div class="mo-markdown-mermaid-frame">
+        @if (_diagramReady && FrameReader)
+        {
+            <div class="mo-markdown-mermaid-heading" data-markdown-search-ignore="true">
+                <span><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Markdown:Mermaid:DiagramLabel"]</span>
+                @ExpandButton
+            </div>
+        }
         <div @ref="_containerRef"
              class="mo-markdown-mermaid-surface @(!_diagramReady ? "is-pending" : null)"
              role="@(HasNodeActions ? "group" : "button")" tabindex="@(_diagramReady && !HasNodeActions ? "0" : "-1")"
              aria-disabled="@(_diagramReady ? "false" : "true")"
              aria-label="@L["Markdown:Mermaid:Open"]" aria-haspopup="dialog"></div>
-        @if (_diagramReady)
+        @if (_diagramReady && !FrameReader)
         {
-            <button type="button" class="mo-markdown-mermaid-expand" data-mo-mermaid-action="open" data-markdown-search-ignore="true"
-                    title="@L["Markdown:Mermaid:Open"]" aria-label="@L["Markdown:Mermaid:Open"]">
-                <MoIcon Icon="@MoIcons.Maximize" Size="16px" /><span>@L["Markdown:Mermaid:Expand"]</span>
-            </button>
+            @ExpandButton
         }
     </div>
     @if (_diagramReady && _roles.Length > 0)
@@ -35,18 +39,39 @@
         @Legend
     }
 
-    <dialog @ref="_dialogRef" class="mo-mermaid-reader" aria-labelledby="@_titleId" aria-describedby="@_hintId" data-markdown-search-ignore="true">
+    <dialog @ref="_dialogRef" class="mo-mermaid-reader @(FrameReader ? "mo-mermaid-reader--framed" : null)"
+            aria-labelledby="@_titleId" aria-describedby="@_hintId" data-markdown-search-ignore="true">
         <header class="mo-mermaid-reader__header">
-            <div class="mo-mermaid-reader__identity"><MoIcon Icon="@MoIcons.Maximize" Size="19px" /><span class="mo-mermaid-reader__title" id="@_titleId">@(Title ?? L["Markdown:Mermaid:Title"])</span></div>
+            <div class="mo-mermaid-reader__identity">
+                @if (FrameReader)
+                {
+                    <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="15px" /></span>
+                }
+                else
+                {
+                    <MoIcon Icon="@MoIcons.Maximize" Size="19px" />
+                }
+                <div>
+                    <span class="mo-mermaid-reader__title" id="@_titleId">@(Title ?? L[FrameReader ? "Markdown:Mermaid:FramedTitle" : "Markdown:Mermaid:Title"].Value)</span>
+                    @if (FrameReader)
+                    {
+                        <span class="mo-mermaid-reader__layout">@L["Markdown:Mermaid:Layout"]</span>
+                    }
+                </div>
+            </div>
             <div class="mo-mermaid-reader__tools" role="group" aria-label="@L["Markdown:Mermaid:Controls"]">
-                <button type="button" data-mo-mermaid-action="out" title="@L["Markdown:Mermaid:ZoomOut"]" aria-label="@L["Markdown:Mermaid:ZoomOut"]"><MoIcon Icon="@MoIcons.ZoomOut" Size="18px" /></button>
+                <button type="button" data-mo-mermaid-action="out" title="@L["Markdown:Mermaid:ZoomOut"]" aria-label="@L["Markdown:Mermaid:ZoomOut"]"><MoIcon Icon="@MoIcons.ZoomOut" Size="@(FrameReader ? "16px" : "18px")" /></button>
                 <output data-mo-mermaid-zoom aria-label="@L["Markdown:Mermaid:ZoomLevel"]" aria-live="polite">100%</output>
-                <button type="button" data-mo-mermaid-action="in" title="@L["Markdown:Mermaid:ZoomIn"]" aria-label="@L["Markdown:Mermaid:ZoomIn"]"><MoIcon Icon="@MoIcons.ZoomIn" Size="18px" /></button>
+                <button type="button" data-mo-mermaid-action="in" title="@L["Markdown:Mermaid:ZoomIn"]" aria-label="@L["Markdown:Mermaid:ZoomIn"]"><MoIcon Icon="@MoIcons.ZoomIn" Size="@(FrameReader ? "16px" : "18px")" /></button>
                 <span class="mo-mermaid-reader__separator" aria-hidden="true"></span>
-                <button type="button" data-mo-mermaid-action="reset" title="@L["Markdown:Mermaid:Reset"]">100%</button>
-                <button type="button" data-mo-mermaid-action="fit" class="mo-mermaid-reader__fit" title="@L["Markdown:Mermaid:FitHint"]"><MoIcon Icon="@MoIcons.Scan" Size="17px" /><span>@L["Markdown:Mermaid:Fit"]</span></button>
+                @if (!FrameReader) { @ResetButton }
+                <button type="button" data-mo-mermaid-action="fit" class="mo-mermaid-reader__fit" title="@L["Markdown:Mermaid:FitHint"]">
+                    @if (!FrameReader) { <MoIcon Icon="@MoIcons.Scan" Size="17px" /> }
+                    <span>@L[FrameReader ? "Markdown:Mermaid:FitToView" : "Markdown:Mermaid:Fit"]</span>
+                </button>
+                @if (FrameReader) { @ResetButton }
                 <span class="mo-mermaid-reader__separator" aria-hidden="true"></span>
-                <button type="button" data-mo-mermaid-action="close" class="mo-mermaid-reader__close" title="@L["Markdown:Mermaid:Close"]" aria-label="@L["Markdown:Mermaid:Close"]"><MoIcon Icon="@MoIcons.Close" Size="19px" /></button>
+                <button type="button" data-mo-mermaid-action="close" class="mo-mermaid-reader__close" title="@L["Markdown:Mermaid:Close"]" aria-label="@L["Markdown:Mermaid:Close"]"><MoIcon Icon="@MoIcons.Close" Size="@(FrameReader ? "17px" : "19px")" /></button>
             </div>
         </header>
         <div class="mo-mermaid-reader__viewport" data-mo-mermaid-viewport tabindex="0" role="region" aria-label="@L["Markdown:Mermaid:Canvas"]" aria-describedby="@_hintId">
@@ -54,7 +79,10 @@
         </div>
         @if (_roles.Length > 0) { @Legend }
         <footer class="mo-mermaid-reader__footer">
-            <span id="@_hintId" class="mo-mermaid-reader__hint"><MoIcon Icon="@MoIcons.Focus" Size="15px" />@L["Markdown:Mermaid:Hint"]</span>
+            <span id="@_hintId" class="mo-mermaid-reader__hint">
+                @if (!FrameReader) { <MoIcon Icon="@MoIcons.Focus" Size="15px" /> }
+                @L[FrameReader ? "Markdown:Mermaid:FramedHint" : "Markdown:Mermaid:Hint"]
+            </span>
             <output class="mo-vl-badge mo-vl-role--primary mo-mermaid-reader__selection" hidden
                     data-mo-mermaid-selection aria-label="@L["Markdown:Mermaid:SelectedNode"]" aria-live="polite"></output>
         </footer>
@@ -68,6 +96,9 @@
 
     /// <summary>Optional view title, also displayed in the immersive reader.</summary>
     [Parameter] public string? Title { get; set; }
+
+    /// <summary>Shows an inline diagram header and a centered, bounded immersive reader. Defaults to false.</summary>
+    [Parameter] public bool FrameReader { get; set; }
 
     /// <summary>Validated flowchart aliases and trusted presentation, provided by the embedding application.</summary>
     [Parameter] public IReadOnlyDictionary<string, MoMermaidNode>? Nodes { get; set; }
@@ -90,6 +121,14 @@
     private bool _diagramReady, _disposed;
     private string[] _roles = [];
     private bool HasNodeActions => NodeActivated.HasDelegate && Nodes?.Count > 0;
+    private RenderFragment ExpandButton => @<button type="button" class="mo-markdown-mermaid-expand"
+            data-mo-mermaid-action="open" data-markdown-search-ignore="true"
+            title="@L["Markdown:Mermaid:Open"]" aria-label="@L["Markdown:Mermaid:Open"]">
+        <MoIcon Icon="@MoIcons.Maximize" Size="@(FrameReader ? "13px" : "16px")" />
+        <span>@L[FrameReader ? "Markdown:Mermaid:Inspect" : "Markdown:Mermaid:Expand"]</span>
+    </button>;
+    private RenderFragment ResetButton => @<button type="button" data-mo-mermaid-action="reset"
+            title="@L["Markdown:Mermaid:Reset"]">@(FrameReader ? "100% (0)" : "100%")</button>;
     private RenderFragment Legend => @<div class="mo-mermaid-legend" role="list" aria-label="@L["Markdown:Mermaid:Legend"]">
         @foreach (var role in _roles)
         {

@@ -1,0 +1,19 @@
+<div class="drawer-heading">
+    <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@Icon" Size="16px" /></span>
+    <div>
+        <h2>@Title</h2>
+        @if (Subtitle is not null)
+        {
+            <p>@Subtitle</p>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The localized heading of the drawer.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    /// <summary>The Monica icon identifying the drawer's command.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    /// <summary>Optional context, such as the current search scope.</summary>
+    [Parameter] public string? Subtitle { get; set; }
+}

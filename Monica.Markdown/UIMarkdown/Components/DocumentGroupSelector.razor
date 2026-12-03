@@ -7,41 +7,54 @@
     @foreach (var group in Groups)
     {
         var isActive = group.Key == SelectedGroupKey;
+        var isFault = group.HasConfigurationError;
         <button type="button"
-                class="group-item @(isActive ? "active" : "")"
-                @onclick="() => OnGroupClicked(group.Key)"
+                class="group-item @(isActive ? "active" : null) @(isFault ? "is-fault" : null)"
+                @onclick="() => SelectedGroupKeyChanged.InvokeAsync(group.Key)"
                 title="@GetItemTitle(group)" aria-pressed="@isActive.ToString().ToLowerInvariant()">
-            <span class="group-mark @(group.HasConfigurationError ? "invalid" : string.Empty)" aria-hidden="true">
-                <MoIcon Icon="@MoIcons.Book" Size="1.25rem" />
+            <span class="mo-vl-tile @(isFault ? "mo-vl-role--warning" : "mo-vl-role--primary")" aria-hidden="true">
+                <MoIcon Icon="@(isFault ? MoIcons.Warning : MoIcons.Book)" Size="16px" />
             </span>
 
             <div class="group-content">
                 <div class="group-title-row">
-                    <span class="group-name">@group.Title</span>
+                    <strong class="group-name">@group.Title</strong>
 
                     <div class="group-meta">
 
-                        @if (group.HasConfigurationError)
+                        @if (isFault)
                         {
-                            <MoIcon Icon="@MoIcons.Warning"
-                                     Size="1.25rem"
-                                     Class="group-warning" Style="color:var(--mud-palette-warning);" />
+                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--warning">
+                                <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                                @L[group.IsValid ? "MarkdownViewer:Workbench:InvalidLayout" : "MarkdownViewer:Workbench:PathUnavailable"]
+                            </span>
+                        }
+                        else if (group.IsMultilingual)
+                        {
+                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info">
+                                @L["MarkdownViewer:Workbench:LanguageCount", group.Languages.Count]
+                            </span>
                         }
 
                         @if (isActive)
                         {
-                            <MoIcon Icon="@MoIcons.Check"
-                                     Size="1.25rem"
-                                     Class="group-selected" Style="color:var(--mud-palette-primary);" />
+                            <MoIcon Icon="@MoIcons.Check" Size="15px" Class="group-selected" />
                         }
                     </div>
                 </div>
 
-                <span class="group-description">@GetDescription(group)</span>
-                <span class="group-count">@(group is { IsValid: false } ? L["MarkdownViewer:Workbench:PathUnavailable"]
-                    : group.HasConfigurationError ? L["MarkdownViewer:Workbench:InvalidLayout"]
-                    : group.IsMultilingual ? L["MarkdownViewer:Dialogs:AllLanguagesCount", group.DocumentCount]
-                    : L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", group.DocumentCount])</span>
+                @if (!string.IsNullOrWhiteSpace(group.Description))
+                {
+                    <span class="group-description">@group.Description</span>
+                }
+                <div class="group-context">
+                    <span>@group.Key</span><span>@group.BasePath</span>
+                    @if (!isFault)
+                    {
+                        <span>@(group.IsMultilingual ? L["MarkdownViewer:Dialogs:AllLanguagesCount", group.DocumentCount]
+                            : L["MarkdownViewer:Navbar:KnowledgeBaseDocumentCount", group.DocumentCount])</span>
+                    }
+                </div>
             </div>
         </button>
     }
@@ -56,11 +69,6 @@
 
     [Parameter]
     public EventCallback<string> SelectedGroupKeyChanged { get; set; }
-
-    private async Task OnGroupClicked(string groupKey)
-    {
-        await SelectedGroupKeyChanged.InvokeAsync(groupKey);
-    }
 
     private static string GetDescription(MarkdownDocumentGroup group) =>
         string.IsNullOrWhiteSpace(group.Description) ? group.BasePath : group.Description;

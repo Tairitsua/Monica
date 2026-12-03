@@ -12,7 +12,7 @@
     }
     @if (ShowSidebarToggle)
     {
-        <MudIconButton Icon="@MoIcons.FolderOpen" Size="Size.Small" Class="mo-vl-icon-button mo-vl-icon-button--regular"
+        <MudIconButton Icon="@MoIcons.FolderOpen" Size="Size.Small" Variant="Variant.Outlined" Class="mo-vl-icon-button mo-vl-icon-button--regular"
                        OnClick="OnToggleSidebar" data-markdown-pane="tree"
                        aria-label="@(IsSidebarVisible ? L["MarkdownViewer:Navbar:HideSidebar"] : L["MarkdownViewer:Navbar:ShowSidebar"])"
                        aria-expanded="@IsSidebarVisible.ToString().ToLowerInvariant()" />

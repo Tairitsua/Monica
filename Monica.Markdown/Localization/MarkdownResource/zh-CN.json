@@ -5,9 +5,6 @@
     }
   },
   "MarkdownViewer": {
-    "Actions": {
-      "Refresh": "刷新"
-    },
     "Placeholders": {
       "SearchFiles": "筛选当前目录树…",
       "SearchKnowledgeBases": "查找文档库..."
@@ -15,7 +12,6 @@
     "States": {
       "LoadingDocuments": "正在加载文档...",
       "LoadingDocument": "正在加载文档内容...",
-      "RefreshingKnowledgeBases": "正在刷新文档库...",
       "NoKnowledgeBasesRegistered": "未注册任何文档库。",
       "NoKnowledgeBases": "没有可用的文档库。",
       "NoMatchingKnowledgeBases": "没有匹配的文档库。",
@@ -58,11 +54,13 @@
         "Title": "搜索文档",
         "IncludeAllKnowledgeBases": "跨文档库查询",
         "InputPlaceholder": "输入标题、主题或文件夹",
-        "Hint": "输入关键词后搜索当前文档库中的文档内容。",
+        "Hint": "输入至少 {0} 个字符以搜索标题、章节和正文。搜索会跳过配置异常的文档库。",
+        "CurrentLibraryScope": "当前文档库：{0}",
+        "AllLibrariesScope": "正在跨 {0} 个可用文档库搜索",
         "Searching": "正在搜索文档...",
         "ResultCount": "{0} 个文档",
         "MinimumQueryLength": "请输入至少 {0} 个字符。",
-        "NoResults": "没有匹配的文档。",
+        "NoResults": "没有匹配的文档。尝试缩短关键词或开启跨文档库查询。",
         "SearchFailed": "搜索失败，请重试。"
       },
       "AllLanguagesCount": "所有已注册语言 · {0} 篇文档"
@@ -121,9 +119,9 @@
       "Parity": "多语言对齐",
       "ParityTitle": "译文对齐 · {0}",
       "ParityHelp": "按文档路径与已注册语言查看译文覆盖情况。",
-      "Document": "文档",
+      "Document": "逻辑路径 / 文档",
       "OpenTranslation": "用{1}打开 {0}",
-      "Translated": "已翻译",
+      "Translated": "可用",
       "Missing": "缺失",
       "MissingCount": "{0} 项待补译",
       "Aligned": "完全对齐",
@@ -133,7 +131,15 @@
       "Valid": "有效",
       "SwitchTo": "切换到{0}",
       "UnknownDocument": "找不到文档",
-      "UnknownDocumentHelp": "分享链接中的路径与此文档库中的任何文档均不匹配。",
+      "UnknownDocumentHelp": "分享路径“{0}”与此文档库中的任何文档均不匹配。",
+      "OpenFirstDocument": "打开首篇文档",
+      "BackToAtlas": "返回文档库总览",
+      "RegisteredPath": "已注册的文档库路径",
+      "CopyPath": "复制路径",
+      "CopyCode": "复制代码",
+      "DocumentPath": "文档路径",
+      "AvailableTranslations": "可用语言",
+      "RetryDocumentHelp": "重试加载当前文档。",
       "Breadcrumbs": "文档位置",
       "Hit": "搜索命中“{0}”",
       "HitUnavailable": "当前文档中已找不到“{0}”的命中位置。",
@@ -147,8 +153,7 @@
       "SimplifiedChinese": "简体中文",
       "English": "英语",
       "ReadingProgress": "阅读进度",
-      "SearchKeyboard": "↑ ↓ 移动 · Enter 打开 · Esc 关闭",
-      "SwitcherHelp": "查找已注册的文档库并查看其可用状态。"
+      "SearchKeyboard": "↑↓ 选择 · Enter 打开并高亮 · Esc 关闭"
     }
   },
   "Navigation": {

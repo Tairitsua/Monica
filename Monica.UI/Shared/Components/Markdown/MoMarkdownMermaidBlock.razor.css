@@ -57,3 +57,110 @@
     .mo-mermaid-reader__title { font-size: 15px; }
     .mo-mermaid-reader__footer { padding: 8px 10px; font-size: 12px; }
 }
+
+.mo-markdown-mermaid-block--framed {
+    margin: 20px 0;
+    --mermaid-grid: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--mud-palette-lines-inputs) 55%, transparent) 1px, transparent 0);
+}
+.mo-markdown-mermaid-block--framed .mo-markdown-mermaid-frame {
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 12px;
+    background: var(--mud-palette-surface);
+}
+.mo-markdown-mermaid-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px 8px 14px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    background: var(--mud-palette-background-gray);
+}
+.mo-markdown-mermaid-heading > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+.mo-markdown-mermaid-heading .mo-markdown-mermaid-expand {
+    position: static;
+    min-height: 28px;
+    border-color: transparent;
+    border-radius: 6px;
+    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
+    font-weight: 600;
+}
+.mo-markdown-mermaid-heading .mo-markdown-mermaid-expand:hover {
+    background: color-mix(in srgb, var(--mud-palette-primary) 16%, var(--mud-palette-surface));
+}
+.mo-markdown-mermaid-block--framed .mo-markdown-mermaid-surface {
+    padding: 18px 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--mermaid-grid) 0 0 / 18px 18px;
+}
+.mo-markdown-mermaid-block--framed .mo-markdown-mermaid-surface:focus-visible { outline-offset: -3px; }
+.mo-markdown-mermaid-block--framed .mo-markdown-mermaid-surface:hover {
+    background-color: color-mix(in srgb, var(--mud-palette-primary) 2.5%, var(--mud-palette-surface));
+}
+
+.mo-mermaid-reader--framed {
+    inset: 0;
+    width: min(1240px, calc(100vw - 36px));
+    height: min(820px, calc(100dvh - 36px));
+    margin: auto;
+    border: 0;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--mud-palette-lines-default), 0 18px 60px color-mix(in srgb, var(--mud-palette-text-primary) 18%, transparent);
+}
+.mo-mermaid-reader--framed::backdrop {
+    background: color-mix(in srgb, var(--mud-palette-overlay-dark) 73%, transparent);
+    backdrop-filter: blur(3px);
+}
+.mo-mermaid-reader--framed .mo-mermaid-reader__header { padding: 12px 16px; gap: 10px 16px; }
+.mo-mermaid-reader--framed .mo-mermaid-reader__identity { flex-basis: auto; gap: 10px; }
+.mo-mermaid-reader--framed .mo-vl-tile { width: 30px; height: 30px; flex: none; }
+.mo-mermaid-reader--framed .mo-mermaid-reader__title {
+    display: block;
+    font-size: 14.5px;
+}
+.mo-mermaid-reader__layout {
+    display: block;
+    color: var(--mud-palette-text-secondary);
+    font: 11.5px/1.5 var(--mo-font-family-mono);
+}
+.mo-mermaid-reader--framed .mo-mermaid-reader__tools { width: auto; gap: 6px; }
+.mo-mermaid-reader--framed .mo-mermaid-reader__separator { display: none; }
+.mo-mermaid-reader--framed button {
+    min-width: 30px;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-color: var(--mud-palette-lines-inputs);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font-weight: 600;
+}
+.mo-mermaid-reader--framed button:is([data-mo-mermaid-action="in"], [data-mo-mermaid-action="out"], [data-mo-mermaid-action="close"]) {
+    min-width: 30px;
+    min-height: 30px;
+    border-color: transparent;
+    color: var(--mud-palette-text-secondary);
+}
+.mo-mermaid-reader--framed .mo-mermaid-reader__fit {
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+}
+.mo-mermaid-reader--framed .mo-mermaid-reader__close { margin-left: 0; }
+.mo-mermaid-reader--framed [data-mo-mermaid-zoom] {
+    min-width: 48px;
+    color: var(--mud-palette-text-primary);
+    font: 600 12px/1.5 var(--mo-font-family-mono);
+}
+.mo-mermaid-reader--framed .mo-mermaid-reader__viewport {
+    background: var(--mermaid-grid) 0 0 / 20px 20px var(--mud-palette-background);
+}
+.mo-mermaid-reader--framed .mo-mermaid-reader__footer { padding: 9px 16px; line-height: 1.5; }

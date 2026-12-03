@@ -47,6 +47,7 @@ public partial class DocumentGroupSwitcherDialog : IAsyncDisposable
         if (string.IsNullOrWhiteSpace(_searchText)) return true;
         var searchText = _searchText.Trim();
         return group.Title.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+               || group.Key.Contains(searchText, StringComparison.OrdinalIgnoreCase)
                || (!string.IsNullOrWhiteSpace(group.Description)
                    && group.Description.Contains(searchText, StringComparison.OrdinalIgnoreCase))
                || group.BasePath.Contains(searchText, StringComparison.OrdinalIgnoreCase);

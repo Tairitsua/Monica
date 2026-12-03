@@ -263,7 +263,11 @@
       },
       "Open": "沉浸式阅读图表",
       "Expand": "放大阅读",
+      "Inspect": "查看图表",
+      "DiagramLabel": "Mermaid 图表",
       "Title": "图表阅读",
+      "FramedTitle": "图表沉浸阅读器",
+      "Layout": "securityLevel: strict · 流程图使用本地 ELK 布局",
       "Controls": "图表视图控制",
       "ZoomOut": "缩小（−）",
       "SelectedNode": "选中的图表节点",
@@ -272,9 +276,11 @@
       "Reset": "原始大小：100%（0）",
       "FitHint": "适应窗口（F）",
       "Fit": "适应窗口",
+      "FitToView": "适配画布（F）",
       "Close": "关闭图表阅读（Esc）",
       "Canvas": "图表画布，可拖动平移",
-      "Hint": "滚轮缩放 · 拖动平移 · 方向键移动 · F 适应窗口 · 0 原始大小 · Esc 关闭"
+      "Hint": "滚轮缩放 · 拖动平移 · 方向键移动 · F 适应窗口 · 0 原始大小 · Esc 关闭",
+      "FramedHint": "拖拽或方向键平移 · 滚轮或 +/− 缩放 · F 适配 · 0 重置 · Esc 关闭"
     }
   },
   "StackTrace": {
