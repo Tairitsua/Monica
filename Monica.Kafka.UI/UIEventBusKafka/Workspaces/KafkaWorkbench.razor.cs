@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.JSInterop;
 using Monica.UI.Shared.Components.Visual;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,7 @@ using Monica.EventBus.Kafka.UIEventBusKafka.Dialogs;
 using Monica.EventBus.Kafka.UIEventBusKafka.State;
 using Monica.EventBus.Kafka.UIEventBusKafka.Support;
 using Monica.UI.Icons;
+using Monica.UI.Shell.Support;
 using MudBlazor;
 
 namespace Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
@@ -23,6 +25,7 @@ public partial class KafkaWorkbench
     [Parameter] public string? ClusterId { get; set; }
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
+    [Inject] private PageAccessEvaluator PageAccess { get; set; } = null!;
     [Inject] private ILogger<KafkaWorkbench> Logger { get; set; } = null!;
     private readonly object _workSync = new();
     private readonly CancellationTokenSource _lifetime = new();
@@ -34,6 +37,9 @@ public partial class KafkaWorkbench
     private bool _dialogInteraction;
     private volatile bool _retired;
     private bool _initializationStarted;
+    private bool _canOpenDataChannels;
+    private bool _canOpenEventBus;
+    private string? _resolvedChannelLocation;
     private ElementReference _workbenchRoot;
     private Task<IJSObjectReference>? _inspectorFocus;
     private bool _inspectorWasOpen;
@@ -65,7 +71,12 @@ public partial class KafkaWorkbench
         if (_initializationStarted) return Task.CompletedTask;
         _initializationStarted = true;
         var requested = ClusterId;
-        return TrackAsync(() => State.InitializeAsync(requested, _lifetime.Token));
+        return TrackAsync(async () =>
+        {
+            await State.InitializeAsync(requested, _lifetime.Token);
+            _canOpenDataChannels = await PageAccess.IsAuthorizedAsync(KafkaWorkbenchQuery.DATA_CHANNEL_ROUTE, _lifetime.Token);
+            _canOpenEventBus = await PageAccess.IsAuthorizedAsync(KafkaWorkbenchQuery.EVENT_BUS_ROUTE, _lifetime.Token);
+        });
     }
 
     /// <inheritdoc />
@@ -74,6 +85,7 @@ public partial class KafkaWorkbench
         if (_retired) return;
         try
         {
+            if (await TryOpenLocalChannelTargetAsync()) return;
             if (firstRender)
             {
                 _inspectorFocus = JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Kafka.UI/js/inspector-focus.js").AsTask();
@@ -89,7 +101,47 @@ public partial class KafkaWorkbench
                 await (await focus).InvokeVoidAsync("restore", _workbenchRoot);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_retired) { }
         catch (ObjectDisposedException) when (_retired) { }
+    }
+
+    private async Task<bool> TryOpenLocalChannelTargetAsync()
+    {
+        if (Workspace != KafkaWorkspace.Clusters || !State.HasLoadedConfiguration ||
+            KafkaWorkbenchQuery.Get(Navigation, "fromChannel") is not { Length: > 0 } channel ||
+            KafkaWorkbenchQuery.Get(Navigation, "target") is not ("group" or "topic") ||
+            _resolvedChannelLocation == Navigation.Uri)
+        {
+            return false;
+        }
+
+        var location = Navigation.Uri;
+        _resolvedChannelLocation = location;
+        var kind = KafkaWorkbenchQuery.Get(Navigation, "target");
+        var topic = KafkaWorkbenchQuery.Get(Navigation, "fromTopic");
+        var group = KafkaWorkbenchQuery.Get(Navigation, "fromGroup");
+        var matches = State.Integration.Bindings
+            .Where(binding => binding.ChannelId == channel && binding.ClusterId is not null &&
+                (topic is null || binding.Topic == topic) &&
+                (kind != "group" || group is null || binding.GroupId == group) &&
+                State.Clusters.Any(cluster => cluster.Config.ClusterId == binding.ClusterId))
+            .Select(binding => (binding.ClusterId, Subject: kind == "group" ? binding.GroupId : binding.Topic))
+            .Where(match => !string.IsNullOrEmpty(match.Subject))
+            .Distinct()
+            .Take(2)
+            .ToArray();
+        if (matches.Length != 1) return false;
+
+        var target = kind == "group" ? UIEventBusKafkaConsumerGroupsPage.PAGE_URL : UIEventBusKafkaTopicsPage.PAGE_URL;
+        if (!await PageAccess.IsAuthorizedAsync(target, _lifetime.Token) || _retired || location != Navigation.Uri) return false;
+
+        var match = matches[0];
+        Navigation.NavigateTo(QueryHelpers.AddQueryString(target, new Dictionary<string, string?>
+        {
+            ["cluster"] = match.ClusterId,
+            ["inspect"] = $"{kind}:{match.Subject}"
+        }), replace: true);
+        return true;
     }
 
     private string WorkspaceUrl(KafkaWorkspace workspace)

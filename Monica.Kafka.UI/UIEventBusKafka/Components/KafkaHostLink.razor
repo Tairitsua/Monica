@@ -1,0 +1,17 @@
+@if (Href is null)
+{
+    <span class="kf-cap-link @Role.ToCssClass()">@Text</span>
+}
+else
+{
+    <a class="kf-cap-link @Role.ToCssClass()" href="@Href">@Text <MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /></a>
+}
+
+@code {
+    /// <summary>Gets or sets the display text of the host binding.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    /// <summary>Gets or sets the role identifying the owning infrastructure integration.</summary>
+    [Parameter, EditorRequired] public MoVisualRole Role { get; set; }
+    /// <summary>Gets or sets the route when the destination is registered and available.</summary>
+    [Parameter] public string? Href { get; set; }
+}

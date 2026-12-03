@@ -10,6 +10,9 @@ public class KafkaOptions : CommunicationOptions<KafkaEndpoint>
 {
     /// <summary>Gets or sets the required comma-separated broker endpoints.</summary>
     public required string BootstrapServers { get; set; }
+    /// <summary>Optional management identity for operator links when the same brokers have multiple aliases.
+    /// This identifies a console cluster without changing the endpoint connection settings.</summary>
+    public string? ClusterId { get; set; }
     /// <summary>Gets or sets the required topic for an active direction.</summary>
     public string? Topic { get; set; }
     /// <summary>Gets or sets the stable group shared by replicas of the same logical input.</summary>

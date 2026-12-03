@@ -81,7 +81,44 @@
     "DeadLettered": "Dead-lettered messages",
     "Offset": "Offset {0}",
     "Counters": "Consumer counts",
-    "Unavailable": "Unavailable at capture"
+    "Unavailable": "Unavailable at capture",
+    "EngineTitle": "Kafka consumer engine runtime",
+    "States": {
+      "Polling": "Polling",
+      "Retrying": "Retrying",
+      "Recovering": "Recovering",
+      "Blocked": "Blocked",
+      "Starting": "Starting",
+      "Stopped": "Stopped"
+    },
+    "OpenConsumerGroup": "Inspect group lag in Kafka",
+    "OpenTopic": "Inspect topic in Kafka",
+    "OpenClusters": "Kafka clusters",
+    "ResolveCluster": "Open the bound Kafka group or topic when the host identifies one cluster. Otherwise, open the cluster inventory.",
+    "Backpressure": "Backpressure paused {0} of {1} partitions",
+    "BackpressureHelp": "The consumer pauses fetching on these partitions to stay within the application buffer budget.",
+    "CommitRetryCount": "Offset batch commit retrying · {0} uncommitted",
+    "CommitRetryWithBudget": "Offset batch commit retrying · {0} / {1} uncommitted",
+    "Workers": "Partitions & workers",
+    "Buffer": "Application buffer budget",
+    "Assigned": "Assigned",
+    "ActiveWorkers": "Active workers",
+    "Paused": "Paused",
+    "BufferedMessages": "Messages",
+    "BufferedBytes": "Bytes",
+    "CommitMode": "Offset commit contract",
+    "CommitBatched": "Explicit batched · {0} records or {1} ms (limit {2} uncommitted)",
+    "CommitStrict": "Strict per-record · one record per partition until the broker confirms the offset",
+    "FetchCeiling": "Fetch / receive ceiling",
+    "FetchCeilingValue": "Routine fetch {0} · receive ceiling {1}",
+    "TopicGroup": "Topic / consumer group",
+    "CopyGroupOrTopic": "Copy group ID or topic",
+    "Committed": "Committed",
+    "Uncommitted": "Uncommitted",
+    "OutputTitle": "Kafka output & cluster linkage",
+    "OutputTopic": "Target topic",
+    "CopyTopic": "Copy topic",
+    "OutputPartitioner": "Partitioner"
   },
   "Pipeline": {
     "ComponentKinds": {
@@ -195,7 +232,7 @@
     },
     "DebuggerUnavailable": "The selected message debugger is unavailable.",
     "DefaultEndpointShort": "Default",
-    "DirAttentionLabel": "Channels needing attention (unavailable, blocked, or retaining exceptions)",
+    "DirAttentionLabel": "Channels needing attention",
     "DirOfRegistered": "/ {0} registered channels",
     "DirReasons": {
       "Blocked": "Blocked Kafka",
@@ -203,7 +240,9 @@
       "Initializing": "Initializing",
       "Retained": "Retained exceptions",
       "Running": "Running clean",
-      "Unavailable": "Unavailable"
+      "Unavailable": "Unavailable",
+      "Backpressure": "Backpressure",
+      "CommitRetry": "Commit retry"
     },
     "DirShown": "In scope {0} / {1} registered",
     "DirUnifiedDesc": "Manage setup lifecycles inline beside each pipeline's endpoints, middleware, and exception pool.",
@@ -310,7 +349,9 @@
       "Provenance": "Source component provenance is not recorded by the tracker.",
       "Retaining": "{0} channels hold {1} retained exceptions ({2} lifetime across host). {3} holds the most.",
       "Separator": " ",
-      "Unavailable": "{0} unavailable ({1})."
+      "Unavailable": "{0} unavailable ({1}).",
+      "Backpressure": "{0} has paused {1} partitions due to backpressure, with {2} records uncommitted.",
+      "CommitRetry": "{0} is retrying offset commits for {1} records."
     },
     "GroupLabel": "Group",
     "HostChip": "Host",
@@ -426,6 +467,9 @@
     "TzChip": "Time zone",
     "ViewBySetup": "By setup",
     "ViewFlat": "Flat list",
-    "ViewModeLabel": "Directory view mode"
+    "ViewModeLabel": "Directory view mode",
+    "TransportScope": "Transport",
+    "BlueprintCommitRetry": "Commit retry · {0}",
+    "BlueprintBackpressure": "Backpressure · {0}/{1}"
   }
 }

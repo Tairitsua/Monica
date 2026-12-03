@@ -7,11 +7,13 @@
     var lifecycle = wireState.Length == 0 ? "" : StateKey(wireState);
     var lagTier = Q("lag");
     var sort = Q("sort");
+    var origin = Q("origin");
     var attention = groups.Where(g => g.Attention).ToArray();
     var latest = State.LatestPerformance;
-    var known = groups.Where(g => Match(q, g.Record.GroupId) || g.Metrics.Any(m => Match(q, m.TopicName))).ToArray();
-    var withLag = known.Where(g => LagFilter(g, lagTier)).ToArray();
-    var selected = withLag.Where(g => lifecycle.Length == 0 || g.State == lifecycle);
+    var known = groups.Where(g => Match(q, g.Record.GroupId) || g.Metrics.Any(m => Match(q, m.TopicName)) ||
+        g.Sources.ChannelIds.Any(channel => Match(q, channel))).ToArray();
+    var facets = known.Where(g => LagFilter(g, lagTier) && (lifecycle.Length == 0 || g.State == lifecycle)).ToArray();
+    var selected = facets.Where(g => OriginFilter(g, origin));
     var sorted = sort switch
     {
         "name" => selected.OrderBy(g => g.Record.GroupId, StringComparer.Ordinal),
@@ -84,7 +86,21 @@ else
         </header>
         <div class="kf-toolbar">
             <KafkaSearch Label="@L["Replica:SearchGroups"]" Value="@q" ValueChanged='value => Set("q", value)' />
-            @if (q.Length + lifecycle.Length + lagTier.Length + sort.Length > 0)
+            @if (groups.Any(group => group.Sources.IsLocal) || origin.Length > 0)
+            {
+                <div class="mo-vl-chips" role="group" aria-label="@L["Replica:HostOrigin:Label"]">
+                    @foreach (var (key, label, role) in Origins)
+                    {
+                        var count = facets.Count(group => OriginFilter(group, key));
+                        @if (count > 0 || key.Length == 0 || origin == key)
+                        {
+                            <MoFilterChip Pill="true" Label="@label" Count="@count" Role="@role" Selected="@(origin == key)"
+                                          SelectedChanged='() => Toggle("origin", key)' />
+                        }
+                    }
+                </div>
+            }
+            @if (q.Length + lifecycle.Length + lagTier.Length + sort.Length + origin.Length > 0)
             {
                 <div class="mo-vl-chips" role="group" aria-label="@L["Replica:LifecycleMix"]">
                     @if (lifecycle.Length > 0)
@@ -98,7 +114,7 @@ else
                                       Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("lag", null)' />
                     }
                     <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small"
-                               OnClick='() => Clear("q", "state", "lag", "sort")'>@L["Replica:ClearFilters"]</MudButton>
+                               OnClick='() => Clear("q", "state", "lag", "origin", "sort")'>@L["Replica:ClearFilters"]</MudButton>
                 </div>
             }
             <div class="kf-sort">
@@ -132,7 +148,10 @@ else
                         <tr class="kf-data-row" @key="name">
                             <td data-label="@L["Replica:GroupIdentity"]">
                                 <div class="kf-cell-stack">
-                                    <a href="@url" class="mo-vl-link mo-vl-link--record mo-vl-mono">@name</a>
+                                    <div class="kf-cell-tags">
+                                        <a href="@url" class="mo-vl-link mo-vl-link--record mo-vl-mono">@name</a>
+                                        <KafkaHostTags EventBus="row.Sources.HasEventBus" Channels="row.Sources.ChannelIds.Count" />
+                                    </div>
                                     @if (row.Metrics.Count != 0)
                                     {
                                         <small class="mo-vl-mono">@string.Join(", ", row.Metrics.Select(metric => metric.TopicName))</small>
@@ -180,6 +199,22 @@ else
         "preparing" => "PREPARINGREBALANCE",
         "completing" => "COMPLETINGREBALANCE",
         _ => key.ToUpperInvariant()
+    };
+
+    private (string Key, string Label, MoVisualRole Role)[] Origins =>
+    [
+        ("", L["Replica:All"], MoVisualRole.Primary),
+        ("eventbus", L["Replica:HostOrigin:EventBus"], MoVisualRole.Primary),
+        ("datachannel", L["Replica:HostOrigin:DataChannel"], MoVisualRole.Third),
+        ("external", L["Replica:HostOrigin:External"], MoVisualRole.Neutral)
+    ];
+
+    private static bool OriginFilter(KafkaGroupEvidence group, string key) => key switch
+    {
+        "eventbus" => group.Sources.HasEventBus,
+        "datachannel" => group.Sources.HasDataChannel,
+        "external" => !group.Sources.IsLocal,
+        _ => true
     };
 
     private static bool LagFilter(KafkaGroupEvidence group, string key) =>

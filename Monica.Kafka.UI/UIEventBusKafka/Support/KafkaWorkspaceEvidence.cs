@@ -96,9 +96,25 @@ internal static class KafkaWorkspaceEvidence
     public static string Proportion(double? value, double maximum) =>
         (maximum > 0 ? Math.Clamp((value ?? 0) / maximum * 100, 0, 100) : 0).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
+    public static KafkaHostSources ClusterSources(EventBusKafkaPageState state, KafkaClusterSummary cluster) =>
+        Sources(state.Integration.Bindings.Where(binding => binding.ClusterId == cluster.Config.ClusterId), cluster.HasEventBus);
+
+    public static KafkaHostSources GroupSources(EventBusKafkaPageState state, string groupId, string? topic = null) =>
+        Sources(state.Integration.Bindings.Where(binding => state.SelectedClusterId is { } clusterId &&
+            binding.ClusterId == clusterId && binding.GroupId == groupId && (topic is null || binding.Topic == topic)));
+
+    private static KafkaHostSources Sources(IEnumerable<KafkaHostBinding> bindings, bool hasEventBus = false)
+    {
+        var local = bindings.ToArray();
+        return new(hasEventBus || local.Any(binding => binding.ChannelId is null),
+            local.Select(binding => binding.ChannelId).OfType<string>().Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
+    }
+
     public static IReadOnlyList<KafkaGroupEvidence> Groups(EventBusKafkaPageState state)
     {
         var rows = (state.LatestPerformance?.ConsumerGroupMetrics ?? []).ToLookup(row => row.GroupId, StringComparer.Ordinal);
+        var origins = state.Integration.Bindings.Where(binding => state.SelectedClusterId is { } clusterId &&
+            binding.ClusterId == clusterId && binding.GroupId is not null).ToLookup(binding => binding.GroupId, StringComparer.Ordinal);
         return state.ConsumerGroups.Select(group =>
         {
             var metrics = rows[group.GroupId].ToArray();
@@ -108,13 +124,19 @@ internal static class KafkaWorkspaceEvidence
                 : group.TotalLag;
             var unassigned = metrics.Sum(metric => metric.Members.Where(member => string.IsNullOrWhiteSpace(member.ConsumerId))
                 .Sum(member => member.Partitions.Count));
-            return new KafkaGroupEvidence(group, StateKey(group.State), lag, unassigned, metrics, hasError);
+            return new KafkaGroupEvidence(group, StateKey(group.State), lag, unassigned, metrics, hasError, Sources(origins[group.GroupId]));
         }).ToArray();
     }
 }
 
+internal sealed record KafkaHostSources(bool HasEventBus, IReadOnlyList<string> ChannelIds)
+{
+    public bool HasDataChannel => ChannelIds.Count != 0;
+    public bool IsLocal => HasEventBus || HasDataChannel;
+}
+
 internal sealed record KafkaGroupEvidence(KafkaConsumerGroupSummary Record, string State, long? Lag, int Unassigned,
-    IReadOnlyList<KafkaConsumerGroupTopicMetrics> Metrics, bool HasError)
+    IReadOnlyList<KafkaConsumerGroupTopicMetrics> Metrics, bool HasError, KafkaHostSources Sources)
 {
     public bool Attention => HasError || State is "dead" or "preparing" or "completing" || (State == "empty" && Lag > 0);
     public string LagTier => Lag switch { null => "error", >= 1000 => "high", > 0 => "low", _ => "zero" };

@@ -1,0 +1,19 @@
+@inject IStringLocalizer<EventBusKafkaResource> L
+
+@if (EventBus)
+{
+    <span class="kf-origin-tag mo-vl-role--primary">@L["Replica:HostOrigin:EventBus"]</span>
+}
+@if (Channels > 0)
+{
+    <span class="kf-origin-tag mo-vl-role--third">@(ShowCount ? L["Replica:HostOrigin:DataChannelCount", Channels] : L["Replica:HostOrigin:DataChannel"])</span>
+}
+
+@code {
+    /// <summary>Shows provenance from the host's registered Kafka EventBus transport.</summary>
+    [Parameter] public bool EventBus { get; set; }
+    /// <summary>Number of DataChannel pipelines associated with this cluster or group.</summary>
+    [Parameter] public int Channels { get; set; }
+    /// <summary>Includes the channel population on the tag when the surrounding summary needs it.</summary>
+    [Parameter] public bool ShowCount { get; set; }
+}

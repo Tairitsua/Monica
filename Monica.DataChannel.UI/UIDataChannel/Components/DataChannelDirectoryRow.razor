@@ -11,7 +11,7 @@
 <tr class="dc-ch-row @(Channel.NeedsAttention ? "is-attention" : null)">
     <td data-label="@L["Design:Cols:Channel"]">
         <div class="dc-cell-channel">
-            <a class="dc-link mono" href="@pipeline">@id</a>
+            <a class="dc-link mono" href="@pipeline">@DataChannelVisual.BreakableIdentifier(id)</a>
             <span class="dc-sub">
                 <span>@(Channel.Group ?? L["Workbench:Ungrouped"].Value)</span>
                 @if (Query.Flat && Channel.Setup?.Owner is { } owner)
@@ -59,6 +59,18 @@
             {
                 <a class="dc-pill is-btn mo-vl-role--error mono" href="@Query.Open(id, "endpoints").Url(false)"
                    title="@L["KafkaInput:Offset", blocked.Offset]">@L["Design:BlueprintBlockedShort", blocked.Partition]</a>
+            }
+            else if (Channel.HasCommitRetry)
+            {
+                <a class="dc-pill is-btn mo-vl-role--error mono" href="@Query.Open(id, "endpoints").Url(false)">
+                    @L["Design:BlueprintCommitRetry", Channel.UncommittedRetry.ToString("N0")]
+                </a>
+            }
+            else if (Channel.HasBackpressure)
+            {
+                <a class="dc-pill is-btn mo-vl-role--warning mono" href="@Query.Open(id, "endpoints").Url(false)">
+                    @L["Design:BlueprintBackpressure", Channel.PausedByBackpressure, Channel.AssignedPartitions]
+                </a>
             }
         </div>
     </td>

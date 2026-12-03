@@ -37,6 +37,7 @@ public sealed partial class KafkaConsumerEngine(
     private Task? _stop;
     private long _epoch;
     private long _workSequence;
+    private long _commitFailureSequence;
     private long _received;
     private long _processed;
     private long _committed;
@@ -329,6 +330,7 @@ public sealed partial class KafkaConsumerEngine(
         {
             // A service poll may assign a partition or return a record larger than the available byte budget.
             state.DeferredBytes = size;
+            state.PausedForCapacity = !_drainRequested && state.Blocked is null && !IsRetiring(state.Partition);
             consumer.Seek(record.TopicPartitionOffset);
             PausePartition(consumer, state.Partition);
             return;
@@ -465,11 +467,11 @@ public sealed partial class KafkaConsumerEngine(
                     || (waitingPeer ??= HasWaitingPartition(consumer));
 
             // A byte-deferred partition drains its admitted backlog before reopening native prefetch.
-            var pause = state.BufferPaused || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes
-                || (state.DeferredBytes > 0 && (state.Head is not null || !CanFit(state.DeferredBytes, buffered, bytes)))
-                || _drainRequested || state.Blocked is not null
-                || IsRetiring(state.Partition);
-            if (pause) PausePartition(consumer, state.Partition);
+            var capacity = state.BufferPaused || buffered >= options.MaxBufferedMessages || bytes >= options.MaxBufferedBytes
+                || (state.DeferredBytes > 0 && (state.Head is not null || !CanFit(state.DeferredBytes, buffered, bytes)));
+            var fenced = _drainRequested || state.Blocked is not null || IsRetiring(state.Partition);
+            state.PausedForCapacity = capacity && !fenced;
+            if (capacity || fenced) PausePartition(consumer, state.Partition);
             else if (_paused.Remove(state.Partition))
             {
                 consumer.Resume([state.Partition]);
@@ -565,13 +567,25 @@ public sealed partial class KafkaConsumerEngine(
 
     private void PublishSnapshot()
     {
-        var blocked = _partitions.Values.Where(state => state.Blocked is not null).Select(state => state.Blocked!).ToArray();
-        var stateName = blocked.Length > 0 ? "Blocked"
-            : _partitions.Values.Any(state => state.Checkpoint.Failed) ? "Recovering"
-            : _partitions.Values.Any(state => state.Head is not null && !state.IsRunning && state.Attempts > 0) ? "Retrying"
-            : _state;
+        List<KafkaBlockedPartition>? blocked = null;
+        OffsetCheckpoint? lastFailure = null;
+        var pressure = 0;
+        var retrying = false;
+        foreach (var state in _partitions.Values)
+        {
+            if (state.Blocked is { } failure) (blocked ??= []).Add(failure);
+            else if (state.PausedForCapacity && !_drainRequested && _paused.Contains(state.Partition)) pressure++;
+            if (state.Checkpoint.Failed && (lastFailure is null || state.Checkpoint.FailureSequence > lastFailure.FailureSequence))
+                lastFailure = state.Checkpoint;
+            if (state.Head is not null && !state.IsRunning && state.Attempts > 0) retrying = true;
+        }
+        var stateName = blocked is not null ? "Blocked" : lastFailure is not null ? "Recovering" : retrying ? "Retrying" : _state;
         Volatile.Write(ref _snapshot, new(stateName, _partitions.Count, _paused.Count, BufferedCount(), ActiveWorkCount(),
-            _received, _processed, _committed, Array.AsReadOnly(blocked)) { SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered, UncommittedMessages = _uncommitted });
+            _received, _processed, _committed, blocked is null ? [] : blocked.AsReadOnly())
+        {
+            BufferedBytes = BufferedBytes(), BackpressurePausedPartitions = pressure, LastCommitError = lastFailure?.Error,
+            SkippedMessages = _skipped, DeadLetteredMessages = _deadLettered, UncommittedMessages = _uncommitted
+        });
         reportAvailability(stateName is "Recovering" or "Retrying" or "Blocked" or "Stopped");
     }
 
@@ -594,6 +608,7 @@ public sealed partial class KafkaConsumerEngine(
         internal long DeferredBytes { get; set; }
         internal long NextAcceptedOffset { get; private set; }
         internal bool BufferPaused { get; set; }
+        internal bool PausedForCapacity { get; set; }
         internal long NextShareCheck { get; set; }
 
         internal void Enqueue(ConsumeResult<byte[], byte[]> record, long size)

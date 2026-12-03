@@ -1,7 +1,7 @@
 {
   "Pages": {
     "EventBusKafka": {
-      "Title": "Kafka EventBus"
+      "Title": "Kafka"
     }
   },
   "Common": {
@@ -166,20 +166,20 @@
     }
   },
   "Workbench": {
-    "Eyebrow": "基础设施 · Kafka EventBus",
+    "Eyebrow": "基础设施 · Kafka",
     "NavigationLabel": "Kafka 工作区",
     "ClusterContext": "当前集群",
     "UnavailableCluster": "当前配置中没有此集群，未替换为其他集群。",
     "CategoryDescription": "配置代理访问，检查主题与消费组，并查看基于位点的性能证据。",
     "Titles": {
-      "Overview": "Kafka 集成概览",
+      "Overview": "Kafka 概览",
       "Clusters": "集群配置",
       "Topics": "主题管理",
       "ConsumerGroups": "消费组",
       "Performance": "采样与性能"
     },
     "Descriptions": {
-      "Overview": "了解当前 EventBus 集成方式，以及主机可读取的代理与运行证据。",
+      "Overview": "查看主机的 Kafka 绑定、当前集群和运行证据。",
       "Clusters": "管理访问配置，通过真实连接检查确认集群可用性。",
       "Topics": "检查当前集群的主题拓扑、保留策略与消息记录。",
       "ConsumerGroups": "检查消费组状态、成员、分区分配与提交位点。",
@@ -188,7 +188,6 @@
   },
   "Replica": {
     "Active": "当前",
-    "ActiveGroups": "稳定消费组",
     "All": "全部",
     "ApplicationInternal": "应用 / 内部主题",
     "ApplicationTopics": "应用主题",
@@ -204,7 +203,6 @@
     "BootstrapSecurity": "引导地址 / 安全",
     "BrokerDefault": "Broker 默认",
     "BrokerInventory": "Broker 与资源数",
-    "BrokerMetadata": "Broker 元数据",
     "BrokerNodes": "Broker 节点",
     "Captured": "采集时间",
     "CaptureNow": "立即采样",
@@ -258,7 +256,7 @@
     "GroupInventory": "消费组清单",
     "GroupLagIncomplete": "部分消费位点不可用。",
     "GroupMemberPopulation": "{0} 个已验证在线成员",
-    "GroupMetadata": "消费组描述",
+    "GroupMetadata": "消费组",
     "GroupPopulation": "/ 共 {0} 个消费组",
     "GroupsNeedingAttention": "需关注的消费组",
     "GroupState": {
@@ -270,7 +268,7 @@
       "unknown": "未知状态"
     },
     "GroupTriageDetail": "积压 {0} · {1} 个分区未分配",
-    "HostCluster": "宿主 / 集群",
+    "HostCluster": "主机与集群",
     "HostDefinition": "请在宿主配置中删除此集群定义。",
     "HotPartition": "P{0} 占保留位点的 {1}",
     "Hours": "{0} 小时",
@@ -302,7 +300,7 @@
     "NotCollected": "未采集",
     "NothingToTriage": "没有需要立即排查的条目。",
     "OffsetOnly": "速率来自 Kafka 位点。控制台未采集 JMX 指标。",
-    "OffsetSamples": "位点采样",
+    "OffsetSamples": "位点性能采样",
     "OutOfConfigured": "/ {0} 个已配置",
     "Overrides": "{0} 个生效的集群记录覆盖了同标识的其他定义。",
     "OverviewCalm": "已检查 {0} 个主题和 {1} 个消费组。当前未发现元数据或消费组生命周期异常。",
@@ -402,7 +400,7 @@
     "TopicFaults": "元数据异常",
     "TopicIdentity": "主题标识",
     "TopicInventory": "主题清单",
-    "TopicMetadata": "主题元数据",
+    "TopicMetadata": "主题管理",
     "TopicPopulation": "/ 共 {0} 个主题（{1} 个内部主题）",
     "TopicScope": {
       "application": "应用",
@@ -429,8 +427,53 @@
     "Unconsumed": "没有关联消费组",
     "Unlimited": "无期限",
     "UseCluster": "切换到此集群",
-    "Verified": "已验证",
     "WriteRate": "写入速率",
-    "ZeroStates": "零项：{0}"
+    "ZeroStates": "零项：{0}",
+    "HostOrigin": {
+      "Label": "本机归属",
+      "EventBus": "EventBus",
+      "DataChannel": "DataChannel",
+      "DataChannelCount": "DataChannel（{0}）",
+      "External": "外部 / 对端",
+      "LocalBindings": "本机运行态绑定",
+      "NoLocalBindings": "仅管理",
+      "ChannelIdentity": "DataChannel · {0}",
+      "DataChannelOwner": "本机 DataChannel 管道 {0}。在端点详情中可查看缓冲压力和位点提交。",
+      "EventBusOwner": "本机通过 EventBus.Kafka 为此消费组注册了订阅。",
+      "OpenDataChannel": "查看 DataChannel 引擎",
+      "OpenEventBus": "查看 EventBus 订阅",
+      "PublishSubscribe": "EventBus 发布 / 订阅",
+      "Pipelines": "DataChannel 管道",
+      "OneChannel": "{0} 个通道",
+      "ManyChannels": "{0} 个通道",
+      "Ready": "就绪",
+      "NotReady": "未就绪",
+      "NotRegistered": "未注册",
+      "Unbound": "未绑定",
+      "JmxNone": "未配置",
+      "Integration": "主机集成",
+      "ManagementNote": "主机运行独立 Kafka 控制台，可探测已配置的代理、管理主题、检查消费组和采集位点。",
+      "NoEventBusNote": "主机通过 DataChannel 使用 Kafka。可在已验证的集群中管理主题、查看消费组和采集位点。"
+    },
+    "IntegrationModes": {
+      "NotConfigured": "未配置",
+      "DirectKafka": "EventBus（直接 Kafka）",
+      "Unknown": "未知",
+      "ManagementOnly": "仅管理",
+      "DataChannel": "仅 DataChannel",
+      "EventBusAndDataChannel": "EventBus + DataChannel"
+    },
+    "ConduitClusters": "集群",
+    "ConduitTopics": "全部主题",
+    "ConduitGroups": "全部消费组",
+    "ConduitGrowing": "积压增长 +{0} 条/秒",
+    "ConduitDraining": "积压消化 −{0} 条/秒",
+    "ConduitBalanced": "读写平衡 {0} 条/秒",
+    "ConduitPartitions": "{0} 个分区",
+    "ConduitTopicRisk": "元数据故障 / RF=1",
+    "ConduitUnconsumed": "无消费的业务主题",
+    "ConduitLag": "消费总积压",
+    "ConduitGroupMix": "稳定 / 异常消费组",
+    "ConduitDeficits": "消费慢于写入"
   }
 }

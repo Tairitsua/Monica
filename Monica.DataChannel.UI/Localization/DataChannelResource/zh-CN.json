@@ -81,7 +81,44 @@
     "DeadLettered": "已转发死信数",
     "Offset": "偏移量 {0}",
     "Counters": "消费计数",
-    "Unavailable": "采集时未取得计数"
+    "Unavailable": "采集时未取得计数",
+    "EngineTitle": "Kafka 消费引擎运行态",
+    "States": {
+      "Polling": "轮询中",
+      "Retrying": "重试中",
+      "Recovering": "恢复中",
+      "Blocked": "已阻塞",
+      "Starting": "启动中",
+      "Stopped": "已停止"
+    },
+    "OpenConsumerGroup": "在 Kafka 查看消费组积压",
+    "OpenTopic": "在 Kafka 查看主题",
+    "OpenClusters": "Kafka 集群",
+    "ResolveCluster": "主机能确定唯一集群时打开对应的消费组或主题，否则打开集群列表。",
+    "Backpressure": "背压暂停了 {0} / {1} 个分区",
+    "BackpressureHelp": "消费引擎暂停拉取这些分区的记录，以限制应用层缓冲占用。",
+    "CommitRetryCount": "位点批量提交重试中 · {0} 条待提交",
+    "CommitRetryWithBudget": "位点批量提交重试中 · {0} / {1} 条待提交",
+    "Workers": "分区与处理并发",
+    "Buffer": "应用层缓冲预算",
+    "Assigned": "已分配",
+    "ActiveWorkers": "活跃工作器",
+    "Paused": "已暂停",
+    "BufferedMessages": "消息数",
+    "BufferedBytes": "字节数",
+    "CommitMode": "位点提交方式",
+    "CommitBatched": "显式批量提交 · {0} 条或 {1} 毫秒（待提交上限 {2} 条）",
+    "CommitStrict": "严格逐条提交 · 每个分区等代理确认位点后再处理下一条",
+    "FetchCeiling": "拉取 / 接收上限",
+    "FetchCeilingValue": "常规拉取 {0} · 接收上限 {1}",
+    "TopicGroup": "主题 / 消费组",
+    "CopyGroupOrTopic": "复制消费组 ID 或主题",
+    "Committed": "已提交",
+    "Uncommitted": "待提交",
+    "OutputTitle": "Kafka 输出与关联集群",
+    "OutputTopic": "目标主题",
+    "CopyTopic": "复制主题",
+    "OutputPartitioner": "分区器"
   },
   "Pipeline": {
     "ComponentKinds": {
@@ -195,7 +232,7 @@
     },
     "DebuggerUnavailable": "未找到可用的消息调试器。",
     "DefaultEndpointShort": "默认端点",
-    "DirAttentionLabel": "当前需关注通道（未就绪、阻塞或保留异常）",
+    "DirAttentionLabel": "需要关注的通道",
     "DirOfRegistered": "/ {0} 条已注册通道",
     "DirReasons": {
       "Blocked": "Kafka 分区阻塞",
@@ -203,7 +240,9 @@
       "Initializing": "正在初始化",
       "Retained": "有保留异常",
       "Running": "运行正常",
-      "Unavailable": "不可用"
+      "Unavailable": "不可用",
+      "Backpressure": "背压暂停",
+      "CommitRetry": "提交重试"
     },
     "DirShown": "范围内 {0} / 已注册 {1}",
     "DirUnifiedDesc": "按组合管理生命周期并查看每条管道的端点流向、中间件链与异常留存，或切换平铺列表。",
@@ -310,7 +349,9 @@
       "Provenance": "可观察跟踪器不记录来源组件。",
       "Retaining": "{0} 条通道当前保留 {1} 条异常（全宿主累计 {2} 条，其中 {3} 留存最多）。",
       "Separator": " ",
-      "Unavailable": "{0} 条通道不可用（{1}）。"
+      "Unavailable": "{0} 条通道不可用（{1}）。",
+      "Backpressure": "{0} 因背压暂停了 {1} 个分区，{2} 条记录待提交。",
+      "CommitRetry": "{0} 正在恢复批量提交，{1} 条记录待提交。"
     },
     "GroupLabel": "分组",
     "HostChip": "宿主",
@@ -426,6 +467,9 @@
     "TzChip": "时区",
     "ViewBySetup": "按组合",
     "ViewFlat": "平铺列表",
-    "ViewModeLabel": "目录视图方式"
+    "ViewModeLabel": "目录视图方式",
+    "TransportScope": "传输类型",
+    "BlueprintCommitRetry": "提交重试 · {0}",
+    "BlueprintBackpressure": "背压暂停 · {0}/{1}"
   }
 }

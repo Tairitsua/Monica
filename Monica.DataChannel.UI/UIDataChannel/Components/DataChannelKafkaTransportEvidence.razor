@@ -1,0 +1,265 @@
+@using Microsoft.AspNetCore.WebUtilities
+@using Monica.DataChannel.Abstractions.Communication
+@using Monica.UI.Shell.Support
+@inject IStringLocalizer<DataChannelResource> L
+@inject PageAccessEvaluator PageAccess
+
+@if (Endpoint.Transport is { } transport)
+{
+    @if (Endpoint.InputStatus is { } input)
+    {
+        <div class="dc-kafka-box">
+            <div class="dc-kf-head">
+                <div class="dc-kf-head-id">
+                    <h4>@L["KafkaInput:EngineTitle"]</h4>
+                    @if (input.Progress is { State: { } state })
+                    {
+                        <span class="dc-kf-state @StateRole(state).ToCssClass()">
+                            <i aria-hidden="true"></i>@StateText(state)
+                        </span>
+                    }
+                </div>
+                @Destination(transport, inbound: true)
+            </div>
+
+            @if (input.Progress is { } progress)
+            {
+                @foreach (var blocked in progress.BlockedPartitions)
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Design:Sheet:KafkaBlockedAlert", blocked.Partition, Number(blocked.Offset)]">
+                        @L["Design:Sheet:KafkaBlockedHelp"]
+                        <div class="mono">@blocked.Topic · @blocked.Reason</div>
+                    </MoSemanticCallout>
+                }
+                @if (progress.LastCommitError is { } error)
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Error" Title="@(input.Limits is { } budget
+                        ? L["KafkaInput:CommitRetryWithBudget", Number(progress.UncommittedMessages), budget.MaxUncommittedMessages]
+                        : L["KafkaInput:CommitRetryCount", Number(progress.UncommittedMessages)])">@error</MoSemanticCallout>
+                }
+                else if (progress.BackpressurePausedPartitions > 0)
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["KafkaInput:Backpressure", progress.BackpressurePausedPartitions, progress.AssignedPartitions]">
+                        @L["KafkaInput:BackpressureHelp"]
+                    </MoSemanticCallout>
+                }
+
+                @if (input.Limits is { } limits)
+                {
+                    <div class="dc-kf-grid">
+                        <div class="dc-kf-card">
+                            <strong>@L["KafkaInput:Workers"]</strong>
+                            @Meter(L["KafkaInput:ActiveWorkers"], $"{progress.ActiveWorkers} / {limits.MaxConcurrentPartitions}",
+                                progress.ActiveWorkers, limits.MaxConcurrentPartitions, MoVisualRole.Primary)
+                            <div class="dc-kf-stat-pair">
+                                <span>@L["KafkaInput:Assigned"] <b class="mono">@Number(progress.AssignedPartitions)</b></span>
+                                <span class="@(progress.PausedPartitions > 0 ? RoleText(progress.LastCommitError is not null || progress.BlockedPartitions.Count > 0 ? MoVisualRole.Error : MoVisualRole.Warning) : null)">
+                                    @L["KafkaInput:Paused"] <b class="mono">@progress.PausedPartitions / @progress.AssignedPartitions</b>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="dc-kf-card">
+                            <strong>@L["KafkaInput:Buffer"]</strong>
+                            @Meter(L["KafkaInput:BufferedMessages"], $"{progress.BufferedMessages} / {limits.MaxBufferedMessages}",
+                                progress.BufferedMessages, limits.MaxBufferedMessages, BudgetRole(progress.BufferedMessages, limits.MaxBufferedMessages))
+                            @Meter(L["KafkaInput:BufferedBytes"], $"{Bytes(progress.BufferedBytes)} / {Bytes(limits.MaxBufferedBytes)}",
+                                progress.BufferedBytes, limits.MaxBufferedBytes, BudgetRole(progress.BufferedBytes, limits.MaxBufferedBytes))
+                        </div>
+                    </div>
+                }
+                <dl class="dc-kf-funnel">
+                    @Count(L["KafkaInput:Processed"], progress.ProcessedMessages)
+                    @Count(L["KafkaInput:Committed"], progress.CommittedMessages)
+                    <div>
+                        <dt>@L["KafkaInput:Uncommitted"]</dt>
+                        <dd class="mono @RoleText(UncommittedRole(progress, input.Limits))">
+                            @Number(progress.UncommittedMessages)
+                            @if (input.Limits is { } pending)
+                            {
+                                <small> / @pending.MaxUncommittedMessages</small>
+                            }
+                        </dd>
+                    </div>
+                    @if (input.Disposition == InputFailureDisposition.DeadLetter)
+                    {
+                        @Count(L["KafkaInput:DeadLettered"], progress.DeadLetteredMessages)
+                    }
+                    else
+                    {
+                        @Count(L["KafkaInput:Skipped"], progress.SkippedMessages)
+                    }
+                </dl>
+            }
+            else
+            {
+                <p class="dc-kf-muted">@L["KafkaInput:Unavailable"]</p>
+            }
+
+            <dl class="dc-key-values">
+                @if (input.Limits is { } configuration)
+                {
+                    <div>
+                        <dt>@L["KafkaInput:CommitMode"]</dt>
+                        <dd>@(configuration.CommitBatchSize == 1
+                            ? L["KafkaInput:CommitStrict"]
+                            : L["KafkaInput:CommitBatched", configuration.CommitBatchSize, Number((long)configuration.CommitInterval.TotalMilliseconds), configuration.MaxUncommittedMessages])</dd>
+                    </div>
+                    @if (configuration.ConsumerReceiveMessageMaxBytes is { } receive)
+                    {
+                        <div><dt>@L["KafkaInput:FetchCeiling"]</dt><dd class="mono">@L["KafkaInput:FetchCeilingValue", Bytes(configuration.ConsumerFetchMaxBytes), Bytes(receive)]</dd></div>
+                    }
+                }
+                <div><dt>@L["KafkaInput:FailurePolicy"]</dt><dd>@DataChannelPresentation.FailurePolicy(input, L)</dd></div>
+                @if (input.Disposition == InputFailureDisposition.DeadLetter && input.DeadLetterTopic is { } deadLetter)
+                {
+                    <div><dt>@L["KafkaInput:DeadLetterTopic"]</dt><dd class="mono">@deadLetter</dd></div>
+                }
+                @if (transport.Topic is { } topic)
+                {
+                    <div>
+                        <dt>@L["KafkaInput:TopicGroup"]</dt>
+                        <dd><span class="mono">@topic @GroupSuffix(transport.ConsumerGroupId)</span>
+                            <MoCopyButton Value="@(transport.ConsumerGroupId ?? topic)" Label="@L["KafkaInput:CopyGroupOrTopic"]" />
+                        </dd>
+                    </div>
+                }
+            </dl>
+        </div>
+    }
+
+    @if (Endpoint.EndpointDirection is ConnectionDirection.Output or ConnectionDirection.InputAndOutput)
+    {
+        <div class="dc-kafka-box">
+            <div class="dc-kf-head">
+                <h4>@L["KafkaInput:OutputTitle"]</h4>
+                @Destination(transport, inbound: false)
+            </div>
+            <dl class="dc-key-values">
+                @if (transport.Topic is { } outputTopic)
+                {
+                    <div><dt>@L["KafkaInput:OutputTopic"]</dt><dd><span class="mono">@outputTopic</span><MoCopyButton Value="@outputTopic" Label="@L["KafkaInput:CopyTopic"]" /></dd></div>
+                }
+                @if (transport.Partitioner is { } partitioner)
+                {
+                    <div><dt>@L["KafkaInput:OutputPartitioner"]</dt><dd class="mono">@partitioner</dd></div>
+                }
+            </dl>
+        </div>
+    }
+}
+
+@code {
+    private const string CLUSTERS_ROUTE = "/eventbus-kafka/workspaces/clusters";
+    private const string GROUPS_ROUTE = "/eventbus-kafka/workspaces/consumer-groups";
+    private const string TOPICS_ROUTE = "/eventbus-kafka/workspaces/topics";
+    private bool _canOpenClusters;
+    private bool _canOpenGroups;
+    private bool _canOpenTopics;
+
+    /// <summary>Gets or sets the endpoint and its captured Kafka evidence.</summary>
+    [Parameter, EditorRequired] public PipelineComponentInfo Endpoint { get; set; } = null!;
+
+    /// <summary>Gets or sets the exact channel whose cluster binding can be resolved by the Kafka console.</summary>
+    [Parameter, EditorRequired] public string ChannelId { get; set; } = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var clusters = PageAccess.IsAuthorizedAsync(CLUSTERS_ROUTE);
+        var groups = PageAccess.IsAuthorizedAsync(GROUPS_ROUTE);
+        var topics = PageAccess.IsAuthorizedAsync(TOPICS_ROUTE);
+        await Task.WhenAll(clusters, groups, topics);
+        _canOpenClusters = await clusters;
+        _canOpenGroups = await groups;
+        _canOpenTopics = await topics;
+    }
+
+    private RenderFragment? Destination(EndpointTransportInfo transport, bool inbound)
+    {
+        if (transport.ClusterId is not { } clusterId)
+        {
+            if (!_canOpenClusters) return null;
+            var lookup = QueryHelpers.AddQueryString(CLUSTERS_ROUTE, new Dictionary<string, string?>
+            {
+                ["fromChannel"] = ChannelId,
+                ["target"] = inbound ? "group" : "topic",
+                ["fromTopic"] = transport.Topic,
+                ["fromGroup"] = inbound ? transport.ConsumerGroupId : null
+            });
+            return Jump(lookup, L["KafkaInput:OpenClusters"], false, L["KafkaInput:ResolveCluster"]);
+        }
+
+        var subject = inbound ? transport.ConsumerGroupId : transport.Topic;
+        if (string.IsNullOrEmpty(subject) || (inbound ? !_canOpenGroups : !_canOpenTopics)) return null;
+
+        var href = QueryHelpers.AddQueryString(inbound ? GROUPS_ROUTE : TOPICS_ROUTE, new Dictionary<string, string?>
+        {
+            ["cluster"] = clusterId,
+            ["inspect"] = $"{(inbound ? "group" : "topic")}:{subject}"
+        });
+        return Jump(href, L[inbound ? "KafkaInput:OpenConsumerGroup" : "KafkaInput:OpenTopic"], true);
+    }
+
+    private RenderFragment Jump(string href, string title, bool scoped, string? hint = null) => @<a
+        class="btn btn-sm @(scoped ? "btn-soft mo-vl-role--info" : "btn-outline") dc-kf-jump"
+        href="@href" title="@hint"><span>@title</span><MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>;
+
+    private RenderFragment Meter(string title, string text, long value, long limit, MoVisualRole role) => @<text>
+        <div class="dc-kf-meter-row"><span>@title</span><b class="mono">@text</b></div>
+        <span class="dc-kf-bar" aria-hidden="true"><span class="@role.ToCssClass()" style="@($"width:{ChannelEvidence.BarWidth(value, limit, 0)}")"></span></span>
+    </text>;
+
+    private RenderFragment Count(string title, long value) => @<div><dt>@title</dt><dd class="mono">@Number(value)</dd></div>;
+
+    private static string Number(long value) => value.ToString("N0");
+
+    private static string Bytes(long value) => value switch
+    {
+        >= 1024L * 1024 * 1024 => $"{value / (1024d * 1024 * 1024):0.0} GiB",
+        >= 1024 * 1024 => $"{value / (1024d * 1024):0.0} MiB",
+        >= 1024 => $"{value / 1024d:0} KiB",
+        _ => $"{value:N0} B"
+    };
+    private static string? GroupSuffix(string? group) => group is null ? null : $"· {group}";
+
+    private string StateText(string state) => state switch
+    {
+        "Polling" => L["KafkaInput:States:Polling"],
+        "Retrying" => L["KafkaInput:States:Retrying"],
+        "Recovering" => L["KafkaInput:States:Recovering"],
+        "Blocked" => L["KafkaInput:States:Blocked"],
+        "Starting" => L["KafkaInput:States:Starting"],
+        "Stopped" => L["KafkaInput:States:Stopped"],
+        _ => state
+    };
+
+    private static MoVisualRole StateRole(string state) => state switch
+    {
+        "Polling" => MoVisualRole.Success,
+        "Retrying" => MoVisualRole.Warning,
+        "Recovering" or "Blocked" => MoVisualRole.Error,
+        "Starting" => MoVisualRole.Info,
+        _ => MoVisualRole.Neutral
+    };
+
+    private static MoVisualRole BudgetRole(long value, long limit) => ((double)value / Math.Max(1, limit)) switch
+    {
+        >= 0.95 => MoVisualRole.Error,
+        >= 0.75 => MoVisualRole.Warning,
+        _ => MoVisualRole.Info
+    };
+
+    private static MoVisualRole UncommittedRole(InputDeliveryProgress progress, InputDeliveryLimits? limits)
+    {
+        if (progress.LastCommitError is not null ||
+            (limits is not null && progress.UncommittedMessages >= 0.75 * limits.MaxUncommittedMessages))
+            return MoVisualRole.Error;
+        return progress.UncommittedMessages > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral;
+    }
+
+    private static string? RoleText(MoVisualRole role) => role switch
+    {
+        MoVisualRole.Error => "dc-kf-error",
+        MoVisualRole.Warning => "dc-kf-warning",
+        _ => null
+    };
+}

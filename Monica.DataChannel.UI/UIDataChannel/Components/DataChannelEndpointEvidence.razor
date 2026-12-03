@@ -16,7 +16,7 @@
         <header class="dc-ep-head">
             <div class="dc-ep-badges">
                 <span class="dc-pill @(inner ? "mo-vl-role--primary" : "mo-vl-role--info")">@L[inner ? "Design:Sheet:InnerLabel" : "Design:Sheet:OuterLabel"]</span>
-                @if (!inner)
+                @if (!inner || endpoint.Transport is not null)
                 {
                     <span class="dc-transport mono mo-vl-role--info">@DataChannelVisual.Transport(endpoint)</span>
                 }
@@ -37,7 +37,11 @@
                 <p class="dc-ep-transient"><MoIcon Icon="@MoIcons.Zap" Size="14px" /><span>@L["Design:Sheet:TransientTag"]</span></p>
             }
         </header>
-        @if (endpoint.InputStatus is { } input)
+        @if (endpoint.Transport is { Name: "Kafka" })
+        {
+            <DataChannelKafkaTransportEvidence Endpoint="endpoint" ChannelId="@Channel.Id" />
+        }
+        else if (endpoint.InputStatus is { } input)
         {
             <div class="dc-kafka-box">
                 <h4>@L["Design:Sheet:InputTitle", DataChannelVisual.Transport(endpoint)]</h4>

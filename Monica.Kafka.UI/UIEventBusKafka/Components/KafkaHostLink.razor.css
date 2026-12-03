@@ -1,0 +1,24 @@
+.kf-cap-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--mo-radius-badge, 4px);
+    background: color-mix(in srgb, var(--mo-vl-role) 11%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 30%, transparent);
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mud-palette-text-primary));
+    font-size: 12px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    text-decoration: none;
+    transition: background-color var(--mo-duration-fast) var(--mo-ease), box-shadow var(--mo-duration-fast) var(--mo-ease);
+}
+
+a.kf-cap-link:hover {
+    background: color-mix(in srgb, var(--mo-vl-role) 17%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 48%, transparent);
+}
+
+a.kf-cap-link ::deep .mo-icon {
+    flex: none;
+}

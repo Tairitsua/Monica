@@ -47,6 +47,7 @@ public class PipelineComponentInfo
             {
                 EndpointDirection = status.Direction;
                 InputStatus = status.InputStatus;
+                Transport = status.Transport;
             }
             else if (metadata is CommunicationOptions options) EndpointDirection = options.Direction;
         }
@@ -87,6 +88,8 @@ public class PipelineComponentInfo
     /// <summary>Optional detached partitioned input status for an operator view.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public PartitionedInputStatus? InputStatus { get; }
+    /// <summary>Provider-supplied routing identity without credentials or a live client.</summary>
+    public EndpointTransportInfo? Transport { get; }
     /// <summary>Gets detached information values for persistent information-display middleware, if present.</summary>
     public IReadOnlyDictionary<string, DataChannelValueSnapshot>? InfoDictionary { get; }
 

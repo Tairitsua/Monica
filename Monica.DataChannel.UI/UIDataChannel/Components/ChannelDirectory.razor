@@ -7,7 +7,7 @@
     var bySetup = rows.ToLookup(c => c.Setup?.Id, StringComparer.Ordinal);
     var setups = View.Setups.Where(s => bySetup.Contains(s.Id) || DataChannelView.ShowEmptySetup(s, Query)).ToArray();
     var facet = View.DirectoryRows(Query, ignoreState: true).ToArray();
-    var hasFilters = Query.Setup is not null || Query.Group is not null || Query.State is not null || Query.Evidence is not null || !string.IsNullOrWhiteSpace(Query.Search);
+    var hasFilters = Query.Transport is not null || Query.Setup is not null || Query.Group is not null || Query.State is not null || Query.Evidence is not null || !string.IsNullOrWhiteSpace(Query.Search);
     var missingExact = Query.Channel is not null && !View.ById.ContainsKey(Query.Channel);
 }
 <section class="mo-vl-surface dc-dir" aria-labelledby="dc-dir-title">
@@ -35,6 +35,14 @@
         <div class="dc-exact">
             <MoIcon Icon="@MoIcons.Crosshair" Size="15px" /><span>@L["Design:ExactChannel"]</span><code class="mono">@exact</code>
             <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" @onclick="ClearScope">@L["Design:ShowAllChannels"]</button>
+        </div>
+    }
+
+    else if (Query.Transport is { } transport)
+    {
+        <div class="dc-exact">
+            <MoIcon Icon="@MoIcons.Layers" Size="15px" /><span>@L["Design:TransportScope"]</span><code class="mono">@transport</code>
+            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" @onclick="ClearTransport">@L["Design:ShowAllChannels"]</button>
         </div>
     }
 
@@ -246,7 +254,8 @@
     private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
     private Task SelectState(string? state) => Change(Query with { State = state == Query.State ? null : state });
     private Task ClearScope() => Change(Query with { Channel = null });
-    private Task Reset() => Change(Query with { Setup = null, Group = null, State = null, Evidence = null, Search = null, Sort = null });
+    private Task ClearTransport() => Change(Query with { Transport = null });
+    private Task Reset() => Change(Query with { Transport = null, Setup = null, Group = null, State = null, Evidence = null, Search = null, Sort = null });
     private static string? Filter(string? value) => string.IsNullOrEmpty(value) ? null : value;
     private static string Pressed(bool value) => value ? "true" : "false";
 

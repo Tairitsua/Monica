@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Components;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Models;
@@ -31,6 +33,8 @@ public sealed class DataChannelView
         Historical = Channels.Where(channel => channel.HistoricalOnly).OrderByDescending(channel => channel.Lifetime).ToArray();
         Unavailable = Channels.Where(channel => channel.Initialization == "Unavailable").ToArray();
         Blocked = Channels.Where(channel => channel.Blocked.Count > 0).ToArray();
+        CommitRecovering = Channels.Where(channel => channel.HasCommitRetry).ToArray();
+        Backpressure = Channels.Where(channel => channel.HasBackpressure).ToArray();
         Held = Setups.Where(setup => setup.State == DataChannelSetupState.Held).ToArray();
         Attention = Channels.Count(channel => channel.NeedsAttention);
         TotalRetained = Channels.Sum(channel => (long)channel.Retained);
@@ -44,6 +48,8 @@ public sealed class DataChannelView
     public IReadOnlyList<ChannelEvidence> Historical { get; }
     public IReadOnlyList<ChannelEvidence> Unavailable { get; }
     public IReadOnlyList<ChannelEvidence> Blocked { get; }
+    public IReadOnlyList<ChannelEvidence> CommitRecovering { get; }
+    public IReadOnlyList<ChannelEvidence> Backpressure { get; }
     public IReadOnlyList<DataChannelSetupSnapshot> Held { get; }
     public int Attention { get; }
     public int Total => Channels.Count;
@@ -59,6 +65,7 @@ public sealed class DataChannelView
     {
         var rows = Channels.Where(channel =>
             (query.Channel is null || channel.Id == query.Channel) &&
+            (query.Transport is null || channel.MatchesTransport(query.Transport)) &&
             (query.Setup is null || channel.Setup?.Id == query.Setup) &&
             (query.Group is null || (query.Group == "ungrouped" && channel.Group is null) || channel.Group == query.Group) &&
             (ignoreState || query.State is null || (query.State == "Attention" ? channel.NeedsAttention : channel.Initialization == query.State)) &&
@@ -89,7 +96,7 @@ public sealed class DataChannelView
     }
 
     public static bool ShowEmptySetup(DataChannelSetupSnapshot setup, DataChannelQuery query) =>
-        setup.ChannelIds.Count == 0 && query.Channel is null && query.Group is null &&
+        setup.ChannelIds.Count == 0 && query.Channel is null && query.Group is null && query.Transport is null &&
         query.State is null && query.Evidence is null &&
         (query.Setup is null || query.Setup == setup.Id) &&
         (string.IsNullOrWhiteSpace(query.Search) ||
@@ -116,6 +123,14 @@ public sealed class ChannelEvidence
             .OrderBy(component => component.Ordinal).ToArray();
         Transforms = status.Middlewares.Where(component => component.Stage == PipelineComponentStage.Transform)
             .OrderBy(component => component.Ordinal).ToArray();
+        var consumers = new[] { status.OuterEndpoint.InputStatus?.Progress, status.InnerEndpoint.InputStatus?.Progress }
+            .OfType<InputDeliveryProgress>().ToArray();
+        Blocked = consumers.SelectMany(progress => progress.BlockedPartitions).ToArray();
+        CommitErrors = consumers.Select(progress => progress.LastCommitError).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        UncommittedRetry = consumers.Where(progress => progress.LastCommitError is not null).Sum(progress => (long)progress.UncommittedMessages);
+        PausedByBackpressure = consumers.Sum(progress => (long)progress.BackpressurePausedPartitions);
+        AssignedPartitions = consumers.Sum(progress => (long)progress.AssignedPartitions);
+        UncommittedMessages = consumers.Sum(progress => (long)progress.UncommittedMessages);
     }
 
     public DataChannelStatusInfo Status { get; }
@@ -125,7 +140,18 @@ public sealed class ChannelEvidence
     public string Initialization { get; }
     public IReadOnlyList<PipelineComponentInfo> Configuration { get; }
     public IReadOnlyList<PipelineComponentInfo> Transforms { get; }
-    public IReadOnlyList<BlockedInputPartition> Blocked => Status.OuterEndpoint.InputStatus?.Progress?.BlockedPartitions ?? [];
+    public IReadOnlyList<BlockedInputPartition> Blocked { get; }
+    public IReadOnlyList<string> CommitErrors { get; }
+    public long UncommittedRetry { get; }
+    public long PausedByBackpressure { get; }
+    public long AssignedPartitions { get; }
+    public long UncommittedMessages { get; }
+    public bool HasCommitRetry => CommitErrors.Count > 0;
+    public bool HasBackpressure => PausedByBackpressure > 0;
+
+    internal bool MatchesTransport(string transport) =>
+        string.Equals(DataChannelVisual.Transport(Status.OuterEndpoint), transport, StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(DataChannelVisual.Transport(Status.InnerEndpoint), transport, StringComparison.OrdinalIgnoreCase);
     public PipelineComponentInfo? Debugger =>
         Status.Middlewares.FirstOrDefault(component => component.IsDebuggerActive) ??
         Status.Middlewares.FirstOrDefault(component => component.CanDebugMessages);
@@ -137,17 +163,18 @@ public sealed class ChannelEvidence
     public int Lifetime => Status.TotalExceptionCount;
     public int Trimmed => Math.Max(0, Lifetime - Retained);
     public bool HistoricalOnly => Retained == 0 && Lifetime > 0;
-    public bool NeedsAttention => Initialization == "Unavailable" || Blocked.Count > 0 || Retained > 0;
+    public bool NeedsAttention => Initialization == "Unavailable" || Blocked.Count > 0 || HasCommitRetry || Retained > 0 || HasBackpressure;
     public bool CanReinitialize => !Status.IsInitializing && (Setup is null ||
         Setup is { Mode: not ActivationMode.Disabled, State: DataChannelSetupState.Running or DataChannelSetupState.Failed });
-    public int Rank => Initialization == "Unavailable" ? 0 : Blocked.Count > 0 ? 1 : Retained > 0 ? 2 :
-        Initialization == "Initializing" ? 3 : HistoricalOnly ? 4 : Initialization == "NotInitialized" ? 5 : 6;
+    public int Rank => Initialization == "Unavailable" ? 0 : Blocked.Count > 0 ? 1 : HasCommitRetry ? 2 : Retained > 0 ? 3 :
+        HasBackpressure ? 4 : Initialization == "Initializing" ? 5 : HistoricalOnly ? 6 : Initialization == "NotInitialized" ? 7 : 8;
+    public bool IsRunningClean => Rank == 8;
     public MoVisualRole StandingRole => Rank switch
     {
-        <= 2 => MoVisualRole.Error,
-        3 => MoVisualRole.Info,
-        4 => MoVisualRole.Warning,
-        5 => MoVisualRole.Neutral,
+        <= 3 => MoVisualRole.Error,
+        4 or 6 => MoVisualRole.Warning,
+        5 => MoVisualRole.Info,
+        7 => MoVisualRole.Neutral,
         _ => MoVisualRole.Success
     };
 
@@ -178,22 +205,34 @@ public sealed class ChannelEvidence
         .ToString("0.##", CultureInfo.InvariantCulture) + "%";
 }
 
-internal static class DataChannelVisual
+internal static partial class DataChannelVisual
 {
+    [GeneratedRegex(@"(?<=[a-z0-9])(?=[A-Z])|(?<=[._:/-])")]
+    private static partial Regex IdentifierBoundary();
+
+    public static RenderFragment BreakableIdentifier(string identifier) => builder =>
+    {
+        foreach (var part in IdentifierBoundary().Split(identifier))
+        {
+            builder.OpenElement(0, "wbr");
+            builder.CloseElement();
+            builder.AddContent(1, part);
+        }
+    };
+
     public static string ShortOwner(string owner) => owner[(owner.LastIndexOf('.') + 1)..];
     public static string BuilderName(string type) => string.Join('.', type.Split('.').TakeLast(2));
     public static string EndpointName(PipelineComponentInfo endpoint) =>
         endpoint.Name.EndsWith("Endpoint", StringComparison.Ordinal) && endpoint.Name.Length > "Endpoint".Length
             ? endpoint.Name[..^"Endpoint".Length] : endpoint.Name;
-    public static string Transport(PipelineComponentInfo endpoint) => endpoint.Name switch
+    public static string Transport(PipelineComponentInfo endpoint) => endpoint.Transport?.Name ?? (endpoint.Name switch
     {
-        "KafkaEndpoint" => "Kafka",
         "ActiveMqEndpoint" => "ActiveMQ",
         "TcpServerEndpoint" or "TcpClientEndpoint" => "TCP",
         "UdpEndpoint" => "UDP",
         "SerialPortEndpoint" => "Serial",
         _ => EndpointName(endpoint)
-    };
+    });
     public static string TransportIcon(PipelineComponentInfo endpoint) => Transport(endpoint) switch
     {
         "Kafka" => MoIcons.Layers,

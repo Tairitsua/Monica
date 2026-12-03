@@ -54,7 +54,7 @@ public sealed class ModuleEventBusKafkaTests
         externalEnvelope.Message.Should().BeNullOrEmpty();
         externalEnvelope.Data.Should().NotBeNull();
         var externalSnapshot = externalEnvelope.Data!;
-        externalSnapshot.Mode.Should().Be(KafkaIntegrationMode.Unknown);
+        externalSnapshot.Mode.Should().Be(KafkaIntegrationMode.ManagementOnly);
         externalSnapshot.PrimaryClusterId.Should().Be(EXTERNAL_CLUSTER_ID);
         externalSnapshot.Capabilities.Should().Be(KafkaConsoleCapabilities.None);
     }
@@ -109,6 +109,39 @@ public sealed class ModuleEventBusKafkaTests
         cluster.OverridesDefinition.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Integration_WhenLocalRoutesOverlap_ShouldMatchOnlyWithinAnIdentifiedClusterAndRemoveStoppedRoutes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new KafkaApiTestApplicationFactory(includeRuntimeCluster: true, includeAlias: true)
+            .CreateAsync(cancellationToken: token);
+        using var client = CreateTestServerClient(app);
+        var bindings = app.Services.GetRequiredService<KafkaRuntimeBindings>();
+        var explicitRoute = new KafkaRuntimeBinding("runtime-kafka", "127.0.0.1:1", "Plaintext", "sync", "shared-group", "channel-1");
+        using var stopped = bindings.Register(explicitRoute);
+        using var replacement = bindings.Register(explicitRoute);
+        using var ambiguous = bindings.Register(explicitRoute with { ClusterId = null, ChannelId = "ambiguous" });
+        using var unique = bindings.Register(explicitRoute with { ClusterId = null, BootstrapServers = "other:2", ChannelId = "output", GroupId = null });
+        stopped.Dispose();
+
+        async Task<KafkaIntegrationSnapshot> Capture()
+        {
+            using var response = await client.GetAsync("/eventbus-kafka/integration", token);
+            response.EnsureSuccessStatusCode();
+            return (await ReadEnvelopeAsync<KafkaIntegrationSnapshot>(app, response, token)).Data!;
+        }
+        var snapshot = await Capture();
+        Assert.True(snapshot.EventBusRegistered);
+        Assert.Equal(KafkaIntegrationMode.EventBusAndDataChannel, snapshot.Mode);
+        Assert.Equal("runtime-kafka", Assert.Single(snapshot.Bindings, b => b.ChannelId == "channel-1").ClusterId);
+        Assert.Null(Assert.Single(snapshot.Bindings, b => b.ChannelId == "ambiguous").ClusterId);
+        var output = Assert.Single(snapshot.Bindings, b => b.ChannelId == "output");
+        Assert.Equal("secondary", output.ClusterId);
+        Assert.Null(output.GroupId);
+        replacement.Dispose();
+        Assert.DoesNotContain((await Capture()).Bindings, b => b.ChannelId == "channel-1");
+    }
+
     private static HttpClient CreateTestServerClient(MonicaTestApplication application) =>
         ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
 
@@ -124,7 +157,7 @@ public sealed class ModuleEventBusKafkaTests
         return envelope!;
     }
 
-    private sealed class KafkaApiTestApplicationFactory(bool includeExternalCluster = false, bool includeRuntimeCluster = false)
+    private sealed class KafkaApiTestApplicationFactory(bool includeExternalCluster = false, bool includeRuntimeCluster = false, bool includeAlias = false)
         : MonicaTestApplicationFactory<ModuleEventBusKafka>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
@@ -143,6 +176,12 @@ public sealed class ModuleEventBusKafkaTests
                     DisplayName = "Runtime Kafka",
                     BootstrapServers = "127.0.0.1:1"
                 });
+            }
+
+            if (includeAlias)
+            {
+                management.AddConfiguredCluster(new KafkaClusterConfig { ClusterId = "alias", BootstrapServers = "127.0.0.1:1" });
+                management.AddConfiguredCluster(new KafkaClusterConfig { ClusterId = "secondary", BootstrapServers = "other:2" });
             }
 
             if (includeExternalCluster)

@@ -271,6 +271,16 @@ public sealed class KafkaConsumerTests
 
         await scenario.Signal.UntilAsync(() => Positions(consumer, 1).Length == 1, deadline.Token);
         Assert.Equal([18L], Positions(consumer, 1));
+        var channel = Channel(application);
+        await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).BackpressurePausedPartitions == 1, deadline.Token);
+        var status = (global::Monica.DataChannel.Abstractions.Communication.IDataChannelEndpointStatus)(object)channel.Pipe.OuterEndpoint.GetMetadata();
+        Assert.Equal("Kafka", status.Transport!.Name);
+        Assert.Equal(KafkaScenario.TOPIC, status.Transport.Topic);
+        Assert.True(status.InputStatus!.Progress!.BufferedBytes > 0);
+        Assert.Equal(4, status.InputStatus.Limits!.MaxBufferedMessages);
+        var binding = Assert.Single(application.Services.GetRequiredService<KafkaRuntimeBindings>().Capture());
+        Assert.Equal(channel.Pipe.Id, binding.ChannelId);
+        Assert.Equal(status.Transport.ConsumerGroupId, binding.GroupId);
         Assert.True(consumer.IsPaused(0));
         Assert.False(consumer.IsPaused(1));
         var polls = consumer.Polls;
@@ -517,9 +527,11 @@ public sealed class KafkaConsumerTests
         Assert.Equal([4L, 17L], scenario.Deliveries.Select(context => Metadata(context).Offset));
         Assert.All(consumer.CommitAttempts, entry => Assert.Equal(18L, entry.Offset.Value));
         Assert.Equal(2, KafkaScenario.Snapshot(channel).UncommittedMessages);
+        Assert.Equal(ErrorCode.Local_TimedOut.ToString(), KafkaScenario.Snapshot(channel).LastCommitError);
         Interlocked.Exchange(ref consumer.CommitFailuresRemaining, 0);
         await scenario.Signal.UntilAsync(() => KafkaScenario.Snapshot(channel).CommittedMessages == 3, deadline.Token);
         Assert.Equal([18L, 22L], Positions(consumer, 0));
+        Assert.Null(KafkaScenario.Snapshot(channel).LastCommitError);
         Assert.Equal(3, scenario.Deliveries.Count);
     }
 

@@ -10,7 +10,7 @@
         <div class="dc-sheet-id">
             <p class="eyebrow">@L["Design:Sheet:Eyebrow"]</p>
             <div class="dc-sheet-title-row">
-                <h2 class="mono">@Query.Inspect</h2>
+                <h2 class="mono">@DataChannelVisual.BreakableIdentifier(Query.Inspect ?? string.Empty)</h2>
                 <MoCopyButton Value="@Query.Inspect" Label="@L["Design:CopyChannel"]" />
             </div>
             @if (Channel is { } channel)

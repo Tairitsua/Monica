@@ -547,7 +547,7 @@
 .dc-sheet-body ::deep .dc-ep-fqn { font-size: 11.5px; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
 .dc-sheet-body ::deep .dc-ep-transient { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: color-mix(in srgb, var(--mud-palette-warning) 74%, var(--mud-palette-text-primary)); }
 .dc-sheet-body ::deep .dc-ep-transient .mo-icon { width: 13px; height: 13px; }
-.dc-sheet-body ::deep .dc-kafka-box { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 8px; background: var(--mud-palette-background-gray); }
+.dc-sheet-body ::deep .dc-kafka-box { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; border-radius: var(--mo-radius-tile, 8px); background: var(--mud-palette-background-gray); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); }
 .dc-sheet-body ::deep .dc-kafka-box h4, .dc-sheet-body ::deep .dc-ep-meta h4, .dc-sheet-body ::deep .dc-mw-info h4 { font-size: 12.5px; font-weight: 600; color: var(--mud-palette-text-primary); }
 .dc-sheet-body ::deep .dc-ep-meta, .dc-sheet-body ::deep .dc-mw-info { display: flex; flex-direction: column; gap: 8px; }
 

@@ -17,6 +17,10 @@
 .kf-evidence-facts > div { display: grid; grid-template-columns: minmax(90px, 35%) minmax(0, 1fr); gap: 8px; }
 .kf-evidence-facts dt, .kf-evidence-body time { color: var(--mud-palette-text-secondary); }
 .kf-evidence-facts dd { margin: 0; font-family: var(--mo-font-family-mono); }
+.kf-cell-tags, .kf-host-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.kf-cluster-origins { display: grid; grid-template-columns: minmax(90px, 35%) minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.kf-cluster-origins > span { color: var(--mud-palette-text-secondary); }
+.kf-cluster-origins > strong { font-weight: 600; }
 .kf-watermarks { display: grid; gap: 8px; }
 .kf-watermark {
     display: grid;

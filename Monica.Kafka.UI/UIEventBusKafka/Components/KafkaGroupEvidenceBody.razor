@@ -24,6 +24,8 @@
         </div>
     </div>
 
+    @HostOrigins
+
     @if (TopicName is not null)
     {
         <span class="kf-group-scope">@L["Replica:TopicIdentity"]
@@ -151,6 +153,7 @@
 </div>
 
 @code {
+    [Parameter] public RenderFragment? HostOrigins { get; set; }
     [Parameter, EditorRequired] public string ClusterId { get; set; } = "";
     [Parameter, EditorRequired] public string GroupId { get; set; } = "";
     [Parameter] public string? TopicName { get; set; }

@@ -93,6 +93,13 @@ else
         {
             <div class="kf-table-wrap">
                 <table class="kf-table kf-cluster-table">
+                    <colgroup>
+                        <col class="kf-cluster-col-identity" />
+                        <col class="kf-cluster-col-bootstrap" />
+                        <col class="kf-cluster-col-probe" />
+                        <col class="kf-cluster-col-status" />
+                        <col class="kf-cluster-col-actions" />
+                    </colgroup>
                     <thead><tr><th>@L["Replica:ClusterIdentity"]</th><th>@L["Replica:BootstrapSecurity"]</th><th>@L["Replica:LastProbeEvidence"]</th>
                         <th>@L["Replica:ReachabilityFilter"]</th><th>@L["Replica:Commands"]</th></tr></thead>
                     @foreach (var cluster in filtered.OrderByDescending(c => c.Config.ClusterId == State.SelectedClusterId))
@@ -108,7 +115,11 @@ else
                                         <a href="@Inspect("cluster", id)" class="mo-vl-link mo-vl-link--record">@cluster.Config.DisplayName</a>
                                         @if (selected) { <span class="mo-vl-badge mo-vl-role--primary">@L["Replica:Active"]</span> }
                                     </div>
-                                    <div class="kf-record-meta"><code>@id</code><span class="mo-vl-badge @OwnershipRole(cluster.Ownership).ToCssClass()">@L[$"Replica:Ownership:{cluster.Ownership}"]</span></div>
+                                    <div class="kf-record-meta">
+                                        <code>@id</code><span class="mo-vl-badge @OwnershipRole(cluster.Ownership).ToCssClass()">@L[$"Replica:Ownership:{cluster.Ownership}"]</span>
+                                        @{ var sources = ClusterSources(State, cluster); }
+                                        <KafkaHostTags EventBus="sources.HasEventBus" Channels="sources.ChannelIds.Count" />
+                                    </div>
                                 </td>
                                 <td class="kf-bootstrap-cell" data-label="@L["Replica:BootstrapSecurity"]">
                                     <code>@(cluster.Config.HasDirectKafkaAccess ? cluster.Config.BootstrapServers : L["Clusters:Values:ExternalBootstrap"].Value)</code>

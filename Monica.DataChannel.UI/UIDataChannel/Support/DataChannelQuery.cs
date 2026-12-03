@@ -8,6 +8,8 @@ namespace Monica.DataChannel.UIDataChannel.Support;
 public sealed record DataChannelQuery
 {
     public string? Channel { get; init; }
+    /// <summary>Matches a pipeline by its outer transport name in the directory.</summary>
+    public string? Transport { get; init; }
     public string? Setup { get; init; }
     public string? Group { get; init; }
     public string? State { get; init; }
@@ -35,6 +37,7 @@ public sealed record DataChannelQuery
         return new()
         {
             Channel = Get("channel"),
+            Transport = Filter("transport"),
             Setup = Filter("setup"),
             Group = Filter("group"),
             State = Filter("state"),
@@ -59,6 +62,7 @@ public sealed record DataChannelQuery
         var values = new Dictionary<string, string?>
         {
             ["channel"] = Channel,
+            ["transport"] = exceptions ? null : Transport,
             ["setup"] = exceptions ? null : Setup,
             ["group"] = exceptions ? null : Group,
             ["state"] = exceptions ? null : State,

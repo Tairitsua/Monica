@@ -4,6 +4,7 @@
     gap: 20px;
     container: datachannel-workspace / inline-size;
     padding: 26px 31px 40px;
+    font-size: 13.5px;
     line-height: 1.5;
 }
 @media (max-width: 700px) {

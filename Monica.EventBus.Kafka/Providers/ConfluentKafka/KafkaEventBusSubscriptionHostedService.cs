@@ -29,7 +29,8 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
     IKafkaClusterConfigProvider clusterConfigProvider,
     IOptions<ModuleEventBusKafkaOption> options,
     ILogger<KafkaEventBusSubscriptionHostedService> logger,
-    string? serviceKey = null)
+    string? serviceKey = null,
+    KafkaRuntimeBindings? runtimeBindings = null)
     : EventBusSubscriptionHostedServiceBase(
         subscriptionManager,
         dispatcher,
@@ -114,6 +115,8 @@ internal sealed class KafkaEventBusSubscriptionHostedService(
                 ? new ProducerBuilder<byte[], byte[]>(KafkaClientConfigFactory.BuildProducerConfig(cluster, options.Value)).Build()
                 : null;
 
+            using var registration = runtimeBindings?.Register(new(cluster.ClusterId, cluster.BootstrapServers, cluster.SecurityProtocol,
+                group.TopicName, config.GroupId, null));
             var window = options.Value.ReceiveBatch;
             var settings = new KafkaConsumerSettings(group.TopicName, config.GroupId)
             {

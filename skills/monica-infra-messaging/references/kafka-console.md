@@ -22,6 +22,8 @@ Use `Monica.Kafka.Management` and `AddKafkaManagement()` for the management back
 | `/eventbus-kafka/workspaces/consumer-groups` | Group states, members, partition assignments, and lag/offset inspection. |
 | `/eventbus-kafka/workspaces/performance` | Offset-based rate/skew sampling (default 5 s auto-refresh once verified). |
 
+The overview distinguishes native EventBus, local Kafka DataChannels, both transports, management only and no configuration. Cluster and group provenance comes from live registrations on this host. A DataChannel can set `KafkaOptions.ClusterId` for an explicit management identity. Otherwise the console requires a unique full bootstrap endpoint set and security protocol match. Identical group names in different clusters are independent.
+
 Key evidence rules:
 - **Validity flags:** check `KafkaClusterSummary.HasTopicInventory` / `HasConsumerGroupInventory` and `KafkaPerformanceSnapshot.HasMetadataSnapshot` before treating zero counts as verified empties. Untested is distinct from connection failure.
 - **Offset vs application semantics:** retained-message estimates use broker watermarks (latest minus earliest offset), not application acknowledgments; rates require at least two comparable offset samples.

@@ -48,6 +48,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
         var services = context.Services;
         services.TryAddSingleton<IKafkaConsoleRepository, InMemoryKafkaConsoleRepository>();
         services.TryAddSingleton<KafkaBootstrapEndpointProbe>();
+        services.TryAddSingleton<KafkaRuntimeBindings>();
         services.TryAddScoped<IKafkaAdminProvider, ConfluentKafkaAdminProvider>();
         services.TryAddScoped<IKafkaMessageReader, ConfluentKafkaMessageReader>();
         services.TryAddScoped<IKafkaOffsetMetricsProvider, ConfluentKafkaOffsetMetricsProvider>();

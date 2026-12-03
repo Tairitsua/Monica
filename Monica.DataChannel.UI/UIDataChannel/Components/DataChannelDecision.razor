@@ -57,16 +57,26 @@
         ? L["Design:ExAcross", View.Retaining.Count, View.Total]
         : L["Design:DirOfRegistered", View.Total];
 
-    private (MoVisualRole Role, string Label, long Value, bool Hatched)[] Reasons => Exceptions
+    private IEnumerable<(MoVisualRole Role, string Label, long Value, bool Hatched)> Reasons => Exceptions
         ? [(MoVisualRole.Error, L["Design:ExReasons:Retained"], View.Retaining.Count, false),
            (MoVisualRole.Warning, L["Design:ExReasons:Historical"], View.Historical.Count, false),
            (MoVisualRole.Neutral, L["Design:ExReasons:Evicted"], View.Trimmed, true)]
         : [(MoVisualRole.Error, L["Design:DirReasons:Unavailable"], View.Unavailable.Count, false),
            (MoVisualRole.Error, L["Design:DirReasons:Blocked"], View.Blocked.Count, false),
+           .. CommitRetryReasons(),
+           (MoVisualRole.Warning, L["Design:DirReasons:Backpressure"], View.Backpressure.Count, false),
            (MoVisualRole.Error, L["Design:DirReasons:Retained"], View.Retaining.Count, false),
            (MoVisualRole.Info, L["Design:DirReasons:Initializing"], View.Count("Initializing"), false),
            (MoVisualRole.Warning, L["Design:DirReasons:Evicted"], View.Historical.Count, false),
-           (MoVisualRole.Success, L["Design:DirReasons:Running"], View.Channels.Count(c => c.Rank == 6), false)];
+           (MoVisualRole.Success, L["Design:DirReasons:Running"], View.Channels.Count(c => c.IsRunningClean), false)];
+
+    private IEnumerable<(MoVisualRole Role, string Label, long Value, bool Hatched)> CommitRetryReasons()
+    {
+        if (View.CommitRecovering.Count > 0)
+        {
+            yield return (MoVisualRole.Error, L["Design:DirReasons:CommitRetry"], View.CommitRecovering.Count, false);
+        }
+    }
 
     private (MoVisualRole Role, string Label, string Value, string Unit, string Note, bool Hatched)[] Facts
     {
@@ -151,6 +161,17 @@
                 findings.Add(MoRichFinding.Compose(L["Design:Findings:Blocked"].Value, Link(blocked, error, "endpoints"),
                     Mark(blocked.Blocked[0].Partition, error), Mark(blocked.Blocked[0].Offset, error)));
             }
+            if (View.CommitRecovering.FirstOrDefault() is { } recovering)
+            {
+                findings.Add(MoRichFinding.Compose(L["Design:Findings:CommitRetry"].Value, Link(recovering, error, "endpoints"),
+                    Mark(recovering.UncommittedRetry, error)));
+            }
+            if (View.Backpressure.FirstOrDefault() is { } throttled)
+            {
+                findings.Add(MoRichFinding.Compose(L["Design:Findings:Backpressure"].Value, Link(throttled, warning, "endpoints"),
+                    Mark($"{throttled.PausedByBackpressure}/{throttled.AssignedPartitions}", warning),
+                    Mark(throttled.UncommittedMessages, MoVisualRole.Info)));
+            }
             if (retaining is not null)
             {
                 findings.Add(MoRichFinding.Compose(L["Design:Findings:Retaining"].Value, Mark(View.Retaining.Count, error),
@@ -181,7 +202,8 @@
     };
 
     private RenderFragment Link(ChannelEvidence channel, MoVisualRole role, string? tab = null) => @<MoValueMark Role="role" Href="@Query.Open(channel.Id, tab).Url(Exceptions)" Class="mono">@channel.Id</MoValueMark>;
-    private static RenderFragment Mark(long value, MoVisualRole role = MoVisualRole.Neutral) => @<MoValueMark Role="role" Class="mono">@Number(value)</MoValueMark>;
+    private static RenderFragment Mark(long value, MoVisualRole role = MoVisualRole.Neutral) => Mark(Number(value), role);
+    private static RenderFragment Mark(string value, MoVisualRole role) => @<MoValueMark Role="role" Class="mono">@value</MoValueMark>;
     private static RenderFragment Plain(object value) => builder => builder.AddContent(0, value);
     private static string Number(long value) => value.ToString("N0", CultureInfo.CurrentCulture);
     private string FactBreakdown(string whenClear, params (int Value, string Key)[] reasons)

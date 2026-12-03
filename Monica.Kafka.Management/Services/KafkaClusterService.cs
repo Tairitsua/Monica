@@ -193,6 +193,7 @@ public sealed class KafkaClusterService(
         {
             Config = CreateSummaryConfiguration(cluster),
             Ownership = entry.Ownership,
+            HasEventBus = entry.Ownership == KafkaClusterOwnership.RuntimeOwned,
             OverridesDefinition = entry.OverridesDefinition,
             CapturedAt = DateTimeOffset.UtcNow
         };

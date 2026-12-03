@@ -134,7 +134,8 @@
             {
                 case KafkaWorkspace.Overview:
                     <KafkaDashboardTab State="State" ClustersUrl="@WorkspaceUrl(KafkaWorkspace.Clusters)" TopicsUrl="@WorkspaceUrl(KafkaWorkspace.Topics)"
-                                       ConsumerGroupsUrl="@WorkspaceUrl(KafkaWorkspace.ConsumerGroups)" PerformanceUrl="@WorkspaceUrl(KafkaWorkspace.Performance)" />
+                                       ConsumerGroupsUrl="@WorkspaceUrl(KafkaWorkspace.ConsumerGroups)" PerformanceUrl="@WorkspaceUrl(KafkaWorkspace.Performance)"
+                                       CanOpenDataChannels="@_canOpenDataChannels" />
                     break;
                 case KafkaWorkspace.Clusters:
                     <KafkaClustersTab State="State" Busy="@InteractionBusy" OnCreate="OpenCreateClusterAsync" OnSelect="SelectClusterAsync"
@@ -155,7 +156,8 @@
         @if (InspectTarget is { } inspect)
         {
             <KafkaEvidenceSheet @key="inspect" State="State" Target="@inspect" Busy="@InteractionBusy" OnTest="ProbeClusterAsync"
-                                OnClearMessages="ClearMessagesAsync" OnPartitions="OpenPartitionsAsync" OnRetention="OpenRetentionAsync" OnDismiss="CloseInspector" />
+                                OnClearMessages="ClearMessagesAsync" OnPartitions="OpenPartitionsAsync" OnRetention="OpenRetentionAsync" OnDismiss="CloseInspector"
+                                CanOpenDataChannels="@_canOpenDataChannels" CanOpenEventBus="@_canOpenEventBus" />
         }
     }
 </div>

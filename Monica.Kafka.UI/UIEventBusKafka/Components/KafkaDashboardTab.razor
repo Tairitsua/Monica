@@ -1,8 +1,10 @@
 @inherits KafkaWorkspaceView
+@using Microsoft.AspNetCore.WebUtilities
 @using static Monica.EventBus.Kafka.UIEventBusKafka.Support.KafkaWorkspaceEvidence
 
 @{
     var cluster = State.SelectedCluster;
+    var sources = cluster is null ? null : ClusterSources(State, cluster);
     var status = State.IsSelectedClusterUnavailable ? "missing" : ClusterStatus(cluster);
     var groups = Groups(State);
     var faulted = State.Topics.Where(topic => !topic.IsMetadataAvailable).ToArray();
@@ -18,7 +20,17 @@
     var concerns = faulted.Length + attention.Length;
     var write = perf?.MessageWriteRatePerSecond;
     var consume = perf?.MessageConsumeRatePerSecond;
-    var deficit = write.HasValue && consume.HasValue ? Math.Max(0, write.Value - consume.Value) : (double?)null;
+    var delta = write.HasValue && consume.HasValue ? Math.Round(write.Value - consume.Value, 1) : (double?)null;
+    int? deficits = perf is { HasMetadataSnapshot: true } &&
+        (perf.ConsumerGroupCount == 0 || (perf.TotalConsumerCommittedOffset is not null && perf.ConsumerGroupMetrics.Count > 0 &&
+            perf.ConsumerGroupMetrics.All(pair => pair.WriteRatePerSecond.HasValue && pair.ConsumeRatePerSecond.HasValue)))
+        ? perf.ConsumerGroupMetrics.Count(pair => pair.WriteRatePerSecond > pair.ConsumeRatePerSecond)
+        : null;
+    var sampledTopics = perf?.ConsumerGroupMetrics.Select(pair => pair.TopicName).ToHashSet(StringComparer.Ordinal);
+    int? unconsumed = perf is { HasMetadataSnapshot: true, TotalLogEndOffset: not null, TotalConsumerCommittedOffset: not null } && sampledTopics is not null
+        ? perf.TopicMetrics.Count(topic => !sampledTopics.Contains(topic.TopicName))
+        : null;
+    var partitions = State.Topics.Where(t => t.IsMetadataAvailable).Sum(t => (long)t.Partitions);
 }
 <section class="mo-vl-surface kf-signature">
     <div class="kf-decision">
@@ -61,44 +73,50 @@
                     <MoRichFinding Template="@L["Replica:OverviewGroupFinding"]" Values="@([Mark(Number(attention.Length), MoVisualRole.Warning), Link(g.Record.GroupId, MoVisualRole.Warning, Inspect("group", g.Record.GroupId))])" />
                 }
             }
-            @if (deficit > 0.5)
+            @if (delta > 0.5)
             {
-                <MoRichFinding Template="@L["Replica:DeficitFinding"]" Values="@([Mark(Rate(deficit), MoVisualRole.Warning)])" />
+                <MoRichFinding Template="@L["Replica:DeficitFinding"]" Values="@([Mark(Rate(delta), MoVisualRole.Warning)])" />
             }
         </p>
     </div>
     <div class="kf-instrument kf-conduit-instrument">
         <header class="kf-region-heading">
             <div><h2>@L["Replica:Conduit"]</h2><p>@L["Replica:ConduitBody"]</p></div>
-            @if (perf?.TotalLag is { } lag)
+            @if (delta is { } observedDelta)
             {
-                <span class="mo-vl-capsule @LagRole(lag).ToCssClass()">@L["Replica:LagAt", Number(lag)]</span>
+                <KafkaStatus Role="@(observedDelta > 0 ? MoVisualRole.Warning : MoVisualRole.Success)"
+                             Text="@L[observedDelta > 0 ? "Replica:ConduitGrowing" : observedDelta < 0 ? "Replica:ConduitDraining" : "Replica:ConduitBalanced", Rate(Math.Abs(observedDelta))]" />
+            }
+            else
+            {
+                <span class="mo-vl-capsule mo-vl-capsule--outline">@L[State.CanAdminSelectedCluster ? "Replica:AwaitingSecond" : "Replica:HostOrigin:NotReady"]</span>
             }
         </header>
         <div class="kf-conduit">
             <section class="kf-stage">
                 <header class="kf-stage-head">
                     <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Network" Size="16px" /></span>
-                    <div><small>@L["Replica:HostCluster"]</small><h3>@(State.Integration.Mode == KafkaIntegrationMode.NotConfigured ? L["Replica:ClusterState:none"].Value : State.Integration.ActiveProviderName)</h3></div>
-                    <a class="kf-stage-link" href="@ClustersUrl">@L["Workbench:Titles:Clusters"]</a>
+                    <div><small class="kf-stage-kicker">@L["Replica:HostCluster"]</small><h3>@L[$"Replica:IntegrationModes:{State.Integration.Mode}"]</h3></div>
+                    <a class="kf-stage-link" href="@ClustersUrl">@L["Replica:ConduitClusters"]</a>
                 </header>
                 <div class="kf-stage-body">
                     @if (cluster is not null)
                     {
                         <a class="kf-stage-card" href="@Inspect("cluster", cluster.Config.ClusterId)">
                             <span><strong>@cluster.Config.DisplayName</strong><KafkaStatus Role="@ClusterRole(status)" Text="@L[$"Replica:ClusterState:{status}"]" Pill="false" /></span>
-                            <small class="mo-vl-mono">@cluster.Config.BootstrapServers</small>
-                            @if (cluster.Brokers.Count != 0)
-                            {
-                                <span class="kf-brokers">
-                                    @foreach (var broker in cluster.Brokers)
-                                    {
-                                        <span class="mo-vl-badge mo-vl-role--success" title="@($"{broker.Host}:{broker.Port}")">B@(broker.BrokerId)</span>
-                                    }
-                                </span>
-                            }
+                            <small class="mo-vl-mono" title="@cluster.Config.BootstrapServers">@Bootstrap(cluster.Config.BootstrapServers)</small>
+                            <span class="kf-brokers">
+                                @foreach (var broker in cluster.Brokers)
+                                {
+                                    <span class="mo-vl-badge mo-vl-role--success" title="@($"{broker.Host}:{broker.Port}")">B@(broker.BrokerId)</span>
+                                }
+                                @if (sources is not null)
+                                {
+                                    <KafkaHostTags EventBus="sources.HasEventBus" Channels="sources.ChannelIds.Count" ShowCount="true" />
+                                }
+                            </span>
                         </a>
-                        <p class="kf-stage-foot">@L["Replica:Jmx"] · @(string.IsNullOrWhiteSpace(cluster.Config.JmxEndpoint) ? L["Replica:Unavailable"] : L["Replica:NotCollected"])</p>
+                        <p class="kf-stage-foot">@L["Replica:Jmx"] · @L[string.IsNullOrWhiteSpace(cluster.Config.JmxEndpoint) ? "Replica:HostOrigin:JmxNone" : "Replica:NotCollected"]</p>
                     }
                 </div>
             </section>
@@ -106,32 +124,52 @@
             <section class="kf-stage">
                 <header class="kf-stage-head">
                     <span class="mo-vl-tile mo-vl-role--third"><MoIcon Icon="@MoIcons.Folder" Size="16px" /></span>
-                    <div><small>@L["Replica:TopicsFlow"]</small><h3 class="mo-vl-mono">@Rate(write) <small>@L["Replica:RateUnit"]</small></h3></div>
-                    <a class="kf-stage-link" href="@TopicsUrl">@L["Workbench:Titles:Topics"]</a>
+                    <div><small class="kf-stage-kicker">@L["Replica:TopicsFlow"]</small><h3 class="mo-vl-mono">@Rate(write) <small>@L["Replica:RateUnit"]</small></h3></div>
+                    <a class="kf-stage-link" href="@TopicsUrl">@L["Replica:ConduitTopics"]</a>
                 </header>
                 <div class="kf-stage-body">
-                    <div class="kf-stage-facts">
-                        @Fact("Replica:ApplicationInternal", State.HasLoadedTopics ? $"{State.Topics.Count(t => !t.IsInternal)} / {State.Topics.Count(t => t.IsInternal)}" : Number(null))
-                        @Fact("Replica:Retained", Number(State.TotalRetainedMessageCount))
-                        @Fact("Replica:TopicFaults", Number(State.HasLoadedTopics ? faulted.Length : null))
-                        @Fact("Replica:SingleReplica", Number(State.HasLoadedTopics ? single.Length : null))
-                    </div>
+                    @if (State.CanAdminSelectedCluster)
+                    {
+                        <div class="kf-stage-facts">
+                            <div><span>@L["Replica:ApplicationInternal"]</span><strong class="mo-vl-mono">
+                                @(State.HasLoadedTopics ? $"{State.Topics.Count(t => !t.IsInternal)} / {State.Topics.Count(t => t.IsInternal)}" : Number(null))
+                                @if (State.HasLoadedTopics) { <small>@L["Replica:ConduitPartitions", Number(partitions)]</small> }
+                            </strong></div>
+                            @Fact("Replica:Retained", Number(State.TotalRetainedMessageCount))
+                            @Fact("Replica:ConduitTopicRisk", State.HasLoadedTopics ? $"{faulted.Length} / {single.Length}" : Number(null))
+                            <div><span>@L["Replica:ConduitUnconsumed"]</span>
+                                @if (unconsumed > 0)
+                                {
+                                    <a class="kf-stage-link mo-vl-mono" href="@QueryHelpers.AddQueryString(PerformanceUrl, "view", "topics")">@Number(unconsumed)</a>
+                                }
+                                else { <strong class="mo-vl-mono">@Number(unconsumed)</strong> }
+                            </div>
+                        </div>
+                    }
+                    else { @BlockedStage }
                 </div>
             </section>
             <span class="kf-conduit-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowRight" Size="18px" /></span>
             <section class="kf-stage">
                 <header class="kf-stage-head">
                     <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Users" Size="16px" /></span>
-                    <div><small>@L["Replica:GroupFlow"]</small><h3 class="mo-vl-mono">@Rate(consume) <small>@L["Replica:RateUnit"]</small></h3></div>
-                    <a class="kf-stage-link" href="@ConsumerGroupsUrl">@L["Workbench:Titles:ConsumerGroups"]</a>
+                    <div><small class="kf-stage-kicker">@L["Replica:GroupFlow"]</small><h3 class="mo-vl-mono">@Rate(consume) <small>@L["Replica:RateUnit"]</small></h3></div>
+                    <a class="kf-stage-link" href="@ConsumerGroupsUrl">@L["Replica:ConduitGroups"]</a>
                 </header>
                 <div class="kf-stage-body">
-                    <div class="kf-stage-facts">
-                        @Fact("Replica:Lag", Number(perf?.TotalLag))
-                        @Fact("Replica:ActiveGroups", Number(State.HasLoadedConsumerGroups ? groups.Count(g => g.State == "stable") : null))
-                        @Fact("Replica:Rebalancing", Number(State.HasLoadedConsumerGroups ? rebalancing : null))
-                        @Fact("Replica:Unassigned", Number(State.HasLoadedConsumerGroups ? groups.Sum(g => g.Unassigned) : null))
-                    </div>
+                    @if (State.CanAdminSelectedCluster)
+                    {
+                        <div class="kf-stage-facts">
+                            @Fact("Replica:ConduitLag", Number(perf?.TotalLag))
+                            @Fact("Replica:ConduitGroupMix", State.HasLoadedConsumerGroups ? $"{groups.Count(g => g.State == "stable")} / {attention.Length}" : Number(null))
+                            @Fact("Replica:Unassigned", Number(State.HasLoadedConsumerGroups ? groups.Sum(g => g.Unassigned) : null))
+                            <div><span>@L["Replica:ConduitDeficits"]</span>
+                                @if (deficits > 0) { <a class="kf-stage-link mo-vl-mono" href="@PerformanceUrl">@Number(deficits)</a> }
+                                else { <strong class="mo-vl-mono">@Number(deficits)</strong> }
+                            </div>
+                        </div>
+                    }
+                    else { @BlockedStage }
                 </div>
             </section>
         </div>
@@ -171,13 +209,44 @@
             <div><h2>@L["Replica:Readiness"]</h2><p>@L["Replica:OffsetOnly"]</p></div>
         </header>
         <div class="kf-stage-facts">
-            @Capability("Replica:BrokerMetadata", State.CanAdminSelectedCluster)
+            <div>
+                <span>@L["Replica:HostOrigin:PublishSubscribe"]</span>
+                <KafkaStatus Role="@(State.Integration.EventBusRegistered ? MoVisualRole.Success : MoVisualRole.Neutral)"
+                             Text="@L[State.Integration.EventBusRegistered ? "Replica:HostOrigin:Ready" : "Replica:HostOrigin:NotRegistered"]" Pill="false" />
+            </div>
+            <div>
+                <span>@L["Replica:HostOrigin:Pipelines"]</span>
+                @if (sources is { HasDataChannel: true })
+                {
+                    var channelCount = sources.ChannelIds.Count;
+                    var label = L[channelCount == 1 ? "Replica:HostOrigin:OneChannel" : "Replica:HostOrigin:ManyChannels", channelCount];
+                    @if (CanOpenDataChannels)
+                    {
+                        <KafkaHostLink Text="@label" Role="MoVisualRole.Third" Href="@KafkaWorkbenchQuery.DataChannels(channelCount == 1 ? sources.ChannelIds[0] : null)" />
+                    }
+                    else
+                    {
+                        <KafkaStatus Role="MoVisualRole.Third" Text="@label" Pill="false" />
+                    }
+                }
+                else
+                {
+                    <KafkaStatus Role="MoVisualRole.Neutral" Text="@L["Replica:HostOrigin:Unbound"]" Pill="false" />
+                }
+            </div>
             @Capability("Replica:TopicMetadata", State.HasLoadedTopics)
             @Capability("Replica:GroupMetadata", State.HasLoadedConsumerGroups)
-            @Capability("Replica:OffsetSamples", perf is not null)
-            @Fact("Replica:Jmx", L["Replica:NotCollected"])
+            @Capability("Replica:OffsetSamples", State.CanAdminSelectedCluster)
+            <div><span>@L["Replica:Jmx"]</span>
+                <KafkaStatus Role="MoVisualRole.Neutral" Text="@L[string.IsNullOrWhiteSpace(cluster?.Config.JmxEndpoint) ? "Replica:HostOrigin:JmxNone" : "Replica:NotCollected"]" Pill="false" />
+            </div>
         </div>
-        <a class="mo-vl-link" href="@PerformanceUrl">@L["Workbench:Titles:Performance"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+        @if (State.Integration.Mode is KafkaIntegrationMode.ManagementOnly or KafkaIntegrationMode.DataChannel)
+        {
+            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info" Title="@L["Replica:HostOrigin:Integration"]">
+                @L[State.Integration.Mode == KafkaIntegrationMode.ManagementOnly ? "Replica:HostOrigin:ManagementNote" : "Replica:HostOrigin:NoEventBusNote"]
+            </MoSemanticCallout>
+        }
     </section>
 </div>
 
@@ -186,6 +255,20 @@
     [Parameter, EditorRequired] public string TopicsUrl { get; set; } = "";
     [Parameter, EditorRequired] public string ConsumerGroupsUrl { get; set; } = "";
     [Parameter, EditorRequired] public string PerformanceUrl { get; set; } = "";
+    [Parameter] public bool CanOpenDataChannels { get; set; }
+
+    private RenderFragment BlockedStage => @<div class="kf-stage-blocked kf-unobserved">@L["Replica:Unavailable"]</div>;
+
+    private string Bootstrap(string bootstrap)
+    {
+        var servers = bootstrap.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return servers.Length switch
+        {
+            0 => L["Replica:Unavailable"],
+            1 => servers[0],
+            _ => $"{servers[0]} (+{servers.Length - 1})"
+        };
+    }
 
     private RenderFragment Fact(string key, string value) => @<div><span>@L[key]</span><strong class="mo-vl-mono">@value</strong></div>;
     private RenderFragment Mark(string value, MoVisualRole role) => @<MoValueMark Role="role">@value</MoValueMark>;
@@ -193,7 +276,7 @@
     private RenderFragment Reason(string key, int count, MoVisualRole role) =>
         @<span class="@role.ToCssClass()"><span class="mo-vl-swatch @role.ToCssClass() @(count == 0 ? "kf-zero" : null)" aria-hidden="true"></span><strong class="mo-vl-mono">@count</strong> @L[key]</span>;
     private RenderFragment Capability(string key, bool available) =>
-        @<div><span>@L[key]</span><KafkaStatus Role="@(available ? MoVisualRole.Success : MoVisualRole.Neutral)" Text="@L[available ? "Replica:Verified" : "Replica:Unavailable"]" Pill="false" /></div>;
+        @<div><span>@L[key]</span><KafkaStatus Role="@(available ? MoVisualRole.Success : MoVisualRole.Neutral)" Text="@L[available ? "Replica:HostOrigin:Ready" : "Replica:HostOrigin:NotReady"]" Pill="false" /></div>;
     private RenderFragment Triage(string kind, string name, string badge, string detail, MoVisualRole role) =>
         @<li><a class="kf-record-line" href="@Inspect(kind, name)">
             <span class="mo-vl-tile @role.ToCssClass()"><MoIcon Icon="@(kind == "group" ? MoIcons.Users : MoIcons.Folder)" Size="16px" /></span>

@@ -18,7 +18,13 @@ public enum KafkaIntegrationMode
     /// <summary>
     /// Monica cannot determine the active distributed EventBus provider.
     /// </summary>
-    Unknown = 4
+    Unknown = 4,
+    /// <summary>Console clusters are configured with no local Kafka transport.</summary>
+    ManagementOnly = 5,
+    /// <summary>At least one local DataChannel uses Kafka.</summary>
+    DataChannel = 6,
+    /// <summary>The local EventBus and one or more DataChannels both use Kafka.</summary>
+    EventBusAndDataChannel = 7
 }
 
 /// <summary>

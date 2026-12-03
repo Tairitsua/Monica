@@ -16,6 +16,15 @@
             @L["Design:Sheet:KafkaBlockedHelp"]
         </MoSemanticCallout>
     }
+    @if (Channel.HasCommitRetry)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["KafkaInput:CommitRetryCount", Channel.UncommittedRetry.ToString("N0")]">
+            @foreach (var error in Channel.CommitErrors)
+            {
+                <div>@error</div>
+            }
+        </MoSemanticCallout>
+    }
     @if (Channel.Initialization == "Unavailable")
     {
         <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Channel:States:Unavailable"]">

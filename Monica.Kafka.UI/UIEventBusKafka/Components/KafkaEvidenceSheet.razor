@@ -14,6 +14,8 @@
 @code {
     [Parameter, EditorRequired] public string Target { get; set; } = "";
     [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool CanOpenDataChannels { get; set; }
+    [Parameter] public bool CanOpenEventBus { get; set; }
     [Parameter] public EventCallback OnDismiss { get; set; }
     [Parameter] public EventCallback<KafkaClusterSummary> OnTest { get; set; }
     [Parameter] public EventCallback<KafkaTopicSummary> OnClearMessages { get; set; }
@@ -233,7 +235,8 @@
             @if (State.CanAdminSelectedCluster && State.SelectedClusterId is { } clusterId)
             {
                 var groupId = Drill ?? Name;
-                <KafkaGroupEvidenceBody @key="(clusterId, groupId, GroupScope)" ClusterId="@clusterId" GroupId="@groupId" TopicName="@GroupScope" />
+                <KafkaGroupEvidenceBody @key="(clusterId, groupId, GroupScope)" ClusterId="@clusterId" GroupId="@groupId" TopicName="@GroupScope"
+                                        HostOrigins="@GroupOrigins(GroupSources(State, groupId, GroupScope))" />
             }
             else
             {
@@ -272,6 +275,30 @@
             new(L["Replica:Captured"], ClusterStatus(cluster) is "reachable" or "failed" ? UiTime.Format(cluster.CapturedAt) : Number(null)),
             new(L["Replica:BrokerInventory"], cluster.IsReachable ? L["Replica:InventoryCounts", cluster.BrokerCount, Number(cluster.HasTopicInventory ? cluster.TopicCount : null), Number(cluster.HasConsumerGroupInventory ? cluster.ConsumerGroupCount : null)] : Number(null))
         ])" />
+        @{
+            var sources = ClusterSources(State, cluster);
+        }
+        <div class="kf-cluster-origins">
+            <span>@L["Replica:HostOrigin:LocalBindings"]</span>
+            @if (sources.IsLocal)
+            {
+                <div class="kf-host-links">
+                    @if (sources.HasEventBus)
+                    {
+                        @HostLink(L["Replica:HostOrigin:EventBus"], CanOpenEventBus ? KafkaWorkbenchQuery.EVENT_BUS_ROUTE : null, MoVisualRole.Primary)
+                    }
+                    @foreach (var channel in sources.ChannelIds)
+                    {
+                        var label = L["Replica:HostOrigin:ChannelIdentity", channel];
+                        @HostLink(label, CanOpenDataChannels ? KafkaWorkbenchQuery.DataChannels(channel) : null, MoVisualRole.Third)
+                    }
+                </div>
+            }
+            else
+            {
+                <strong>@L["Replica:HostOrigin:NoLocalBindings"]</strong>
+            }
+        </div>
         @if (cluster.ErrorMessage is { } error) { <MoSemanticCallout Severity="@(cluster.IsReachable ? MoVisualRole.Warning : MoVisualRole.Error)" Compact="true">@error</MoSemanticCallout> }
         @if (cluster.Ownership == KafkaClusterOwnership.RuntimeOwned) { <MoSemanticCallout Severity="MoVisualRole.Info" Compact="true">@L["Replica:RuntimeLocked"]</MoSemanticCallout> }
 
@@ -360,13 +387,49 @@
         <ul class="kf-evidence-list">
             @foreach (var group in groups.OrderByDescending(g => g.TotalLag))
             {
-                <li><a class="mo-vl-link mo-vl-mono" href="@KafkaWorkbenchQuery.With(Navigation, ("group", group.GroupId))">@group.GroupId</a>
+                var sources = GroupSources(State, group.GroupId, Name);
+                <li><div class="kf-cell-tags">
+                    <a class="mo-vl-link mo-vl-mono" href="@KafkaWorkbenchQuery.With(Navigation, ("group", group.GroupId))">@group.GroupId</a>
+                    <KafkaHostTags EventBus="sources.HasEventBus" Channels="sources.ChannelIds.Count" />
+                </div>
                     <KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(group.State, L)" Role="@GroupRole(StateKey(group.State))" />
                     <span>@L["Replica:LagAt", Number(group.TotalLag)]</span>
                 </li>
             }
         </ul>
     </text>;
+
+    private RenderFragment GroupOrigins(KafkaHostSources sources) => @<text>
+        @foreach (var channel in sources.ChannelIds)
+        {
+            <div class="kf-origin-bar mo-vl-role--third" @key="channel">
+                <div class="kf-origin-copy">
+                    <KafkaHostTags Channels="1" />
+                    <span>@L["Replica:HostOrigin:DataChannelOwner", channel]</span>
+                </div>
+                @if (CanOpenDataChannels)
+                {
+                    @HostLink(L["Replica:HostOrigin:OpenDataChannel"], KafkaWorkbenchQuery.DataChannels(channel), MoVisualRole.Third)
+                }
+            </div>
+        }
+        @if (sources.HasEventBus)
+        {
+            <div class="kf-origin-bar mo-vl-role--primary">
+                <div class="kf-origin-copy">
+                    <KafkaHostTags EventBus="true" />
+                    <span>@L["Replica:HostOrigin:EventBusOwner"]</span>
+                </div>
+                @if (CanOpenEventBus)
+                {
+                    @HostLink(L["Replica:HostOrigin:OpenEventBus"], KafkaWorkbenchQuery.EVENT_BUS_ROUTE, MoVisualRole.Primary)
+                }
+            </div>
+        }
+    </text>;
+
+    private static RenderFragment HostLink(string label, string? url, MoVisualRole role) =>
+        @<KafkaHostLink Text="@label" Href="@url" Role="role" />;
 
     private RenderFragment EvidenceFact(string label, string? value) =>
         @<div><dt>@L[label]</dt><dd>@(string.IsNullOrWhiteSpace(value) ? Number(null) : value)</dd></div>;

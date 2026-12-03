@@ -10,6 +10,12 @@ public sealed class KafkaIntegrationSnapshot
     /// </summary>
     public KafkaIntegrationMode Mode { get; set; }
 
+    /// <summary>True when the host uses the native Kafka EventBus provider, including a host without subscriptions.</summary>
+    public bool EventBusRegistered { get; set; }
+
+    /// <summary>Detached local transport routes. An unresolved cluster is never attributed to a broker group.</summary>
+    public IReadOnlyList<KafkaHostBinding> Bindings { get; set; } = [];
+
     /// <summary>
     /// Display name for the active distributed EventBus provider.
     /// </summary>
@@ -31,6 +37,9 @@ public sealed class KafkaIntegrationSnapshot
     public IReadOnlyList<string> Messages { get; set; } = [];
 }
 
+/// <summary>Observed local transport route. ChannelId identifies a DataChannel; an EventBus subscription has a group and no channel.</summary>
+public sealed record KafkaHostBinding(string? ClusterId, string Topic, string? GroupId, string? ChannelId);
+
 /// <summary>
 /// Summarizes a Kafka cluster and its last known console state.
 /// </summary>
@@ -38,6 +47,9 @@ public sealed class KafkaClusterSummary
 {
     /// <summary>Gets or sets the source whose connection settings won for this identity.</summary>
     public KafkaClusterOwnership Ownership { get; set; }
+
+    /// <summary>True when this cluster is the native Kafka EventBus transport on this host.</summary>
+    public bool HasEventBus { get; set; }
 
     /// <summary>Gets or sets whether this configuration shadows another definition of the same cluster ID.</summary>
     public bool OverridesDefinition { get; set; }

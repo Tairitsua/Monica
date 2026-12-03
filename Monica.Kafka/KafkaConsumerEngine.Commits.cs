@@ -12,7 +12,9 @@ public sealed partial class KafkaConsumerEngine
         internal int Skipped { get; set; }
         internal int DeadLettered { get; set; }
         internal long Due { get; set; }
-        internal bool Failed { get; set; }
+        internal string? Error { get; set; }
+        internal long FailureSequence { get; set; }
+        internal bool Failed => Error is not null;
     }
 
     private void SettleHead(PartitionState state)
@@ -85,7 +87,7 @@ public sealed partial class KafkaConsumerEngine
             {
                 if (results.TryGetValue(state.Partition, out var result) && !result.Error.IsError && result.Offset == state.Checkpoint.Next!.Offset)
                     Confirm(state.Checkpoint);
-                else DeferCommit(state.Checkpoint);
+                else DeferCommit(state.Checkpoint, result?.Error.IsError == true ? result.Error.Code.ToString() : "UnconfirmedOffset");
             }
             if (IsOwnershipLoss(exception) || exception.Error.IsFatal || exception.Results.Any(r => r.Error.IsFatal)) throw;
             reportFailure(exception, "Kafka returned a partial offset commit; unconfirmed partitions will replay or retry.");
@@ -93,7 +95,8 @@ public sealed partial class KafkaConsumerEngine
         catch (KafkaException exception) when (IsOwnershipLoss(exception) || exception.Error.IsFatal) { throw; }
         catch (Exception exception)
         {
-            foreach (var state in batch) DeferCommit(state.Checkpoint);
+            var code = exception is KafkaException failure ? failure.Error.Code.ToString() : exception.GetType().Name;
+            foreach (var state in batch) DeferCommit(state.Checkpoint, code);
             reportFailure(exception, "Kafka offset commit failed; unconfirmed offsets will replay or retry.");
         }
     }
@@ -108,13 +111,14 @@ public sealed partial class KafkaConsumerEngine
         _deadLettered += checkpoint.DeadLettered;
         checkpoint.Count = checkpoint.Skipped = checkpoint.DeadLettered = 0;
         checkpoint.Next = null;
-        checkpoint.Failed = false;
+        checkpoint.Error = null;
         reportConfirmed?.Invoke(processed);
     }
 
-    private void DeferCommit(OffsetCheckpoint checkpoint)
+    private void DeferCommit(OffsetCheckpoint checkpoint, string code)
     {
-        checkpoint.Failed = true;
+        checkpoint.Error = code;
+        checkpoint.FailureSequence = ++_commitFailureSequence;
         checkpoint.Due = Environment.TickCount64 + (long)Math.Ceiling(options.RetryDelay.TotalMilliseconds);
     }
 }

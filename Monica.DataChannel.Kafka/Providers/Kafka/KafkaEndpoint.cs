@@ -19,7 +19,8 @@ public class KafkaEndpoint(
     KafkaOptions metadata,
     ILogger<KafkaEndpoint> logger,
     IKafkaDataChannelClientFactory? clients = null,
-    IDataChannelPartitionKeyResolver? partitionKeyResolver = null) : CommunicationEndpointBase<KafkaOptions>(metadata)
+    IDataChannelPartitionKeyResolver? partitionKeyResolver = null,
+    KafkaRuntimeBindings? runtimeBindings = null) : CommunicationEndpointBase<KafkaOptions>(metadata)
 {
     private readonly IKafkaDataChannelClientFactory _clients = clients ?? new KafkaDataChannelClientFactory();
     private static readonly UTF8Encoding UTF8 = new(false, true);
@@ -28,6 +29,7 @@ public class KafkaEndpoint(
     private readonly HashSet<Task> _sends = [];
     private IProducer<byte[], byte[]>? _producer;
     private KafkaConsumerEngine? _consumer;
+    private IDisposable? _binding;
     private bool _acceptingSends;
 
     /// <inheritdoc />
@@ -133,6 +135,9 @@ public class KafkaEndpoint(
                     await _consumer.StartAsync(cancellationToken);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
+                if (Metadata.Direction is not ConnectionDirection.None)
+                    _binding = runtimeBindings?.Register(new(Metadata.ClusterId, Metadata.BootstrapServers,
+                        Metadata.SecurityProtocol.ToString(), Metadata.Topic!, _consumer is null ? null : Metadata.ConsumerGroupId, Pipe.Id));
             }
             catch
             {
@@ -179,11 +184,11 @@ public class KafkaEndpoint(
         }
         List<Exception>? failures = null;
         var consumer = _consumer;
-        _consumer = null;
         if (consumer is not null)
         {
             try { await consumer.StopAsync(Pipe.IsRoleQuarantined ? Pipe.HostStopping : null); }
             catch (Exception exception) { (failures ??= []).Add(exception); }
+            finally { _consumer = null; }
         }
         // Already-faulted publication tasks belong to their callers. Await all operations before releasing the producer.
         try { await Task.WhenAll(sends); }
@@ -204,6 +209,8 @@ public class KafkaEndpoint(
                 catch (Exception exception) { (failures ??= []).Add(exception); }
             }
         }
+        _binding?.Dispose();
+        _binding = null;
         if (failures is not null) throw new AggregateException("Kafka endpoint cleanup failed.", failures);
     }
 
@@ -219,6 +226,9 @@ public class KafkaEndpoint(
 internal sealed record KafkaEndpointMetadata(KafkaOptions Options, KafkaConsumerSnapshot? Consumer) : IDataChannelEndpointStatus
 {
     ConnectionDirection IDataChannelEndpointStatus.Direction => Options.Direction;
+    public EndpointTransportInfo Transport => new("Kafka", Options.ClusterId, Options.Topic,
+        Options.Direction is ConnectionDirection.Input or ConnectionDirection.InputAndOutput ? Options.ConsumerGroupId : null,
+        Options.Partitioner?.Method.Name);
     PartitionedInputStatus? IDataChannelEndpointStatus.InputStatus
     {
         get
@@ -233,8 +243,19 @@ internal sealed record KafkaEndpointMetadata(KafkaOptions Options, KafkaConsumer
             };
             var progress = Consumer is null ? null : new InputDeliveryProgress(Consumer.ProcessedMessages, Consumer.SkippedMessages,
                 Consumer.DeadLetteredMessages, Consumer.BlockedPartitions.Select(blocked =>
-                    new BlockedInputPartition(blocked.Topic, blocked.Partition, blocked.Offset, blocked.Reason)).ToArray());
-            return new(disposition, Options.ProcessingMaxAttempts, Options.DeadLetterTopic, progress);
+                    new BlockedInputPartition(blocked.Topic, blocked.Partition, blocked.Offset, blocked.Reason)).ToArray())
+            {
+                State = Consumer.State, AssignedPartitions = Consumer.AssignedPartitions, PausedPartitions = Consumer.PausedPartitions,
+                BackpressurePausedPartitions = Consumer.BackpressurePausedPartitions, ActiveWorkers = Consumer.ActiveWorkers,
+                BufferedMessages = Consumer.BufferedMessages, BufferedBytes = Consumer.BufferedBytes, ReceivedMessages = Consumer.ReceivedMessages,
+                CommittedMessages = Consumer.CommittedMessages, UncommittedMessages = Consumer.UncommittedMessages, LastCommitError = Consumer.LastCommitError
+            };
+            return new(disposition, Options.ProcessingMaxAttempts, Options.DeadLetterTopic, progress)
+            {
+                Limits = new(Options.MaxConcurrentPartitions, Options.MaxBufferedMessages, Options.MaxBufferedBytes,
+                    Options.MaxUncommittedMessages, Options.CommitBatchSize, Options.CommitInterval, Options.ConsumerFetchMaxBytes,
+                    Options.ConsumerReceiveMessageMaxBytes)
+            };
         }
     }
 }

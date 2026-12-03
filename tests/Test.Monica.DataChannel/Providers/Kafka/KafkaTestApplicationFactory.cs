@@ -35,6 +35,7 @@ internal sealed class KafkaTestApplicationFactory(KafkaScenario scenario)
     {
         base.ConfigureServices(services);
         services.AddSingleton(scenario);
+        services.AddSingleton<KafkaRuntimeBindings>();
         if (scenario.RoleHealth is { } roles) services.AddSingleton(roles);
         services.RemoveAll<IKafkaDataChannelClientFactory>();
         services.AddSingleton<IKafkaDataChannelClientFactory>(scenario.Clients);
