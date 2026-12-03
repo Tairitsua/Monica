@@ -22,8 +22,8 @@
 <section class="eb-sig">
     <EventBusDecision Role="third" Label="@L["Precision:PvLabel"]" Value="@providers.Count" Population="@L["Precision:PvUnit", distributed, providers.Count - distributed]">
         <Reasons>
-            <EventBusReason Role="MoVisualRole.Secondary" Count="@model.Distributed">@L.GetProviderModeText(true)</EventBusReason>
-            <EventBusReason Role="MoVisualRole.Info" Count="@(subscriptions.Count - model.Distributed)">@L.GetProviderModeText(false)</EventBusReason>
+            <EventBusReason Role="MoVisualRole.Secondary" Count="@distributed">@L.GetProviderModeText(true)</EventBusReason>
+            <EventBusReason Role="MoVisualRole.Info" Count="@(providers.Count - distributed)">@L.GetProviderModeText(false)</EventBusReason>
             <EventBusReason Role="MoVisualRole.Error" Count="@(model.Failed + model.Recovering)">@L["Precision:OvReasonFailed"] / @L["Precision:OvReasonRecovering"]</EventBusReason>
         </Reasons>
         <Finding>

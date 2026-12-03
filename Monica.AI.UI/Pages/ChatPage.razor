@@ -47,7 +47,7 @@
                         <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Menu" Size="Size.Small" OnClick="ToggleSessionDrawer" aria-label="@L["Session:ToggleHistory"]"
                                        aria-expanded="@(_sessionDrawerOpen ? "true" : "false")" />
                     }
-                    <span class="conversation-title" tabindex="-1" data-aiw-focus-home title="@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])">@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])</span>
+                    <h1 class="conversation-title" tabindex="-1" data-aiw-focus-home title="@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])">@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])</h1>
                 </div>
                 <div class="conversation-options">
                   <div class="conversation-views" role="group" aria-label="@L["Workbench:Views"]">
