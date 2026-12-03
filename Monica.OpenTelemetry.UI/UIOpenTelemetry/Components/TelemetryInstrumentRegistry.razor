@@ -1,59 +1,280 @@
+@using Microsoft.AspNetCore.Components
 @inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
 
-<section class="telemetry-registry" aria-label="@L["Registry:Title"]">
-    <header class="registry-heading"><div><span class="registry-eyebrow">@L["Registry:Eyebrow"]</span><h2>@L["Registry:Title"]</h2></div><span class="registry-count">@Instruments.Count</span></header>
-    <div class="registry-filters">
-        <div><MudTextField T="string" Value="@NameFilter" ValueChanged="OnNameFilter" Immediate="true" Placeholder="@L["Registry:Search"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" aria-label="@L["Filter:InstrumentName"]" /></div>
-        <div><MudSelect T="string" Value="@MeterFilter" ValueChanged="OnMeterFilter" Dense="true" Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@L["Filter:MeterPrefix"]" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp"><MudSelectItem T="string" Value="@string.Empty">@L["Filter:AllMeters"]</MudSelectItem>@foreach (var meter in MeterNames) { <MudSelectItem T="string" Value="@meter">@meter</MudSelectItem> }</MudSelect></div>
-    </div>
-    @if (Instruments.Count == 0)
-    {
-        <div class="registry-empty"><MoContentState role="status" Compact="true"><h3>@L[MeterNames.Count == 0 ? "Registry:EmptyTitle" : "Registry:NoMatchesTitle"]</h3><p>@L[MeterNames.Count == 0 ? "Registry:Empty" : "Registry:NoMatches"]</p></MoContentState></div>
-    }
-    else
-    {
-        <div class="registry-list">
-            @foreach (var instrument in Instruments.Skip((_page - 1) * PageSize).Take(PageSize))
-            {
-                var selected = ReferenceEquals(Selected, instrument);
-                <button type="button" class="registry-row @(selected ? "is-selected" : null)" data-instrument-id="@instrument.InstrumentId" data-instrument-name="@instrument.Name" aria-pressed="@(selected ? "true" : "false")" @onclick="@(() => OnSelect.InvokeAsync(instrument))">
-                    <span class="registry-row-meta"><span>@instrument.Kind</span><span>@instrument.TagSets.Count @L["Registry:Series"]</span></span>
-                    <strong>@instrument.Name</strong><span class="registry-meter">@instrument.MeterName @if (!string.IsNullOrEmpty(instrument.MeterVersion)) { <span>· @instrument.MeterVersion</span> }</span>
-                    @if (instrument.Overflow) { <span class="registry-overflow"><MoIcon Icon="@MoIcons.Info" Size="1.25rem" />@L["Registry:Dropped", instrument.DroppedSamples]</span> }
-                </button>
-            }
+@{
+    var attention = _items.Count(item => item.NeedsAttention);
+    var status = Get("status", "all");
+    var matches = _items.Where(item => (Get("meter").Length == 0 || item.Instrument.MeterName == Get("meter")) &&
+        (Get("kind").Length == 0 || item.Family == Get("kind")) && item.Matches(Get("q"))).ToArray();
+    var results = Sort(matches.Where(item => item.IncludesStatus(status))).ToArray();
+    var page = Math.Min(TelemetryRoute.PositivePage(Get("page")), 1 + Math.Max(0, results.Length - 1) / PAGE_SIZE);
+}
+
+<section class="mo-vl-surface telemetry-observatory" aria-label="@L["Overview:Attention"]">
+    <div class="telemetry-decision">
+        <div class="telemetry-decision-head">
+            <div>
+                <p class="telemetry-decision-caption">
+                    @L["Overview:Attention"]
+                    <span class="mo-vl-status mo-vl-status--pill @(attention > 0 ? "mo-vl-role--error" : "mo-vl-role--success")">
+                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@L[attention > 0 ? "Overview:AttentionActive" : "Overview:AllClear"]
+                    </span>
+                </p>
+                <div class="telemetry-attention-value">
+                    <MoDisplayValue Value="@attention.ToString("N0")" Unit="@L["Overview:Population", _items.Length]" Compact="true" />
+                </div>
+            </div>
+            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral telemetry-summary-scope">
+                <MoIcon Icon="@MoIcons.Info" Size="13px" />@L["Overview:SummaryScope"]
+            </span>
         </div>
-        <footer class="registry-footer"><span>@L["Registry:Shown", (_page - 1) * PageSize + 1, Math.Min(_page * PageSize, Instruments.Count), Instruments.Count]</span>@if (PageCount > 1) { <MudPagination Count="@PageCount" Selected="_page" SelectedChanged="SetPage" ShowFirstButton="true" ShowLastButton="true" Color="Color.Default" Size="Size.Small" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /> }</footer>
-    }
+        <p class="telemetry-finding">@Finding()</p>
+    </div>
+    <TelemetryCardinalityLadder Snapshot="Snapshot" Capacity="Snapshot.MaxTagSetsPerInstrument" Sort="@Get("ladderSort", "saturation")"
+                                SortChanged="@(value => SetAsync("ladderSort", value))"
+                                BackHref="@BackHref" MeterPicked="@(value => SetAsync("meter", value))" />
 </section>
 
+<TelemetryRecords Title="@L["Registry:Title"]" Description="@L["Registry:Help"]" Icon="@MoIcons.List"
+                  Id="telemetry-instrument-registry">
+    <ChildContent>
+        <div class="telemetry-toolbar">
+            <div class="telemetry-search mo-vl-search-clearable">
+                <input type="search" aria-label="@L["Filter:SearchInstruments"]" placeholder="@L["Filter:SearchInstruments"]"
+                       value="@Get("q")" @oninput="@(args => SetAsync("q", args.Value?.ToString()))" />
+                @if (Get("q").Length > 0)
+                {
+                    <button type="button" class="mo-vl-search-clear" aria-label="@L["Action:ClearSearch"]" @onclick="@(() => SetAsync("q", null))">
+                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                    </button>
+                }
+            </div>
+            <div class="telemetry-filter-select">
+                <TelemetrySelect Label="@L["Filter:Meter"]" Value="@Get("meter")" Choices="Meters" ValueChanged="@(value => SetAsync("meter", value))" />
+            </div>
+            <div class="telemetry-filter-select">
+                <TelemetrySelect Label="@L["Filter:Kind"]" Value="@Get("kind")" ValueChanged="@(value => SetAsync("kind", value))"
+                                 Choices="@([("", L["Filter:AllKinds"]), ("histogram", L["Filter:Histogram"]),
+                                     ("counter", L["Filter:Counter"]), ("gauge", L["Filter:Gauge"])])" />
+            </div>
+            <div class="telemetry-filter-select">
+                <TelemetrySelect Label="@L["Filter:Sort"]" Value="@Get("sort", "attention")" ValueChanged="@(value => SetAsync("sort", value))"
+                                 Choices="@([("attention", L["Filter:Attention"]), ("name", L["Filter:Name"]), ("saturation", L["Ladder:Saturation"]),
+                                     ("updated", L["Filter:RecentlyObserved"]), ("samples", L["Filter:MostSamples"])])" />
+            </div>
+            @if (Get("q").Length + Get("meter").Length + Get("kind").Length > 0 || status != "all")
+            {
+                <button type="button" class="mo-vl-soft-action" @onclick="ClearAsync"><MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Action:ClearFilters"]</button>
+            }
+        </div>
+        <div class="telemetry-toolbar" role="group" aria-label="@L["Registry:Integrity"]">
+            @foreach (var (value, label, role) in StatusChoices)
+            {
+                <MoFilterChip Label="@label" Selected="@(status == value)" Role="role" ShowDot="true"
+                              Count="@matches.Count(item => item.IncludesStatus(value))"
+                              SelectedChanged="@(selected => SetAsync("status", selected ? value : null))" />
+            }
+        </div>
+        @if (results.Length == 0)
+        {
+            <MoContentState role="status"><MoIcon Icon="@MoIcons.SearchOff" Size="1.5rem" /><p>@L["Registry:NoMatches"]</p></MoContentState>
+        }
+        else
+        {
+            <table class="telemetry-table">
+                <colgroup><col style="width:33%"/><col style="width:13%"/><col style="width:15%"/><col style="width:13%"/><col style="width:14%"/><col style="width:12%"/></colgroup>
+                <thead><tr><th scope="col">@L["Registry:Instrument"]</th><th scope="col">@L["Registry:KindSource"]</th>
+                    <th scope="col">@L["Registry:TagSets"]</th><th scope="col">@L["Registry:Integrity"]</th>
+                    <th scope="col">@L["Registry:Latest"]</th><th scope="col">@L["Registry:Action"]</th></tr></thead>
+                <tbody>
+                    @foreach (var item in results.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
+                    {
+                        var instrument = item.Instrument;
+                        <tr @key="instrument.InstrumentId">
+                            <td data-label="@L["Registry:Instrument"]">
+                                <div class="telemetry-cell">
+                                    <a class="mo-vl-link mo-vl-mono" href="@InspectHref(item)">@instrument.Name</a>
+                                    <span class="telemetry-record-meta">
+                                        <span class="mo-vl-badge @item.MeterRole.ToCssClass()">@MeterSource(item)</span>
+                                        <small class="mo-vl-mono">@instrument.MeterName</small>
+                                    </span>
+                                </div>
+                            </td>
+                            <td data-label="@L["Registry:KindSource"]">
+                                <div class="telemetry-cell">
+                                    <span class="mo-vl-badge @item.KindRole.ToCssClass()">@instrument.Kind</span>
+                                    <small>@L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]@UnitSuffix(instrument)</small>
+                                </div>
+                            </td>
+                            <td data-label="@L["Registry:TagSets"]"><div class="telemetry-cell">
+                                <span class="mo-vl-mono">@(item.Unmeasured ? "—" : $"{item.SeriesCount:N0} / {Snapshot.MaxTagSetsPerInstrument:N0}")</span>
+                                <TelemetrySaturation Count="item.SeriesCount" Maximum="Snapshot.MaxTagSetsPerInstrument" Role="item.BarRole" />
+                            </div></td>
+                            <td data-label="@L["Registry:Integrity"]">
+                                <div class="telemetry-cell">
+                                    <span class="mo-vl-status mo-vl-status--pill @item.IntegrityRole.ToCssClass()">
+                                        <i class="mo-vl-status-dot" aria-hidden="true"></i>@StatusLabel(item)
+                                    </span>
+                                    @if (instrument.Overflow && item.HasNonFinite)
+                                    {
+                                        <span class="mo-vl-badge mo-vl-role--error">@L["Status:NonFinite"]</span>
+                                    }
+                                </div>
+                            </td>
+                            <td data-label="@L["Registry:Latest"]">
+                                <div class="telemetry-cell">
+                                    <time class="mo-vl-mono" datetime="@item.Latest?.ToString("O")" title="@item.Latest?.ToString("O")">@UiTime.FormatTime(item.Latest)</time>
+                                    <small>@L["Registry:RetainedSamples", item.RetainedSamples]</small>
+                                </div>
+                            </td>
+                            <td data-label="@L["Registry:Action"]">
+                                <a class="mo-vl-soft-action" href="@InspectHref(item)" aria-label="@L["Registry:InspectNamed", instrument.Name]">
+                                    @L["Action:Inspect"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="telemetry-pager">
+                <MoCompactPager Page="page" PageSize="PAGE_SIZE" Total="results.Length" ShowSinglePage="true" ShowSinglePageControls="false"
+                                PageChanged="@(value => QueryChanged.InvokeAsync([("page", value.ToString(CultureInfo.InvariantCulture))]))" />
+            </div>
+        }
+    </ChildContent>
+</TelemetryRecords>
+
+<TelemetryRecords Title="@L["Bounds:Title"]" Description="@L["Bounds:Help"]" Icon="@MoIcons.Settings">
+    <ChildContent>
+        <MoFactGrid Class="mo-vl-facts--strip" Facts="CollectorFacts" />
+        <div class="telemetry-patterns">
+            <span>@L["Bounds:Patterns"]</span>
+            @if (Snapshot.MeterPatterns.Count == 0)
+            {
+                <span class="mo-vl-chip mo-vl-role--neutral">@L["Bounds:AllMeters"]</span>
+            }
+            @foreach (var pattern in Snapshot.MeterPatterns)
+            {
+                <span class="mo-vl-chip mo-vl-role--neutral mo-vl-mono">@pattern</span>
+            }
+        </div>
+    </ChildContent>
+</TelemetryRecords>
+
 @code {
-    /// <summary>Gets or sets all actual matching instruments in one adopted view.</summary>
-    [Parameter] public IReadOnlyList<InstrumentSnapshot> Instruments { get; set; } = [];
-    /// <summary>Gets or sets whole-view meter names independent of name filtering.</summary>
-    [Parameter] public IReadOnlyList<string> MeterNames { get; set; } = [];
-    /// <summary>Gets or sets the exact selected object in the detached view.</summary>
-    [Parameter] public InstrumentSnapshot? Selected { get; set; }
-    /// <summary>Gets or sets the exact meter-equality filter.</summary>
-    [Parameter] public string MeterFilter { get; set; } = string.Empty;
-    /// <summary>Gets or sets the name substring filter.</summary>
-    [Parameter] public string NameFilter { get; set; } = string.Empty;
-    /// <summary>Requests a meter-filter change from the owning session.</summary>
-    [Parameter] public EventCallback<string> OnMeterFilter { get; set; }
-    /// <summary>Requests a name-filter change from the owning session.</summary>
-    [Parameter] public EventCallback<string> OnNameFilter { get; set; }
-    /// <summary>Requests selection of the exact rendered instrument.</summary>
-    [Parameter] public EventCallback<InstrumentSnapshot> OnSelect { get; set; }
-    private const int PageSize = 12;
-    private int _page = 1;
-    private string _previousMeter = string.Empty;
-    private string _previousName = string.Empty;
-    private int PageCount => Math.Max(1, (Instruments.Count + PageSize - 1) / PageSize);
+    [Parameter, EditorRequired] public OpenTelemetrySnapshot Snapshot { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string?> Query { get; set; } = null!;
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public EventCallback<(string Key, string? Value)[]> QueryChanged { get; set; }
+
+    private const int PAGE_SIZE = 12;
+    private TelemetryInstrumentSummary[] _items = [];
+    private OpenTelemetrySnapshot? _previous;
+    private string Get(string key, string fallback = "") => Query.GetValueOrDefault(key) ?? fallback;
+
     protected override void OnParametersSet()
     {
-        if (_previousMeter != MeterFilter || _previousName != NameFilter) _page = 1;
-        _previousMeter = MeterFilter; _previousName = NameFilter;
-        _page = Math.Clamp(_page, 1, PageCount);
+        if (ReferenceEquals(Snapshot, _previous)) return;
+        _previous = Snapshot;
+        _items = Snapshot.Instruments.Select(instrument => new TelemetryInstrumentSummary(instrument, Snapshot.MaxTagSetsPerInstrument)).ToArray();
     }
-    private void SetPage(int page) => _page = Math.Clamp(page, 1, PageCount);
+
+    private Task SetAsync(string key, string? value) =>
+        QueryChanged.InvokeAsync([(key, string.IsNullOrEmpty(value) ? null : value), ("page", null)]);
+
+    private Task ClearAsync() => QueryChanged.InvokeAsync([("meter", null), ("kind", null), ("q", null), ("status", null), ("page", null)]);
+
+    private IReadOnlyList<(string, string)> Meters =>
+        [("", L["Filter:AllMeters"]), .. _items.Select(item => item.Instrument.MeterName)
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(meter => (meter, meter))];
+
+    private IReadOnlyList<(string, string, MoVisualRole)> StatusChoices =>
+        [("all", L["Filter:All"], MoVisualRole.Primary), ("attention", L["Overview:Attention"], MoVisualRole.Error),
+         ("overflow", L["Status:Overflow"], MoVisualRole.Warning), ("nonFinite", L["Status:NonFinite"], MoVisualRole.Error),
+         ("nearCap", L["Status:NearCap"], MoVisualRole.Warning), ("unmeasured", L["Status:Unmeasured"], MoVisualRole.Neutral)];
+
+    private IReadOnlyList<MoFact> CollectorFacts =>
+        [new(L["Bounds:Resource"], Snapshot.ResourceServiceName) { Role = MoVisualRole.Primary },
+         new(L["Bounds:Samples"], Snapshot.SamplesPerSeries.ToString("N0")) { Role = MoVisualRole.Info },
+         new(L["Bounds:Cap"], Snapshot.MaxTagSetsPerInstrument.ToString("N0")) { Role = MoVisualRole.Warning },
+         new(L["Bounds:Cadence"], Snapshot.ObservableInstrumentInterval == TimeSpan.Zero ? "—" :
+             L["Bounds:Seconds", Snapshot.ObservableInstrumentInterval.TotalSeconds].Value) { Role = MoVisualRole.Third }];
+
+    private IEnumerable<TelemetryInstrumentSummary> Sort(IEnumerable<TelemetryInstrumentSummary> items)
+    {
+        var order = Get("sort") switch
+        {
+            "saturation" => items.OrderByDescending(item => item.Saturation),
+            "updated" => items.OrderByDescending(item => item.Latest),
+            "samples" => items.OrderByDescending(item => item.RetainedSamples),
+            "name" => items.OrderBy(item => item.Instrument.Name, StringComparer.OrdinalIgnoreCase),
+            _ => items.OrderBy(item => item.Severity).ThenByDescending(item => item.Instrument.DroppedSamples)
+        };
+        return order.ThenBy(item => item.Instrument.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.Instrument.MeterName, StringComparer.Ordinal);
+    }
+
+    private string InspectHref(TelemetryInstrumentSummary item) =>
+        TelemetryRoute.Inspect(item.Instrument, TelemetryInstrumentSummary.DefaultSeries(item.Instrument), BackHref);
+
+    private string MeterSource(TelemetryInstrumentSummary item) => item.MeterRole switch
+    {
+        MoVisualRole.Primary => L["Registry:Monica"],
+        MoVisualRole.Third => L["Registry:Sdk"],
+        _ => L["Registry:Custom"]
+    };
+
+    private string UnitSuffix(InstrumentSnapshot instrument) => string.IsNullOrWhiteSpace(instrument.Unit)
+        ? string.Empty : " · " + instrument.Unit;
+
+    private string StatusLabel(TelemetryInstrumentSummary item) => item.Severity switch
+    {
+        0 => L["Status:Overflow"],
+        1 => L["Status:NonFinite"],
+        2 => L["Status:NearCap"],
+        4 => L["Status:Unmeasured"],
+        _ => L["Status:Healthy"]
+    };
+
+    private RenderFragment Finding()
+    {
+        var overflow = _items.Where(item => item.Instrument.Overflow)
+            .OrderByDescending(item => item.Instrument.DroppedSamples).ToArray();
+        var nonFinite = _items.Where(item => item.HasNonFinite).ToArray();
+        if (overflow.Length > 0)
+        {
+            var first = overflow[0];
+            var tag = first.TagKeys.FirstOrDefault();
+            List<RenderFragment> values =
+                [FindingLink(first), FindingText(Snapshot.MaxTagSetsPerInstrument.ToString("N0")), FindingText(first.Instrument.DroppedSamples.ToString("N0"))];
+            if (tag is not null)
+            {
+                values.Add(FindingCode(tag.Key));
+                values.Add(FindingText(tag.DistinctCount.ToString("N0")));
+                if (tag.Pattern is { } pattern) values.Add(FindingCode(pattern));
+            }
+            var template = tag is null ? L["Overview:OverflowFinding"] :
+                tag.Pattern is null ? L["Overview:OverflowWithKey"] : L["Overview:OverflowWithPattern"];
+            return @<text>
+                <MoRichFinding Template="@template.Value" Values="values" />
+                @if (overflow.Length > 1) { @(" ")@L["Overview:OtherOverflows", overflow.Length - 1] }
+                @if (nonFinite.Length > 0) { @(" ")@L["Overview:OtherNonFinite", nonFinite.Length] }
+                @(" ")
+                @L["Overview:OverflowFollowUp"]
+            </text>;
+        }
+        if (nonFinite.Length > 0)
+        {
+            return @<MoRichFinding Template="@L["Overview:NonFiniteFinding"].Value"
+                                   Values="@([FindingText(nonFinite.Length.ToString("N0")), FindingLink(nonFinite[0])])" />;
+        }
+        return @<text>@L["Overview:CalmFinding", _items.Length, Meters.Count - 1,
+            _items.Sum(item => (long)item.SeriesCount), Snapshot.MaxTagSetsPerInstrument, Snapshot.SamplesPerSeries]</text>;
+    }
+
+    private RenderFragment FindingLink(TelemetryInstrumentSummary item) =>
+        @<a class="telemetry-finding-link mo-vl-mono" href="@InspectHref(item)">@item.Instrument.Name</a>;
+    private static RenderFragment FindingCode(string text) => @<code class="mo-vl-mono">@text</code>;
+    private static RenderFragment FindingText(string text) => builder => builder.AddContent(0, text);
 }

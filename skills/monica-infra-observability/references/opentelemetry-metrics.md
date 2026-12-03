@@ -35,7 +35,7 @@ See [application model](../../monica-infra-hosting/references/application-model.
 
 ## In-process collector and dashboard
 
-`monica.AddOpenTelemetryUI()` enables the in-process collector and exposes `/opentelemetry-dashboard` (host owns page authorization; see `$monica-infra-ui`). Use `UseInProcessCollector()` alone for `OpenTelemetryFacade.GetSnapshotAsync()` or the optional `GET /opentelemetry/snapshot` route (gated by `EnableMinimalApi` / `EnableMinimalApiByDefault`, default `false`):
+`monica.AddOpenTelemetryUI()` enables the in-process collector and exposes `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. The host owns page authorization through `$monica-infra-ui`. Use `UseInProcessCollector()` alone for `OpenTelemetryFacade.GetSnapshotAsync()` or the optional `GET /opentelemetry/snapshot` route. The endpoint is gated by `EnableMinimalApi` and `EnableMinimalApiByDefault`, and is disabled by default.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -63,6 +63,14 @@ Key local measurement semantics:
 - **Empty pattern trap:** an empty normalized `MeterPatterns` list subscribes the local collector to **all published meters** (does not disable collection or add an SDK wildcard).
 - **Values & histograms:** numeric samples are stored as `double` (NaN/Inf preserved as `"NaN"`/`"Infinity"`/`"-Infinity"` in JSON). `Delta` is the difference between the two latest points (not a rate). Histogram stats describe only finite retained points in one selected series—not lifetime SDK aggregates.
 - **Dashboard copy formats:** JSON summary omits sample arrays; Prometheus clipboard copy emits `monica_diagnostic_*` noncumulative gauges (use the SDK Prometheus endpoint for real scraping).
+
+## Diagnose a metric in the workbench
+
+1. Open **Operations → Telemetry → OpenTelemetry Metrics**. Review overflow and near-cap instruments on the cardinality ladder. Distinct counts describe retained tag values. The summary flags non-finite latest readings and deltas across series.
+2. Open an instrument and select an exact tag set in **Series Workbench**. Histograms show percentiles from the retained finite window. The optional logarithmic display groups that window at positive 1–2–5 edges. Counter increments show adjacent differences.
+3. Inspect a retained sample for its original binary64 value and exact UTC timestamp. The evidence stays frozen while the page rereads the collector. Instrument and sample links depend on the current process and retention window.
+
+Page reads start in Manual mode and can switch to one- or five-second polling. The collector reports its effective observable callback interval independently of the selected polling interval.
 
 ## Troubleshooting
 

@@ -8,6 +8,33 @@ namespace Test.Monica.OpenTelemetry.UIOpenTelemetry.Support;
 public sealed class OpenTelemetrySeriesPlotGeometryTests
 {
     [Fact]
+    public void Axis_WhenFractionalObservationsAreRounded_ShouldKeepALegibleNumberOfTicks()
+    {
+        MetricPointSnapshot[] samples = [new(DateTimeOffset.UnixEpoch, .07), new(DateTimeOffset.UnixEpoch.AddSeconds(1), .119)];
+
+        var geometry = OpenTelemetrySeriesPlotGeometry.Create(samples, niceAxis: true);
+
+        geometry.ValueTicks.Should().HaveCount(4);
+        geometry.ValueTicks[0].Value.Should().BeApproximately(.15, 1e-12);
+        geometry.ValueTicks[^1].Value.Should().Be(0);
+    }
+
+    [Fact]
+    public void CounterIncrements_ShouldPreserveSourceIndicesAndBreakAfterNonFiniteReadings()
+    {
+        var start = DateTimeOffset.UnixEpoch;
+        MetricPointSnapshot[] samples = [new(start, 10), new(start.AddSeconds(1), 16),
+            new(start.AddSeconds(3), double.NaN), new(start.AddSeconds(4), 32), new(start.AddSeconds(5), 33)];
+
+        var geometry = OpenTelemetrySeriesPlotGeometry.Create(samples, increments: true);
+
+        geometry.Points.Select(point => point.SourceIndex).Should().Equal(1, 4);
+        geometry.Points.Select(point => point.RawValue).Should().Equal(16, 33);
+        geometry.Maximum.Should().Be(6);
+        geometry.Anomalies.Should().ContainSingle().Which.SourceIndex.Should().Be(2);
+    }
+
+    [Fact]
     public void Create_WhenHistoryExceedsSixHundredIrregularObservations_ShouldPreserveEverySourcePoint()
     {
         const int count = 641;

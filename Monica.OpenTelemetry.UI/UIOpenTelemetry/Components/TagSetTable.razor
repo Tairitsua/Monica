@@ -1,59 +1,114 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
 
-<MudTable T="TagSetSamples" Items="@TagSets" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
-    <HeaderContent>
-        <MudTh>@L["Table:Tags"]</MudTh>
-        <MudTh>@L["Table:Current"]</MudTh>
-        <MudTh>@L["Table:Delta"]</MudTh>
-        <MudTh>@L["Table:Samples"]</MudTh>
-        <MudTh>@L["Table:Updated"]</MudTh>
-    </HeaderContent>
-    <RowTemplate>
-        <MudTd DataLabel="@L["Table:Tags"]">
-            <div class="tag-list">
-                @if (context.Tags.Count == 0)
+@{
+    var search = Query.GetValueOrDefault("tagQ") ?? string.Empty;
+    var results = SortSeries(Instrument.TagSets.Where(series => search.Length == 0 ||
+        TelemetrySeriesData.Tags(series).Contains(search, StringComparison.OrdinalIgnoreCase) ||
+        series.Tags.Count == 0 && L["Series:Untagged"].Value.Contains(search, StringComparison.OrdinalIgnoreCase))).ToArray();
+    var page = Math.Min(1 + Math.Max(0, results.Length - 1) / PAGE_SIZE, TelemetryRoute.PositivePage(Query.GetValueOrDefault("tagPage")));
+}
+<TelemetryRecords Id="telemetry-tag-table" Title="@L["TagTable:Title"]" Description="@L["TagTable:Help"]" Icon="@MoIcons.Table">
+    <ChildContent>
+        <div class="telemetry-toolbar">
+            <div class="mo-vl-search-clearable">
+                <input type="search" value="@search" aria-label="@L["TagTable:Search"]" placeholder="@L["TagTable:Search"]"
+                       @oninput="@(args => SetAsync("tagQ", args.Value?.ToString()))" />
+                @if (search.Length > 0)
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">-</MudText>
-                }
-                else
-                {
-                    @foreach (var tag in context.Tags)
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
-                            @tag.Key=@tag.Value
-                        </MudChip>
-                    }
+                    <button type="button" class="mo-vl-search-clear" aria-label="@L["Action:ClearSearch"]" @onclick="@(() => SetAsync("tagQ", null))">
+                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                    </button>
                 }
             </div>
-        </MudTd>
-        <MudTd DataLabel="@L["Table:Current"]">@FormatValue(context.CurrentValue)</MudTd>
-        <MudTd DataLabel="@L["Table:Delta"]">@FormatSignedValue(context.Delta)</MudTd>
-        <MudTd DataLabel="@L["Table:Samples"]">@context.Samples.Count</MudTd>
-        <MudTd DataLabel="@L["Table:Updated"]">@UiTime.FormatTime(context.LastUpdatedUtc)</MudTd>
-    </RowTemplate>
-</MudTable>
+            <TelemetrySelect Label="@L["TagTable:Sort"]" Value="@(Query.GetValueOrDefault("tagSort") ?? "samples")"
+                             Choices="SortChoices" ValueChanged="@(value => SetAsync("tagSort", value))" />
+        </div>
+        @if (results.Length == 0)
+        {
+            <MoContentState role="status" Compact="true">@L["TagTable:None"]</MoContentState>
+        }
+        else
+        {
+            <table class="telemetry-table">
+                <colgroup>
+                    <col style="width:@(IsHistogram ? "48%" : "40%")"/><col style="width:14%"/>
+                    @if (!IsHistogram) { <col style="width:14%"/> }
+                    <col style="width:18%"/><col style="width:14%"/>
+                </colgroup>
+                <thead>
+                    <tr><th scope="col">@L["TagTable:Exact"]</th><th scope="col">@L["TagTable:Current"]</th>
+                        @if (!IsHistogram) { <th scope="col">@L["Series:AdjacentDelta"]</th> }
+                        <th scope="col">@L["TagTable:Samples"]</th><th scope="col">@L["Series:LastObservation"]</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var series in results.Skip((page - 1) * PAGE_SIZE).Take(PAGE_SIZE))
+                    {
+                        var current = series.Key == SelectedKey;
+                        <tr class="@(current ? "is-current" : null)" @key="series.Key">
+                            <td data-label="@L["TagTable:Exact"]">
+                                <button class="telemetry-tag-choice" type="button" aria-pressed="@(current ? "true" : "false")"
+                                        @onclick="() => SeriesPicked.InvokeAsync(series)">
+                                    @if (current) { <i class="mo-vl-swatch mo-vl-role--primary" aria-hidden="true"></i> }
+                                    <TelemetryTagList Tags="series.Tags" />
+                                </button>
+                            </td>
+                            <td data-label="@L["TagTable:Current"]"><code class="mo-vl-mono @(!double.IsFinite(series.CurrentValue) ? "telemetry-table-error" : null)">@Display(series.CurrentValue)</code></td>
+                            @if (!IsHistogram)
+                            {
+                                <td data-label="@L["Series:AdjacentDelta"]"><code class="mo-vl-mono">@(series.RetainedSampleCount < 2 ? "—" : Display(series.Delta, signed: true))</code></td>
+                            }
+                            <td data-label="@L["TagTable:Samples"]">
+                                <div class="telemetry-series-retention">
+                                    <code class="mo-vl-mono">@series.RetainedSampleCount</code>
+                                    <TelemetrySaturation Count="series.RetainedSampleCount" Maximum="Capacity" Role="@(series.RetainedSampleCount >= Capacity ? MoVisualRole.Warning : MoVisualRole.Primary)" />
+                                </div>
+                            </td>
+                            <td data-label="@L["Series:LastObservation"]"><time class="mo-vl-mono" datetime="@series.LastUpdatedUtc.ToString("O")">@UiTime.FormatTime(series.LastUpdatedUtc)</time></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <div class="telemetry-pager">
+                <MoCompactPager Page="page" PageSize="PAGE_SIZE" Total="results.Length" ShowSinglePage="true"
+                                ShowSinglePageControls="false" PageChanged="PageAsync" />
+            </div>
+        }
+    </ChildContent>
+</TelemetryRecords>
 
 @code {
-    /// <summary>
-    /// Gets or sets tag-set samples displayed in the table.
-    /// </summary>
-    [Parameter]
-    public IReadOnlyList<TagSetSamples> TagSets { get; set; } = [];
+    [Parameter, EditorRequired] public InstrumentSnapshot Instrument { get; set; } = null!;
+    [Parameter] public string? SelectedKey { get; set; }
+    [Parameter] public int Capacity { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, string?> Query { get; set; } = null!;
+    [Parameter] public EventCallback<(string Key, string? Value)[]> QueryChanged { get; set; }
+    [Parameter] public EventCallback<TagSetSamples> SeriesPicked { get; set; }
 
-    /// <summary>
-    /// Gets or sets the unit declared by the owning metric instrument.
-    /// </summary>
-    [Parameter]
-    public string? Unit { get; set; }
+    private const int PAGE_SIZE = 8;
+    private bool IsHistogram => TelemetrySeriesData.IsHistogram(Instrument);
+    private IReadOnlyList<(string, string)> SortChoices =>
+        [("samples", L["Filter:MostSamples"]), ("updated", L["Filter:RecentlyObserved"]), ("current", L["TagTable:SortValue"]),
+         .. (IsHistogram ? Array.Empty<(string, string)>() : new (string, string)[] { ("delta", L["Series:AdjacentDelta"]) }),
+         ("tags", L["TagTable:Exact"])];
 
-    private string FormatValue(double value)
+    private Task SetAsync(string key, string? value) => QueryChanged.InvokeAsync([(key, string.IsNullOrEmpty(value) ? null : value), ("tagPage", null)]);
+    private Task PageAsync(int page) => QueryChanged.InvokeAsync([("tagPage", page.ToString(CultureInfo.InvariantCulture))]);
+
+    private string Display(double value, bool signed = false) =>
+        !double.IsFinite(value) ? TelemetrySeriesData.Raw(value) :
+            (signed && value > 0 ? "+" : string.Empty) + MetricValueFormatter.Format(value, Instrument.Unit, L);
+
+    private IEnumerable<TagSetSamples> SortSeries(IEnumerable<TagSetSamples> series)
     {
-        return MetricValueFormatter.Format(value, Unit, L);
-    }
-
-    private string FormatSignedValue(double value)
-    {
-        return value >= 0 ? "+" + FormatValue(value) : "-" + FormatValue(Math.Abs(value));
+        var sorted = Query.GetValueOrDefault("tagSort") switch
+        {
+            "updated" => series.OrderByDescending(item => item.LastUpdatedUtc),
+            "current" => series.OrderByDescending(item => double.IsFinite(item.CurrentValue)).ThenByDescending(item => item.CurrentValue),
+            "delta" when !IsHistogram => series.OrderByDescending(item => double.IsFinite(item.Delta)).ThenByDescending(item => item.Delta),
+            "tags" => series.OrderBy(TelemetrySeriesData.Tags, StringComparer.Ordinal),
+            _ => series.OrderByDescending(item => item.RetainedSampleCount).ThenByDescending(item => item.LastUpdatedUtc)
+        };
+        return sorted.ThenBy(item => item.Key, StringComparer.Ordinal);
     }
 }

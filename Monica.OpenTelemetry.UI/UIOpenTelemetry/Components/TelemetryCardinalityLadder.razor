@@ -1,0 +1,164 @@
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject NavigationManager Navigation
+@using Monica.OpenTelemetry.InProcessCollector.Models
+
+@{
+    var visible = _expanded ? _ordered : _prominent;
+    var focus = visible.FirstOrDefault(item => item.Instrument == _focused) ?? visible.FirstOrDefault();
+    var cursor = visible.FirstOrDefault(item => item.Instrument == _hovered) ?? focus;
+}
+<div class="telemetry-ladder">
+    <header class="telemetry-ladder-title">
+        <div>
+            <h2>@L["Ladder:Title"]</h2>
+            <p>@L["Ladder:Help", Capacity]</p>
+        </div>
+        <div class="telemetry-ladder-sort">
+            <span>@L["Filter:Sort"]</span>
+            <TelemetrySelect Label="@L["Ladder:Sort"]" Value="@Sort" ValueChanged="SortChanged"
+                             Choices="@([("saturation", L["Ladder:Attention"]), ("dropped", L["Ladder:Dropped"]), ("name", L["Filter:Name"])])" />
+        </div>
+    </header>
+    <div class="telemetry-ladder-columns">
+        <span>@L["Ladder:InstrumentMeter"]</span>
+        <span>@L["Ladder:Integrity"]</span>
+        <span>@L["Ladder:Capacity", Capacity]</span>
+    </div>
+    <div role="list" aria-label="@L["Ladder:Title"]">
+        @for (var i = 0; i < visible.Length; i++)
+        {
+            var index = i;
+            var item = visible[i];
+            var top = item.TagKeys.FirstOrDefault();
+            <div @key="item.Instrument.InstrumentId" role="listitem"
+                 class="telemetry-ladder-row @item.BarRole.ToCssClass() @(item == cursor ? "is-current" : null)"
+                 @onmouseenter="() => _hovered = item.Instrument" @onmouseleave="() => _hovered = null"
+                 @onclick="() => Navigation.NavigateTo(InspectHref(item))">
+                <div class="telemetry-ladder-record">
+                    <i class="telemetry-kind-mark @item.Family @(item.Unmeasured ? "is-unmeasured" : null)" aria-hidden="true"></i>
+                    <div class="telemetry-ladder-id">
+                        <a class="telemetry-ladder-link mo-vl-mono" href="@InspectHref(item)" @ref="_links[item.Instrument.InstrumentId!]"
+                           tabindex="@(item == focus ? 0 : -1)" @onfocus="() => _focused = item.Instrument" @onclick:stopPropagation="true"
+                           @onkeydown="args => MoveFocusAsync(args, visible, index)">@item.Instrument.Name</a>
+                        <span class="telemetry-ladder-meter">
+                            <button type="button" class="mo-vl-badge mo-vl-mono @item.MeterRole.ToCssClass()"
+                                    title="@L["Ladder:FilterMeter", item.Instrument.MeterName]"
+                                    @onclick="() => MeterPicked.InvokeAsync(item.Instrument.MeterName)" @onclick:stopPropagation="true">@item.Instrument.MeterName</button>
+                            <small>@item.Instrument.Kind</small>
+                        </span>
+                    </div>
+                </div>
+                <div class="telemetry-ladder-evidence">
+                    @if (top is not null && (item.Instrument.Overflow || item.NearCap) && top.DistinctCount >= 6)
+                    {
+                        <span class="mo-vl-badge mo-vl-role--warning mo-vl-mono" title="@top.Pattern">@L["Ladder:Distinct", top.Key, top.DistinctCount]</span>
+                    }
+                    @if (item.HasNonFinite)
+                    {
+                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--error"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L["Ladder:NonFinite"]</span>
+                    }
+                    else if (top is null || !(item.Instrument.Overflow || item.NearCap) || top.DistinctCount < 6)
+                    {
+                        <small>@(top is not null ? L["Ladder:Distinct", top.Key, top.DistinctCount] :
+                            item.Unmeasured ? L["Status:Unmeasured"] : L["Series:Untagged"])</small>
+                    }
+                </div>
+                <div class="telemetry-ladder-ratio">
+                    <TelemetrySaturation Count="item.SeriesCount" Maximum="Capacity" Role="item.BarRole" Advisory="true" />
+                    <div class="telemetry-ladder-count mo-vl-mono">
+                        <strong>@(item.Unmeasured ? "—" : item.SeriesCount.ToString("N0"))<small>/@Capacity</small></strong>
+                        @if (item.Instrument.DroppedSamples > 0) { <b>@L["Ladder:DroppedCount", item.Instrument.DroppedSamples]</b> }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+    @if (_tail.Length > 0)
+    {
+        <div class="telemetry-ladder-tail">
+            <span><i class="telemetry-kind-mark histogram mo-vl-role--success" aria-hidden="true"></i>@L["Ladder:Tail", _tail.Length,
+                _tail.Max(item => item.SeriesCount), Capacity, _tail.Count(item => item.Unmeasured)]</span>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small"
+                       StartIcon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)"
+                       OnClick="@(() => _expanded = !_expanded)" aria-expanded="@(_expanded ? "true" : "false")">
+                @(_expanded ? L["Ladder:Collapse"] : L["Ladder:Expand", _ordered.Length])
+            </MudButton>
+        </div>
+    }
+    <div class="telemetry-ladder-readout" aria-live="polite">
+        @if (cursor is not null)
+        {
+            <span class="telemetry-ladder-record">
+                <i class="telemetry-kind-mark @cursor.Family @cursor.BarRole.ToCssClass()" aria-hidden="true"></i>
+                <strong class="mo-vl-mono">@cursor.Instrument.Name</strong>
+            </span>
+            <small class="mo-vl-mono">@string.Join(" · ", cursor.TagKeys.Take(3).Select(tag => $"{tag.Key}:{tag.DistinctCount}"))</small>
+            @if (cursor.TagKeys.FirstOrDefault()?.Pattern is { } pattern)
+            {
+                <span class="mo-vl-badge mo-vl-role--warning mo-vl-mono">@pattern</span>
+            }
+            <a class="mo-vl-soft-action" href="@InspectHref(cursor)">@L["Ladder:Open"]<MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a>
+        }
+    </div>
+    <div class="telemetry-ladder-legend">
+        <span><i class="telemetry-kind-mark histogram mo-vl-role--primary"></i>@L["Filter:Histogram"]</span>
+        <span><i class="telemetry-kind-mark counter mo-vl-role--info"></i>@L["Filter:Counter"]</span>
+        <span><i class="telemetry-kind-mark gauge mo-vl-role--third"></i>@L["Filter:Gauge"]</span>
+        <span><i class="telemetry-kind-mark histogram mo-vl-role--warning"></i>@L["Status:NearCap"]</span>
+        <span><i class="telemetry-kind-mark histogram mo-vl-role--error"></i>@L["Status:NonFinite"]</span>
+        <span><i class="telemetry-kind-mark gauge is-unmeasured mo-vl-role--neutral"></i>@L["Status:Unmeasured"]</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public OpenTelemetrySnapshot Snapshot { get; set; } = null!;
+    [Parameter] public int Capacity { get; set; }
+    [Parameter] public string Sort { get; set; } = "saturation";
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public EventCallback<string> SortChanged { get; set; }
+    [Parameter] public EventCallback<string> MeterPicked { get; set; }
+
+    private TelemetryInstrumentSummary[] _ordered = [], _tail = [], _prominent = [];
+    private readonly Dictionary<string, ElementReference> _links = new(StringComparer.Ordinal);
+    private InstrumentSnapshot? _focused, _hovered;
+    private bool _expanded;
+
+    protected override void OnParametersSet()
+    {
+        var focusedId = _focused?.InstrumentId;
+        var hoveredId = _hovered?.InstrumentId;
+        var items = Snapshot.Instruments.Select(instrument => new TelemetryInstrumentSummary(instrument, Capacity));
+        var ordered = Sort switch
+        {
+            "name" => items.OrderBy(item => item.Instrument.Name, StringComparer.Ordinal),
+            "dropped" => items.OrderByDescending(item => item.Instrument.DroppedSamples)
+                .ThenBy(item => item.Severity).ThenByDescending(item => item.Saturation),
+            _ => items.OrderBy(item => item.Severity).ThenByDescending(item => item.Saturation)
+                .ThenByDescending(item => item.Instrument.DroppedSamples)
+        };
+        _ordered = ordered.ThenBy(item => item.Instrument.Name, StringComparer.Ordinal).ToArray();
+        _prominent = _ordered.Where(item => !item.InLadderTail).ToArray();
+        if (_prominent.Length == 0)
+            _prominent = _ordered.OrderByDescending(item => item.SeriesCount).ThenBy(item => item.Instrument.Name, StringComparer.Ordinal).Take(5).ToArray();
+        _tail = _ordered.Except(_prominent).ToArray();
+        _focused = _ordered.FirstOrDefault(item => item.Instrument.InstrumentId == focusedId)?.Instrument;
+        _hovered = _ordered.FirstOrDefault(item => item.Instrument.InstrumentId == hoveredId)?.Instrument;
+    }
+
+    private Task MoveFocusAsync(KeyboardEventArgs args, TelemetryInstrumentSummary[] visible, int index)
+    {
+        var next = args.Key switch
+        {
+            "Home" => 0,
+            "End" => visible.Length - 1,
+            "ArrowUp" => Math.Max(0, index - 1),
+            "ArrowDown" => Math.Min(visible.Length - 1, index + 1),
+            _ => index
+        };
+        return next == index || !_links.TryGetValue(visible[next].Instrument.InstrumentId!, out var link)
+            ? Task.CompletedTask : link.FocusAsync().AsTask();
+    }
+
+    private string InspectHref(TelemetryInstrumentSummary item) =>
+        TelemetryRoute.Inspect(item.Instrument, TelemetryInstrumentSummary.DefaultSeries(item.Instrument), BackHref);
+}

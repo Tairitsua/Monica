@@ -1,0 +1,14 @@
+<div class="telemetry-cap @Role.ToCssClass() @(Advisory ? "telemetry-cap-advisory" : null)" role="img" aria-label="@Ratio">
+    @if (Advisory) { <span class="telemetry-cap-tick" aria-hidden="true"></span> }
+    <span class="telemetry-cap-fill" style="width:@Width"></span>
+</div>
+
+@code {
+    [Parameter] public long Count { get; set; }
+    [Parameter] public long Maximum { get; set; }
+    [Parameter] public bool Advisory { get; set; }
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Primary;
+
+    private string Ratio => $"{Count:N0} / {Maximum:N0}";
+    private string Width => FormattableString.Invariant($"{(Maximum <= 0 || Count <= 0 ? 0 : Math.Clamp(Count * 100d / Maximum, 1.5, 100)):0.###}%");
+}

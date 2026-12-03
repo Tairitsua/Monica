@@ -1,0 +1,141 @@
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+
+<div class="telemetry-facet-strip">
+    <span class="telemetry-facet-label">@L["Series:ExactTagSeries"]</span>
+    <div class="telemetry-facet-tags">
+        @if (Selected.Tags.Count == 0)
+        {
+            <span class="mo-vl-chip mo-vl-role--neutral">@L["Series:Untagged"]</span>
+        }
+        @foreach (var pair in Selected.Tags)
+        {
+            <button class="mo-vl-chip mo-vl-role--neutral mo-vl-mono telemetry-facet-trigger" type="button"
+                    aria-expanded="@(_open && _initialKey == pair.Key ? "true" : "false")" @ref="_tagTriggers[pair.Key]"
+                    @onclick="() => Open(pair.Key)">
+                <span>@pair.Key</span><strong> = @pair.Value</strong><MoIcon Icon="@MoIcons.ChevronDown" Size="12px" />
+            </button>
+        }
+    </div>
+    <div class="telemetry-facet-anchor">
+        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ListFilter"
+                   @ref="_allTrigger" aria-expanded="@(_open ? "true" : "false")" OnClick="@(() => Open(null))">
+            @L["Facet:FilterAll", AllSeries.Count]
+        </MudButton>
+        <MudPopover Open="_open" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+            <div class="telemetry-facet-panel" @onkeydown="DismissAsync">
+                <div class="telemetry-facet-heading">
+                    <strong>@L["Facet:Title"]</strong>
+                    <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Action:Close"]" OnClick="CloseAsync" />
+                </div>
+                <input @ref="_searchInput" class="telemetry-facet-search" type="search" value="@_search"
+                       aria-label="@L["Facet:Search"]" placeholder="@L["Facet:Search"]"
+                       @oninput="args => _search = args.Value?.ToString() ?? string.Empty" />
+                <div class="telemetry-facet-layout">
+                    <div class="telemetry-facet-keys" role="group" aria-label="@L["Facet:Keys"]">
+                        <button type="button" class="mo-vl-chip mo-vl-role--neutral" aria-pressed="@(_key is null ? "true" : "false")"
+                                @onclick="@(() => SelectKey(null))">@L["Facet:AllKeys"]</button>
+                        @foreach (var facet in _keys)
+                        {
+                            <button type="button" class="mo-vl-chip mo-vl-role--primary mo-vl-mono" aria-pressed="@(_key == facet.Key ? "true" : "false")"
+                                    @onclick="() => SelectKey(facet.Key)">@facet.Key <small>@facet.DistinctCount</small></button>
+                        }
+                    </div>
+                    @if (_key is not null)
+                    {
+                        <div class="telemetry-facet-values" role="group" aria-label="@L["Facet:Values"]">
+                            <button type="button" class="mo-vl-chip mo-vl-role--neutral" aria-pressed="@(_value is null ? "true" : "false")"
+                                    @onclick="@(() => _value = null)">@L["Facet:AllValues"]</button>
+                            @foreach (var facet in Values())
+                            {
+                                <button type="button" class="mo-vl-chip mo-vl-role--primary mo-vl-mono" aria-pressed="@(_value == facet.Value ? "true" : "false")"
+                                        @onclick="() => _value = facet.Value">@(facet.Value.Length == 0 ? L["Facet:EmptyValue"].Value : facet.Value) <small>@facet.Count</small></button>
+                            }
+                        </div>
+                    }
+                    @{
+                        var matching = Results();
+                    }
+                    <span class="telemetry-facet-count" role="status">@L["Facet:Results", matching.Length, AllSeries.Count]</span>
+                    <div class="telemetry-facet-results">
+                        @if (matching.Length == 0) { <p>@L["Facet:None"]</p> }
+                        @foreach (var item in matching)
+                        {
+                            <button type="button" class="telemetry-facet-result" aria-pressed="@(item.Key == Selected.Key ? "true" : "false")"
+                                    @key="item.Key" @onclick="() => PickAsync(item)">
+                                <TelemetryTagList Tags="item.Tags" />
+                                <small class="mo-vl-mono">@L["Registry:RetainedSamples", item.RetainedSampleCount]</small>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </MudPopover>
+        <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" LockScroll="false" Modal="false" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TagSetSamples> AllSeries { get; set; } = [];
+    [Parameter, EditorRequired] public TagSetSamples Selected { get; set; } = null!;
+    [Parameter] public EventCallback<TagSetSamples> SeriesPicked { get; set; }
+
+    private bool _open, _needFocus;
+    private string _search = string.Empty;
+    private string? _initialKey, _key, _value;
+    private IReadOnlyList<TelemetryTagCardinality> _keys = [];
+    private readonly Dictionary<string, ElementReference> _tagTriggers = new(StringComparer.Ordinal);
+    private MudButton _allTrigger = null!;
+    private ElementReference _searchInput;
+    private IReadOnlyList<TagSetSamples>? _previous;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_previous, AllSeries)) return;
+        _previous = AllSeries;
+        if (_open) _keys = TelemetryInstrumentSummary.GetTagKeys(AllSeries);
+    }
+
+    private void Open(string? key)
+    {
+        _initialKey = key;
+        SelectKey(key);
+        _search = string.Empty;
+        _open = _needFocus = true;
+        _keys = TelemetryInstrumentSummary.GetTagKeys(AllSeries);
+    }
+
+    private void SelectKey(string? key) { _key = key; _value = null; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_needFocus || string.IsNullOrEmpty(_searchInput.Id)) return;
+        _needFocus = false;
+        await _searchInput.FocusAsync();
+    }
+
+    private Task DismissAsync(KeyboardEventArgs args) => args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    private async Task CloseAsync()
+    {
+        _open = _needFocus = false;
+        if (_initialKey is not null && _tagTriggers.TryGetValue(_initialKey, out var trigger)) await trigger.FocusAsync();
+        else await _allTrigger.FocusAsync();
+    }
+
+    private async Task PickAsync(TagSetSamples series)
+    {
+        await CloseAsync();
+        await SeriesPicked.InvokeAsync(series);
+    }
+
+    private TagSetSamples[] Results() => AllSeries.Where(series =>
+        (_key is null || series.Tags.TryGetValue(_key, out var value) && (_value is null || value == _value)) &&
+        (string.IsNullOrWhiteSpace(_search) || TelemetrySeriesData.Tags(series).Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+         series.Tags.Count == 0 && L["Series:Untagged"].Value.Contains(_search, StringComparison.OrdinalIgnoreCase)))
+        .OrderByDescending(series => series.Key == Selected.Key).ThenByDescending(series => series.RetainedSampleCount).ToArray();
+
+    private IEnumerable<(string Value, int Count)> Values() =>
+        AllSeries.Where(series => series.Tags.ContainsKey(_key!)).GroupBy(series => series.Tags[_key!], StringComparer.Ordinal)
+            .OrderByDescending(group => group.Count()).ThenBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => (group.Key, group.Count()));
+}

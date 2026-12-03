@@ -1,0 +1,3 @@
+.telemetry-ledger-toolbar { justify-content: space-between; }
+.telemetry-ledger-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+.telemetry-ledger-error { color: color-mix(in srgb, var(--mud-palette-error) 75%, var(--mud-palette-text-primary)); }

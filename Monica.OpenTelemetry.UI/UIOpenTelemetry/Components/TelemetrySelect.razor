@@ -1,0 +1,16 @@
+<MudSelect T="string" Value="@Value" ValueChanged="ValueChanged" Variant="Variant.Outlined" Dense="true"
+           Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" aria-label="@Label" Disabled="@Disabled">
+    @foreach (var (value, label) in Choices)
+    {
+        <MudSelectItem T="string" @key="value" Value="@value">@label</MudSelectItem>
+    }
+</MudSelect>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Value { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public IReadOnlyList<(string Value, string Label)> Choices { get; set; } = [];
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+}

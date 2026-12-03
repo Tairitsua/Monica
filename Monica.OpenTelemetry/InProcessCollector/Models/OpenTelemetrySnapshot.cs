@@ -41,6 +41,12 @@ public sealed class OpenTelemetrySnapshot
     public int MaxTagSetsPerInstrument { get; init; }
 
     /// <summary>
+    /// Gets the effective cadence of local observable-instrument callbacks, independent of dashboard reads.
+    /// The collector uses one second when the configured interval is non-positive.
+    /// </summary>
+    public TimeSpan ObservableInstrumentInterval { get; init; }
+
+    /// <summary>
     /// Gets all retained instrument snapshots grouped by meter name.
     /// </summary>
     public IReadOnlyList<InstrumentSnapshot> Instruments { get; init; } = [];

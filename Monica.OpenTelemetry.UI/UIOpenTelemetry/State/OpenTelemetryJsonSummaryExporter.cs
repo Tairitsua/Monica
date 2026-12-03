@@ -85,7 +85,7 @@ internal static class OpenTelemetryJsonSummaryExporter
                 .ToList());
     }
 
-    private static string EncodeUtf16(string value)
+    internal static string EncodeUtf16(string value)
     {
         var encoded = new StringBuilder("u");
         foreach (var codeUnit in value)

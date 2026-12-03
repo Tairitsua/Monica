@@ -60,6 +60,15 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
                     addToNav: true,
                     navOrder: 12,
                     descriptionKey: "Pages:OpenTelemetryMetrics:Description");
+
+                registry.RegisterLocalizedPage<UIOpenTelemetryDashboardPage, OpenTelemetryUIResource>(
+                    UIOpenTelemetryDashboardPage.SERIES_URL,
+                    "Pages:SeriesWorkbench:Title",
+                    MoIcons.ChartLine,
+                    category,
+                    addToNav: true,
+                    navOrder: 13,
+                    descriptionKey: "Pages:SeriesWorkbench:Description");
             }));
     }
 

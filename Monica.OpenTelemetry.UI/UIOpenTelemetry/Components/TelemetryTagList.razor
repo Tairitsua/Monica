@@ -1,0 +1,18 @@
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+
+<div class="telemetry-tag-list">
+    @if (Tags.Count == 0)
+    {
+        <span class="mo-vl-chip mo-vl-role--neutral">@L["Series:Untagged"]</span>
+    }
+    @foreach (var (key, value) in Tags)
+    {
+        <span class="mo-vl-chip mo-vl-role--neutral mo-vl-mono telemetry-tag-pair">
+            <span>@key</span><span aria-hidden="true">=</span><strong>@value</strong>
+        </span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Tags { get; set; } = null!;
+}

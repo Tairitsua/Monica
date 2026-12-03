@@ -1,0 +1,188 @@
+@using System.Text.Json
+@using Monica.OpenTelemetry.UI.UIOpenTelemetry.State
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
+
+<MoSideSheet Open="Open" OpenChanged="OpenChanged" Title="@L["Inspector:Title"]" Width="540px"
+             Compact="true" FocusHeadingOnOpen="true">
+    <TitleContent>
+        @if (Evidence is { } item)
+        {
+            var kindRole = new TelemetryInstrumentSummary(item.Instrument, 0).KindRole;
+            <div class="telemetry-evidence-heading">
+                <MoIcon Icon="@MoIcons.ScanSearch" Size="1.3rem" />
+                <div>
+                    <p class="telemetry-evidence-eyebrow">@L["Inspector:Title"]</p>
+                    <h2>@L["Inspector:SampleTitle", item.SourceIndex]</h2>
+                    <div class="telemetry-evidence-flags">
+                        <span class="mo-vl-badge @kindRole.ToCssClass()">@item.Instrument.Kind</span>
+                        @if (!double.IsFinite(item.Point.Value))
+                        {
+                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--error">@TelemetrySeriesData.Raw(item.Point.Value)</span>
+                        }
+                        <code class="mo-vl-mono">@item.Instrument.Name</code>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <h2>@L["Inspector:Title"]</h2>
+        }
+    </TitleContent>
+    <ChildContent>
+        @if (Evidence is not { } evidence)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true" Title="@L["Inspector:MissingTitle"]">@L["Inspector:MissingBody"]</MoSemanticCallout>
+        }
+        else
+        {
+            var point = evidence.Point;
+            var instrument = evidence.Instrument;
+            var series = evidence.Series;
+            var raw = TelemetrySeriesData.Raw(point.Value);
+            var utc = UtcText(point.TimestampUtc);
+            var encoded = OpenTelemetryJsonSummaryExporter.EncodeUtf16(series.Key);
+            var escaped = JsonSerializer.Serialize(series.Key);
+            <div class="telemetry-evidence" data-captured-at="@UtcText(evidence.CapturedAt)">
+                <MoSemanticCallout Severity="MoVisualRole.Neutral" Compact="true" Icon="@MoIcons.Lock" Title="@L["Inspector:Frozen"]">
+                    @L["Inspector:FrozenBody", UiTime.FormatTime(evidence.CapturedAt), UiTime.FormatTime(evidence.SnapshotTimestampUtc)]
+                </MoSemanticCallout>
+                <div class="telemetry-evidence-actions">
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChevronLeft"
+                               Disabled="@(evidence.SourceIndex == 0)" OnClick="@(() => Step.InvokeAsync(evidence.SourceIndex - 1))">@L["Inspector:Previous"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
+                               Disabled="@(evidence.SourceIndex >= series.Samples.Count - 1)"
+                               OnClick="@(() => Step.InvokeAsync(evidence.SourceIndex + 1))">@L["Inspector:Next"]</MudButton>
+                    <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
+                </div>
+                <section class="telemetry-evidence-primary">
+                    <p>@L["Inspector:Reading"]</p>
+                    <div class="@(!double.IsFinite(point.Value) ? "telemetry-evidence-nonfinite" : null)">
+                        <MoDisplayValue Value="@Display(point.Value, instrument.Unit)" Compact="true" />
+                    </div>
+                    <div class="telemetry-evidence-meta">
+                        <span>@L["Ledger:Raw"]</span>
+                        <code class="mo-vl-mono" data-point-raw="@raw">@raw</code>
+                        <MoCopyButton Value="@raw" Label="@L["Inspector:CopyRaw"]" />
+                    </div>
+                    <div class="telemetry-evidence-meta" title="@L["Inspector:DeploymentTime", UiTime.FormatZoneLabel(point.TimestampUtc)]">
+                        <time class="mo-vl-mono" datetime="@utc">@UiTime.Format(point.TimestampUtc)</time>
+                        <span class="mo-vl-sep" aria-hidden="true"></span>
+                        <MoCopyButton Value="@utc" Label="@L["Inspector:CopyUtc"]"><code>@utc</code></MoCopyButton>
+                    </div>
+                </section>
+                <section>
+                    <h3>@L["Inspector:Identity"]</h3>
+                    <dl class="telemetry-evidence-lines">
+                        <div>
+                            <dt>@L["Inspector:InstrumentId"]</dt>
+                            <dd><MoCopyButton Value="@instrument.InstrumentId" Label="@L["Inspector:CopyInstrument"]"><code>@(instrument.InstrumentId ?? "—")</code></MoCopyButton></dd>
+                        </div>
+                        <div>
+                            <dt>@L["Inspector:Meter"]</dt>
+                            <dd><code>@instrument.MeterName@if (instrument.MeterVersion is { Length: > 0 } version) { @($" · v{version}") }</code></dd>
+                        </div>
+                        <div><dt>@L["Registry:KindSource"]</dt><dd>@instrument.Kind · @L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]</dd></div>
+                        <div><dt>@L["Inspector:DeclaredUnit"]</dt><dd><code>@(instrument.Unit ?? L["Series:Unitless"].Value)</code></dd></div>
+                        <div><dt>@L["Inspector:SnapshotBuilt"]</dt><dd><code>@UtcText(evidence.SnapshotTimestampUtc)</code></dd></div>
+                        <div><dt>@L["Inspector:ViewRead"]</dt><dd><code>@UtcText(evidence.CapturedAt)</code></dd></div>
+                    </dl>
+                </section>
+                <section>
+                    <h3>@L["Inspector:SeriesContext"]</h3>
+                    <dl class="telemetry-evidence-lines">
+                        <div><dt>@L["Inspector:SourceIndex"]</dt><dd><code>#@evidence.SourceIndex</code></dd></div>
+                        <div>
+                            <dt>@L["Inspector:SeriesKey"]</dt>
+                            <dd><MoCopyButton Value="@escaped" Label="@L["Inspector:CopyKey"]"><code>@escaped</code></MoCopyButton></dd>
+                        </div>
+                        <div>
+                            <dt>@L["Inspector:SeriesUtf16"]</dt>
+                            <dd><MoCopyButton Value="@encoded" Label="@L["Inspector:CopyUtf16"]"><code>@encoded</code></MoCopyButton></dd>
+                        </div>
+                        <div><dt>@L["TagTable:Samples"]</dt><dd>@series.RetainedSampleCount.ToString("N0")</dd></div>
+                        <div><dt>@L["Series:SampleValidity"]</dt><dd>@L["Series:ValiditySummary", series.FiniteSampleCount, series.NonFiniteSampleCount]</dd></div>
+                        <div><dt>@L["TagTable:Current"]</dt><dd><code>@TelemetrySeriesData.Raw(series.CurrentValue)</code></dd></div>
+                        @if (!TelemetrySeriesData.IsHistogram(instrument))
+                        {
+                            <div><dt>@L["Series:AdjacentDelta"]</dt><dd><code>@(series.RetainedSampleCount < 2 ? "—" : TelemetrySeriesData.Raw(series.Delta))</code></dd></div>
+                        }
+                        <div><dt>@L["Series:LastObservation"]</dt><dd><time class="mo-vl-mono" datetime="@UtcText(series.LastUpdatedUtc)">@UiTime.Format(series.LastUpdatedUtc)</time></dd></div>
+                    </dl>
+                </section>
+                <section>
+                    <h3>@L["Inspector:Tags"]</h3>
+                    @if (series.Tags.Count == 0) { <p class="telemetry-evidence-eyebrow">@L["Series:Untagged"]</p> }
+                    else
+                    {
+                        <dl class="telemetry-evidence-lines">
+                            @foreach (var tag in series.Tags)
+                            {
+                                <div><dt><code>@tag.Key</code></dt>
+                                    <dd><MoCopyButton Value="@($"{tag.Key}={tag.Value}")" Label="@L["Inspector:CopyTag", tag.Key]"><code>@tag.Value</code></MoCopyButton></dd>
+                                </div>
+                            }
+                        </dl>
+                    }
+                </section>
+                @if (series.Histogram is { } histogram)
+                {
+                    var bucketIndex = TelemetrySeriesData.BucketIndex(point.Value, histogram.Buckets);
+                    <section>
+                        <h3>@L["Inspector:Histogram"]</h3>
+                        <table class="telemetry-evidence-buckets">
+                            <thead><tr><th scope="col">@L["Inspector:Bucket"]</th><th scope="col">@L["Inspector:Retained"]</th></tr></thead>
+                            <tbody>
+                                @for (var index = 0; index < histogram.Buckets.Count; index++)
+                                {
+                                    var bucket = histogram.Buckets[index];
+                                    <tr class="@(index == bucketIndex ? "is-selected" : null)">
+                                        <td class="mo-vl-mono">
+                                            @($"{(index == 0 ? "[" : "(")}{Display(bucket.LowerBound, instrument.Unit)}, {Display(bucket.UpperBound, instrument.Unit)}]")
+                                            @if (index == bucketIndex) { <span class="mo-vl-badge mo-vl-role--primary">@L["Inspector:ContainingBucket"]</span> }
+                                        </td>
+                                        <td>@bucket.Count.ToString("N0")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </section>
+                }
+            </div>
+        }
+    </ChildContent>
+</MoSideSheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public OpenTelemetrySampleEvidence? Evidence { get; set; }
+    [Parameter] public EventCallback<int> Step { get; set; }
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+
+    private static string SampleJson(OpenTelemetrySampleEvidence evidence, string encodedSeries) => JsonSerializer.Serialize(new
+    {
+        evidence.Instrument.InstrumentId,
+        evidence.Instrument.MeterName,
+        evidence.Instrument.MeterVersion,
+        InstrumentName = evidence.Instrument.Name,
+        evidence.Instrument.Kind,
+        evidence.Instrument.Unit,
+        evidence.Instrument.IsObservable,
+        SnapshotTimestampUtc = UtcText(evidence.SnapshotTimestampUtc),
+        ViewReadUtc = UtcText(evidence.CapturedAt),
+        evidence.SourceIndex,
+        SeriesKey = evidence.Series.Key,
+        SeriesKeyUtf16 = encodedSeries,
+        evidence.Series.Tags,
+        ObservedUtc = UtcText(evidence.Point.TimestampUtc),
+        RawValue = double.IsFinite(evidence.Point.Value) ? (object)evidence.Point.Value : TelemetrySeriesData.Raw(evidence.Point.Value)
+    }, JsonOptions);
+
+    private static string UtcText(DateTimeOffset value) => value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+
+    private string Display(double value, string? unit) => double.IsFinite(value)
+        ? MetricValueFormatter.Format(value, unit, L) : TelemetrySeriesData.Raw(value);
+}

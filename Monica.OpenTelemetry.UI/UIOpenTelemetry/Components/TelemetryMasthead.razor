@@ -1,0 +1,95 @@
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
+
+<div class="telemetry-masthead-layout">
+<MoPageMasthead Title="@Title" Icon="@(SeriesPage ? MoIcons.ChartLine : MoIcons.Radio)" Crumb="@L["Workbench:Crumb"]"
+                HeadingId="telemetry-page-title" Class="telemetry-masthead">
+    <Meta>
+        @if (Available)
+        {
+            <span class="mo-vl-status mo-vl-status--pill @(Stale ? "mo-vl-role--warning" : Interval is null ? "mo-vl-role--neutral" : "mo-vl-role--info")">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                @L[Stale ? "Workbench:Stale" : Interval is null ? "Workbench:Manual" : "Workbench:Live"]
+            </span>
+        }
+        @if (Snapshot is not null)
+        {
+            <span class="telemetry-host-id mo-vl-mono">
+                <MoCopyButton Value="@Snapshot.ResourceServiceName" Label="@L["Action:CopyHost"]">@Snapshot.ResourceServiceName</MoCopyButton>
+            </span>
+            <span class="telemetry-host-wide">
+                @HostInfo
+            </span>
+            <details class="telemetry-host-phone">
+                <summary class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral">@L["Workbench:HostInfo"] <MoIcon Icon="@MoIcons.ChevronDown" Size="12px" /></summary>
+                <div class="telemetry-host-detail">@HostInfo</div>
+            </details>
+        }
+    </Meta>
+    <Actions>
+        @if (Available)
+        {
+            @if (Snapshot is { } snapshot)
+            {
+                <div class="telemetry-clocks" title="@L["Workbench:ClockDetail", snapshot.TimestampUtc.ToString("O"), CapturedAt?.ToString("O") ?? "—"]">
+                    <span>@L["Workbench:Captured"]</span>
+                    <time class="mo-vl-mono" datetime="@snapshot.TimestampUtc.ToString("O")">@UiTime.FormatTime(snapshot.TimestampUtc)</time>
+                    @if (CapturedAt is { } read && (Stale || (read - snapshot.TimestampUtc).Duration() >= TimeSpan.FromSeconds(1)))
+                    {
+                        <span>@L["Workbench:ViewRead"]</span>
+                        <time class="mo-vl-mono" datetime="@read.ToString("O")">@UiTime.FormatTime(read)</time>
+                    }
+                </div>
+            }
+            <div class="telemetry-desktop-actions">
+                <div class="telemetry-auto">
+                    <TelemetrySelect Value="@PollValue" Label="@L["Workbench:AutoRefresh"]" Choices="PollingChoices" ValueChanged="OnInterval" />
+                </div>
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Download"
+                           OnClick="OnExport" Disabled="@(Snapshot is null)">@L["Export:Title"]</MudButton>
+            </div>
+            <div class="telemetry-phone-actions">
+                <MudMenu Class="mo-vl-button" Label="@L["Action:More"]" Variant="Variant.Outlined" StartIcon="@MoIcons.MoreHorizontal"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    @foreach (var (value, label) in PollingChoices)
+                    {
+                        <MudMenuItem Icon="@(PollValue == value ? MoIcons.Check : null)" OnClick="@(() => OnInterval.InvokeAsync(value))">@label</MudMenuItem>
+                    }
+                    <MudDivider />
+                    <MudMenuItem Icon="@MoIcons.Download" Disabled="@(Snapshot is null)" OnClick="OnExport">@L["Export:Title"]</MudMenuItem>
+                </MudMenu>
+            </div>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
+                       OnClick="OnRefresh" Disabled="Busy">@L["Action:Refresh"]</MudButton>
+        }
+    </Actions>
+</MoPageMasthead>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public bool SeriesPage { get; set; }
+    [Parameter] public OpenTelemetrySnapshot? Snapshot { get; set; }
+    [Parameter] public TimeSpan? Interval { get; set; }
+    [Parameter] public DateTimeOffset? CapturedAt { get; set; }
+    [Parameter] public bool Available { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Stale { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public EventCallback<string> OnInterval { get; set; }
+    [Parameter] public EventCallback OnExport { get; set; }
+
+    private string PollValue => Interval is null ? "manual" : Interval.Value.TotalSeconds <= 1 ? "1s" : "5s";
+    private IReadOnlyList<(string, string)> PollingChoices =>
+        [("manual", L["Workbench:Manual"]), ("1s", L["Workbench:EverySecond"]), ("5s", L["Workbench:EveryFiveSeconds"])];
+
+    private RenderFragment HostInfo => @<text>
+        @if (Snapshot is not null)
+        {
+            var context = string.Join(" · ", new[] { Snapshot.ResourceServiceVersion, Snapshot.DeploymentEnvironment }
+                .Where(value => !string.IsNullOrEmpty(value)));
+            @if (context.Length > 0) { <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral mo-vl-mono">@context</span> }
+            <span class="mo-vl-mono">@UiTime.FormatZoneLabel(Snapshot.TimestampUtc)</span>
+        }
+    </text>;
+}

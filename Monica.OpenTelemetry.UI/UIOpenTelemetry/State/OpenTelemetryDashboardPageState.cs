@@ -23,6 +23,7 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
     private Task? _disposeTask;
     private bool _disposed;
     private bool _initialSelectionMade;
+    private (string? InstrumentId, string? SeriesKey)? _routeSelection;
     private string _meterFilter = string.Empty;
     private string _nameFilter = string.Empty;
 
@@ -83,6 +84,22 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
     public async Task<Result> LoadAsync() { var result = await RefreshAsync(); await UpdatePollingAsync(null, false); return result; }
     /// <summary>Reads retained evidence without forcing observable sampling. Busy or retired calls return empty Conflict.</summary>
     public Task<Result> RefreshAsync() => RefreshCoreAsync();
+
+    // A route can request unseen identities while a summary or an earlier selection is still being read.
+    internal Task<Result> ReadSelectionAsync(string? instrumentId, string? seriesKey)
+    {
+        lock (_sync)
+        {
+            if (_disposed) return Task.FromResult(Inactive());
+            _routeSelection = (instrumentId, seriesKey);
+        }
+        return RefreshCoreAsync(waitForRead: true);
+    }
+
+    internal (OpenTelemetrySnapshot? Snapshot, DateTimeOffset? CapturedAt, string? Error, bool Loading) ReadView()
+    {
+        lock (_sync) return (Snapshot, SnapshotCapturedAt, Error, IsLoading);
+    }
     /// <summary>Serializes polling stop/drain/start. Non-positive or null intervals mean manual reads.</summary>
     /// <remarks>Positive intervals must fit PeriodicTimer's inclusive 1–4294967294ms range. Host collection continues.</remarks>
     public Task SetAutoRefreshIntervalAsync(TimeSpan? interval)
@@ -162,6 +179,7 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
             return Inactive();
         }
 
+        (string? InstrumentId, string? SeriesKey)? routeSelection = null;
         try
         {
             lock (_sync)
@@ -176,25 +194,33 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
             lock (_sync)
             {
                 if (_disposed || pollingCancellation.IsCancellationRequested) return Inactive();
-                instrumentId = SelectedInstrument?.InstrumentId;
-                seriesKey = SelectedSeries?.Key;
+                routeSelection = _routeSelection;
+                instrumentId = routeSelection is { } routed ? routed.InstrumentId : SelectedInstrument?.InstrumentId;
+                seriesKey = routeSelection is { } selected ? selected.SeriesKey : SelectedSeries?.Key;
             }
 
             var result = await _getSnapshot(instrumentId, seriesKey);
             var error = result.WithoutData();
             var snapshot = result.Data;
-            if (result.IsFailure()) return RetainFailure(error, pollingCancellation);
-            if (snapshot is null) return RetainFailure(Result.Failure(_loadFailedMessage, ResultStatus.InternalError), pollingCancellation);
+            if (result.IsFailure()) return RetainFailure(error, pollingCancellation, routeSelection);
+            if (snapshot is null) return RetainFailure(Result.Failure(_loadFailedMessage, ResultStatus.InternalError), pollingCancellation, routeSelection);
             var capturedAt = _clock.GetUtcNow();
             lock (_sync)
             {
-                if (_disposed || pollingCancellation.IsCancellationRequested) return Inactive();
+                if (_disposed || pollingCancellation.IsCancellationRequested || routeSelection != _routeSelection) return Inactive();
                 var previousInstrument = SelectedInstrument; var previousSeries = SelectedSeries;
                 var candidates = snapshot.Instruments.Where(MatchesFilter).ToArray();
                 InstrumentSnapshot? selectedInstrument = null;
                 TagSetSamples? selectedSeries = null;
                 var initialSelectionMade = _initialSelectionMade;
-                if (previousInstrument is not null)
+                if (routeSelection is { } exact)
+                {
+                    selectedInstrument = exact.InstrumentId is null ? null :
+                        snapshot.Instruments.FirstOrDefault(instrument => instrument.InstrumentId == exact.InstrumentId);
+                    selectedSeries = exact.SeriesKey is null ? null :
+                        selectedInstrument?.TagSets.FirstOrDefault(series => series.Key == exact.SeriesKey);
+                }
+                else if (previousInstrument is not null)
                 {
                     selectedInstrument = OpenTelemetrySelectionIdentity.ReconcileInstrument(previousInstrument, candidates);
                     selectedSeries = selectedInstrument is not null && previousSeries is not null ? OpenTelemetrySelectionIdentity.ReconcileSeries(previousSeries, selectedInstrument.TagSets) : null;
@@ -209,12 +235,17 @@ public sealed class OpenTelemetryDashboardPageState : IAsyncDisposable
                 return Result.Success();
             }
         }
-        catch (Exception exception) { return RetainFailure(Result.Failure(exception.Message, ResultStatus.InternalError), pollingCancellation); }
+        catch (Exception exception) { return RetainFailure(Result.Failure(exception.Message, ResultStatus.InternalError), pollingCancellation, routeSelection); }
         finally { lock (_sync) { if (!_disposed) IsLoading = false; } _refreshGate.Release(); Notify(); }
     }
-    private Result RetainFailure(Result error, CancellationToken cancellation)
+    private Result RetainFailure(Result error, CancellationToken cancellation, (string? InstrumentId, string? SeriesKey)? routeSelection)
     {
-        lock (_sync) { if (_disposed || cancellation.IsCancellationRequested) return Inactive(); Error = error.Message ?? string.Empty; return error; }
+        lock (_sync)
+        {
+            if (_disposed || cancellation.IsCancellationRequested || routeSelection != _routeSelection) return Inactive();
+            Error = error.Message ?? string.Empty;
+            return error;
+        }
     }
     private IReadOnlyList<InstrumentSnapshot> FilteredCore() => Snapshot?.Instruments.Where(MatchesFilter).ToArray() ?? [];
     private bool MatchesFilter(InstrumentSnapshot instrument) => (string.IsNullOrWhiteSpace(_meterFilter) || instrument.MeterName.Equals(_meterFilter, StringComparison.Ordinal)) &&

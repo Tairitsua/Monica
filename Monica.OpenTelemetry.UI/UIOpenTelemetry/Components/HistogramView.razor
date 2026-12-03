@@ -1,31 +1,85 @@
-@using System.Globalization
 @inject IStringLocalizer<OpenTelemetryUIResource> L
 
-@if (Histogram is { } histogram)
-{
-    <section class="histogram-panel" aria-label="@L["Histogram:WindowTitle"]">
-        <header class="histogram-heading"><div><span>@L["Histogram:Percentiles"]</span><h3>@L["Histogram:WindowTitle"]</h3></div><span>@L["Histogram:FiniteCount", histogram.Count]</span></header>
-        <p class="histogram-help">@L["Histogram:WindowHelp"]</p>
-        @if (histogram.NonFiniteSampleCount > 0) { <p class="histogram-help">@L["Histogram:Excluded", histogram.NonFiniteSampleCount]</p> }
-        <div class="histogram-percentiles"><div><span>@L["Histogram:P50"]</span><strong>@Format(histogram.P50)</strong></div><div class="percentile-focus"><span>@L["Histogram:P95"]</span><strong>@Format(histogram.P95)</strong></div><div><span>@L["Histogram:P99"]</span><strong>@Format(histogram.P99)</strong></div></div>
-        <dl class="histogram-statistics"><div><dt>@L["Histogram:Average"]</dt><dd>@Format(histogram.Average)</dd></div><div><dt>@L["Histogram:Min"]</dt><dd>@Format(histogram.Min)</dd></div><div><dt>@L["Histogram:Max"]</dt><dd>@Format(histogram.Max)</dd></div></dl>
-        <h4>@L["Histogram:Distribution"]</h4><p class="histogram-help">@L["Histogram:BucketHelp"]</p>
-        <div class="histogram-buckets">
-            @foreach (var bucket in histogram.Buckets)
+<TelemetryRecords Title="@L["Histogram:Title"]" Description="@L["Histogram:Help", Histogram.Count]" Icon="@MoIcons.ChartColumn">
+    <Aside>
+        <div class="telemetry-hist-actions">
+            <div class="mo-vl-segment" role="group" aria-label="@L["Histogram:Mode"]">
+                <button type="button" aria-pressed="@(!LogMode ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync(null))">@L["Histogram:Linear"]</button>
+                <button type="button" aria-pressed="@(LogMode ? "true" : "false")" disabled="@(!CanLog)"
+                        title="@(!CanLog ? L["Histogram:LogUnavailable"].Value : null)"
+                        @onclick="@(() => ModeChanged.InvokeAsync("log"))">@L["Histogram:Log"]</button>
+            </div>
+            @if (SelectedBucket is not null)
             {
-                <div class="histogram-bucket" data-lower-bound="@Raw(bucket.LowerBound)" data-upper-bound="@Raw(bucket.UpperBound)" data-bucket-count="@bucket.Count"><span class="bucket-bounds" title="@(Raw(bucket.LowerBound) + " – " + Raw(bucket.UpperBound))">@Format(bucket.LowerBound) – @Format(bucket.UpperBound)</span><div class="bucket-track" aria-hidden="true"><div class="bucket-fill" style="width:@Percentage(bucket.Count)"></div></div><code>@bucket.Count</code></div>
+                <button type="button" class="mo-vl-soft-action" @onclick="@(() => BucketChanged.InvokeAsync(null))">
+                    <MoIcon Icon="@MoIcons.FilterOff" Size="14px" />@L["Histogram:Clear"]
+                </button>
             }
         </div>
-    </section>
-}
+    </Aside>
+    <ChildContent>
+        <MoFactGrid Class="mo-vl-facts--strip" Facts="Statistics" />
+        <div class="telemetry-hist-body">
+            @if (Histogram.NonFiniteSampleCount > 0)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Error" Compact="true">@L["Histogram:Excluded", Histogram.NonFiniteSampleCount]</MoSemanticCallout>
+            }
+            @if (LogRequested && !CanLog)
+            {
+                <p role="status" class="telemetry-hist-basis">@L["Histogram:LogUnavailable"]</p>
+            }
+            @if (SelectedBucket is { } active)
+            {
+                <p class="mo-vl-chip mo-vl-role--primary" role="status">@L["Histogram:FilterActive", Range(Buckets[active], active), Buckets[active].Count]</p>
+            }
+            <div class="telemetry-buckets" role="list" aria-label="@L["Histogram:Title"]">
+                @for (var index = 0; index < Buckets.Count; index++)
+                {
+                    var i = index;
+                    var bucket = Buckets[i];
+                    var selected = SelectedBucket == i;
+                    var role = selected || bucket.UpperBound < Histogram.P95 ? MoVisualRole.Primary : MoVisualRole.Warning;
+                    <div role="listitem">
+                        <button type="button" class="telemetry-bucket" aria-pressed="@(selected ? "true" : "false")"
+                                title="@($"{TelemetrySeriesData.Raw(bucket.LowerBound)} – {TelemetrySeriesData.Raw(bucket.UpperBound)}")"
+                                disabled="@(bucket.Count == 0 && !selected)"
+                                @onclick="() => BucketChanged.InvokeAsync(selected ? null : i)">
+                            <span class="mo-vl-mono">@Range(bucket, i)</span>
+                            <TelemetrySaturation Count="bucket.Count" Maximum="Largest" Role="role" />
+                            <span class="telemetry-bucket-total mo-vl-mono">
+                                <strong>@bucket.Count.ToString("N0")</strong>
+                                <small>@((bucket.Count / (double)Histogram.Count).ToString("P1"))</small>
+                            </span>
+                        </button>
+                    </div>
+                }
+            </div>
+            <p class="telemetry-hist-basis">@L[LogMode ? "Histogram:LogBasis" : "Histogram:LinearBasis"]</p>
+        </div>
+    </ChildContent>
+</TelemetryRecords>
 
 @code {
-    /// <summary>Gets or sets finite-only statistics from one actual bounded retained series.</summary>
-    [Parameter] public HistogramSnapshot? Histogram { get; set; }
-    /// <summary>Gets or sets the instrument's unchanged declared unit.</summary>
+    [Parameter, EditorRequired] public HistogramSnapshot Histogram { get; set; } = null!;
+    [Parameter, EditorRequired] public IReadOnlyList<HistogramBucketSnapshot> Buckets { get; set; } = [];
     [Parameter] public string? Unit { get; set; }
-    private long MaxBucketCount => Histogram is { Buckets.Count: > 0 } histogram ? Math.Max(1, histogram.Buckets.Max(bucket => bucket.Count)) : 1;
-    private string Format(double value) => MetricValueFormatter.Format(value, Unit, L);
-    private string Percentage(long count) => $"{(count * 100d / MaxBucketCount).ToString("0.####", CultureInfo.InvariantCulture)}%";
-    private static string Raw(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
+    [Parameter] public bool CanLog { get; set; }
+    [Parameter] public bool LogRequested { get; set; }
+    [Parameter] public int? SelectedBucket { get; set; }
+    [Parameter] public EventCallback<string?> ModeChanged { get; set; }
+    [Parameter] public EventCallback<int?> BucketChanged { get; set; }
+
+    private bool LogMode => LogRequested && CanLog;
+    private long Largest => Buckets.Count == 0 ? 1 : Buckets.Max(bucket => bucket.Count);
+    private IReadOnlyList<MoFact> Statistics =>
+        [new(L["Histogram:P50"], Display(Histogram.P50)) { Role = MoVisualRole.Primary },
+         new(L["Histogram:P95"], Display(Histogram.P95)) { Role = MoVisualRole.Warning },
+         new(L["Histogram:P99"], Display(Histogram.P99)) { Role = MoVisualRole.Warning },
+         new(L["Histogram:Average"], Display(Histogram.Average)) { Role = MoVisualRole.Info },
+         new(L["Histogram:Min"], Display(Histogram.Min)) { Role = MoVisualRole.Neutral },
+         new(L["Histogram:Max"], Display(Histogram.Max)) { Role = MoVisualRole.Neutral }];
+
+    private string Display(double value) => MetricValueFormatter.Format(value, Unit, L);
+    private string Range(HistogramBucketSnapshot bucket, int index) =>
+        $"{(index == 0 ? "[" : "(")}{Display(bucket.LowerBound)}, {Display(bucket.UpperBound)}]";
 }

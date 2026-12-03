@@ -1,0 +1,12 @@
+.telemetry-export { display: grid; gap: 10px; min-width: 0; }
+.telemetry-export-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.telemetry-export p, .telemetry-export small { color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.telemetry-export-text {
+    max-height: 380px;
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: var(--mo-radius-tile);
+    background: var(--mud-palette-background);
+    font: .75rem/1.6 var(--mo-font-family-mono);
+}

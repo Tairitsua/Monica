@@ -110,6 +110,7 @@ public sealed class InProcessMetricsCollector(
             MeterPatterns = _meterPatterns,
             SamplesPerSeries = Math.Max(1, _option.SamplesPerSeries),
             MaxTagSetsPerInstrument = Math.Max(0, _option.MaxTagSetsPerInstrument),
+            ObservableInstrumentInterval = GetObservableInterval(_option.ObservableInstrumentInterval),
             Instruments = Array.AsReadOnly(instruments)
         };
     }

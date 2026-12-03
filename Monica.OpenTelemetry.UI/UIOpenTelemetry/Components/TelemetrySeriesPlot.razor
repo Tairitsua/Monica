@@ -1,58 +1,348 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using System.Globalization
-@using Monica.OpenTelemetry.UI.UIOpenTelemetry.Support
+@inject MoTimeFormatter UiTime
 @inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject IJSRuntime Js
+@implements IAsyncDisposable
 
-<div class="telemetry-plot" data-omitted-values="@_geometry.OmittedValueCount">
-    @if (_geometry.HasValues)
-    {
-        <div class="plot-caption"><span>@L["Series:RecordedValue"] · @(string.IsNullOrEmpty(Unit) ? L["Series:Unitless"].Value : Unit)</span></div>
-        <div class="plot-grid">
-            <div class="plot-values" aria-hidden="true">@foreach (var tick in _geometry.ValueTicks) { <span title="@Raw(tick.Value)">@AxisValue(tick.Value)</span> }</div>
-            <svg class="plot-canvas" viewBox="0 0 1000 240" preserveAspectRatio="none" role="img" aria-labelledby="@_titleId" aria-describedby="@_descriptionId">
-                <title id="@_titleId">@Label</title><desc id="@_descriptionId">@L["Series:PlotHelp"]</desc>
-                @foreach (var tick in _geometry.ValueTicks) { <line class="plot-gridline" x1="24" x2="976" y1="@Raw(tick.Y)" y2="@Raw(tick.Y)" vector-effect="non-scaling-stroke" /> }
-                @foreach (var segment in _geometry.Segments.Where(segment => segment.Count > 1)) { <path class="plot-line" d="@Path(segment)" fill="none" vector-effect="non-scaling-stroke" /> }
+<section class="telemetry-series-plot @KindRole.ToCssClass()" aria-label="@Title">
+    <header>
+        <div class="telemetry-plot-heading">
+            <h3>@Title</h3>
+            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral">@L["Plot:Spans", Series.FiniteSampleCount, Series.Samples.Count]</span>
+        </div>
+        @if (Histogram)
+        {
+            <label class="telemetry-plot-option"><input type="checkbox" @bind="_guides" />@L["Plot:Guides"]</label>
+        }
+        else if (Monotonic)
+        {
+            <div class="mo-vl-segment" role="group" aria-label="@L["Plot:View"]">
+                <button type="button" aria-pressed="@(Increments ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync(null))">@L["Plot:Increments"]</button>
+                <button type="button" aria-pressed="@(!Increments ? "true" : "false")" @onclick="@(() => ModeChanged.InvokeAsync("cumulative"))">@L["Plot:Cumulative"]</button>
+            </div>
+        }
+    </header>
+
+    <div class="telemetry-plot-measure" @ref="_plot">
+        <svg class="telemetry-plot-svg" viewBox="@($"0 0 {_width} {Height}")" height="@Height" role="img"
+             aria-label="@L["Plot:Accessible", Instrument.Name]" aria-describedby="@_helpId">
+            @if (_geometry.Anomalies.Count > 0)
+            {
+                <g><rect class="telemetry-plot-anomaly-lane" x="@Left" y="5" width="@PlotWidth" height="18" />
+                    <text class="telemetry-anomaly-label" x="@(Left - 7)" y="17" text-anchor="end">@L["Plot:AnomalyLane"]</text></g>
+                @foreach (var point in _geometry.Anomalies)
+                {
+                    var x = X(point.X);
+                    <path class="telemetry-plot-anomaly" data-source-index="@point.SourceIndex"
+                          d="@($"M {N(x)} 10 l 5 6 l -5 6 l -5 -6 z")">
+                        <title>@UiTime.Format(point.TimestampUtc) · @TelemetrySeriesData.Raw(point.RawValue)</title>
+                    </path>
+                }
+            }
+            @foreach (var tick in _geometry.ValueTicks)
+            {
+                <g><line class="telemetry-plot-grid" x1="@Left" x2="@Right" y1="@N(Y(tick.Y))" y2="@N(Y(tick.Y))" />
+                    <text x="@(Left - 7)" y="@N(Y(tick.Y) + 4)" text-anchor="end">@AxisValue(tick.Value)</text></g>
+            }
+            @if (Histogram && _guides && Series.Histogram is { } distribution)
+            {
+                @Guide("P50", distribution.P50, false)
+                @Guide("P95", distribution.P95, true)
+            }
+            @if (Histogram || Increments)
+            {
+                var baseline = N(Y(_geometry.HasValues ? _geometry.ValueY(0) : OpenTelemetrySeriesPlotGeometry.Bottom));
                 @foreach (var point in _geometry.Points)
                 {
-                    <circle class="plot-point" cx="@Raw(point.X)" cy="@Raw(point.Y)" r="4" data-source-index="@point.SourceIndex" data-sample-timestamp="@point.TimestampUtc.ToString("O")" data-raw-value="@Raw(point.RawValue)"><title>@UiTime.Format(point.TimestampUtc) · @Raw(point.RawValue) @Unit</title></circle>
+                    var x = X(point.X);
+                    var y = Y(point.Y);
+                    var tail = Series.Histogram is { } stats && point.RawValue >= stats.P95;
+                    <g class="@(tail ? "telemetry-plot-tail" : null)" data-source-index="@point.SourceIndex">
+                        @if (Histogram)
+                        {
+                            <line x1="@N(x)" x2="@N(x)" y1="@baseline" y2="@N(y)" class="telemetry-plot-stem" />
+                            <circle class="telemetry-plot-dot" cx="@N(x)" cy="@N(y)" r="3" />
+                        }
+                        else
+                        {
+                            var zero = Y(_geometry.ValueY(0));
+                            <rect x="@N(x - BarWidth/2)" y="@N(Math.Min(zero, y))" width="@N(BarWidth)"
+                                  height="@N(Math.Max(1, Math.Abs(zero - y)))"
+                                  class="telemetry-plot-increment @(y > zero ? "telemetry-plot-tail" : null)" />
+                        }
+                    </g>
                 }
-            </svg>
-            <div class="plot-times" aria-hidden="true">
-                @for (var index = 0; index < _geometry.TimeTicks.Count; index++)
+            }
+            else
+            {
+                @foreach (var segment in _geometry.Segments)
                 {
-                    var tick = _geometry.TimeTicks[index]; var anchor = _geometry.TimeTicks.Count == 1 ? "middle" : index == 0 ? "start" : index == _geometry.TimeTicks.Count - 1 ? "end" : "middle";
-                    <time data-anchor="@anchor" style="left:@Percent(tick.X / OpenTelemetrySeriesPlotGeometry.Width)" datetime="@tick.TimestampUtc.ToString("O")" title="@tick.TimestampUtc.ToString("O")">@AxisTime(tick.TimestampUtc)</time>
+                    @if (segment.Count > 1)
+                    {
+                        var path = Path(segment);
+                        var zero = N(Y(_geometry.ValueY(0)));
+                        <path class="telemetry-plot-area" d="@($"{path} L {N(X(segment[^1].X))} {zero} L {N(X(segment[0].X))} {zero} Z")" />
+                        <path class="telemetry-plot-line" d="@path" fill="none" />
+                    }
+                    @foreach (var point in segment)
+                    {
+                        <circle class="telemetry-plot-dot" cx="@N(X(point.X))" cy="@N(Y(point.Y))" r="2.5" data-source-index="@point.SourceIndex" />
+                    }
                 }
-            </div>
-        </div>
-        @if (_geometry.OmittedValueCount > 0) { <p class="plot-note">@L["Series:Omitted", _geometry.OmittedValueCount]</p> }
+            }
+            @if (PointX(_index) is { } probe)
+            {
+                var point = _geometry.Points.FirstOrDefault(point => point.SourceIndex == _index);
+                <line class="telemetry-plot-probe" x1="@N(probe)" x2="@N(probe)" y1="6" y2="@Bottom" />
+                @if (point is not null)
+                {
+                    <circle class="telemetry-plot-selection" cx="@N(probe)" cy="@N(Y(point.Y))" r="4.5" />
+                }
+            }
+            @for (var index = 0; index < _geometry.TimeTicks.Count; index++)
+            {
+                var tick = _geometry.TimeTicks[index];
+                var anchor = _geometry.TimeTicks.Count == 1 ? "middle" : index == 0 ? "start" : index == _geometry.TimeTicks.Count - 1 ? "end" : "middle";
+                <g><text x="@N(X(tick.X))" y="@(Height - 7)" text-anchor="@anchor">@AxisTime(tick.TimestampUtc)</text></g>
+            }
+            <rect class="telemetry-plot-hit" x="0" y="0" width="@_width" height="@Height" @onclick="args => SetNearest(args.OffsetX)" />
+        </svg>
+    </div>
+    @if (!_geometry.HasValues)
+    {
+        <div class="telemetry-plot-empty" role="status">@L[Increments ? "Plot:NoIncrements" : "Plot:NoFinite"]</div>
     }
-    else { <MoContentState role="status" Compact="true">@L[Samples.Count == 0 ? "Series:NoSamples" : "Series:NoFiniteSamples"]</MoContentState> }
-</div>
+    @if (Series.Samples.Count > 0)
+    {
+        var sample = Series.Samples[_index];
+        var evidence = new OpenTelemetrySampleEvidence(Instrument, Series, sample, _index, SnapshotTimestampUtc, CapturedAt);
+        <div class="telemetry-plot-scrub">
+            <input type="range" min="0" max="@Math.Max(0, Series.Samples.Count - 1)" step="1" value="@_index"
+                   aria-label="@L["Plot:Scrub"]" aria-valuetext="@L["Plot:Probe", _index, Series.Samples.Count, UiTime.Format(sample.TimestampUtc), Display(sample.Value)]"
+                   @oninput="SetProbe" @onkeydown="args => InspectWithKeyboardAsync(args, evidence)" />
+            <time class="mo-vl-mono" datetime="@sample.TimestampUtc.ToString("O")">@UiTime.Format(sample.TimestampUtc)</time>
+            <strong class="mo-vl-mono @(!double.IsFinite(sample.Value) ? "telemetry-plot-nonfinite" : null)">@Display(sample.Value)</strong>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ArrowRight"
+                       OnClick="@(() => Inspect.InvokeAsync(evidence))">@L["Action:InspectSample"]</MudButton>
+        </div>
+    }
+    <p id="@_helpId" class="telemetry-plot-basis">
+        @L[Histogram ? "Plot:HistogramBasis" : Increments ? "Plot:IncrementBasis" : Monotonic ? "Plot:CounterBasis" : "Plot:GaugeBasis"]
+        @if (_geometry.Anomalies.Count > 0) { @L["Plot:Anomalies", _geometry.Anomalies.Count] }
+    </p>
+</section>
 
 @code {
-    /// <summary>Gets or sets every actual retained raw sample in one exact tag series.</summary>
-    [Parameter] public IReadOnlyList<MetricPointSnapshot> Samples { get; set; } = [];
-    /// <summary>Gets or sets the instrument's unchanged declared unit.</summary>
-    [Parameter] public string? Unit { get; set; }
-    /// <summary>Gets or sets the selected-series identity used to name the native plot.</summary>
-    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
-    private readonly string _titleId = $"telemetry-plot-{Guid.NewGuid():N}";
-    private readonly string _descriptionId = $"telemetry-plot-description-{Guid.NewGuid():N}";
+    [Parameter, EditorRequired] public InstrumentSnapshot Instrument { get; set; } = null!;
+    [Parameter, EditorRequired] public TagSetSamples Series { get; set; } = null!;
+    [Parameter] public string? Mode { get; set; }
+    [Parameter] public EventCallback<string?> ModeChanged { get; set; }
+    [Parameter] public EventCallback<OpenTelemetrySampleEvidence> Inspect { get; set; }
+    [Parameter] public DateTimeOffset SnapshotTimestampUtc { get; set; }
+    [Parameter] public DateTimeOffset CapturedAt { get; set; }
+
+    private readonly string _helpId = $"telemetry-plot-basis-{Guid.NewGuid():N}";
     private OpenTelemetrySeriesPlotGeometry _geometry = OpenTelemetrySeriesPlotGeometry.Create(null);
-    protected override void OnParametersSet() => _geometry = OpenTelemetrySeriesPlotGeometry.Create(Samples);
-    private static string Raw(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
-    private static string Percent(double value) => $"{(value * 100).ToString("0.####", CultureInfo.InvariantCulture)}%";
+    private (string? Instrument, string Key)? _selection;
+    private IReadOnlyList<MetricPointSnapshot>? _samples;
+    private bool _previousIncrements, _guides = true, _disposed;
+    private int _width = 900, _index;
+    private ElementReference _plot;
+    private IJSObjectReference? _module, _connection;
+    private DotNetObjectReference<TelemetrySeriesPlot>? _callback;
+    private Task? _initialization;
+
+    private bool Histogram => TelemetrySeriesData.IsHistogram(Instrument);
+    private bool Monotonic => TelemetrySeriesData.IsMonotonic(Instrument);
+    private bool Increments => Monotonic && Mode != "cumulative";
+    private MoVisualRole KindRole => Histogram ? MoVisualRole.Primary :
+        Instrument.Kind.EndsWith("Counter", StringComparison.Ordinal) ? MoVisualRole.Info : MoVisualRole.Third;
+    private string Title => L[Histogram ? "Plot:Histogram" : Increments ? "Plot:CounterIncrements" : Monotonic ? "Plot:CounterCumulative" : "Plot:Gauge"];
+    private int Left => _width > 450 ? 74 : 65;
+    private int Right => _width - 16;
+    private int PlotWidth => Right - Left;
+    private int Height => (_width < 480 ? 200 : 226) + (_geometry.Anomalies.Count > 0 ? 22 : 0);
+    private int Top => _geometry.Anomalies.Count > 0 ? 34 : 17;
+    private int Bottom => Height - 27;
+    private double BarWidth => Math.Clamp(PlotWidth / (double)Math.Max(1, _geometry.Points.Count) * .65, 1.5, 14);
+
+    protected override void OnParametersSet()
+    {
+        var selection = (Instrument.InstrumentId, Series.Key);
+        if (_selection != selection)
+        {
+            _selection = selection;
+            _index = Math.Max(0, Series.Samples.Count - 1);
+        }
+        else if (!ReferenceEquals(_samples, Series.Samples))
+        {
+            var wasLatest = _samples is not null && _index == _samples.Count - 1;
+            var previousPoint = _samples is not null && _index < _samples.Count ? _samples[_index] : null;
+            var currentIndex = previousPoint is null ? -1 :
+                Series.Samples.Select((point, index) => (point, index))
+                    .Where(row => ReferenceEquals(row.point, previousPoint)).Select(row => row.index).DefaultIfEmpty(-1).First();
+            _index = wasLatest ? Math.Max(0, Series.Samples.Count - 1) : currentIndex >= 0 ? currentIndex :
+                Math.Clamp(_index, 0, Math.Max(0, Series.Samples.Count - 1));
+        }
+        if (!ReferenceEquals(_samples, Series.Samples) || _previousIncrements != Increments)
+        {
+            _samples = Series.Samples;
+            _previousIncrements = Increments;
+            _geometry = OpenTelemetrySeriesPlotGeometry.Create(_samples, increments: Increments, niceAxis: true);
+        }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_disposed) _initialization = InitializeAsync();
+        return _initialization ?? Task.CompletedTask;
+    }
+
+    private async Task InitializeAsync()
+    {
+        try
+        {
+            _module = await Js.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.OpenTelemetry.UI/UIOpenTelemetry/Components/TelemetrySeriesPlot.razor.js");
+            if (_disposed) return;
+            _callback = DotNetObjectReference.Create(this);
+            _connection = await _module.InvokeAsync<IJSObjectReference>("observePlot", _plot, _callback);
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
+    }
+
+    /// <summary>Updates the pixel view box to match the plot's measured content width.</summary>
+    [JSInvokable]
+    public Task SetPlotWidth(int width) => InvokeAsync(() =>
+    {
+        if (_disposed || width < 110 || width == _width) return;
+        _width = width;
+        StateHasChanged();
+    });
+
+    private string Display(double value) => double.IsFinite(value) ? MetricValueFormatter.Format(value, Instrument.Unit, L) : TelemetrySeriesData.Raw(value);
+    private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private double X(double geometryX) => Left + (geometryX - OpenTelemetrySeriesPlotGeometry.Left) /
+        (OpenTelemetrySeriesPlotGeometry.Right - OpenTelemetrySeriesPlotGeometry.Left) * PlotWidth;
+    private double Y(double geometryY) => Top + (geometryY - OpenTelemetrySeriesPlotGeometry.Top) /
+        (OpenTelemetrySeriesPlotGeometry.Bottom - OpenTelemetrySeriesPlotGeometry.Top) * (Bottom - Top);
+
+    private double? PointX(int index)
+    {
+        if (_geometry.StartTimeUtc is not { } start || _geometry.EndTimeUtc is not { } end || index >= Series.Samples.Count) return null;
+        return end == start ? Left + PlotWidth / 2d : Left + (Series.Samples[index].TimestampUtc - start).Ticks /
+            (double)(end - start).Ticks * PlotWidth;
+    }
+
+    private string Path(IReadOnlyList<OpenTelemetrySeriesPlotPoint> points) => string.Join(" ",
+        points.Select((point, index) => $"{(index == 0 ? "M" : "L")} {N(X(point.X))} {N(Y(point.Y))}"));
+
+    private void SetProbe(ChangeEventArgs args)
+    {
+        if (int.TryParse(args.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var index))
+            _index = Math.Clamp(index, 0, Math.Max(0, Series.Samples.Count - 1));
+    }
+
+    /// <summary>Moves the probe to the retained observation closest to a pointer position.</summary>
+    [JSInvokable]
+    public Task SetPlotProbe(double position) => InvokeAsync(() =>
+    {
+        var previous = _index;
+        if (_disposed) return;
+        SetNearest(position);
+        if (previous != _index) StateHasChanged();
+    });
+
+    private void SetNearest(double position)
+    {
+        if (Series.Samples.Count == 0) return;
+        var nearest = 0;
+        var distance = double.PositiveInfinity;
+        for (var index = 0; index < Series.Samples.Count; index++)
+        {
+            var next = Math.Abs((PointX(index) ?? 0) - position);
+            if (next >= distance) continue;
+            nearest = index;
+            distance = next;
+        }
+        _index = nearest;
+    }
+
+    private Task InspectWithKeyboardAsync(KeyboardEventArgs args, OpenTelemetrySampleEvidence evidence)
+    {
+        if (args.Key != "Enter") return Task.CompletedTask;
+
+        // A native range input can send its new index and Enter before the rendered callback changes.
+        var index = Math.Clamp(_index, 0, evidence.Series.Samples.Count - 1);
+        return Inspect.InvokeAsync(evidence with { SourceIndex = index, Point = evidence.Series.Samples[index] });
+    }
+
     private string AxisTime(DateTimeOffset value)
     {
-        var duration = _geometry.TimeTicks.Count > 1
-            ? _geometry.TimeTicks[^1].TimestampUtc - _geometry.TimeTicks[0].TimestampUtc
-            : TimeSpan.Zero;
-        return duration < TimeSpan.FromSeconds(2)
-            ? UiTime.Format(value, duration < TimeSpan.FromMilliseconds(10) ? "HH:mm:ss.ffffff" : "HH:mm:ss.fff")
-            : UiTime.FormatTime(value);
+        var duration = _geometry.EndTimeUtc - _geometry.StartTimeUtc;
+        return duration is { Ticks: > 0 } span && span < TimeSpan.FromSeconds(2) ?
+            UiTime.Format(value, span < TimeSpan.FromMilliseconds(10) ? "HH:mm:ss.ffffff" : "HH:mm:ss.fff") :
+            UiTime.FormatTime(value);
     }
-    private static string AxisValue(double value) => value.ToString(value != 0 && (Math.Abs(value) >= 100000 || Math.Abs(value) < .01) ? "0.##E+0" : "0.##", CultureInfo.CurrentCulture);
-    private static string Path(IReadOnlyList<OpenTelemetrySeriesPlotPoint> points) => string.Join(" ", points.Select((point, index) => $"{(index == 0 ? "M" : "L")} {Raw(point.X)} {Raw(point.Y)}"));
+
+    private string AxisValue(double value)
+    {
+        var extent = Math.Max(Math.Abs(_geometry.Minimum), Math.Abs(_geometry.Maximum));
+        var (scale, unit) = Instrument.Unit switch
+        {
+            "s" when extent < .001 => (1e-6, "us"),
+            "s" when extent < 1 => (.001, "ms"),
+            "s" => (1d, "s"),
+            "By" or "By/s" => ByteScale(extent, Instrument.Unit == "By/s"),
+            "%" => (1d, "%"),
+            _ => (1d, MetricValueFormatter.FormatUnitLabel(Instrument.Unit, L))
+        };
+        var scaled = value / scale;
+        var format = value != 0 && (!double.IsFinite(scaled) || Math.Abs(scaled) >= 100000 || Math.Abs(scaled) < .001) ? "0.##E+0" : "0.###";
+        return scaled.ToString(format, CultureInfo.CurrentCulture) + (unit.Length == 0 ? "" : " " + unit);
+    }
+
+    private static (double Scale, string Unit) ByteScale(double extent, bool perSecond)
+    {
+        var (scale, unit) = extent switch
+        {
+            >= 1099511627776d => (1099511627776d, "TiB"),
+            >= 1073741824d => (1073741824d, "GiB"),
+            >= 1048576d => (1048576d, "MiB"),
+            >= 1024d => (1024d, "KiB"),
+            _ => (1d, "B")
+        };
+        return (scale, perSecond ? unit + "/s" : unit);
+    }
+
+    private RenderFragment Guide(string label, double value, bool tail) => @<g class="telemetry-plot-guide @(tail ? "telemetry-plot-tail" : null)">
+        <line x1="@Left" x2="@Right" y1="@N(Y(_geometry.ValueY(value)))" y2="@N(Y(_geometry.ValueY(value)))" />
+        <text x="@(Right - 4)" y="@N(Y(_geometry.ValueY(value)) - 5)" text-anchor="end">@label @Display(value)</text>
+    </g>;
+
+    /// <summary>Stops the resize callback before releasing the renderer and JavaScript handles.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        try
+        {
+            if (_initialization is not null) await _initialization;
+            if (_connection is not null)
+            {
+                try { await _connection.InvokeVoidAsync("disconnect"); }
+                finally { await _connection.DisposeAsync(); }
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _callback?.Dispose();
+            if (_module is not null)
+            {
+                try { await _module.DisposeAsync(); }
+                catch (JSDisconnectedException) { }
+                catch (OperationCanceledException) { }
+            }
+        }
+    }
 }

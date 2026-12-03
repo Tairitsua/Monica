@@ -1,0 +1,43 @@
+.telemetry-facet-strip {
+    display: flex;
+    align-items: center;
+    gap: 7px 10px;
+    padding: 11px 24px;
+    border-block: 1px solid var(--mud-palette-divider);
+    background: var(--mud-palette-background-gray);
+}
+.telemetry-facet-label, .telemetry-facet-count, .telemetry-facet-result small { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.telemetry-facet-label { flex: none; }
+.telemetry-facet-tags { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+.telemetry-facet-trigger { min-width: 0; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.telemetry-facet-trigger strong { color: var(--mud-palette-text-primary); }
+.telemetry-facet-anchor { position: relative; margin-inline-start: auto; flex: none; max-width: 100%; }
+.telemetry-facet-panel { display: grid; gap: 8px; min-width: 0; width: min(400px, calc(100vw - 34px)); padding: 12px; }
+.telemetry-facet-heading { display: flex; align-items: center; justify-content: space-between; }
+.telemetry-facet-search {
+    width: 100%;
+    height: 32px;
+    padding-inline: 9px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mo-radius-control);
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-surface);
+}
+.telemetry-facet-layout { display: grid; gap: 7px; }
+.telemetry-facet-keys, .telemetry-facet-values { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow: auto; }
+.telemetry-facet-keys button, .telemetry-facet-values button { cursor: pointer; white-space: normal; overflow-wrap: anywhere; }
+.telemetry-facet-results { display: grid; max-height: min(290px, 38vh); overflow: auto; }
+.telemetry-facet-result {
+    display: grid;
+    justify-items: start;
+    gap: 3px;
+    padding: 6px;
+    text-align: start;
+    border-block-end: 1px solid var(--mud-palette-divider);
+    cursor: pointer;
+}
+.telemetry-facet-result:is(:hover, [aria-pressed="true"]) { background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); }
+@container (max-width: 720px) {
+    .telemetry-facet-strip { flex-wrap: wrap; align-items: flex-start; flex-direction: column; padding-inline: 16px; }
+    .telemetry-facet-anchor { margin-inline-start: 0; }
+}

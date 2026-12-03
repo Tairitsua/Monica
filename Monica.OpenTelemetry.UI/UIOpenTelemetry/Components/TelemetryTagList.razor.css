@@ -1,0 +1,3 @@
+.telemetry-tag-list { min-width: 0; display: flex; flex-wrap: wrap; gap: 3px 5px; justify-content: flex-start; }
+.telemetry-tag-pair { white-space: normal; overflow-wrap: anywhere; display: inline; max-width: 100%; }
+.telemetry-tag-pair strong { color: var(--mud-palette-text-primary); }

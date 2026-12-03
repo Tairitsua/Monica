@@ -1,123 +1,306 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using System.Globalization
-@using Monica.OpenTelemetry.UI.UIOpenTelemetry.Support
+@using Monica.OpenTelemetry.UI.UIOpenTelemetry.State
 @inject IStringLocalizer<OpenTelemetryUIResource> L
+@inject MoTimeFormatter UiTime
 
-<section class="telemetry-dossier" aria-label="@L["Dossier:Title"]">
-    @if (Instrument is not { } instrument)
-    {
-        <div class="dossier-empty"><MoContentState role="status"><MoIcon Icon="@MoIcons.Sliders" Size="2.25rem" /><h2>@L["Dossier:ChooseTitle"]</h2><p>@L["Dossier:Choose"]</p></MoContentState></div>
-    }
-    else
-    {
-        <header class="dossier-heading"><span class="dossier-eyebrow">@L["Dossier:Eyebrow"]</span><code class="dossier-meter">@instrument.MeterName @if (!string.IsNullOrEmpty(instrument.MeterVersion)) { <span>· @instrument.MeterVersion</span> }</code><h2>@instrument.Name</h2>@if (!string.IsNullOrEmpty(instrument.Description)) { <p>@instrument.Description</p> }</header>
-        <dl class="dossier-facts"><div><dt>@L["Dossier:Kind"]</dt><dd>@instrument.Kind</dd></div><div><dt>@L["Instrument:Unit"]</dt><dd><code>@(string.IsNullOrEmpty(instrument.Unit) ? L["Series:Unitless"].Value : instrument.Unit)</code></dd></div><div><dt>@L["Dossier:Collection"]</dt><dd>@L[instrument.IsObservable ? "Dossier:Observable" : "Dossier:Recorded"]</dd></div><div><dt>@L["Instrument:TagSets"]</dt><dd>@instrument.TagSets.Count</dd></div></dl>
-        @if (instrument.Overflow) { <div class="dossier-overflow" role="note"><MoIcon Icon="@MoIcons.Info" Size="1.25rem" /><p>@L["Dossier:Overflow", instrument.DroppedSamples]</p></div> }
-        @if (instrument.TagSets.Count == 0)
+@if (_instrument is not { } instrument)
+{
+    <section class="mo-vl-surface telemetry-series-gate" aria-busy="@(Loading ? "true" : null)">
+        <MoContentState role="status">
+            @if (Loading)
+            {
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                <h2>@L["Workbench:Loading"]</h2>
+            }
+            else
+            {
+                <MoIcon Icon="@MoIcons.SearchOff" Size="1.5rem" />
+                <h2>@L["Series:UnknownInstrument"]</h2>
+                <p>@L["Series:UnknownInstrumentBody", InstrumentId ?? "—"]</p>
+                <a href="@BackHref" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.ArrowLeft" Size="14px" />@L["Series:Back"]</a>
+            }
+        </MoContentState>
+    </section>
+}
+else
+{
+    <section class="mo-vl-surface telemetry-series-signature">
+        <div class="telemetry-inst-bar">
+            <div class="telemetry-inst-identity">
+                <div class="telemetry-inst-meta">
+                    <a class="telemetry-series-back" href="@BackHref"><MoIcon Icon="@MoIcons.ArrowLeft" Size="14px" />@L["Series:Back"]</a>
+                    <span class="mo-vl-sep" aria-hidden="true"></span>
+                    <span class="mo-vl-badge @_summary!.MeterRole.ToCssClass()">@MeterSource(_summary)</span>
+                    <code class="mo-vl-mono">@instrument.MeterName@if (instrument.MeterVersion is { Length: > 0 } version) { @($" · v{version}") }</code>
+                </div>
+                <h2 class="mo-vl-mono">@instrument.Name</h2>
+                @if (!string.IsNullOrWhiteSpace(instrument.Description)) { <p>@instrument.Description</p> }
+                <div class="telemetry-inst-meta">
+                    <span class="mo-vl-status mo-vl-status--pill @_summary.KindRole.ToCssClass()">@instrument.Kind</span>
+                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral">@L[instrument.IsObservable ? "Series:Observable" : "Series:Recorded"]</span>
+                    <span class="mo-vl-status mo-vl-status--pill mo-vl-role--neutral mo-vl-mono">@UnitLabel(instrument.Unit)</span>
+                    <span class="mo-vl-status mo-vl-status--pill @(_summary.Instrument.Overflow || _summary.NearCap ? "mo-vl-role--warning" : "mo-vl-role--neutral") mo-vl-mono">
+                        @(_summary.Unmeasured ? "—" : instrument.TagSets.Count.ToString("N0")) / @Snapshot.MaxTagSetsPerInstrument
+                    </span>
+                </div>
+            </div>
+            <div class="telemetry-inst-actions">
+                <TelemetryInstrumentSwitcher Instruments="Snapshot.Instruments" CurrentId="@instrument.InstrumentId" InstrumentPicked="SelectInstrumentAsync" />
+                @if (instrument.TagSets.Count > 1)
+                {
+                    <a href="#telemetry-tag-table" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.Table" Size="14px" />@L["TagTable:Jump", instrument.TagSets.Count]</a>
+                }
+            </div>
+        </div>
+        @if (instrument.Overflow)
         {
-            <div class="dossier-no-series"><MoContentState role="status" Compact="true"><h3>@L["Dossier:UnmeasuredTitle"]</h3><p>@L["Dossier:Unmeasured"]</p></MoContentState></div>
+            <div class="telemetry-overflow-evidence">
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Compact="true" Title="@L["Series:OverflowTitle", instrument.DroppedSamples]">
+                    @L["Series:OverflowBody", Snapshot.MaxTagSetsPerInstrument]
+                    @if (_summary!.TagKeys.Count > 0)
+                    {
+                        <div class="telemetry-overflow-keys"><strong>@L["Series:DistinctKeys"]</strong>
+                            @string.Join(" · ", _summary.TagKeys.Select(tag => $"{tag.Key} ({tag.DistinctCount:N0})"))
+                        </div>
+                    }
+                </MoSemanticCallout>
+            </div>
+        }
+        @if (_series is { } series)
+        {
+            <TelemetryTagPicker AllSeries="instrument.TagSets" Selected="series" SeriesPicked="SelectSeriesAsync" />
+            @if (series.Samples.Count > 0)
+            {
+                var histogram = series.Histogram;
+                var display = IsHistogram ? histogram?.P95 : series.CurrentValue;
+                var (value, unit) = Parts(display);
+                <div class="telemetry-reading-band">
+                    <div class="telemetry-reading-primary">
+                        <p>@(IsHistogram ? L["Series:P95Label", series.FiniteSampleCount] : L["Series:LatestLabel"])</p>
+                        <div title="@(display is null ? null : TelemetrySeriesData.Raw(display.Value))"
+                             class="@(display is { } reading && !double.IsFinite(reading) ? "telemetry-reading-error" : null)">
+                            <MoDisplayValue Value="@value" Unit="@unit" Compact="true" />
+                        </div>
+                        <p class="telemetry-reading-finding">@Finding(instrument, series)</p>
+                    </div>
+                    <MoFactGrid Class="mo-vl-facts--sheet telemetry-reading-facts" Facts="@Facts(instrument, series)" />
+                </div>
+                <TelemetrySeriesPlot Instrument="instrument" Series="series" SnapshotTimestampUtc="Snapshot.TimestampUtc" CapturedAt="CapturedAt"
+                                     Mode="@Query.GetValueOrDefault("traceMode")"
+                                     ModeChanged="SetTraceModeAsync" Inspect="OpenSampleAsync" />
+            }
+            else
+            {
+                <MoContentState role="status" Compact="true">
+                    @if (Loading) { <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" /> }
+                    <p>@L[Loading ? "Workbench:Loading" : "Series:HistoryUnavailable"]</p>
+                </MoContentState>
+            }
+        }
+        else if (Loading && instrument.TagSets.Count > 0)
+        {
+            <MoContentState role="status" Compact="true"><MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />@L["Workbench:Loading"]</MoContentState>
         }
         else
         {
-            <div class="dossier-series-heading"><div><span class="dossier-eyebrow">@L["Series:Eyebrow"]</span><h3>@L["Series:Title"]</h3></div><span>@L["Series:Available", instrument.TagSets.Count]</span></div>
-            <div class="series-frame">
-                <table class="series-table"><thead><tr><th scope="col">@L["Table:Tags"]</th><th scope="col">@L["Table:Current"]</th><th scope="col">@L["Table:Samples"]</th></tr></thead><tbody>
-                    @foreach (var tagSet in instrument.TagSets.Skip((_seriesPage - 1) * SeriesPageSize).Take(SeriesPageSize))
-                    {
-                        var selected = ReferenceEquals(Series, tagSet);
-                        <tr class="@(selected ? "is-selected" : null)">
-                            <td data-label="@L["Table:Tags"]">
-                                <button type="button" class="series-choice" aria-pressed="@(selected ? "true" : "false")" data-series-key="@tagSet.Key" @onclick="@(() => OnSelectSeries.InvokeAsync(tagSet))">
-                                    @if (tagSet.Tags.Count == 0)
-                                    {
-                                        <span>@L["Series:Untagged"]</span>
-                                    }
-                                    else
-                                    {
-                                        @foreach (var tag in tagSet.Tags)
-                                        {
-                                            <span><code>@tag.Key</code><span>=</span><code>@tag.Value</code></span>
-                                        }
-                                    }
-                                </button>
-                            </td>
-                            <td data-label="@L["Table:Current"]"><code title="@Raw(tagSet.CurrentValue)">@(tagSet.RetainedSampleCount == 0 ? "—" : Format(tagSet.CurrentValue))</code></td>
-                            <td data-label="@L["Table:Samples"]"><code>@tagSet.RetainedSampleCount</code></td>
-                        </tr>
-                    }
-                </tbody></table>
-                <footer class="dossier-pager"><span>@L["Registry:Shown", (_seriesPage - 1) * SeriesPageSize + 1, Math.Min(_seriesPage * SeriesPageSize, instrument.TagSets.Count), instrument.TagSets.Count]</span>@if (SeriesPageCount > 1) { <MudPagination Count="@SeriesPageCount" Selected="_seriesPage" SelectedChanged="SetSeriesPage" Color="Color.Default" Size="Size.Small" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /> }</footer>
+            <div class="telemetry-unmeasured" role="status">
+                <MoIcon Icon="@MoIcons.Clock" Size="1.25rem" />
+                <div>
+                    <h3>@L[instrument.TagSets.Count == 0 ? "Series:UnmeasuredTitle" : "Series:UnknownSeries"]</h3>
+                    <p>@L[instrument.TagSets.Count == 0 ? "Series:UnmeasuredBody" : "Series:UnknownSeriesBody"]</p>
+                </div>
             </div>
-            @if (Series is { } pending && pending.Samples.Count < pending.RetainedSampleCount)
-            {
-                <MoContentState role="status" Compact="true" Loading="@Loading">
-                    @L[Loading ? "Status:Loading" : "Series:HistoryUnavailable"]
-                </MoContentState>
-            }
-            else if (Series is { } series)
-            {
-                <div class="selected-series" data-selected-series-key="@series.Key"><span class="dossier-eyebrow">@L["Series:Selected"]</span><p class="selected-series-tags">@TagText(series)</p><div class="selected-series-readings"><div><span>@L["Series:LatestReading"]</span><strong data-series-current title="@Raw(series.CurrentValue)">@(series.Samples.Count == 0 ? "—" : Format(series.CurrentValue))</strong></div><div><span>@L["Series:AdjacentDelta"]</span><strong class="series-delta" data-series-delta title="@Raw(series.Delta)">@(series.Samples.Count < 2 ? "—" : Format(series.Delta))</strong></div></div><p class="series-basis">@L["Series:DeltaHelp"]</p><div class="series-timing"><span>@L["Series:LastObservation"] <time datetime="@series.LastUpdatedUtc.ToString("O")" title="@series.LastUpdatedUtc.ToString("O")">@(series.Samples.Count == 0 ? "—" : UiTime.Format(series.LastUpdatedUtc))</time></span><span>@L["Series:Retention", series.Samples.Count, SamplesPerSeries]</span></div></div>
-                <div class="series-evidence"><div class="section-heading"><h3>@L["Series:HistoryTitle"]</h3><span>@L["Series:Finite", series.FiniteSampleCount, series.Samples.Count]</span></div><TelemetrySeriesPlot Samples="series.Samples" Unit="@instrument.Unit" Label="@(instrument.Name + " · " + TagText(series))" /><p class="series-basis">@L[instrument.Kind == "Histogram" ? "Series:HistogramBasis" : !instrument.IsObservable && instrument.Kind is "Counter" or "UpDownCounter" ? "Series:CounterBasis" : "Series:MeasurementBasis"]</p></div>
-                @if (series.Histogram is { } histogram) { <HistogramView Histogram="histogram" Unit="@instrument.Unit" /> }
-                <div class="series-ledger-heading"><div><h3>@L["Ledger:Title"]</h3><p>@L["Ledger:Help"]</p></div><span>@series.Samples.Count</span></div>
-                @if (series.Samples.Count == 0) { <MoContentState role="status" Compact="true">@L["Series:NoSamples"]</MoContentState> }
-                else
-                {
-                    <div class="sample-frame"><table class="sample-table"><thead><tr><th scope="col">@L["Ledger:Timestamp"]</th><th scope="col">@L["Ledger:Raw"]</th><th scope="col">@L["Ledger:Value"]</th><th scope="col"><span class="visually-hidden">@L["Inspector:Open"]</span></th></tr></thead><tbody>
-                        @foreach (var row in series.Samples.Select((point, index) => (point, index)).Skip((_samplePage - 1) * SamplePageSize).Take(SamplePageSize))
-                        {
-                            <tr data-sample-index="@row.index"><td data-label="@L["Ledger:Timestamp"]"><time datetime="@row.point.TimestampUtc.ToString("O")" title="@row.point.TimestampUtc.ToString("O")">@UiTime.Format(row.point.TimestampUtc)</time></td><td data-label="@L["Ledger:Raw"]"><code data-raw-value="@Raw(row.point.Value)">@Raw(row.point.Value)</code></td><td data-label="@L["Ledger:Value"]">@Format(row.point.Value)</td><td class="sample-inspect"><MudButton Variant="Variant.Text" Color="Color.Default" OnClick="@(() => OnInspect.InvokeAsync(new TelemetrySampleRequest(series, row.index)))" aria-label="@L["Inspector:OpenSample", UiTime.Format(row.point.TimestampUtc)]">@L["Inspector:Open"]<MoIcon Icon="@MoIcons.ArrowRight" Size="1.25rem" /></MudButton></td></tr>
-                        }
-                    </tbody></table><footer class="dossier-pager"><span>@L["Registry:Shown", (_samplePage - 1) * SamplePageSize + 1, Math.Min(_samplePage * SamplePageSize, series.Samples.Count), series.Samples.Count]</span>@if (SamplePageCount > 1) { <MudPagination Count="@SamplePageCount" Selected="_samplePage" SelectedChanged="SetSamplePageAsync" ShowFirstButton="true" ShowLastButton="true" Color="Color.Default" Size="Size.Small" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" /> }</footer></div>
-                }
-            }
-            else { <MoContentState role="status" Compact="true">@L["Series:Choose"]</MoContentState> }
         }
+    </section>
+
+    @if (_series?.Histogram is { } distribution)
+    {
+        <HistogramView Histogram="distribution" Buckets="Buckets" Unit="@instrument.Unit" CanLog="@(_logBuckets.Count > 0)"
+                       LogRequested="LogRequested" SelectedBucket="ActiveBucket" ModeChanged="SetBucketModeAsync" BucketChanged="SetBucketAsync" />
     }
-</section>
+    @if (instrument.TagSets.Count > 0)
+    {
+        <TagSetTable Instrument="instrument" SelectedKey="@_series?.Key" Capacity="Snapshot.SamplesPerSeries"
+                     Query="Query" QueryChanged="QueryChanged" SeriesPicked="SelectSeriesAsync" />
+    }
+    @if (_series is { Samples.Count: > 0 } loaded)
+    {
+        <TelemetrySampleLedger Instrument="instrument" Series="loaded" Query="Query" QueryChanged="QueryChanged"
+                               SnapshotTimestampUtc="Snapshot.TimestampUtc" CapturedAt="CapturedAt"
+                               Buckets="Buckets" ActiveBucket="ActiveBucket" Inspect="OpenSampleAsync" />
+    }
+    <TelemetrySampleEvidenceSheet Open="@(InspectToken is not null && (_evidence is not null || !Loading))"
+                                  OpenChanged="SheetVisibilityChangedAsync" Evidence="_evidence" Step="StepAsync" />
+}
 
 @code {
-    /// <summary>Gets or sets the exact selected instrument from the current detached view.</summary>
-    [Parameter] public InstrumentSnapshot? Instrument { get; set; }
-    /// <summary>Gets or sets the exact selected series within that instrument.</summary>
-    [Parameter] public TagSetSamples? Series { get; set; }
-    /// <summary>Gets or sets the successful adoption instant; source and sample UTC times remain distinct.</summary>
-    [Parameter] public DateTimeOffset? CapturedAt { get; set; }
-    /// <summary>Gets or sets the collector-reported per-series retained sample capacity.</summary>
-    [Parameter] public int SamplesPerSeries { get; set; }
+    [Parameter, EditorRequired] public OpenTelemetrySnapshot Snapshot { get; set; } = null!;
+    [Parameter] public DateTimeOffset CapturedAt { get; set; }
     [Parameter] public bool Loading { get; set; }
-    /// <summary>Requests selection of an exact rendered series.</summary>
-    [Parameter] public EventCallback<TagSetSamples> OnSelectSeries { get; set; }
-    /// <summary>Requests inspection of the exact source series and original sample index.</summary>
-    [Parameter] public EventCallback<TelemetrySampleRequest> OnInspect { get; set; }
-    /// <summary>Notifies the dialog owner when rendered sample triggers were replaced.</summary>
-    [Parameter] public EventCallback OnInspectTriggerRemoved { get; set; }
-    private const int SeriesPageSize = 6;
-    private const int SamplePageSize = 12;
-    private int _seriesPage = 1;
-    private int _samplePage = 1;
-    private InstrumentSnapshot? _previousInstrument;
-    private TagSetSamples? _previousSeries;
-    private IReadOnlyList<MetricPointSnapshot> _visibleSamples = [];
-    private int SeriesPageCount => Math.Max(1, ((Instrument?.TagSets.Count ?? 0) + SeriesPageSize - 1) / SeriesPageSize);
-    private int SamplePageCount => Math.Max(1, ((Series?.Samples.Count ?? 0) + SamplePageSize - 1) / SamplePageSize);
-    protected override async Task OnParametersSetAsync()
+    [Parameter] public string? InstrumentId { get; set; }
+    [Parameter] public string? EncodedSeries { get; set; }
+    [Parameter] public string BackHref { get; set; } = TelemetryRoute.OVERVIEW;
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string?> Query { get; set; } = null!;
+    [Parameter] public EventCallback<(string Key, string? Value)[]> QueryChanged { get; set; }
+
+    private InstrumentSnapshot? _instrument;
+    private TelemetryInstrumentSummary? _summary;
+    private TagSetSamples? _series;
+    private TagSetSamples? _distributionSeries;
+    private IReadOnlyList<HistogramBucketSnapshot> _logBuckets = [];
+    private OpenTelemetrySampleEvidence? _evidence;
+
+    private bool IsHistogram => _instrument is { } instrument && TelemetrySeriesData.IsHistogram(instrument);
+    private string? InspectToken => Query.GetValueOrDefault("inspect");
+    private bool LogRequested => Query.GetValueOrDefault("bucketMode") == "log";
+    private IReadOnlyList<HistogramBucketSnapshot> Buckets => LogRequested && _logBuckets.Count > 0
+        ? _logBuckets : _series?.Histogram?.Buckets ?? [];
+    private int? ActiveBucket => (!LogRequested || _logBuckets.Count > 0) &&
+        int.TryParse(Query.GetValueOrDefault("bucket"), NumberStyles.None, CultureInfo.InvariantCulture, out var index) &&
+        index >= 0 && index < Buckets.Count ? index : null;
+
+    protected override void OnParametersSet()
     {
-        var sameInstrument = _previousInstrument is null ? Instrument is null : Instrument is not null &&
-            OpenTelemetrySelectionIdentity.ReconcileInstrument(_previousInstrument, [Instrument]) is not null;
-        var sameSeries = _previousSeries is null ? Series is null : Series is not null &&
-            OpenTelemetrySelectionIdentity.ReconcileSeries(_previousSeries, [Series]) is not null;
-        if (!sameInstrument) _seriesPage = 1;
-        if (!sameInstrument || !sameSeries) _samplePage = 1;
-        _previousInstrument = Instrument; _previousSeries = Series;
-        _seriesPage = Math.Clamp(_seriesPage, 1, SeriesPageCount); _samplePage = Math.Clamp(_samplePage, 1, SamplePageCount);
-        var visible = Series?.Samples.Skip((_samplePage - 1) * SamplePageSize).Take(SamplePageSize).ToArray() ?? [];
-        var replaced = !_visibleSamples.SequenceEqual(visible); _visibleSamples = visible;
-        if (replaced) await OnInspectTriggerRemoved.InvokeAsync();
+        var instrument = InstrumentId is null ? null :
+            Snapshot.Instruments.FirstOrDefault(candidate => candidate.InstrumentId == InstrumentId);
+        if (!ReferenceEquals(_instrument, instrument))
+        {
+            _instrument = instrument;
+            _summary = instrument is null ? null : new TelemetryInstrumentSummary(instrument, Snapshot.MaxTagSetsPerInstrument);
+        }
+        _series = EncodedSeries is null ? null : _instrument?.TagSets.FirstOrDefault(
+            series => OpenTelemetryJsonSummaryExporter.EncodeUtf16(series.Key) == EncodedSeries);
+        if (!ReferenceEquals(_series, _distributionSeries))
+        {
+            _distributionSeries = _series;
+            _logBuckets = _series?.Histogram is null ? [] : TelemetrySeriesData.BuildLogBuckets(_series.Samples);
+        }
+
+        if (InspectToken is not { } token || _instrument is null || _series is null)
+        {
+            _evidence = null;
+        }
+        else if (_evidence is null || _evidence.Instrument.InstrumentId != InstrumentId || _evidence.Series.Key != _series.Key ||
+                 TelemetryRoute.SampleToken(_evidence.Point) != token)
+        {
+            // A URL cannot silently open another item at a reused index after ring-buffer eviction.
+            var frozenWindow = _evidence is { } prior && prior.Instrument.InstrumentId == InstrumentId &&
+                prior.Series.Key == _series.Key ? prior : null;
+            _evidence = frozenWindow is not null && Find(frozenWindow.Series, token) is { } frozenIndex
+                ? frozenWindow with { SourceIndex = frozenIndex, Point = frozenWindow.Series.Samples[frozenIndex] }
+                : Find(_series, token) is { } currentIndex ? Freeze(_series, currentIndex) : null;
+        }
     }
-    private void SetSeriesPage(int page) => _seriesPage = Math.Clamp(page, 1, SeriesPageCount);
-    private async Task SetSamplePageAsync(int page) { _samplePage = Math.Clamp(page, 1, SamplePageCount); _visibleSamples = Series?.Samples.Skip((_samplePage - 1) * SamplePageSize).Take(SamplePageSize).ToArray() ?? []; await OnInspectTriggerRemoved.InvokeAsync(); }
-    private string Format(double value) => MetricValueFormatter.Format(value, Instrument?.Unit, L);
-    private static string Raw(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
-    private string TagText(TagSetSamples series) => series.Tags.Count == 0 ? L["Series:Untagged"] : string.Join(" · ", series.Tags.Select(tag => $"{tag.Key}={tag.Value}"));
+
+    private static int? Find(TagSetSamples series, string token)
+    {
+        int? match = null;
+        for (var index = 0; index < series.Samples.Count; index++)
+        {
+            if (TelemetryRoute.SampleToken(series.Samples[index]) != token) continue;
+            if (match is not null) return null;
+            match = index;
+        }
+        return match;
+    }
+
+    private OpenTelemetrySampleEvidence Freeze(TagSetSamples series, int index) =>
+        new(_instrument!, series, series.Samples[index], index, Snapshot.TimestampUtc, CapturedAt);
+
+    private Task OpenSampleAsync(OpenTelemetrySampleEvidence evidence)
+    {
+        if (_instrument?.InstrumentId != evidence.Instrument.InstrumentId || _series?.Key != evidence.Series.Key) return Task.CompletedTask;
+        _evidence = evidence;
+        return SetAsync(("inspect", TelemetryRoute.SampleToken(_evidence.Point)));
+    }
+
+    private Task StepAsync(int index)
+    {
+        if (_evidence is not { } frozen || index < 0 || index >= frozen.Series.Samples.Count) return Task.CompletedTask;
+        _evidence = frozen with { SourceIndex = index, Point = frozen.Series.Samples[index] };
+        return SetAsync(("inspect", TelemetryRoute.SampleToken(_evidence.Point)));
+    }
+
+    private Task SheetVisibilityChangedAsync(bool open) => open ? Task.CompletedTask : SetAsync(("inspect", null));
+
+    private Task SetTraceModeAsync(string? mode) => SetAsync(("traceMode", mode));
+    private Task SetBucketModeAsync(string? mode) => SetAsync(("bucketMode", mode), ("bucket", null), ("samplePage", null));
+    private Task SetBucketAsync(int? bucket) => SetAsync(("bucket", bucket?.ToString(CultureInfo.InvariantCulture)), ("samplePage", null));
+
+    private Task SetAsync(params (string Key, string? Value)[] changes) =>
+        QueryChanged.InvokeAsync([("instrument", InstrumentId), ("series", EncodedSeries), .. changes]);
+
+    private Task SelectInstrumentAsync(InstrumentSnapshot instrument)
+    {
+        var series = TelemetryInstrumentSummary.DefaultSeries(instrument);
+        return QueryChanged.InvokeAsync([("instrument", instrument.InstrumentId),
+            ("series", series is null ? null : OpenTelemetryJsonSummaryExporter.EncodeUtf16(series.Key)),
+            ("return", BackHref), ("tagQ", null), ("tagPage", null), ("tagSort", null),
+            ("inspect", null), ("traceMode", null), ("bucketMode", null), ("bucket", null), ("finite", null), ("samplePage", null)]);
+    }
+
+    private Task SelectSeriesAsync(TagSetSamples series) => SetAsync(
+        ("series", OpenTelemetryJsonSummaryExporter.EncodeUtf16(series.Key)),
+        ("inspect", null), ("bucket", null), ("finite", null), ("samplePage", null));
+
+    private string MeterSource(TelemetryInstrumentSummary item) => item.MeterRole switch
+    {
+        MoVisualRole.Primary => L["Registry:Monica"],
+        MoVisualRole.Third => L["Registry:Sdk"],
+        _ => L["Registry:Custom"]
+    };
+
+    private string UnitLabel(string? unit)
+    {
+        if (string.IsNullOrWhiteSpace(unit)) return L["Series:Unitless"];
+        var label = MetricValueFormatter.FormatUnitLabel(unit, L);
+        return label == unit ? unit : $"{unit} · {label}";
+    }
+
+    private string Display(double value, bool signed = false) => double.IsFinite(value)
+        ? (signed && value > 0 ? "+" : "") + MetricValueFormatter.Format(value, _instrument?.Unit, L)
+        : TelemetrySeriesData.Raw(value);
+
+    private (string Value, string? Unit) Parts(double? value)
+    {
+        if (value is null) return ("—", null);
+        var display = Display(value.Value);
+        if (_instrument?.Unit == "%" && double.IsFinite(value.Value)) return (display.TrimEnd('%'), "%");
+        var separator = display.IndexOf(' ');
+        return separator < 0 ? (display, null) : (display[..separator], display[(separator + 1)..]);
+    }
+
+    private string Finding(InstrumentSnapshot instrument, TagSetSamples series)
+    {
+        var range = UiTime.FormatRange(series.Samples.Min(sample => sample.TimestampUtc), series.Samples.Max(sample => sample.TimestampUtc));
+        if (series.Histogram is { } histogram)
+        {
+            return L["Series:HistogramFinding", histogram.Count, series.Samples.Count, range,
+                Display(histogram.P95), Display(histogram.P50), Display(histogram.Max)];
+        }
+        if (IsHistogram) return L["Series:AllNonFinite", series.NonFiniteSampleCount];
+        if (!double.IsFinite(series.CurrentValue)) return L["Series:LatestNonFinite", Display(series.CurrentValue), range];
+        return L[TelemetrySeriesData.IsMonotonic(instrument) ? "Series:CounterFinding" : "Series:GaugeFinding", series.Samples.Count, range];
+    }
+
+    private IReadOnlyList<MoFact> Facts(InstrumentSnapshot instrument, TagSetSamples series)
+    {
+        var histogram = series.Histogram;
+        var capped = series.RetainedSampleCount >= Snapshot.SamplesPerSeries;
+        return
+        [
+            IsHistogram
+                ? new MoFact(L["Series:P50P99"], histogram is null ? "—" : Display(histogram.P50))
+                   { Role = MoVisualRole.Primary, Detail = histogram is null ? L["Plot:NoFinite"] :
+                       L["Series:PercentileDetail", Display(histogram.P99), Display(histogram.Max)] }
+                : new MoFact(L["Series:AdjacentDelta"], series.RetainedSampleCount < 2 ? "—" : Display(series.Delta, signed: true))
+                   { Role = double.IsFinite(series.Delta) ? MoVisualRole.Info : MoVisualRole.Error, Detail = L["Series:DeltaBasis"] },
+            new MoFact(L["Series:Retention"], series.RetainedSampleCount.ToString("N0"), $"/ {Snapshot.SamplesPerSeries:N0}")
+                { Role = capped ? MoVisualRole.Warning : MoVisualRole.Info, Detail = L[capped ? "Series:RingFull" : "Series:RingFilling"] },
+            new MoFact(L["Series:LastObservation"], UiTime.FormatTime(series.LastUpdatedUtc))
+                { Role = double.IsFinite(series.CurrentValue) ? MoVisualRole.Neutral : MoVisualRole.Error,
+                  Detail = IsHistogram ? L["Series:LatestSample", Display(series.CurrentValue)] : UiTime.Format(series.LastUpdatedUtc) },
+            new MoFact(L["Series:SampleValidity"], L["Series:ValiditySummary", series.FiniteSampleCount, series.NonFiniteSampleCount])
+                { Role = series.NonFiniteSampleCount > 0 ? MoVisualRole.Error : MoVisualRole.Success, Detail = UiTime.Format(series.LastUpdatedUtc) }
+        ];
+    }
 }

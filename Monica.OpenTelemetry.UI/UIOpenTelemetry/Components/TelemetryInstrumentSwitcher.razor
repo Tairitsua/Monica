@@ -1,0 +1,72 @@
+@inject IStringLocalizer<OpenTelemetryUIResource> L
+
+<div class="telemetry-switcher">
+    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeftRight"
+               EndIcon="@MoIcons.ChevronDown" aria-expanded="@(_open ? "true" : "false")" @ref="_trigger" OnClick="Toggle">
+        @L["Series:SwitchInstrument"]
+    </MudButton>
+    <MudPopover Open="_open" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+        <div class="telemetry-switcher-panel" @onkeydown="DismissAsync">
+            <input @ref="_searchInput" type="search" class="telemetry-switcher-search" value="@_search"
+                   aria-label="@L["Filter:SearchInstruments"]" placeholder="@L["Filter:SearchInstruments"]"
+                   @oninput="args => _search = args.Value?.ToString() ?? string.Empty" />
+            <div class="telemetry-switcher-results">
+                @{
+                    var matching = Instruments.Where(item => string.IsNullOrWhiteSpace(_search) ||
+                        item.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+                        item.MeterName.Contains(_search, StringComparison.OrdinalIgnoreCase)).ToArray();
+                }
+                @if (matching.Length == 0) { <p>@L["Registry:NoMatches"]</p> }
+                @foreach (var item in matching)
+                {
+                    <button type="button" class="telemetry-switcher-item" aria-pressed="@(item.InstrumentId == CurrentId ? "true" : "false")"
+                            @key="item.InstrumentId" @onclick="() => PickAsync(item)">
+                        <span class="mo-vl-mono">@item.Name</span>
+                        <small>@item.MeterName · @item.Kind</small>
+                    </button>
+                }
+            </div>
+        </div>
+    </MudPopover>
+    <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" LockScroll="false" Modal="false" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<InstrumentSnapshot> Instruments { get; set; } = [];
+    [Parameter] public string? CurrentId { get; set; }
+    [Parameter] public EventCallback<InstrumentSnapshot> InstrumentPicked { get; set; }
+
+    private bool _open, _needFocus;
+    private string _search = string.Empty;
+    private MudButton _trigger = null!;
+    private ElementReference _searchInput;
+
+    private void Toggle()
+    {
+        _open = !_open;
+        _needFocus = _open;
+        if (_open) _search = string.Empty;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_needFocus || string.IsNullOrEmpty(_searchInput.Id)) return;
+        _needFocus = false;
+        await _searchInput.FocusAsync();
+    }
+
+    private Task DismissAsync(KeyboardEventArgs args) => args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
+
+    private async Task CloseAsync()
+    {
+        _open = false;
+        _needFocus = false;
+        await _trigger.FocusAsync();
+    }
+
+    private async Task PickAsync(InstrumentSnapshot item)
+    {
+        await CloseAsync();
+        await InstrumentPicked.InvokeAsync(item);
+    }
+}
