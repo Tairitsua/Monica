@@ -93,14 +93,6 @@ browser timezone different from that zone. Check full timestamps in tables,
 evidence sheets, dialogs and capture labels in both UI languages. For DST-sensitive
 views, also retain the offset-change distinction required by the range contract.
 
-## Migrating custom display owners
+## Host registration
 
-Replace `SystemInfoDisplayFormatter.FormatDateTime` / `FormatTime` and removed
-page-local timestamp `Display` properties with injected `MoTimeFormatter` calls.
-`SystemInfoFacade` and `RAGManagePageState` now receive that service through their
-constructors; manual construction must supply the host's formatter as well.
-Git and EventBus/Observable presentation helpers that still accept a formatter
-must receive the same host-owned instance, not a static service locator.
-The shell registration supplies both the formatter and its Clock dependency.
-Custom render/test owners that bypass the shell must register the formatter and
-both `ModuleShellUIOption` and `ModuleClockOption` options explicitly.
+Inject the host's `MoTimeFormatter` wherever a page, facade, or presentation helper formats a timestamp. The Shell registers the formatter and its Clock dependency. Custom render and test hosts that compose these services directly must also supply `ModuleShellUIOption` and `ModuleClockOption`.

@@ -87,4 +87,3 @@ The `monica-building-blocks-source/v1` analysis contract reports public instance
 This skill does not decide the outer folder layout.
 
 - Use the [unified architecture](../../monica-application/references/03-unified-architecture.md) for domain cores, role libraries, Protocol, selective Host composition and top-level migration placement.
-- Use the microservice/modular-monolith skills only for split/combined deployment and migration from existing layouts.

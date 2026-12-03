@@ -4,7 +4,7 @@ Profiles are optional repository initialization presets. Installing or exploring
 
 ## Application
 
-Initialize with `--profile application`; the unified domain/role architecture is unconditional. Add `--capability ui` for business UI, or omit it for backend-only. Existing `microservice` and `modular-monolith` tags remain accepted deployment/migration hints and select their migration guidance; they do not choose competing new-project layouts. The managed instruction block routes to `$monica-guide`, `$monica-application`, and the repository-designated project application specification before application work. The repository owns and designates that local specification skill; Guide does not own or install it. No source binding is required.
+Initialize with `--profile application`; the unified domain/role architecture is unconditional. Add `--capability ui` for business UI, or omit it for backend-only. The managed instruction block routes to `$monica-guide`, `$monica-application`, and the repository-designated project application specification before application work. The repository owns and designates that local specification skill; Guide does not own or install it. No source binding is required.
 
 ## Extension author
 
@@ -16,6 +16,6 @@ Requires the workspace to be the canonical `Tairitsua/Monica` checkout at its Gi
 
 ## Detection and versions
 
-The engine infers the candidate profile from canonical Git identity first, then characteristic files (framework markers, package/project references, extension markers, service/domain layout). Detection is advisory and never auto-confirms; ambiguous repositories need an explicit user choice.
+The engine infers the candidate profile from canonical Git identity first, then characteristic files (framework markers, package/project references, extension markers). Detection is advisory and never auto-confirms; ambiguous repositories need an explicit user choice.
 
 Framework versions resolve for display in this order: project-reference root properties, resolved `packages.lock.json`/`obj/project.assets.json` versions, central package management, then project declarations. Mixed versions surface as warnings. When exact source is needed but no verified binding exists, report the missing prerequisite instead of inventing a source.

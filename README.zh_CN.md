@@ -140,7 +140,7 @@ UI 任务可按用途选择 [宿主与 Shell 集成](skills/monica-infra-ui)、[
 - 初始化、配置与诊断入口：`monica-guide`；上游问题分类与草稿准备：`monica-contribution`
 - 框架入口：`monica-framework`、`monica-development`、`monica-architecture`、`monica-ui-development`、`monica-ui-design`、`monica-ui-audit`、`monica-docs-authoring`、`monica-requirement-design`、`monica-unit-testing`、`monica-ui-bridge-debug`
 - 第三方生态入口：`monica-third-party-module-development`，用于创建、校验、测试、打包和发布 `<Publisher>.Monica.<Package>` 包；一个 NuGet 包可以包含多个内聚模块
-- 基于 Monica 的应用系统入口：`monica-application`、`monica-application-microservice`、`monica-application-modular-monolith`、`monica-application-building-block-development`
+- 基于 Monica 的应用系统入口：[统一领域与角色架构](skills/monica-application/references/03-unified-architecture.md)和 [Building Block 开发规范](skills/monica-application-building-block-development)
 - 外部配套 Skill（例如 `inspect-dependency-source` 与 `playwright-cli`）由各 Agent 环境单独安装和管理，Monica 的投影与更新流程不会改写它们
 
 第三方包不得使用官方 `Monica.*` 前缀与紫色 Logo。兼容标识、包命名和独立维护声明见 [BRANDING.md](BRANDING.md)，完整中英文规范见 [Monica.Docs](https://monica.dpdns.org/)。

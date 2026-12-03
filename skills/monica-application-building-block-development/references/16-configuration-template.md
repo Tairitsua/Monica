@@ -75,10 +75,8 @@ var database = context.GetStartupOptions<OptionsOrderingDatabase>();
 
 The host-wide value is validated immediately and shared with later default-name options injection. Consumers must treat it as read-only. Discovered host-wide Startup owners are validated even without an explicit read. A role-exclusive integration can opt into [role-scoped preflight](../../monica-infra-configuration/references/options-and-validation.md) and bind only where its owner is assigned. File reloads expose candidates for inspection. Keep current-process selection in `Application` and canonical AppId, AppName, scope and role placement in `Deployment.Applications` / `Deployment.Scope`.
 
-## Choose the persisted identity migration explicitly
+## Persisted configuration identity
 
-Before renaming a Managed type or namespace, determine its previously resolved section path and definition key. When compatibility is required, pin both explicitly using `[Configuration("<existing-section>", DefinitionKey = "<existing-key>")]`; a type rename alone must not silently reset stored values.
+A Managed definition has a section path and a definition key. To keep those identities stable across CLR type or namespace changes, declare both with `[Configuration("<section>", DefinitionKey = "<key>")]`. A deliberate key change requires a data migration. Stop writers, back up the values, check for target conflicts, and verify the migrated values before resuming writes.
 
-When the project explicitly adopts a breaking identity migration, use its chosen current identity (the default is the CLR full name) and keep old-to-new mappings in a one-time migration script, not runtime aliases. Stop all old writers, back up current values, reject conflicting target values, migrate keys and normalized identities transactionally, and verify values after deployment. History may be cleared only within the approved maintenance scope. Record a project-specific naming convention if future definitions must follow it.
-
-Converting Managed to Startup is a separate authority migration: move the effective values into explicit deployment inputs before removing their stored copies, then migrate consumers. An Options rename alone changes neither value ownership nor reload behavior. Validate discovery, persisted values and Startup inputs, not only compilation.
+When moving a setting to Startup, supply its effective value in the deployment inputs before switching its consumers. Stored Managed values and publication history have their own lifecycle.

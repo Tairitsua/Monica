@@ -24,4 +24,4 @@ An existing domain enum remains the identity source. `AddEnum<TEnum>()` imports 
 
 The shared record describes a business domain. Assembly ownership stays in ApplicationModel, roles and placement stay in its deployment model, and online instances stay in ServiceDiscovery. They reference the same domain ID rather than duplicating display configuration or adding deployment fields to `DomainInfo`. Observing an unknown domain in the registry does not silently register it in the catalog.
 
-When migrating, replace `Monica.ServiceDiscovery.Models.DomainInfo.Name` with `Monica.Core.Domains.Models.DomainInfo.Id` and configure `AddDomainCatalog`. `IServiceDiscoveryCatalogProvider` now supplies only predefined applications; it no longer owns domain metadata. See [application-model.md](application-model.md) for compiled ownership and [service-discovery.md](service-discovery.md) for topology and registration evidence.
+`IServiceDiscoveryCatalogProvider` supplies predefined applications. For compiled domain ownership, see [application model](application-model.md). For topology and registration, see [service discovery](service-discovery.md).

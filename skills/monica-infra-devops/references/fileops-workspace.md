@@ -23,7 +23,7 @@ Hosts can set `ModuleFileOpsUIOption.PolicyAccessPolicyType` to a registered, ci
 
 ## Files and policy share one visit
 
-`/ui/file-ops` is the directory command bar, capability breakdown and inventory. `/ui/file-ops/policy` is its independent peer with a normalization preview and Apply. The legacy `/ui/file-ops?policy=edit` link redirects to the policy route. Sibling navigation retains the directory, local view, checked files, inspector and unsaved drafts inside one circuit. Leaving the route family or ending the circuit retires the visit after any required discard decisions.
+`/ui/file-ops` is the directory command bar, capability breakdown and inventory. `/ui/file-ops/policy` is its independent peer with a normalization preview and Apply. Sibling navigation retains the directory, local view, checked files, inspector and unsaved drafts inside one circuit. Leaving the route family or ending the circuit retires the visit after any required discard decisions.
 
 The Files URL accepts `path`, `file`, `cap`, `q`, `sort` and `dir`. `cap` accepts `dir`, `editable`, `preview`, `binary` or `blocked`. `sort` accepts `Name`, `Type`, `Size` or `Modified`, with directories first in either direction. A filter edit replaces its history entry. Directory and inspector selections create history entries. Absolute directory and file paths in those links can appear in browser history and request logs. Checked batch paths and draft contents stay in the circuit. The inspector rechecks any file link against current policy.
 

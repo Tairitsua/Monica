@@ -51,7 +51,7 @@ Monica skills install **into the project by default**, never globally unless the
 
    `init` writes `.monica/guide.json` (including the optional `skillTargets` list of workspace-relative install directories, default `.agents/skills`) plus one managed instruction block in the root `AGENTS.md` (and the minimal `@AGENTS.md` import in `CLAUDE.md` when a Claude target is installed), and registers the workspace in the engine registry. The managed block also projects this machine's verified first-party source locators and the issue-reporting policy while their Framework managed rules are enabled for that workspace; a workspace update converges those sections with the same preview and apply. Inspect advisory detection with `status --workspace <path>` first; detection is a suggestion, confirmation is the user's.
 
-   For `application`, the unified domain/role architecture is built in. Without `--capability ui` the workspace is backend-only. Legacy `microservice` / `modular-monolith` capabilities remain accepted deployment/migration hints, not alternative project layouts. Add `--capability ui` to include the application UI specification, development skills and shared UI mechanics. The workspace wizard exposes this optional UI capability under advanced settings. One project application spec owns both sides.
+   Select `application` for the shared domain/role architecture. The default covers backend development. Add `--capability ui` for application presentation, or select UI in the wizard’s advanced settings. One project application specification covers the backend and its UI.
 
 4. Install or refresh that workspace's skills — this is the default skill flow:
 

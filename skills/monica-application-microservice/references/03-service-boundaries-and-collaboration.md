@@ -1,9 +1,0 @@
-# Split placement boundaries and consistency
-
-[Unified architecture](../../monica-application/references/03-unified-architecture.md) defines the same dependency graph in combined and split deployments. A role references its own domain core and shared contracts, never peer domain or role implementations. Business collaboration uses published APIs; same-domain shared invariants stay in the domain core.
-
-Keep every domain's repositories and contexts domain-owned. Current AppId and role selection do not choose the database. Ordinary local operations need their passive domain dependencies on every business process; role activation is not an isolation boundary for database credentials.
-
-A remote operation has a separate execution scope and transaction. Role separation does not itself require database separation; prefer one database unless there is a concrete isolation, capacity or operations requirement. Calls default to Shared, which rejects remote dispatch or an incompatible local connection during an active caller transaction. Choose `.WithTransaction(ApiTransaction.Independent)` for deliberately separate commit, or use durable messaging. An ordinary root remote call with no active transaction remains valid. Follow the [transaction contract](../../monica-infra-persistence/references/transactions.md); matching databases across HTTP still do not provide a shared physical transaction. Route before invocation; a failed delivery must not fall back to executing on another process because the first attempt may have changed state.
-
-Keep real migrations in top-level `Migrations.Domain{Domain}` projects. Preserve current/history migration chains, issued identities and shared-table ownership; do not create migrations per role. Design-time factories and MigrationRunner do not start business workloads. Use [persistence](../../monica-infra-persistence/SKILL.md) and [messaging](../../monica-infra-messaging/SKILL.md) for provider mechanics.

@@ -67,8 +67,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
 
     def test_direct_application_skill_installations_include_specification_router_without_cycles(self) -> None:
         granular_skills = {
-            "monica-application-microservice",
-            "monica-application-modular-monolith",
+            "monica-application-ui",
+            "monica-application-ui-development",
             "monica-application-building-block-development",
             "monica-application-unit-testing",
         }
@@ -99,22 +99,11 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
         application_default = validator.profile_selection_closure(
             self.catalog["skills"], application
         )
-        self.assertNotIn("monica-application-microservice", application_default)
-        self.assertNotIn("monica-application-modular-monolith", application_default)
-
-        application_microservice = validator.profile_selection_closure(
-            self.catalog["skills"], application, capabilities=["microservice"]
+        self.assertIn("monica-application", application_default)
+        self.assertIn("monica-application-building-block-development", application_default)
+        self.assertEqual(
+            ["ui"], [entry["capability"] for entry in application["skills"]["conditional"]]
         )
-        self.assertIn("monica-application-microservice", application_microservice)
-        self.assertNotIn(
-            "monica-application-modular-monolith", application_microservice
-        )
-
-        application_modular = validator.profile_selection_closure(
-            self.catalog["skills"], application, capabilities=["modular-monolith"]
-        )
-        self.assertIn("monica-application-modular-monolith", application_modular)
-        self.assertNotIn("monica-application-microservice", application_modular)
 
         application_ui = validator.profile_selection_closure(
             self.catalog["skills"], application, capabilities=["ui"]
@@ -479,25 +468,25 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             application = root / "skills" / "monica-application" / "SKILL.md"
-            microservice = (
+            presentation = (
                 root
                 / "skills"
-                / "monica-application-microservice"
+                / "monica-application-ui"
                 / "SKILL.md"
             )
             application.parent.mkdir(parents=True)
-            microservice.parent.mkdir(parents=True)
+            presentation.parent.mkdir(parents=True)
             application.write_bytes(b"application\n")
-            microservice.write_bytes(b"microservice\n")
+            presentation.write_bytes(b"presentation\n")
 
-            paths = [application, microservice]
+            paths = [application, presentation]
             self.assertEqual(application, sorted(paths)[0])
             expected_manifest = "".join(
                 (
                     f"{release.sha256_bytes(path.read_bytes()).removeprefix('sha256:')}  "
                     f"{path.relative_to(root).as_posix()}\n"
                 )
-                for path in (microservice, application)
+                for path in (presentation, application)
             )
             expected_digest = release.sha256_bytes(expected_manifest.encode("utf-8"))
             self.assertEqual(
@@ -512,7 +501,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
     def test_release_parity_rejects_invalid_aggregate_tree_digest(self) -> None:
         archived_files = {
             "skills/monica-application/SKILL.md": b"application\n",
-            "skills/monica-application-microservice/SKILL.md": b"microservice\n",
+            "skills/monica-application-ui/SKILL.md": b"presentation\n",
         }
         release_entry = {
             "skillDigests": {
@@ -521,7 +510,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 )
                 for skill_name in (
                     "monica-application",
-                    "monica-application-microservice",
+                    "monica-application-ui",
                 )
             },
             "skillTreeDigest": release.digest_file_manifest(archived_files.items()),
@@ -539,6 +528,16 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             ["missing a", "unexpected c", "changed b"],
             sync._describe_diff(expected, actual),
         )
+
+    def test_projection_recognizes_only_retired_managed_names(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.json"
+            index.write_text(json.dumps({"releases": {
+                "v1": {"skillDigests": {"monica-removed": "digest", "monica-current": "digest"}}
+            }}), encoding="utf-8")
+            catalog = {"skills": {"monica-current": {}}, "aliases": {"mo-alias": {}}}
+            with mock.patch.object(sync, "INDEX_PATH", index):
+                self.assertEqual({"monica-removed", "mo-alias"}, sync._load_retired_skills(catalog))
 
     def test_projection_write_preserves_external_content_and_removes_exact_aliases(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -616,7 +615,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             differences = sync._projection_differences(
                 projection, expected, set(skill_roots), {"mo-alpha"}
             )
-            self.assertIn("retired alias directory mo-alpha", differences)
+            self.assertIn("retired skill directory mo-alpha", differences)
             self.assertFalse(any("monica-personal" in item for item in differences))
 
             managed_cache = projection / "monica-alpha" / "__pycache__" / "cache.pyc"
@@ -1086,7 +1085,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 )
                 self.assertLess(
                     archive_paths.index(
-                        "skills/monica-application-microservice/SKILL.md"
+                        "skills/monica-application-ui/SKILL.md"
                     ),
                     archive_paths.index("skills/monica-application/SKILL.md"),
                 )

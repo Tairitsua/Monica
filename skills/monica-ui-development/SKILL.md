@@ -34,7 +34,7 @@ Use `$monica-architecture` for framework UI module boundaries, `$monica-applicat
 | Persisting UI preferences (`IBrowserStorage`, `mo:` keys) | [Browser storage guide](references/browser-storage-guide.md) |
 | Adaptive `MudTable`/`MudDataGrid` columns, ellipsis, responsive reflow | [Adaptive list/table pattern](references/adaptive-mudblazor-list-table-pattern.md) |
 | Scoped `.razor.css` / `::deep` selectors not matching live DOM | [CSS isolation workflow](references/css-isolation-fix-workflow.md) |
-| MudBlazor v9 breaking API & converter changes | [v9 migration guide](references/migration-guide-v9.md) |
+| MudBlazor input converters, selections, table attributes, and component methods | [MudBlazor component APIs](references/mudblazor-component-apis.md) |
 
 ### Theming, Icons, Offline Assets & Tooling
 

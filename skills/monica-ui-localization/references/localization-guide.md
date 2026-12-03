@@ -410,7 +410,7 @@ Summary:
 
 **Symptom:** The navigation or AppBar shows a raw key such as `Pages:GitRepositories:Title`
 
-**Cause:** The page or category key is missing from the explicitly declared module resource, or the module did not register that resource. Monica no longer has an implicit `UIRegistryResource` fallback.
+**Cause:** The page or category key is missing from the explicitly declared module resource, or the module did not register that resource.
 
 **Solution:**
 1. Register the page with `RegisterLocalizedPage<TPage, TResource>` and keep its title key in both language files for `TResource`.

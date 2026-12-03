@@ -54,7 +54,7 @@ For a different report schema, map the report explicitly and attach it with `Wit
 
 ## Pagination and aggregation
 
-Use `Page<T>` as the payload for a paginated query. Construct and forward outcomes with the ordinary `Result` factories.
+Declare a paginated application request as `IQuery<Page<T>>` and return `Page<T>` as its payload. Construct and forward outcomes with the ordinary `Result` factories.
 
 ```csharp
 Result<Page<OrderDto>> page = Result.Success(
@@ -68,7 +68,7 @@ Page properties follow the host's JSON naming policy. The default camelCase poli
 
 ## Error and transport boundaries
 
-The serialized envelope uses `message`, `status`, `metadata`, and, for generic results, `data` under the repository's camelCase policy. The CLR type rename can change OpenAPI schema names even though these fields and status values are retained. Review generated schemas and client contracts when migrating consumers.
+The serialized envelope uses `message`, `status`, `metadata`, and, for generic results, `data` under the repository's camelCase policy.
 
 `metadata.error` is reserved for one `ResultError` contract with a stable code, nonempty origin trace, optional logical service/operation, and bounded request field errors. Capture the trace once at the owning boundary. Keep exception text, stack traces, request/response dumps, and call chains in operator diagnostics; public failures get safe application messages. Unexpected defects should reach the host handler. A Facade that deliberately catches an exception logs it under host policy and returns a safe failure. Caller cancellation propagates; it is not a failed business result.
 
@@ -76,10 +76,6 @@ Use `GetResponse()` (or `GetResponse(controller)`) at HTTP boundaries. `Applicat
 
 Generated API clients and custom forwarders use `IRemoteCallClient` for the complete exchange. The request factory transfers request ownership, the client is borrowed, caller cancellation propagates, and the call boundary does not retry. Configure `ModuleApiClientOption.CallTimeout` for generated API deadlines. A timeout or downstream 429 does not establish whether a command executed. Remote application failures are preserved only when the envelope and HTTP status agree; transport classification follows transport behavior. The remote boundary records target identity and correlation for the call chain on both success and failure. Result classification does not control transaction commit. Returned failures, including at the outermost operation, do not automatically roll back; developers must inspect child results and choose explicit abort when required. An exception escaping the transaction owner triggers rollback. See the [transaction contract](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
 
-## Migration and verification
-
-Replace the old abbreviated result types and factory names, then review return expressions and callers by meaning. An old non-generic success-message call becomes `Result.Success().WithMessage(message)`, while a string payload becomes `Result.Success(value)`. Compilation cannot distinguish those intentions in an inferred variable or `IResultEnvelope` assignment. Remove success/failure extraction helpers and inspect payload absence explicitly. Use typed failures or `FromFailure<T>` instead of reconstructing a failure from its message and losing metadata.
-
-Replace `PagedResult<T>` with `Result<Page<T>>` and update derived CRUD methods and published query handlers. Use `IQuery<Page<T>>` to declare a paginated request. Read the total from `Data.TotalCount` after checking the result and required payload. Failed queries lose the old synthetic page object. Replace legacy JSON reads of `data.sum` with `data.totalCount` under the default naming policy. Regenerate OpenAPI clients and update any code that reads page fields on a failed response.
+## Verification
 
 Runtime and serialization contracts live in `tests/Test.Monica.Core/Results/ResultContractTests.cs`. Forbidden conversions and supported syntax are exercised by `tests/Test.Monica.Generators.AutoController/ResultApiCompilationTests.cs`. Verify string payloads, nullable data, Created status, failure reports, metadata copying, HTTP/local forwarding, rollback, and the distinction between an empty successful page and a failure.

@@ -33,7 +33,6 @@ For seeders, hosted services, requests and application request handlers, the bui
 - Declare the primary type first. Keep support types owned exclusively by that Building Block in the same file as separate types. An independently callable business operation belongs with its own handler, entity or domain service.
 - Give independent command and query contracts separate files named after their respective types, such as `CommandApproveOrder.cs` and `QueryGetOrder.cs`.
 - Local HTTP-only request and response types may share their handler's file; name that file after the handler. A closely coupled response DTO may share a published request's file; name that file after the primary request type.
-- When adding a building block, follow this rule even if nearby legacy files omit their type prefixes.
 
 ## Additional Support-Type Conventions
 

@@ -99,7 +99,7 @@ Compose the native `WebApplication` lifecycle with `builder.AddMonica(...)`, `ap
 
 ## Deployment and active resources
 
-The deployment map assigns each known product role to exactly one logical application in the selected scope. Replicas share that placement. For example:
+The deployment map assigns each known product role to exactly one logical application in the selected scope. Replicas share their AppId and role set. This example places Ordering and Reporting under separate AppIds. To run them together, assign both IDs to `product-api.Roles`, remove the `product-reporting` entry, and run an artifact that includes both implementations.
 
 ```json
 {
@@ -127,7 +127,7 @@ The deployment map assigns each known product role to exactly one logical applic
 }
 ```
 
-A combined deployment assigns several included role IDs to one AppId. Split placement can run the same artifact under several AppIds or use justified specialized artifacts. There is no independently configured current-role list, default role owner or synthetic `all` role. Every compiled role has exactly one explicit owner. Startup rejects missing/unknown/duplicate roles, case-ambiguous identities, an absent current AppId and missing local implementations for roles assigned to that AppId. Every application entry declares Roles; an explicit empty array is valid, omission or null is not. A role known through the catalog can be placed remotely without its implementation being installed locally. An omitted implementation cannot be activated by configuration. `Deployment:Scope` supplies the default scheduler scope and telemetry deployment environment; preserve already issued resource keys when adopting it.
+A combined deployment assigns several included role IDs to one AppId. Split placement can run the same artifact under several AppIds or use justified specialized artifacts. There is no independently configured current-role list, default role owner or synthetic `all` role. Every compiled role has exactly one explicit owner. Startup rejects missing/unknown/duplicate roles, case-ambiguous identities, an absent current AppId and missing local implementations for roles assigned to that AppId. Every application entry declares Roles; an explicit empty array is valid, omission or null is not. A role known through the catalog can be placed remotely without its implementation being installed locally. An omitted implementation cannot be activated by configuration. `Deployment:Scope` supplies the default scheduler scope and telemetry deployment environment. Keep resource keys stable across deployments.
 
 AppName belongs to the same deployment entry and defaults to its AppId. Core identity, discovery and diagnostics use that name; conflicting direct identity or discovery overrides fail. The framework derives the reverse role-to-AppId index. `Applications` is selected as one complete subtree from the highest-priority provider that explicitly supplies it. A higher source replaces all lower applications, names and role arrays. Partial environment-variable/command-line maps fail when incomplete; they do not inherit missing roles. Use JSON for complete topology and scalar environment variables for current AppId. Private environment JSON selection follows the [host input contract](../../monica-infra-hosting/references/host-composition.md); selected inputs and placement remain frozen until restart.
 
@@ -139,7 +139,7 @@ Role-owned autonomous jobs, external subscriptions, hosted services and shared r
 
 Framework modules retain registration provenance across deferred callbacks and factories, and decide activation per resource. A shared framework worker does not own every store it executes. Outbox delivery is anchored to its DbContext's owner; another role's callback cannot claim that context. Narrow process-memory initialization can use `[ProcessLocal]` under the [startup and local execution contract](04-startup-and-local-execution.md). That contract also owns the Manual capability boundaries, readiness and explicit shared-write implications. Applications maintain no second role list or generic manual execution engine.
 
-Durable workload ownership defaults to the stable role ID, independently of AppId. The optional `ApplicationRole.WorkloadOwner` preserves an already issued scheduler namespace during migration; it is not a new current-host identity. Role moves require controlled deployment takeover, compatible code/schema versions and preservation of durable job/subscriber identities. Provider leases and retries do not supply exactly-once business side effects.
+Durable workload ownership defaults to the stable role ID, independently of AppId. Set `ApplicationRole.WorkloadOwner` when the scheduler namespace has its own stable identifier. Role moves require controlled deployment takeover, compatible code/schema versions and preservation of durable job/subscriber identities. Provider leases and retries do not supply exactly-once business side effects.
 
 ## Native domain and role registration
 

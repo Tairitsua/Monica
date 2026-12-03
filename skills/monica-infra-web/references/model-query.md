@@ -74,7 +74,7 @@ The model's display name defaults to its CLR short name when `[QueryModel]` omit
 
 ## Filters and wildcard search
 
-Use the existing field-condition grammar: `field operator "value"`, combined with `and`, `or` and parentheses. Existing boolean aliases `&&`, `||`, `&`, `|`, `AndAlso` and `OrElse` remain accepted between conditions. Values are quoted even for numbers, for example `total >= "100"`. Conditions and conversion are defined by `EFieldConditions` and the model's field types; common forms include `=`, `>=`, `in`, `like` and `explike`. The former bracketed raw Dynamic LINQ escape hatch (`[ ... ]`) is removed. Filter input must use the ModelQuery grammar and resolve against model fields.
+Use the field-condition grammar `field operator "value"`, combined with `and`, `or` and parentheses. The operators `&&`, `||`, `&`, `|`, `AndAlso` and `OrElse` also combine conditions. Values are quoted even for numbers, for example `total >= "100"`. Conditions and conversion are defined by `EFieldConditions` and the model's field types; common forms include `=`, `>=`, `in`, `like` and `explike`. Filter input must use the ModelQuery grammar and resolve against model fields.
 
 `ApplySearch` searches eligible fields or an explicit array of accepted query names, combining field matches with OR. `ExcludeFromDefaultSearch = true` removes a field from the default search; an explicit field list can still include it when its type supports searching. Collections and unsupported fields are excluded by default. Unknown names and explicitly selected unsupported fields fail clearly.
 
@@ -144,15 +144,5 @@ All of these `ModuleModelQueryOption` switches default to `false`:
 When common module minimal APIs are enabled, `GET /model-query/status` lists this host's activated snapshots. The optional `modelName` query parameter filters by model name, case-insensitively. The response includes `count`, `models`, and `snapshots` containing model and field metadata under the host's normal JSON naming policy. This endpoint inspects cached metadata; it does not scan all assemblies or run business queries. Configure exposure using the shared [API visibility contract](api-documentation-and-visibility.md).
 
 Expression logging follows the frozen [application debug policy](../../monica-infra-hosting/references/debug-mode.md) and the host's logger filters. Debug logs can contain original expressions and values; ModelQuery has no separate debug switch.
-
-## Migrating earlier names
-
-Use package and namespace `Monica.ModelQuery`, `AddModelQuery`, `ModuleModelQueryOption`, `[QueryModel]` and `[QueryField]` in place of their AutoModel/AutoTable/AutoField names. Replace active-mode switches with `RequireFieldAnnotation` and activation-name members with `QueryNames`/`GetAllQueryNames`.
-
-Replace source-specific operator interfaces with `IModelQuery<T>`, `ApplyFuzzy` with `ApplySearch`, and `NormalizeFilter` with `ParseFilter`. Replace `NormalizedFilter` access to tokens with `ParsedFilter<T>.ReferencedFields`. Use `FieldSelection` instead of selection strings, exclusion methods or reverse flags. `MatchFields` replaces tolerant normalization when a real second field vocabulary exists. Search annotations use `ExcludeFromDefaultSearch`.
-
-HTTP consumers migrate `Fuzzy` to `SearchText`, `FuzzyColumns` to `SearchFields`, `SelectColumns` to `IncludeFields`, and `SelectExceptColumns` to `ExcludeFields`; the three field lists become arrays. Ordinary filter grammar and search wildcards retain their meaning. Tokenizer/provider classes and mutable execution details are no longer consumer extension contracts.
-
-No source compatibility aliases remain. The status route, `GetModelQueryStatus` endpoint name, default Swagger group and module diagnostic identity follow the new module name. Update saved diagnostic links and explicit type references. The unimplemented title-as-name, required-filter and client-evaluation switches were removed rather than carried into the new contract. Preserve saved ordinary filter expressions, and migrate request names and field-list encoding with their consumers.
 
 `Monica.ModelQuery/Modules/ModuleModelQuery.cs` and its public `Abstractions/`, `Annotations/`, and `Models/` own this contract. Behavioral checks live in `tests/Test.Monica.ModelQuery/`. [Typed CRUD services](typed-crud.md) use ModelQuery for entity filters and selected fields.

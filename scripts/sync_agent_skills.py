@@ -82,12 +82,16 @@ def _load_managed_skills(catalog: dict[str, object] | None = None) -> dict[str, 
     return dict(sorted(managed.items()))
 
 
-def _load_retired_aliases(catalog: dict[str, object] | None = None) -> set[str]:
-    catalog = _load_catalog() if catalog is None else catalog
+def _load_retired_skills(catalog: dict[str, object]) -> set[str]:
     aliases = catalog.get("aliases", {})
     if not isinstance(aliases, dict) or not all(isinstance(name, str) for name in aliases):
         raise ProjectionError("Catalog aliases must be an object with string keys.")
-    return set(aliases)
+    try:
+        releases = json.loads(INDEX_PATH.read_text(encoding="utf-8"))["releases"]
+        published_names = {name for entry in releases.values() for name in entry["skillDigests"]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ProjectionError(f"Cannot read managed skill ownership from {INDEX_PATH}: {exc}") from exc
+    return (published_names | set(aliases)) - set(catalog["skills"])
 
 
 def _iter_files(root: Path) -> Iterable[Path]:
@@ -117,10 +121,10 @@ def _is_present(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
-def _retired_alias_entries(
-    projection: Path, managed_names: set[str], retired_aliases: set[str]
+def _retired_skill_entries(
+    projection: Path, managed_names: set[str], retired_skills: set[str]
 ) -> list[tuple[Path, str]]:
-    """Return exact retired aliases without inspecting any other external tree."""
+    """Return only retired managed skill directories, leaving external trees untouched."""
 
     if not projection.is_dir() or projection.is_symlink():
         return []
@@ -128,13 +132,13 @@ def _retired_alias_entries(
     for entry in sorted(projection.iterdir(), key=lambda path: path.name):
         if entry.name in managed_names or not (entry.is_dir() or entry.is_symlink()):
             continue
-        if entry.name in retired_aliases:
-            reserved.append((entry, f"retired alias directory {entry.name}"))
+        if entry.name in retired_skills:
+            reserved.append((entry, f"retired skill directory {entry.name}"))
     return reserved
 
 
 def _inspect_projection(
-    projection: Path, managed_names: set[str], retired_aliases: set[str]
+    projection: Path, managed_names: set[str], retired_skills: set[str]
 ) -> tuple[dict[str, str], list[str]]:
     """Inspect managed roots exactly while treating all external content as opaque."""
 
@@ -161,8 +165,8 @@ def _inspect_projection(
 
     issues.extend(
         reason
-        for _, reason in _retired_alias_entries(
-            projection, managed_names, retired_aliases
+        for _, reason in _retired_skill_entries(
+            projection, managed_names, retired_skills
         )
     )
     return manifest, issues
@@ -185,9 +189,9 @@ def _projection_differences(
     projection: Path,
     expected: dict[str, str],
     managed_names: set[str],
-    retired_aliases: set[str],
+    retired_skills: set[str],
 ) -> list[str]:
-    actual, issues = _inspect_projection(projection, managed_names, retired_aliases)
+    actual, issues = _inspect_projection(projection, managed_names, retired_skills)
     return [*issues, *_describe_diff(expected, actual)]
 
 
@@ -201,14 +205,14 @@ def _projection_label(projection: Path) -> str:
 def check_projections(
     expected: dict[str, str],
     managed_names: set[str],
-    retired_aliases: set[str],
+    retired_skills: set[str],
     *,
     projection_paths: Iterable[Path] = PROJECTION_PATHS,
 ) -> bool:
     clean = True
     for projection in projection_paths:
         differences = _projection_differences(
-            projection, expected, managed_names, retired_aliases
+            projection, expected, managed_names, retired_skills
         )
         if differences:
             clean = False
@@ -251,7 +255,7 @@ def _replace_path(source: Path, destination: Path) -> None:
 def _replace_projection(
     projection: Path,
     skill_roots: dict[str, Path],
-    retired_aliases: set[str],
+    retired_skills: set[str],
 ) -> None:
     """Transactionally replace only Monica-owned directories in a projection."""
 
@@ -273,8 +277,8 @@ def _replace_projection(
 
         stale_entries = [
             path
-            for path, _ in _retired_alias_entries(
-                projection, managed_names, retired_aliases
+            for path, _ in _retired_skill_entries(
+                projection, managed_names, retired_skills
             )
         ]
         replaced_entries = [
@@ -308,15 +312,15 @@ def _replace_projection(
 def write_projections(
     skill_roots: dict[str, Path],
     expected: dict[str, str],
-    retired_aliases: set[str],
+    retired_skills: set[str],
     *,
     projection_paths: Iterable[Path] = PROJECTION_PATHS,
 ) -> None:
     managed_names = set(skill_roots)
     for projection in projection_paths:
-        _replace_projection(projection, skill_roots, retired_aliases)
+        _replace_projection(projection, skill_roots, retired_skills)
         differences = _projection_differences(
-            projection, expected, managed_names, retired_aliases
+            projection, expected, managed_names, retired_skills
         )
         if differences:
             raise ProjectionError(
@@ -348,12 +352,12 @@ def main() -> int:
     try:
         catalog = _load_catalog()
         skill_roots = _load_managed_skills(catalog)
-        retired_aliases = _load_retired_aliases(catalog)
+        retired_skills = _load_retired_skills(catalog)
         expected = build_manifest(skill_roots)
         if args.write:
-            write_projections(skill_roots, expected, retired_aliases)
+            write_projections(skill_roots, expected, retired_skills)
             return 0
-        return 0 if check_projections(expected, set(skill_roots), retired_aliases) else 1
+        return 0 if check_projections(expected, set(skill_roots), retired_skills) else 1
     except (OSError, ProjectionError) as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2

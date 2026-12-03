@@ -53,7 +53,7 @@ The live `TypeDiscoveryQuerySummary.Criteria` describes the compiled structural 
 
 When composition fails, first inspect the module's required host kind, feature selection, and type-discovery scope. When a service resolves but a route does not, check Web lifecycle and the module's Minimal API option before adding another registration. Source: `Monica.Core/Modularity/Extensions/MonicaHostBuilderExtensions.cs`, `MonicaApplicationBuilderExtensions.cs`, `Monica.Core/MonicaModuleSystemOptions.cs`, and `Monica.Core/Modules/ModuleSystem.cs`; lifecycle checks are in `tests/Test.Monica.Core/Modularity/ModuleCompositionLifecycleTests.cs`. `examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/Program.cs` demonstrates the configured host.
 
-The deployment configuration has one shape: `Deployment:Scope` and `Deployment:Applications`. Migrate former `Application:DeploymentScope` and `Application:Deployments` inputs before upgrading; their presence fails startup, even when a newer source also supplies the canonical values. The framework never treats a retired key as an alias or silently ignores its resource scope. `IMonicaApplicationOptions.DeploymentScope` remains the frozen runtime projection used by native modules.
+Set the deployment scope in `Deployment:Scope` and place roles under AppIds in `Deployment:Applications`. Native modules read the frozen scope through `IMonicaApplicationOptions.DeploymentScope`. See [application placement](application-model.md) for validation and role activation.
 
 ## Select startup inputs
 

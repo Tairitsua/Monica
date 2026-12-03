@@ -69,7 +69,7 @@ Key execution defaults and traps:
 
 ## Ownership, manifests, and execution modes
 
-Definitions, cursors, and gates are keyed by `(SchedulerScopeKey, OwnerKey, JobKey)`, where `JobKey` is the CLR full name. In a unified application model, `OwnerKey` defaults to the stable role ID (or `ApplicationRole.WorkloadOwner` to preserve a legacy owner name); standalone hosts use `ModuleJobSchedulerOption.ProjectName`.
+Definitions, cursors, and gates are keyed by `(SchedulerScopeKey, OwnerKey, JobKey)`, where `JobKey` is the CLR full name. In a unified application model, `OwnerKey` defaults to the stable role ID unless `ApplicationRole.WorkloadOwner` specifies the scheduler owner; standalone hosts use `ModuleJobSchedulerOption.ProjectName`.
 
 - **Manifest replacement fence:** replicas publishing the same owner must contribute the same complete declaration set. Changing an owner's manifest requires supplying its exact prior hash in `ModuleJobSchedulerOption.OwnerManifestReplacements[ownerKey]`; otherwise publication fails closed and workers with a mismatched hash receive no claims. Stop incompatible writers before authorizing replacement.
 - **Manual mode (`Application:AutonomousWork = false`):** uses a fresh isolated in-memory store even when a relational store is configured. No automatic recurring scheduling, shared publication, shared claims, lease recovery, or cleanup runs; explicit run-now and triggers execute locally and discard history on restart.

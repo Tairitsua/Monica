@@ -53,16 +53,7 @@ Do not replace application services, domain services, repositories, or mappers u
 
 Use `BuildingBlockFixture<TBuildingBlock>` only as a raw activation harness with explicit collaborators. Its assertions must not claim to cover Monica module wiring, type discovery, conventional registration, dynamic proxies, interceptors, options binding, hosted lifecycle, or host isolation.
 
-Do not maintain a parallel `ApplicationServiceFixture<THandler>` abstraction.
-
-## Migration Rules
-
-- Replace copied service-descriptor roots and shared `MonicaApplication` fixtures with scenario hosts.
-- Move per-scope registration replacements to the `CreateAsync(...)` callback.
-- Replace shared mutable singleton doubles with scenario-owned registrations.
-- Delete compatibility fixtures that manually reconstruct production DI.
-- Delete tests with no assertions, manual output only, uncontrolled random loops, untracked files, or live external calls.
-- Convert retained tests to xUnit v3, NSubstitute, and AwesomeAssertions.
+Use deterministic inputs, isolated external resources, and assertions on observable outcomes.
 
 ## Trait Rules
 

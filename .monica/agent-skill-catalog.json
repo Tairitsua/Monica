@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/agent-skill-catalog.schema.json",
   "schemaVersion": 2,
-  "catalogVersion": "2.2.0",
+  "catalogVersion": "2.3.0",
   "skills": {
     "monica-guide": {
       "path": "skills/monica-guide",
@@ -74,8 +74,6 @@
       "managed": true,
       "routes": [
         "monica-guide",
-        "monica-application-microservice",
-        "monica-application-modular-monolith",
         "monica-application-building-block-development",
         "monica-application-unit-testing",
         "monica-infra-persistence",
@@ -109,18 +107,6 @@
         ],
         "conditional": [
           {
-            "capability": "microservice",
-            "skills": [
-              "monica-application-microservice"
-            ]
-          },
-          {
-            "capability": "modular-monolith",
-            "skills": [
-              "monica-application-modular-monolith"
-            ]
-          },
-          {
             "capability": "ui",
             "skills": [
               "monica-application-ui",
@@ -128,40 +114,6 @@
             ]
           }
         ],
-        "external": []
-      }
-    },
-    "monica-application-microservice": {
-      "path": "skills/monica-application-microservice",
-      "role": "capability",
-      "ownership": "monica",
-      "managed": true,
-      "dependencies": {
-        "required": [
-          "monica-application",
-          "monica-application-building-block-development"
-        ],
-        "recommended": [
-          "monica-application-unit-testing"
-        ],
-        "conditional": [],
-        "external": []
-      }
-    },
-    "monica-application-modular-monolith": {
-      "path": "skills/monica-application-modular-monolith",
-      "role": "capability",
-      "ownership": "monica",
-      "managed": true,
-      "dependencies": {
-        "required": [
-          "monica-application",
-          "monica-application-building-block-development"
-        ],
-        "recommended": [
-          "monica-application-unit-testing"
-        ],
-        "conditional": [],
         "external": []
       }
     },
@@ -942,18 +894,6 @@
         ],
         "conditional": [
           {
-            "capability": "microservice",
-            "skills": [
-              "monica-application-microservice"
-            ]
-          },
-          {
-            "capability": "modular-monolith",
-            "skills": [
-              "monica-application-modular-monolith"
-            ]
-          },
-          {
             "capability": "ui",
             "skills": [
               "monica-application-ui",
@@ -969,8 +909,7 @@
         "characteristicPaths": [
           "Directory.Packages.props",
           "AppHost",
-          "Domains",
-          "Services"
+          "Domains"
         ]
       }
     },
@@ -1179,14 +1118,6 @@
     "mo-unit-testing": {
       "canonical": "monica-unit-testing",
       "diagnostic": "Retired skill name; install or invoke $monica-unit-testing."
-    },
-    "monica-business-microservice": {
-      "canonical": "monica-application-microservice",
-      "diagnostic": "Retired skill name; install or invoke $monica-application-microservice."
-    },
-    "monica-business-modular-monolith": {
-      "canonical": "monica-application-modular-monolith",
-      "diagnostic": "Retired skill name; install or invoke $monica-application-modular-monolith."
     }
   },
   "managedInstructions": {

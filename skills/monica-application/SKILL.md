@@ -16,12 +16,11 @@ Compose existing Building Blocks and documented infrastructure capabilities firs
 - Business presentation layout, references, product navigation, or local/remote calls: use `$monica-application-ui`; implement its pages and state with `$monica-application-ui-development`.
 
 - Exact Monica source or an unavailable named skill/reference: use `$monica-guide source resolve --repository monica --json` as a read-only locator, then read canonical `skills/<name>/SKILL.md` and the specified reference.
-- Split role placement or migration from existing service hosts: use `$monica-application-microservice`.
-- Combined role placement or migration from merged monolith projects: use `$monica-application-modular-monolith`.
+- Role placement, host composition, and combined or split deployment: read [deployment and active resources](references/03-unified-architecture.md#deployment-and-active-resources).
 - Startup versus managed settings, environment-file selection, or the local Manual profile: read [startup and local execution](references/04-startup-and-local-execution.md).
 - Migration project placement, schema/history ownership, database consolidation or deployment preflight: read [database layout and migrations](references/05-database-migrations.md), then the project's migration and deployment guidance.
 - Feature implementation or review of handlers, entities, repositories, events, jobs, seeders, host services, CRUD adapters, controllers, Facades, and other support types: use `$monica-application-building-block-development`.
-- Sociable application tests, `MonicaTestApplicationFactory`, handler or repository scenarios, database isolation, and migration away from mock-heavy tests: use `$monica-application-unit-testing`.
+- Sociable application tests, `MonicaTestApplicationFactory`, handler or repository scenarios, and database isolation: use `$monica-application-unit-testing`.
 - Consumer setup and use of Monica infrastructure: route to `$monica-infra-persistence`, `$monica-infra-messaging`, `$monica-infra-jobs`, `$monica-infra-configuration`, `$monica-infra-hosting`, `$monica-infra-observability`, `$monica-infra-ai`, `$monica-infra-web`, `$monica-infra-ui`, `$monica-ui-components`, or `$monica-infra-devops` for the capability in use.
 
 ## Apply the Specification

@@ -24,13 +24,13 @@ class GuideBundleProfileSelectionTests(unittest.TestCase):
             projected["profileSelections"],
             {name: profile["skills"] for name, profile in catalog["profiles"].items()},
         )
-        conditions = projected["profileSelections"]["application"]["conditional"]
-        microservice = next(condition for condition in conditions if condition["capability"] == "microservice")
-        self.assertIn("monica-application-microservice", microservice["skills"])
         application = projected["profileSelections"]["application"]
+        self.assertIn("monica-application", application["required"])
         self.assertNotIn("monica-infra-ui", application["required"])
-        ui = next(condition for condition in conditions if condition["capability"] == "ui")
-        self.assertEqual(ui["skills"], ["monica-application-ui", "monica-application-ui-development"])
+        self.assertEqual(
+            [{"capability": "ui", "skills": ["monica-application-ui", "monica-application-ui-development"]}],
+            application["conditional"],
+        )
 
     def test_projection_keeps_required_dependencies_separate_from_recommendations(self) -> None:
         catalog = {

@@ -1,6 +1,6 @@
 # Shared Application Specification
 
-The `monica-application*` skills form the shared specification for Monica applications. The router owns applicability and evolution; the unified architecture owns topology and boundaries; the legacy microservice and modular-monolith skills cover split/combined deployment and migration; Building Block development owns building block responsibilities and kinds; application testing owns verification boundaries. Application UI owns the presentation branch and its development workflow; role placement and UI inclusion are independent selections. Pure backend applications need no UI skills. Infrastructure skills explain the native capabilities used by these patterns.
+All Monica applications follow the same domain/role specification. The unified architecture defines project boundaries, host composition, and role placement across AppIds. Building Block development defines the responsibilities of application code, and application testing defines how to verify it. Add the presentation skills when the product has a UI. Infrastructure skills cover the capabilities an application uses.
 
 Read [unified architecture](03-unified-architecture.md) for the single domain-core/role-project layout, selective host composition, generated ownership catalogs, placement, activation, API and migration ownership. Backend-only and backend-with-UI remain independent skill installation choices.
 
@@ -24,7 +24,7 @@ Shared skills own the unified domain/role architecture, role vocabulary, depende
 
 [Application test project naming](../../monica-application-unit-testing/references/project-naming.md) follows the production behavior owner across domain cores, roles, shared libraries, and executable hosts. Find the test root and shared support library in the repository.
 
-The project specification links to shared rules instead of copying their catalog. A local specialization preserves its native building block kind and preserves the role's ownership and execution contracts. Existing code is evidence of current facts, including drift; it is not implicit approval for a new pattern. New work follows the adopted convention while older code is brought into line.
+The project specification links to shared rules instead of copying their catalog. A local specialization preserves its native building block kind and preserves the role's ownership and execution contracts. Apply the adopted convention when reviewing existing code and designing new features.
 
 ## Apply Rules to a Change
 

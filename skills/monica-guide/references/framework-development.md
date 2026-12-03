@@ -6,11 +6,11 @@ This Framework repository owns `skills/monica-guide` and `.monica/agent-skill-ca
 
 Product descriptors in the client's selected `catalog.json` define identity, release feed, platforms, and runtime capabilities. They are data, not executable extensions. Adding a product does not require changes to common workspace and skill screens. Product download endpoints own access control; installed products remain usable offline.
 
-The engine owns preview/apply plans, digests, exact skill replacement, shared workspace configuration, per-product instruction blocks, and the shared ownership ledger. A workspace document uses schema 2 with a `products` map plus shared `skillTargets` and Claude-import ownership. Removal of one product preserves every other selection. Unsupported old state must be configured again; do not add migration adapters.
+The engine owns preview/apply plans, digests, exact skill replacement, shared workspace configuration, per-product instruction blocks, and the shared ownership ledger. A workspace document uses schema 2 with a `products` map plus shared `skillTargets` and Claude-import ownership. Removal of one product preserves every other selection.
 
 Monica.Docs remains developer documentation and the download frontend. It has no Guide source binding or profile. Agent-relevant documentation belongs in canonical Framework skills: architecture and invocation rules in application skills, operational recipes in infrastructure skills, API details in their focused references. Do not clone the Docs source to make installation work.
 
-The UI uses Monica Application UI, theme roles, localization, and published Guide command/query APIs. It never accesses the engine or filesystem directly. The local host retains its random per-run `/s/<token>/` URL and loopback binding. A distribution website only serves files; it cannot manage arbitrary directories on a visitor's computer.
+The UI uses the Guide shell, its localized resources, and published Guide command/query APIs. It never accesses the engine or filesystem directly. The local host retains its random per-run `/s/<token>/` URL and loopback binding. A distribution website only serves files; it cannot manage arbitrary directories on a visitor's computer.
 
 Isolate machine state with `MONICA_GUIDE_DATA_ROOT` and product state with `MONICA_GUIDE_PRODUCT_DATA_ROOT_*` during development. These settings do not redirect agent home directories. Browser checks must review actual targets before applying a plan; never install into the user's global skill roots as a smoke test.
 
