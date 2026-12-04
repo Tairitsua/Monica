@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Annotations;
 using Monica.Core.TypeDiscovery.Models;
@@ -60,6 +61,9 @@ internal static class TypeDiscoveryCompiler
             }
         }
 
+        // Shapes share their base types' declarations. Weak keys allow unrelated collectible types to unload
+        // when a module retains an individual match after compilation.
+        var inheritableAttributesByBaseType = new ConditionalWeakTable<Type, Type[]>();
         var scannedTypes = new HashSet<Type>();
         var excludedTypeCount = 0;
         foreach (var type in types)
@@ -70,7 +74,7 @@ internal static class TypeDiscoveryCompiler
                 continue;
             }
 
-            var shape = new BusinessTypeShape(type);
+            var shape = new BusinessTypeShape(type, inheritableAttributesByBaseType);
             try
             {
                 if (shape.HasAttribute(typeof(ExcludeFromBusinessTypeDiscoveryAttribute), inherit: false))
@@ -85,7 +89,7 @@ internal static class TypeDiscoveryCompiler
             }
 
             // Queries retain their structural order, so inexpensive classification nodes can reject a type before
-            // interface, hierarchy, or attribute facts are requested. Each requested fact is then cached by the shape.
+            // interface, hierarchy, or attribute facts are requested. Shared reflection metadata is read on demand.
             for (var queryIndex = 0; queryIndex < queries.Count; queryIndex++)
             {
                 var query = queries[queryIndex];
