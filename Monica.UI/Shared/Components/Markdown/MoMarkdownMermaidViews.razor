@@ -19,7 +19,8 @@
                     {
                         <div class="mo-mermaid-view__description">
                             <MoMudMarkdown Value="@view.Description" MarkdownPipeline="MarkdownPipeline" Props="Props" Styling="Styling"
-                                           EnableCodeCopy="EnableCodeCopy" LinkTemplate="LinkTemplate" EnableMermaid="false" />
+                                           EnableCodeCopy="EnableCodeCopy" LinkTemplate="LinkTemplate" RestrictLinkTargets="RestrictLinkTargets"
+                                           EnableMermaid="false" />
                         </div>
                     }
                 </MudTabPanel>
@@ -37,6 +38,8 @@
     [Parameter] public EventCallback<string> NodeActivated { get; set; }
     /// <summary>Inherits the embedding reader's parser policy, including its raw HTML policy.</summary>
     [Parameter] public MarkdownPipeline? MarkdownPipeline { get; set; }
+    /// <summary>Inherits the embedding reader's link destination policy.</summary>
+    [Parameter] public bool RestrictLinkTargets { get; set; }
     /// <summary>Inherits link and asset resolution from the embedding reader.</summary>
     [Parameter] public MudMarkdownProps? Props { get; set; }
     /// <summary>Inherits the embedding reader's Markdown typography.</summary>

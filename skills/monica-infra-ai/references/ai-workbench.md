@@ -15,6 +15,7 @@
 
 ## Operational caveats
 
+- **Transcript Markdown:** assistant replies and execution-process text render raw HTML as text, and a link whose destination is not HTTP(S) or a site-relative path keeps only its label. A catalog document opened from the transcript preview renders the host's raw HTML and keeps links such as `mailto:` clickable.
 - **Explicit billing checks:** `/ai-providers` uses `AIConfigurationFacade.TestProviderAsync` (metadata listing) by default; `TestModelAsync` (live inference) runs only on explicit user confirmation for Chat models.
 - **Drafts vs durable uploads:** unsent text drafts stay in transient browser-visit state per conversation, whereas uploaded attachments persist independently until discarded.
 - **External script approval:** when a file skill requires authorization at runtime, the transcript shows its script and arguments. Approve or reject there, or open the review for source details. Closing the review leaves the request pending. Use Stop to cancel the whole turn.

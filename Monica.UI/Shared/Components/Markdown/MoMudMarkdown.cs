@@ -50,10 +50,22 @@ public class MoMudMarkdown : MudMarkdown
 
     /// <summary>
     /// Optionally renders selected non-image links before asset URL resolution.
-    /// Return null to preserve the default renderer for a link.
+    /// Return null to preserve the default renderer for a link. While <see cref="RestrictLinkTargets"/> is enabled, a link
+    /// whose destination is neither a relative reference nor an absolute HTTP(S) URI then keeps only its label.
+    /// <see cref="MoMarkdownLink.Url"/> is the unvalidated destination; a template that renders its own link must
+    /// check it with <see cref="MoMarkdownLinkTarget.IsAllowed"/> when link targets are restricted.
     /// </summary>
     [Parameter]
     public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
+
+    /// <summary>
+    /// Restricts link destinations to relative references and absolute HTTP(S) URIs. Defaults to <see langword="false"/>,
+    /// which renders every destination as a link. While enabled, a link to any other destination keeps only its label text
+    /// and produces neither an anchor nor a link command. Enable it for untrusted content such as model output;
+    /// <see cref="MoMarkdown"/> derives it from <see cref="MoMarkdown.DisableHtml"/>.
+    /// </summary>
+    [Parameter]
+    public bool RestrictLinkTargets { get; set; }
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {
@@ -93,7 +105,7 @@ public class MoMudMarkdown : MudMarkdown
     /// <inheritdoc />
     protected override void RenderInlines(RenderTreeBuilder builder, ref int elementIndex, ContainerInline inlines)
     {
-        if (LinkTemplate is not null)
+        if (LinkTemplate is not null || RestrictLinkTargets)
         {
             foreach (var link in inlines.OfType<LinkInline>().Where(static link => !link.IsImage).ToArray())
             {
@@ -102,7 +114,10 @@ public class MoMudMarkdown : MudMarkdown
                     var childIndex = 0;
                     RenderInlines(childBuilder, ref childIndex, link);
                 };
-                var content = LinkTemplate(new MoMarkdownLink(link.Url, link.Title, label));
+                // A host template owns the destination it renders. Without one, a destination refused while link targets
+                // are restricted keeps only its label instead of producing an anchor or a link command.
+                var content = LinkTemplate?.Invoke(new MoMarkdownLink(link.Url, link.Title, label))
+                              ?? (RestrictLinkTargets && !MoMarkdownLinkTarget.IsAllowed(link.Url) ? label : null);
                 if (content is not null)
                 {
                     link.ReplaceBy(new TemplatedInline(content), copyChildren: false);
@@ -184,6 +199,7 @@ public class MoMudMarkdown : MudMarkdown
             builder.AddComponentParameter(7, nameof(MoMarkdownMermaidViews.LinkTemplate), LinkTemplate);
             builder.AddComponentParameter(8, nameof(MoMarkdownMermaidViews.EnableCodeCopy), EnableCodeCopy);
             builder.AddComponentParameter(9, nameof(MoMarkdownMermaidViews.FrameReader), FrameMermaidReader);
+            builder.AddComponentParameter(10, nameof(MoMarkdownMermaidViews.RestrictLinkTargets), RestrictLinkTargets);
             builder.CloseComponent();
             elementIndex += 2;
             return;
