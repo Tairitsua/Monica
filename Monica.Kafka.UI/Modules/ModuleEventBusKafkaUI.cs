@@ -92,11 +92,11 @@ public sealed class ModuleEventBusKafkaUI : MonicaModule<ModuleEventBusKafkaUIOp
 public sealed class ModuleEventBusKafkaUIOption : ModuleOptions<ModuleEventBusKafkaUI>
 {
     /// <summary>
-    /// Gets or sets whether a routed Kafka workspace starts live sampling after its selected broker is verified.
+    /// Gets or sets whether to start periodic sampling on the performance page and refresh missing or stale overview and group metrics after rendering.
     /// </summary>
     /// <remarks>
     /// The page still provides a manual capture button when this is disabled. The default is
-    /// enabled so a newly opened workspace with a verified broker establishes a rate baseline.
+    /// enabled. Cluster configuration never starts a performance capture.
     /// Each composing workbench owns and retires its sampler; navigation does not borrow another route's loop.
     /// </remarks>
     public bool EnablePerformanceAutoRefresh { get; set; } = true;

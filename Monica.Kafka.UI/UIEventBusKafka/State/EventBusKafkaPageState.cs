@@ -6,6 +6,7 @@ using Monica.Core.Results;
 using Monica.EventBus.Kafka.Facades;
 using Monica.EventBus.Kafka.Localization;
 using Monica.EventBus.Kafka.Models;
+using Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
 
 namespace Monica.EventBus.Kafka.UIEventBusKafka.State;
 
@@ -17,13 +18,16 @@ public sealed class EventBusKafkaPageState(
     KafkaPerformancePollingState performancePollingState,
     IStringLocalizer<EventBusKafkaResource> localizer)
 {
-    internal ConcurrentDictionary<string, KafkaClusterSummary>? ProbeEvidence { get; init; }
+    internal ConcurrentDictionary<string, KafkaClusterEvidence> Evidence { get; init; } = new(StringComparer.Ordinal);
+    internal KafkaWorkspace Workspace { get; init; } = KafkaWorkspace.Overview;
+    internal int EvidenceRevision { get; private set; }
+    internal bool CanCapturePerformance => SelectedClusterId is { } id && performancePollingState.IsActiveFor(id);
+    private KafkaClusterEvidence? _selectedEvidence;
 
     internal IReadOnlyList<KafkaPerformanceObservation> PerformanceHistory => performancePollingState.History;
 
     private string? _topicsClusterId;
     private string? _consumerGroupsClusterId;
-    private string? _performanceClusterId;
     private int _busyOperations;
 
     /// <summary>Gets whether initialization has completed, including a failed initial load.</summary>
@@ -181,123 +185,74 @@ public sealed class EventBusKafkaPageState(
     /// </summary>
     public bool CanAdminSelectedCluster => SelectedCluster is { IsReachable: true, Config.HasDirectKafkaAccess: true };
 
-    /// <summary>
-    /// Initializes all page data.
-    /// </summary>
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
-        => await InitializeAsync(null, cancellationToken);
+    /// <summary>Loads the default cluster configuration and available workspace evidence.</summary>
+    public Task InitializeAsync(CancellationToken cancellationToken = default) => InitializeAsync(null, cancellationToken);
 
-    /// <summary>
-    /// Initializes one routed session, preserving and freshly probing an exact requested direct cluster.
-    /// </summary>
-    /// <param name="requestedClusterId">Exact route identity, or null to retain the explicit-test default.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <remarks>Missing and externally managed identities remain selected without fallback or administration.</remarks>
-    public async Task InitializeAsync(string? requestedClusterId, CancellationToken cancellationToken = default)
+    /// <summary>Loads the requested cluster and the inventory used by this workspace.</summary>
+    public Task InitializeAsync(string? requestedClusterId, CancellationToken cancellationToken = default) =>
+        InitializeAsync(requestedClusterId, null, interactive: true, cancellationToken);
+
+    internal async Task InitializeAsync(string? requestedClusterId, KafkaWorkbenchConfiguration? configuration,
+        bool interactive, CancellationToken cancellationToken)
     {
         RequestedClusterId = requestedClusterId;
         SelectedClusterId = requestedClusterId;
         IsLoading = true;
         try
         {
-            await RefreshAsync(cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (requestedClusterId is not null && SelectedCluster?.Config.HasDirectKafkaAccess == true)
-                await TestClusterAsync(requestedClusterId, cancellationToken);
+            await LoadWorkspaceAsync(configuration, interactive, force: false, cancellationToken);
         }
         finally
         {
             IsLoading = false;
-            HasInitialized = true;
+            HasInitialized = interactive || Workspace == KafkaWorkspace.Clusters || requestedClusterId is null;
         }
     }
 
-    /// <summary>
-    /// Refreshes integration, cluster, dashboard, and selected cluster details.
-    /// </summary>
-    public async Task RefreshAsync(CancellationToken cancellationToken = default)
-    {
-        await RunAsync(async () =>
+    /// <summary>Reloads configuration and verifies the selected cluster before refreshing this workspace's evidence.</summary>
+    public Task RefreshAsync(CancellationToken cancellationToken = default) =>
+        LoadWorkspaceAsync(null, interactive: true, force: true, cancellationToken);
+
+    private Task LoadWorkspaceAsync(KafkaWorkbenchConfiguration? configuration, bool interactive, bool force, CancellationToken cancellationToken) =>
+        RunAsync(async () =>
         {
-            if (!TryRead(await ObserveEvidenceAsync(facade.GetIntegrationAsync(cancellationToken), cancellationToken), out var integration))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (configuration is null)
             {
-                return;
+                if (!TryRead(await ObserveEvidenceAsync(facade.GetIntegrationAsync(cancellationToken), cancellationToken), out var integration) ||
+                    !TryRead(await ObserveEvidenceAsync(facade.ListClustersAsync(cancellationToken), cancellationToken), out var clusters))
+                    return;
+                configuration = new KafkaWorkbenchConfiguration(integration, clusters);
             }
 
-            Integration = integration;
-
-            if (!TryRead(await ObserveEvidenceAsync(facade.ListClustersAsync(cancellationToken), cancellationToken), out var clusters))
-            {
-                return;
-            }
-
-            var previousSelectedClusterId = SelectedClusterId;
-            Clusters = MergeClusterRuntimeState(clusters);
+            Integration = configuration.Integration;
+            var previous = _selectedEvidence;
+            Clusters = MergeClusterRuntimeState(configuration.Clusters);
             HasLoadedConfiguration = true;
             SelectedClusterId = ResolveSelectedClusterId();
-            var selectedClusterChanged = !string.Equals(previousSelectedClusterId, SelectedClusterId, StringComparison.Ordinal);
-            if (selectedClusterChanged)
+            _selectedEvidence = SelectedClusterId is { } id ? Evidence.GetValueOrDefault(id) : null;
+            if (previous != _selectedEvidence || SelectedCluster is null)
             {
+                if (Workspace == KafkaWorkspace.Performance)
+                    await performancePollingState.ActivateAsync(null, false, cancellationToken);
                 ClearSelectedClusterDetails();
             }
-
-            if (IsSelectedClusterUnavailable)
-            {
-                Dashboard = new KafkaDashboardSnapshot { Integration = Integration };
-                HasDashboardSnapshot = false;
-                return;
-            }
-
-            if (!TryRead(await ObserveEvidenceAsync(facade.GetDashboardAsync(SelectedClusterId, cancellationToken), cancellationToken), out var dashboard))
-            {
-                return;
-            }
-
-            Dashboard = dashboard;
+            Dashboard = new KafkaDashboardSnapshot { Integration = Integration };
             ApplySelectedClusterToDashboard();
-            ApplyLoadedDetailsToDashboard();
-            await RefreshSelectedClusterDetailsAsync(cancellationToken);
+
+            if (!interactive || SelectedCluster is not { Config.HasDirectKafkaAccess: true } cluster) return;
+            var verify = force && (RequestedClusterId is not null || cluster.IsReachable) ||
+                         RequestedClusterId is not null && Workspace != KafkaWorkspace.Clusters && !cluster.IsReachable;
+            if (verify && !await ProbeAsync(cluster.Config.ClusterId, includeInventory: Workspace == KafkaWorkspace.Clusters, cancellationToken))
+                return;
+
+            if (CanAdminSelectedCluster)
+                await RefreshSelectedClusterDetailsAsync(cancellationToken);
         });
 
-        await SynchronizePerformancePollingAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Selects a cluster and loads detail tabs.
-    /// </summary>
-    public async Task SelectClusterAsync(string clusterId, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var requestedCluster = Clusters.FirstOrDefault(cluster =>
-            string.Equals(cluster.Config.ClusterId, clusterId, StringComparison.Ordinal));
-        RequestedClusterId = clusterId;
-        SelectedClusterId = clusterId;
-        Dashboard = new KafkaDashboardSnapshot { Integration = Integration, SelectedCluster = requestedCluster };
-        HasDashboardSnapshot = false;
-        ClearSelectedClusterDetails();
-        if (requestedCluster is null)
-        {
-            await SynchronizePerformancePollingAsync(cancellationToken);
-            return;
-        }
-        if (requestedCluster.Config.HasDirectKafkaAccess && !requestedCluster.IsReachable)
-        {
-            await TestClusterAsync(clusterId, cancellationToken);
-            return;
-        }
-        await RunAsync(async () =>
-        {
-            if (TryRead(await ObserveEvidenceAsync(facade.GetDashboardAsync(clusterId, cancellationToken), cancellationToken), out var dashboard))
-            {
-                Dashboard = dashboard;
-                ApplySelectedClusterToDashboard();
-            }
-
-            await RefreshSelectedClusterDetailsAsync(cancellationToken);
-        });
-
-        await SynchronizePerformancePollingAsync(cancellationToken);
-    }
+    /// <summary>Selects an exact configured cluster and loads the current workspace.</summary>
+    public Task SelectClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        InitializeAsync(clusterId, cancellationToken);
 
     /// <summary>
     /// Creates or updates a cluster.
@@ -311,7 +266,8 @@ public sealed class EventBusKafkaPageState(
                 return false;
             }
 
-            await RefreshAsync(cancellationToken);
+            Evidence.TryRemove(cluster.ClusterId, out _);
+            await LoadWorkspaceAsync(null, interactive: true, force: false, cancellationToken);
             return true;
         });
     }
@@ -335,7 +291,8 @@ public sealed class EventBusKafkaPageState(
                 ClearSelectedClusterDetails();
             }
 
-            await RefreshAsync(cancellationToken);
+            Evidence.TryRemove(clusterId, out _);
+            await LoadWorkspaceAsync(null, interactive: true, force: false, cancellationToken);
             return true;
         });
     }
@@ -346,40 +303,40 @@ public sealed class EventBusKafkaPageState(
     public Task<bool> TestClusterAsync(string clusterId, CancellationToken cancellationToken = default) =>
         TestClusterAsync(clusterId, activate: true, cancellationToken);
 
-    internal async Task<bool> TestClusterAsync(string clusterId, bool activate, CancellationToken cancellationToken)
-    {
-        var succeeded = await RunAsync(async () =>
+    internal Task<bool> TestClusterAsync(string clusterId, bool activate, CancellationToken cancellationToken) =>
+        RunAsync(async () =>
         {
-            if (!TryRead(await ObserveEvidenceAsync(facade.TestClusterAsync(clusterId, cancellationToken), cancellationToken), out var summary))
+            if (!await ProbeAsync(clusterId, includeInventory: true, cancellationToken)) return false;
+            if (activate)
             {
-                return false;
-            }
-
-            if (summary.IsReachable)
-            {
-                if (activate && !string.Equals(SelectedClusterId, clusterId, StringComparison.Ordinal))
-                    ActivateCluster(summary);
-                else
+                RequestedClusterId = clusterId;
+                if (SelectedClusterId != clusterId)
                 {
-                    if (activate) RequestedClusterId = clusterId;
-                    ApplyClusterSummary(summary);
+                    ClearSelectedClusterDetails();
+                    SelectedClusterId = clusterId;
+                    _selectedEvidence = Evidence[clusterId];
+                    ApplySelectedClusterToDashboard();
                 }
-                await RefreshSelectedClusterDetailsIfSelectedAsync(
-                    summary.Config.ClusterId,
-                    cancellationToken,
-                    suppressErrors: true);
-                return true;
             }
-
-            ApplyClusterSummary(summary);
-            ClearSelectedClusterDetailsIfSelected(summary.Config.ClusterId);
-            ErrorMessage = summary.ErrorMessage
-                           ?? localizer["Clusters:Messages:Unreachable", summary.Config.DisplayName];
-            return false;
+            if (SelectedClusterId == clusterId)
+                await RefreshSelectedClusterDetailsAsync(cancellationToken);
+            return true;
         });
 
-        await SynchronizePerformancePollingAsync(cancellationToken);
-        return succeeded;
+    private async Task<bool> ProbeAsync(string clusterId, bool includeInventory, CancellationToken cancellationToken)
+    {
+        if (Workspace == KafkaWorkspace.Performance && clusterId == SelectedClusterId)
+            await performancePollingState.ActivateAsync(null, false, cancellationToken);
+        var operation = includeInventory
+            ? facade.TestClusterAsync(clusterId, cancellationToken)
+            : facade.ProbeBrokersAsync(clusterId, cancellationToken);
+        if (!TryRead(await ObserveEvidenceAsync(operation, cancellationToken), out var summary)) return false;
+
+        ApplyClusterSummary(summary);
+        if (summary.IsReachable) return true;
+        ClearSelectedClusterDetailsIfSelected(clusterId);
+        ErrorMessage = summary.ErrorMessage ?? localizer["Clusters:Messages:Unreachable", summary.Config.DisplayName];
+        return false;
     }
 
     /// <summary>
@@ -614,13 +571,11 @@ public sealed class EventBusKafkaPageState(
     /// </summary>
     public async Task<bool> CapturePerformanceAsync(CancellationToken cancellationToken = default)
     {
-        if (SelectedClusterId is null)
-        {
-            return false;
-        }
-
+        if (!CanAdminSelectedCluster || SelectedClusterId is not { } clusterId) return false;
         return await RunAsync(async () =>
         {
+            if (!performancePollingState.IsActiveFor(clusterId))
+                return await CaptureSnapshotAsync(clusterId, cancellationToken);
             if (!await performancePollingState.CaptureNowAsync(cancellationToken))
             {
                 ErrorMessage = performancePollingState.LastError;
@@ -660,33 +615,77 @@ public sealed class EventBusKafkaPageState(
         return performancePollingState.DeactivateAsync();
     }
 
-    private async Task RefreshSelectedClusterDetailsAsync(CancellationToken cancellationToken, bool suppressErrors = false)
+    private async Task RefreshSelectedClusterDetailsAsync(CancellationToken cancellationToken)
     {
-        if (SelectedClusterId is null || !ShouldLoadSelectedClusterDetails)
+        if (Workspace == KafkaWorkspace.Clusters) return;
+        if (Workspace is KafkaWorkspace.Topics or KafkaWorkspace.Overview)
         {
-            ClearSelectedClusterDetails();
-            return;
+            if (_selectedEvidence?.Topics is { } inventory)
+                ApplyTopics(inventory.Rows);
+            else
+                await RefreshTopicsAsync(cancellationToken);
         }
-
-        await RefreshTopicsAsync(cancellationToken, suppressErrors);
-        await RefreshConsumerGroupsAsync(cancellationToken, suppressErrors);
-        await RefreshPerformanceAsync(cancellationToken, suppressErrors);
+        if (Workspace is KafkaWorkspace.ConsumerGroups or KafkaWorkspace.Overview)
+        {
+            if (_selectedEvidence?.Groups is { } groups)
+                ApplyGroups(groups);
+            else
+                await RefreshConsumerGroupsAsync(cancellationToken);
+        }
+        EvidenceRevision++;
     }
 
-    private async Task RefreshSelectedClusterDetailsIfSelectedAsync(
-        string clusterId,
-        CancellationToken cancellationToken,
-        bool suppressErrors = false)
+    // Called after the primary inventory has rendered. Only the performance page owns a periodic sampler.
+    internal async Task LoadSupplementalEvidenceAsync(CancellationToken cancellationToken)
     {
-        if (!string.Equals(SelectedClusterId, clusterId, StringComparison.Ordinal))
+        if (Workspace == KafkaWorkspace.Clusters || !CanAdminSelectedCluster || SelectedClusterId is not { } clusterId || _selectedEvidence is not { } evidence) return;
+        var revision = EvidenceRevision;
+        await RefreshPerformanceAsync(cancellationToken);
+        if (_selectedEvidence != evidence || revision != EvidenceRevision) return;
+        if (Workspace == KafkaWorkspace.Performance)
         {
+            if (evidence.Topics is { } existing)
+                ApplyTopics(existing.Rows);
+            else
+                await RefreshTopicsAsync(cancellationToken);
+            if (_selectedEvidence != evidence || revision != EvidenceRevision) return;
+            await performancePollingState.ActivateAsync(clusterId, canSample: true, cancellationToken);
             return;
         }
-
-        await RefreshSelectedClusterDetailsAsync(cancellationToken, suppressErrors);
+        if (Workspace == KafkaWorkspace.Topics && evidence.Topics is { HasQueriedBacklogs: false } inventory)
+        {
+            var result = await ObserveEvidenceAsync(facade.EnrichTopicBacklogsAsync(clusterId, inventory.Rows, cancellationToken), cancellationToken);
+            if (_selectedEvidence != evidence || evidence.Topics != inventory) return;
+            if (TryReadSilently(result, out var enriched))
+            {
+                evidence.Topics = new KafkaTopicInventory(enriched.ToList(), true);
+                ApplyTopics(evidence.Topics.Rows);
+            }
+            else TopicsError = result.Message;
+        }
+        if ((Workspace is KafkaWorkspace.ConsumerGroups or KafkaWorkspace.Overview) && IsPerformanceAutoRefreshEnabled &&
+            (LatestPerformance is null || DateTimeOffset.UtcNow - LatestPerformance.CapturedAt > KafkaClusterEvidence.Lifetime))
+        {
+            await CaptureSnapshotAsync(clusterId, cancellationToken);
+        }
     }
 
-    private bool ShouldLoadSelectedClusterDetails => SelectedCluster?.IsReachable == true;
+    private async Task<bool> CaptureSnapshotAsync(string clusterId, CancellationToken cancellationToken)
+    {
+        var evidence = _selectedEvidence;
+        var revision = EvidenceRevision;
+        var result = await ObserveEvidenceAsync(facade.CapturePerformanceAsync(clusterId, cancellationToken), cancellationToken);
+        if (evidence != _selectedEvidence || revision != EvidenceRevision) return false;
+        if (!TryRead(result, out var snapshot))
+        {
+            LatestPerformanceError = result.Message;
+            return false;
+        }
+
+        performancePollingState.SetSnapshot(snapshot);
+        LatestPerformanceError = snapshot.Message;
+        return snapshot.HasMetadataSnapshot;
+    }
 
     private void ClearSelectedClusterDetailsIfSelected(string clusterId)
     {
@@ -704,7 +703,6 @@ public sealed class EventBusKafkaPageState(
         performancePollingState.ClearSnapshot();
         _topicsClusterId = null;
         _consumerGroupsClusterId = null;
-        _performanceClusterId = null;
         TopicsError = null;
         ConsumerGroupsError = null;
         LatestPerformanceError = null;
@@ -714,8 +712,10 @@ public sealed class EventBusKafkaPageState(
 
     private void ApplyClusterSummary(KafkaClusterSummary summary)
     {
-        ProbeEvidence?.AddOrUpdate(summary.Config.ClusterId, summary,
-            (_, previous) => previous.CapturedAt < summary.CapturedAt ? summary : previous);
+        var evidence = Evidence.AddOrUpdate(summary.Config.ClusterId, _ => new KafkaClusterEvidence(summary),
+            (_, previous) => previous.Probe.CapturedAt > summary.CapturedAt ? previous : new KafkaClusterEvidence(summary));
+        summary = evidence.Probe;
+        if (summary.Config.ClusterId == SelectedClusterId) _selectedEvidence = evidence;
         var index = Clusters.FindIndex(cluster =>
             string.Equals(cluster.Config.ClusterId, summary.Config.ClusterId, StringComparison.Ordinal));
         if (index >= 0)
@@ -742,31 +742,38 @@ public sealed class EventBusKafkaPageState(
         HasDashboardSnapshot = summary.IsReachable && summary.HasTopicInventory && summary.HasConsumerGroupInventory;
     }
 
-    private void ActivateCluster(KafkaClusterSummary summary)
+    private List<KafkaClusterSummary> MergeClusterRuntimeState(IReadOnlyList<KafkaClusterSummary> clusters)
     {
-        RequestedClusterId = summary.Config.ClusterId;
-        SelectedClusterId = summary.Config.ClusterId;
-        ClearSelectedClusterDetails();
-        ApplyClusterSummary(summary);
-    }
+        var configuredIds = clusters.Select(cluster => cluster.Config.ClusterId).ToHashSet(StringComparer.Ordinal);
+        foreach (var cached in Evidence)
+        {
+            if (!configuredIds.Contains(cached.Key)) Evidence.TryRemove(cached);
+        }
 
-    private List<KafkaClusterSummary> MergeClusterRuntimeState(IReadOnlyList<KafkaClusterSummary> refreshedClusters)
-    {
-        var previousClusters = Clusters.ToDictionary(
-            cluster => cluster.Config.ClusterId,
-            StringComparer.Ordinal);
-
-        return refreshedClusters
-            .Select(cluster =>
+        foreach (var cluster in clusters)
+        {
+            var id = cluster.Config.ClusterId;
+            if (!Evidence.TryGetValue(id, out var evidence)) continue;
+            var previous = evidence.Probe;
+            if (CanPreserveRuntimeState(previous.Config, cluster.Config) &&
+                DateTimeOffset.UtcNow - previous.CapturedAt <= KafkaClusterEvidence.Lifetime)
             {
-                var id = cluster.Config.ClusterId;
-                var previous = ProbeEvidence?.GetValueOrDefault(id) ?? previousClusters.GetValueOrDefault(id);
-                if (previous is not null && CanPreserveRuntimeState(previous.Config, cluster.Config))
-                    CopyRuntimeState(previous, cluster);
-
-                return cluster;
-            })
-            .ToList();
+                CopyRuntimeState(previous, cluster);
+                if (evidence.Topics is { } topics)
+                {
+                    cluster.HasTopicInventory = true;
+                    cluster.TopicCount = topics.Rows.Count;
+                }
+                if (evidence.Groups is { } groups)
+                {
+                    cluster.HasConsumerGroupInventory = true;
+                    cluster.ConsumerGroupCount = groups.Count;
+                }
+            }
+            else
+                Evidence.TryRemove(new KeyValuePair<string, KafkaClusterEvidence>(id, evidence));
+        }
+        return clusters.ToList();
     }
 
     private void ApplySelectedClusterToDashboard()
@@ -784,24 +791,6 @@ public sealed class EventBusKafkaPageState(
             Dashboard.BrokerCount = selectedCluster.BrokerCount;
             Dashboard.TopicCount = selectedCluster.TopicCount;
             Dashboard.ConsumerGroupCount = selectedCluster.ConsumerGroupCount;
-        }
-    }
-
-    private void ApplyLoadedDetailsToDashboard()
-    {
-        if (string.Equals(_topicsClusterId, SelectedClusterId, StringComparison.Ordinal))
-        {
-            ApplyTopicBacklogSummary();
-        }
-
-        if (string.Equals(_consumerGroupsClusterId, SelectedClusterId, StringComparison.Ordinal))
-        {
-            Dashboard.ConsumerGroupCount = ConsumerGroups.Count;
-        }
-
-        if (string.Equals(_performanceClusterId, SelectedClusterId, StringComparison.Ordinal))
-        {
-            Dashboard.LatestPerformance = performancePollingState.LatestSnapshot ?? Dashboard.LatestPerformance;
         }
     }
 
@@ -830,7 +819,7 @@ public sealed class EventBusKafkaPageState(
                previous.CredentialsManagedExternally == current.CredentialsManagedExternally;
     }
 
-    private async Task RefreshTopicsAsync(CancellationToken cancellationToken, bool suppressErrors = false)
+    private async Task RefreshTopicsAsync(CancellationToken cancellationToken)
     {
         TopicsError = null;
         if (SelectedClusterId is null)
@@ -841,21 +830,27 @@ public sealed class EventBusKafkaPageState(
         }
 
         var clusterId = SelectedClusterId;
-        var result = await ObserveEvidenceAsync(facade.ListTopicsAsync(clusterId, cancellationToken), cancellationToken);
-        if (!string.Equals(clusterId, SelectedClusterId, StringComparison.Ordinal)) return;
+        var evidence = _selectedEvidence;
+        var result = await ObserveEvidenceAsync(facade.ListTopicDefinitionsAsync(clusterId, cancellationToken), cancellationToken);
+        if (clusterId != SelectedClusterId || evidence != _selectedEvidence) return;
         if (result.IsFailure()) TopicsError = result.Message;
-        if (suppressErrors
-                ? TryReadSilently(result, out var topics)
-                : TryRead(result, out topics))
+        if (TryRead(result, out var topics))
         {
-            Topics = topics.ToList();
-            _topicsClusterId = clusterId;
-            ApplyTopicBacklogSummary();
+            ApplyTopics(topics.ToList());
+            if (evidence is not null) evidence.Topics = new KafkaTopicInventory(Topics, false);
         }
     }
 
-    private void ApplyTopicBacklogSummary()
+    private void ApplyTopics(List<KafkaTopicSummary> topics)
     {
+        Topics = topics;
+        _topicsClusterId = SelectedClusterId;
+        if (SelectedCluster is { } cluster)
+        {
+            cluster.HasTopicInventory = true;
+            cluster.TopicCount = topics.Count;
+            HasDashboardSnapshot = cluster.HasConsumerGroupInventory;
+        }
         var applicationTopics = Topics
             .Where(topic => !topic.IsInternal)
             .ToList();
@@ -867,7 +862,7 @@ public sealed class EventBusKafkaPageState(
                 : null;
     }
 
-    private async Task RefreshConsumerGroupsAsync(CancellationToken cancellationToken, bool suppressErrors = false)
+    private async Task RefreshConsumerGroupsAsync(CancellationToken cancellationToken)
     {
         ConsumerGroupsError = null;
         if (SelectedClusterId is null)
@@ -878,57 +873,66 @@ public sealed class EventBusKafkaPageState(
         }
 
         var clusterId = SelectedClusterId;
+        var evidence = _selectedEvidence;
         var result = await ObserveEvidenceAsync(facade.ListConsumerGroupsAsync(clusterId, cancellationToken), cancellationToken);
-        if (!string.Equals(clusterId, SelectedClusterId, StringComparison.Ordinal)) return;
+        if (clusterId != SelectedClusterId || evidence != _selectedEvidence) return;
         if (result.IsFailure()) ConsumerGroupsError = result.Message;
-        if (suppressErrors
-                ? TryReadSilently(result, out var groups)
-                : TryRead(result, out groups))
+        if (TryRead(result, out var groups))
         {
-            ConsumerGroups = groups.ToList();
-            _consumerGroupsClusterId = clusterId;
-            Dashboard.ConsumerGroupCount = ConsumerGroups.Count;
+            ApplyGroups(groups.ToList());
+            if (evidence is not null) evidence.Groups = ConsumerGroups;
         }
     }
 
-    private async Task RefreshPerformanceAsync(CancellationToken cancellationToken, bool suppressErrors = false)
+    private void ApplyGroups(List<KafkaConsumerGroupSummary> groups)
+    {
+        ConsumerGroups = groups;
+        _consumerGroupsClusterId = SelectedClusterId;
+        Dashboard.ConsumerGroupCount = groups.Count;
+        if (SelectedCluster is { } cluster)
+        {
+            cluster.HasConsumerGroupInventory = true;
+            cluster.ConsumerGroupCount = groups.Count;
+            HasDashboardSnapshot = cluster.HasTopicInventory;
+        }
+    }
+
+    private async Task RefreshPerformanceAsync(CancellationToken cancellationToken)
     {
         LatestPerformanceError = null;
         if (SelectedClusterId is null)
         {
             performancePollingState.ClearSnapshot();
-            _performanceClusterId = null;
             return;
         }
 
         var clusterId = SelectedClusterId;
+        var evidence = _selectedEvidence;
+        var revision = EvidenceRevision;
         var result = await ObserveEvidenceAsync(facade.GetLatestPerformanceAsync(clusterId, cancellationToken), cancellationToken);
+        if (_selectedEvidence != evidence || revision != EvidenceRevision) return;
         if (!string.Equals(clusterId, SelectedClusterId, StringComparison.Ordinal)) return;
         if (result.IsFailure())
         {
             LatestPerformanceError = result.Message;
-            if (!suppressErrors) ErrorMessage = result.Message;
+            ErrorMessage = result.Message;
             return;
         }
 
         var snapshot = result.Data;
+        if (snapshot is not null && SelectedCluster is { } selected && snapshot.CapturedAt < selected.Config.UpdatedAt)
+            snapshot = null;
         performancePollingState.SetSnapshot(snapshot);
-        _performanceClusterId = clusterId;
         Dashboard.LatestPerformance = snapshot;
     }
 
-    private Task SynchronizePerformancePollingAsync(CancellationToken cancellationToken)
+    private async Task RefreshTopicsIfSelectedAsync(string clusterId, CancellationToken cancellationToken)
     {
-        return performancePollingState.ActivateAsync(
-            SelectedClusterId,
-            ShouldLoadSelectedClusterDetails,
-            cancellationToken);
+        if (Evidence.TryGetValue(clusterId, out var evidence)) evidence.Topics = null;
+        if (clusterId != SelectedClusterId) return;
+        await RefreshTopicsAsync(cancellationToken);
+        EvidenceRevision++;
     }
-
-    private Task RefreshTopicsIfSelectedAsync(string clusterId, CancellationToken cancellationToken) =>
-        string.Equals(clusterId, SelectedClusterId, StringComparison.Ordinal)
-            ? RefreshTopicsAsync(cancellationToken)
-            : Task.CompletedTask;
 
     private string? ResolveSelectedClusterId()
     {

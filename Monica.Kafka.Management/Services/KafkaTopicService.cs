@@ -15,7 +15,24 @@ public sealed class KafkaTopicService(
     public async Task<IReadOnlyList<KafkaTopicSummary>> ListTopicsAsync(string clusterId, CancellationToken cancellationToken = default)
     {
         var cluster = await GetAdminClusterAsync(clusterId, cancellationToken);
-        var topics = (await adminProvider.ListTopicsAsync(cluster, cancellationToken)).ToList();
+        var topics = await adminProvider.ListTopicsAsync(cluster, cancellationToken);
+        return await EnrichBacklogsAsync(cluster, topics, cancellationToken);
+    }
+
+    internal async Task<IReadOnlyList<KafkaTopicSummary>> ListDefinitionsAsync(string clusterId, CancellationToken cancellationToken)
+    {
+        var cluster = await GetAdminClusterAsync(clusterId, cancellationToken);
+        return await adminProvider.ListTopicsAsync(cluster, cancellationToken);
+    }
+
+    internal async Task<IReadOnlyList<KafkaTopicSummary>> EnrichBacklogsAsync(string clusterId, IReadOnlyList<KafkaTopicSummary> topics, CancellationToken cancellationToken)
+    {
+        var cluster = await GetAdminClusterAsync(clusterId, cancellationToken);
+        return await EnrichBacklogsAsync(cluster, topics, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<KafkaTopicSummary>> EnrichBacklogsAsync(KafkaClusterConfig cluster, IReadOnlyList<KafkaTopicSummary> topics, CancellationToken cancellationToken)
+    {
         IReadOnlyList<KafkaTopicBacklogSnapshot> backlogs;
         try
         {
@@ -39,22 +56,7 @@ public sealed class KafkaTopicService(
             backlog => backlog.TopicName,
             StringComparer.Ordinal);
 
-        foreach (var topic in topics)
-        {
-            if (backlogsByTopic.TryGetValue(topic.TopicName, out var backlog))
-            {
-                topic.RetainedMessageCount = backlog.TotalRetainedMessageCount;
-                if (backlog.Partitions.Count != 0 && backlog.Partitions.Count == topic.Partitions)
-                {
-                    topic.LargestRetainedPartition = backlog.Partitions
-                        .OrderByDescending(partition => partition.RetainedMessageCount)
-                        .ThenBy(partition => partition.Partition)
-                        .First();
-                }
-            }
-        }
-
-        return topics;
+        return topics.Select(topic => topic.WithBacklog(backlogsByTopic.GetValueOrDefault(topic.TopicName))).ToArray();
     }
 
     public async Task CreateTopicAsync(KafkaTopicCreateRequest request, CancellationToken cancellationToken = default)

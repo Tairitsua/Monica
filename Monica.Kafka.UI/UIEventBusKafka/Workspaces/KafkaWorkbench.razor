@@ -35,7 +35,7 @@
                     <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@IsWorking" OnClick="OpenCreateTopicAsync">@L["Replica:CreateTopic"]</MudButton>
                     break;
                 case KafkaWorkspace.Performance when State.CanAdminSelectedCluster:
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Camera" Disabled="@(IsWorking || State.IsPerformanceSampling)" OnClick="CapturePerformanceAsync">@L["Replica:CaptureNow"]</MudButton>
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Camera" Disabled="@(IsWorking || !State.CanCapturePerformance || State.IsPerformanceSampling)" OnClick="CapturePerformanceAsync">@L["Replica:CaptureNow"]</MudButton>
                     break;
                 case KafkaWorkspace.Overview when State.SelectedCluster is { Config.HasDirectKafkaAccess: true, IsReachable: false } candidate:
                     <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Cable" Disabled="@IsWorking" OnClick="@(() => TestClusterAsync(candidate))">@L["Clusters:Actions:Test"]</MudButton>
@@ -46,9 +46,13 @@
 
     <div class="kf-rail">
         <MoWorkbenchNavigation Compact="true" Joined="true" Label="@L["Workbench:NavigationLabel"]">
+            @{
+                var topicFaults = State.Topics.Count(topic => !topic.IsMetadataAvailable);
+                var groupAttention = KafkaWorkspaceEvidence.Groups(State).Count(group => group.Attention);
+            }
             @foreach (var item in NavigationItems)
             {
-                var (count, role) = Attention(item.Workspace);
+                var (count, role) = Attention(item.Workspace, topicFaults, groupAttention);
                 <a href="@WorkspaceUrl(item.Workspace)" aria-current="@(Workspace == item.Workspace ? "page" : null)">
                     <MoIcon Icon="@item.Icon" Size="15px" />
                     <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>

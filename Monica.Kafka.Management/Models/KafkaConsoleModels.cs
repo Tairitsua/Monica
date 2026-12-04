@@ -173,6 +173,17 @@ public sealed class KafkaTopicSummary
 
     private bool _isInternal;
 
+    internal KafkaTopicSummary WithBacklog(KafkaTopicBacklogSnapshot? backlog)
+    {
+        if (backlog is null) return this;
+        var copy = (KafkaTopicSummary)MemberwiseClone();
+        copy.RetainedMessageCount = backlog.TotalRetainedMessageCount;
+        if (backlog.Partitions.Count != 0 && backlog.Partitions.Count == Partitions)
+            copy.LargestRetainedPartition = backlog.Partitions.OrderByDescending(item => item.RetainedMessageCount)
+                .ThenBy(item => item.Partition).First();
+        return copy;
+    }
+
     /// <summary>
     /// Metadata error reported by Kafka for this topic, when the topic name is known but its
     /// partition metadata is currently unavailable.

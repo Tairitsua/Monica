@@ -132,10 +132,13 @@ public sealed class KafkaClusterService(
         return repository.DeleteClusterAsync(normalizedId, cancellationToken);
     }
 
-    public async Task<KafkaClusterSummary> TestConnectionAsync(string clusterId, CancellationToken cancellationToken = default)
+    public Task<KafkaClusterSummary> TestConnectionAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        TestConnectionAsync(clusterId, includeInventory: true, cancellationToken);
+
+    internal async Task<KafkaClusterSummary> TestConnectionAsync(string clusterId, bool includeInventory, CancellationToken cancellationToken)
     {
         var cluster = await GetRequiredEntryAsync(clusterId, cancellationToken);
-        var summary = await BuildSummaryAsync(cluster, refreshBrokerMetadata: true, cancellationToken);
+        var summary = await BuildSummaryAsync(cluster, refreshBrokerMetadata: true, cancellationToken, includeInventory);
         if (!summary.IsReachable)
         {
             summary.ErrorMessage ??= $"Kafka cluster '{cluster.Config.ClusterId}' is not reachable.";
@@ -186,7 +189,8 @@ public sealed class KafkaClusterService(
     private async Task<KafkaClusterSummary> BuildSummaryAsync(
         ClusterEntry entry,
         bool refreshBrokerMetadata,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool includeInventory = false)
     {
         var cluster = entry.Config;
         var summary = new KafkaClusterSummary
@@ -225,7 +229,7 @@ public sealed class KafkaClusterService(
             summary.IsReachable = true;
             summary.Brokers = connection.Brokers;
             summary.BrokerCount = connection.Brokers.Count;
-            await TryPopulateInventoryCountsAsync(summary, cluster, cancellationToken);
+            if (includeInventory) await TryPopulateInventoryCountsAsync(summary, cluster, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

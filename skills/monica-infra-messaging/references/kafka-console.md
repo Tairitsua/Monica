@@ -24,6 +24,8 @@ Use `Monica.Kafka.Management` and `AddKafkaManagement()` for the management back
 
 The overview distinguishes native EventBus, local Kafka DataChannels, both transports, management only and no configuration. Cluster and group provenance comes from live registrations on this host. A DataChannel can set `KafkaOptions.ClusterId` for an explicit management identity. Otherwise the console requires a unique full bootstrap endpoint set and security protocol match. Identical group names in different clusters are independent.
 
+Cluster configuration opens without broker reads. Other workspaces load their own inventory and reuse verified results for up to 30 seconds within the same circuit. Refresh rechecks the selected direct cluster. Topic definitions and group membership appear before offset enrichment. With `EnablePerformanceAutoRefresh` enabled (default), overview and groups refresh missing or stale metrics once after rendering. Only the performance workspace polls cluster-wide metrics periodically; group inspectors sample their selected group.
+
 Key evidence rules:
 - **Validity flags:** check `KafkaClusterSummary.HasTopicInventory` / `HasConsumerGroupInventory` and `KafkaPerformanceSnapshot.HasMetadataSnapshot` before treating zero counts as verified empties. Untested is distinct from connection failure.
 - **Offset vs application semantics:** retained-message estimates use broker watermarks (latest minus earliest offset), not application acknowledgments; rates require at least two comparable offset samples.

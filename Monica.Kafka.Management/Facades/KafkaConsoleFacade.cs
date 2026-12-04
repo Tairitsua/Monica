@@ -60,6 +60,10 @@ public sealed class KafkaConsoleFacade(
         return ExecuteAsync(() => clusterService.TestConnectionAsync(clusterId, cancellationToken), "Failed to test Kafka cluster");
     }
 
+    /// <summary>Verifies broker connectivity without enumerating topics or consumer groups.</summary>
+    public Task<Result<KafkaClusterSummary>> ProbeBrokersAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => clusterService.TestConnectionAsync(clusterId, includeInventory: false, cancellationToken), "Failed to test Kafka cluster");
+
     /// <summary>
     /// Gets a dashboard aggregate.
     /// </summary>
@@ -75,6 +79,14 @@ public sealed class KafkaConsoleFacade(
     {
         return ExecuteAsync(() => topicService.ListTopicsAsync(clusterId, cancellationToken), "Failed to load Kafka topics");
     }
+
+    /// <summary>Reads topic definitions and retention without querying partition watermarks.</summary>
+    public Task<Result<IReadOnlyList<KafkaTopicSummary>>> ListTopicDefinitionsAsync(string clusterId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => topicService.ListDefinitionsAsync(clusterId, cancellationToken), "Failed to load Kafka topics");
+
+    /// <summary>Enriches previously observed definitions with retained-record estimates for the same cluster.</summary>
+    public Task<Result<IReadOnlyList<KafkaTopicSummary>>> EnrichTopicBacklogsAsync(string clusterId, IReadOnlyList<KafkaTopicSummary> topics, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(() => topicService.EnrichBacklogsAsync(clusterId, topics, cancellationToken), "Failed to load Kafka topic backlogs");
 
     /// <summary>
     /// Creates a topic.

@@ -36,6 +36,10 @@ public partial class KafkaWorkbench
     private bool _commandBusy;
     private bool _dialogInteraction;
     private volatile bool _retired;
+    /// <summary>Redacted configuration restored when the prerendered route becomes interactive.</summary>
+    [PersistentState] public KafkaWorkbenchConfiguration? PrerenderedConfiguration { get; set; }
+
+    private int _startedEvidenceRevision;
     private bool _initializationStarted;
     private bool _canOpenDataChannels;
     private bool _canOpenEventBus;
@@ -59,7 +63,7 @@ public partial class KafkaWorkbench
     /// <inheritdoc />
     protected override void OnInitialized()
     {
-        _session = SessionFactory.Create();
+        _session = SessionFactory.Create(Workspace);
         _session.PerformancePolling.StateChanged += OnSamplingChanged;
         Navigation.LocationChanged += OnLocationChanged;
     }
@@ -73,7 +77,10 @@ public partial class KafkaWorkbench
         var requested = ClusterId;
         return TrackAsync(async () =>
         {
-            await State.InitializeAsync(requested, _lifetime.Token);
+            await State.InitializeAsync(requested, PrerenderedConfiguration, RendererInfo.IsInteractive, _lifetime.Token);
+            PrerenderedConfiguration = !RendererInfo.IsInteractive && State.HasLoadedConfiguration
+                ? new KafkaWorkbenchConfiguration(State.Integration, State.Clusters)
+                : null;
             _canOpenDataChannels = await PageAccess.IsAuthorizedAsync(KafkaWorkbenchQuery.DATA_CHANNEL_ROUTE, _lifetime.Token);
             _canOpenEventBus = await PageAccess.IsAuthorizedAsync(KafkaWorkbenchQuery.EVENT_BUS_ROUTE, _lifetime.Token);
         });
@@ -86,6 +93,15 @@ public partial class KafkaWorkbench
         try
         {
             if (await TryOpenLocalChannelTargetAsync()) return;
+            if (State.HasInitialized && !IsWorking && _startedEvidenceRevision != State.EvidenceRevision)
+            {
+                _startedEvidenceRevision = State.EvidenceRevision;
+                _ = TrackAsync(async () =>
+                {
+                    await State.LoadSupplementalEvidenceAsync(_lifetime.Token);
+                    if (!_retired) StateHasChanged();
+                });
+            }
             if (firstRender)
             {
                 _inspectorFocus = JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Kafka.UI/js/inspector-focus.js").AsTask();
@@ -181,10 +197,8 @@ public partial class KafkaWorkbench
         _ => null
     };
 
-    private (int Count, MoVisualRole Role) Attention(KafkaWorkspace workspace)
+    private (int Count, MoVisualRole Role) Attention(KafkaWorkspace workspace, int topicFaults, int groupAttention)
     {
-        var topicFaults = State.Topics.Count(topic => !topic.IsMetadataAvailable);
-        var groupAttention = KafkaWorkspaceEvidence.Groups(State).Count(group => group.Attention);
         return workspace switch
         {
             KafkaWorkspace.Clusters => (State.Clusters.Count(c => KafkaWorkspaceEvidence.ClusterStatus(c) == "failed"), MoVisualRole.Error),

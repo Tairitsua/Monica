@@ -48,6 +48,11 @@ internal sealed class KafkaPollingSession<TSnapshot>(
     public DateTimeOffset? LastAttemptedAt { get { lock (_sync) return _lastAttemptedAt; } private set => _lastAttemptedAt = value; }
     public string? LastError { get { lock (_sync) return _lastError; } private set => _lastError = value; }
     public bool IsSampling { get { lock (_sync) return _isSampling; } private set => _isSampling = value; }
+    internal bool IsActiveFor(KafkaSamplingTarget target)
+    {
+        lock (_sync) return !_retired && Equals(_target, target);
+    }
+
     public bool IsEnabled { get { lock (_sync) return _enabled; } }
     public TimeSpan RefreshInterval { get { lock (_sync) return _interval; } }
     public event Action? StateChanged;

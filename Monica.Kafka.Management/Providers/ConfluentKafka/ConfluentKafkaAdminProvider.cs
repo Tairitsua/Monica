@@ -67,7 +67,8 @@ internal sealed class ConfluentKafkaAdminProvider(IOptions<ModuleKafkaManagement
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var admin = CreateAdminClient(cluster);
-        var metadata = admin.GetMetadata(Option.AdminRequestTimeout);
+        var metadata = await KafkaNativeRequestAwaiter.RunBlockingAsync(
+            () => admin.GetMetadata(Option.AdminRequestTimeout), cancellationToken);
         var topicMetadata = metadata.Topics
             .Where(topic => !string.IsNullOrWhiteSpace(topic.Topic))
             .GroupBy(topic => topic.Topic, StringComparer.Ordinal)

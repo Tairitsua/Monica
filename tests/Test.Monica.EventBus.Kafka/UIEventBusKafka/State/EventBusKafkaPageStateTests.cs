@@ -9,13 +9,14 @@ using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Kafka.Services;
 using Monica.EventBus.Kafka.UIEventBusKafka.State;
 using Monica.Modules;
+using Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.EventBus.Kafka.UIEventBusKafka.State;
 
 /// <summary>
-/// Exercises configuration-only state transitions through real facade/services. These scenarios
-/// deliberately cannot reach Kafka; live successful probes are verified by the real-broker browser fixture.
+/// Exercises routed workspace state with real console services and controlled broker boundaries.
 /// </summary>
 public sealed class EventBusKafkaPageStateTests
 {
@@ -165,6 +166,121 @@ public sealed class EventBusKafkaPageStateTests
         snapshot.TotalRetainedMessageCount.Should().BeNull();
         snapshot.MessageWriteRatePerSecond.Should().BeNull();
         snapshot.MessageConsumeRatePerSecond.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Navigate_WhenGroupsAreVerified_ShouldReuseInventoryAndLeaveConfigurationFreeOfBrokerReads()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string id = "primary";
+        var (sessions, admin, offsets) = CreateSessions(id, token);
+
+        await using var prerender = sessions.Create(KafkaWorkspace.ConsumerGroups);
+        await prerender.State.InitializeAsync(id, null, interactive: false, token);
+        admin.ReceivedCalls().Should().BeEmpty();
+        var config = new KafkaWorkbenchConfiguration(prerender.State.Integration, prerender.State.Clusters);
+
+        await using var groups = sessions.Create(KafkaWorkspace.ConsumerGroups);
+        await groups.State.InitializeAsync(id, config, interactive: true, token);
+        groups.State.ConsumerGroups.Should().ContainSingle(group => group.GroupId == "orders");
+        groups.State.HasLoadedTopics.Should().BeFalse();
+        admin.ReceivedCalls().Select(call => call.GetMethodInfo().Name).Should().Equal(
+            nameof(IKafkaAdminProvider.TestConnectionAsync), nameof(IKafkaAdminProvider.ListConsumerGroupsAsync));
+        offsets.ReceivedCalls().Should().BeEmpty();
+        admin.ClearReceivedCalls();
+
+        await using var configuration = sessions.Create(KafkaWorkspace.Clusters);
+        await configuration.State.InitializeAsync(id, token);
+        await configuration.State.LoadSupplementalEvidenceAsync(token);
+        configuration.State.SelectedCluster!.ConsumerGroupCount.Should().Be(1);
+        await using var revisit = sessions.Create(KafkaWorkspace.ConsumerGroups);
+        await revisit.State.InitializeAsync(id, token);
+        revisit.State.ConsumerGroups.Should().ContainSingle();
+        admin.ReceivedCalls().Should().BeEmpty();
+        offsets.ReceivedCalls().Should().BeEmpty();
+
+        await revisit.State.RefreshAsync(token);
+        await admin.Received(1).TestConnectionAsync(Arg.Any<KafkaClusterConfig>(), token);
+        await admin.Received(1).ListConsumerGroupsAsync(Arg.Any<KafkaClusterConfig>(), token);
+    }
+
+    [Fact]
+    public async Task Navigate_WhenProbeHasExpired_ShouldRecheckTheBrokerAndReplaceItsInventory()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string id = "primary";
+        var (sessions, admin, _) = CreateSessions(id, token);
+        await using var first = sessions.Create(KafkaWorkspace.ConsumerGroups);
+        await first.State.InitializeAsync(id, token);
+        first.State.SelectedCluster!.CapturedAt = DateTimeOffset.UtcNow - KafkaClusterEvidence.Lifetime - TimeSpan.FromSeconds(1);
+        admin.ClearReceivedCalls();
+        admin.ListConsumerGroupsAsync(Arg.Any<KafkaClusterConfig>(), token)
+            .Returns(Task.FromResult<IReadOnlyList<KafkaConsumerGroupSummary>>([]));
+
+        await using var revisit = sessions.Create(KafkaWorkspace.ConsumerGroups);
+        await revisit.State.InitializeAsync(id, token);
+
+        revisit.State.HasLoadedConsumerGroups.Should().BeTrue();
+        revisit.State.ConsumerGroups.Should().BeEmpty();
+        await admin.Received(1).TestConnectionAsync(Arg.Any<KafkaClusterConfig>(), token);
+        await admin.Received(1).ListConsumerGroupsAsync(Arg.Any<KafkaClusterConfig>(), token);
+    }
+
+    [Fact]
+    public async Task LoadTopics_WhenWatermarksArePending_ShouldDisplayDefinitionsAndReuseCompletedEvidenceOnRevisit()
+    {
+        var token = TestContext.Current.CancellationToken;
+        const string id = "primary";
+        var (sessions, admin, offsets) = CreateSessions(id, token);
+        admin.ListTopicsAsync(Arg.Any<KafkaClusterConfig>(), token)
+            .Returns(Task.FromResult<IReadOnlyList<KafkaTopicSummary>>([new() { TopicName = "orders", Partitions = 1 }]));
+        var capture = new TaskCompletionSource<IReadOnlyList<KafkaTopicBacklogSnapshot>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        offsets.CaptureTopicBacklogsAsync(Arg.Any<KafkaClusterConfig>(), Arg.Any<IReadOnlyList<KafkaTopicSummary>>(), token)
+            .Returns(capture.Task);
+
+        await using var topics = sessions.Create(KafkaWorkspace.Topics);
+        await topics.State.InitializeAsync(id, token);
+        var initial = topics.State.Topics.Should().ContainSingle().Subject;
+        initial.TopicName.Should().Be("orders");
+        offsets.ReceivedCalls().Should().BeEmpty();
+
+        var supplement = topics.State.LoadSupplementalEvidenceAsync(token);
+        supplement.IsCompleted.Should().BeFalse();
+        initial.RetainedMessageCount.Should().BeNull();
+        capture.SetResult([new() { TopicName = "orders", TotalRetainedMessageCount = 42 }]);
+        await supplement;
+        topics.State.Topics.Single().RetainedMessageCount.Should().Be(42);
+
+        admin.ClearReceivedCalls();
+        offsets.ClearReceivedCalls();
+        await using var revisit = sessions.Create(KafkaWorkspace.Topics);
+        await revisit.State.InitializeAsync(id, token);
+        await revisit.State.LoadSupplementalEvidenceAsync(token);
+        revisit.State.Topics.Single().RetainedMessageCount.Should().Be(42);
+        admin.ReceivedCalls().Should().BeEmpty();
+        offsets.ReceivedCalls().Should().BeEmpty();
+    }
+
+    private static (KafkaWorkbenchSessionFactory Sessions, IKafkaAdminProvider Admin, IKafkaOffsetMetricsProvider Offsets)
+        CreateSessions(string id, CancellationToken token)
+    {
+        var options = Options.Create(new ModuleKafkaManagementOption());
+        options.Value.ConfiguredClusters.Add(new KafkaClusterConfig { ClusterId = id, BootstrapServers = "broker.example:9092" });
+        var repository = new InMemoryKafkaConsoleRepository();
+        var admin = Substitute.For<IKafkaAdminProvider>();
+        admin.TestConnectionAsync(Arg.Any<KafkaClusterConfig>(), token)
+            .Returns(new KafkaConnectionTestResult { Brokers = [new KafkaBrokerInfo()] });
+        admin.ListConsumerGroupsAsync(Arg.Any<KafkaClusterConfig>(), token)
+            .Returns(Task.FromResult<IReadOnlyList<KafkaConsumerGroupSummary>>([new() { GroupId = "orders" }]));
+        var clusters = new KafkaClusterService(repository, admin, options,
+            (_, _) => Task.FromResult(KafkaBootstrapEndpointProbeResult.Success("broker.example:9092")));
+        var integration = new KafkaIntegrationService(clusters, options);
+        var performance = new KafkaPerformanceService(clusters, admin, null!, null!, repository);
+        var offsets = Substitute.For<IKafkaOffsetMetricsProvider>();
+        var topics = new KafkaTopicService(clusters, admin, offsets, null!);
+        var facade = new KafkaConsoleFacade(integration, clusters, new KafkaDashboardService(integration, clusters, performance),
+            topics, new KafkaConsumerGroupService(clusters, admin, null!), performance);
+        return (new KafkaWorkbenchSessionFactory(facade, Options.Create(new ModuleEventBusKafkaUIOption()), new KeyLocalizer()), admin, offsets);
     }
 
     private static KafkaClusterConfig External(string id) => new()

@@ -62,6 +62,8 @@ public sealed class KafkaPerformancePollingState : IAsyncDisposable
     /// <summary>Gets the latest complete metadata snapshot, including partial optional offset diagnostics.</summary>
     public KafkaPerformanceSnapshot? LatestSnapshot => _session.Snapshot;
 
+    internal bool IsActiveFor(string clusterId) => _session.IsActiveFor(new KafkaSamplingTarget(clusterId));
+
     /// <summary>Gets whether periodic sampling is enabled for the session.</summary>
     public bool IsAutomaticRefreshEnabled => _session.IsEnabled;
 
