@@ -39,7 +39,8 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
         new[] { typeof(ModuleKnowledgeBase) }.ToFrozenSet();
 
     /// <summary>
-    /// Gets the optional MCP server definition for external knowledge-base lookup clients.
+    /// Gets the optional MCP server definition for external knowledge-base lookup clients. Its tools list and read
+    /// every knowledge base, so the exposure stays off until the host enables it explicitly.
     /// </summary>
     public override SkillMcpServerDefinition McpServerDefinition { get; } = new(
         "knowledge-base-lookup",
@@ -49,7 +50,7 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
         Instructions =
             "Use fuzzy or regex lookup to locate exact knowledge-base source documents before reading content. " +
             "When semantic RAG search is also available, combine literal lookup results with RAG retrieval.",
-        EnabledByDefault = true
+        EnabledByDefault = false
     };
 
     /// <summary>
