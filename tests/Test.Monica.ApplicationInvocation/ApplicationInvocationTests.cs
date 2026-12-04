@@ -451,6 +451,7 @@ public sealed class ApplicationInvocationTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             if (faultInvocation)
             {
                 builder.AddConfiguration();
