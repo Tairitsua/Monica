@@ -286,6 +286,78 @@ public sealed class TypedChannelTests
         await host.StopAsync(ct);
     }
 
+    // A decoder may release slowly. Its release starts once the read loop has left, so a replacement
+    // arriving meanwhile must already find this connection retired.
+    private sealed class SlowlyReleasedFramer(TaskCompletionSource releasing, TaskCompletionSource resume)
+        : IChannelFramer<int>, IAsyncDisposable
+    {
+        private byte? _prefix;
+        public IReadOnlyList<int> Append(ReadOnlySpan<byte> bytes)
+        {
+            var frames = new List<int>();
+            foreach (var b in bytes)
+            {
+                if (_prefix is not { } prefix) { _prefix = b; continue; }
+                frames.Add((prefix << 8) | b);
+                _prefix = null;
+            }
+            return frames;
+        }
+        public async ValueTask DisposeAsync()
+        {
+            releasing.TrySetResult();
+            await resume.Task;
+        }
+    }
+
+    [Fact]
+    public async Task TcpServer_WhenReplacementConnectsWhileThePreviousDecoderReleases_ShouldDeliverItsFirstFrames()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        var ct = deadline.Token;
+        var releasing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var frames = Channel.CreateUnbounded<int>();
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton(frames);
+        builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
+        {
+            Id = "framed", Flow = ChannelFlow.PeerToLocal, Local = new ApplicationEndpoint<FrameReceiver>(),
+            Peer = new TcpServerOptions
+            {
+                IsServer = true, ServerAddress = new("framed", new ConnectedExtend { Address = Tuple.Create("127.0.0.1", 0) }),
+                Framing = ChannelFraming.Create<int>(() => new SlowlyReleasedFramer(releasing, resume))
+            }
+        })));
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddDataChannel().UseNetworkTransport().UseSetup<TransportEndpointTests.ChannelSetup>();
+        });
+        using var host = builder.Build();
+        await host.StartAsync(ct);
+        var pipe = host.Services.GetRequiredService<IDataChannelManager>().Fetch("framed")!.Pipe;
+        var address = Assert.IsType<TcpServerEndpoint>(pipe.OuterEndpoint).LocalEndpoint!;
+        using (var peer = new TcpClient())
+        {
+            await peer.ConnectAsync(address, ct);
+            await peer.GetStream().WriteAsync(new byte[] { 1, 2 }, ct);
+            Assert.Equal(0x0102, await frames.Reader.ReadAsync(ct));
+        }
+        await releasing.Task.WaitAsync(ct);
+        try
+        {
+            using var replacement = new TcpClient();
+            await replacement.ConnectAsync(address, ct);
+            await replacement.GetStream().WriteAsync(new byte[] { 3, 4 }, ct);
+            // Standby input is discarded. Frames lost before a promotion would never arrive.
+            Assert.Equal(0x0304, await frames.Reader.ReadAsync(ct));
+        }
+        finally { resume.TrySetResult(); }
+        await host.StopAsync(ct);
+    }
+
     private sealed class BridgeOptions : TransportOptions<BridgeEndpoint, string, string>
     {
         internal bool AwaitAcknowledgement { get; init; }

@@ -199,9 +199,10 @@ public sealed class TcpConnectionRuntime
         CancellationToken cancellationToken)
     {
         var buffer = new byte[4096];
+        FrameReader? reader = null;
         try
         {
-            await using var reader = connection.Framing?.CreateReader();
+            reader = connection.Framing?.CreateReader();
             var stream = connection.Client?.GetStream()
                 ?? throw new IOException("TCP connection has no stream.");
             while (connection.Connected && !cancellationToken.IsCancellationRequested)
@@ -235,10 +236,16 @@ public sealed class TcpConnectionRuntime
         }
         finally
         {
-            connection.Connected = false;
-            connection.Client?.Dispose();
-            if (connection.IsServerConnection) HandleServerDisconnect(connection);
-
+            // Retire the connection before closing its socket and releasing its decoder, which may be slow.
+            // Standby input is discarded, so a replacement accepted meanwhile must not register behind a
+            // connection that has already stopped reading: its first frames would be lost before any promotion.
+            try
+            {
+                connection.Connected = false;
+                if (connection.IsServerConnection) HandleServerDisconnect(connection);
+                connection.Client?.Dispose();
+            }
+            finally { if (reader is not null) await reader.DisposeAsync(); }
         }
     }
 
