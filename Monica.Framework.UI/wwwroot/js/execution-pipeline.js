@@ -91,10 +91,10 @@ export function attachMatrix(matrix) {
         }
     }
     matrix.addEventListener("keydown", onKeyDown);
-    return DotNet.createJSObjectReference({
+    return {
         dispose() {
             stopMenuFocus();
             matrix.removeEventListener("keydown", onKeyDown);
         }
-    });
+    };
 }

@@ -92,6 +92,7 @@ Fingerprint collocated JS modules in their owning RCL using `StaticWebAssetFinge
 }
 ```
 
+- Return the controller object directly from a JavaScript factory called with `InvokeAsync<IJSObjectReference>()`. Blazor wraps the result automatically. Use `DotNet.createJSObjectReference()` to pass a reference as an argument from JavaScript to .NET. For route-owned controllers, verify cleanup by leaving the route in a live browser after attachment.
 - Drain or serialize active callers before disposing a detached `IJSObjectReference`, stop JS callback producers before disposing any `DotNetObjectReference`, and release any earlier acquisition before retrying a controller factory.
 - Use a client-side `MutationObserver` for DOM cleanup rather than invoking DOM-mutating JS from `DisposeAsync`. Never swallow `ObjectDisposedException` on a locally owned interop reference—it signals a teardown race.
 - For `ResizeObserver`-driven layout switching, keep observed root, coalesced measurements, and callbacks instance-owned; drop superseded updates that return to the in-flight mode, disconnect and drain callbacks on shutdown, and never share observers across overlapping routes. See [responsive ownership](monica-workbench-design-language.md#design-responsive-and-scroll-ownership-explicitly).
