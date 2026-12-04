@@ -72,6 +72,7 @@ public sealed class OperationPersistenceTests
                     ["worker"] = new() { Roles = ["ordering.worker"] }
                 };
             });
+            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddApplication();
             builder.AddEventBus().UseNoOpDistributedEventBus();
             builder.AddRepository()
