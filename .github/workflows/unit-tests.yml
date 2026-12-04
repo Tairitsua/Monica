@@ -11,6 +11,7 @@ env:
 
 jobs:
   publication:
+    if: ${{ !github.event.deleted }}
     name: Check Public Repository Publication
     runs-on: ubuntu-latest
     permissions:
@@ -21,10 +22,21 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Test push restrictions
+        run: python3 -m unittest discover -s scripts/tests -p test_push_limits.py
+
       - name: Check public repository publication
         env:
           PUBLICATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'refs/remotes/origin/dev' }}
-        run: python3 scripts/check_publication.py --base "$PUBLICATION_BASE"
+          PUBLICATION_TIP: ${{ github.event.pull_request.head.sha || github.event.after || github.sha }}
+          PUBLICATION_REF: ${{ github.event.pull_request.head.ref && format('refs/heads/{0}', github.event.pull_request.head.ref) || github.ref }}
+          MONICA_APPROVED_PUSH: ${{ vars.MONICA_APPROVED_PUSH }}
+        shell: bash
+        run: |
+          if [[ "$PUBLICATION_BASE" =~ ^[0-9a-f]{40}$ && ! "$PUBLICATION_BASE" =~ ^0+$ ]]; then
+            git cat-file -e "$PUBLICATION_BASE^{commit}" 2>/dev/null || git fetch --no-tags origin "$PUBLICATION_BASE"
+          fi
+          python3 scripts/check_publication.py --base "$PUBLICATION_BASE" --tip "$PUBLICATION_TIP" --ref "$PUBLICATION_REF"
 
   test:
     name: Run Unit Tests

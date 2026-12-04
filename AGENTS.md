@@ -4,6 +4,7 @@ Monica is modular .NET infrastructure for agent-driven development. `Monica.slnx
 
 ## Working rules
 
+- Before any push, enable and run the [Git push policy](PUSH_POLICY.md). Media, binary or temporary files, files over 1 MiB, and pushes over 10 MiB need explicit human approval. Agents may not grant exceptions or bypass the pre-push check.
 - Code comments and XML documentation in this repository are also English; sibling and consumer repositories own their own conventions.
 - Prefer clear boundaries and behavior on the types that own it. Simplify the design instead of accumulating workarounds. Breaking changes are allowed unless the task requires compatibility; keep refactoring within the requested scope.
 - Apply the [Monica coding standards](skills/monica-coding-standards/SKILL.md) when designing, implementing, reviewing, or simplifying framework code. Breaking changes are allowed unless the task requires compatibility; keep refactoring within the requested scope.

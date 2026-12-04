@@ -72,6 +72,8 @@ The checker assigns changed source files to their most specific catalog owner, r
 
 ## Public Repository Publishing
 
+Apply the [Git push limits and human approval procedure](PUSH_POLICY.md) to every publishing clone.
+
 Keep internal reports, exports, and environment information in private storage. Monica's public repository excludes Office documents and PDFs. Transfer approved file changes between repositories on the public branch's history.
 
 Use a full Git clone and Python 3.10 or later. Enable the publication hook in each publishing clone with this command.
