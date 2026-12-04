@@ -122,9 +122,10 @@ internal static class KafkaWorkspaceEvidence
             var lag = hasError ? null : metrics.Length > 0
                 ? metrics.All(metric => metric.TotalLag.HasValue) ? metrics.Sum(metric => metric.TotalLag.GetValueOrDefault()) : (long?)null
                 : group.TotalLag;
-            var unassigned = metrics.Sum(metric => metric.Members.Where(member => string.IsNullOrWhiteSpace(member.ConsumerId))
-                .Sum(member => member.Partitions.Count));
-            return new KafkaGroupEvidence(group, StateKey(group.State), lag, unassigned, metrics, hasError, Sources(origins[group.GroupId]));
+            var members = metrics.SelectMany(metric => metric.Members);
+            var unassigned = members.Where(member => string.IsNullOrWhiteSpace(member.ConsumerId)).Sum(member => member.Partitions.Count);
+            int? partitions = metrics.Length == 0 ? null : members.Sum(member => member.Partitions.Count);
+            return new KafkaGroupEvidence(group, StateKey(group.State), lag, unassigned, partitions, metrics, hasError, Sources(origins[group.GroupId]));
         }).ToArray();
     }
 }
@@ -135,7 +136,7 @@ internal sealed record KafkaHostSources(bool HasEventBus, IReadOnlyList<string> 
     public bool IsLocal => HasEventBus || HasDataChannel;
 }
 
-internal sealed record KafkaGroupEvidence(KafkaConsumerGroupSummary Record, string State, long? Lag, int Unassigned,
+internal sealed record KafkaGroupEvidence(KafkaConsumerGroupSummary Record, string State, long? Lag, int Unassigned, int? Partitions,
     IReadOnlyList<KafkaConsumerGroupTopicMetrics> Metrics, bool HasError, KafkaHostSources Sources)
 {
     public bool Attention => HasError || State is "dead" or "preparing" or "completing" || (State == "empty" && Lag > 0);

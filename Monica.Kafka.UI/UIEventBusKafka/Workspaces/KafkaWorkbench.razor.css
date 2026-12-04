@@ -355,6 +355,26 @@
 .kafka-workbench ::deep .kf-cell-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .kafka-workbench ::deep .kf-row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
 .kafka-workbench ::deep .kf-ledger-meter { display: inline-grid; grid-template-columns: auto minmax(48px, 76px); gap: 8px; align-items: center; min-width: 100px; }
+.kafka-workbench ::deep .kf-group-table :is(th, td) { white-space: nowrap; overflow-wrap: normal; }
+.kafka-workbench ::deep .kf-group-table .kf-group-identity { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.kafka-workbench ::deep .kf-group-table th:nth-child(2) { min-width: 112px; }
+.kafka-workbench ::deep .kf-group-table th:nth-child(3) { min-width: 146px; }
+.kafka-workbench ::deep .kf-group-table th:nth-child(5) { min-width: 100px; }
+.kafka-workbench ::deep .kf-group-table th:last-child { min-width: 96px; }
+.kafka-workbench ::deep .kf-group-table .mo-vl-status { white-space: nowrap; }
+.kafka-workbench ::deep .kf-group-table .kf-cell-stack { contain: inline-size; }
+.kafka-workbench ::deep .kf-group-table .kf-cell-tags { width: 100%; }
+.kafka-workbench ::deep .kf-group-table .mo-vl-link--record { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kafka-workbench ::deep .kf-group-table .kf-group-topics { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kafka-workbench ::deep .kf-group-table .kf-rate-missing { color: var(--mud-palette-text-secondary); }
+.kafka-workbench ::deep .kf-group-table .kf-group-members { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.kafka-workbench ::deep .kf-group-table .kf-ledger-meter {
+    display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 118px;
+    font-size: 12.5px; font-weight: 500; line-height: 1.2;
+}
+.kafka-workbench ::deep .kf-group-table .kf-mini-track { width: 100%; background: var(--mud-palette-background-gray); }
+.kafka-workbench ::deep .kf-group-table .kf-ledger-meter .kf-mini-fill { min-width: 4%; }
+.kafka-workbench ::deep .kf-group-table .kf-data-row:hover td { background: var(--mud-palette-action-default-hover); }
 .kafka-workbench ::deep .kf-selected { background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface)); }
 .kafka-workbench ::deep .kf-diagnostic td { padding-block: 0 10px; }
 .kafka-workbench ::deep .kf-data-row:has(+ .kf-diagnostic) td { padding-bottom: 5px; border-bottom: 0; }
@@ -462,6 +482,12 @@
     .kf-captured { justify-items: start; margin-inline-end: 0; }
 }
 
+@container page (680px < width < 800px) {
+    .kafka-workbench ::deep .kf-group-table :is(th, td) { padding-inline: 8px; }
+    .kafka-workbench ::deep .kf-group-table th:nth-child(n) { min-width: 0; }
+    .kafka-workbench ::deep .kf-group-table .kf-ledger-meter { min-width: 84px; }
+}
+
 @container page (max-width: 680px) {
     .kf-cluster-picker { width: 100%; margin-inline-start: 0; }
     .kf-cluster-picker ::deep .mo-select-compact { width: auto; flex: 1 1 0; }
@@ -511,6 +537,9 @@
         font-weight: 500;
     }
     .kafka-workbench ::deep .kf-table .kf-data-row td > * { grid-column: 2; justify-self: end; max-width: 100%; min-width: 0; }
+    .kafka-workbench ::deep .kf-group-table .kf-data-row td { white-space: normal; }
+    .kafka-workbench ::deep .kf-group-table .kf-data-row td > :is(.kf-group-members, .kf-ledger-meter) { align-items: flex-end; }
+    .kafka-workbench ::deep .kf-group-table .kf-data-row td > .kf-ledger-meter { min-width: 100px; }
     .kafka-workbench ::deep .kf-table .kf-data-row :is(td:first-child, .kf-bootstrap-cell) { grid-template-columns: minmax(0, 1fr); }
     .kafka-workbench ::deep .kf-table .kf-data-row :is(td:first-child, .kf-bootstrap-cell)::before { grid-row: auto; }
     .kafka-workbench ::deep .kf-table .kf-data-row :is(td:first-child, .kf-bootstrap-cell) > * { grid-column: 1; justify-self: stretch; }

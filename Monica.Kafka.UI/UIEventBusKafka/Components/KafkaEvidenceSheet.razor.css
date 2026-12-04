@@ -1,6 +1,8 @@
 .kf-evidence-title { min-width: 0; overflow-wrap: anywhere; }
 .kf-evidence-title small { display: block; color: var(--mud-palette-text-secondary); font-size: 12.5px; font-weight: 500; }
 .kf-evidence-title h2 { margin: 4px 0 5px; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.kf-heading-identity { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.kf-heading-identity h2 { min-width: 0; }
 .kf-evidence-actions, .kf-evidence-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kf-evidence-actions + .kf-evidence-fact-grid { margin-top: 18px; }
 .kf-evidence-controls p { flex: 1 1 180px; margin: 0; }

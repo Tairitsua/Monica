@@ -135,36 +135,46 @@ else
         }
         else
         {
-            <div class="kf-table-wrap"><table class="kf-table">
-                <thead><tr><th>@L["Replica:GroupIdentity"]</th><th>@L["Replica:Lifecycle"]</th><th>@L["ConsumerGroups:Columns:Members"]</th>
-                    <th class="kf-numeric">@L["Replica:Lag"]</th><th class="kf-numeric">@L["Replica:ConsumeRate"]</th><th>@L["Replica:Commands"]</th></tr></thead>
+            <div class="kf-table-wrap"><table class="kf-table kf-group-table">
+                <thead><tr><th class="kf-group-identity" scope="col">@L["Replica:GroupIdentity"]</th><th scope="col">@L["Replica:Lifecycle"]</th><th scope="col">@L["Replica:GroupMembersAndAssignments"]</th>
+                    <th class="kf-numeric" scope="col">@L["Replica:Lag"]</th><th class="kf-numeric" scope="col">@L["Replica:ConsumeRate"]</th><th scope="col">@L["Replica:Commands"]</th></tr></thead>
                 <tbody>
                     @foreach (var row in rows)
                     {
                         var name = row.Record.GroupId;
                         var url = Inspect("group", name);
+                        var topics = string.Join(", ", row.Metrics.Select(metric => metric.TopicName));
                         var rate = row.Metrics.Count != 0 && row.Metrics.All(metric => metric.ConsumeRatePerSecond.HasValue)
                             ? row.Metrics.Sum(metric => metric.ConsumeRatePerSecond) : null;
                         <tr class="kf-data-row" @key="name">
-                            <td data-label="@L["Replica:GroupIdentity"]">
+                            <td class="kf-group-identity" data-label="@L["Replica:GroupIdentity"]">
                                 <div class="kf-cell-stack">
                                     <div class="kf-cell-tags">
-                                        <a href="@url" class="mo-vl-link mo-vl-link--record mo-vl-mono">@name</a>
+                                        <a href="@url" class="mo-vl-link mo-vl-link--record mo-vl-mono" title="@name">@name</a>
                                         <KafkaHostTags EventBus="row.Sources.HasEventBus" Channels="row.Sources.ChannelIds.Count" />
                                     </div>
-                                    @if (row.Metrics.Count != 0)
+                                    @if (topics.Length > 0)
                                     {
-                                        <small class="mo-vl-mono">@string.Join(", ", row.Metrics.Select(metric => metric.TopicName))</small>
+                                        <small class="kf-group-topics mo-vl-mono" title="@topics">@topics</small>
                                     }
                                     @if (row.HasError) { <span class="kf-row-diagnostic">@row.Record.ErrorMessage</span> }
                                 </div>
                             </td>
                             <td data-label="@L["Replica:Lifecycle"]"><KafkaStatus Text="@KafkaConsumerGroupStateDisplay.GetText(row.Record.State, L)" Role="@GroupRole(row.State)" /></td>
-                            <td data-label="@L["ConsumerGroups:Columns:Members"]">
-                                <span class="mo-vl-mono @(row.HasError ? "kf-unobserved kf-missing" : null)">@Number(row.HasError ? null : row.Record.MemberCount)</span>
-                                @if (row.Unassigned != 0)
+                            <td data-label="@L["Replica:GroupMembersAndAssignments"]">
+                                @if (row.HasError)
                                 {
-                                    <span class="mo-vl-capsule mo-vl-role--warning">@L["Replica:UnassignedCount", row.Unassigned]</span>
+                                    <span class="kf-unobserved kf-missing">@L["Replica:Unavailable"]</span>
+                                }
+                                else
+                                {
+                                    <div class="kf-group-members">
+                                        <span class="mo-vl-mono">@L["Replica:GroupMemberAssignments", Number(row.Record.MemberCount), Number(row.Partitions)]</span>
+                                        @if (row.Unassigned > 0)
+                                        {
+                                            <span class="mo-vl-capsule mo-vl-role--warning">@L["Replica:UnassignedCount", row.Unassigned]</span>
+                                        }
+                                    </div>
                                 }
                             </td>
                             <td class="kf-numeric" data-label="@L["Replica:Lag"]">
@@ -178,7 +188,16 @@ else
                                 else if (row.Lag == 0) { <span class="mo-vl-capsule mo-vl-role--success">@L["Replica:CaughtUp"]</span> }
                                 else { <span class="kf-unobserved kf-missing">@L["Replica:Unavailable"]</span> }
                             </td>
-                            <td class="kf-numeric" data-label="@L["Replica:ConsumeRate"]"><span class="mo-vl-mono">@Rate(rate)</span></td>
+                            <td class="kf-numeric" data-label="@L["Replica:ConsumeRate"]">
+                                @if (rate.HasValue)
+                                {
+                                    <span class="mo-vl-mono">@Rate(rate) @L["Replica:RateUnit"]</span>
+                                }
+                                else
+                                {
+                                    <span class="kf-rate-missing" aria-label="@L["Replica:Unavailable"]">—</span>
+                                }
+                            </td>
                             <td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">
                                 <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChartTrend"
                                            Href="@url">@L["Common:Actions:Details"]</MudButton>

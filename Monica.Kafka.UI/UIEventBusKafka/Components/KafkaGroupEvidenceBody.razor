@@ -17,11 +17,8 @@
                              Value="@_polling.RefreshIntervalSeconds" ValueChanged="SetIntervalAsync"
                              Disabled="@(!_polling.IsAutomaticRefreshEnabled)" />
         </div>
-        <div class="kf-group-actions">
-            <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined"
-                       StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync" aria-disabled="@(_polling.IsSampling ? "true" : null)">@L["Common:Actions:Refresh"]</MudButton>
-            <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@GroupId">@L["Replica:Copy"]</MoCopyButton>
-        </div>
+        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined"
+                   StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync" aria-disabled="@(_polling.IsSampling ? "true" : null)">@L["Common:Actions:Refresh"]</MudButton>
     </div>
 
     @HostOrigins
@@ -52,7 +49,7 @@
         <MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
             new(L["ConsumerGroups:Columns:Members"], Number(noDescription ? null : view.MemberCount)) { Role = MoVisualRole.Info },
             new(L["Replica:AssignedPartitions"], Number(noDescription ? null : view.AssignmentCount)) { Role = MoVisualRole.Third },
-            new(L["Replica:Lag"], Number(lag)) { Role = LagRole(lag) },
+            new(L["Replica:GroupTotalLag"], Number(lag)) { Role = LagRole(lag) },
             new(L["Replica:ConsumeRate"], Rate(view.ConsumeRatePerSecond), view.ConsumeRatePerSecond.HasValue ? L["Replica:RateUnit"].Value : null) { Role = MoVisualRole.Primary }
         ])" />
         @if (description?.ErrorMessage is { Length: > 0 } detail && detail != _polling.LastError)

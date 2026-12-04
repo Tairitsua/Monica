@@ -154,7 +154,7 @@
       "Unknown": "未知"
     },
     "Columns": {
-      "Members": "成员"
+      "Members": "在线成员"
     }
   },
   "Performance": {
@@ -249,11 +249,14 @@
     "GroupCalm": "已列出的 {0} 个消费组中没有需关注的生命周期状态。",
     "GroupDistribution": "生命周期状态与积压等级分布",
     "GroupDistributionBody": "选择状态或积压等级筛选下方清单。使用方向键可逐项查看生命周期状态。",
-    "GroupEvidence": "消费组证据",
+    "GroupEvidence": "消费组消费详情",
     "GroupFailures": "消费组异常",
     "GroupFlow": "消费组与积压",
     "GroupIdentity": "消费组",
     "GroupInventory": "消费组清单",
+    "GroupTotalLag": "总 Lag",
+    "GroupMembersAndAssignments": "成员与分配",
+    "GroupMemberAssignments": "{0} 成员 · {1} 分区",
     "GroupLagIncomplete": "部分消费位点不可用。",
     "GroupMemberPopulation": "{0} 个已验证在线成员",
     "GroupMetadata": "消费组",
@@ -439,7 +442,7 @@
       "NoLocalBindings": "仅管理",
       "ChannelIdentity": "DataChannel · {0}",
       "DataChannelOwner": "本机 DataChannel 管道 {0}。在端点详情中可查看缓冲压力和位点提交。",
-      "EventBusOwner": "本机通过 EventBus.Kafka 为此消费组注册了订阅。",
+      "EventBusOwner": "本宿主 EventBus.Kafka 订阅运行时持有该消费组。",
       "OpenDataChannel": "查看 DataChannel 引擎",
       "OpenEventBus": "查看 EventBus 订阅",
       "PublishSubscribe": "EventBus 发布 / 订阅",

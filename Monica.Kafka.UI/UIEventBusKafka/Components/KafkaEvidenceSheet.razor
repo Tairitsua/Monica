@@ -7,7 +7,7 @@
 
 <MoSideSheet Open="true" OpenChanged="SheetVisibilityChanged" FocusHeadingOnOpen="true" Width="640px" Class="kf-evidence-sheet mo-side-sheet--separated-header"
              Compact="true" InsetHeader="true" WrapTabs="true" TonalTabs="true"
-             TitleContent="@TitleBlock" HeaderContent="@HeaderBlock"
+             TitleContent="@TitleBlock" HeaderContent="@(Topic is not null && Drill is null ? HeaderBlock : null)"
              ChildContent="@BodyBlock" TabPanels="@(Topic is not null && Drill is null ? TabsBlock : null)"
              ActiveTabIndex="@TabIndex" ActiveTabIndexChanged="ChangeTab" />
 
@@ -142,13 +142,19 @@
         }
         else
         {
-            <span class="mo-vl-tile @(Kind == "group" ? "mo-vl-role--primary" : "mo-vl-role--info")">
+            <span class="mo-vl-tile @((Kind == "group" ? GroupRole(StateKey(Group?.State ?? "")) : MoVisualRole.Info).ToCssClass())">
                 <MoIcon Icon="@(Kind == "cluster" ? MoIcons.Server : Kind == "group" ? MoIcons.Users : MoIcons.Folder)" Size="16px" />
             </span>
         }
         <div><small>@L[Drill is not null ? "Replica:GroupEvidence" : Kind == "cluster" ? "Replica:ClusterEvidence" : Kind == "group" ? "Replica:GroupEvidence" : "Replica:TopicEvidence"]
             @if (GroupScope is not null) { <span> · @GroupScope</span> }</small>
-            <h2>@Heading</h2>
+            <div class="kf-heading-identity">
+                <h2>@Heading</h2>
+                @if (Kind == "group" || Drill is not null)
+                {
+                    <MoCopyButton Label="@L["Replica:CopyIdentity"]" Value="@Heading" />
+                }
+            </div>
             @if (Cluster is { } cluster)
             {
                 <KafkaStatus Text="@L[$"Replica:ClusterState:{ClusterStatus(cluster)}"]" Role="@ClusterRole(ClusterStatus(cluster))" />
@@ -409,7 +415,7 @@
                 </div>
                 @if (CanOpenDataChannels)
                 {
-                    @HostLink(L["Replica:HostOrigin:OpenDataChannel"], KafkaWorkbenchQuery.DataChannels(channel), MoVisualRole.Third)
+                    @OriginAction(L["Replica:HostOrigin:OpenDataChannel"], KafkaWorkbenchQuery.DataChannels(channel))
                 }
             </div>
         }
@@ -422,7 +428,7 @@
                 </div>
                 @if (CanOpenEventBus)
                 {
-                    @HostLink(L["Replica:HostOrigin:OpenEventBus"], KafkaWorkbenchQuery.EVENT_BUS_ROUTE, MoVisualRole.Primary)
+                    @OriginAction(L["Replica:HostOrigin:OpenEventBus"], KafkaWorkbenchQuery.EVENT_BUS_ROUTE)
                 }
             </div>
         }
@@ -430,6 +436,10 @@
 
     private static RenderFragment HostLink(string label, string? url, MoVisualRole role) =>
         @<KafkaHostLink Text="@label" Href="@url" Role="role" />;
+
+    private static RenderFragment OriginAction(string label, string url) => @<a class="mo-vl-soft-action kf-origin-action" href="@url">
+        <span>@label</span><MoIcon Icon="@MoIcons.ArrowRight" Size="13px" />
+    </a>;
 
     private RenderFragment EvidenceFact(string label, string? value) =>
         @<div><dt>@L[label]</dt><dd>@(string.IsNullOrWhiteSpace(value) ? Number(null) : value)</dd></div>;

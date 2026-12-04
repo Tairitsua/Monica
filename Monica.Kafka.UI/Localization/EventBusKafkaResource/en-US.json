@@ -154,7 +154,7 @@
       "Unknown": "Unknown"
     },
     "Columns": {
-      "Members": "Members"
+      "Members": "Live members"
     }
   },
   "Performance": {
@@ -249,11 +249,14 @@
     "GroupCalm": "No group lifecycle requires attention among {0} listed groups.",
     "GroupDistribution": "Lifecycle state & lag-tier distribution",
     "GroupDistributionBody": "Choose a state or lag tier to filter the inventory below. Keyboard arrows step through lifecycle states.",
-    "GroupEvidence": "Consumer group evidence",
+    "GroupEvidence": "Consumer group details",
     "GroupFailures": "Group failures",
     "GroupFlow": "Consumer groups & lag",
     "GroupIdentity": "Consumer group",
     "GroupInventory": "Consumer group inventory",
+    "GroupTotalLag": "Total lag",
+    "GroupMembersAndAssignments": "Members & assignments",
+    "GroupMemberAssignments": "{0} members · {1} partitions",
     "GroupLagIncomplete": "Some consumer offsets are unavailable.",
     "GroupMemberPopulation": "{0} verified live members",
     "GroupMetadata": "Consumer groups",
@@ -439,7 +442,7 @@
       "NoLocalBindings": "Management only",
       "ChannelIdentity": "DataChannel · {0}",
       "DataChannelOwner": "Local DataChannel pipeline {0}. Open its endpoints for buffer pressure and offset commits.",
-      "EventBusOwner": "This host registers an EventBus.Kafka subscription for this consumer group.",
+      "EventBusOwner": "The local EventBus.Kafka subscription runtime owns this consumer group.",
       "OpenDataChannel": "Inspect DataChannel engine",
       "OpenEventBus": "View EventBus subscriptions",
       "PublishSubscribe": "EventBus pub / sub",
