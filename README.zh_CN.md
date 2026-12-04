@@ -40,7 +40,7 @@ Monica 是面向 Agent 驱动开发的模块化 .NET 基础设施库。应用可
 
 ## 工作台导览
 
-[![观看《走进 Monica》，54 秒工作台实机短片](.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
+[![观看《走进 Monica》，54 秒工作台实机短片](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
 
 沿着模块依赖图查看上下游，检查失败作业，追溯配置来源，再看一条遥测采样和一次 AI 工具调用。短片使用 Northstar Commerce 的虚构零售数据。[在 Monica Docs 中动手体验](https://monica.dpdns.org/zh-CN#example)
 
