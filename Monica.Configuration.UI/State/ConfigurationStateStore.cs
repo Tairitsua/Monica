@@ -170,51 +170,123 @@ public sealed class ConfigurationStateStore
         }
     }
 
-    /// <summary>Checks that an editor can preserve redacted drafts without splitting an overlapping parent edit.</summary>
-    internal bool CanReplaceJsonEditorScope(string definitionKey, LogicalPath scopePath, IReadOnlyList<LogicalPath> redactedPaths)
+    /// <summary>
+    /// Checks that a JSON editor can safely replace drafts in <paramref name="scopePath"/> without splitting
+    /// a strict ancestor edit or a validation issue that spans outside the scope.
+    /// </summary>
+    internal bool CanEditJsonScope(string definitionKey, LogicalPath scopePath)
     {
-        bool IsHidden(LogicalPath path) => redactedPaths.Any(redacted => IsPrefix(redacted, path));
-        bool IsAmbiguous(LogicalPath path) =>
-            IsPrefix(path, scopePath) && !path.Equals(scopePath)
-            || redactedPaths.Any(redacted => IsPrefix(path, redacted) && !IsHidden(path));
+        bool IsStrictAncestor(LogicalPath path) => IsPrefix(path, scopePath) && !path.Equals(scopePath);
 
         if (_pendingChanges.Values.Any(change =>
                 string.Equals(change.DefinitionKey, definitionKey, StringComparison.Ordinal)
-                && (IsPrefix(scopePath, change.LogicalPath) || IsPrefix(change.LogicalPath, scopePath))
-                && IsAmbiguous(change.LogicalPath)))
+                && IsStrictAncestor(change.LogicalPath)))
+        {
             return false;
+        }
 
         foreach (var issue in _validationIssues.Values.Where(issue =>
                      string.Equals(issue.DefinitionKey, definitionKey, StringComparison.Ordinal)))
         {
             var locations = issue.LogicalPaths.Append(issue.LogicalPath).Distinct().ToArray();
             if (!locations.Any(path => IsPrefix(scopePath, path) || IsPrefix(path, scopePath)))
+            {
                 continue;
-            if (locations.Any(IsAmbiguous) || locations.Any(IsHidden) && !locations.All(IsHidden))
+            }
+
+            if (locations.Any(IsStrictAncestor)
+                || locations.Any(path => !IsPrefix(scopePath, path)))
+            {
                 return false;
+            }
         }
+
         return true;
     }
 
-    /// <summary>Replaces visible editor state while retaining current drafts and issues wholly inside redacted paths.</summary>
-    internal bool TryReplaceJsonEditorScope(ConfigurationJsonEditResult result)
+    /// <summary>
+    /// Replaces staged drafts and validation issues within the analyzed JSON editor scope.
+    /// </summary>
+    /// <remarks>
+    /// When analysis returns no changes and no issues, existing scoped drafts are cleared only if
+    /// <see cref="ConfigurationJsonDraftResult.MatchesBaseline"/> proves the document matches the original baseline.
+    /// </remarks>
+    internal bool TryReplaceJsonEditorScope(ConfigurationJsonDraftResult draft)
     {
-        var draft = result.Draft;
-        bool IsHidden(LogicalPath path) => result.RedactedPaths.Any(redacted => IsPrefix(redacted, path));
-        bool TouchesHidden(LogicalPath path) => result.RedactedPaths.Any(redacted =>
-            IsPrefix(redacted, path) || IsPrefix(path, redacted));
-        if (!CanReplaceJsonEditorScope(draft.DefinitionKey, draft.ScopePath, result.RedactedPaths)
-            || draft.Changes.Any(change => TouchesHidden(change.LogicalPath))
-            || draft.ValidationIssues.Any(issue => issue.LogicalPaths.Append(issue.LogicalPath).Any(TouchesHidden)))
+        if (!draft.IsJsonValid
+            || !draft.AnalysisCompleted
+            || draft.HasUnrepresentedListOrder
+            || !CanEditJsonScope(draft.DefinitionKey, draft.ScopePath))
+        {
             return false;
+        }
 
-        var changes = draft.Changes.Concat(GetScope(draft.DefinitionKey, draft.ScopePath)
-            .Where(change => IsHidden(change.LogicalPath))).ToArray();
-        var issues = draft.ValidationIssues.Concat(_validationIssues.Values.Where(issue =>
-            string.Equals(issue.DefinitionKey, draft.DefinitionKey, StringComparison.Ordinal)
-            && IsPrefix(draft.ScopePath, issue.LogicalPath) && IsHidden(issue.LogicalPath))).ToArray();
-        ReplaceScope(draft.DefinitionKey, draft.ScopePath, changes, issues);
+        if (!draft.HasState && !draft.MatchesBaseline)
+        {
+            return false;
+        }
+
+        ReplaceScope(draft.DefinitionKey, draft.ScopePath, draft.Changes, draft.ValidationIssues);
         return true;
+    }
+
+    /// <summary>
+    /// Merges one analyzed import draft into the store without overwriting untouched paths or clearing drafts on errors.
+    /// </summary>
+    /// <remarks>
+    /// Only imported paths themselves and their descendants may be replaced. A strict ancestor draft owns the
+    /// whole value and is never discarded in favor of an imported child. Imported validation issues merge by exact path.
+    /// </remarks>
+    /// <returns>The number of imported mutations merged; a lower count signals conflicts with existing ancestor drafts.</returns>
+    public int MergeImportDraft(ConfigurationJsonDraftResult draft)
+    {
+        var changed = false;
+        var mergedCount = 0;
+
+        foreach (var incomingChange in draft.Changes.Where(change =>
+                     string.Equals(change.DefinitionKey, draft.DefinitionKey, StringComparison.Ordinal)))
+        {
+            if (_pendingChanges.Keys.Any(key => string.Equals(key.DefinitionKey, incomingChange.DefinitionKey, StringComparison.Ordinal)
+                    && !key.LogicalPath.Equals(incomingChange.LogicalPath)
+                    && IsPrefix(key.LogicalPath, incomingChange.LogicalPath)))
+                continue;
+
+            var overlappingPending = _pendingChanges.Keys
+                .Where(key => string.Equals(key.DefinitionKey, incomingChange.DefinitionKey, StringComparison.Ordinal)
+                              && IsPrefix(incomingChange.LogicalPath, key.LogicalPath))
+                .ToArray();
+            foreach (var key in overlappingPending)
+            {
+                _pendingChanges.Remove(key);
+            }
+
+            var overlappingIssues = _validationIssues.Keys
+                .Where(key => string.Equals(key.DefinitionKey, incomingChange.DefinitionKey, StringComparison.Ordinal)
+                              && IsPrefix(incomingChange.LogicalPath, key.LogicalPath))
+                .ToArray();
+            foreach (var key in overlappingIssues)
+            {
+                _validationIssues.Remove(key);
+            }
+
+            _pendingChanges[Key(incomingChange.DefinitionKey, incomingChange.LogicalPath)] = incomingChange;
+            mergedCount++;
+            changed = true;
+        }
+
+        foreach (var issue in draft.ValidationIssues.Where(issue =>
+                     string.Equals(issue.DefinitionKey, draft.DefinitionKey, StringComparison.Ordinal)))
+        {
+            _validationIssues[Key(issue.DefinitionKey, issue.LogicalPath)] = issue;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            NotifyChanged();
+        }
+
+        return mergedCount;
     }
 
     /// <summary>

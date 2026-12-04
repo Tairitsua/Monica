@@ -1,0 +1,82 @@
+@using Monica.Configuration.UI.Localization
+@inject IStringLocalizer<ConfigurationUIResource> L
+
+@if (!HasValue)
+{
+    <span class="cfg-sensitive-empty @Class">@EmptyLabel</span>
+}
+else if (!IsSensitive)
+{
+    if (Monospace)
+    {
+        <code class="cfg-sensitive-plain @Class">@Value</code>
+    }
+    else
+    {
+        <span class="cfg-sensitive-plain @Class">@Value</span>
+    }
+}
+else
+{
+    <span class="cfg-sensitive-wrap @Class">
+        @if (_revealed)
+        {
+            if (Monospace)
+            {
+                <code class="cfg-sensitive-value">@Value</code>
+            }
+            else
+            {
+                <span class="cfg-sensitive-value">@Value</span>
+            }
+        }
+        else
+        {
+            <span class="cfg-sensitive-masked" oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</span>
+        }
+        <button type="button"
+                class="cfg-sensitive-eye"
+                aria-pressed="@(_revealed ? "true" : "false")"
+                aria-label="@EyeLabel"
+                title="@EyeLabel"
+                @onclick="Toggle"
+                @onclick:stopPropagation="true">
+            <MoIcon Icon="@(_revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
+        </button>
+    </span>
+}
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public bool IsSensitive { get; set; }
+    [Parameter] public string? EmptyText { get; set; }
+    [Parameter] public bool Monospace { get; set; } = true;
+    [Parameter] public string? ResetKey { get; set; }
+    [Parameter] public int ResetVersion { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private bool _revealed;
+    private string? _lastResetKey;
+    private int _lastResetVersion;
+
+    private bool HasValue => ConfigurationUiSensitivity.HasNonEmptyText(Value);
+
+    private string EmptyLabel => EmptyText ?? L["Value:States:Empty"].Value;
+
+    private string EyeLabel => L[_revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
+
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(_lastResetKey, ResetKey, StringComparison.Ordinal) || _lastResetVersion != ResetVersion)
+        {
+            _revealed = false;
+            _lastResetKey = ResetKey;
+            _lastResetVersion = ResetVersion;
+        }
+    }
+
+    private void Toggle()
+    {
+        _revealed = !_revealed;
+    }
+}

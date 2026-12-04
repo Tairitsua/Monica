@@ -66,3 +66,5 @@
 .configuration-json-edit-dialog ::deep .mo-json.is-editable { background: var(--mud-palette-surface); }
 .configuration-json-edit-dialog ::deep .json-highlight > span { color: inherit; }
 .configuration-json-actions { border-top: 0; padding-block: 4px 16px; }
+.configuration-json-title-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.configuration-json-mask-banner { min-width: 0; }

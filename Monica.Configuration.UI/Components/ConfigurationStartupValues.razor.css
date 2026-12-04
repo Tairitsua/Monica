@@ -23,3 +23,31 @@
     font-size: 13px;
     color: var(--mud-palette-text-primary);
 }
+
+.cfg-startup-sensitive-bar {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.cfg-startup-eye-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 6px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.cfg-startup-eye-btn:hover {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.cfg-startup-eye-btn[aria-pressed="true"] {
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
+}

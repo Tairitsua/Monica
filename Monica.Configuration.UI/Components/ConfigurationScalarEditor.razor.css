@@ -110,3 +110,54 @@
 }
 .cfg-bool-segment button:focus-visible { outline: 2px solid var(--mud-palette-primary); }
 .cfg-bool-segment button:disabled { color: var(--mud-palette-text-disabled); cursor: default; }
+
+.cfg-scalar-sensitive-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+}
+
+.cfg-scalar-masked-box {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font: 400 13px/1.5 var(--mo-font-family-mono);
+    letter-spacing: 0.08em;
+    user-select: none;
+}
+
+.cfg-scalar-eye-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.cfg-scalar-eye-btn:hover {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.cfg-scalar-eye-btn[aria-pressed="true"] {
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
+}
+
+.cfg-scalar-eye-btn:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 1px;
+}

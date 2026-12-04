@@ -269,6 +269,23 @@ public sealed class ConfigurationUnifiedVersionRollbackPreviewFactoryTests
     }
 
     [Fact]
+    public async Task CreateAsync_WhenDefaultEmptyListAlreadyHasAPersistedItem_ShouldBlockAnEqualRollbackTarget()
+    {
+        var definition = CreateDefinition("Definition.ListDrift", "ListDrift", CreateListWithNullableTagRoot());
+        var document = new ConfigurationEffectiveValueDocument
+        {
+            DefinitionKey = definition.DefinitionKey, Version = 2, SchemaVersion = definition.SchemaVersion,
+            Json = """{"WorkerId":1,"Services":[{"Name":"new","Tag":null}]}"""
+        };
+        var fixture = CreateFixture([definition], [document], new Dictionary<string, string?> { ["ListDrift:WorkerId"] = "1" });
+        var preview = await fixture.Factory.CreateAsync(CreateSnapshot((definition, """{"WorkerId":1,"Services":[]}""")),
+            TestContext.Current.CancellationToken);
+        var target = preview.Targets.Should().ContainSingle().Which;
+        target.Status.Should().Be(ConfigurationUnifiedVersionApplyTargetStatus.RuntimeOutOfSync);
+        target.Mutations.Should().ContainSingle().Which.LogicalPath.Should().Be("Services");
+    }
+
+    [Fact]
     public async Task CreateAsync_WhenOnlySchemaMetadataChanged_ShouldStayApplicableWithoutAcknowledgement()
     {
         var definition = CreateDefinition("Definition.MetadataDrift", "MetadataDrift");

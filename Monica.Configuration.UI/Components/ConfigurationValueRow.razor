@@ -1,4 +1,3 @@
-@inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
 @using System.Text.Json.Nodes
 @inject ConfigurationFacade Facade
@@ -50,13 +49,25 @@
         </header>
         <div class="configuration-value-work">
             <div class="configuration-value-control">
+                @if ((Node.NodeKind == ConfigurationNodeKind.Scalar || Node.IsScalarCollection()) && HasInlineBaselineDrift)
+                {
+                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["State:Baseline:DriftedBanner"]</MoSemanticCallout>
+                }
                 @if (Definition.Kind == ConfigurationKind.Startup)
                 {
-                    <ConfigurationStartupValues Value="@EffectiveValue" />
+                    <ConfigurationStartupValues Definition="@Definition" Node="@Node" Value="@EffectiveValue" />
                 }
                 else if (Node.NodeKind == ConfigurationNodeKind.Scalar)
                 {
-                    <ConfigurationScalarEditor Node="@Node" EffectiveValue="@EffectiveValue" IsModified="@(PendingChange is not null)" PendingChange="@PendingChange" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalar" />
+                    <ConfigurationScalarEditor Node="@Node"
+                                               EffectiveValue="@EffectiveValue"
+                                               IsSensitive="@IsPathSensitive"
+                                               ResetScopeKey="@Definition.DefinitionKey"
+                                               IsModified="@(PendingChange is not null)"
+                                               PendingChange="@PendingChange"
+                                               Disabled="@IsInlineEditBlocked"
+                                               ValidationIssue="@ValidationIssue"
+                                               ValueChanged="StageScalar" />
                     @if (ValidationIssue is not null && !ScalarEditorShowsInlineError)
                     {
                         <p class="configuration-scalar-validation-error" role="alert">@ValidationIssue.ValidationError</p>
@@ -64,7 +75,17 @@
                 }
                 else if (Node.IsScalarCollection())
                 {
-                    <ConfigurationScalarCollectionEditor FocusPath="@HighlightedPath" Issues="@FieldIssues" Node="@Node" EffectiveValue="@EffectiveValue" PendingChange="@PendingChange" ScopedPendingChanges="@ScopedPendingChanges" Disabled="@IsCurrentSourceReadOnly" ValidationIssue="@ValidationIssue" ValueChanged="StageScalarCollection" />
+                    <ConfigurationScalarCollectionEditor FocusPath="@HighlightedPath"
+                                                         Issues="@FieldIssues"
+                                                         Node="@Node"
+                                                         EffectiveValue="@EffectiveValue"
+                                                         IsSensitive="@IsPathOrSubtreeSensitive"
+                                                         ResetScopeKey="@Definition.DefinitionKey"
+                                                         PendingChange="@PendingChange"
+                                                         ScopedPendingChanges="@ScopedPendingChanges"
+                                                         Disabled="@IsInlineEditBlocked"
+                                                         ValidationIssue="@ValidationIssue"
+                                                         ValueChanged="StageScalarCollection" />
                 }
                 else
                 {
@@ -117,8 +138,10 @@
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
     /// <summary>Gets the exact schema path rendered and edited by this row.</summary>
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
-    /// <summary>Gets the captured effective value and its physical source and version; sensitive values remain hidden.</summary>
+    /// <summary>Gets the captured effective value and its physical source and version.</summary>
     [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }
+    /// <summary>Gets the optional paired editable scope snapshot for the active definition.</summary>
+    [Parameter] public ConfigurationEditableScopeSnapshot? EditableScope { get; set; }
     /// <summary>Gets optional external-source evidence when the effective value itself is unavailable.</summary>
     [Parameter] public ConfigurationSourceDescriptor? ExternalEffectiveSource { get; set; }
     /// <summary>Gets the path emphasized after native review navigation.</summary>
@@ -182,7 +205,7 @@
 
     private string DisplayName => string.IsNullOrWhiteSpace(Node.DisplayName) ? Node.Name : Node.DisplayName!;
 
-    private string PathLabel => Node.RelativePath.Depth == 0 ? L["State:Tree:Root"] : Node.RelativePath.ToCanonicalString();
+    private string PathLabel => Node.RelativePath.Depth == 0 ? L["State:Tree:Root"] : ConfigurationUiSensitivity.DisplayPath(Node.RelativePath, Definition.Root);
 
     private ConfigurationSourceDescriptor? EffectiveSource => EffectiveValue?.EffectiveSource;
 
@@ -191,24 +214,40 @@
     private bool IsExternalEffectiveSource => Definition.Kind == ConfigurationKind.Managed && EffectiveSourceForDisplay is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore };
 
     private bool IsCurrentSourceReadOnly =>
-        _operations.IsRetired || ReadOnly || Definition.Kind == ConfigurationKind.Startup
+        _operations.IsRetired || ReadOnly || Definition.Kind == ConfigurationKind.Startup || EditableScope is null
         || EffectiveSource is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore, IsWritable: false };
 
+    private bool HasInlineBaselineDrift => EditableScope is not null
+        && ConfigurationPendingBaselineVerifier.HasDrift(ScopedPendingChanges, EditableScope);
+
+    private bool IsInlineEditBlocked => IsCurrentSourceReadOnly || HasInlineBaselineDrift;
+
     private bool CanInspectSourceChain => Definition.Origin == ConfigurationDefinitionOrigin.LocalScan;
+
+    private bool IsPathSensitive => ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath);
+
+    private bool IsPathOrSubtreeSensitive => ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(Definition.Root, Node.RelativePath);
 
     private (int Count, IReadOnlyList<string> Keys)? ComplexCollection
     {
         get
         {
-            if (Node.NodeKind is not (ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary) ||
-                Visibility.ShouldMask(EffectiveValue?.IsSensitive == true || PendingChange?.IsSensitive == true)) return null;
-            var json = PendingChange?.NewValue.Json ?? EffectiveValue?.SnapshotValue?.Json;
-            return json is null ? null : JsonNode.Parse(json) switch
+            if (Node.NodeKind is not (ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)) return null;
+            var json = PendingChange?.NewValue.Json ?? EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
+            if (string.IsNullOrWhiteSpace(json)) return null;
+            try
             {
-                JsonObject dictionary => (dictionary.Count, dictionary.Select(entry => entry.Key).ToArray()),
-                JsonArray list => (list.Count, []),
-                _ => null
-            };
+                return JsonNode.Parse(json) switch
+                {
+                    JsonObject dictionary => (dictionary.Count, IsPathSensitive ? [] : dictionary.Select(entry => entry.Key).ToArray()),
+                    JsonArray list => (list.Count, []),
+                    _ => null
+                };
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
         }
     }
 
@@ -239,10 +278,7 @@
         return true;
     }
 
-    private bool IsCollectionSensitive =>
-        Node.IsSensitive
-        || Node.ListTemplate?.ItemTemplate.IsSensitive is true
-        || Node.DictionaryTemplate?.ValueTemplate.IsSensitive is true;
+    private bool IsCollectionSensitive => IsPathOrSubtreeSensitive;
 
     private IReadOnlyList<ConfigurationValidationRule> CollectionItemValidationRules =>
         Node.ListTemplate?.ItemTemplate.ValidationRules
@@ -253,7 +289,7 @@
 
     private async Task StageScalarCore(ConfigurationScalarEditResult result)
     {
-        if (IsCurrentSourceReadOnly)
+        if (IsInlineEditBlocked)
         {
             return;
         }
@@ -265,10 +301,11 @@
                 DefinitionKey = Definition.DefinitionKey,
                 DefinitionDisplayName = Definition.DisplayName,
                 LogicalPath = Node.RelativePath,
+                PathSchemaRoot = Definition.Root,
                 NodeDisplayName = DisplayName,
-                InvalidDisplayValue = Node.IsSensitive ? L["State:Value:Sensitive"].Value : result.DisplayValue,
+                InvalidDisplayValue = IsPathSensitive ? L["State:Value:Sensitive"].Value : result.DisplayValue,
                 ValidationError = result.ValidationError ?? L["State:Editor:InvalidPattern"],
-                IsSensitive = Node.IsSensitive,
+                IsSensitive = IsPathSensitive,
                 ValidationRules = Node.ValidationRules
             });
             await Changed.InvokeAsync();
@@ -281,6 +318,26 @@
             return;
         }
 
+        var (canWrite, targetSource, expectedStoreVersion, expectedRevision, blockReason) = ResolveRowOwnership();
+        if (!canWrite)
+        {
+            StateStore.ReportValidationIssue(new ConfigurationValidationIssue
+            {
+                DefinitionKey = Definition.DefinitionKey,
+                DefinitionDisplayName = Definition.DisplayName,
+                LogicalPath = Node.RelativePath,
+                PathSchemaRoot = Definition.Root,
+                NodeDisplayName = DisplayName,
+                InvalidDisplayValue = IsPathSensitive ? L["State:Value:Sensitive"].Value : result.DisplayValue,
+                ValidationError = blockReason ?? L["Sources:ReadOnly"].Value,
+                IsSensitive = IsPathSensitive,
+                ValidationRules = Node.ValidationRules
+            });
+            await Changed.InvokeAsync();
+            return;
+        }
+
+        var originalValue = ResolveOriginalScalarStoredValue();
         StateStore.Stage(new PendingChange
         {
             DefinitionKey = Definition.DefinitionKey,
@@ -289,14 +346,16 @@
             NodeDisplayName = DisplayName,
             MutationKind = ConfigurationMutationKind.Set,
             NewValue = result.StoredValue,
+            OriginalValue = originalValue,
             OriginalDisplayValue = NormalizeEffectiveDisplayValue(),
             NewDisplayValue = result.DisplayValue,
             ExpectedSchemaVersion = Definition.SchemaVersion,
-            IsSensitive = Node.IsSensitive,
+            ExpectedSchemaHash = Definition.SchemaHash,
+            IsSensitive = IsPathSensitive,
             NodeKind = Node.NodeKind,
             ValueKind = Node.ValueKind,
             ReloadBehavior = EffectiveReloadBehavior
-        }.WithTarget(Definition, EffectiveSource, EffectiveValue?.Version));
+        }.WithTarget(Definition, targetSource, expectedStoreVersion, expectedRevision));
         await Changed.InvokeAsync();
     }
 
@@ -304,7 +363,7 @@
 
     private async Task StageScalarCollectionCore(ConfigurationScalarCollectionEditResult result)
     {
-        if (IsCurrentSourceReadOnly)
+        if (IsInlineEditBlocked)
         {
             return;
         }
@@ -316,6 +375,7 @@
                 DefinitionKey = Definition.DefinitionKey,
                 DefinitionDisplayName = Definition.DisplayName,
                 LogicalPath = Node.RelativePath,
+                PathSchemaRoot = Definition.Root,
                 NodeDisplayName = DisplayName,
                 InvalidDisplayValue = IsCollectionSensitive ? L["State:Value:Sensitive"].Value : result.InvalidDisplayValue ?? result.DisplayValue,
                 ValidationError = result.ValidationError ?? L["State:Editor:InvalidPattern"],
@@ -332,6 +392,25 @@
             return;
         }
 
+        var (canWrite, targetSource, expectedStoreVersion, expectedRevision, blockReason) = ResolveRowOwnership();
+        if (!canWrite)
+        {
+            StateStore.ReportValidationIssue(new ConfigurationValidationIssue
+            {
+                DefinitionKey = Definition.DefinitionKey,
+                DefinitionDisplayName = Definition.DisplayName,
+                LogicalPath = Node.RelativePath,
+                PathSchemaRoot = Definition.Root,
+                NodeDisplayName = DisplayName,
+                InvalidDisplayValue = IsCollectionSensitive ? L["State:Value:Sensitive"].Value : result.DisplayValue,
+                ValidationError = blockReason ?? L["Sources:ReadOnly"].Value,
+                IsSensitive = IsCollectionSensitive,
+                ValidationRules = CollectionItemValidationRules
+            });
+            await Changed.InvokeAsync();
+            return;
+        }
+
         var originalJson = EffectiveCollectionJson();
         StateStore.Stage(new PendingChange
         {
@@ -345,12 +424,62 @@
             OriginalDisplayValue = EffectiveValue?.DisplayValue,
             NewDisplayValue = result.DisplayValue,
             ExpectedSchemaVersion = Definition.SchemaVersion,
+            ExpectedSchemaHash = Definition.SchemaHash,
             IsSensitive = IsCollectionSensitive,
             NodeKind = Node.NodeKind,
             ValueKind = Node.ValueKind,
             ReloadBehavior = EffectiveReloadBehavior
-        }.WithTarget(Definition, EffectiveSource, EffectiveValue?.Version));
+        }.WithTarget(Definition, targetSource, expectedStoreVersion, expectedRevision));
         await Changed.InvokeAsync();
+    }
+
+    private (bool CanWrite, ConfigurationSourceDescriptor? TargetSource, long? ExpectedStoreVersion, string? ExpectedSourceRevision, string? BlockReason) ResolveRowOwnership()
+    {
+        if (EditableScope is { } snapshot
+            && string.Equals(snapshot.Definition.DefinitionKey, Definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)
+            && IsPathPrefix(snapshot.Scope.Value.LogicalPath, Node.RelativePath))
+        {
+            var ownership = ConfigurationContainerSourceOwnership.Resolve(snapshot, Node.RelativePath);
+            if (ownership.Kind == ConfigurationWriteOwnershipKind.ReadOnly && ownership.Source is { } readOnlySource)
+            {
+                return (false, null, null, null,
+                    L["ImportExport:Diagnostics:ReadOnlySource", readOnlySource.DisplayName, readOnlySource.ReadOnlyReason ?? L["Sources:ReadOnly"]].Value);
+            }
+
+            if (ownership.Kind == ConfigurationWriteOwnershipKind.Mixed)
+            {
+                return (false, null, null, null,
+                    L["ImportExport:Diagnostics:MixedSources", ownership.DescribeSources()].Value);
+            }
+
+            var targetSource = ownership.WritableTargetSource;
+            var storeVersion = ConfigurationContainerSourceOwnership.ResolveEffectiveStoreVersion(snapshot);
+            var sourceRevision = ConfigurationContainerSourceOwnership.ResolveExpectedSourceRevision(snapshot, targetSource);
+            if (targetSource?.Kind == ConfigurationSourceKind.JsonFile && string.IsNullOrWhiteSpace(sourceRevision))
+                return (false, null, null, null, L["ImportExport:JsonEditor:BaselineUnavailable"].Value);
+            return (true, targetSource, storeVersion, sourceRevision, null);
+        }
+
+        return (false, null, null, null, L["ImportExport:JsonEditor:BaselineUnavailable"].Value);
+    }
+
+    private ConfigurationStoredValue? ResolveOriginalScalarStoredValue()
+    {
+        if (EditableScope is { } snapshot
+            && string.Equals(snapshot.Definition.DefinitionKey, Definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)
+            && IsPathPrefix(snapshot.Scope.Value.LogicalPath, Node.RelativePath))
+        {
+            return ConfigurationPendingBaselineVerifier.ReadLatestStoredValue(snapshot, Node.RelativePath);
+        }
+
+        if (EffectiveValue?.SnapshotValue is { } stored)
+        {
+            return stored;
+        }
+
+        return EffectiveValue?.DisplayValue is { } display
+            ? TryCreateStoredValueFromDisplay(display)
+            : null;
     }
 
     private bool IsSameAsEffectiveValue(ConfigurationScalarEditResult result)
@@ -397,23 +526,27 @@
 
     private string? EffectiveCollectionJson()
     {
-        if (string.IsNullOrWhiteSpace(EffectiveValue?.DisplayValue))
+        if (EditableScope is { } snapshot
+            && string.Equals(snapshot.Definition.DefinitionKey, Definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)
+            && IsPathPrefix(snapshot.Scope.Value.LogicalPath, Node.RelativePath)
+            && ConfigurationPendingBaselineVerifier.ReadLatestStoredValue(snapshot, Node.RelativePath) is { } snapValue)
         {
-            return Node.NodeKind switch
-            {
-                ConfigurationNodeKind.List => "[]",
-                ConfigurationNodeKind.Dictionary => "{}",
-                _ => null
-            };
+            return snapValue.Json;
+        }
+
+        var raw = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
         }
 
         try
         {
-            return JsonNode.Parse(EffectiveValue.DisplayValue)?.ToJsonString();
+            return JsonNode.Parse(raw)?.ToJsonString() ?? "null";
         }
         catch (JsonException)
         {
-            return EffectiveValue.DisplayValue;
+            return raw;
         }
     }
 
@@ -443,31 +576,34 @@
     private Task EditComplexValue() => RunModalAsync(async context =>
     {
         if (context.CurrentValueReadOnly) return;
-        var effectiveValue = await LoadComplexEffectiveValueAsync(context);
-        if (effectiveValue is null || !IsCurrent(context)) return;
+        var snapshot = await LoadEditableScopeSnapshotAsync(context);
+        if (snapshot is null || !IsCurrent(context)) return;
+        var scopeNode = ConfigurationUiSensitivity.ResolveNode(snapshot.Definition.Root, context.Node.RelativePath) ?? context.Node;
         var parameters = new DialogParameters<ComplexValueEditorDialog>();
-        parameters.Add(dialog => dialog.Definition, context.Definition);
-        parameters.Add(dialog => dialog.Node, context.Node);
+        parameters.Add(dialog => dialog.Definition, snapshot.Definition);
+        parameters.Add(dialog => dialog.Node, scopeNode);
         parameters.Add(dialog => dialog.FocusPath, HighlightedPath);
         parameters.Add(dialog => dialog.Issues, FieldIssues);
-        parameters.Add(dialog => dialog.EffectiveValue, effectiveValue);
+        parameters.Add(dialog => dialog.EffectiveValue, snapshot.Scope.Value);
+        parameters.Add(dialog => dialog.EditableScope, snapshot);
         parameters.Add(dialog => dialog.PendingChanges, context.PendingChanges);
         var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters, ComplexValueEditorDialog.Options));
         if (result is not { Canceled: false, Data: ConfigurationComplexEditorResult edit } || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
+        var activeSnapshot = edit.Snapshot ?? snapshot;
+        var activeScopeNode = ConfigurationUiSensitivity.ResolveNode(activeSnapshot.Definition.Root, context.Node.RelativePath) ?? scopeNode;
         if (edit.EditJson)
         {
-            var draft = context.PendingChanges.Where(change =>
-                !ConfigurationPendingValueDocumentBuilder.IsInScope(change, context.Definition.DefinitionKey, context.Node.RelativePath))
-                .Concat(edit.Changes).ToArray();
-            await OpenJsonEditDialogAsync(context with { PendingChanges = draft }, effectiveValue);
+            var draft = StateStore.GetPending()
+                .Where(change => !ConfigurationPendingValueDocumentBuilder.IsInScope(change, context.Definition.DefinitionKey, context.Node.RelativePath))
+                .Concat(edit.Changes)
+                .ToArray();
+            await OpenJsonEditDialogAsync(context with { Definition = activeSnapshot.Definition, Node = activeScopeNode, PendingChanges = draft }, activeSnapshot);
             return;
         }
 
-        var scalarValues = await PackageService.LoadScalarEffectiveValuesAsync(context.Definition, context.Node, effectiveValue);
-        if (!IsCurrent(context) || IsCurrentSourceReadOnly) return;
-        var compacted = ChangeCompactor.Compact(context.Definition, context.Node, effectiveValue, edit.Changes, scalarValues);
+        var scalarValues = activeSnapshot.Values.ToDictionary(entry => entry.Value.LogicalPath, entry => entry.Value);
+        var compacted = ChangeCompactor.Compact(activeSnapshot.Definition, activeScopeNode, activeSnapshot.Scope.Value, edit.Changes, scalarValues, activeSnapshot);
         if (!IsCurrent(context)) return;
-        // StateStore notifies subscribers; invoke it outside the admission gate on the renderer.
         StateStore.ReplaceScope(context.Definition.DefinitionKey, context.Node.RelativePath, compacted);
         if (IsCurrent(context)) await Changed.InvokeAsync();
     });
@@ -484,7 +620,7 @@
         parameters.Add(dialog => dialog.AllowJsonEdit, !context.CurrentValueReadOnly);
         var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationCurrentValuePreviewDialog>(L["Dialogs:CurrentValue:Title"], parameters, EditorOptions));
         if (result is { Canceled: false, Data: ConfigurationCurrentValuePreviewResult.EditJson } && IsCurrent(context) && !IsCurrentSourceReadOnly)
-            await OpenJsonEditDialogAsync(context, effectiveValue);
+            await OpenJsonEditDialogAsync(context);
     });
 
     private Task EditComplexJsonAsync() => RunModalAsync(async context =>
@@ -493,34 +629,50 @@
         await OpenJsonEditDialogAsync(context);
     });
 
-    private async Task OpenJsonEditDialogAsync(RowContext context, ConfigurationEffectiveValue? alreadyLoaded = null)
+    private async Task OpenJsonEditDialogAsync(RowContext context, ConfigurationEditableScopeSnapshot? alreadyLoaded = null)
     {
-        var effectiveValue = await PackageService.LoadJsonEditorValueAsync(context.Definition, context.Node, alreadyLoaded);
-        if (!IsCurrent(context) || IsCurrentSourceReadOnly) return;
-        var scalarValues = await PackageService.LoadScalarEffectiveValuesAsync(context.Definition, context.Node, effectiveValue);
-        if (!IsCurrent(context) || IsCurrentSourceReadOnly) return;
+        var snapshot = alreadyLoaded ?? await LoadEditableScopeSnapshotAsync(context);
+        if (snapshot is null || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
+        var scopeNode = ConfigurationUiSensitivity.ResolveNode(snapshot.Definition.Root, context.Node.RelativePath) ?? context.Node;
+        var scalarValues = snapshot.Values.ToDictionary(entry => entry.Value.LogicalPath, entry => entry.Value);
         var parameters = new DialogParameters<ConfigurationJsonEditDialog>();
-        parameters.Add(dialog => dialog.Definition, context.Definition);
-        parameters.Add(dialog => dialog.Node, context.Node);
-        parameters.Add(dialog => dialog.EffectiveValue, effectiveValue);
+        parameters.Add(dialog => dialog.Definition, snapshot.Definition);
+        parameters.Add(dialog => dialog.Node, scopeNode);
+        parameters.Add(dialog => dialog.EffectiveValue, snapshot.Scope.Value);
+        parameters.Add(dialog => dialog.EditableScope, snapshot);
         parameters.Add(dialog => dialog.ScalarEffectiveValues, scalarValues);
         parameters.Add(dialog => dialog.PendingChanges, context.PendingChanges);
         parameters.Add(dialog => dialog.CompactChanges, false);
         var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options));
-        if (result is not { Canceled: false, Data: ConfigurationJsonEditResult edit } || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
-        // Borrowed store notifications must never run under the operation owner's gate.
-        var replaced = StateStore.TryReplaceJsonEditorScope(edit);
+        if (result is not { Canceled: false, Data: ConfigurationJsonDraftResult draft } || !IsCurrent(context) || IsCurrentSourceReadOnly) return;
+        var replaced = StateStore.TryReplaceJsonEditorScope(draft);
         if (!replaced)
         {
             Snackbar.Add(L["ImportExport:JsonEditor:PendingStateUnavailable"], Severity.Warning);
             return;
         }
+
         await Changed.InvokeAsync();
+    }
+
+    private async Task<ConfigurationEditableScopeSnapshot?> LoadEditableScopeSnapshotAsync(RowContext context)
+    {
+        var result = await Facade.GetEditableScopeSnapshotAsync(context.Definition.DefinitionKey, context.Node.RelativePath);
+        if (!IsCurrent(context)) return null;
+        var error = result;
+        var snapshot = result.Data;
+        if (result.IsFailure() || snapshot is null)
+        {
+            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+            return null;
+        }
+
+        return snapshot;
     }
 
     private async Task<ConfigurationEffectiveValue?> LoadComplexEffectiveValueAsync(RowContext context)
     {
-        var result = await Facade.GetEffectiveValueAsync(context.Definition.DefinitionKey, context.Node.RelativePath, Visibility.ShowSensitiveValues);
+        var result = await Facade.GetEffectiveValueAsync(context.Definition.DefinitionKey, context.Node.RelativePath);
         if (!IsCurrent(context)) return null;
         var error = result;
         var value = result.Data;

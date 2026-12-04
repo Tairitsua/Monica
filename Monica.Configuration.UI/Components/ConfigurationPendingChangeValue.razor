@@ -1,8 +1,16 @@
-@inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<span class="@CssClass">@DisplayValue</span>
+@if (ShouldUseSensitiveToggle)
+{
+    <span class="@CssClass">
+        <ConfigurationSensitiveText Value="@RawValueText" IsSensitive="true" ResetKey="@ResetKey" />
+    </span>
+}
+else
+{
+    <span class="@CssClass">@DisplayValue</span>
+}
 
 @code {
     [Parameter, EditorRequired] public PendingChange Change { get; set; } = null!;
@@ -13,16 +21,48 @@
         ? "configuration-pending-change-value configuration-pending-change-value-new"
         : "configuration-pending-change-value configuration-pending-change-value-old";
 
+    private string ResetKey => $"{Change.RequestId}:{(IsNewValue ? "new" : "old")}:{RawValueText}";
+
+    private bool IsRemoveMarker => IsNewValue && Change.MutationKind == ConfigurationMutationKind.Remove;
+
+    private ConfigurationStoredValue? StoredValue => IsNewValue ? Change.NewValue : Change.OriginalValue;
+
+    private string? RawValueText => ResolveRawValueText();
+
+    private bool ShouldUseSensitiveToggle => Change.IsSensitive
+        && !IsRemoveMarker
+        && (StoredValue is not null
+            ? ConfigurationUiSensitivity.HasNonEmptyStoredValue(StoredValue)
+            : ConfigurationUiSensitivity.HasNonEmptyDisplayValue(RawValueText));
+
     private string DisplayValue
     {
         get
         {
-            if (Visibility.ShouldMask(Change.IsSensitive))
+            if (IsRemoveMarker)
             {
-                return L["State:Value:Sensitive"];
+                return string.IsNullOrWhiteSpace(Value) ? L["Mutation:Kinds:Remove"].Value : Value;
+            }
+
+            if (Change.IsSensitive)
+            {
+                return string.IsNullOrEmpty(RawValueText)
+                    ? L["Value:States:Empty"].Value
+                    : RawValueText;
             }
 
             return string.IsNullOrWhiteSpace(Value) ? L["Value:States:Empty"].Value : Value;
         }
+    }
+
+    private string? ResolveRawValueText()
+    {
+        var stored = StoredValue;
+        if (stored is null)
+        {
+            return IsNewValue || !Change.IsSensitive ? Value : null;
+        }
+
+        return ConfigurationUiSensitivity.UnwrapStoredValueForDisplay(stored);
     }
 }

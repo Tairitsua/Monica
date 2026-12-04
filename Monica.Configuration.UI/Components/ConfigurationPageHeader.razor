@@ -1,10 +1,12 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
-@inject ConfigurationValueVisibility Visibility
 @inject ConfigurationFacade Facade
 
 <div class="cfg-masthead"><MoPageMasthead Title="@Title" Icon="@Icon" Crumb="@L["Console:Crumb"]">
     <Meta>
-        <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@StatusLabel</span>
+        @if (Facade.MaintenanceReadOnlyReason is not null || !Facade.HasManagedStore)
+        {
+            <span class="mo-vl-status mo-vl-status--pill @StatusRole.ToCssClass()" title="@Subtitle"><i class="mo-vl-status-dot"></i>@StatusLabel</span>
+        }
         <span class="mo-vl-capsule mo-vl-capsule--outline cfg-meta-chip cfg-meta-chip--host">@L["Console:Host"] · @Environment.MachineName</span>
         <span class="mo-vl-capsule mo-vl-capsule--outline cfg-meta-chip">@L["Console:Zone"] · @TimeDisplay.FormatZoneLabel(ObservedAt ?? DateTimeOffset.UtcNow)</span>
         @TitleAccessory
@@ -39,8 +41,8 @@
     [Parameter] public bool RefreshIsSecondary { get; set; }
 
     private MoVisualRole StatusRole => Facade.MaintenanceReadOnlyReason is not null ? MoVisualRole.Neutral
-        : !Facade.HasManagedStore ? MoVisualRole.Info : Visibility.ShowSensitiveValues ? MoVisualRole.Warning : MoVisualRole.Success;
+        : MoVisualRole.Info;
 
     private string StatusLabel => Facade.MaintenanceReadOnlyReason is not null ? L["Console:Manual"]
-        : !Facade.HasManagedStore ? L["Console:StartupOnly"] : Visibility.ShowSensitiveValues ? L["Console:Visible"] : L["Console:Masked"];
+        : L["Console:StartupOnly"];
 }

@@ -24,6 +24,11 @@ public sealed record ConfigurationJsonDraftRequest
     public required ConfigurationEffectiveValue EffectiveValue { get; init; }
 
     /// <summary>
+    /// Gets the optional paired editable scope snapshot carrying exact ownership, schema hash, and file revisions.
+    /// </summary>
+    public ConfigurationEditableScopeSnapshot? EditableScope { get; init; }
+
+    /// <summary>
     /// Gets effective scalar values keyed by logical path. These values carry runtime source metadata.
     /// </summary>
     public IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> ScalarEffectiveValues { get; init; } =
@@ -38,6 +43,11 @@ public sealed record ConfigurationJsonDraftRequest
     /// Gets canonical logical paths that should be ignored because the exported value was redacted.
     /// </summary>
     public IReadOnlySet<string> RedactedPaths { get; init; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Gets whether sensitive fields and containers containing sensitive descendants must be skipped by target schema.
+    /// </summary>
+    public bool SkipSensitiveBySchema { get; init; }
 
     /// <summary>
     /// Gets whether detailed changes should be compacted into safe container writes.
@@ -94,6 +104,27 @@ public sealed record ConfigurationJsonDraftResult
     /// Gets whether the analyzed JSON is syntactically valid.
     /// </summary>
     public bool IsJsonValid { get; init; } = true;
+
+    /// <summary>
+    /// Gets whether candidate validation and schema traversal completed without fatal errors.
+    /// </summary>
+    public bool AnalysisCompleted { get; init; }
+
+    /// <summary>
+    /// Gets whether the analyzed JSON is structurally and order-wise identical to the verified original baseline.
+    /// </summary>
+    public bool MatchesBaseline { get; init; }
+
+    /// <summary>
+    /// Gets whether a keyed-list reorder was not represented by the generated per-item changes.
+    /// A JSON editor must not replace the existing scope with such a partial draft.
+    /// </summary>
+    public bool HasUnrepresentedListOrder { get; init; }
+
+    /// <summary>
+    /// Gets canonical logical paths skipped during import because of schema sensitivity or redaction.
+    /// </summary>
+    public IReadOnlyList<LogicalPath> SkippedPaths { get; init; } = [];
 
     /// <summary>
     /// Gets the parse error when <see cref="IsJsonValid"/> is false.

@@ -7,21 +7,23 @@ namespace Monica.Configuration.UI.Support;
 
 internal static class ConfigurationPendingValueDocumentBuilder
 {
-    public static JsonNode Build(
+    public static JsonNode? Build(
         ConfigurationNodeDefinition scopeNode,
         string definitionKey,
         string? effectiveJson,
         IReadOnlyList<PendingChange> pendingChanges)
     {
-        var root = ParseJson(effectiveJson) ?? CreateDefaultJsonFor(scopeNode);
+        var root = ParseJson(effectiveJson);
+        if (root is null && !string.Equals(effectiveJson?.Trim(), "null", StringComparison.Ordinal))
+            root = CreateDefaultJsonFor(scopeNode);
         return ApplyPendingChanges(scopeNode, definitionKey, scopeNode.RelativePath, root, pendingChanges);
     }
 
-    public static JsonNode ApplyPendingChanges(
+    public static JsonNode? ApplyPendingChanges(
         ConfigurationNodeDefinition scopeNode,
         string definitionKey,
         LogicalPath scopePath,
-        JsonNode root,
+        JsonNode? root,
         IReadOnlyList<PendingChange> pendingChanges)
     {
         var scopedChanges = pendingChanges
@@ -112,17 +114,17 @@ internal static class ConfigurationPendingValueDocumentBuilder
         };
     }
 
-    private static JsonNode ApplyPendingChange(
+    private static JsonNode? ApplyPendingChange(
         ConfigurationNodeDefinition scopeNode,
         LogicalPath scopePath,
-        JsonNode root,
+        JsonNode? root,
         PendingChange change)
     {
         if (change.LogicalPath.Equals(scopePath))
         {
             return change.MutationKind == ConfigurationMutationKind.Remove
                 ? CreateDefaultJsonFor(scopeNode)
-                : ParseStoredValue(change.NewValue) ?? CreateDefaultJsonFor(scopeNode);
+                : ParseStoredValue(change.NewValue);
         }
 
         var segments = change.LogicalPath.Segments.Skip(scopePath.Depth).ToArray();
@@ -133,10 +135,12 @@ internal static class ConfigurationPendingValueDocumentBuilder
 
         if (change.MutationKind == ConfigurationMutationKind.Remove)
         {
-            RemoveRelative(root, scopeNode, segments);
+            if (root is not null)
+                RemoveRelative(root, scopeNode, segments);
             return root;
         }
 
+        root ??= CreateDefaultJsonFor(scopeNode);
         SetRelative(root, scopeNode, segments, ParseStoredValue(change.NewValue));
         return root;
     }

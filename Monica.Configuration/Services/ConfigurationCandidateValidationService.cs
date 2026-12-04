@@ -54,7 +54,7 @@ internal sealed class ConfigurationCandidateValidationService(
             LogicalPaths = issue.LogicalPaths.Count == 0 ? [issue.LogicalPath] : issue.LogicalPaths,
             Kind = issue.Kind,
             NodeDisplayName = GetNodeLabel(definition, issue.Node),
-            Problem = isSensitive ? "A configuration constraint failed for a sensitive value." : issue.Message,
+            Problem = issue.Message,
             CandidateDisplayValue = !isSensitive && issue.Kind == ConfigurationValidationIssueKind.Schema
                 && issue.Node.NodeKind == ConfigurationNodeKind.Scalar && !issue.BlocksProjection ? issue.DisplayValue : null,
             IsMissing = issue.IsMissing,

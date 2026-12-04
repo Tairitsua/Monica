@@ -1,20 +1,18 @@
 using Monica.Core.Configuration;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Primitives;
 using Monica.Configuration.Binding;
 using Monica.Configuration.Exceptions;
 using Monica.Configuration.Models;
 using Monica.Configuration.Serialization;
 using Monica.Configuration.Services.Support;
 
+using static Monica.Configuration.Services.Support.ConfigurationProviderFingerprint;
+
 namespace Monica.Configuration.Services;
 
 internal sealed partial class ConfigurationMutationGroupApplyService
 {
-    private static readonly byte[] VALIDATION_FINGERPRINT_SALT = RandomNumberGenerator.GetBytes(32);
     private const int MAX_INDEPENDENT_SOURCES = 8;
 
     public async Task<ConfigurationMutationGroupValidationPreview> PreviewAsync(
@@ -94,14 +92,36 @@ internal sealed partial class ConfigurationMutationGroupApplyService
             physicalProviders[source.PriorityIndex] = physicalProvider;
         }
 
+        // Resolve every external stable-key path against the exact physical file revision being reviewed.
+        // One ordered preview per file also accounts for index shifts caused by preceding mutations.
+        var externalCandidates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var externalGroups = prepared.Where(static mutation => mutation.Command.Target is ConfigurationExternalSourceMutationTarget)
+            .GroupBy(mutation => ((ConfigurationExternalSourceMutationTarget)mutation.Command.Target).SourceKey,
+                StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (var group in externalGroups)
+        {
+            var physicalRevision = physicalRevisions[group.Key];
+            var boundMutations = group.Select(mutation =>
+            {
+                var target = (ConfigurationExternalSourceMutationTarget)mutation.Command.Target;
+                if (target.ExpectedRevision is not null && target.ExpectedRevision != physicalRevision)
+                    throw new ConfigurationConcurrencyConflictException("The external source changed after review.");
+                return mutation with { Command = mutation.Command with { Target = target with { ExpectedRevision = physicalRevision } } };
+            }).ToArray();
+            var (candidateJson, resolvedMutations) = ConfigurationJsonFileSourceWriter.PreviewMutationBatch(
+                physicalDocuments[group.Key], boundMutations);
+            foreach (var (original, resolved) in group.Zip(resolvedMutations))
+                prepared[prepared.IndexOf(original)] = resolved;
+            externalCandidates[group.Key] = candidateJson;
+        }
+
         foreach (var definition in definitions)
         {
             cancellationToken.ThrowIfCancellationRequested();
             foreach (var (index, physicalProvider) in physicalProviders)
             {
                 if (index < 0 || index >= providers.Length
-                    || !string.Equals(CaptureProviderFingerprint(physicalProvider, definition.SectionPath),
-                        CaptureProviderFingerprint(providers[index], definition.SectionPath), StringComparison.Ordinal))
+                    || !MatchesFile(physicalProvider, providers[index], definition.SectionPath))
                     problems.Add(new ConfigurationMutationValidationProblem
                     {
                         Code = "RuntimeOutOfSync", DefinitionKey = definition.DefinitionKey,
@@ -185,13 +205,6 @@ internal sealed partial class ConfigurationMutationGroupApplyService
                     json = ConfigurationJsonFileSourceWriter.ReadSection(externalDocumentJson, definition.SectionPath)?.Json ?? "{}";
                     var physicalRevision = physicalRevisions[source.SourceKey];
                     evidence.Add(JsonSerializer.Serialize(new { source.SourceKey, physicalRevision, json }));
-                    foreach (var mutation in targetMutations)
-                    {
-                        var observedTarget = (ConfigurationExternalSourceMutationTarget)mutation.Command.Target;
-                        if (observedTarget.ExpectedRevision is not null && observedTarget.ExpectedRevision != physicalRevision)
-                            throw new ConfigurationConcurrencyConflictException("The external source changed after review.");
-                        ReplaceTarget(prepared, mutation, observedTarget with { ExpectedRevision = physicalRevision });
-                    }
                 }
                 if (source is null || source.PriorityIndex < 0 || source.PriorityIndex >= providers.Length)
                 {
@@ -207,13 +220,7 @@ internal sealed partial class ConfigurationMutationGroupApplyService
                 if (targetMutations[0].Command.Target is ConfigurationExternalSourceMutationTarget)
                 {
                     var sourceKey = ((ConfigurationExternalSourceMutationTarget)targetMutations[0].Command.Target).SourceKey;
-                    var sourceMutations = prepared.Where(mutation => mutation.Command.Target is ConfigurationExternalSourceMutationTarget target
-                        && string.Equals(target.SourceKey, sourceKey, StringComparison.OrdinalIgnoreCase));
-                    externalCandidateDocument = ConfigurationJsonFileSourceWriter.PreviewMutationBatch(
-                        externalDocumentJson!, sourceMutations.Select(static mutation => new ConfigurationJsonFileMutation
-                        {
-                            ConfigurationPath = mutation.ConfigurationPath, MutationKind = mutation.Request.MutationKind, Value = mutation.Request.Value
-                        }).ToArray());
+                    externalCandidateDocument = externalCandidates[sourceKey];
                     externalCandidate = ConfigurationJsonFileSourceWriter.ReadSection(externalCandidateDocument, definition.SectionPath);
                     json = externalCandidate?.Json ?? "{}";
                 }
@@ -403,51 +410,6 @@ internal sealed partial class ConfigurationMutationGroupApplyService
         return Fingerprint(string.Join("\n", entries));
     }
 
-    private static string CaptureProviderFingerprint(IConfigurationProvider provider, string path)
-    {
-        if (provider is ChainedConfigurationProvider) provider = new ValidationProviderView(provider, null, string.Empty);
-        var entries = new List<string>();
-        var ancestor = path;
-        while (ancestor.Length > 0)
-        {
-            var separator = ancestor.LastIndexOf(':');
-            ancestor = separator < 0 ? string.Empty : ancestor[..separator];
-            if (provider.TryGet(ancestor, out var value)) entries.Add(JsonSerializer.Serialize(new { ancestor, value }));
-            if (provider is IConfigurationValueShapeProvider shapes && shapes.TryGetShape(ancestor, out var shape))
-                entries.Add($"ancestor-shape:{ancestor}:{shape}");
-        }
-        CaptureProviderValues(provider, path, entries, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-        return Fingerprint(string.Join("\n", entries));
-    }
-
-    private static string CaptureContributionFingerprint(IConfigurationProvider provider, string path)
-    {
-        // The Monica provider merges multiple definition projections. Ancestors can belong to another
-        // definition; this comparison owns only this document's subtree. Adoption guards still freeze ancestors.
-        var entries = new List<string>();
-        CaptureProviderValues(provider, path, entries, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-        return Fingerprint(string.Join("\n", entries));
-    }
-
-    private static void CaptureProviderValues(IConfigurationProvider provider, string path,
-        ICollection<string> entries, ISet<string> visited)
-    {
-        if (!visited.Add(path)) throw new ConfigurationValidationFailedException("A provider exposes a cyclic configuration tree.");
-        if (provider.TryGet(path, out var value)) entries.Add(JsonSerializer.Serialize(new { path, value }));
-        if (provider is IConfigurationValueShapeProvider shapes && shapes.TryGetShape(path, out var shape))
-            entries.Add($"shape:{path}:{shape}");
-        foreach (var key in provider.GetChildKeys([], string.IsNullOrEmpty(path) ? null : path).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
-            CaptureProviderValues(provider, string.IsNullOrEmpty(path) ? key : $"{path}:{key}", entries, visited);
-    }
-
-    private static string Fingerprint(string text)
-    {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(VALIDATION_FINGERPRINT_SALT);
-        hash.AppendData(Encoding.UTF8.GetBytes(text));
-        return $"sha256:{Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()}";
-    }
-
     private sealed record CompleteMutationValidationPlan(
         IReadOnlyList<PreparedConfigurationMutation> Mutations, ConfigurationMutationGroupValidationPreview Preview,
         IReadOnlyList<ProviderAdoptionBaseline> ProviderBaselines, int ProviderCount,
@@ -455,44 +417,4 @@ internal sealed partial class ConfigurationMutationGroupApplyService
 
     private sealed record ProviderAdoptionBaseline(ConfigurationDefinition Definition, int ProviderIndex,
         IConfigurationProvider Provider, string OriginalFingerprint, string? CandidateFingerprint);
-
-    // The candidate root owns these wrappers, never the production providers or their reload lifecycle.
-    private sealed class ValidationProviderView(IConfigurationProvider original, IConfigurationProvider? replacement, string prefix)
-        : IConfigurationProvider, IConfigurationValueShapeProvider
-    {
-        private readonly ConfigurationShapeView? _chainedView = original is ChainedConfigurationProvider
-            { Configuration: IConfigurationRoot chained } ? new ConfigurationShapeView(chained) : null;
-        private bool IsTarget(string key) => prefix.Length == 0 || key.Equals(prefix, StringComparison.OrdinalIgnoreCase)
-            || key.StartsWith(prefix + ":", StringComparison.OrdinalIgnoreCase);
-        public bool TryGet(string key, out string? value)
-        {
-            if (replacement is not null && IsTarget(key)) return replacement.TryGet(key, out value);
-            if (_chainedView is null) return original.TryGet(key, out value);
-            if (_chainedView.TryGetShape(key, out _))
-            {
-                value = _chainedView.GetSection(key).Value;
-                return true;
-            }
-            value = null;
-            return false;
-        }
-        public bool TryGetShape(string path, out ConfigurationValueShape shape)
-        {
-            var provider = replacement is not null && IsTarget(path) ? replacement : original;
-            if (provider is IConfigurationValueShapeProvider shapes) return shapes.TryGetShape(path, out shape);
-            if (ReferenceEquals(provider, original) && _chainedView is not null) return _chainedView.TryGetShape(path, out shape);
-            shape = default;
-            return false;
-        }
-        public IEnumerable<string> GetChildKeys(IEnumerable<string> earlierKeys, string? parentPath) =>
-            replacement is not null && IsTarget(parentPath ?? string.Empty)
-                ? replacement.GetChildKeys(earlierKeys, parentPath)
-                : _chainedView is not null
-                    ? _chainedView.GetSection(parentPath ?? string.Empty).GetChildren().Select(static child => child.Key)
-                        .Concat(earlierKeys).Order(ConfigurationKeyComparer.Instance)
-                    : original.GetChildKeys(earlierKeys, parentPath);
-        public IChangeToken GetReloadToken() => new CancellationChangeToken(CancellationToken.None);
-        public void Load() { }
-        public void Set(string key, string? value) => throw new NotSupportedException("Validation views are read-only.");
-    }
 }

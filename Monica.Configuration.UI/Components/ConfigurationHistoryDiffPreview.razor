@@ -1,4 +1,3 @@
-@inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
 @using Monica.UI.UIDiffHighlight.Models
 @inject ConfigurationFacade Facade
@@ -20,11 +19,35 @@
     }
     else
     {
-        @if (!RecordFocus)
-        {
-            <p class="configuration-history-diff-direction">@L[IsRollbackPreview ? "History:Dialog:RollbackDirection" : CompareWithLive ? "History:Dialog:LiveDirection" : "History:Dialog:DiffDirection"]</p>
-        }
-        <div class="configuration-history-diff-paint-owner">
+        <div class="d-flex flex-wrap align-center justify-space-between gap-2 mb-1">
+            @if (!RecordFocus)
+            {
+                <p class="configuration-history-diff-direction mb-0">@L[IsRollbackPreview ? "History:Dialog:RollbackDirection" : CompareWithLive ? "History:Dialog:LiveDirection" : "History:Dialog:DiffDirection"]</p>
+            }
+            <div class="d-flex flex-wrap align-center gap-2">
+                @if (_hasDriftedContent)
+                {
+                    <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" aria-expanded="@(_revealDrifted ? "true" : "false")" OnClick="ToggleRevealDrifted">
+                        @L[_revealDrifted ? "State:Value:CollapseSchemaRemoved" : "State:Value:ExpandSchemaRemoved"]
+                    </MudButton>
+                }
+                @if (_hasSensitiveContent)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined"
+                               StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                               aria-pressed="@(_revealSensitive ? "true" : "false")"
+                               aria-label="@L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                               OnClick="ToggleRevealSensitive">
+                        @L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]
+                    </MudButton>
+                }
+            </div>
+        </div>
+        var blockCopy = _hasSensitiveContent && !_revealSensitive;
+        <div class="configuration-history-diff-paint-owner"
+             oncopy="@(blockCopy ? "return false" : null)"
+             oncut="@(blockCopy ? "return false" : null)">
             <ConfigurationJsonDiff OriginText="@_originText" NewText="@_targetText" Options="@DiffOptions" ViewMode="@ViewMode" ShowPaths="@(!RecordFocus)"
                                    OriginalLabel="@(OriginalLabel ?? (IsRollbackPreview ? L["Console:Diff:Current"] : CompareWithLive ? L["Console:Diff:After"] : L["Console:Diff:Before"].Value))"
                                    UpdatedLabel="@(UpdatedLabel ?? (IsRollbackPreview ? L["Console:Diff:Rollback"] : CompareWithLive ? L["Console:Diff:Current"] : L["Console:Diff:After"].Value))" MaxBodyHeight="@(RecordFocus ? "19rem" : "22rem")" />
@@ -41,15 +64,24 @@
         MaxCharacterDiffLength = 5000
     };
     private readonly Dictionary<string, ConfigurationDefinition> _definitions = new(StringComparer.OrdinalIgnoreCase);
+    private ConfigurationValueHistory[] _lastRows = [];
+    private Dictionary<string, ConfigurationStoredValue?> _lastCurrent = new(StringComparer.OrdinalIgnoreCase);
+    private bool _lastRollback;
+    private bool _lastLive;
+    private bool _lastSingleValue;
     private string _originText = "null";
     private string _targetText = "null";
+    private bool _hasSensitiveContent;
+    private bool _hasDriftedContent;
+    private bool _revealSensitive;
+    private bool _revealDrifted;
     private string? _inputIdentity;
     private string? _error;
     private long _generation;
     private int _acceptedRowCount;
     private bool _loading;
 
-    /// <summary>Gets immutable history rows used to construct a redacted comparison.</summary>
+    /// <summary>Gets immutable history rows used to construct a schema-aware comparison.</summary>
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> Rows { get; set; } = [];
     /// <summary>Gets whether the comparison shows the current target against a rollback target.</summary>
     [Parameter] public bool CompareWithLive { get; set; }
@@ -83,8 +115,9 @@
         var definitions = new Dictionary<string, ConfigurationDefinition>(_definitions, StringComparer.OrdinalIgnoreCase);
         var loadingChanged = LoadingChanged;
         var generation = ++_generation;
-        // Reserve the identity before a parent callback can re-enter parameter processing.
         _inputIdentity = identity;
+        _revealSensitive = false;
+        _revealDrifted = false;
         _loading = true;
         _error = null;
         try
@@ -105,29 +138,29 @@
                         if (!result.IsFailure() && detail is not null) definitions[key] = detail.Definition;
                     }
 
-                    // Schema age alone does not make a known ordinary path sensitive.
-                    bool Sensitive(ConfigurationValueHistory row) => ConfigurationHistoryValuePrivacy.IsSensitive(row, definitions, Visibility.ShowSensitiveValues);
-                    string Display(string key) => definitions.TryGetValue(key, out var definition) ? definition.DisplayName : key;
                     if (live)
                     {
                         foreach (var row in rows)
                         {
-                            var effective = await Facade.GetEffectiveValueAsync(row.DefinitionKey, row.LogicalPath, Visibility.ShowSensitiveValues);
+                            var effective = await Facade.GetEffectiveValueAsync(row.DefinitionKey, row.LogicalPath);
                             token.ThrowIfCancellationRequested();
                             if (effective.IsFailure() || effective.Data is null) throw new InvalidOperationException(effective.Message ?? L["Common:Errors:LoadFailed"]);
                             current[row.HistoryId] = effective.Data.SnapshotValue;
                         }
                     }
-                    var (origin, target) = ConfigurationHistoryDiffSnapshotBuilder.BuildComparison(rows, rollback, live, current, Sensitive, Display,
-                        TargetDisplay, L["State:Value:Sensitive"], L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"], singleValue);
+
                     token.ThrowIfCancellationRequested();
                     _operations.TryApply(() =>
                     {
                         if (generation != _generation) return;
                         foreach (var pair in definitions) _definitions[pair.Key] = pair.Value;
-                        _originText = origin;
-                        _targetText = target;
+                        _lastRows = rows;
+                        _lastCurrent = current;
+                        _lastRollback = rollback;
+                        _lastLive = live;
+                        _lastSingleValue = singleValue;
                         _acceptedRowCount = rows.Length;
+                        RebuildComparison();
                     });
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -151,6 +184,42 @@
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
+    }
+
+    private void ToggleRevealSensitive()
+    {
+        _revealSensitive = !_revealSensitive;
+        RebuildComparison();
+    }
+
+    private void ToggleRevealDrifted()
+    {
+        _revealDrifted = !_revealDrifted;
+        RebuildComparison();
+    }
+
+    private void RebuildComparison()
+    {
+        string Display(string key) => _definitions.TryGetValue(key, out var definition) ? definition.DisplayName : key;
+        var result = ConfigurationHistoryDiffSnapshotBuilder.BuildSchemaAwareComparison(
+            _lastRows,
+            _lastRollback,
+            _lastLive,
+            _lastCurrent,
+            _definitions,
+            Display,
+            TargetDisplay,
+            L["State:Value:Sensitive"],
+            L["State:Value:SchemaRemoved"],
+            L["State:Value:HiddenBeforeChange"],
+            L["State:Value:HiddenAfterChange"],
+            _revealSensitive,
+            _revealDrifted,
+            _lastSingleValue);
+        _originText = result.Before;
+        _targetText = result.After;
+        _hasSensitiveContent = result.HasSensitiveContent;
+        _hasDriftedContent = result.HasDriftedContent;
     }
 
     private string TargetDisplay(ConfigurationValueHistory row)

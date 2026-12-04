@@ -24,7 +24,7 @@ internal static class ConfigurationComplexDraftDiff
             {
                 case PropertySegment property when current.Json is JsonObject obj && schema.Children.FirstOrDefault(child =>
                     string.Equals(child.Name, property.Name, StringComparison.OrdinalIgnoreCase)) is { } propertySchema:
-                    current = ReadProperty(obj, property.Name);
+                    current = ReadPropertyIgnoreCase(obj, property.Name);
                     schema = propertySchema;
                     break;
                 case DictionaryKeySegment key when current.Json is JsonObject dictionary && schema.DictionaryTemplate is { } dictionaryTemplate:
@@ -56,14 +56,14 @@ internal static class ConfigurationComplexDraftDiff
     {
         if (before.Matches(after)) return;
 
-        if (!schema.IsSensitive && before.Json is JsonObject originalObject && after.Json is JsonObject draftObject)
+        if (before.Json is JsonObject originalObject && after.Json is JsonObject draftObject)
         {
             if (schema.NodeKind == ConfigurationNodeKind.Object)
             {
                 foreach (var child in schema.Children)
                 {
-                    Collect(child, path.Append(new PropertySegment(child.Name)), ReadProperty(originalObject, child.Name),
-                        ReadProperty(draftObject, child.Name), patches);
+                    Collect(child, path.Append(new PropertySegment(child.Name)), ReadPropertyIgnoreCase(originalObject, child.Name),
+                        ReadPropertyIgnoreCase(draftObject, child.Name), patches);
                 }
                 return;
             }
@@ -80,7 +80,7 @@ internal static class ConfigurationComplexDraftDiff
             }
         }
 
-        if (!schema.IsSensitive && before.Json is JsonArray originalList && after.Json is JsonArray draftList
+        if (before.Json is JsonArray originalList && after.Json is JsonArray draftList
             && schema.ListTemplate is { SupportsPerItemMutation: true, ItemKeyPropertyName: { } property } list
             && TryIndexItems(originalList, property, out var oldItems) && TryIndexItems(draftList, property, out var newItems))
         {
@@ -114,12 +114,28 @@ internal static class ConfigurationComplexDraftDiff
 
     private static string? ItemKey(JsonNode? item, string property)
     {
-        if (item is not JsonObject obj || obj[property] is not JsonValue key) return null;
+        if (item is not JsonObject obj) return null;
+        var entry = ReadPropertyIgnoreCase(obj, property);
+        if (!entry.Exists || entry.Json is not JsonValue key) return null;
         return key.TryGetValue<string>(out var text) ? text : key.ToJsonString();
     }
 
     private static ConfigurationDraftValue ReadProperty(JsonObject obj, string key) =>
         new(obj.TryGetPropertyValue(key, out var value), value);
+
+    private static ConfigurationDraftValue ReadPropertyIgnoreCase(JsonObject obj, string key)
+    {
+        if (obj.TryGetPropertyValue(key, out var exact)) return new(true, exact);
+        foreach (var pair in obj)
+        {
+            if (string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return new(true, pair.Value);
+            }
+        }
+
+        return default;
+    }
 }
 
 /// <summary>Distinguishes a missing entry from a configuration value that is explicitly null.</summary>

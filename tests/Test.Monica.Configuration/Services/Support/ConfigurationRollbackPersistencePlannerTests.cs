@@ -1,3 +1,5 @@
+using Monica.Configuration.Abstractions;
+using NSubstitute;
 using Monica.Core.Configuration;
 using AwesomeAssertions;
 using Microsoft.Extensions.Configuration;
@@ -57,6 +59,52 @@ public sealed class ConfigurationRollbackPersistencePlannerTests : IDisposable
         drift.ExpectedSourceRevision.Should().NotBeNullOrEmpty();
     }
 
+    [Fact]
+    public async Task SensitiveObjectAndDictionary_PlanOnlyChangedMembersAcrossTwoFiles()
+    {
+        await WriteInputsAsync("""{"Planner":{"Child":{"Label":"other"},"Map":{"b":"two"}}}""");
+        await File.WriteAllTextAsync(Path.Combine(_directory, "lower.json"),
+            """{"Planner":{"Child":{"Count":81},"Map":{"a":"one"}}}""", TestContext.Current.CancellationToken);
+        using var fixture = CreateFixture();
+        var target = System.Text.Json.Nodes.JsonNode.Parse(fixture.Current.Json)!.AsObject();
+        target["Child"]!["Count"] = 82;
+        target["Map"]!["a"] = "updated";
+        var changes = await fixture.Planner.PlanAsync(fixture.Definition, fixture.Current,
+            target.ToJsonString(), TestContext.Current.CancellationToken);
+        changes.Should().HaveCount(2).And.OnlyContain(change =>
+            change.Status == ConfigurationUnifiedVersionApplyMutationStatus.Ready && change.SourceDisplayName == "lower.json");
+        changes.Should().Contain(change => change.LogicalPath == "Child.Count" && change.CurrentJson == "81");
+    }
+
+    [Theory]
+    [InlineData("[]", "[1]")]
+    [InlineData("[1,2]", "[2,1]")]
+    public async Task DefaultOrLoadedList_DetectsWholeListDrift(string runtimeList, string persistedList)
+    {
+        var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(PlannerOptions));
+        var inspector = Substitute.For<IConfigurationSourceInspector>();
+        var source = new ConfigurationSourceDescriptor { SourceKey = "monica:effective", DisplayName = "store",
+            ProviderType = "test", Kind = ConfigurationSourceKind.MonicaEffectiveStore, IsWritable = true };
+        var path = LogicalPath.FromProperties("Items");
+        inspector.GetSources().Returns(runtimeList == "[]" ? [] : [source]);
+        inspector.GetSourceChain(definition, path).Returns(new ConfigurationSourceChain
+        {
+            DefinitionKey = definition.DefinitionKey, LogicalPath = path, ConfigurationPath = "Planner:Items",
+            Values = runtimeList == "[]" ? [] : [new ConfigurationSourceValue { IsEffective = true, Source = source, DisplayValue = runtimeList }]
+        });
+        var document = new ConfigurationEffectiveValueDocument
+            { DefinitionKey = definition.DefinitionKey, Version = 2, Json = $"{{\"Items\":{persistedList}}}" };
+        var planner = new ConfigurationRollbackPersistencePlanner(inspector, new ConfigurationJsonFileSourceWriter(),
+            new ConfigurationEffectiveValueDocumentEditor(new ConfigurationEffectiveValuePatchEngine(), new ConfigurationStoredValueCodec()),
+            new ConfigurationPathProjector(), new MonicaConfigurationProviderAccessor());
+        var snapshot = new ConfigurationResolvedEffectiveSnapshot($"{{\"Items\":{runtimeList}}}", 1, document);
+        var drifts = await planner.FindRuntimeSourceDriftsAsync(definition, snapshot, TestContext.Current.CancellationToken);
+        var drift = drifts.Should().ContainSingle().Which;
+        drift.Status.Should().Be(ConfigurationUnifiedVersionApplyMutationStatus.RuntimeOutOfSync);
+        drift.CurrentJson.Should().Be(persistedList);
+        drift.TargetJson.Should().Be(runtimeList);
+    }
+
     private async Task WriteInputsAsync(string upperJson)
     {
         Directory.CreateDirectory(_directory);
@@ -104,11 +152,14 @@ public sealed class ConfigurationRollbackPersistencePlannerTests : IDisposable
         public PlannerOptions() { }
         [ConfigurationKeyName("retry-floor")]
         public int Minimum { get; set; } = 7;
-        public PlannerChild? Child { get; set; } = new();
+        [OptionSetting(IsSensitive = true)] public List<int> Items { get; set; } = [];
+        [OptionSetting(IsSensitive = true)] public Dictionary<string, string> Map { get; set; } = [];
+        [OptionSetting(IsSensitive = true)] public PlannerChild? Child { get; set; } = new();
     }
 
     private sealed class PlannerChild
     {
+        public string? Label { get; set; }
         public int Count { get; set; } = 3;
     }
 }

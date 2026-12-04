@@ -71,34 +71,33 @@ internal sealed class ConfigurationSourceInspector(
     /// <summary>
     /// Gets all source values for one managed configuration path.
     /// </summary>
-    public ConfigurationSourceChain GetSourceChain(ConfigurationDefinition definition, LogicalPath logicalPath, bool includeSensitive = false)
+    public ConfigurationSourceChain GetSourceChain(ConfigurationDefinition definition, LogicalPath logicalPath)
     {
-        return GetSourceChains(definition, [logicalPath], includeSensitive)[0];
+        return GetSourceChains(definition, [logicalPath])[0];
     }
 
     /// <inheritdoc />
     public IReadOnlyList<ConfigurationSourceChain> GetSourceChains(
         ConfigurationDefinition definition,
-        IReadOnlyList<LogicalPath> logicalPaths,
-        bool includeSensitive = false)
+        IReadOnlyList<LogicalPath> logicalPaths)
     {
         if (definition.Kind != ConfigurationKind.Startup)
-            return GetSourceChainsCore(definition, logicalPaths, includeSensitive, runtimeContext.Root);
+            return GetSourceChainsCore(definition, logicalPaths, runtimeContext.Root);
         var startup = runtimeContext.StartupOptions
             ?? throw new InvalidOperationException("Startup configuration was not initialized during composition.");
         var candidate = startup.ReadCandidate(definition);
-        var actual = GetSourceChainsCore(definition, logicalPaths, includeSensitive, startup.Snapshot);
-        var current = GetSourceChainsCore(definition, logicalPaths, includeSensitive, candidate.Sources);
+        var actual = GetSourceChainsCore(definition, logicalPaths, startup.Snapshot);
+        var current = GetSourceChainsCore(definition, logicalPaths, candidate.Sources);
         return logicalPaths.Select((path, index) => current[index] with
         {
             Kind = ConfigurationKind.Startup,
             StartupValues = actual[index].Values,
-            StartupActualValue = startup.ProjectValue(definition, path, candidate, actual[index], current[index], includeSensitive)
+            StartupActualValue = startup.ProjectValue(definition, path, candidate, actual[index], current[index])
         }).ToArray();
     }
 
     private IReadOnlyList<ConfigurationSourceChain> GetSourceChainsCore(ConfigurationDefinition definition,
-        IReadOnlyList<LogicalPath> logicalPaths, bool includeSensitive, IConfigurationRoot? root)
+        IReadOnlyList<LogicalPath> logicalPaths, IConfigurationRoot? root)
     {
         if (logicalPaths.Count == 0)
         {
@@ -131,15 +130,43 @@ internal sealed class ConfigurationSourceInspector(
             }
         }
 
-        return logicalPaths
-            .Select(logicalPath => BuildSourceChain(
-                definition,
-                logicalPath,
-                pathProjector.Project(definition.SectionPath, logicalPath),
-                sources,
-                providers,
-                root, includeSensitive))
-            .ToArray();
+        var keyedPaths = logicalPaths.Any(path => path.Segments.Any(segment => segment is ListItemKeySegment));
+        var frozen = keyedPaths ? ConfigurationSnapshot.Capture(root) : null;
+        return logicalPaths.Select(logicalPath =>
+        {
+            var physicalPath = frozen is null || !logicalPath.Segments.Any(segment => segment is ListItemKeySegment)
+                ? pathProjector.Project(definition.SectionPath, logicalPath)
+                : ProjectEffectiveKeyedPath(definition, logicalPath, frozen);
+            return physicalPath is null
+                ? EmptySourceChain(definition, logicalPath, pathProjector.Project(definition.SectionPath, logicalPath))
+                : BuildSourceChain(definition, logicalPath, physicalPath, sources, providers, root);
+        }).ToArray();
+    }
+
+    private static string? ProjectEffectiveKeyedPath(ConfigurationDefinition definition, LogicalPath logicalPath,
+        IConfigurationRoot root)
+    {
+        var physical = definition.SectionPath;
+        for (var index = 0; index < logicalPath.Depth; index++)
+        {
+            var segment = logicalPath.Segments[index];
+            var part = segment.Value;
+            if (segment is ListItemKeySegment key)
+            {
+                var listPath = new LogicalPath(logicalPath.Segments.Take(index).ToArray());
+                var keyName = ConfigurationSchemaNavigator.ResolveNode(definition.Root, listPath)?.ListTemplate?.ItemKeyPropertyName;
+                if (keyName is null) return null;
+                var section = physical.Length == 0 ? (IConfiguration)root : root.GetSection(physical);
+                var matches = section.GetChildren().Where(child =>
+                    string.Equals(child[keyName], key.ItemKey, StringComparison.OrdinalIgnoreCase)).ToArray();
+                if (matches.Length != 1) return null;
+                part = matches[0].Key;
+            }
+
+            physical = physical.Length == 0 ? part : $"{physical}:{part}";
+        }
+
+        return physical;
     }
 
     /// <inheritdoc />
@@ -232,7 +259,7 @@ internal sealed class ConfigurationSourceInspector(
     /// Gets all visible configuration values supplied by each runtime source.
     /// </summary>
     public async Task<IReadOnlyList<ConfigurationSourceInventory>> GetSourceInventoriesAsync(
-        CancellationToken cancellationToken, bool includeSensitive = false)
+        CancellationToken cancellationToken)
     {
         if (runtimeContext.Root is not { } root)
         {
@@ -264,14 +291,14 @@ internal sealed class ConfigurationSourceInspector(
                 foreach (var (configurationPath, value) in EnumerateProviderValues(provider, definition.SectionPath))
                 {
                     var node = ResolveNodeFromConfigurationPath(definition, configurationPath);
-                    var isSensitive = IsSensitiveConfigurationPath(definition, configurationPath);
+                    var isSensitive = definition.IsSensitiveConfigurationPath(configurationPath);
                     if (!suppliedPaths.Add(configurationPath))
                     {
                         PreserveMostRestrictiveSensitivity(
                             entries,
                             source.SourceKey,
                             configurationPath,
-                            isSensitive, includeSensitive);
+                            isSensitive);
                         continue;
                     }
 
@@ -285,7 +312,7 @@ internal sealed class ConfigurationSourceInspector(
                             ConfigurationPath = configurationPath,
                             RelativeConfigurationPath = RelativeConfigurationPath(definition.SectionPath, configurationPath),
                             NodeLabel = node?.DisplayName ?? node?.Name,
-                            DisplayValue = isSensitive && !includeSensitive ? null : value,
+                            DisplayValue = value,
                             IsSensitive = isSensitive
                         }));
 
@@ -357,8 +384,7 @@ internal sealed class ConfigurationSourceInspector(
         IList<SourceInventoryEntry> entries,
         string sourceKey,
         string configurationPath,
-        bool isSensitive,
-        bool includeSensitive)
+        bool isSensitive)
     {
         if (!isSensitive)
         {
@@ -381,7 +407,6 @@ internal sealed class ConfigurationSourceInspector(
             {
                 Item = existing.Item with
                 {
-                    DisplayValue = includeSensitive ? existing.Item.DisplayValue : null,
                     IsSensitive = true
                 }
             };
@@ -390,9 +415,9 @@ internal sealed class ConfigurationSourceInspector(
     }
 
     /// <summary>
-    /// Gets a display-safe JSON file view.
+    /// Gets a workbench JSON file view.
     /// </summary>
-    public async Task<ConfigurationSourceFileView> GetSourceFileViewAsync(string sourceKey, CancellationToken cancellationToken, bool includeSensitive = false)
+    public async Task<ConfigurationSourceFileView> GetSourceFileViewAsync(string sourceKey, CancellationToken cancellationToken)
     {
         var source = GetRequiredSource(sourceKey);
         if (source.Kind != ConfigurationSourceKind.JsonFile || string.IsNullOrWhiteSpace(source.PhysicalPath))
@@ -411,14 +436,10 @@ internal sealed class ConfigurationSourceInspector(
         var root = NormalizeKnownRegexPatternPaths(
             JsonNode.Parse(text, documentOptions: JSON_DOCUMENT_OPTIONS) ?? new JsonObject(),
             definitions);
-        var redacted = false;
-        if (!includeSensitive)
-            root = RedactKnownSensitivePaths(root, definitions, out redacted);
         return new ConfigurationSourceFileView
         {
             Source = source,
-            Content = root.ToJsonString(READABLE_JSON_OPTIONS),
-            HasRedactions = redacted
+            Content = root.ToJsonString(READABLE_JSON_OPTIONS)
         };
     }
 
@@ -436,14 +457,29 @@ internal sealed class ConfigurationSourceInspector(
         };
     }
 
+    internal static IReadOnlyList<ConfigurationSourceChain> GetSnapshotChains(
+        ConfigurationDefinition definition, ConfigurationSnapshot snapshot,
+        IReadOnlyList<ConfigurationSourceDescriptor> sources,
+        IReadOnlyList<(LogicalPath LogicalPath, string ConfigurationPath)> paths)
+    {
+        var providers = snapshot.Providers.ToArray();
+        var contributions = providers.Select((provider, index) =>
+            new RuntimeConfigurationSource(provider, sources[index] with { PriorityIndex = index })).ToArray();
+        return paths.Select(path => BuildSourceChain(definition, path.LogicalPath, path.ConfigurationPath,
+            contributions, providers, snapshot)).Select(chain => chain with
+            {
+                AncestorBarrierSource = chain.AncestorBarrierSource is { } barrier ? sources[barrier.PriorityIndex] : null,
+                Values = chain.Values.Select(value => value with { Source = sources[value.Source.PriorityIndex] }).ToArray()
+            }).ToArray();
+    }
+
     private static ConfigurationSourceChain BuildSourceChain(
         ConfigurationDefinition definition,
         LogicalPath logicalPath,
         string configurationPath,
         IReadOnlyList<RuntimeConfigurationSource> sources,
         IReadOnlyList<IConfigurationProvider> providers,
-        IConfigurationRoot activeRoot,
-        bool includeSensitive)
+        IConfigurationRoot activeRoot)
     {
         var targetNode = ConfigurationSchemaNavigator.ResolveNode(definition.Root, logicalPath);
         var isSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, logicalPath);
@@ -455,7 +491,7 @@ internal sealed class ConfigurationSourceInspector(
                 source.Descriptor,
                 targetNode,
                 configurationPath,
-                isSensitive, includeSensitive);
+                isSensitive);
             if (value is null)
             {
                 continue;
@@ -478,6 +514,8 @@ internal sealed class ConfigurationSourceInspector(
             DefinitionKey = definition.DefinitionKey,
             LogicalPath = logicalPath,
             ConfigurationPath = configurationPath,
+            AncestorBarrierSource = effectiveIndex < 0 ? sources.LastOrDefault(source =>
+                ConfigurationShapeView.HasBarrier(source.Provider, configurationPath))?.Descriptor : null,
             Values = hits
                 .Select(hit => hit with { IsEffective = hit.Source.PriorityIndex == effectiveIndex })
                 .OrderByDescending(hit => hit.Source.PriorityIndex)
@@ -540,8 +578,7 @@ internal sealed class ConfigurationSourceInspector(
         ConfigurationSourceDescriptor source,
         ConfigurationNodeDefinition? targetNode,
         string configurationPath,
-        bool isSensitive,
-        bool includeSensitive)
+        bool isSensitive)
     {
         if (targetNode?.NodeKind == ConfigurationNodeKind.Scalar || targetNode is null)
         {
@@ -549,7 +586,7 @@ internal sealed class ConfigurationSourceInspector(
                 ? new ConfigurationSourceValue
                 {
                     Source = source,
-                    DisplayValue = isSensitive && !includeSensitive ? null : DisplayScalarValue(targetNode, value),
+                    DisplayValue = DisplayScalarValue(targetNode, value),
                     IsSensitive = isSensitive
                 }
                 : null;
@@ -570,13 +607,19 @@ internal sealed class ConfigurationSourceInspector(
                 return new ConfigurationSourceValue
                 {
                     Source = source,
-                    DisplayValue = isSensitive && !includeSensitive ? null : explicitContainer,
+                    DisplayValue = explicitContainer,
                     IsSensitive = isSensitive
                 };
             }
         }
 
-        var node = BuildProviderJsonNode(provider, targetNode, configurationPath, includeSensitive);
+        // An ordinary JSON provider exposes an empty array as a present empty value at this path.
+        // Keep the file as its owner even though it supplies no descendant keys.
+        if (targetNode.NodeKind == ConfigurationNodeKind.List && provider.TryGet(configurationPath, out var flat)
+            && flat == string.Empty && !provider.GetChildKeys([], configurationPath).Any())
+            return new ConfigurationSourceValue { Source = source, DisplayValue = "[]", IsSensitive = isSensitive };
+
+        var node = BuildProviderJsonNode(provider, targetNode, configurationPath);
         if (node is null)
         {
             return null;
@@ -585,7 +628,7 @@ internal sealed class ConfigurationSourceInspector(
         return new ConfigurationSourceValue
         {
             Source = source,
-            DisplayValue = isSensitive && !includeSensitive ? null : node.ToJsonString(READABLE_JSON_OPTIONS),
+            DisplayValue = node.ToJsonString(READABLE_JSON_OPTIONS),
             IsSensitive = isSensitive
         };
     }
@@ -593,34 +636,32 @@ internal sealed class ConfigurationSourceInspector(
     private static JsonNode? BuildProviderJsonNode(
         IConfigurationProvider provider,
         ConfigurationNodeDefinition schema,
-        string configurationPath,
-        bool includeSensitive)
+        string configurationPath)
     {
-        var node = schema.NodeKind switch
+        if (provider is IConfigurationValueShapeProvider shapes && shapes.TryGetShape(configurationPath, out var shape)
+            && !provider.GetChildKeys([], configurationPath).Any())
         {
-            ConfigurationNodeKind.Scalar => BuildProviderScalarNode(provider, schema, configurationPath, includeSensitive),
-            ConfigurationNodeKind.Object => BuildProviderObjectNode(provider, schema, configurationPath, includeSensitive),
-            ConfigurationNodeKind.Dictionary => BuildProviderDictionaryNode(provider, schema, configurationPath, includeSensitive),
-            ConfigurationNodeKind.List => BuildProviderListNode(provider, schema, configurationPath, includeSensitive),
+            if (shape == ConfigurationValueShape.Object) return new JsonObject();
+            if (shape == ConfigurationValueShape.List) return new JsonArray();
+        }
+        return schema.NodeKind switch
+        {
+            ConfigurationNodeKind.Scalar => BuildProviderScalarNode(provider, schema, configurationPath),
+            ConfigurationNodeKind.Object => BuildProviderObjectNode(provider, schema, configurationPath),
+            ConfigurationNodeKind.Dictionary => BuildProviderDictionaryNode(provider, schema, configurationPath),
+            ConfigurationNodeKind.List => BuildProviderListNode(provider, schema, configurationPath),
             _ => null
         };
-        return node is not null && schema.IsSensitive && !includeSensitive ? JsonValue.Create("***") : node;
     }
 
     private static JsonNode? BuildProviderScalarNode(
         IConfigurationProvider provider,
         ConfigurationNodeDefinition schema,
-        string configurationPath,
-        bool includeSensitive)
+        string configurationPath)
     {
         if (!provider.TryGet(configurationPath, out var value))
         {
             return null;
-        }
-
-        if (schema.IsSensitive && !includeSensitive)
-        {
-            return JsonValue.Create("***");
         }
 
         return schema.ValueKind switch
@@ -636,8 +677,7 @@ internal sealed class ConfigurationSourceInspector(
     private static JsonNode? BuildProviderObjectNode(
         IConfigurationProvider provider,
         ConfigurationNodeDefinition schema,
-        string configurationPath,
-        bool includeSensitive)
+        string configurationPath)
     {
         var result = new JsonObject();
         foreach (var child in schema.Children)
@@ -645,8 +685,8 @@ internal sealed class ConfigurationSourceInspector(
             var childPath = string.IsNullOrWhiteSpace(configurationPath)
                 ? child.Name
                 : $"{configurationPath}:{child.Name}";
-            var childNode = BuildProviderJsonNode(provider, child, childPath, includeSensitive);
-            if (childNode is not null)
+            var childNode = BuildProviderJsonNode(provider, child, childPath);
+            if (childNode is not null || provider.TryGet(childPath, out _))
             {
                 result[child.Name] = childNode;
             }
@@ -658,8 +698,7 @@ internal sealed class ConfigurationSourceInspector(
     private static JsonNode? BuildProviderDictionaryNode(
         IConfigurationProvider provider,
         ConfigurationNodeDefinition schema,
-        string configurationPath,
-        bool includeSensitive)
+        string configurationPath)
     {
         if (schema.DictionaryTemplate is null)
         {
@@ -670,8 +709,8 @@ internal sealed class ConfigurationSourceInspector(
         foreach (var childKey in GetOrderedProviderChildKeys(provider, configurationPath))
         {
             var childPath = $"{configurationPath}:{childKey}";
-            var childNode = BuildProviderJsonNode(provider, schema.DictionaryTemplate.ValueTemplate, childPath, includeSensitive);
-            if (childNode is not null)
+            var childNode = BuildProviderJsonNode(provider, schema.DictionaryTemplate.ValueTemplate, childPath);
+            if (childNode is not null || provider.TryGet(childPath, out _))
             {
                 result[childKey] = childNode;
             }
@@ -683,8 +722,7 @@ internal sealed class ConfigurationSourceInspector(
     private static JsonNode? BuildProviderListNode(
         IConfigurationProvider provider,
         ConfigurationNodeDefinition schema,
-        string configurationPath,
-        bool includeSensitive)
+        string configurationPath)
     {
         if (schema.ListTemplate is null)
         {
@@ -695,8 +733,8 @@ internal sealed class ConfigurationSourceInspector(
         foreach (var childKey in GetOrderedProviderChildKeys(provider, configurationPath))
         {
             var childPath = $"{configurationPath}:{childKey}";
-            var childNode = BuildProviderJsonNode(provider, schema.ListTemplate.ItemTemplate, childPath, includeSensitive);
-            if (childNode is not null)
+            var childNode = BuildProviderJsonNode(provider, schema.ListTemplate.ItemTemplate, childPath);
+            if (childNode is not null || provider.TryGet(childPath, out _))
             {
                 result.Add(childNode);
             }
@@ -892,25 +930,6 @@ internal sealed class ConfigurationSourceInspector(
             : "The JSON file directory does not exist or is not writable.";
     }
 
-    private static JsonNode RedactKnownSensitivePaths(
-        JsonNode root,
-        IReadOnlyList<ConfigurationDefinition> definitions,
-        out bool hasRedactions)
-    {
-        hasRedactions = false;
-        foreach (var definition in definitions)
-        {
-            root = RedactPath(
-                root,
-                SplitConfigurationPath(definition.SectionPath),
-                definition.Root,
-                out var definitionRedacted);
-            hasRedactions |= definitionRedacted;
-        }
-
-        return root;
-    }
-
     private static JsonNode NormalizeKnownRegexPatternPaths(
         JsonNode root,
         IReadOnlyList<ConfigurationDefinition> definitions)
@@ -977,128 +996,6 @@ internal sealed class ConfigurationSourceInspector(
     private static string? DisplayScalarValue(ConfigurationNodeDefinition? schema, string? value)
     {
         return value is null || schema is null ? value : ConfigurationRegexTextCodec.NormalizeDisplayValue(schema, value);
-    }
-
-    private static JsonNode RedactPath(
-        JsonNode root,
-        IReadOnlyList<string> segments,
-        ConfigurationNodeDefinition schema,
-        out bool redacted)
-    {
-        if (segments.Count == 0)
-        {
-            return RedactSchemaNode(root, schema, out redacted) ?? root;
-        }
-
-        var current = root;
-        for (var index = 0; index < segments.Count - 1; index++)
-        {
-            current = GetPathChild(current, segments[index]);
-
-            if (current is null)
-            {
-                redacted = false;
-                return root;
-            }
-        }
-
-        var last = segments[^1];
-        if (current is JsonObject currentObject
-            && TryGetCaseInsensitiveProperty(currentObject, last, out var actualName, out var objectValue))
-        {
-            var replacement = RedactSchemaNode(objectValue, schema, out redacted);
-            if (!ReferenceEquals(replacement, objectValue))
-            {
-                currentObject[actualName] = replacement;
-            }
-
-            return root;
-        }
-
-        if (current is JsonArray currentArray
-            && int.TryParse(last, out var lastIndex)
-            && lastIndex >= 0
-            && lastIndex < currentArray.Count)
-        {
-            var currentValue = currentArray[lastIndex];
-            var replacement = RedactSchemaNode(currentValue, schema, out redacted);
-            if (!ReferenceEquals(replacement, currentValue))
-            {
-                currentArray[lastIndex] = replacement;
-            }
-
-            return root;
-        }
-
-        redacted = false;
-        return root;
-    }
-
-    private static JsonNode? RedactSchemaNode(
-        JsonNode? value,
-        ConfigurationNodeDefinition schema,
-        out bool redacted)
-    {
-        if (schema.IsSensitive)
-        {
-            redacted = true;
-            return JsonValue.Create("***");
-        }
-
-        redacted = false;
-        // Walk collection templates against every physical item; wildcard schema paths cannot identify those values directly.
-        switch (value)
-        {
-            case JsonObject jsonObject when schema.NodeKind == ConfigurationNodeKind.Object:
-                foreach (var child in schema.Children)
-                {
-                    if (!TryGetCaseInsensitiveProperty(jsonObject, child.Name, out var actualName, out var childValue))
-                    {
-                        continue;
-                    }
-
-                    var replacement = RedactSchemaNode(childValue, child, out var childRedacted);
-                    redacted |= childRedacted;
-                    if (!ReferenceEquals(replacement, childValue))
-                    {
-                        jsonObject[actualName] = replacement;
-                    }
-                }
-
-                break;
-            case JsonObject jsonObject when schema.NodeKind == ConfigurationNodeKind.Dictionary
-                                            && schema.DictionaryTemplate is { } dictionaryTemplate:
-                foreach (var pair in jsonObject.ToArray())
-                {
-                    var replacement = RedactSchemaNode(
-                        pair.Value,
-                        dictionaryTemplate.ValueTemplate,
-                        out var itemRedacted);
-                    redacted |= itemRedacted;
-                    if (!ReferenceEquals(replacement, pair.Value))
-                    {
-                        jsonObject[pair.Key] = replacement;
-                    }
-                }
-
-                break;
-            case JsonArray jsonArray when schema.NodeKind == ConfigurationNodeKind.List
-                                          && schema.ListTemplate is { } listTemplate:
-                for (var index = 0; index < jsonArray.Count; index++)
-                {
-                    var itemValue = jsonArray[index];
-                    var replacement = RedactSchemaNode(itemValue, listTemplate.ItemTemplate, out var itemRedacted);
-                    redacted |= itemRedacted;
-                    if (!ReferenceEquals(replacement, itemValue))
-                    {
-                        jsonArray[index] = replacement;
-                    }
-                }
-
-                break;
-        }
-
-        return value;
     }
 
     private static JsonNode? GetPathChild(JsonNode? parent, string segment)
@@ -1211,48 +1108,6 @@ internal sealed class ConfigurationSourceInspector(
         }
 
         return current;
-    }
-
-    internal static bool IsSensitiveConfigurationPath(
-        ConfigurationDefinition definition,
-        string configurationPath)
-    {
-        var sectionSegments = SplitConfigurationPath(definition.SectionPath);
-        var pathSegments = SplitConfigurationPath(configurationPath);
-        if (pathSegments.Length < sectionSegments.Length || !HasPrefix(pathSegments, sectionSegments))
-        {
-            return false;
-        }
-
-        var current = definition.Root;
-        if (current.IsSensitive)
-        {
-            return true;
-        }
-
-        for (var index = sectionSegments.Length; index < pathSegments.Length; index++)
-        {
-            current = current.NodeKind switch
-            {
-                ConfigurationNodeKind.Object => current.Children.FirstOrDefault(child =>
-                    string.Equals(child.Name, pathSegments[index], StringComparison.OrdinalIgnoreCase)),
-                ConfigurationNodeKind.Dictionary => current.DictionaryTemplate?.ValueTemplate,
-                ConfigurationNodeKind.List => current.ListTemplate?.ItemTemplate,
-                _ => null
-            };
-
-            if (current is null)
-            {
-                return false;
-            }
-
-            if (current.IsSensitive)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static string[] SplitConfigurationPath(string path)

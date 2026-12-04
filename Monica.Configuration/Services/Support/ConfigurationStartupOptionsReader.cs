@@ -225,12 +225,11 @@ internal sealed class ConfigurationStartupOptionsReader
 
     internal ConfigurationEffectiveValue ProjectValue(ConfigurationDefinition definition, LogicalPath path,
         ConfigurationStartupCandidateSnapshot candidate, ConfigurationSourceChain actualChain,
-        ConfigurationSourceChain candidateChain, bool includeSensitive)
+        ConfigurationSourceChain candidateChain)
     {
         var actual = GetRequired(definition);
         var node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, path);
-        var sensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, path)
-            || node is not null && ConfigurationEffectiveStateReader.ContainsSensitiveValue(node);
+        var sensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, path);
         var editor = new ConfigurationEffectiveValueDocumentEditor(new ConfigurationEffectiveValuePatchEngine(), new ConfigurationStoredValueCodec());
         var actualValue = actual.Json is null ? null : editor.ReadValue(definition, actual.Json, path);
         ConfigurationStoredValue? candidateValue;
@@ -246,12 +245,13 @@ internal sealed class ConfigurationStartupOptionsReader
             StartupStatus = actual.Status,
             LogicalPath = path,
             ConfigurationPath = actualChain.ConfigurationPath,
-            DisplayValue = sensitive && !includeSensitive ? null : ConfigurationEffectiveStateReader.ToDisplayValue(actualValue, node),
+            SnapshotValue = actualValue,
+            DisplayValue = ConfigurationEffectiveStateReader.ToDisplayValue(actualValue, node),
             IsSensitive = sensitive,
             EffectiveSource = actualSource,
             StartupCandidate = new ConfigurationStartupCandidate
             {
-                DisplayValue = sensitive && !includeSensitive ? null : ConfigurationEffectiveStateReader.ToDisplayValue(candidateValue, node),
+                DisplayValue = ConfigurationEffectiveStateReader.ToDisplayValue(candidateValue, node),
                 EffectiveSource = candidateSource,
                 RequiresRestart = actual.Status != ConfigurationStartupStatus.NotRequiredOnHost && (actual.Json is null || !candidate.ValidationReport.IsValid
                     || !ConfigurationJsonSemanticComparer.Equals(actualValue?.Json ?? "null", candidateValue?.Json ?? "null")),

@@ -158,8 +158,10 @@ internal static class ConfigurationDebugValueRedactor
         }
 
         var localKey = rawText[..separatorIndex].Trim();
+        var rawValue = rawText[(separatorIndex + 1)..];
         var key = BuildPath(sectionPath, localKey);
-        var isSensitive = IsSensitiveKey(key) || IsSensitiveValue(rawText[(separatorIndex + 1)..]);
+        var hasValue = !string.IsNullOrEmpty(rawValue.Trim());
+        var isSensitive = hasValue && (IsSensitiveKey(key) || IsSensitiveValue(rawValue));
         var maskedText = isSensitive
             ? $"{rawText[..(separatorIndex + 1)]} {REDACTION_MARKER}"
             : rawText;
@@ -169,7 +171,8 @@ internal static class ConfigurationDebugValueRedactor
     internal static ConfigurationDebugLine FromEntry(ConfigurationDebugEntry entry, int index)
     {
         var value = entry.Value ?? string.Empty;
-        var sensitive = entry.IsSensitive || IsSensitiveKey(entry.Path) || IsSensitiveValue(value);
+        var hasValue = !string.IsNullOrEmpty(value);
+        var sensitive = hasValue && (entry.IsSensitive || IsSensitiveKey(entry.Path) || IsSensitiveValue(value));
         var raw = $"{entry.Path}={value.ReplaceLineEndings("\\n")}";
         return new(index, raw, entry.Path, sensitive, sensitive ? $"{entry.Path}={REDACTION_MARKER}" : raw)
         {

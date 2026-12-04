@@ -38,7 +38,7 @@ internal sealed class ConfigurationObjectValidationWalker
                         if (property is null) throw Fault(definition, path, "validation-member", ConfigurationValidationIssueKind.Contract);
                         return path.Append(new PropertySegment(property.Node.Schema.Name));
                     }).ToArray();
-                    var redact = sensitive || HasSensitiveSubtree(node.Schema)
+                    var sensitiveRule = sensitive || HasSensitiveSubtree(node.Schema)
                         || locations.Any(location => ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, location));
                     foreach (var location in locations)
                     {
@@ -48,9 +48,8 @@ internal sealed class ConfigurationObjectValidationWalker
                             LogicalPath = location,
                             LogicalPaths = Array.AsReadOnly(locations),
                             Node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, location) ?? node.Schema,
-                            IsSensitive = redact,
-                            Message = redact ? "A configuration object rule failed for a sensitive value."
-                                : message ?? "A configuration object rule failed."
+                            IsSensitive = sensitiveRule,
+                            Message = message ?? "A configuration object rule failed."
                         });
                     }
                 }
@@ -79,7 +78,8 @@ internal sealed class ConfigurationObjectValidationWalker
                         string? key;
                         try
                         {
-                            var keyValue = keyProperty?.Property.GetValue(item);
+                            var keyValue = sensitive || list.Schema.IsSensitive || keyProperty?.Node.Schema.IsSensitive != false
+                                ? null : keyProperty.Property.GetValue(item);
                             key = keyValue is null ? null : Convert.ToString(keyValue, CultureInfo.InvariantCulture);
                         }
                         catch (Exception exception) { throw Fault(definition, itemPath, "property-read", inner: exception); }

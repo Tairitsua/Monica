@@ -1,4 +1,3 @@
-@inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -30,19 +29,30 @@
                 <span class="configuration-complex-title-tile"><MoIcon Icon="@MoIcons.Layers" Size="17px" /></span>
                 <div>
                     <div class="configuration-complex-heading-id">
-                        <MoDialogHeading Text="@($"{L["Dialogs:ComplexEditor:Title"]} · {DisplayName(Node)}")" />
-                        <ConfigurationSchemaMetadataChip SchemaVersion="@Definition.SchemaVersion" DefinitionRevision="@Definition.DefinitionRevision"
-                                                         SchemaHash="@Definition.SchemaHash" ValidationContract="@Definition.ValidationContract" />
+                        <MoDialogHeading Text="@($"{L["Dialogs:ComplexEditor:Title"]} · {DisplayName(ActiveNode)}")" />
+                        <ConfigurationSchemaMetadataChip SchemaVersion="@ActiveDefinition.SchemaVersion" DefinitionRevision="@ActiveDefinition.DefinitionRevision"
+                                                         SchemaHash="@ActiveDefinition.SchemaHash" ValidationContract="@ActiveDefinition.ValidationContract" />
                         <span title="@ReloadBehaviorMessage">
                             <ConfigurationBadge Role="@ConfigurationReloadBehaviorFormatter.Role(EffectiveReloadBehavior)">
                                 @ConfigurationReloadBehaviorFormatter.Label(EffectiveReloadBehavior, L)
                             </ConfigurationBadge>
                         </span>
                     </div>
-                    <code>@($"{Definition.DefinitionKey}:{Node.RelativePath.ToCanonicalString()}")</code>
+                    <code>@($"{ActiveDefinition.DefinitionKey}:{ConfigurationUiSensitivity.DisplayPath(ActiveNode.RelativePath, ActiveDefinition.Root)}")</code>
                 </div>
             </div>
             <div class="configuration-complex-tools">
+                @if (ScopeHasSensitiveNodes)
+                {
+                    <button type="button"
+                            class="configuration-complex-icon"
+                            aria-pressed="@Pressed(_revealSensitive)"
+                            aria-label="@EyeLabel"
+                            title="@EyeLabel"
+                            @onclick="ToggleRevealSensitive">
+                        <MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="16px" />
+                    </button>
+                }
                 <div class="configuration-complex-segment" role="group" aria-label="@L["Dialogs:ComplexEditor:Modes:Label"]">
                     <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Visual)" @onclick="() => SetMode(EditorMode.Visual)">@L["Dialogs:ComplexEditor:Modes:Visual"]</button>
                     <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Diff)" @onclick="() => SetMode(EditorMode.Diff)">
@@ -53,7 +63,7 @@
                     </button>
                 </div>
                 <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Braces"
-                           Ripple="false" Disabled="@(_validationErrors.Count > 0)" OnClick="SwitchToJson">
+                           Ripple="false" Disabled="@(_baselineDrifted || _baselineUnavailable || _validationErrors.Count > 0 || _ownershipErrors.Count > 0)" OnClick="SwitchToJson">
                     @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
                 </MudButton>
                 <button type="button" class="configuration-complex-icon" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
@@ -64,7 +74,23 @@
     </TitleContent>
     <DialogContent>
         <div class="configuration-complex-editor">
-            @if (_baselineUnavailable)
+            @if (_baselineDrifted)
+            {
+                <div class="configuration-complex-full">
+                    <MoSemanticCallout Severity="MoVisualRole.Warning">
+                        <p>@L["State:Baseline:DriftedBanner"]</p>
+                        @if (_reloadError is not null)
+                        {
+                            <p>@_reloadError</p>
+                        }
+                        <MudButton Class="mo-vl-button mt-2" Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
+                                   StartIcon="@MoIcons.Refresh" Disabled="@_reloadingSnapshot" OnClick="DiscardStaleAndReloadAsync">
+                            @L["State:Baseline:DiscardAndReload"]
+                        </MudButton>
+                    </MoSemanticCallout>
+                </div>
+            }
+            else if (_baselineUnavailable)
             {
                 <div class="configuration-complex-full">
                     <MoSemanticCallout Severity="MoVisualRole.Warning">@L["ImportExport:JsonEditor:BaselineUnavailable"]</MoSemanticCallout>
@@ -74,6 +100,7 @@
             {
                 var entries = CurrentEntries;
                 var visible = FilteredEntries;
+                var isNullFocus = ReadNode(_focusPath) is null && _focusNode.NodeKind is ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List or ConfigurationNodeKind.Object;
                 <nav class="configuration-complex-breadcrumb" aria-label="@L["Dialogs:ComplexEditor:Breadcrumb"]">
                     <ol>
                         @for (var index = 0; index <= _navigationStack.Count; index++)
@@ -81,12 +108,25 @@
                             var frameIndex = index;
                             var current = index == _navigationStack.Count;
                             var frame = current ? new FocusFrame(_focusNode, _focusPath, _selectedEntryKey) : _navigationStack[index];
+                            var frameKeyMasked = frame.SelectedEntryKey is not null
+                                && IsIdentitySensitive(frame.Node, frame.Path)
+                                && !_revealSensitive;
                             <li>
                                 @if (index > 0) { <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /> }
                                 <button type="button" aria-current="@(current ? "location" : null)" @onclick="() => GoToFrame(frameIndex)">
                                     <span>L@(index + 1)</span>
                                     @DisplayName(frame.Node)
-                                    @if (frame.SelectedEntryKey is { } key && frame.Node.NodeKind != ConfigurationNodeKind.Object) { <code>@key</code> }
+                                    @if (frame.SelectedEntryKey is { } key && frame.Node.NodeKind != ConfigurationNodeKind.Object)
+                                    {
+                                        if (frameKeyMasked)
+                                        {
+                                            <code oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</code>
+                                        }
+                                        else
+                                        {
+                                            <code>@key</code>
+                                        }
+                                    }
                                 </button>
                             </li>
                         }
@@ -111,9 +151,9 @@
                     </div>
                 </nav>
                 <div class="configuration-complex-mobile">
-                    <select aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]" value="@_selectedEntryKey"
-                            disabled="@(entries.Count == 0)" @onchange="e => ActivateAnchor(e.Value?.ToString() ?? string.Empty)">
-                        @foreach (var entry in entries) { <option value="@entry.SelectionKey">@entry.Title</option> }
+                    <select aria-label="@L["Dialogs:ComplexEditor:SelectEntry"]" value="@SelectedEntryDomKey"
+                            disabled="@(entries.Count == 0)" @onchange="e => ActivateAnchorByDomKey(e.Value?.ToString() ?? string.Empty)">
+                        @foreach (var entry in entries) { <option value="@entry.DomKey">@entry.Title</option> }
                     </select>
                     <button type="button" class="configuration-complex-text-action" aria-expanded="@Pressed(_showMobilePatch)" @onclick="() => _showMobilePatch = !_showMobilePatch">
                         <MoIcon Icon="@MoIcons.ListChecks" Size="14px" /> @L["Dialogs:ComplexEditor:PatchPreview"] <span class="configuration-complex-count">@_patches.Count</span>
@@ -133,9 +173,9 @@
                             {
                                 var dirty = ChangesUnder(entry.Path);
                                 var errors = ErrorsUnder(entry.Path);
-                                <button type="button" data-cfg-anchor="@entry.SelectionKey" aria-current="@Pressed(entry.IsSelected)"
+                                <button type="button" data-cfg-anchor="@entry.DomKey" aria-current="@Pressed(entry.IsSelected)"
                                         data-filtered="@Pressed(!MatchesEntryFilter(entry))" data-error="@Pressed(errors > 0)"
-                                        @onclick="() => ActivateAnchor(entry.SelectionKey)" @key="entry.SelectionKey">
+                                        @onclick="() => ActivateAnchor(entry.SelectionKey)" @key="entry.InstanceKey">
                                     <span><code>@entry.Title</code>@Counts(dirty, errors)</span>
                                     @if (!string.IsNullOrWhiteSpace(entry.Subtitle)) { <small>@entry.Subtitle</small> }
                                 </button>
@@ -143,7 +183,17 @@
                         </nav>
                     </aside>
                     <section class="configuration-entry-editor-scroll" data-cfg-scroll="true" tabindex="0" aria-label="@L["Dialogs:ComplexEditor:Modes:Visual"]">
-                        @if (visible.Count == 0)
+                        @if (isNullFocus)
+                        {
+                            <div class="configuration-complex-empty">
+                                <p>@L["Dialogs:ComplexEditor:NullContainer"]</p>
+                                <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" Ripple="false"
+                                           StartIcon="@MoIcons.Add" OnClick="InitializeEmptyFocusContainer">
+                                    @L["Dialogs:ComplexEditor:InitializeEmpty"]
+                                </MudButton>
+                            </div>
+                        }
+                        else if (visible.Count == 0)
                         {
                             <div class="configuration-complex-empty">
                                 <p>@L[entries.Count == 0 ? "Dialogs:ComplexEditor:EmptyCollection" : "Dialogs:ComplexEditor:NoEntryMatch"]</p>
@@ -157,9 +207,11 @@
                         @foreach (var entry in _singleFocus ? visible.Where(e => e.IsSelected).Take(1) : visible)
                         {
                             var collapsed = !_singleFocus && _collapsedEntries.Contains(entry.Path);
-                            <article id="@EntryElementId(entry.SelectionKey)" data-cfg-entry="@entry.SelectionKey" class="configuration-entry-editor-card"
+                            var pathDisplay = FormatPathForDisplay(entry.Path);
+                            var pathMasked = IsEntryPathMasked(entry.Path);
+                            <article id="@EntryElementId(entry.DomKey)" data-cfg-entry="@entry.DomKey" class="configuration-entry-editor-card"
                                      data-active="@Pressed(entry.IsSelected)" data-error="@Pressed(ErrorsUnder(entry.Path) > 0)"
-                                     data-added="@Pressed(ReadOriginalNode(entry.Path) is null)" @key="entry.Path">
+                                     data-added="@Pressed(ReadOriginalNode(entry.Path) is null)" @key="entry.InstanceKey">
                                 <header class="configuration-entry-editor-head">
                                     <div>
                                         <div class="configuration-complex-entry-title">
@@ -175,8 +227,11 @@
                                             @Counts(ChangesUnder(entry.Path), ErrorsUnder(entry.Path))
                                         </div>
                                         <div class="configuration-complex-entry-path">
-                                            <code>@entry.Path.ToCanonicalString()</code>
-                                            <MoCopyButton Value="@entry.Path.ToCanonicalString()" Label="@L["Common:Actions:Copy"]" />
+                                            <code oncopy="@(pathMasked ? "return false" : null)" oncut="@(pathMasked ? "return false" : null)">@pathDisplay</code>
+                                            @if (!pathMasked)
+                                            {
+                                                <MoCopyButton Value="@entry.Path.ToCanonicalString()" Label="@L["Common:Actions:Copy"]" />
+                                            }
                                         </div>
                                     </div>
                                     <div class="configuration-complex-tools">
@@ -208,14 +263,24 @@
                             <div><h3>@L["Dialogs:ComplexEditor:PatchPreview"]</h3><span class="configuration-complex-count">@_patches.Count</span></div>
                         </header>
                         <div class="configuration-complex-patch-body">
+                            @if (_ownershipErrors.Count > 0)
+                            {
+                                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">
+                                    @foreach (var ownerError in _ownershipErrors)
+                                    {
+                                        <p><code>@FormatPathForDisplay(ownerError.Key)</code> · @ownerError.Value</p>
+                                    }
+                                </MoSemanticCallout>
+                            }
                             @if (_validationErrors.Count > 0)
                             {
                                 <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">
                                     <strong>@L["Dialogs:ComplexEditor:ValidationCount", _validationErrors.Count]</strong>
                                     @foreach (var issue in _validationErrors.Take(8))
                                     {
-                                        <button type="button" class="configuration-complex-path-button" @onclick="() => RevealPath(LogicalPath.Parse(issue.Key))">
-                                            <code>@issue.Key</code><span>@issue.Value.Message</span>
+                                        var issuePath = LogicalPath.Parse(issue.Key);
+                                        <button type="button" class="configuration-complex-path-button" @onclick="() => RevealPath(issuePath)">
+                                            <code>@FormatPathForDisplay(issuePath)</code><span>@issue.Value.Message</span>
                                         </button>
                                     }
                                 </MoSemanticCallout>
@@ -227,7 +292,7 @@
                             @foreach (var patch in _patches)
                             {
                                 <button type="button" class="configuration-complex-patch-card" @onclick="() => RevealPath(patch.Path)" @key="patch.Path">
-                                    <span>@PatchKind(patch)<code>@patch.Path.ToCanonicalString()</code></span>
+                                    <span>@PatchKind(patch)<code>@FormatPathForDisplay(patch.Path)</code></span>
                                     @PatchValues(patch)
                                 </button>
                             }
@@ -239,7 +304,8 @@
             else
             {
                 var json = JsonComparison();
-                <div class="configuration-complex-full">
+                var blockJsonCopy = json.HasSensitiveFields && !_revealSensitive;
+                <div class="configuration-complex-full" oncopy="@(blockJsonCopy ? "return false" : null)" oncut="@(blockJsonCopy ? "return false" : null)">
                     @if (_mode == EditorMode.Diff)
                     {
                         <ConfigurationJsonDiff OriginText="@json.OriginText" NewText="@json.TargetText"
@@ -249,7 +315,10 @@
                     {
                         <div class="configuration-complex-full-heading">
                             <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Dialogs:ComplexEditor:FragmentNotice"]</MoSemanticCallout>
-                            <MoCopyButton Value="@json.TargetText" Label="@L["Dialogs:ComplexEditor:CopyJson"]" />
+                            @if (!blockJsonCopy)
+                            {
+                                <MoCopyButton Value="@json.TargetText" Label="@L["Dialogs:ComplexEditor:CopyJson"]" />
+                            }
                         </div>
                         @if (_patches.Count == 0)
                         {
@@ -264,7 +333,7 @@
                                         @foreach (var patch in _patches)
                                         {
                                             <tr @key="patch.Path"><td>@PatchKind(patch)</td>
-                                                <td><button class="configuration-complex-path-button" @onclick="() => RevealPath(patch.Path)"><code>@patch.Path.ToCanonicalString()</code></button></td>
+                                                <td><button class="configuration-complex-path-button" @onclick="() => RevealPath(patch.Path)"><code>@FormatPathForDisplay(patch.Path)</code></button></td>
                                                 <td>@PatchValues(patch)</td>
                                             </tr>
                                         }
@@ -281,9 +350,9 @@
     <DialogActions>
         <div class="configuration-complex-actions">
             <div role="status">
-                @if (_validationErrors.Count > 0)
+                @if (_validationErrors.Count + _ownershipErrors.Count > 0)
                 {
-                    <ConfigurationBadge Role="MoVisualRole.Error">@L["Dialogs:ComplexEditor:ValidationCount", _validationErrors.Count]</ConfigurationBadge>
+                    <ConfigurationBadge Role="MoVisualRole.Error">@L["Dialogs:ComplexEditor:ValidationCount", _validationErrors.Count + _ownershipErrors.Count]</ConfigurationBadge>
                 }
             </div>
             <div>
@@ -323,12 +392,19 @@
             var path = FieldPath(field, ownerPath, schema);
             var error = ValidationIssueFor(field, path);
             var modified = IsFieldModified(path);
+            var fieldSensitive = ConfigurationUiSensitivity.IsSensitivePath(ActiveDefinition.Root, path);
             <div id="@FieldElementId(path)" class="configuration-complex-field" data-focus="@Pressed(path.Equals(_revealedPath))"
                  data-modified="@Pressed(modified)" data-error="@Pressed(error is not null)" @key="path">
                 <header>@FieldLabel(field, modified, error is not null)</header>
                 @if (!string.IsNullOrWhiteSpace(field.Description)) { <p>@field.Description</p> }
-                <ConfigurationScalarEditor Node="@ScalarEditorNode(field, path)" EffectiveValue="@ScalarEditorEffectiveValue(field, path)"
-                                           OriginalText="@OriginalField(path, field)" IsModified="@modified" ValidationIssue="@error"
+                <ConfigurationScalarEditor Node="@ScalarEditorNode(field, path)"
+                                           EffectiveValue="@ScalarEditorEffectiveValue(field, path)"
+                                           IsSensitive="@fieldSensitive"
+                                           ResetScopeKey="@ActiveDefinition.DefinitionKey"
+                                           RevealResetVersion="@_revealResetEpoch"
+                                           OriginalText="@OriginalField(path, field)"
+                                           IsModified="@modified"
+                                           ValidationIssue="@error"
                                            ValueChanged="result => OnScalarFieldChanged(field, ownerPath, schema, result)" />
                 @if (error is not null && !ScalarEditorShowsInlineError(field)) { <p class="configuration-complex-field-error">@error.ValidationError</p> }
             </div>
@@ -337,12 +413,18 @@
         {
             var path = ownerPath.Append(new PropertySegment(field.Name));
             var error = ValidationIssueFor(field, path);
+            var collectionSensitive = ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(ActiveDefinition.Root, path);
             <div id="@FieldElementId(path)" class="configuration-complex-field configuration-complex-wide" data-focus="@Pressed(path.Equals(_revealedPath))"
                  data-modified="@Pressed(IsFieldModified(path))" data-error="@Pressed(error is not null)" @key="path">
                 <header>@FieldLabel(field, IsFieldModified(path), error is not null)</header>
                 @if (!string.IsNullOrWhiteSpace(field.Description)) { <p>@field.Description</p> }
-                <ConfigurationScalarCollectionEditor Node="@ScalarCollectionEditorNode(field, path)" EffectiveValue="@ScalarCollectionEffectiveValue(field, path)"
-                                                     PendingChange="@ScalarCollectionPendingChange(field, path)" ValidationIssue="@error"
+                <ConfigurationScalarCollectionEditor Node="@ScalarCollectionEditorNode(field, path)"
+                                                     EffectiveValue="@ScalarCollectionEffectiveValue(field, path)"
+                                                     IsSensitive="@collectionSensitive"
+                                                     ResetScopeKey="@ActiveDefinition.DefinitionKey"
+                                                     RevealResetVersion="@_revealResetEpoch"
+                                                     PendingChange="@ScalarCollectionPendingChange(field, path)"
+                                                     ValidationIssue="@error"
                                                      ValueChanged="result => OnScalarCollectionChanged(field, path, result)" />
             </div>
         }
@@ -408,8 +490,17 @@
     </ConfigurationBadge>;
 
     private RenderFragment PatchValues(ConfigurationComplexDraftPatch patch) => @<span class="configuration-complex-values">
-        @if (patch.Before.Exists) { <del>@PatchValue(patch, patch.Before)</del> }
+        @{
+            var patchMasked = IsPatchValueMasked(patch);
+        }
+        @if (patch.Before.Exists)
+        {
+            <del oncopy="@(patchMasked ? "return false" : null)" oncut="@(patchMasked ? "return false" : null)">@PatchValue(patch, patch.Before)</del>
+        }
         @if (patch.Before.Exists && patch.After.Exists) { <span>→</span> }
-        @if (patch.After.Exists) { <ins>@PatchValue(patch, patch.After)</ins> }
+        @if (patch.After.Exists)
+        {
+            <ins oncopy="@(patchMasked ? "return false" : null)" oncut="@(patchMasked ? "return false" : null)">@PatchValue(patch, patch.After)</ins>
+        }
     </span>;
 }

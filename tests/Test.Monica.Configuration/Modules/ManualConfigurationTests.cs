@@ -65,7 +65,7 @@ public sealed class ManualConfigurationTests : IDisposable
         state.EffectiveValues.Should().OnlyContain(value => value.IsUnpersisted && value.Version == null);
         var secret = state.EffectiveValues.Single(value => value.LogicalPath == PathFor(nameof(ManualValues.Secret)));
         secret.IsSensitive.Should().BeTrue();
-        secret.DisplayValue.Should().BeNull();
+        secret.DisplayValue.Should().Be("local-secret");
         var chain = (await facade.GetSourceChainAsync(KEY, PathFor(nameof(ManualValues.Maximum)))).Data!;
         chain.Values.Single(value => value.IsEffective).IsUnpersisted.Should().BeTrue();
         chain.Values.Single(value => value.IsEffective).Source.IsWritable.Should().BeFalse();

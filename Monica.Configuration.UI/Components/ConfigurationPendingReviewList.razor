@@ -38,8 +38,12 @@ else
                             <tr @key="change.RequestId">
                                 <td>
                                     <strong>@change.DefinitionDisplayName</strong>
-                                    <code>@change.LogicalPath.ToCanonicalString()</code>
+                                    <code>@(change.PresentationPath ?? ConfigurationUiSensitivity.MaskPath(change.LogicalPath))</code>
                                     <ConfigurationPendingChangeTargetChip Change="change" />
+                                    @if (change.IsBaselineDrifted)
+                                    {
+                                        <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Baseline:DriftedBadge"]</ConfigurationBadge>
+                                    }
                                 </td>
                                 <td>
                                     <div class="configuration-pending-diff-pair">

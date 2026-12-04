@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
-using Monica.Configuration.Services;
 using Monica.Configuration.UI.Localization;
 using Monica.Configuration.UI.Models;
 using Monica.Configuration.UI.State;
@@ -16,10 +15,8 @@ namespace Monica.Configuration.UI.Support;
 /// </summary>
 internal sealed class ConfigurationParameterPackageService(
     ConfigurationFacade facade,
-    ConfigurationEffectiveStateReader effectiveStateReader,
     ConfigurationJsonDraftService draftService,
-    IStringLocalizer<ConfigurationUIResource> localizer,
-    ConfigurationValueVisibility visibility)
+    IStringLocalizer<ConfigurationUIResource> localizer)
 {
     /// <summary>
     /// Creates a versioned export document from current runtime effective values.
@@ -31,7 +28,7 @@ internal sealed class ConfigurationParameterPackageService(
         ConfigurationExportRequest request,
         IProgress<ConfigurationPackageProgress>? progress = null)
     {
-        var includeSensitive = request.IncludeSensitive || visibility.ShowSensitiveValues;
+        var includeSensitive = request.IncludeSensitive;
         var definitions = await LoadExportDefinitionsAsync(request, progress);
 
         var exportedDefinitions = new List<ConfigurationExportDefinition>();
@@ -170,17 +167,55 @@ internal sealed class ConfigurationParameterPackageService(
                 });
             }
 
-            var effectiveValue = await LoadEffectiveValueAsync(definition.DefinitionKey, LogicalPath.Root);
-            var scalarValues = await LoadScalarEffectiveValuesAsync(definition, definition.Root, effectiveValue);
+            var snapshotResult = await facade.GetEditableScopeSnapshotAsync(definition.DefinitionKey, LogicalPath.Root);
+            if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
+            {
+                definitionDiagnostics.Add(new ConfigurationImportDiagnostic
+                {
+                    Severity = ConfigurationImportDiagnosticSeverity.Error,
+                    DefinitionKey = definition.DefinitionKey,
+                    LogicalPath = LogicalPath.Root,
+                    Message = snapshotResult.Message ?? localizer["ImportExport:JsonEditor:BaselineUnavailable"].Value
+                });
+                drafts.Add(new ConfigurationJsonDraftResult
+                {
+                    DefinitionKey = definition.DefinitionKey,
+                    DefinitionDisplayName = definition.DisplayName,
+                    ScopePath = LogicalPath.Root,
+                    IsJsonValid = true,
+                    AnalysisCompleted = false,
+                    MatchesBaseline = false,
+                    Diagnostics = definitionDiagnostics
+                });
+                diagnosticCount += definitionDiagnostics.Count;
+                processedPackageDefinitions++;
+                ReportAnalyzeProgress(
+                    progress,
+                    definitions.Count,
+                    totalPackageDefinitions,
+                    processedPackageDefinitions,
+                    definition.DisplayName,
+                    definition.DefinitionKey,
+                    changeCount,
+                    validationIssueCount,
+                    diagnosticCount);
+                continue;
+            }
+
+            var effectiveValue = snapshot.Scope.Value;
+            var scalarValues = snapshot.Values
+                .ToDictionary(entry => entry.Value.LogicalPath, entry => entry.Value);
             var json = exportedDefinition.Value?.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions) ?? "null";
             var draft = draftService.Analyze(new ConfigurationJsonDraftRequest
             {
-                Definition = definition,
-                ScopeNode = definition.Root,
+                Definition = snapshot.Definition,
+                ScopeNode = snapshot.Definition.Root,
                 EffectiveValue = effectiveValue,
+                EditableScope = snapshot,
                 ScalarEffectiveValues = scalarValues,
                 Json = json,
                 RedactedPaths = exportedDefinition.RedactedPaths.ToHashSet(StringComparer.Ordinal),
+                SkipSensitiveBySchema = !document.IncludeSensitive,
                 // Keep imported state at field granularity so the state page editors can reflect staged values.
                 CompactChanges = false
             });
@@ -228,7 +263,7 @@ internal sealed class ConfigurationParameterPackageService(
     {
         var paths = ConfigurationConcreteScalarPathEnumerator.Enumerate(
             scopeNode,
-            effectiveValue.DisplayValue);
+            effectiveValue.SnapshotValue?.Json ?? effectiveValue.DisplayValue);
         if (definition.Origin == ConfigurationDefinitionOrigin.LocalScan)
         {
             return await LoadLocalScalarEffectiveValuesAsync(definition, effectiveValue.Version, paths);
@@ -248,7 +283,7 @@ internal sealed class ConfigurationParameterPackageService(
         long? effectiveStoreVersion,
         IReadOnlyList<LogicalPath> paths)
     {
-        var result = await facade.GetSourceChainsAsync(definition.DefinitionKey, paths, visibility.ShowSensitiveValues);
+        var result = await facade.GetSourceChainsAsync(definition.DefinitionKey, paths);
         var error = result;
         var chains = result.Data;
         if (result.IsFailure() || chains is null)
@@ -446,10 +481,15 @@ internal sealed class ConfigurationParameterPackageService(
         ConfigurationDefinition definition,
         bool includeSensitive)
     {
-        // Read the complete document before field-level redaction; a masked root cannot reconstruct public siblings.
-        var effectiveValue = await LoadEffectiveValueAsync(definition.DefinitionKey, LogicalPath.Root, includeSensitive: true);
-        var scalarValues = await LoadScalarEffectiveValuesAsync(definition, definition.Root, effectiveValue);
-        var root = ParseJson(effectiveValue.DisplayValue) ?? ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(definition.Root);
+        var snapshotResult = await facade.GetEditableScopeSnapshotAsync(definition.DefinitionKey, LogicalPath.Root);
+        if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
+            throw new InvalidOperationException(snapshotResult.Message ?? localizer["Common:Errors:LoadFailed"].Value);
+
+        definition = snapshot.Definition;
+        var effectiveValue = snapshot.Scope.Value;
+        var rawJson = effectiveValue.SnapshotValue?.Json
+            ?? throw new InvalidOperationException(localizer["Common:Errors:LoadFailed"].Value);
+        var root = JsonNode.Parse(rawJson);
         IReadOnlyList<string> redactedPaths = [];
         if (!includeSensitive)
         {
@@ -466,8 +506,8 @@ internal sealed class ConfigurationParameterPackageService(
             SchemaVersion = definition.SchemaVersion,
             SchemaHash = definition.SchemaHash,
             ValueVersion = effectiveValue.Version,
-            SourceSummary = scalarValues.Values
-                .Select(value => value.EffectiveSource?.DisplayName)
+            SourceSummary = snapshot.Values
+                .Select(entry => entry.Value.EffectiveSource?.DisplayName)
                 .OfType<string>()
                 .Where(static value => !string.IsNullOrWhiteSpace(value))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -496,11 +536,10 @@ internal sealed class ConfigurationParameterPackageService(
     /// </summary>
     /// <param name="definitionKey">The definition key.</param>
     /// <param name="path">The logical path.</param>
-    /// <param name="includeSensitive">Overrides the host disclosure setting for an explicit export request.</param>
     /// <returns>The effective value.</returns>
-    public async Task<ConfigurationEffectiveValue> LoadEffectiveValueAsync(string definitionKey, LogicalPath path, bool? includeSensitive = null)
+    public async Task<ConfigurationEffectiveValue> LoadEffectiveValueAsync(string definitionKey, LogicalPath path)
     {
-        var result = await facade.GetEffectiveValueAsync(definitionKey, path, includeSensitive ?? visibility.ShowSensitiveValues);
+        var result = await facade.GetEffectiveValueAsync(definitionKey, path);
         var error = result;
         var effectiveValue = result.Data;
         if (result.IsFailure() || effectiveValue is null)
@@ -510,64 +549,4 @@ internal sealed class ConfigurationParameterPackageService(
 
         return effectiveValue;
     }
-
-    /// <summary>Loads a shape-preserving JSON editor baseline without disclosing masked values to the caller.</summary>
-    internal async Task<ConfigurationEffectiveValue> LoadJsonEditorValueAsync(
-        ConfigurationDefinition definition,
-        ConfigurationNodeDefinition scope,
-        ConfigurationEffectiveValue? alreadyLoaded = null)
-    {
-        var display = alreadyLoaded ?? await LoadEffectiveValueAsync(definition.DefinitionKey, scope.RelativePath);
-        if (visibility.ShowSensitiveValues || !display.IsSensitive || display.DisplayValue is not null
-            || definition.Kind != ConfigurationKind.Managed || scope.NodeKind == ConfigurationNodeKind.Scalar)
-            return display;
-
-        // Resolve the current schema once and use that same instance to read and redact the snapshot.
-        var current = await LoadDefinitionAsync(definition.DefinitionKey);
-        if (current.SchemaVersion != definition.SchemaVersion || current.DefinitionRevision != definition.DefinitionRevision
-            || !string.Equals(current.SchemaHash, definition.SchemaHash, StringComparison.Ordinal))
-            return display;
-
-        var disclosure = ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(current.Root, scope.RelativePath);
-        if (disclosure is null || disclosure.IsSensitive || disclosure.NodeKind != scope.NodeKind) return display;
-
-        var serverSnapshot = await effectiveStateReader.ReadValueAsync(current, scope.RelativePath, CancellationToken.None, includeSensitive: true);
-        if (serverSnapshot.SnapshotValue is not { } snapshot) return display;
-
-        try
-        {
-            var safe = draftService.RedactForExport(JsonNode.Parse(snapshot.Json), disclosure with { RelativePath = scope.RelativePath },
-                out _, knownPropertiesOnly: true);
-            // Keep optimistic-concurrency metadata from the same read. The raw snapshot stays in this method.
-            return display with
-            {
-                Version = serverSnapshot.Version,
-                IsUnpersisted = serverSnapshot.IsUnpersisted,
-                DisplayValue = safe?.ToJsonString() ?? "null",
-                SnapshotValue = null
-            };
-        }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
-        {
-            return display;
-        }
-    }
-
-    private static JsonNode? ParseJson(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(json);
-        }
-        catch (JsonException)
-        {
-            return JsonValue.Create(json);
-        }
-    }
-
 }

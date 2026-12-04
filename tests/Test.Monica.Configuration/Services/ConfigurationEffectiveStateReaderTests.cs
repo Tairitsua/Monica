@@ -13,7 +13,7 @@ namespace Test.Monica.Configuration.Services;
 public sealed class ConfigurationEffectiveStateReaderTests
 {
     [Fact]
-    public async Task ReadValueAsync_WhenSensitiveValuesAreRequested_ShouldRevealValuesAndKeepAnnotations()
+    public async Task ReadValueAsync_WhenReadingSensitiveValues_ShouldRevealValuesAndKeepAnnotations()
     {
         var definition = CreateDefinition("Definition.Disclosure", "Published", ConfigurationDefinitionOrigin.PublishedMetadata);
         var store = CreateStore();
@@ -22,12 +22,12 @@ public sealed class ConfigurationEffectiveStateReaderTests
         var reader = CreateReader(store, Substitute.For<IConfigurationSourceInspector>(), new ConfigurationBuilder().Build());
         var path = LogicalPath.FromProperties("SecretGroup", "Token");
 
-        var masked = await reader.ReadValueAsync(definition, path, TestContext.Current.CancellationToken);
-        var revealed = await reader.ReadValueAsync(definition, path, TestContext.Current.CancellationToken, includeSensitive: true);
-        var aggregate = await reader.ReadValueAsync(definition, LogicalPath.Root, TestContext.Current.CancellationToken, includeSensitive: true);
-        var state = await reader.ReadDefinitionAsync(definition, TestContext.Current.CancellationToken, includeSensitive: true);
+        var revealed = await reader.ReadValueAsync(definition, path, TestContext.Current.CancellationToken);
+        var aggregate = await reader.ReadValueAsync(definition, LogicalPath.Root, TestContext.Current.CancellationToken);
+        var state = await reader.ReadDefinitionAsync(definition, TestContext.Current.CancellationToken);
 
-        masked.DisplayValue.Should().BeNull();
+        aggregate.IsSensitive.Should().BeFalse();
+        aggregate.SnapshotValue!.Json.Should().Contain("captured-secret");
         revealed.DisplayValue.Should().Be("captured-secret");
         revealed.IsSensitive.Should().BeTrue();
         aggregate.DisplayValue.Should().Contain("captured-dictionary-secret");
@@ -69,7 +69,7 @@ public sealed class ConfigurationEffectiveStateReaderTests
     }
 
     [Fact]
-    public async Task ReadDefinitionsAsync_WhenDefinitionIsLocal_ShouldBatchScalarSourcesAndRedactSensitiveAggregates()
+    public async Task ReadDefinitionsAsync_WhenDefinitionIsLocal_ShouldBatchScalarSourcesAndPreserveAggregates()
     {
         var definition = CreateDefinition("Definition.Local", "Local", ConfigurationDefinitionOrigin.LocalScan);
         var configuration = new ConfigurationBuilder()
@@ -124,21 +124,12 @@ public sealed class ConfigurationEffectiveStateReaderTests
             IsSensitive = false,
             Version = (long?)41
         });
-        GetValue(state, "SecretGroup").Should().BeEquivalentTo(new
-        {
-            DisplayValue = (string?)null,
-            IsSensitive = true
-        });
-        GetValue(state, "SecretGroup.Token").Should().BeEquivalentTo(new
-        {
-            DisplayValue = (string?)null,
-            IsSensitive = true
-        });
-        GetValue(state, "CredentialsByName").Should().BeEquivalentTo(new
-        {
-            DisplayValue = (string?)null,
-            IsSensitive = true
-        });
+        GetValue(state, "SecretGroup").IsSensitive.Should().BeFalse();
+        GetValue(state, "SecretGroup").DisplayValue.Should().Contain("runtime-secret");
+        GetValue(state, "SecretGroup.Token").IsSensitive.Should().BeTrue();
+        GetValue(state, "SecretGroup.Token").DisplayValue.Should().Be("source-secret");
+        GetValue(state, "CredentialsByName").IsSensitive.Should().BeFalse();
+        GetValue(state, "CredentialsByName").SnapshotValue!.Json.Should().Contain("runtime-dictionary-secret");
         sourceInspector.Received(1).GetSourceChains(
             definition,
             Arg.Is<IReadOnlyList<LogicalPath>>(paths => paths.Select(static path => path.ToString())
@@ -208,7 +199,7 @@ public sealed class ConfigurationEffectiveStateReaderTests
                     new ConfigurationSourceValue
                     {
                         Source = source,
-                        DisplayValue = "must-not-be-visible",
+                        DisplayValue = "source-secret",
                         IsEffective = true
                     }
                 ],
@@ -238,21 +229,12 @@ public sealed class ConfigurationEffectiveStateReaderTests
         GetValue(state, "Endpoints").DisplayValue.Should().Contain($"https://{marker}.example");
         GetValue(state, "Map").DisplayValue.Should().Contain($"{marker}-map");
         GetValue(state, "Enabled").DisplayValue.Should().Be("true");
-        GetValue(state, "SecretGroup").Should().BeEquivalentTo(new
-        {
-            DisplayValue = (string?)null,
-            IsSensitive = true
-        });
-        GetValue(state, "SecretGroup.Token").Should().BeEquivalentTo(new
-        {
-            DisplayValue = (string?)null,
-            IsSensitive = true
-        });
-        GetValue(state, "CredentialsByName").Should().BeEquivalentTo(new
-        {
-            DisplayValue = (string?)null,
-            IsSensitive = true
-        });
+        GetValue(state, "SecretGroup").IsSensitive.Should().BeFalse();
+        GetValue(state, "SecretGroup").DisplayValue.Should().Contain($"{marker}-secret");
+        GetValue(state, "SecretGroup.Token").IsSensitive.Should().BeTrue();
+        GetValue(state, "SecretGroup.Token").DisplayValue.Should().Be($"{marker}-secret");
+        GetValue(state, "CredentialsByName").IsSensitive.Should().BeFalse();
+        GetValue(state, "CredentialsByName").SnapshotValue!.Json.Should().Contain($"{marker}-dictionary-secret");
     }
 
     private static ConfigurationEffectiveValue GetValue(ConfigurationDefinitionState state, string path)

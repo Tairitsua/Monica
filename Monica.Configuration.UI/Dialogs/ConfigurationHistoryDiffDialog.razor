@@ -4,7 +4,6 @@
 @inject ConfigurationFacade Facade
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject ConfigurationValueVisibility Visibility
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
@@ -15,7 +14,7 @@
                 <Identity>
                     @if (IsFieldHistory)
                     {
-                        <code class="configuration-history-definition-key">@($"{_pagingRequest?.DefinitionKey}:{_focusPath?.ToCanonicalString()}")</code>
+                        <code class="configuration-history-definition-key">@($"{_pagingRequest?.DefinitionKey}:{(_focusPath is null ? null : ConfigurationUiSensitivity.DisplayPath(_focusPath, _definition?.Root))}")</code>
                     }
                     else if (IsDefinitionHistory)
                     {
@@ -41,7 +40,7 @@
                     }
                     @if (_focusPath is not null)
                     {
-                        <dl><div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@_focusPath.ToCanonicalString()</code></dd></div></dl>
+                        <dl><div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@ConfigurationUiSensitivity.DisplayPath(_focusPath, _definition?.Root)</code></dd></div></dl>
                     }
                 </header>
             }
@@ -75,28 +74,61 @@
                         @foreach (var entry in _entries)
                         {
                             var row = entry.Rows[0];
-                            var (before, after) = TimelineValues(row);
+                            var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(row, _disclosureDefinitions);
+                            var revealed = _revealedHistoryIds.Contains(row.HistoryId);
+                            var expandedDrifted = _expandedDriftedHistoryIds.Contains(row.HistoryId);
+                            var (before, after, hasSensitive, hasDrifted) = TimelineValues(row, revealed, expandedDrifted);
+                            var blockCopy = hasSensitive && !revealed;
                             <li class="configuration-field-history-record" @key="row.HistoryId">
                                 <header>
                                     <div class="configuration-field-history-meta">
                                         <time datetime="@row.ModifiedTime.ToString("O")">@FormatTime(row.ModifiedTime)</time>
                                         <span>· @OperatorText(row)</span>
                                         <span title="@RevisionRange(row, compact: false)">· @RevisionRange(row, compact: true)</span>
+                                        @if (classification.IsSchemaRemovedField || hasDrifted)
+                                        {
+                                            <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
+                                        }
                                     </div>
-                                    <span class="configuration-field-history-target @((row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource
-                                                                                        ? MoVisualRole.Warning : MoVisualRole.Info).ToCssClass())">
-                                        @RecordTarget(row)
-                                    </span>
+                                    <div class="d-flex align-center gap-1">
+                                        @if (classification.IsSchemaRemovedField || hasDrifted)
+                                        {
+                                            <MudButton Size="Size.Small" Variant="Variant.Text" aria-expanded="@(expandedDrifted ? "true" : "false")" OnClick="() => ToggleDriftedHistory(row.HistoryId)">
+                                                @L[expandedDrifted ? "State:Value:CollapseSchemaRemoved" : "State:Value:ExpandSchemaRemoved"]
+                                            </MudButton>
+                                        }
+                                        @if (hasSensitive)
+                                        {
+                                            <MudIconButton Icon="@(revealed ? MoIcons.EyeOff : MoIcons.Eye)"
+                                                           Size="Size.Small"
+                                                           aria-pressed="@(revealed ? "true" : "false")"
+                                                           aria-label="@L[revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                                           title="@L[revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                                           OnClick="() => ToggleRevealedHistory(row.HistoryId)" />
+                                        }
+                                        <span class="configuration-field-history-target @((row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource
+                                                                                            ? MoVisualRole.Warning : MoVisualRole.Info).ToCssClass())">
+                                            @RecordTarget(row)
+                                        </span>
+                                    </div>
                                 </header>
-                                @if (before.Length > 60 || after.Length > 60 || before.Contains('\n') || after.Contains('\n'))
+                                @if (classification.IsSchemaRemovedField && !expandedDrifted)
                                 {
-                                    <ConfigurationJsonDiff OriginText="@before" NewText="@after" ViewMode="EDiffViewMode.Unified" ShowPaths="false"
-                                                           OriginalLabel="@DiffSideLabel(row, before: true)" UpdatedLabel="@DiffSideLabel(row, before: false)"
-                                                           MaxBodyHeight="14rem" />
+                                    <div class="configuration-field-history-values">
+                                        <span>@L["State:Value:SchemaRemoved"]</span>
+                                    </div>
+                                }
+                                else if (before.Length > 60 || after.Length > 60 || before.Contains('\n') || after.Contains('\n'))
+                                {
+                                    <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
+                                        <ConfigurationJsonDiff OriginText="@before" NewText="@after" ViewMode="EDiffViewMode.Unified" ShowPaths="false"
+                                                               OriginalLabel="@DiffSideLabel(row, before: true)" UpdatedLabel="@DiffSideLabel(row, before: false)"
+                                                               MaxBodyHeight="14rem" />
+                                    </div>
                                 }
                                 else
                                 {
-                                    <div class="configuration-field-history-values">
+                                    <div class="configuration-field-history-values" oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
                                         <del aria-label="@($"{L["Console:Diff:Before"]} {before}")">@before</del>
                                         <span aria-hidden="true">→</span>
                                         <ins aria-label="@($"{L["Console:Diff:After"]} {after}")">@after</ins>
@@ -215,7 +247,7 @@
                                 var hasFileTarget = row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource;
                                 <header class="configuration-history-focused-heading">
                                     <div>
-                                        <h3><code>@row.LogicalPath.ToCanonicalString()</code></h3>
+                                        <h3><code>@HistoryPath(row)</code></h3>
                                         <p>@ReasonText(selected.Rows)</p>
                                     </div>
                                     <MudTooltip Text="@SelectedRollbackTooltip">
@@ -235,7 +267,8 @@
                                     <div><dt>@L["Sources:Columns:Source"]</dt><dd>@TargetDisplay(row)</dd></div>
                                     @if (hasFileTarget)
                                     {
-                                        <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(row.SourceConfigurationPath ?? row.ConfigurationPath)</code></dd></div>
+                                        <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(ConfigurationUiSensitivity.DisplayProjectedPath(row.SourceConfigurationPath ?? row.ConfigurationPath,
+                                            row.LogicalPath, _disclosureDefinitions.GetValueOrDefault(row.DefinitionKey)?.Root))</code></dd></div>
                                         <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourcePhysicalPath"]</dt><dd><code>@ValueOrEmpty(row.SourcePhysicalPath)</code></dd></div>
                                         <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourceProvider"]</dt><dd><code>@ValueOrEmpty(row.SourceProviderType)</code></dd></div>
                                     }
@@ -272,7 +305,7 @@
                                             <div class="configuration-history-diff-target-heading"><strong>@DefinitionDisplay(row.DefinitionKey)</strong><span class="configuration-history-diff-badge" data-tone="@TargetTone(new[] { row })">@TargetKindText(new[] { row })</span></div>
                                             <dl class="configuration-history-diff-facts">
                                                 <div><dt>@L["History:Dialog:Definition"]</dt><dd><code>@row.DefinitionKey</code></dd></div>
-                                                <div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@row.LogicalPath.ToCanonicalString()</code></dd></div>
+                                                <div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@HistoryPath(row)</code></dd></div>
                                                 <div><dt>@L["History:Dialog:HistoryRecord"]</dt><dd><code>@row.HistoryId</code></dd></div>
                                                 <div><dt>@L["History:Dialog:Target"]</dt><dd>@TargetDisplay(row)</dd></div>
                                                 @if (row.MutationGroupId is not null)
@@ -282,7 +315,8 @@
                                                 @if (row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
                                                 {
                                                     <div><dt>@L["History:Dialog:SourceProvider"]</dt><dd>@ValueOrEmpty(row.SourceProviderType)</dd></div>
-                                                    <div><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(row.SourceConfigurationPath ?? row.ConfigurationPath)</code></dd></div>
+                                                    <div><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(ConfigurationUiSensitivity.DisplayProjectedPath(row.SourceConfigurationPath ?? row.ConfigurationPath,
+                                            row.LogicalPath, _disclosureDefinitions.GetValueOrDefault(row.DefinitionKey)?.Root))</code></dd></div>
                                                     <div class="configuration-history-diff-fact-wide"><dt>@L["History:Dialog:SourcePhysicalPath"]</dt><dd><code>@ValueOrEmpty(row.SourcePhysicalPath)</code></dd></div>
                                                     <div><dt>@L["History:Dialog:SourceRevisionBefore"]</dt><dd><code>@ValueOrEmpty(row.SourceRevisionBefore)</code></dd></div>
                                                     <div><dt>@L["History:Dialog:SourceRevisionAfter"]</dt><dd><code>@ValueOrEmpty(row.SourceRevisionAfter)</code></dd></div>
@@ -365,6 +399,8 @@
     private readonly List<ConfigurationValueHistory> _loadedRows = [];
     private readonly List<HistoryTimelineEntry> _entries = [];
     private readonly Dictionary<string, ConfigurationDefinition> _disclosureDefinitions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _revealedHistoryIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedDriftedHistoryIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ConfigurationMutationGroup> _groupMetadata = new(StringComparer.Ordinal);
     private ConfigurationHistoryPageRequest? _pagingRequest;
     private HistoryTimelineEntry? _selectedEntry;
@@ -374,8 +410,18 @@
 
     private bool IsDefinitionHistory => _pagingRequest?.DefinitionKey is not null && _focusPath is null && _group is null;
     private bool IsFieldHistory => _pagingRequest?.LogicalPath is not null && _focusPath is not null && _group is null;
-    private string FieldLedgerUrl =>
-        $"configuration/history?definitionKey={Uri.EscapeDataString(_pagingRequest?.DefinitionKey ?? string.Empty)}&path={Uri.EscapeDataString(_focusPath?.ToCanonicalString() ?? string.Empty)}";
+    private string FieldLedgerUrl
+    {
+        get
+        {
+            var url = $"configuration/history?definitionKey={Uri.EscapeDataString(_pagingRequest?.DefinitionKey ?? string.Empty)}";
+            return _focusPath is { } path && ConfigurationUiSensitivity.MaskPath(path, _definition?.Root).Equals(path)
+                ? $"{url}&path={Uri.EscapeDataString(path.ToCanonicalString())}" : url;
+        }
+    }
+
+    private string HistoryPath(ConfigurationValueHistory row) =>
+        ConfigurationUiSensitivity.DisplayPath(row.LogicalPath, _disclosureDefinitions.GetValueOrDefault(row.DefinitionKey)?.Root);
     private bool Busy => _loadingMore || _rollbackOpening;
     private static string Pressed(bool value) => value ? "true" : "false";
 
@@ -416,26 +462,57 @@
         return compact && revision.Length > 13 ? $"{revision[..6]}…{revision[^5..]}" : revision;
     }
 
+    private void ToggleRevealedHistory(string historyId)
+    {
+        if (!_revealedHistoryIds.Remove(historyId)) _revealedHistoryIds.Add(historyId);
+    }
+
+    private void ToggleDriftedHistory(string historyId)
+    {
+        if (!_expandedDriftedHistoryIds.Remove(historyId)) _expandedDriftedHistoryIds.Add(historyId);
+    }
+
     private string RecordValue(ConfigurationValueHistory row)
     {
-        if (ConfigurationHistoryValuePrivacy.IsSensitive(row, _disclosureDefinitions, Visibility.ShowSensitiveValues))
-            return L["State:Value:Sensitive"];
+        var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(row, _disclosureDefinitions);
+        if (classification.IsSchemaRemovedField)
+            return L["State:Value:SchemaChangedBadge"];
 
         if (row.MutationKind == ConfigurationMutationKind.Remove) return L["Console:Diff:Absent"];
+        if (classification.IsSensitive)
+        {
+            return ConfigurationUiSensitivity.HasNonEmptyStoredValue(row.NewValue)
+                ? ConfigurationUiSensitivity.MASK_TEXT
+                : L["Value:States:Empty"].Value;
+        }
+
         return DisplayReceiptValue(row.NewValue.Json);
     }
 
-    private (string Before, string After) TimelineValues(ConfigurationValueHistory row)
+    private (string Before, string After, bool HasSensitive, bool HasDrifted) TimelineValues(
+        ConfigurationValueHistory row,
+        bool revealSensitive,
+        bool revealDrifted)
     {
-        var sensitive = ConfigurationHistoryValuePrivacy.IsSensitive(row, _disclosureDefinitions, Visibility.ShowSensitiveValues);
-        var schema = _definition is not null && !sensitive
-            ? ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(_definition.Root, row.LogicalPath)
-            : null;
+        var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(row, _disclosureDefinitions);
         var before = row.OldValue?.Json;
         var after = row.MutationKind == ConfigurationMutationKind.Remove ? null : row.NewValue.Json;
-        var sanitized = ConfigurationJsonDisplayFormatter.Compare(before, after, schema, L, !sensitive);
+        var isAncestorSensitive = _disclosureDefinitions.TryGetValue(row.DefinitionKey, out var def)
+                                  && classification.ResolvedNode is not null
+                                  && !classification.ResolvedNode.IsSensitive
+                                  && ConfigurationUiSensitivity.IsSensitivePath(def.Root, row.LogicalPath);
+        var sanitized = ConfigurationJsonDisplayFormatter.Compare(
+            before,
+            after,
+            classification.IsSchemaRemovedField ? null : classification.ResolvedNode,
+            L,
+            revealSensitive,
+            revealDrifted,
+            isAncestorSensitive);
         return (before is null ? L["Console:Diff:Absent"] : DisplayReceiptValue(sanitized.OriginText),
-            after is null ? L["Console:Diff:Absent"] : DisplayReceiptValue(sanitized.TargetText));
+            after is null ? L["Console:Diff:Absent"] : DisplayReceiptValue(sanitized.TargetText),
+            sanitized.HasSensitiveFields,
+            sanitized.HasDriftedFields);
     }
 
     private static string DisplayReceiptValue(string json)
@@ -512,7 +589,7 @@
         {
             foreach (var row in orderedRows)
             {
-                _entries.Add(new HistoryTimelineEntry(row.HistoryId, row.LogicalPath.ToCanonicalString(),
+                _entries.Add(new HistoryTimelineEntry(row.HistoryId, HistoryPath(row),
                     TargetDisplay(row), row.ModifiedTime, [row], row.MutationKind, row.Version, TargetColor(row), TimelineIcon(row)));
             }
             _selectedEntry = _entries.FirstOrDefault(entry => _selectedEntry?.Id == entry.Id) ?? _entries.FirstOrDefault();
@@ -644,7 +721,7 @@
     private string TimelineTitle(ConfigurationHistoryDisplayRow row, bool focusedSinglePath)
     {
         return row.IsCollapsed
-            ? row.DisplayPath.ToCanonicalString()
+            ? ConfigurationUiSensitivity.DisplayPath(row.DisplayPath, _disclosureDefinitions.GetValueOrDefault(row.Representative.DefinitionKey)?.Root)
             : TimelineTitle(row.Representative, focusedSinglePath);
     }
 
@@ -652,7 +729,7 @@
     {
         return focusedSinglePath
             ? L["History:Dialog:TimelineFocusedSubtitle", MutationText(row.MutationKind), row.Version]
-            : L["History:Dialog:TimelineRowSubtitle", row.LogicalPath.ToCanonicalString(), TargetDisplay(row)];
+            : L["History:Dialog:TimelineRowSubtitle", HistoryPath(row), TargetDisplay(row)];
     }
 
     private string TimelineSubtitle(ConfigurationHistoryDisplayRow row, bool focusedSinglePath)

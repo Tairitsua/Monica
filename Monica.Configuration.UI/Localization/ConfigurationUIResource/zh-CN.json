@@ -201,16 +201,18 @@
     },
     "Value": {
       "Sensitive": "敏感",
-      "Hidden": "已隐藏",
       "HiddenBeforeChange": "已隐藏值（变更前）",
       "HiddenAfterChange": "已隐藏值（变更后）",
       "HiddenChangedNotice": "一个或多个隐藏值发生变化，具体内容不会显示。",
       "SchemaDriftNotice": "历史 Schema 与当前定义不同。按当前字段的敏感标记显示；无法识别的字段仍会隐藏。",
       "Required": "必填",
-      "RestartNeeded": "需要重启"
+      "RestartNeeded": "需要重启",
+      "SchemaRemoved": "架构已变更（原字段不在当前结构中）",
+      "SchemaChangedBadge": "架构已变更",
+      "ExpandSchemaRemoved": "展开查看历史值",
+      "CollapseSchemaRemoved": "收起历史值"
     },
     "Editor": {
-      "SensitivePlaceholder": "已配置。留空表示不修改密钥。",
       "Required": "值不能为空。",
       "InvalidPattern": "值不符合要求的格式。",
       "InvalidRegexPattern": "正则表达式无效：{0}",
@@ -253,6 +255,11 @@
         "Modified": "已修改项",
         "Deleted": "已移除项"
       }
+    },
+    "Baseline": {
+      "DriftedBanner": "底层配置在暂存草稿后已发生变化。请丢弃过期草稿并加载最新值。",
+      "DiscardAndReload": "丢弃过期草稿并加载最新值",
+      "DriftedBadge": "基线已漂移"
     }
   },
   "Value": {
@@ -610,7 +617,6 @@
       "Fields": {
         "PlannedWrites": "实际持久化计划",
         "BlockingFindings": "阻断来源问题（不会执行写入）",
-        "HiddenPath": "已隐藏的敏感路径",
         "DefinitionRoot": "配置定义根节点",
         "ConfigurationPath": "物理配置路径：{0}",
         "BlockingSource": "由只读来源 {0} 控制",
@@ -633,8 +639,7 @@
       },
       "Validation": {
         "IssueCount": "{0} 个验证问题",
-        "Incompatible": "捕获值不符合当前配置 Schema。",
-        "DetailHidden": "该路径可能包含敏感元数据，详细信息已隐藏。"
+        "Incompatible": "捕获值不符合当前配置 Schema。"
       },
       "Actions": {
         "Apply": "回滚版本",
@@ -691,8 +696,6 @@
     "RevealSensitiveAria": "显示 {0} 的敏感配置值",
     "HideSensitiveAria": "隐藏 {0} 的敏感配置值",
     "Workbench": {
-      "FullVisibilitySearchLabel": "搜索原始调试内容",
-      "FullVisibilitySearchHelp": "搜索包含所有已显示的配置值。",
       "SearchLabel": "搜索安全调试文本",
       "SearchHelp": "隐藏的凭据值不参与搜索。显示某行不会改变搜索范围。",
       "NoMatches": "没有调试行匹配此搜索。"
@@ -799,13 +802,11 @@
     },
     "File": {
       "Title": "配置文件 - {0}",
-      "Redacted": "敏感值已脱敏",
       "SourceKey": "来源标识",
       "PhysicalPath": "物理路径",
       "DeclaredPath": "声明的来源路径",
       "ProviderType": "提供程序类型",
-      "Content": "规范化 JSON",
-      "RedactionHelp": "已注册定义中的已知敏感路径已隐藏，其他文件内容仍会显示。"
+      "Content": "规范化 JSON"
     },
     "Edit": {
       "Title": "编辑来源值",
@@ -870,7 +871,9 @@
       "Saving": "正在保存配置变更",
       "AuditLabel": "审计组标签（必填）",
       "AuditReason": "变更原因（可选）",
-      "DefinitionCount": "{0} 个配置定义"
+      "DefinitionCount": "{0} 个配置定义",
+      "MissingSourceRevision": "缺少外部来源修订号。请刷新配置后重新暂存编辑。",
+      "DriftedBaseline": "一个或多个暂存草稿的基线已漂移。请先丢弃过期草稿并刷新后再保存。"
     },
     "CurrentValue": {
       "Title": "当前值",
@@ -923,7 +926,9 @@
       "CopyJson": "复制 JSON",
       "NoEntryMatch": "没有符合筛选条件的条目。",
       "ValidationCount": "{0} 项验证异常",
-      "FragmentNotice": "此处暂存路径补丁。保存变更组时会验证完整生效配置。"
+      "FragmentNotice": "此处暂存路径补丁。保存变更组时会验证完整生效配置。",
+      "NullContainer": "此容器当前为 null。",
+      "InitializeEmpty": "初始化为空容器"
     }
   },
   "PendingReview": {
@@ -958,7 +963,6 @@
   },
   "ImportExport": {
     "RedactedValue": "***已脱敏***",
-    "RedactedCount": "{0} 个已脱敏",
     "Export": {
       "Title": "导出配置",
       "AllTitle": "导出全部受管配置",
@@ -979,6 +983,7 @@
       "InvalidPackage": "选择的文件不是有效的 Monica 配置包。",
       "PackageMeta": "导出时间 {0}；导出人 {1}；系统版本 {2}。",
       "Staged": "已将 {0} 个修改和 {1} 个验证异常导入暂存区。",
+      "AncestorDraftConflict": "{0} 个导入修改与已有父级草稿冲突，已跳过。请先保存或撤销父级草稿，再导入这些修改。",
       "ProgressReadingPackage": "正在读取配置包...",
       "ProgressAnalyzingDefinitions": "正在分析导入配置定义...",
       "ProgressDefinitions": "已加载当前定义 {0}/{1}；已分析导入定义 {2}/{3}"
@@ -994,10 +999,11 @@
       "BaselineUnavailable": "无法安全确认当前对象或集合的结构，暂不可编辑 JSON。请改为逐项编辑已知的标量值。",
       "PendingStateUnavailable": "无法在此安全保留已暂存的敏感或结构修改。请先保存或撤销这些修改，再编辑 JSON。",
       "NoState": "当前 JSON 不会产生暂存修改或验证异常。",
-      "Subtitle": "以脱敏后的已校验基线编辑 JSON，再分析并应用到草稿。",
+      "Subtitle": "编辑当前配置的 JSON 值，分析变更后即可应用到草稿。",
       "Apply": "应用到草稿",
       "DefinitionTitle": "编辑定义 JSON",
-      "Analyze": "分析变更"
+      "Analyze": "分析变更",
+      "OrderDraftPreserved": "逐项 JSON 修改无法表达当前条目顺序，已有草稿已保留。请先保存或撤销换序，再应用其他 JSON 修改。"
     },
     "Report": {
       "Changes": "{0} 个修改",
@@ -1025,7 +1031,12 @@
       "FormatVersionMismatch": "配置包格式版本 {0} 不是当前格式。",
       "UnknownDefinition": "已跳过未知配置定义：{0}",
       "SchemaVersionMismatch": "Schema 版本不一致。导出版本 {0}，当前版本 {1}。",
-      "SchemaHashMismatch": "{0}（{1}）的 Schema Hash 与当前定义不一致：导入包 {2}，当前 {3}。请核对该配置类的结构变化后再应用。"
+      "SchemaHashMismatch": "{0}（{1}）的 Schema Hash 与当前定义不一致：导入包 {2}，当前 {3}。请核对该配置类的结构变化后再应用。",
+      "MixedSources": "无法整体写入此容器，因为其值来自多个来源（{0}）。",
+      "SkippedSensitivePath": "分享包导入已按目标架构跳过敏感路径“{0}”。",
+      "SkippedSensitiveList": "已按目标架构跳过无键列表“{0}”，因其条目包含敏感字段。",
+      "SkippedSensitiveKeyedList": "已按目标架构跳过带键列表“{0}”，因其稳定键属于敏感字段。",
+      "SkippedSensitiveRemoval": "分享包导入已保留目标环境中包含敏感字段的现有项“{0}”。"
     }
   },
   "Common": {
@@ -1195,8 +1206,6 @@
     "Refreshing": "刷新中…",
     "Manual": "手动模式 · 维护只读",
     "StartupOnly": "仅启动输入",
-    "Masked": "敏感值默认隐藏",
-    "Visible": "敏感值可见",
     "Governance": "治理",
     "Live": "实时值",
     "MissingField": "当前定义中没有字段 {0}。",
@@ -1265,13 +1274,11 @@
       "FilterSensitiveOnly": "仅疑似凭据",
       "MatchingLines": "匹配行",
       "CopySafe": "复制当前安全输出",
-      "VisibleFinding": "共加载 {0}，覆盖 {1}，当前启用 {2}。",
       "MaskedFinding": "共加载 {0}，覆盖 {1}。启发式遮蔽适用于 {2}。",
       "Reveal": "显示",
       "Hide": "隐藏",
       "FindingLines": "{0} 行原始配置",
       "FindingProviders": "{0} 个提供程序",
-      "PlaintextFinding": "完整明文显示",
       "CredentialLines": "{0} 行疑似凭据",
       "PolicyFinding": " Application:DebugMode · {0}。"
     },
@@ -1406,5 +1413,24 @@
     },
     "Stale": "刷新失败，当前显示上次于 {0} 接收的记录。",
     "ManualNote": "可以检查配置。手动模式下，宿主限制配置维护和快照删除。"
+  },
+  "Sensitive": {
+    "Actions": {
+      "Reveal": "显示敏感值",
+      "Hide": "隐藏敏感值",
+      "RevealJson": "显示并编辑 JSON",
+      "MaskJson": "重新遮罩 JSON"
+    },
+    "EntryFallback": "条目 #{0}",
+    "MaskBanner": {
+      "JsonTitle": "此 JSON 范围包含敏感值",
+      "JsonDescription": "敏感值默认已遮罩。点击下方按钮展开查看或编辑；重新遮罩会保留当前未应用的草稿。",
+      "JsonDraftPreserved": "重新遮罩期间已保留未应用的 JSON 草稿。"
+    },
+    "Validation": {
+      "CodeRuleHidden": "敏感对象校验规则未通过。",
+      "RevealDetail": "显示校验详情",
+      "HideDetail": "隐藏校验详情"
+    }
   }
 }

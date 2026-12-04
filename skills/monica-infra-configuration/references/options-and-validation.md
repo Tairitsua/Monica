@@ -44,7 +44,7 @@ public sealed class OptionsOrders : IValidatableObject
 Key declaration and rule traps:
 - **Section vs DefinitionKey vs aliases:** `Orders` is the binding section; `DefinitionKey` (`orders`, defaulting to CLR full name) identifies the definition in `ConfigurationFacade` calls. Configuration keys and logical paths use aliases (`minimum`), whereas `ValidationResult.MemberNames` must return immediate **CLR property names** (`nameof(MinimumBatchSize)`). Unknown member names cause a contract fault.
 - **Pure rules only:** `IValidatableObject.Validate` runs synchronously with a value-only `ValidationContext` (no DI, no I/O). Supported portable attributes are `Required`, `Range`, `RegularExpression`, `MaxLength`, `MinLength`, `StringLength`, and enum allowed values; custom `ValidationAttribute` types are rejected during scanning.
-- **Sensitive values:** mark sensitive fields with `[OptionSetting]`; keep rule error messages value-free (Monica suppresses rule messages automatically on sensitive subtrees).
+- **Sensitive values:** mark sensitive fields with `[OptionSetting]`; keep rule error messages value-free. Workbench preflight retains the original rule message. Runtime and Startup diagnostics suppress sensitive object-rule messages, including failures attached to an ordinary sibling.
 - **Binding shape:** provider precedence preserves explicit `null` and empty containers (a higher empty/null container clears lower descendants).
 
 ## Validation coverage and runtime policies

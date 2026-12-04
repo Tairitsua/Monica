@@ -1,5 +1,4 @@
 @implements IAsyncDisposable
-@inject ConfigurationValueVisibility Visibility
 @using System.Text.Json.Nodes
 @using System.Text
 @using Monica.Configuration.Services.Support
@@ -51,6 +50,15 @@ else
                         <span><strong>@group.DisplayName</strong><code>@group.DefinitionKey</code></span>
                     </button>
                     <div class="configuration-definition-diff-actions">
+                        @if (group.HasSensitiveFields)
+                        {
+                            <MudIconButton Icon="@(group.RevealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                                           Size="Size.Small"
+                                           aria-pressed="@(group.RevealSensitive ? "true" : "false")"
+                                           aria-label="@L[group.RevealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                           title="@L[group.RevealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                           OnClick="() => ToggleGroupSensitive(group)" />
+                        }
                         @if (group.ChangeCount > 0) { <ConfigurationBadge Role="MoVisualRole.Primary">@($"+{group.ChangeCount}")</ConfigurationBadge> }
                         @if (group.ValidationIssues.Count > 0) { <ConfigurationBadge Role="MoVisualRole.Error">@L["PendingReview:IssueCount", group.ValidationIssues.Count]</ConfigurationBadge> }
                         @if (UndoRequested.HasDelegate)
@@ -128,9 +136,24 @@ else
         }
         else if (group.HasPreview)
         {
-            <ConfigurationJsonDiff OriginText="@group.OriginJson" NewText="@group.TargetJson" Options="@DiffOptions"
-                                   ViewMode="@viewMode" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]"
-                                   Flush="@(!Compact)" MaxBodyHeight="@(Compact ? "30rem" : "22rem")" />
+            var blockCopy = group.HasSensitiveFields && !group.RevealSensitive;
+            @if (Compact && group.HasSensitiveFields)
+            {
+                <div class="d-flex justify-end mb-1">
+                    <MudButton Size="Size.Small" Variant="Variant.Text"
+                               StartIcon="@(group.RevealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                               aria-pressed="@(group.RevealSensitive ? "true" : "false")"
+                               aria-label="@L[group.RevealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                               OnClick="() => ToggleGroupSensitive(group)">
+                        @L[group.RevealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]
+                    </MudButton>
+                </div>
+            }
+            <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
+                <ConfigurationJsonDiff OriginText="@group.OriginJson" NewText="@group.TargetJson" Options="@DiffOptions"
+                                       ViewMode="@viewMode" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]"
+                                       Flush="@(!Compact)" MaxBodyHeight="@(Compact ? "30rem" : "22rem")" />
+            </div>
         }
     </div>;
 
@@ -288,11 +311,15 @@ else
                     var originJson = await LoadOriginJsonAsync(group.DefinitionKey);
                     token.ThrowIfCancellationRequested();
                     var targetJson = ApplyChanges(definition, originJson, group.Changes);
-                    var display = ConfigurationJsonDisplayFormatter.Compare(originJson, targetJson, definition.Root, L, Visibility.ShowSensitiveValues);
+                    var display = ConfigurationJsonDisplayFormatter.Compare(originJson, targetJson, definition.Root, L, revealSensitive: group.RevealSensitive);
                     _operations.TryApply(() =>
                     {
+                        group.Definition = definition;
+                        group.RawOriginJson = originJson;
+                        group.RawTargetJson = targetJson;
                         group.OriginJson = display.OriginText;
                         group.TargetJson = display.TargetText;
+                        group.HasSensitiveFields = display.HasSensitiveFields;
                         group.HasPreview = true;
                     });
                 }
@@ -335,7 +362,7 @@ else
     private async Task<string> LoadOriginJsonAsync(string definitionKey)
     {
         // A masked root drops ordinary siblings. Redact individual paths after assembling both complete snapshots.
-        var result = await Facade.GetEffectiveValueAsync(definitionKey, LogicalPath.Root, includeSensitive: true);
+        var result = await Facade.GetEffectiveValueAsync(definitionKey, LogicalPath.Root);
         var error = result;
         var value = result.Data;
         if (result.IsFailure() || value is null)
@@ -376,6 +403,21 @@ else
         return JsonNode.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json) ?? new JsonObject();
     }
 
+    private void ToggleGroupSensitive(DefinitionDiffGroup group)
+    {
+        if (group.Definition is null) return;
+        group.RevealSensitive = !group.RevealSensitive;
+        var display = ConfigurationJsonDisplayFormatter.Compare(
+            group.RawOriginJson,
+            group.RawTargetJson,
+            group.Definition.Root,
+            L,
+            revealSensitive: group.RevealSensitive);
+        group.OriginJson = display.OriginText;
+        group.TargetJson = display.TargetText;
+        group.HasSensitiveFields = display.HasSensitiveFields;
+    }
+
     private sealed record DefinitionDiffGroup(
         string DefinitionKey,
         string DisplayName,
@@ -387,7 +429,12 @@ else
         public bool IsPreviewLoading { get; set; }
         public bool HasPreview { get; set; }
         public string? PreviewError { get; set; }
+        public ConfigurationDefinition? Definition { get; set; }
+        public string RawOriginJson { get; set; } = "{}";
+        public string RawTargetJson { get; set; } = "{}";
         public string OriginJson { get; set; } = "{}";
         public string TargetJson { get; set; } = "{}";
+        public bool HasSensitiveFields { get; set; }
+        public bool RevealSensitive { get; set; }
     }
 }
