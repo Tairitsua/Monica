@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Authentication.Services;
@@ -72,6 +73,22 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         module.AfterIfPresent<ModuleCors>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static localization => localization.AddResource<AuthorityResource>());
+    }
+
+    /// <inheritdoc />
+    public override void ConfigureBuilder(ModuleBuilderContext<ModuleAuthenticationOption> context)
+    {
+        // The host environment is readable only from the host builder, so this check cannot live in ValidateOptions.
+        if (!context.HostApplicationBuilder.Environment.IsDevelopment()
+            && string.Equals(Option.Secret, ModuleAuthenticationOption.PLACEHOLDER_SECRET, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(ModuleAuthenticationOption)}.{nameof(ModuleAuthenticationOption.Secret)} keeps its built-in " +
+                $"placeholder outside the {Environments.Development} environment. The placeholder is publicly known, so " +
+                $"tokens signed with it cannot be trusted. Set a host-owned secret with at least 128 bits of entropy through " +
+                $"{nameof(ModuleAuthenticationBuilderExtensions.AddAuthentication)}(options => options.Secret = ...) " +
+                $"before running outside {Environments.Development}.");
+        }
     }
 
     public override void ConfigureServices(ModuleContext<ModuleAuthenticationOption> context)
@@ -211,10 +228,15 @@ public class ModuleAuthenticationOption : ModuleOptions<ModuleAuthentication>
     /// Gets or sets the stable secret used to sign access and refresh tokens.
     /// </summary>
     /// <remarks>
-    /// The built-in value is a development placeholder. Production hosts must supply protected key material
-    /// with at least 128 bits of entropy and preserve it for the intended token-validation lifetime.
+    /// The built-in value is a development placeholder. Outside the
+    /// <see cref="Microsoft.Extensions.Hosting.Environments.Development"/> environment, composition fails while this
+    /// property still holds that placeholder. Supply protected key material with at least 128 bits of entropy and
+    /// preserve it for the intended token-validation lifetime. Development keeps the placeholder so a local host
+    /// starts without configuration.
     /// </remarks>
-    public string Secret { get; set; } = nameof(Secret) + nameof(Secret);
+    public string Secret { get; set; } = PLACEHOLDER_SECRET;
+
+    internal const string PLACEHOLDER_SECRET = nameof(Secret) + nameof(Secret);
 
     /// <summary>
     /// Gets or sets the issuer that generated and validates Monica JWTs.
