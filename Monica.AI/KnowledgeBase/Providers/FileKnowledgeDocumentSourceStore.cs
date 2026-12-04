@@ -11,8 +11,8 @@ namespace Monica.AI.KnowledgeBase.Providers;
 internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeBaseOption> options)
     : IKnowledgeDocumentSourceStore
 {
-    private readonly string _rootPath =
-        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.UploadedDocumentSourceRootPath);
+    private readonly string _rootPath = Path.GetFullPath(
+        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.UploadedDocumentSourceRootPath));
 
     private readonly SemaphoreSlim _lock = new(1, 1);
 
@@ -89,7 +89,7 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
 
     public async Task DeleteKnowledgeBaseAsync(string knowledgeBaseId, CancellationToken ct = default)
     {
-        var kbRoot = Path.Combine(_rootPath, SanitizeSegment(knowledgeBaseId));
+        var kbRoot = GetKnowledgeBaseRoot(knowledgeBaseId);
 
         await _lock.WaitAsync(ct);
         try
@@ -107,16 +107,21 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
         }
     }
 
+    /// <summary>
+    /// Resolves the full path of one stored document. Throws <see cref="UnauthorizedAccessException"/> when the
+    /// knowledge base ID or document path would resolve outside the knowledge base's own directory.
+    /// </summary>
     private string GetContentFilePath(string knowledgeBaseId, string documentPath)
     {
-        var sanitizedKnowledgeBaseId = SanitizeSegment(knowledgeBaseId);
+        var knowledgeBaseRoot = GetKnowledgeBaseRoot(knowledgeBaseId);
         var normalizedPath = (documentPath ?? string.Empty).Replace('\\', '/').Trim('/');
 
+        // Sanitize before dropping dot segments: trimming or character replacement can turn an
+        // otherwise harmless segment into "." or "..".
         var segments = normalizedPath
             .Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .Where(segment => segment is not "." and not "..")
             .Select(SanitizeSegment)
-            .Where(segment => !string.IsNullOrWhiteSpace(segment))
+            .Where(segment => segment is not "." and not "..")
             .ToList();
 
         if (segments.Count == 0)
@@ -130,9 +135,40 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
             segments[^1] = $"{fileName}.txt";
         }
 
-        var relativePath = Path.Combine(segments.ToArray());
-        return Path.Combine(_rootPath, sanitizedKnowledgeBaseId, relativePath);
+        var fullPath = Path.GetFullPath(Path.Combine(knowledgeBaseRoot, Path.Combine(segments.ToArray())));
+        if (!fullPath.StartsWith(knowledgeBaseRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException(
+                $"Document path '{documentPath}' resolves outside the source directory of knowledge base '{knowledgeBaseId}'.");
+        }
+
+        return fullPath;
     }
+
+    /// <summary>
+    /// Resolves the directory that owns one knowledge base's content. The result ends with a directory separator,
+    /// so prefix comparisons cannot accept a sibling directory that merely shares the same name prefix.
+    /// </summary>
+    private string GetKnowledgeBaseRoot(string knowledgeBaseId)
+    {
+        var root = EnsureTrailingDirectorySeparator(_rootPath);
+        var knowledgeBaseRoot = EnsureTrailingDirectorySeparator(
+            Path.GetFullPath(Path.Combine(root, SanitizeSegment(knowledgeBaseId))));
+
+        // A sanitized "." resolves to the root itself and ".." to its parent; a knowledge base must own
+        // a directory strictly below the root.
+        if (!knowledgeBaseRoot.StartsWith(root, StringComparison.OrdinalIgnoreCase)
+            || knowledgeBaseRoot.Length == root.Length)
+        {
+            throw new UnauthorizedAccessException(
+                $"Knowledge base '{knowledgeBaseId}' has no source directory inside the configured document source root.");
+        }
+
+        return knowledgeBaseRoot;
+    }
+
+    private static string EnsureTrailingDirectorySeparator(string path)
+        => path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
 
     private static string SanitizeSegment(string value)
     {
