@@ -164,40 +164,7 @@ internal sealed class ReadOnlyFileAccessService(
         var effectiveOffset = Math.Max(0, offset);
         var effectiveMaxResults = Clamp(maxResults, 1, options.MaxResults, options.DefaultResults);
         var maxSearchLineCharacters = Math.Max(1, options.MaxSearchLineCharacters);
-        var args = new List<string>
-        {
-            "--json",
-            "--hidden",
-            "--max-columns",
-            maxSearchLineCharacters.ToString(),
-            "--max-columns-preview",
-            "--glob",
-            "!.git/**",
-            "--glob",
-            "!.hg/**",
-            "--glob",
-            "!.svn/**"
-        };
-
-        if (ignoreCase)
-        {
-            args.Add("-i");
-        }
-
-        if (effectiveContextLines > 0)
-        {
-            args.Add("-C");
-            args.Add(effectiveContextLines.ToString());
-        }
-
-        if (!string.IsNullOrWhiteSpace(glob))
-        {
-            args.Add("--glob");
-            args.Add(glob.Trim());
-        }
-
-        args.Add(pattern);
-        args.Add(searchPath);
+        var args = BuildSearchArguments(pattern, searchPath, glob, ignoreCase, effectiveContextLines, maxSearchLineCharacters);
 
         var output = await RunRipgrepAsync(args, treatExitCodeOneAsSuccess: true, ct).ConfigureAwait(false);
         var parsed = ParseRipgrepSearch(output, root, effectiveOffset, effectiveMaxResults, maxSearchLineCharacters);
@@ -288,6 +255,68 @@ internal sealed class ReadOnlyFileAccessService(
             hasMore,
             nextOffset,
             hasMore ? "More files may exist. Increase offset to continue from the next result window." : null);
+    }
+
+    /// <summary>
+    /// Builds the ripgrep argument list for one content search.
+    /// </summary>
+    /// <param name="pattern">Model-supplied pattern to search for. A leading <c>-</c> is part of the pattern.</param>
+    /// <param name="searchPath">Absolute directory to search.</param>
+    /// <param name="glob">Optional file glob filter.</param>
+    /// <param name="ignoreCase">Whether matching ignores case.</param>
+    /// <param name="contextLines">Context lines before and after each match. Zero omits the option.</param>
+    /// <param name="maxSearchLineCharacters">Maximum characters ripgrep prints for one matching line.</param>
+    /// <returns>The arguments to pass to ripgrep, in order.</returns>
+    /// <remarks>
+    /// The pattern may begin with <c>-</c>. It follows the end-of-options marker, so ripgrep always reads it as the
+    /// pattern to search for and never as an option.
+    /// </remarks>
+    internal static IReadOnlyList<string> BuildSearchArguments(
+        string pattern,
+        string searchPath,
+        string? glob,
+        bool ignoreCase,
+        int contextLines,
+        int maxSearchLineCharacters)
+    {
+        var args = new List<string>
+        {
+            "--json",
+            "--hidden",
+            "--max-columns",
+            maxSearchLineCharacters.ToString(),
+            "--max-columns-preview",
+            "--glob",
+            "!.git/**",
+            "--glob",
+            "!.hg/**",
+            "--glob",
+            "!.svn/**"
+        };
+
+        if (ignoreCase)
+        {
+            args.Add("-i");
+        }
+
+        if (contextLines > 0)
+        {
+            args.Add("-C");
+            args.Add(contextLines.ToString());
+        }
+
+        if (!string.IsNullOrWhiteSpace(glob))
+        {
+            args.Add("--glob");
+            args.Add(glob.Trim());
+        }
+
+        // Model-supplied text: stop option parsing first so a leading '-' cannot turn the pattern into an option.
+        args.Add("--");
+        args.Add(pattern);
+        args.Add(searchPath);
+
+        return args;
     }
 
     private async Task<string> RunRipgrepAsync(
