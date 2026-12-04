@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Monica.Modules;
@@ -11,6 +12,7 @@ namespace Monica.StateStore.StackExchange.Connection;
 /// </summary>
 public class RedisConnectionFactory(ILogger<RedisConnectionFactory> logger) : IRedisConnectionFactory
 {
+    private static long _nextAttemptId;
     private readonly object _lifetimeLock = new();
     private readonly List<ConnectionMultiplexer> _sentinelConnections = [];
     private bool _disposed;
@@ -35,21 +37,14 @@ public class RedisConnectionFactory(ILogger<RedisConnectionFactory> logger) : IR
         ThrowIfDisposed();
         var connectionOptions = BuildConnectionOptions(configuration, connectionType);
 
-        logger.LogInformation("Creating Redis [{Mode}] connection to {Host}:{Port}",
-            connectionType, configuration.Host, configuration.Port);
+        var attempt = new ConnectionAttempt(Interlocked.Increment(ref _nextAttemptId), Stopwatch.GetTimestamp(),
+            configuration.Host, configuration.Port);
+        logger.LogInformation("Creating Redis [{Mode}] connection to {Host}:{Port} (attempt {ConnectionAttempt})",
+            connectionType, attempt.Host, attempt.Port, attempt.Id);
 
-        try
-        {
-            return connectionType == ERedisConnectionType.Sentinel
-                ? CreateSentinelConnection(configuration, connectionOptions)
-                : Connect(connectionOptions, connectionType.ToString());
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Redis [{Mode}] connection failed for {Host}:{Port}",
-                connectionType, configuration.Host, configuration.Port);
-            throw;
-        }
+        return connectionType == ERedisConnectionType.Sentinel
+            ? CreateSentinelConnection(configuration, connectionOptions, attempt)
+            : Connect(attempt, connectionType.ToString(), () => ConnectionMultiplexer.Connect(connectionOptions));
     }
 
     private void ThrowIfDisposed()
@@ -106,28 +101,47 @@ public class RedisConnectionFactory(ILogger<RedisConnectionFactory> logger) : IR
         }
     }
 
-    private ConnectionMultiplexer Connect(ConfigurationOptions options, string label)
+    private ConnectionMultiplexer Connect(ConnectionAttempt attempt, string stage, Func<ConnectionMultiplexer> open)
     {
-        var connection = ConnectionMultiplexer.Connect(options);
-        SubscribeConnectionEvents(connection, label);
-        LogConnectionStatus(connection, label);
-        return connection;
+        var stageStarted = Stopwatch.GetTimestamp();
+        ConnectionMultiplexer connection;
+        try
+        {
+            connection = open();
+        }
+        catch (Exception ex)
+        {
+            LogStage(attempt, stage, stageStarted, Stopwatch.GetTimestamp(), LogLevel.Error, "connection failed", ex);
+            throw;
+        }
+
+        var completed = Stopwatch.GetTimestamp();
+        try
+        {
+            SubscribeConnectionEvents(connection, stage);
+            var connected = connection.IsConnected;
+            LogStage(attempt, stage, stageStarted, completed, connected ? LogLevel.Information : LogLevel.Warning,
+                connected ? "connected successfully" : "connection not yet established, will reconnect in background");
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     private IConnectionMultiplexer CreateSentinelConnection(
-        RedisConnectionConfiguration config, ConfigurationOptions primaryOptions)
+        RedisConnectionConfiguration config, ConfigurationOptions primaryOptions, ConnectionAttempt attempt)
     {
         var sentinelOptions = BuildSentinelOptions(config);
-        var sentinelConnection = ConnectionMultiplexer.SentinelConnect(sentinelOptions);
+        var sentinelConnection = Connect(attempt, "Sentinel", () => ConnectionMultiplexer.SentinelConnect(sentinelOptions));
         ConnectionMultiplexer? primaryConnection = null;
 
         try
         {
-            SubscribeConnectionEvents(sentinelConnection, "Sentinel");
-            LogConnectionStatus(sentinelConnection, "Sentinel");
-            primaryConnection = sentinelConnection.GetSentinelMasterConnection(primaryOptions);
-            SubscribeConnectionEvents(primaryConnection, "Sentinel-Primary");
-            LogConnectionStatus(primaryConnection, "Sentinel-Primary");
+            primaryConnection = Connect(attempt, "Sentinel-Primary",
+                () => sentinelConnection.GetSentinelMasterConnection(primaryOptions));
 
             // Manual Sentinel discovery does not transfer discovery-connection ownership to the data multiplexer.
             lock (_lifetimeLock)
@@ -248,15 +262,15 @@ public class RedisConnectionFactory(ILogger<RedisConnectionFactory> logger) : IR
             logger.LogWarning("Redis [{Label}] server error: {Message}", label, e.Message);
     }
 
-    private void LogConnectionStatus(IConnectionMultiplexer connection, string label)
+    private void LogStage(ConnectionAttempt attempt, string stage, long stageStarted, long completed,
+        LogLevel level, string status, Exception? exception = null)
     {
-        if (connection.IsConnected)
-        {
-            logger.LogInformation("Redis [{Label}] connected successfully", label);
-        }
-        else
-        {
-            logger.LogWarning("Redis [{Label}] connection not yet established, will reconnect in background", label);
-        }
+        logger.Log(level, exception,
+            "Redis [{Stage}] {Status} for seed {Host}:{Port} (attempt {ConnectionAttempt}, stage {StageElapsedMs:F1} ms, total {TotalElapsedMs:F1} ms)",
+            stage, status, attempt.Host, attempt.Port, attempt.Id,
+            Stopwatch.GetElapsedTime(stageStarted, completed).TotalMilliseconds,
+            Stopwatch.GetElapsedTime(attempt.Started, completed).TotalMilliseconds);
     }
+
+    private readonly record struct ConnectionAttempt(long Id, long Started, string Host, int Port);
 }

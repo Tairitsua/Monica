@@ -22,6 +22,8 @@ builder.AddMonica(monica =>
 - **Keyed stores:** use `AddKeyedCommonStateStore(key, useDistributed: true)`, `AddKeyedStateStore<TProvider>(key)`, or `AddKeyedRedisStateStore(key, configureOptions)`, and resolve via `GetRequiredKeyedService<IStateStore>(key)`. Keyed stores never replace the unkeyed default.
 - **Shared Redis connections:** other Redis infrastructure can reuse `IRedisConnectionFactory.CreateConnection(RedisConnectionConfiguration, ERedisConnectionType)` directly (register multiplexers as host-owned singletons; Cluster mode requires database `0`; Sentinel control credentials are separate via `SentinelUser`/`SentinelPassword` unless using the single-password `UseSentinelConnection` helper).
 
+To diagnose a slow first connection, group factory logs by process and `ConnectionAttempt`. `StageElapsedMs` measures the driver call to open the Sentinel control connection (`Sentinel`) or discover and connect to the managed primary (`Sentinel-Primary`). `TotalElapsedMs` is cumulative from the start of that attempt. Compare these fields on success or failure. A warning that a connection will reconnect in the background means the driver returned before connectivity was established.
+
 ## Provider semantics and TTL traps
 
 | Behavior | Memory provider | Redis provider |
