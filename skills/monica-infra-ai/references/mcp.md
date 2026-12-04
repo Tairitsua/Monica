@@ -29,9 +29,9 @@ builder.AddMonica(monica =>
 });
 ```
 
-- **HTTP mapping:** maps stateless Streamable HTTP at `/mcp/{serverName}` (customize via `ConfigureMcpHttpEndpoint(...)`; requires Web host `UseMonica()` / `MapMonica()`). `RequireHttpAuthorization(policyName)` protects the endpoint; `ExposeToolErrorDetail` defaults to `true`—disable it when exception details must stay internal.
+- **HTTP mapping:** maps stateless Streamable HTTP at `/mcp/{serverName}` (customize via `ConfigureMcpHttpEndpoint(...)`; requires Web host `UseMonica()` / `MapMonica()`). `RequireHttpAuthorization(policyName)` protects the endpoint; without it the endpoint is anonymous and startup logs a warning. `ExposeToolErrorDetail` defaults to `true`—disable it when exception details must stay internal.
 - **Manual mode (`Application:AutonomousWork = false`):** both HTTP and stdio transports stay admitted as explicit input transports without starting background workloads.
-- **Skill-backed MCP servers:** `Skill<TSelf>` can declare `McpServerDefinition` with an independent persisted exposure toggle (`McpHostExposureActive` reflects startup capture; changing exposure requires host restart).
+- **Skill-backed MCP servers:** `Skill<TSelf>` can declare `McpServerDefinition`, which stays unexposed until the host opts in: call `AgentCapabilityFacade.SetSkillMcpServerEnabledAsync(skillName, true)` and restart the host (`McpHostExposureActive` reflects the state captured at startup). The built-in `knowledge-base-lookup` skill, whose tools list and read every knowledge base, is off by default; add `RequireHttpAuthorization(...)` before serving it beyond a trusted boundary.
 
 ## Connect external HTTP MCP clients
 
@@ -55,5 +55,5 @@ builder.AddMonica(monica =>
 
 ## Troubleshooting
 
-- **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, saved MCP exposure/restart state, and `MapMonica()`.
+- **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, the skill's persisted MCP exposure (off until enabled) and the restart after changing it, and `MapMonica()`.
 - **Remote tools missing:** check profile discovery errors and access gates in `/ai/capabilities/mcp` (`AgentCapabilityFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`.

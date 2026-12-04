@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using Monica.AI.Mcp.Abstractions;
@@ -153,7 +154,14 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
             var endpoint = endpoints.MapMcp(Option.CreateHttpEndpointRoutePattern())
                 .WithMonicaEndpoint();
 
-            if (!string.IsNullOrWhiteSpace(Option.McpHttpAuthorizationPolicy))
+            if (string.IsNullOrWhiteSpace(Option.McpHttpAuthorizationPolicy))
+            {
+                Logger.LogWarning(
+                    "Monica HTTP MCP endpoints are mapped without an authorization policy, so clients can call the "
+                    + "exposed tools anonymously. Call RequireHttpAuthorization on the MCP module unless another "
+                    + "host-level boundary protects these endpoints.");
+            }
+            else
             {
                 endpoint.RequireAuthorization(Option.McpHttpAuthorizationPolicy);
             }

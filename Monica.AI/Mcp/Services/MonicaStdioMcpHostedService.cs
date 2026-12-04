@@ -6,7 +6,8 @@ using ModelContextProtocol.Server;
 namespace Monica.AI.Mcp.Services;
 
 /// <summary>
-/// Runs Monica's MCP server over stdio only when active MCP catalog entries require stdio transport.
+/// Captures the MCP server options during host startup and runs Monica's MCP server over stdio only when active
+/// MCP catalog entries require stdio transport.
 /// </summary>
 internal sealed class MonicaStdioMcpHostedService(
     MonicaMcpCatalog catalog,
@@ -15,6 +16,20 @@ internal sealed class MonicaStdioMcpHostedService(
     IServiceProvider serviceProvider,
     IHostApplicationLifetime? lifetime = null) : BackgroundService
 {
+    /// <summary>
+    /// Resolves the MCP server options on the starting thread before background execution is scheduled.
+    /// </summary>
+    /// <remarks>
+    /// <c>BackgroundService.StartAsync</c> defers <c>ExecuteAsync</c> to the thread pool. Resolving the options here
+    /// takes the skill exposure snapshot while the host is still starting, so an exposure change made after startup
+    /// is served only after a restart.
+    /// </remarks>
+    public override Task StartAsync(CancellationToken cancellationToken)
+    {
+        _ = serverOptions.Value;
+        return base.StartAsync(cancellationToken);
+    }
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
