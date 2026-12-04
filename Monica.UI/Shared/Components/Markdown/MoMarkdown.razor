@@ -78,17 +78,23 @@
     [Parameter] public string? FencedCodeCopyLabel { get; set; }
 
     /// <summary>
-    /// Gets or sets whether Markdig must treat raw HTML as plain Markdown text instead of renderable markup.
+    /// Gets or sets whether raw HTML in the Markdown source is rendered as text instead of markup.
+    /// Defaults to <see langword="true"/>, so untrusted content such as model output cannot inject markup.
+    /// Set it to <see langword="false"/> only for documents the host authors and controls, such as its own
+    /// documentation library. The option is not a sanitizer, and it does not constrain link destinations.
     /// </summary>
     [Parameter]
-    public bool DisableHtml { get; set; }
+    public bool DisableHtml { get; set; } = true;
 
     [Parameter]
     public EventCallback<IReadOnlyList<MoMarkdownHeading>> HeadingsChanged { get; set; }
 
     /// <summary>
     /// Optionally renders selected non-image links using their authored destination and formatted label.
-    /// Return null to retain ordinary URL resolution and navigation.
+    /// Return null to retain ordinary URL resolution and navigation, which keeps only the label when the destination
+    /// is neither a relative reference nor an absolute HTTP(S) URI.
+    /// <see cref="MoMarkdownLink.Url"/> is the unvalidated destination; a template that renders its own link must
+    /// check it with <see cref="MoMarkdownLinkTarget.IsAllowed"/>.
     /// </summary>
     [Parameter]
     public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }

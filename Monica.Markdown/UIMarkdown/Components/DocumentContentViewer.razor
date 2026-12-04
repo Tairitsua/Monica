@@ -168,7 +168,9 @@
                 }
                 else
                 {
+                    @* Catalog documents are authored by the host; raw HTML such as anchors and details blocks is part of that format. *@
                     <MoMarkdown @key="(DocumentIdentity, _strippedContent)"
+                                DisableHtml="false"
                                 Value="@_strippedContent" ScopeKey="@Document.GroupKey"
                                 Styling="@ArticleStyling"
                                 FencedCodeCopyLabel="@L["MarkdownViewer:Workbench:CopyCode"]"

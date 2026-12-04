@@ -64,7 +64,9 @@ public sealed class MoMarkdownCodeTests
     public async Task LinksImagesUrlsAndRawHtml_ShouldNotContainCopyButtons()
     {
         await using var context = CreateContext();
-        var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value,
+        var cut = context.Render<MoMarkdown>(parameters => parameters
+            .Add(item => item.DisableHtml, false)
+            .Add(item => item.Value,
             "[src/Order.cs and **`Order.Id`**](guide.md) ![src/Logo.cs](logo.png) https://example.test/src/Order.cs " +
             "api/v1.2 and Order.cs\n\nInline <a href=\"guide.md\">src/Order.cs</a>."));
 

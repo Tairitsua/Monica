@@ -224,7 +224,8 @@
                     token.ThrowIfCancellationRequested();
                     if (IsExternalUrl(targetUrl))
                     {
-                        await JSRuntime.InvokeVoidAsync("open", targetUrl, "_blank");
+                        // Without these features the new window keeps an opener that the destination can navigate.
+                        await JSRuntime.InvokeVoidAsync("open", targetUrl, "_blank", "noopener,noreferrer");
                         return;
                     }
                     if (TryResolveMarkdownSourcePath(targetUrl, out var sourcePath))

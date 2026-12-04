@@ -50,7 +50,10 @@ public class MoMudMarkdown : MudMarkdown
 
     /// <summary>
     /// Optionally renders selected non-image links before asset URL resolution.
-    /// Return null to preserve the default renderer for a link.
+    /// Return null to preserve the default renderer for a link, which keeps only the label when the destination is
+    /// neither a relative reference nor an absolute HTTP(S) URI.
+    /// <see cref="MoMarkdownLink.Url"/> is the unvalidated destination; a template that renders its own link must
+    /// check it with <see cref="MoMarkdownLinkTarget.IsAllowed"/>.
     /// </summary>
     [Parameter]
     public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
@@ -93,20 +96,20 @@ public class MoMudMarkdown : MudMarkdown
     /// <inheritdoc />
     protected override void RenderInlines(RenderTreeBuilder builder, ref int elementIndex, ContainerInline inlines)
     {
-        if (LinkTemplate is not null)
+        foreach (var link in inlines.OfType<LinkInline>().Where(static link => !link.IsImage).ToArray())
         {
-            foreach (var link in inlines.OfType<LinkInline>().Where(static link => !link.IsImage).ToArray())
+            RenderFragment label = childBuilder =>
             {
-                RenderFragment label = childBuilder =>
-                {
-                    var childIndex = 0;
-                    RenderInlines(childBuilder, ref childIndex, link);
-                };
-                var content = LinkTemplate(new MoMarkdownLink(link.Url, link.Title, label));
-                if (content is not null)
-                {
-                    link.ReplaceBy(new TemplatedInline(content), copyChildren: false);
-                }
+                var childIndex = 0;
+                RenderInlines(childBuilder, ref childIndex, link);
+            };
+            // A host template owns the destination it renders. Without one, a refused destination keeps only its label
+            // instead of producing an anchor or a link command.
+            var content = LinkTemplate?.Invoke(new MoMarkdownLink(link.Url, link.Title, label));
+            content ??= MoMarkdownLinkTarget.IsAllowed(link.Url) ? null : label;
+            if (content is not null)
+            {
+                link.ReplaceBy(new TemplatedInline(content), copyChildren: false);
             }
         }
 

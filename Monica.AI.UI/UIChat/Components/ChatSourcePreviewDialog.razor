@@ -33,7 +33,9 @@
                 <p class="record-muted chat-source-path">@L["Chat:SourcePreview:Path", NormalizeSourcePath(SourcePath)]</p>
 
                 <div class="chat-source-preview-content">
+                    @* The preview shows a host-authored catalog document, so its raw HTML is rendered. *@
                     <MoMarkdown Value="@_content"
+                                DisableHtml="false"
                                 EnableMermaid="true"
                                 ScopeKey="@_document?.GroupKey"
                                 DocumentRelativePath="@_document?.RelativePath" />

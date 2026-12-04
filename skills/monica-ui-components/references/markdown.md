@@ -38,6 +38,8 @@ Enable Markdown on the UI foundation with `monica.AddUI(options => options.Enabl
 }
 ````
 
+- `DisableHtml` defaults to `true`, so raw HTML renders as text. Set `DisableHtml="false"` only for documents the host authors and controls, as the `/markdown-docs` viewer does for catalog documents; the option is not a sanitizer.
+- Relative references and absolute HTTP(S) URIs become links; any other destination, such as `mailto:`, keeps only its label text. A `LinkTemplate` receives the unvalidated destination and must call `MoMarkdownLinkTarget.IsAllowed` before rendering its own link.
 - `EnableMermaid` defaults to `true`, using the offline packaged Mermaid runtime (ELK layout for flowcharts) and active Monica theme. Every diagram includes an immersive zoom/pan/fit reader (5%–800%, `F` to fit, `0` to reset, `Escape` to close). Select an unbound flowchart node in the reader to inspect its alias and label.
 - The Markdown library sets `FrameMermaidReader` for a labeled inline preview and a centered reader with a grid canvas. The zoom range is normally 15%–800%. The lower bound follows the fitted scale when a large diagram needs more room.
 - Use [named diagram views](mermaid-views.md) for tabbed views, synchronized explanations, and legends. Set `Props.Body.OverrideTypo` when overriding body typography.

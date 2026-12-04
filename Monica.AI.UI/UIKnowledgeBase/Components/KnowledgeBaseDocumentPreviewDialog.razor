@@ -35,7 +35,9 @@
                 }
                 else if (UseMarkdownRendering)
                 {
+                    @* Markdown sources are host-authored catalog documents, so their raw HTML is rendered. *@
                     <MoMarkdown Value="@Content"
+                                DisableHtml="false"
                                 EnableMermaid="true"
                                 ScopeKey="@SourceGroupKey"
                                 DocumentRelativePath="@DocumentPath" />
