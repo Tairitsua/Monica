@@ -5,10 +5,15 @@
 @inject IJSRuntime JS
 
 <section class="diff-result" aria-label="@L["DiffViewer:Title"]" data-format="@Result.Options.OutputFormat"
-         data-view="@_view" data-display="@_display" data-current="@(IsCurrent ? "true" : "false")"
+         data-workbench="@(Workbench ? "true" : "false")" data-view="@_view" data-display="@_display" data-current="@(IsCurrent ? "true" : "false")"
          data-continuous="@(Continuous ? "true" : "false")" data-embedded="@(Embedded ? "true" : "false")"
          data-flush="@(Flush ? "true" : "false")" style="@BodyStyle">
-    @if (!Embedded)
+    @if (Workbench)
+    {
+        @WorkbenchBar
+        @WorkbenchSummary
+    }
+    else if (!Embedded)
     {
         <header class="diff-result__heading" id="@EffectiveHeadingId" tabindex="-1" aria-labelledby="@(EffectiveHeadingId + "-title")">
             <h2 id="@(EffectiveHeadingId + "-title")">@L["DiffViewer:Title"]</h2>
@@ -35,179 +40,103 @@
             </div>
         </div>
     }
-    <div class="diff-reader-deck">
-        <header class="diff-reader-toolbar">
-            <div class="diff-reader-meta">
-                @if (Embedded && OriginalLabel is not null && UpdatedLabel is not null)
-                {
-                    <span class="diff-reader-sides mo-vl-mono"><span>@OriginalLabel</span><span aria-hidden="true">→</span><span>@UpdatedLabel</span></span>
-                }
-                @{
-                    var statistics = Result.Statistics;
-                    var kinds = new[] { (EDiffLineType.Added, statistics.AddedLines), (EDiffLineType.Deleted, statistics.DeletedLines), (EDiffLineType.Modified, statistics.ModifiedLines) };
-                    var filterable = IsHtml && kinds.Count(item => item.Item2 > 0) > 1;
-                }
-                @if (!InputsEmpty && !Result.HasChanges && Embedded)
-                {
-                    <span class="diff-reader-delta" data-kind="Unchanged">@L[Result.Options.IgnoreWhitespace || Result.Options.IgnoreCase ? "DiffViewer:NoDifferences" : "DiffViewer:Identical"]</span>
-                }
-                @if (Result.HasChanges || !Embedded)
-                {
-                    <div class="diff-reader-counts mo-vl-mono" aria-label="@L["DiffViewer:Scope"]">
-                        @foreach (var (kind, count) in kinds)
-                        {
-                            var label = L[$"DiffViewer:{kind}"];
-                            if (count > 0 && filterable)
-                            {
-                                <button type="button" class="diff-reader-delta" data-kind="@kind"
-                                        aria-label="@L["DiffViewer:CountKind", label.Value, count]"
-                                        title="@L["DiffViewer:FilterKind", label.Value]"
-                                        aria-pressed="@(_kind == kind ? "true" : "false")"
-                                        @onclick="() => FilterKind(kind)">@ChangeMark(kind)@count</button>
-                            }
-                            else if (count > 0 || !Embedded)
-                            {
-                                <span class="diff-reader-delta" data-kind="@kind" data-zero="@(count == 0 ? "true" : "false")"
-                                      title="@L["DiffViewer:CountKind", label.Value, count]">@ChangeMark(kind)@count</span>
-                            }
-                        }
-                    </div>
-                }
-                @if (Result.HasChanges && _map.Lines.Count >= 3 && statistics.UnchangedLines > 0)
-                {
-                    <span class="diff-reader-similarity mo-vl-mono"
-                          title="@L["DiffViewer:Scope"]">@L["DiffViewer:Similarity", statistics.SimilarityPercentage.ToString("0.##", CultureInfo.CurrentCulture)]</span>
-                }
-                @if (!Embedded)
-                {
-                    <span class="diff-reader-similarity mo-vl-mono">@L["DiffViewer:Duration", Result.ProcessingTimeMs]</span>
-                }
-            </div>
-            @if (IsHtml && !InputsEmpty)
-            {
-                <div class="diff-reader-controls">
-                    <div class="diff-reader-segment" role="group" aria-label="@L["DiffViewer:Layout"]">
-                        <button type="button" aria-pressed="@(_view == EDiffViewMode.Split ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Split, EDiffDisplayMode.Compare)">
-                            <MoIcon Icon="@MoIcons.Columns" Size="13px" />@L["DiffViewer:ViewModes:Split"]
-                        </button>
-                        <button type="button" aria-pressed="@(_view == EDiffViewMode.Unified && _display == EDiffDisplayMode.Compare ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.Compare)">
-                            <MoIcon Icon="@MoIcons.Rows" Size="13px" />@L["DiffViewer:ViewModes:Unified"]
-                        </button>
-                        <button type="button" aria-pressed="@(_display == EDiffDisplayMode.NewOnly ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.NewOnly)">@L[Embedded ? "DiffViewer:NewShort" : "DiffViewer:DisplayModes:NewValue"]</button>
-                        <button type="button" aria-pressed="@(_display == EDiffDisplayMode.OldOnly ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.OldOnly)">@L[Embedded ? "DiffViewer:OldShort" : "DiffViewer:DisplayModes:OldValue"]</button>
-                    </div>
-                    @if (ModeChanged.HasDelegate)
+    @if (!Workbench)
+    {
+        <div class="diff-reader-deck">
+            <header class="diff-reader-toolbar">
+                <div class="diff-reader-meta">
+                    @if (Embedded && OriginalLabel is not null && UpdatedLabel is not null)
                     {
-                        <div class="diff-reader-segment" role="group" aria-label="@L["DiffHighlightPage:CompareMode"]">
-                            <button type="button" aria-pressed="@(Result.Options.Mode != EDiffHighlightMode.Line ? "true" : "false")"
-                                    @onclick="() => ModeChanged.InvokeAsync(EDiffHighlightMode.Character)">@L["DiffHighlightPage:Modes:Character"]</button>
-                            <button type="button" aria-pressed="@(Result.Options.Mode == EDiffHighlightMode.Line ? "true" : "false")"
-                                    @onclick="() => ModeChanged.InvokeAsync(EDiffHighlightMode.Line)">@L["DiffHighlightPage:Modes:Line"]</button>
-                        </div>
+                        <span class="diff-reader-sides mo-vl-mono"><span>@OriginalLabel</span><span aria-hidden="true">→</span><span>@UpdatedLabel</span></span>
                     }
-                    @if (_map.FoldedLines.Count > 0)
-                    {
-                        <button type="button" class="diff-reader-context" aria-pressed="@(_fold ? "true" : "false")" @onclick="() => _fold = !_fold">
-                            <MoIcon Icon="@MoIcons.UnfoldVertical" Size="13px" />
-                            @(_fold ? L["DiffViewer:Context", Math.Max(0, Result.Options.ContextLines)] : L["DiffViewer:AllLines"])
-                        </button>
+                    @{
+                        var statistics = Result.Statistics;
+                        var kinds = new[] { (EDiffLineType.Added, statistics.AddedLines), (EDiffLineType.Deleted, statistics.DeletedLines), (EDiffLineType.Modified, statistics.ModifiedLines) };
+                        var filterable = IsHtml && kinds.Count(item => item.Item2 > 0) > 1;
                     }
-                    <div class="diff-reader-segment diff-reader-icons">
-                        <button type="button" @ref="_searchToggle" title="@L["DiffViewer:Find"]" aria-label="@L["DiffViewer:Find"]" aria-expanded="@(_searchOpen ? "true" : "false")"
-                                aria-pressed="@(_searchOpen ? "true" : "false")" @onclick="ToggleSearch"><MoIcon Icon="@MoIcons.Search" Size="14px" /></button>
-                        <button type="button" title="@L["DiffViewer:Wrap"]" aria-label="@L["DiffViewer:Wrap"]" aria-pressed="@(_wrap ? "true" : "false")"
-                                @onclick="() => _wrap = !_wrap"><MoIcon Icon="@MoIcons.CornerDownRight" Size="14px" /></button>
-                        <button type="button" title="@L["DiffViewer:Whitespace"]" aria-label="@L["DiffViewer:Whitespace"]" aria-pressed="@(_showWhitespace ? "true" : "false")"
-                                @onclick="() => _showWhitespace = !_showWhitespace"><MoIcon Icon="@MoIcons.Type" Size="14px" /></button>
-                        <MoCopyButton Label="@L["DiffViewer:CopyPatch"]" Value="@_map.Patch" />
-                    </div>
-                </div>
-            }
-            else if (!IsHtml)
-            {
-                <MoCopyButton Value="@Result.HighlightedContent" Label="@L["DiffViewer:CopyOutput"]">@L["DiffViewer:CopyOutput"]</MoCopyButton>
-            }
-        </header>
-        @if (IsHtml && (_paths.Count > 0 || _map.Hunks.Count > 1 || _searchOpen))
-        {
-            <div class="diff-result__navigation">
-                @if (_paths.Count > 0)
-                {
-                    <nav class="diff-reader-paths" aria-label="@L["DiffViewer:ChangedPaths"]">
-                        <span><MoIcon Icon="@MoIcons.Route" Size="13px" />@L["DiffViewer:Paths"]</span>
-                        @foreach (var (target, index) in _paths)
-                        {
-                            <button type="button" @key="target.Path" class="diff-reader-path mo-vl-mono" data-kind="@target.Kind"
-                                    title="@L["DiffViewer:JumpToPath", target.Path]" aria-label="@L["DiffViewer:JumpToPath", target.Path]"
-                                    aria-pressed="@(target.Path == _activePath ? "true" : "false")"
-                                    @onclick="() => JumpToPath(target.Path, index)"><b aria-hidden="true">@ChangeMark(target.Kind)</b>@target.Label</button>
-                        }
-                    </nav>
-                }
-                <div class="diff-reader-navigation-tools">
-                    @if (_map.Hunks.Count > 1)
+                    @if (!InputsEmpty && !Result.HasChanges && Embedded)
                     {
-                        <div class="diff-reader-stepper" @onkeydown="NavigateKeys">
-                            <span class="mo-vl-mono" aria-live="polite">@L["DiffViewer:HunkPosition", _activeHunk?.Number ?? 0, _map.Hunks.Count]</span>
-                            <div class="diff-reader-segment diff-reader-icons">
-                                @StepButton(-1, false)
-                                @StepButton(1, false)
-                            </div>
-                        </div>
+                        <span class="diff-reader-delta" data-kind="Unchanged">@L[Result.Options.IgnoreWhitespace || Result.Options.IgnoreCase ? "DiffViewer:NoDifferences" : "DiffViewer:Identical"]</span>
                     }
-                    @if (_searchOpen)
+                    @if (Result.HasChanges || !Embedded)
                     {
-                        <div class="diff-reader-search">
-                            <MoIcon Icon="@MoIcons.Search" Size="13px" />
-                            <input @ref="_search" type="search" value="@_query" placeholder="@L["DiffViewer:Find"]" aria-label="@L["DiffViewer:Find"]"
-                                   spellcheck="false" @oninput="e => SetSearch(e.Value?.ToString() ?? string.Empty)" @onkeydown="SearchKeys" @onkeydown:stopPropagation="true" />
-                            @if (!string.IsNullOrWhiteSpace(_query))
+                        <div class="diff-reader-counts mo-vl-mono" aria-label="@L["DiffViewer:Scope"]">
+                            @foreach (var (kind, count) in kinds)
                             {
-                                <span class="mo-vl-mono" aria-live="polite">@(_matches.Count > 0 ? L["DiffViewer:MatchPosition", _matchPosition + 1, _matches.Count] : L["DiffViewer:NoMatches"])</span>
-                                @if (_matches.Count > 1)
+                                var label = L[$"DiffViewer:{kind}"];
+                                if (count > 0 && filterable)
                                 {
-                                    @StepButton(-1, true)
-                                    @StepButton(1, true)
+                                    <button type="button" class="diff-reader-delta" data-kind="@kind"
+                                            aria-label="@L["DiffViewer:CountKind", label.Value, count]"
+                                            title="@L["DiffViewer:FilterKind", label.Value]"
+                                            aria-pressed="@(_kind == kind ? "true" : "false")"
+                                            @onclick="() => FilterKind(kind)">@ChangeMark(kind)@count</button>
+                                }
+                                else if (count > 0 || !Embedded)
+                                {
+                                    <span class="diff-reader-delta" data-kind="@kind" data-zero="@(count == 0 ? "true" : "false")"
+                                          title="@L["DiffViewer:CountKind", label.Value, count]">@ChangeMark(kind)@count</span>
                                 }
                             }
-                            <button type="button" title="@L["DiffViewer:CloseSearch"]" aria-label="@L["DiffViewer:CloseSearch"]" @onclick="ToggleSearch"><MoIcon Icon="@MoIcons.Close" Size="12px" /></button>
                         </div>
                     }
-                </div>
-            </div>
-        }
-        @if (IsHtml && _map.Hunks.Count > 1)
-        {
-            <div class="diff-reader-track" aria-label="@L["DiffViewer:HunkNavigation"]" role="group" @onkeydown="NavigateKeys">
-                @{ var previousEnd = 0; }
-                @foreach (var hunk in _map.Hunks)
-                {
-                    @if (hunk.Lines.Start > previousEnd)
+                    @if (Result.HasChanges && _map.Lines.Count >= 3 && statistics.UnchangedLines > 0)
                     {
-                        <span style="@FlexWeight(hunk.Lines.Start - previousEnd)" aria-hidden="true"></span>
+                        <span class="diff-reader-similarity mo-vl-mono"
+                              title="@L["DiffViewer:Scope"]">@L["DiffViewer:Similarity", statistics.SimilarityPercentage.ToString("0.##", CultureInfo.CurrentCulture)]</span>
                     }
-                    <button type="button" @key="hunk.Number" style="@FlexWeight(hunk.Lines.Count)" title="@HunkLabel(hunk)" aria-label="@HunkLabel(hunk)"
-                            aria-pressed="@(_activeHunk == hunk ? "true" : "false")" data-dimmed="@(VisibleLine(hunk).HasValue ? "false" : "true")"
-                            @onclick="() => FocusHunk(hunk)">
-                        @for (var index = hunk.Lines.Start; index < hunk.Lines.End; index++)
+                    @if (!Embedded)
+                    {
+                        <span class="diff-reader-similarity mo-vl-mono">@L["DiffViewer:Duration", Result.ProcessingTimeMs]</span>
+                    }
+                </div>
+                @PresentationControls
+            </header>
+            @if (IsHtml && (_paths.Count > 0 || _map.Hunks.Count > 1 || _searchOpen))
+            {
+                <div class="diff-result__navigation">
+                    @if (_paths.Count > 0)
+                    {
+                        <nav class="diff-reader-paths" aria-label="@L["DiffViewer:ChangedPaths"]">
+                            <span><MoIcon Icon="@MoIcons.Route" Size="13px" />@L["DiffViewer:Paths"]</span>
+                            @foreach (var (target, index) in _paths)
+                            {
+                                <button type="button" @key="target.Path" class="diff-reader-path mo-vl-mono" data-kind="@target.Kind"
+                                        title="@L["DiffViewer:JumpToPath", target.Path]" aria-label="@L["DiffViewer:JumpToPath", target.Path]"
+                                        aria-pressed="@(target.Path == _activePath ? "true" : "false")"
+                                        @onclick="() => JumpToPath(target.Path, index)"><b aria-hidden="true">@ChangeMark(target.Kind)</b>@target.Label</button>
+                            }
+                        </nav>
+                    }
+                    <div class="diff-reader-navigation-tools">
+                        @if (_map.Hunks.Count > 1)
                         {
-                            <span data-kind="@_map.Lines[index].Type"></span>
+                            <div class="diff-reader-stepper" @onkeydown="NavigateKeys">
+                                <span class="mo-vl-mono" aria-live="polite">@L["DiffViewer:HunkPosition", _activeHunk?.Number ?? 0, _map.Hunks.Count]</span>
+                                <div class="diff-reader-segment diff-reader-icons">
+                                    @StepButton(-1, false)
+                                    @StepButton(1, false)
+                                </div>
+                            </div>
                         }
-                    </button>
-                    previousEnd = hunk.Lines.End;
-                }
-                @if (previousEnd < _map.Lines.Count)
-                {
-                    <span style="@FlexWeight(_map.Lines.Count - previousEnd)" aria-hidden="true"></span>
-                }
-            </div>
-        }
-    </div>
+                        @if (_searchOpen)
+                        {
+                            @SearchBox
+                        }
+                    </div>
+                </div>
+            }
+            @if (IsHtml && _map.Hunks.Count > 1)
+            {
+                @HunkTrack
+            }
+        </div>
+    }
     @if (InputsEmpty)
     {
         <p class="diff-result__notice" data-notice="empty">@L["DiffViewer:BothEmpty"]</p>
     }
-    else if (!Result.HasChanges && !Embedded)
+    else if (!Result.HasChanges && !Embedded && !Workbench)
     {
         <p class="diff-result__notice" data-notice="unchanged">@L["DiffViewer:NoDifferences"]</p>
     }
@@ -217,9 +146,20 @@
             @if (IsHtml)
             {
                 <DiffContent DiffResult="@Result" Options="@Result.Options" ViewMode="@_view" DisplayMode="@_display"
-                             Embedded="@Embedded" OriginalLabel="@OldLabel" UpdatedLabel="@NewLabel" Wrap="@_wrap" ShowWhitespace="@_showWhitespace"
+                             Embedded="@Embedded" Workbench="@Workbench" OriginalLabel="@OldLabel" UpdatedLabel="@NewLabel" Wrap="@_wrap" ShowWhitespace="@_showWhitespace"
                              ChangeKind="@_kind" FocusedHunk="@(_activeHunk is { } active ? new Range(active.Lines.Start, active.Lines.End) : null)" FocusedLine="@_focusedLine" Search="@_query" ActiveMatch="@ActiveMatch"
-                             Gaps="@(_fold ? _map.FoldedLines : [])" ExpandedGaps="@_expandedGaps" ExpandGap="ExpandGap" />
+                             Gaps="@(_fold ? _map.FoldedLines : [])" ExpandedGaps="@_expandedGaps" ExpandGap="ExpandGap"
+                             CharacterFallbacks="@_map.CharacterFallbacks" />
+            }
+            else if (Workbench)
+            {
+                var serialized = Result.HighlightedContent.ReplaceLineEndings("\n").Split('\n');
+                <ol class="diff-result__serialized-lines" aria-label="@L["DiffHighlightPage:OutputFormat"]">
+                    @foreach (var line in serialized)
+                    {
+                        <li><code>@line</code></li>
+                    }
+                </ol>
             }
             else
             {
@@ -230,6 +170,264 @@
 </section>
 
 @code {
+
+    private RenderFragment WorkbenchBar => @<header class="diff-workbench-bar" id="@EffectiveHeadingId" tabindex="-1">
+        <div class="diff-workbench-provenance">
+            <span class="mo-vl-status mo-vl-status--pill @(IsCurrent ? "mo-vl-role--success" : "mo-vl-role--warning")" role="status">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                @(IsCurrent ? CurrentInputsLabel ?? L["DiffViewer:Current"] : EarlierInputsLabel ?? L["DiffViewer:Stale"])
+            </span>
+            @if (ComparedAt is { } receipt)
+            {
+                <span class="diff-result__receipt mo-vl-mono" title="@UiTime.Format(receipt)">
+                    @L["DiffViewer:Receipt", UiTime.FormatTime(receipt)] <span aria-hidden="true">·</span> @L["DiffViewer:Duration", Result.ProcessingTimeMs]
+                </span>
+            }
+            <div class="diff-workbench-rules">
+                <span class="mo-vl-capsule mo-vl-role--primary">@L[$"DiffHighlightPage:Modes:{Result.Options.Mode}"] · @L[$"DiffHighlightPage:Formats:{Result.Options.OutputFormat}"]</span>
+                @if (!Result.Options.IgnoreWhitespace && !Result.Options.IgnoreCase)
+                {
+                    <span class="diff-rule-chip" title="@L["DiffViewer:ExactMatching"]">@L["DiffViewer:ExactRule"]</span>
+                }
+                @if (Result.Options.IgnoreWhitespace)
+                {
+                    <span class="diff-rule-chip" title="@L["DiffViewer:AcceptedWhitespace"]">@L["DiffViewer:WhitespaceRule"]</span>
+                }
+                @if (Result.Options.IgnoreCase)
+                {
+                    <span class="diff-rule-chip" title="@L["DiffViewer:AcceptedCase"]">@L["DiffViewer:CaseRule"]</span>
+                }
+                @if (_map.NormalizedMatches > 0)
+                {
+                    <span class="diff-rule-chip">@L["DiffViewer:NormalizedMatches", _map.NormalizedMatches]</span>
+                }
+                @if (Result.Options.Mode != EDiffHighlightMode.Line && Result.Options.MaxCharacterDiffLength < 1000)
+                {
+                    <span class="diff-rule-chip">@L["DiffViewer:CharacterLimit", Result.Options.MaxCharacterDiffLength]</span>
+                }
+            </div>
+            @if (!IsCurrent && CompareRequested.HasDelegate)
+            {
+                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => CompareRequested.InvokeAsync()">@L["DiffViewer:CompareNow"]</MudButton>
+            }
+        </div>
+        @PresentationControls
+    </header>;
+
+    private RenderFragment WorkbenchSummary => @<text>
+        @if (!InputsEmpty)
+        {
+            var stats = Result.Statistics;
+            <div class="diff-workbench-signature">
+                @if (!Embedded)
+                {
+                    <div class="diff-workbench-finding">
+                        <div class="diff-workbench-metric">
+                            <div class="diff-workbench-caption">
+                                <span>@L["DiffViewer:ChangedLines"]</span>
+                                <span class="diff-workbench-similarity">@L["DiffViewer:SimilarityDetail", stats.SimilarityPercentage.ToString("0.##", CultureInfo.CurrentCulture), stats.UnchangedLines, Math.Max(stats.TotalOldLines, stats.TotalNewLines)]</span>
+                            </div>
+                            <MoDisplayValue Compact="true" Value="@stats.TotalChanges.ToString(CultureInfo.CurrentCulture)" Unit="@L["DiffViewer:LogicalLines", _map.Lines.Count]" />
+                        </div>
+                        <div class="diff-workbench-interpretation">
+                            <p class="diff-workbench-lede">
+                                @if (_map.LargestHunk is { } largest)
+                                {
+                                    <MoRichFinding Template="@L["DiffViewer:Finding"]" Values="@([
+                                        PlainValue(_map.Lines.Count), Emphasis(stats.TotalChanges, "DiffViewer:ChangedFinding"), PlainValue(_map.Hunks.Count),
+                                        KindFinding(EDiffLineType.Added, stats.AddedLines), KindFinding(EDiffLineType.Deleted, stats.DeletedLines),
+                                        KindFinding(EDiffLineType.Modified, stats.ModifiedLines), HunkAnchor(largest), PlainValue(largest.Lines.Count)
+                                    ])" />
+                                }
+                                else if (_map.NormalizedMatches > 0)
+                                {
+                                    @L["DiffViewer:NormalizedFinding", _map.Lines.Count, _map.NormalizedMatches]
+                                }
+                                else
+                                {
+                                    @L["DiffViewer:IdenticalFinding", _map.Lines.Count]
+                                }
+                            </p>
+                            <div class="diff-workbench-scope"><span>@ScopeText</span>@if (IsHtml) { @SearchBox }</div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="diff-workbench-scope">
+                        <span><strong>@L["DiffViewer:ChangedFinding", stats.TotalChanges]</strong> @L["DiffViewer:LogicalLines", _map.Lines.Count] · @ScopeText</span>
+                        @if (IsHtml) { @SearchBox }
+                    </div>
+                }
+                @if (IsHtml && _map.Hunks.Count > 0)
+                {
+                    <div class="diff-hunk-atlas">
+                        <div class="diff-atlas-toolbar">
+                            <div class="diff-atlas-kinds" role="group" aria-label="@L["DiffViewer:HunkNavigation"]">
+                                <MoFilterChip Label="@L["DiffViewer:AllKinds"]" Count="@stats.TotalChanges" Selected="@(_kind is null)" Role="MoVisualRole.Primary"
+                                              Pill="true" SelectedChanged="() => FilterKind(null)" />
+                                @foreach (var kind in ChangeKinds)
+                                {
+                                    <MoFilterChip @key="kind" Label="@($"{ChangeMark(kind)} {L[$"DiffViewer:{kind}"]}")" Count="@Result.GetLineCount(kind)"
+                                                  Selected="@(_kind == kind)" Role="@KindRole(kind)" ShowDot="true" Pill="true"
+                                                  SelectedChanged="() => FilterKind(kind)" />
+                                }
+                            </div>
+                            <div class="diff-reader-stepper" @onkeydown="NavigateKeys">
+                                <span class="mo-vl-mono" aria-live="polite">@L["DiffViewer:HunkPosition", _activeHunk?.Number ?? 0, _map.Hunks.Count]</span>
+                                <div class="diff-reader-step-buttons">@StepButton(-1, false) @StepButton(1, false)</div>
+                            </div>
+                        </div>
+                        @HunkTrack
+                        <div class="diff-atlas-foot">
+                            <span aria-live="polite">@(_activeHunk is { } active ? HunkLabel(active) : L["DiffViewer:AtlasScope", _map.Lines.Count, _map.Hunks.Count])</span>
+                            <div class="diff-atlas-legend">
+                                @foreach (var kind in ChangeKinds)
+                                {
+                                    <span data-kind="@kind"><i aria-hidden="true"></i>@L[$"DiffViewer:{kind}"] (@ChangeMark(kind))</span>
+                                }
+                                @if (_view == EDiffViewMode.Split)
+                                {
+                                    <span><i class="diff-atlas-absence" aria-hidden="true"></i>@L["DiffViewer:Absent"]</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </text>;
+
+    private RenderFragment HunkAnchor(DiffReaderMap.Hunk hunk) => @<text>
+        @if (IsHtml)
+        {
+            <button type="button" class="diff-hunk-anchor" @onclick="() => FocusHunk(hunk)">@HunkLabel(hunk)</button>
+        }
+        else
+        {
+            @HunkLabel(hunk)
+        }
+    </text>;
+
+    private RenderFragment KindFinding(EDiffLineType kind, int count) => @<MoValueMark Role="@KindRole(kind)">
+        @ChangeMark(kind)@count @L[$"DiffViewer:{kind}"]
+    </MoValueMark>;
+
+    private RenderFragment Emphasis(int value, string key) => @<strong>@L[key, value]</strong>;
+    private static RenderFragment PlainValue(int value) => builder => builder.AddContent(0, value.ToString(CultureInfo.CurrentCulture));
+
+    private RenderFragment SideButtons => @<text>
+        <button type="button" aria-pressed="@(_display == EDiffDisplayMode.NewOnly ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.NewOnly)">@L[Embedded ? "DiffViewer:NewShort" : "DiffViewer:DisplayModes:NewValue"]</button>
+        <button type="button" aria-pressed="@(_display == EDiffDisplayMode.OldOnly ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.OldOnly)">@L[Embedded ? "DiffViewer:OldShort" : "DiffViewer:DisplayModes:OldValue"]</button>
+    </text>;
+
+    private RenderFragment PresentationControls => @<text>
+        @if (IsHtml && !InputsEmpty)
+        {
+            <div class="diff-reader-controls">
+                <div class="diff-reader-segment" role="group" aria-label="@L["DiffViewer:Layout"]">
+                    <button type="button" aria-pressed="@(_view == EDiffViewMode.Split ? "true" : "false")" @onclick="() => ChooseLayout(EDiffViewMode.Split, EDiffDisplayMode.Compare)">
+                        <MoIcon Icon="@MoIcons.Columns" Size="13px" />@L["DiffViewer:ViewModes:Split"]
+                    </button>
+                    <button type="button" aria-pressed="@(_view == EDiffViewMode.Unified && (Workbench || _display == EDiffDisplayMode.Compare) ? "true" : "false")"
+                            @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.Compare)">
+                        <MoIcon Icon="@MoIcons.Rows" Size="13px" />@L["DiffViewer:ViewModes:Unified"]
+                    </button>
+                    @if (!Workbench) { @SideButtons }
+                </div>
+                @if (Workbench && _view == EDiffViewMode.Unified)
+                {
+                    <div class="diff-reader-segment" role="group" aria-label="@L["DiffViewer:Display"]">
+                        <button type="button" aria-pressed="@(_display == EDiffDisplayMode.Compare ? "true" : "false")"
+                                @onclick="() => ChooseLayout(EDiffViewMode.Unified, EDiffDisplayMode.Compare)">@L["DiffViewer:CompareSides"]</button>
+                        @SideButtons
+                    </div>
+                }
+                @if (ModeChanged.HasDelegate)
+                {
+                    <div class="diff-reader-segment" role="group" aria-label="@L["DiffHighlightPage:CompareMode"]">
+                        <button type="button" aria-pressed="@(Result.Options.Mode != EDiffHighlightMode.Line ? "true" : "false")"
+                                @onclick="() => ModeChanged.InvokeAsync(EDiffHighlightMode.Character)">@L["DiffHighlightPage:Modes:Character"]</button>
+                        <button type="button" aria-pressed="@(Result.Options.Mode == EDiffHighlightMode.Line ? "true" : "false")"
+                                @onclick="() => ModeChanged.InvokeAsync(EDiffHighlightMode.Line)">@L["DiffHighlightPage:Modes:Line"]</button>
+                    </div>
+                }
+                @if (Workbench || _map.FoldedLines.Count > 0)
+                {
+                    <button type="button" class="diff-reader-context" aria-pressed="@(_fold ? "true" : "false")" @onclick="() => _fold = !_fold">
+                        <MoIcon Icon="@MoIcons.UnfoldVertical" Size="13px" />
+                        @(_fold ? L["DiffViewer:Context", Math.Max(0, Result.Options.ContextLines)] : L["DiffViewer:AllLines"])
+                    </button>
+                }
+                <div class="diff-reader-segment diff-reader-icons">
+                    @if (!Workbench)
+                    {
+                        <button type="button" @ref="_searchToggle" title="@L["DiffViewer:Find"]" aria-label="@L["DiffViewer:Find"]" aria-expanded="@(_searchOpen ? "true" : "false")"
+                                aria-pressed="@(_searchOpen ? "true" : "false")" @onclick="ToggleSearch"><MoIcon Icon="@MoIcons.Search" Size="14px" /></button>
+                    }
+                    <button type="button" title="@L["DiffViewer:Wrap"]" aria-label="@L["DiffViewer:Wrap"]" aria-pressed="@(_wrap ? "true" : "false")"
+                            @onclick="() => _wrap = !_wrap"><MoIcon Icon="@MoIcons.CornerDownRight" Size="14px" /></button>
+                    <button type="button" title="@L["DiffViewer:Whitespace"]" aria-label="@L["DiffViewer:Whitespace"]" aria-pressed="@(_showWhitespace ? "true" : "false")"
+                            @onclick="() => _showWhitespace = !_showWhitespace"><MoIcon Icon="@MoIcons.Type" Size="14px" /></button>
+                    <MoCopyButton Label="@L["DiffViewer:CopyPatch"]" Value="@_map.Patch" />
+                </div>
+            </div>
+        }
+        else if (!IsHtml)
+        {
+            <MoCopyButton AsCommand="@Workbench" CommandVariant="Variant.Outlined" Value="@Result.HighlightedContent" Label="@L["DiffViewer:CopyOutput"]">@L["DiffViewer:CopyOutput"]</MoCopyButton>
+        }
+    </text>;
+
+    private RenderFragment HunkTrack => @<text>
+    <div class="diff-reader-track" aria-label="@L["DiffViewer:HunkNavigation"]" role="group" @onkeydown="NavigateKeys">
+        @{ var previousEnd = 0; }
+        @foreach (var hunk in _map.Hunks)
+        {
+            @if (hunk.Lines.Start > previousEnd)
+            {
+                <span style="@FlexWeight(hunk.Lines.Start - previousEnd)" aria-hidden="true"></span>
+            }
+            <button type="button" @key="hunk.Number" style="@FlexWeight(hunk.Lines.Count)" title="@HunkLabel(hunk)" aria-label="@HunkLabel(hunk)"
+                    aria-pressed="@(_activeHunk == hunk ? "true" : "false")" data-dimmed="@(VisibleLine(hunk).HasValue ? "false" : "true")"
+                    @onclick="() => FocusHunk(hunk)">
+                @for (var index = hunk.Lines.Start; index < hunk.Lines.End; index++)
+                {
+                    <span data-kind="@_map.Lines[index].Type"></span>
+                }
+            </button>
+            previousEnd = hunk.Lines.End;
+        }
+        @if (previousEnd < _map.Lines.Count)
+        {
+            <span style="@FlexWeight(_map.Lines.Count - previousEnd)" aria-hidden="true"></span>
+        }
+    </div>
+    </text>;
+
+    private RenderFragment SearchBox => @<div class="diff-reader-search">
+        <MoIcon Icon="@MoIcons.Search" Size="13px" />
+        <input @ref="_search" type="search" value="@_query" placeholder="@L["DiffViewer:SearchPlaceholder"]" aria-label="@L["DiffViewer:Find"]"
+               spellcheck="false" @oninput="e => SetSearch(e.Value?.ToString() ?? string.Empty)" @onkeydown="SearchKeys" @onkeydown:stopPropagation="true" />
+        @if (!string.IsNullOrWhiteSpace(_query))
+        {
+            <span class="mo-vl-mono" aria-live="polite">@(_matches.Count > 0 ? L["DiffViewer:MatchPosition", _matchPosition + 1, _matches.Count] : L["DiffViewer:NoMatches"])</span>
+            @if (_matches.Count > 1)
+            {
+                @StepButton(-1, true)
+                @StepButton(1, true)
+            }
+        }
+        @if (!Workbench || _query.Length > 0)
+        {
+            <button type="button" title="@L["DiffViewer:CloseSearch"]" aria-label="@L["DiffViewer:CloseSearch"]"
+                    @onclick="ClearSearch"><MoIcon Icon="@MoIcons.Close" Size="12px" /></button>
+        }
+    </div>;
+
+    private string ScopeText => _display == EDiffDisplayMode.Compare ? L["DiffViewer:Scope"]
+        : L["DiffViewer:ScopeSide", L[_display == EDiffDisplayMode.NewOnly ? "DiffViewer:DisplayModes:NewValue" : "DiffViewer:DisplayModes:OldValue"].Value];
+
     private RenderFragment StepButton(int direction, bool match) => @<button type="button"
         title="@StepLabel(direction, match)" aria-label="@StepLabel(direction, match)"
         @onclick="() => { if (match) StepSearch(direction); else StepHunk(direction); }">

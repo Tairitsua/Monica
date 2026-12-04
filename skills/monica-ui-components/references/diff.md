@@ -4,6 +4,8 @@ Use `AddDiffHighlightUI()` inside the host's `builder.AddMonica(...)` callback t
 
 Use `AddDiffHighlight()` when only the facade/service or module-governed endpoints are needed. Minimal API exposure follows the host's existing module endpoint policy; registering the UI is not a reason to enable unrelated endpoints.
 
+The debug workspace opens on the Config JSON specimen with the drafts collapsed. Use `?preset=whitespace` for the whitespace and case specimen, or select a specimen in the workspace. Use **Edit drafts** to modify either input and **Comparison rules** to control normalization and automatic comparison. The page's embedded preview gives the same accepted comparison a 38rem code viewport. The finding and change-block map always describe the complete accepted comparison, including when the reader shows one side.
+
 ## Compare through the real service contract
 
 `DiffHighlightFacade.HighlightAsync(original, updated, options)` returns a `Result<DiffHighlightResult>`. Check failure before reading its data. A successful result contains the full line models, side-specific numbers and character ranges, logical statistics, serialized output, options and processing duration. Statistics describe the complete comparison, including when a reader shows only one side.
@@ -62,6 +64,8 @@ Embedded Split remains side by side above 620 px of reader width and shows uncha
 Changed draft text or settings and re-enabling `AutoRefresh` request comparison. With `AutoRefresh = false`, changes mark retained evidence as belonging to earlier supplied inputs; call and await `RefreshDiffAsync()` to compare deliberately. Each request captures text, options and styles by value. Actual work runs serially, with the latest pending draft replacing older pending requests. An obsolete completion cannot replace current evidence. A failed attempt retains the previous whole result and reports the failure separately. Both-empty inputs clear retained evidence without invoking the facade. With embedded chrome the reader shows an explicit both-empty notice.
 
 `ViewMode` defaults to Unified. Changing the parent value resets the reader layout. The result-only `DiffResultPresentation` defaults to neutral localized provenance captions: "Content compared" for current inputs and "Inputs changed — showing the last comparison" for earlier inputs. Optional `CurrentInputsLabel` and `EarlierInputsLabel` parameters supply caller-owned contextual captions without changing currentness or comparison behavior; null preserves those defaults. The standalone workspace supplies its draft captions explicitly.
+
+The debug page uses the result-only reader's `Workbench` presentation for the provenance, change summary, and inline search. When this presentation receives `CompareRequested`, the stale-result action delegates to the owner of the drafts. Selecting a change block, changing the layout or filtering the reader does not run the comparison again.
 
 Disposal stops admission and drains already admitted noncancelable comparison work. The scoped facade remains borrowed. Page-only sample loading, draft editors and compact focus behavior belong to the workspace rather than the shared computing wrapper. The page compares both-empty drafts deliberately and distinguishes that accepted empty pair from an uncomputed state.
 

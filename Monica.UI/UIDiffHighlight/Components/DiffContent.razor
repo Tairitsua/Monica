@@ -2,7 +2,7 @@
 @using Monica.UI.UIDiffHighlight.Models
 @inject IStringLocalizer<SharedResource> L
 
-<div class="diff-lines" data-view="@ViewMode" data-display="@DisplayMode" data-embedded="@(Embedded ? "true" : "false")"
+<div class="diff-lines" data-view="@ViewMode" data-display="@DisplayMode" data-embedded="@(Embedded ? "true" : "false")" data-workbench="@(Workbench ? "true" : "false")"
      data-wrap="@(Wrap ? "true" : "false")">
     @if (DiffResult?.Lines is { Count: > 0 } lines)
     {
@@ -13,8 +13,8 @@
                 <p class="diff-lines__stacked-hint">@L["DiffViewer:SplitStacked"]</p>
             }
             <div class="diff-lines__headings">
-                <span>@OldLabel <small>@DiffResult.Statistics.TotalOldLines</small></span>
-                <span>@NewLabel <small>@DiffResult.Statistics.TotalNewLines</small></span>
+                <span>@OldLabel <small>@SideLines(DiffResult.Statistics.TotalOldLines)</small></span>
+                <span>@NewLabel <small>@SideLines(DiffResult.Statistics.TotalNewLines)</small></span>
             </div>
         }
         var gapIndex = 0;
@@ -39,6 +39,7 @@
             var line = lines[index];
             if (!DiffReaderMap.ShowsLine(line, DisplayMode)) continue;
             var focused = FocusedHunk is { } hunk && index >= hunk.Start.Value && index < hunk.End.Value;
+            var fallback = Workbench && CharacterFallbacks?.Contains(index) == true;
             <div @key="index" class="diff-line" tabindex="-1" data-logical-index="@index" data-type="@line.Type"
                  data-focused="@(focused ? "true" : null)" data-path-focus="@(FocusedLine == index ? "true" : null)"
                  data-search-focus="@(ActiveMatch == index ? "true" : null)"
@@ -46,8 +47,8 @@
                 @if (ViewMode == EDiffViewMode.Split)
                 {
                     <div class="diff-pair" role="group" aria-label="@(line.Type == EDiffLineType.Modified ? L["DiffViewer:Modified"].Value : null)">
-                        @Cell(line, oldSide: true, absent: line.OldLineNumber == 0)
-                        @Cell(line, oldSide: false, absent: line.NewLineNumber == 0)
+                        @Cell(line, oldSide: true, absent: line.OldLineNumber == 0, fallback: fallback)
+                        @Cell(line, oldSide: false, absent: line.NewLineNumber == 0, fallback: fallback)
                     </div>
                 }
                 else if (DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Modified)
@@ -60,7 +61,7 @@
                 else
                 {
                     @Cell(line, oldSide: DisplayMode == EDiffDisplayMode.OldOnly || line.Type == EDiffLineType.Deleted,
-                        bothNumbers: DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Unchanged)
+                        bothNumbers: DisplayMode == EDiffDisplayMode.Compare && line.Type == EDiffLineType.Unchanged, fallback: fallback)
                 }
             </div>
         }
@@ -78,6 +79,10 @@
     [Parameter] public EDiffDisplayMode DisplayMode { get; set; } = EDiffDisplayMode.Compare;
     /// <summary>Use the dense reader, stacking pairs below 620px and showing unchanged rows once.</summary>
     [Parameter] public bool Embedded { get; set; }
+    /// <summary>Use the diagnostic workbench's line labels, source gutters and detailed annotations.</summary>
+    [Parameter] public bool Workbench { get; set; }
+    /// <summary>Optional zero-based indices of changed lines presented at line level because of the character detail limit.</summary>
+    [Parameter] public IReadOnlySet<int>? CharacterFallbacks { get; set; }
     /// <summary>Optional source caption; null uses the localized original-side label.</summary>
     [Parameter] public string? OriginalLabel { get; set; }
     /// <summary>Optional source caption; null uses the localized updated-side label.</summary>
@@ -105,8 +110,9 @@
 
     private string OldLabel => OriginalLabel ?? L["DiffViewer:OriginalContent"];
     private string NewLabel => UpdatedLabel ?? L["DiffViewer:NewContent"];
+    private string SideLines(int count) => Workbench ? L["DiffViewer:SideLines", count] : Number(count);
 
-    private RenderFragment Cell(DiffLine line, bool oldSide, bool absent = false, bool bothNumbers = false) => @<div
+    private RenderFragment Cell(DiffLine line, bool oldSide, bool absent = false, bool bothNumbers = false, bool fallback = false) => @<div
         class="diff-cell @CellClass(line, oldSide, absent)" data-side="@(oldSide ? "old" : "new")"
         data-absent="@(absent ? "true" : "false")" role="group" aria-label="@(oldSide ? OldLabel : NewLabel)">
         <div class="diff-cell__metadata" aria-hidden="true">
@@ -136,6 +142,14 @@
             else
             {
                 <code class="diff-source" data-line-number="@(oldSide ? line.OldLineNumber : line.NewLineNumber)">@Source(line, oldSide)</code>
+                @if (Workbench && line.Type == EDiffLineType.Unchanged && line.OldContent != line.NewContent)
+                {
+                    <span class="diff-source-flag mo-vl-role--info">@L["DiffViewer:NormalizedLine"]</span>
+                }
+                @if (fallback)
+                {
+                    <span class="diff-source-flag mo-vl-role--warning">@L["DiffViewer:CharacterFallback"]</span>
+                }
             }
         </div>
     </div>;

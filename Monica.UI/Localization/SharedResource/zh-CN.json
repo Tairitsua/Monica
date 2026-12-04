@@ -144,7 +144,7 @@
     "CountKind": "{0}：{1}",
     "FilterKind": "聚焦{0}行",
     "Similarity": "{0}% 未变",
-    "Duration": "{0} 毫秒",
+    "Duration": "{0} ms",
     "Context": "上下文 ±{0}",
     "AllLines": "全部行",
     "Find": "在差异中搜索",
@@ -201,13 +201,33 @@
     "ExactMatching": "行匹配区分大小写及行首和行尾空白。",
     "AcceptedWhitespace": "行匹配忽略行首和行尾空白。",
     "AcceptedCase": "行匹配忽略大小写。",
-    "CharacterLimit": "字符细节上限：{0}"
+    "CharacterLimit": "字符细节上限：{0}",
+    "Receipt": "比较于 {0}",
+    "ExactRule": "精确匹配",
+    "WhitespaceRule": "忽略行首尾空白",
+    "CaseRule": "忽略大小写",
+    "NormalizedMatches": "{0} 行经规则归并",
+    "CompareNow": "立即比较",
+    "ChangedLines": "变更行数",
+    "LogicalLines": "/ {0} 逻辑行",
+    "SimilarityDetail": "行相似度 {0}%（{1} / {2} 行未变）",
+    "Finding": "在 {0} 逻辑行中检测到 {1}，分布于 {2} 个变更块：{3} {4} {5}。最大变更块为 {6}（含 {7} 行）。",
+    "ChangedFinding": "{0} 处行变更",
+    "NormalizedFinding": "全部 {0} 行在当前规则下匹配，其中 {1} 行经空白或大小写规则归并。",
+    "IdenticalFinding": "全部 {0} 行在当前规则下匹配。",
+    "SearchPlaceholder": "在差异行中搜索…",
+    "AllKinds": "全部",
+    "AtlasScope": "共 {0} 行、{1} 个变更块 · 点击或用 ← / → 键定位变更块",
+    "CompareSides": "比较",
+    "ScopeSide": "当前视图：{0}。计数涵盖完整比较范围。",
+    "SideLines": "{0} 行",
+    "NormalizedLine": "规则归并",
+    "CharacterFallback": "> 字符上限"
   },
   "DiffHighlightPage": {
-    "BackToDrafts": "返回草稿",
     "PageTitle": "文本比较",
     "Title": "文本比较",
-    "Description": "编辑两段文本，查看它们的差异。",
+    "Description": "Monica.UI 可复用差异组件与实时诊断工作台",
     "Drafts": "比较草稿",
     "ConfigOptions": "比较规则",
     "CompareMode": "比较方式",
@@ -226,8 +246,7 @@
     "IgnoreWhitespace": "忽略行首和行尾空白",
     "IgnoreCase": "忽略大小写",
     "AutoRefresh": "自动比较",
-    "LoadSample": "加载示例",
-    "SampleHint": "替换两份草稿",
+    "LoadSample": "重载示例",
     "OriginalText": "原始草稿",
     "OriginalTextPlaceholder": "输入原始文本…",
     "NewText": "更新草稿",
@@ -236,11 +255,52 @@
     "ManualRefresh": "比较",
     "EnterTextAndRefresh": "输入文本并选择“比较”以查看比较结果。",
     "ComparisonFailed": "比较失败",
-    "RulesHint": "空白匹配仅去除行首和行尾空白；大小写匹配忽略字母大小写。字符和混合模式目前使用相同的字符细节；超过此上限的长行使用行比较（最多 1,000 个字符）。所有行均保持可见。",
+    "RulesHint": "空白匹配仅去除行首和行尾空白。大小写匹配忽略字母大小写。字符和混合模式共用相邻行配对的字符细节。超出 1,000 个 UTF-16 代码单元的行以行级差异显示。",
     "FailedDraft": "当前比较失败",
     "EarlierDrafts": "草稿已更改 — 显示上次比较",
     "CurrentDrafts": "已比较当前草稿",
-    "PendingDrafts": "草稿已更改 — 等待比较"
+    "PendingDrafts": "草稿已更改 — 等待比较",
+    "Component": "DiffViewer 组件",
+    "Fixture": "示例数据",
+    "Revision": "修订 #{0}",
+    "Swap": "对调两侧",
+    "EditDrafts": "编辑草稿",
+    "HideDrafts": "收起草稿",
+    "Clear": "清空草稿",
+    "Specimens": "示例场景",
+    "Frame": "组件承载模式",
+    "Continuous": "页面流式",
+    "Embedded": "嵌入 38rem",
+    "EmbeddedTitle": "配置版本差异预览",
+    "EmbeddedHint": "嵌入容器 · 38rem 有界滚动",
+    "DraftSummary": "原始 {0} 行（{1} 字符）→ 更新 {2} 行（{3} 字符）",
+    "Presets": {
+      "config": {
+        "Label": "配置变更 (JSON)",
+        "Original": "v14 · 当前生效快照",
+        "Updated": "v15 · 待发布草稿"
+      },
+      "calculator": {
+        "Label": "Calculator (内置示例)",
+        "Original": "原始草稿 · Calculator.cs",
+        "Updated": "更新草稿 · Calculator.cs"
+      },
+      "whitespace": {
+        "Label": "空白与大小写",
+        "Original": "部署清单 A (DEV)",
+        "Updated": "部署清单 B (QA)"
+      },
+      "charlimit": {
+        "Label": "超长行回退",
+        "Original": "旧策略载荷",
+        "Updated": "新策略载荷"
+      },
+      "identical": {
+        "Label": "完全一致",
+        "Original": "基线快照 · v14",
+        "Updated": "核验快照 · v14"
+      }
+    }
   },
   "Markdown": {
     "CopyHint": "点击复制",

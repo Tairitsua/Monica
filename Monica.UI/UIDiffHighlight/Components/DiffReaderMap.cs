@@ -31,14 +31,34 @@ internal sealed class DiffReaderMap
         }
 
         Hunks = hunks;
+        LargestHunk = hunks.MaxBy(hunk => hunk.Lines.Count);
         FoldedLines = hunks.Count > 0 ? gaps.Select(gap => new Range(gap.Start, gap.End)).ToArray() : [];
+        NormalizedMatches = Lines.Count(line => line.Type == EDiffLineType.Unchanged && line.OldContent != line.NewContent);
+        if (result.Options.Mode is EDiffHighlightMode.Character or EDiffHighlightMode.Mixed)
+        {
+            var limit = Math.Min(result.Options.MaxCharacterDiffLength, 1000);
+            for (var index = 1; index < Lines.Count; index++)
+            {
+                var oldLine = Lines[index - 1];
+                var newLine = Lines[index];
+                if (oldLine.Type == EDiffLineType.Deleted && newLine.Type == EDiffLineType.Added &&
+                    Math.Max(oldLine.OldContent.Length, newLine.NewContent.Length) > limit)
+                {
+                    CharacterFallbacks.Add(index - 1);
+                    CharacterFallbacks.Add(index);
+                }
+            }
+        }
         if (hunks.Count > 0 && result.Options.OutputFormat == EDiffOutputFormat.Html)
             Patch = CreatePatch(result.Statistics);
     }
 
     public IReadOnlyList<DiffLine> Lines { get; }
     public IReadOnlyList<Hunk> Hunks { get; }
+    public Hunk? LargestHunk { get; }
     public IReadOnlyList<Range> FoldedLines { get; }
+    public int NormalizedMatches { get; }
+    public HashSet<int> CharacterFallbacks { get; } = [];
     public string? Patch { get; }
 
     public Hunk? HunkAt(int index) => Hunks.FirstOrDefault(hunk => hunk.Lines.Contains(index));

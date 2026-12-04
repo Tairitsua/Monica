@@ -117,6 +117,29 @@
 .diff-source ::deep [data-whitespace="space"]::after { content: "·" / ""; }
 .diff-source ::deep [data-whitespace="tab"]::after { content: "→" / ""; }
 
+.diff-lines[data-workbench="true"] { --diff-row-height: 31px; }
+.diff-lines[data-workbench="true"] .diff-lines__headings > span { padding: 8px 14px; }
+.diff-lines[data-workbench="true"] .diff-cell__content { padding: 5px 14px; }
+.diff-lines[data-workbench="true"] .diff-cell__metadata { padding-block: 5px; }
+.diff-lines[data-workbench="true"] .diff-pair .diff-cell__metadata { grid-template-columns: 2.625rem 1rem; }
+.diff-lines[data-workbench="true"] .diff-cell--absent {
+    --diff-cell-paint: repeating-linear-gradient(135deg, transparent 0 2px,
+        color-mix(in srgb, var(--mud-palette-text-secondary) 48%, transparent) 2px 3px, transparent 3px 4px);
+}
+.diff-lines[data-workbench="true"] .diff-cell__absence { padding: 0 4px; border-radius: 3px; background: var(--mud-palette-surface); }
+.diff-lines[data-workbench="true"] .diff-source ::deep :is(.diff-range-added, .diff-range-deleted) {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--diff-symbol) 36%, transparent);
+    text-decoration: none;
+}
+.diff-source-flag {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--diff-paper));
+    color: color-mix(in srgb, var(--mo-vl-role) 62%, var(--mud-palette-text-primary));
+    font: 500 11px/1.45 var(--mud-typography-default-family);
+}
+
 .diff-lines__fold {
     display: flex;
     justify-content: center;
@@ -141,6 +164,8 @@
     .diff-lines[data-embedded="false"] .diff-pair > .diff-cell + .diff-cell { border-inline-start: 0; border-top: 1px dashed var(--mud-palette-divider); }
     .diff-lines[data-embedded="false"] .diff-pair .diff-cell__metadata { grid-template-columns: 2.45rem 1.7rem 1rem; }
     .diff-lines[data-embedded="false"] .diff-cell__side { display: inline-block; text-align: center; }
+    .diff-lines[data-workbench="true"][data-embedded="false"] .diff-cell--absent { display: none; }
+    .diff-lines[data-workbench="true"][data-embedded="false"] .diff-line[data-type="Unchanged"] .diff-pair .diff-cell[data-side="new"] { display: none; }
 }
 
 @container diff-lines (max-width: 620px) {

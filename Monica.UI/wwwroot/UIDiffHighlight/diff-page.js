@@ -20,14 +20,3 @@ function contentWidth(element) {
     return width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
         - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
 }
-
-// A page-local return action restores a real editor without changing any evidence.
-export function revealDrafts(page, inputId, visit) {
-    if (!page?.isConnected || page.dataset.visit !== visit) return;
-    const input = page.querySelector(`#${inputId}`);
-    const editor = input?.closest('.diff-draft-editor');
-    const owner = page.closest('.mo-body-content');
-    if (!input || !editor || !owner) return;
-    owner.scrollTop += editor.getBoundingClientRect().top - owner.getBoundingClientRect().top - 12;
-    input.focus({ preventScroll: true });
-}

@@ -7,7 +7,7 @@ namespace Monica.UI.UIDiffHighlight.State;
 /// </summary>
 public sealed class DiffHighlightPageState
 {
-    private const string SampleOriginText = """
+    internal const string CALCULATOR_ORIGINAL = """
 public class Calculator
 {
     public int Add(int a, int b)
@@ -27,7 +27,7 @@ public class Calculator
 }
 """;
 
-    private const string SampleNewText = """
+    internal const string CALCULATOR_UPDATED = """
 public class Calculator
 {
     public int Add(int a, int b)
@@ -118,8 +118,8 @@ public class Calculator
     /// </summary>
     public void LoadSampleData()
     {
-        OriginText = SampleOriginText;
-        NewText = SampleNewText;
+        OriginText = CALCULATOR_ORIGINAL;
+        NewText = CALCULATOR_UPDATED;
         DiffResult = null;
     }
 

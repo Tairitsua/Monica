@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using Monica.UI.Shared.Components.Visual;
 using Monica.UI.UIDiffHighlight.Models;
 
 namespace Monica.UI.UIDiffHighlight.Components;
@@ -16,6 +17,10 @@ public partial class DiffResultPresentation : IDisposable
     [Parameter] public bool Embedded { get; set; }
     /// <summary>Let a surrounding card own the border when rendering the embedded control deck.</summary>
     [Parameter] public bool Flush { get; set; }
+    /// <summary>Shows the diagnostic workbench's provenance, comparison summary and search. Embedded workbenches use a compact summary.</summary>
+    [Parameter] public bool Workbench { get; set; }
+    /// <summary>Requests a new comparison from the owner when workbench evidence is stale. Unset hides the action.</summary>
+    [Parameter] public EventCallback CompareRequested { get; set; }
     /// <summary>Optional maximum CSS height of the code viewport; applies to bounded readers.</summary>
     [Parameter] public string? MaxBodyHeight { get; set; }
     /// <summary>Whether the accepted evidence matches the current inputs. Defaults to true.</summary>
@@ -45,6 +50,7 @@ public partial class DiffResultPresentation : IDisposable
     /// <summary>Requests a new comparison at the chosen granularity. Unset omits the control.</summary>
     [Parameter] public EventCallback<EDiffHighlightMode> ModeChanged { get; set; }
 
+    private static readonly EDiffLineType[] ChangeKinds = [EDiffLineType.Added, EDiffLineType.Deleted, EDiffLineType.Modified];
     private readonly string _defaultHeadingId = $"diff-result-{Guid.NewGuid():N}";
     private EDiffViewMode? _requestedView;
     private DiffHighlightResult? _previous;
@@ -188,7 +194,7 @@ public partial class DiffResultPresentation : IDisposable
         return null;
     }
 
-    private void FilterKind(EDiffLineType kind)
+    private void FilterKind(EDiffLineType? kind)
     {
         _kind = _kind == kind ? null : kind;
         if (_activeHunk is { } hunk && VisibleLine(hunk) is null)
@@ -214,6 +220,12 @@ public partial class DiffResultPresentation : IDisposable
         if (args.CtrlKey || args.MetaKey || args.AltKey) return;
         if (args.Key is "[" or "]") StepHunk(args.Key == "[" ? -1 : 1);
         if (args.Key is "ArrowLeft" or "ArrowRight") StepHunk(args.Key == "ArrowLeft" ? -1 : 1);
+        if (args.Key == "Escape")
+        {
+            _activeHunk = null;
+            _activePath = null;
+            _focusedLine = null;
+        }
         if (args.Key is "Home" or "End")
         {
             _activeHunk = null;
@@ -237,6 +249,13 @@ public partial class DiffResultPresentation : IDisposable
             _focusSearchToggle = true;
             SetSearch(string.Empty);
         }
+    }
+
+    private void ClearSearch()
+    {
+        if (!Workbench) { ToggleSearch(); return; }
+        SetSearch(string.Empty);
+        _focusSearch = true;
     }
 
     private void SetSearch(string query)
@@ -270,7 +289,7 @@ public partial class DiffResultPresentation : IDisposable
         if (args.Key == "Escape")
         {
             if (_query.Length > 0) SetSearch(string.Empty);
-            else ToggleSearch();
+            else if (!Workbench) ToggleSearch();
         }
     }
 
@@ -291,6 +310,13 @@ public partial class DiffResultPresentation : IDisposable
         EDiffLineType.Added => "+",
         EDiffLineType.Deleted => "−",
         _ => "~"
+    };
+
+    private static MoVisualRole KindRole(EDiffLineType kind) => kind switch
+    {
+        EDiffLineType.Added => MoVisualRole.Success,
+        EDiffLineType.Deleted => MoVisualRole.Error,
+        _ => MoVisualRole.Warning
     };
 
     /// <summary>Retires pending focus and scroll requests when the owning surface closes.</summary>

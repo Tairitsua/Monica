@@ -201,13 +201,33 @@
     "ExactMatching": "Line matching includes case and leading/trailing whitespace.",
     "AcceptedWhitespace": "Line matching ignores leading/trailing whitespace.",
     "AcceptedCase": "Line matching ignores case.",
-    "CharacterLimit": "Character detail limit: {0}"
+    "CharacterLimit": "Character detail limit: {0}",
+    "Receipt": "Compared at {0}",
+    "ExactRule": "Exact matching",
+    "WhitespaceRule": "Ignore edge whitespace",
+    "CaseRule": "Ignore case",
+    "NormalizedMatches": "{0} normalized matches",
+    "CompareNow": "Compare now",
+    "ChangedLines": "Changed lines",
+    "LogicalLines": "/ {0} logical lines",
+    "SimilarityDetail": "{0}% similar ({1} / {2} unchanged)",
+    "Finding": "Found {1} across {0} logical lines in {2} change blocks: {3}, {4}, {5}. The largest is {6} ({7} lines).",
+    "ChangedFinding": "{0} line changes",
+    "NormalizedFinding": "All {0} lines match under the current rules. {1} matched after normalization.",
+    "IdenticalFinding": "All {0} lines match under the current rules.",
+    "SearchPlaceholder": "Find in diff…",
+    "AllKinds": "All",
+    "AtlasScope": "{0} lines, {1} change blocks · Click or use ← / → to locate a change block",
+    "CompareSides": "Compare",
+    "ScopeSide": "Showing {0}. Counts cover the complete comparison.",
+    "SideLines": "{0} lines",
+    "NormalizedLine": "Normalized match",
+    "CharacterFallback": "> character limit"
   },
   "DiffHighlightPage": {
-    "BackToDrafts": "Back to drafts",
     "PageTitle": "Text comparison",
     "Title": "Text comparison",
-    "Description": "Edit two texts and inspect their differences.",
+    "Description": "Monica.UI reusable diff component and diagnostic workbench",
     "Drafts": "Comparison drafts",
     "ConfigOptions": "Comparison rules",
     "CompareMode": "Compare by",
@@ -226,8 +246,7 @@
     "IgnoreWhitespace": "Ignore leading/trailing whitespace",
     "IgnoreCase": "Ignore case",
     "AutoRefresh": "Auto compare",
-    "LoadSample": "Load sample",
-    "SampleHint": "Replaces both drafts",
+    "LoadSample": "Reload sample",
     "OriginalText": "Original draft",
     "OriginalTextPlaceholder": "Enter original text…",
     "NewText": "Updated draft",
@@ -236,11 +255,52 @@
     "ManualRefresh": "Compare",
     "EnterTextAndRefresh": "Enter text and choose Compare to inspect a comparison.",
     "ComparisonFailed": "Comparison failed",
-    "RulesHint": "Whitespace matching trims line edges only. Case matching ignores letter case. Character and Mixed currently use the same character detail; longer lines fall back to line comparison above this limit (maximum 1,000 characters). All lines remain visible.",
+    "RulesHint": "Whitespace matching trims line edges. Case matching ignores letter case. Character and Mixed share the same adjacent-line detail. Long lines remain at line level above the character limit of 1,000 UTF-16 code units.",
     "FailedDraft": "Current comparison failed",
     "EarlierDrafts": "Drafts changed — showing the last comparison",
     "CurrentDrafts": "Current drafts compared",
-    "PendingDrafts": "Drafts changed — comparison pending"
+    "PendingDrafts": "Drafts changed — comparison pending",
+    "Component": "DiffViewer component",
+    "Fixture": "Sample data",
+    "Revision": "Revision #{0}",
+    "Swap": "Swap sides",
+    "EditDrafts": "Edit drafts",
+    "HideDrafts": "Hide drafts",
+    "Clear": "Clear drafts",
+    "Specimens": "Sample scenarios",
+    "Frame": "Viewer container",
+    "Continuous": "Continuous",
+    "Embedded": "Embedded 38rem",
+    "EmbeddedTitle": "Configuration version diff preview",
+    "EmbeddedHint": "Embedded viewer with a 38rem code viewport",
+    "DraftSummary": "Original {0} lines ({1} characters) → Updated {2} lines ({3} characters)",
+    "Presets": {
+      "config": {
+        "Label": "Config JSON",
+        "Original": "v14 · Effective snapshot",
+        "Updated": "v15 · Staged draft"
+      },
+      "calculator": {
+        "Label": "Calculator (Built-in)",
+        "Original": "Original · Calculator.cs",
+        "Updated": "Updated · Calculator.cs"
+      },
+      "whitespace": {
+        "Label": "Whitespace & case",
+        "Original": "Manifest A (DEV)",
+        "Updated": "Manifest B (QA)"
+      },
+      "charlimit": {
+        "Label": "Char-limit fallback",
+        "Original": "Previous policy payload",
+        "Updated": "Updated policy payload"
+      },
+      "identical": {
+        "Label": "Identical",
+        "Original": "Baseline · v14",
+        "Updated": "Verified · v14"
+      }
+    }
   },
   "Markdown": {
     "CopyHint": "Click to copy",

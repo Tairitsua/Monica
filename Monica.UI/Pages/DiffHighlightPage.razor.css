@@ -1,48 +1,120 @@
-.diff-highlight-page { width:100%; min-width:0; padding:24px; color:var(--mud-palette-text-primary); }
-.diff-page-identity { display:flex; align-items:center; gap:14px; margin-bottom:24px; }
-.diff-page-identity h1 { margin:0; font-family:var(--mo-font-family-display); font-size:2rem; font-weight:500; line-height:1.2; }
-.diff-page-identity p { margin:6px 0 0; color:var(--mud-palette-text-secondary); font-size:.875rem; }
-.diff-draft-surface { container:diff-drafts / inline-size; border:1px solid var(--mud-palette-lines-default); border-radius:var(--mud-default-borderradius); background:var(--mud-palette-surface); }
-.diff-draft-commands { display:grid; grid-template-columns:minmax(160px,1fr) minmax(160px,1fr) auto; gap:16px; align-items:center; padding:16px 20px 8px; }
-.diff-sample-action { display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
-.diff-sample-action span,.diff-rules-help { color:var(--mud-palette-text-secondary); font-size:.8125rem; }
-.diff-rules { padding:0 20px; }
-.diff-rules ::deep .mud-expand-panel-header { min-height:44px; padding:10px 0; }
-.diff-rules ::deep .mud-expand-panel-content { padding:8px 0 16px; }
-.diff-rule-fields { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:16px; }
-.diff-rules-help { margin:8px 0 0; line-height:1.5; }
-.diff-draft-pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; padding:12px 20px 20px; }
-.diff-draft-editor { min-width:0; }
-.diff-draft-editor ::deep .mud-input-label { color:var(--mud-palette-text-primary); font-weight:500; }
-/* MudBlazor v9 labels are siblings of the native input owner. Keep small ink readable in every label state. */
-.diff-draft-editor--updated { --diff-updated-label-ink:color-mix(in srgb,var(--mud-palette-primary) 22%,var(--mud-palette-text-primary)); }
-.diff-draft-editor--updated ::deep label.mud-input-label.mud-input-label-inputcontrol,
-.diff-draft-editor--updated ::deep .mud-input:hover ~ label.mud-input-label.mud-input-label-inputcontrol,
-.diff-draft-editor--updated ::deep .mud-shrink ~ label.mud-input-label.mud-input-label-inputcontrol,
-.diff-draft-editor--updated ::deep .mud-input:focus-within ~ label.mud-input-label.mud-input-label-inputcontrol { color:var(--diff-updated-label-ink); }
-.diff-draft-editor ::deep textarea.mud-input-slot { min-width:0; box-sizing:content-box; height:calc(var(--diff-wide-lines) * 1.5em); font-family:var(--mo-font-family-mono); font-size:.8125rem; line-height:1.5; font-weight:400; overflow-y:auto; resize:vertical; }
-.diff-draft-footer { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 20px; border-top:1px solid var(--mud-palette-lines-default); background:color-mix(in srgb,var(--mud-palette-primary) 4%,var(--mud-palette-surface)); border-radius:0 0 var(--mud-default-borderradius) var(--mud-default-borderradius); }
-.diff-draft-status { flex:1; min-width:160px; color:color-mix(in srgb, var(--mud-palette-text-primary) 80%, var(--mud-palette-text-secondary)); font-size:.8125rem; }
-.diff-accepted-reader,.diff-failure,.diff-uncomputed { margin-top:24px; min-width:0; }
-.diff-uncomputed { display:flex; align-items:center; gap:12px; padding:24px; border:1px dashed var(--mud-palette-lines-default); border-radius:var(--mud-default-borderradius); color:var(--mud-palette-text-secondary); }
-.diff-uncomputed p { margin:0; }
-@container diff-drafts (width < 900px) {
-    .diff-draft-pair { grid-template-columns:minmax(0,1fr); gap:20px; }
-    .diff-draft-editor ::deep textarea.mud-input-slot { height:calc(var(--diff-compact-lines) * 1.5em); }
+.diff-highlight-page {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+    padding: 26px 32px 32px;
+    container: diff-page / inline-size;
 }
-@container diff-drafts (width < 600px) {
-    .diff-draft-commands { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; padding:16px 16px 8px; }
-    .diff-sample-action { grid-column:1 / -1; flex-direction:row; align-items:center; flex-wrap:wrap; gap:10px; }
-    .diff-rules { padding:0 16px; }
-    .diff-rule-fields { grid-template-columns:minmax(0,1fr); gap:4px; }
-    .diff-draft-pair { padding:16px; }
-    .diff-draft-footer { padding:12px 16px; }
+.diff-highlight-page ::deep .diff-page-masthead { --mo-vl-masthead-seal-size: 48px; gap: 12px 20px; }
+.diff-highlight-page ::deep .mo-vl-masthead__seal {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 24%, transparent);
 }
-@media (max-width:600px) {
-    .diff-highlight-page { padding:16px; }
-    .diff-page-identity { align-items:flex-start; gap:10px; margin-bottom:20px; }
-    .diff-page-identity h1 { font-size:1.875rem; }
+.diff-highlight-page ::deep .mo-vl-meta { margin-top: 3px; gap: 6px 10px; }
+.diff-highlight-page ::deep .mo-vl-meta .mo-vl-capsule { padding-inline: 9px; }
+.diff-fixture-badge {
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 999px;
+    padding: 2px 7px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
 }
-@media (prefers-reduced-motion:reduce) {
-    .diff-highlight-page ::deep .mud-button-root,.diff-highlight-page ::deep .mud-expand-panel { transition:none; }
+.diff-page-receipt {
+    display: grid;
+    justify-items: end;
+    gap: 1px;
+    margin-inline-end: 9px;
+    color: var(--mud-palette-text-secondary);
+    font-size: 11.5px;
+    line-height: 1.35;
+}
+.diff-page-receipt time { color: var(--mud-palette-text-primary); font-size: 13px; font-weight: 600; }
+.diff-draft-indicator { width: 7px; height: 7px; border-radius: 50%; background: var(--mud-palette-warning); }
+
+.diff-draft-surface {
+    min-width: 0;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 12px;
+    background: var(--mud-palette-surface);
+}
+.diff-workbench-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 16px; }
+.diff-presets, .diff-workbench-controls, .diff-draft-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.diff-workbench-controls, .diff-draft-actions { gap: 8px; }
+.diff-presets ::deep .mo-vl-chip { min-height: 29px; padding-inline: 11px; font-size: 12.5px; }
+.diff-workbench-controls .mo-vl-segment { padding: 3px; }
+.diff-workbench-controls .mo-vl-segment button { min-height: 26px; padding-inline: 10px; font-size: 12.5px; white-space: nowrap; }
+.diff-workbench-controls ::deep .diff-rules-toggle.is-open { color: var(--mud-palette-info-darken); background: color-mix(in srgb, var(--mud-palette-info) 10%, var(--mud-palette-surface)); }
+.diff-highlight-page ::deep .diff-edit-drafts.is-open { color: var(--mud-palette-primary); background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); }
+.diff-rules-count { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--mud-palette-info); color: var(--mud-palette-info-text); }
+
+.diff-rules {
+    padding: 12px 18px 14px;
+    border-top: 1px solid var(--mud-palette-divider);
+    background: color-mix(in srgb, var(--mud-palette-info) 4%, var(--mud-palette-surface));
+    font-size: 12.5px;
+}
+.diff-rules:last-child { border-radius: 0 0 12px 12px; }
+.diff-rule-fields, .diff-cap-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
+.diff-cap-field { gap: 8px; }
+.diff-cap-field ::deep .mo-vl-number-compact { width: 82px; }
+.diff-rules-help { max-width: 90ch; margin: 8px 0 0; color: var(--mud-palette-text-secondary); }
+.diff-draft-surface ::deep .mud-switch { margin: 0; }
+.diff-draft-surface ::deep .mud-switch .mud-typography { font-size: 12.5px; }
+
+.diff-drafts-panel { border-top: 1px solid var(--mud-palette-divider); }
+.diff-drafts-summary, .diff-draft-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 9px 16px;
+    font-size: 12.5px;
+}
+.diff-drafts-summary { background: var(--mud-palette-background); }
+.diff-draft-status { color: var(--mud-palette-text-secondary); }
+.diff-draft-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 12px 16px; }
+.diff-draft-editor { min-width: 0; }
+.diff-editor-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.diff-editor-heading small { font-weight: 400; color: var(--mud-palette-text-secondary); }
+.diff-draft-editor--updated label { color: color-mix(in srgb, var(--mud-palette-primary) 68%, var(--mud-palette-text-primary)); }
+.diff-draft-editor textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 108px;
+    resize: vertical;
+    padding: 10px 12px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mo-radius-control);
+    outline: none;
+    background: var(--mud-palette-background);
+    color: var(--mud-palette-text-primary);
+    font: 400 13px/1.6 var(--mo-font-family-mono);
+    tab-size: 4;
+}
+.diff-draft-editor textarea:focus { border-color: var(--mud-palette-primary); box-shadow: 0 0 0 1px var(--mud-palette-primary); }
+.diff-draft-footer { border-top: 1px solid var(--mud-palette-divider); border-radius: 0 0 12px 12px; background: var(--mud-palette-background); }
+
+.diff-embedded-host { padding: 0 14px 14px; }
+.diff-embedded-host header { display: flex; align-items: center; gap: 10px; padding-block: 12px; }
+.diff-embedded-host h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.diff-embedded-host p { margin: 2px 0 0; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.diff-embedded-content { min-width: 0; }
+.diff-uncomputed { display: flex; align-items: center; gap: 10px; padding: 18px; color: var(--mud-palette-text-secondary); }
+.diff-uncomputed p { margin: 0; }
+
+@container diff-page (max-width: 1056px) {
+    .diff-highlight-page ::deep .diff-swap-drafts { min-width: 34px; width: 34px; padding-inline: 0; }
+    .diff-highlight-page ::deep .diff-swap-drafts .mud-button-label { font-size: 0; gap: 0; }
+}
+@container diff-page (max-width: 760px) {
+    .diff-draft-pair { grid-template-columns: minmax(0, 1fr); }
+    .diff-highlight-page ::deep .mo-vl-actions { max-width: 100%; }
+}
+@media (max-width: 700px) {
+    .diff-highlight-page { padding: 18px 14px 24px; gap: 12px; }
+    .diff-highlight-page ::deep .mo-vl-masthead--sealed .mo-vl-title { font-size: 24px; }
+    .diff-workbench-strip, .diff-draft-pair, .diff-drafts-summary, .diff-draft-footer { padding-inline: 12px; }
+    .diff-workbench-controls .mo-vl-segment button { padding-inline: 8px; }
 }
