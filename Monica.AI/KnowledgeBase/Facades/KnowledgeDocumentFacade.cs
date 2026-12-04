@@ -78,6 +78,10 @@ public sealed class KnowledgeDocumentFacade
     /// <summary>
     /// Uploads one source document.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="fileName"/> must be a plain file name. Rooted paths, directory separators, and the names
+    /// "." and ".." fail without recording inventory or writing content, like any other failed upload.
+    /// </remarks>
     public async Task<Result> UploadDocumentAsync(string knowledgeBaseId, string fileName, string content)
     {
         try

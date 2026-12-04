@@ -73,6 +73,17 @@ internal sealed class KnowledgeDocumentService(
     {
         var knowledgeBase = await GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
         var normalizedFileName = NormalizeRequiredText(fileName, nameof(fileName));
+        if (Path.IsPathRooted(normalizedFileName)
+            || normalizedFileName.Contains('/')
+            || normalizedFileName.Contains('\\')
+            || normalizedFileName is "." or "..")
+        {
+            // Reject before any inventory row exists; a file name is a name, never a location.
+            throw new ArgumentException(
+                "Uploaded document file name must be a plain file name: rooted paths, directory separators, and the names '.' and '..' are not supported.",
+                nameof(fileName));
+        }
+
         if (string.IsNullOrWhiteSpace(content))
         {
             throw new ArgumentException("Uploaded document content cannot be empty.", nameof(content));
