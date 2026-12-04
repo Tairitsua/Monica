@@ -1,8 +1,21 @@
 @using Monica.UI.Shared.Components.Json
-@inject ConfigurationValueVisibility Visibility
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <dl class="configuration-startup-values">
+    @if (HasAnySensitiveValue)
+    {
+        <div class="cfg-startup-sensitive-bar">
+            <button type="button"
+                    class="cfg-startup-eye-btn"
+                    aria-pressed="@(_revealSensitive ? "true" : "false")"
+                    aria-label="@EyeLabel"
+                    title="@EyeLabel"
+                    @onclick="ToggleSensitive">
+                <MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
+                <span>@EyeLabel</span>
+            </button>
+        </div>
+    }
     <div>
         <dt>@L["Startup:ActualValue"]</dt>
         <dd>
@@ -11,32 +24,153 @@
             {
                 <pre>@L["Startup:ActualUnavailable"]</pre>
             }
-            else { @DisplayValue(Value.DisplayValue, L["Startup:ActualValue"]) }
+            else
+            {
+                @RenderDisplayValue(_actualRendered, L["Startup:ActualValue"].Value)
+            }
         </dd>
     </div>
     <div>
         <dt>@L["Startup:CandidateValue"]</dt>
         <dd>
-            @if (Value?.StartupCandidate is { } candidate) { @DisplayValue(candidate.DisplayValue, L["Startup:CandidateValue"]) }
-            else { <pre>@L["Startup:CandidateUnavailable"]</pre> }
+            @if (Value?.StartupCandidate is not null)
+            {
+                @RenderDisplayValue(_candidateRendered, L["Startup:CandidateValue"].Value)
+            }
+            else
+            {
+                <pre>@L["Startup:CandidateUnavailable"]</pre>
+            }
         </dd>
     </div>
 </dl>
 
 @code {
-    /// <summary>Gets the frozen running value with the separately evaluated current candidate, already redacted by the facade.</summary>
+    [Parameter] public ConfigurationDefinition? Definition { get; set; }
+    [Parameter] public ConfigurationNodeDefinition? Node { get; set; }
     [Parameter] public ConfigurationEffectiveValue? Value { get; set; }
 
-    private RenderFragment DisplayValue(string? value, string label) => @<text>
-        @if (Visibility.ShouldMask(Value?.IsSensitive == true))
+    private bool _revealSensitive;
+    private string? _lastScopeKey;
+    private RenderedStartupValue _actualRendered = new(null, false, false);
+    private RenderedStartupValue _candidateRendered = new(null, false, false);
+
+    private bool HasAnySensitiveValue => _actualRendered.HasSensitiveContent || _candidateRendered.HasSensitiveContent;
+
+    private string EyeLabel => L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
+
+    protected override void OnParametersSet()
+    {
+        var scopeKey = $"{Definition?.DefinitionKey}|{Node?.RelativePath.ToCanonicalString()}|{Value?.LogicalPath.ToCanonicalString()}";
+        if (!string.Equals(_lastScopeKey, scopeKey, StringComparison.Ordinal))
         {
-            <pre>@L["State:Value:Sensitive"]</pre>
+            _revealSensitive = false;
+            _lastScopeKey = scopeKey;
         }
-        else if (value is not null && value.AsSpan().TrimStart() is ['{' or '[', ..])
+
+        RebuildValues();
+    }
+
+    private void ToggleSensitive()
+    {
+        _revealSensitive = !_revealSensitive;
+        RebuildValues();
+    }
+
+    private void RebuildValues()
+    {
+        var actualRaw = Value?.SnapshotValue?.Json ?? Value?.DisplayValue;
+        var candidateRaw = Value?.StartupCandidate?.DisplayValue;
+        _actualRendered = FormatValue(actualRaw, Value?.DisplayValue);
+        _candidateRendered = FormatValue(candidateRaw, Value?.StartupCandidate?.DisplayValue);
+    }
+
+    private RenderedStartupValue FormatValue(string? snapshotOrRaw, string? displayFallback)
+    {
+        var raw = snapshotOrRaw ?? displayFallback;
+        var isAncestorSensitive = Definition is not null
+                                  && Node is not null
+                                  && !Node.IsSensitive
+                                  && ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath);
+        var isPathSensitive = Definition is not null && Node is not null
+            ? ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath)
+            : Value?.IsSensitive == true;
+
+        if (Node is not null && Node.NodeKind != ConfigurationNodeKind.Scalar)
         {
-            <MoJson Value="@value" Label="@label" AllowPlainText="true" FormatOnDisplay="false" WrapLines="true"
-                    ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" MaxHeight="18rem" />
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new RenderedStartupValue(null, false, false);
+            }
+
+            var formatted = ConfigurationJsonDisplayFormatter.FormatWithMetadata(
+                raw,
+                Node,
+                ConfigurationUiSensitivity.MASK_TEXT,
+                _revealSensitive,
+                isAncestorSensitive,
+                out var hasSensitive);
+            return new RenderedStartupValue(formatted, IsJson: true, HasSensitiveContent: hasSensitive);
         }
-        else { <pre>@(value ?? L["Value:States:Empty"].Value)</pre> }
+
+        if (raw is not null && raw.AsSpan().TrimStart() is ['{' or '[', ..])
+        {
+            if (Node is not null)
+            {
+                var formatted = ConfigurationJsonDisplayFormatter.FormatWithMetadata(
+                    raw,
+                    Node,
+                    ConfigurationUiSensitivity.MASK_TEXT,
+                    _revealSensitive,
+                    isAncestorSensitive,
+                    out var hasSensitive);
+                return new RenderedStartupValue(formatted, IsJson: true, HasSensitiveContent: hasSensitive);
+            }
+
+            var hasContent = isPathSensitive && ConfigurationUiSensitivity.HasNonEmptyText(raw);
+            return new RenderedStartupValue(
+                hasContent && !_revealSensitive ? ConfigurationUiSensitivity.MASK_TEXT : raw,
+                IsJson: !(hasContent && !_revealSensitive),
+                HasSensitiveContent: hasContent);
+        }
+
+        var scalarText = displayFallback ?? raw;
+        if (!ConfigurationUiSensitivity.HasNonEmptyText(scalarText))
+        {
+            return new RenderedStartupValue(null, IsJson: false, HasSensitiveContent: false);
+        }
+
+        if (isPathSensitive)
+        {
+            return new RenderedStartupValue(
+                _revealSensitive ? scalarText : ConfigurationUiSensitivity.MASK_TEXT,
+                IsJson: false,
+                HasSensitiveContent: true);
+        }
+
+        return new RenderedStartupValue(scalarText, IsJson: false, HasSensitiveContent: false);
+    }
+
+    private RenderFragment RenderDisplayValue(RenderedStartupValue rendered, string label) => @<text>
+        @{
+            var blockCopy = rendered.HasSensitiveContent && !_revealSensitive;
+        }
+        @if (rendered.Text is null)
+        {
+            <pre>@L["Value:States:Empty"]</pre>
+        }
+        else if (rendered.IsJson)
+        {
+            <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
+                <MoJson Value="@rendered.Text" Label="@label" AllowPlainText="true" FormatOnDisplay="false" WrapLines="true"
+                        ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" MaxHeight="18rem" />
+            </div>
+        }
+        else
+        {
+            <pre oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">@rendered.Text</pre>
+        }
     </text>;
+
+    private readonly record struct RenderedStartupValue(string? Text, bool IsJson, bool HasSensitiveContent);
 }

@@ -11,7 +11,12 @@
         <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Sources:Edit:LowerPriorityWarning"]</MoSemanticCallout>
     }
     <span class="configuration-source-field-label">@NodeLabel</span>
-    <ConfigurationScalarEditor Node="@Node" EffectiveValue="@EditorValue" Disabled="@(_saving || !CanEdit)" ValueChanged="OnValueChanged" />
+    <ConfigurationScalarEditor Node="@Node"
+                               EffectiveValue="@EditorValue"
+                               IsSensitive="@EffectiveIsSensitive"
+                               ResetScopeKey="@($"{Definition.DefinitionKey}:{SourceValue.Source.SourceKey}")"
+                               Disabled="@(_saving || !CanEdit)"
+                               ValueChanged="OnValueChanged" />
     <MudTextField T="string" @bind-Value="_reason" Label="@L["Group:Reason"]" Variant="Variant.Outlined" Margin="Margin.Dense"
                   Immediate="true" Disabled="@(_saving || !CanEdit)" />
     @if (_editResult is { IsValid: false })
@@ -35,7 +40,7 @@
                 <p>@problem.Message</p>
             }
         </MoSemanticCallout>
-        <ConfigurationValidationIssueList Issues="@PreviewIssues(preview)" ShowJump="false" />
+        <ConfigurationValidationIssueList Issues="@PreviewIssues(preview)" SchemaRoot="@Definition.Root" ShowJump="false" />
     }
     <div class="configuration-source-actions">
         <MudButton OnClick="Cancel" Variant="Variant.Outlined" Size="Size.Small" Disabled="_saving">@L["Common:Actions:Cancel"]</MudButton>
@@ -69,6 +74,10 @@
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     /// <summary>Gets the captured physical source identity and capability; only writable JSON sources are editable.</summary>
     [Parameter, EditorRequired] public ConfigurationSourceValue SourceValue { get; set; } = null!;
+    /// <summary>Gets the paired source revision frozen when the source chain snapshot was read.</summary>
+    [Parameter, EditorRequired] public string? ExpectedSourceRevision { get; set; }
+    /// <summary>Gets the paired source-chain revision captured with the displayed value.</summary>
+    [Parameter, EditorRequired] public string? ExpectedSourceChainRevision { get; set; }
 
     private ConfigurationScalarEditResult? _editResult;
     private string? _reason;
@@ -81,19 +90,24 @@
     private ConfigurationMutationGroupValidationPreview? _validationPreview;
     private ConfigurationMutationGroupApplyRequest? _previewRequest;
 
+    private bool EffectiveIsSensitive =>
+        ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath) || SourceValue.IsSensitive;
+
     private ConfigurationEffectiveValue EditorValue => new()
     {
         DefinitionKey = Definition.DefinitionKey,
         LogicalPath = Node.RelativePath,
         ConfigurationPath = SourceValue.Source.SourcePath,
         DisplayValue = SourceValue.DisplayValue,
-        IsSensitive = SourceValue.IsSensitive
+        IsSensitive = EffectiveIsSensitive
     };
 
     private string NodeLabel => string.IsNullOrWhiteSpace(Node.DisplayName) ? Node.Name : Node.DisplayName!;
 
     private bool CanEdit => !_operations.IsRetired && SourceValue.Source.IsWritable
-        && SourceValue.Source.Kind == ConfigurationSourceKind.JsonFile;
+        && SourceValue.Source.Kind == ConfigurationSourceKind.JsonFile
+        && !string.IsNullOrWhiteSpace(ExpectedSourceRevision)
+        && !string.IsNullOrWhiteSpace(ExpectedSourceChainRevision);
 
     private bool CanSave => CanEdit && !_saving && !_previewing
         && _editResult is { IsValid: true, StoredValue: not null }
@@ -129,6 +143,8 @@
         var definition = Definition;
         var node = Node;
         var source = SourceValue.Source;
+        var revision = ExpectedSourceRevision;
+        var chainRevision = ExpectedSourceChainRevision;
         var label = L["Sources:Edit:Title"].Value;
         _previewing = true;
         try
@@ -139,16 +155,6 @@
                 if (!_operations.TryApply(() => _previewCancellation = cancellation)) return;
                 try
                 {
-                    var revisionResult = await Facade.GetSourceRevisionAsync(source.SourceKey);
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    if (generation != _previewGeneration) return;
-                    var revisionError = revisionResult;
-                    var revision = revisionResult.Data;
-                    if (revisionResult.IsFailure())
-                    {
-                        _operations.TryApply(() => _error = revisionError.Message);
-                        return;
-                    }
                     var request = new ConfigurationMutationGroupApplyRequest
                     {
                         Label = label,
@@ -161,6 +167,7 @@
                             Value = storedValue,
                             ExpectedSchemaVersion = definition.SchemaVersion,
                             ExpectedSchemaHash = definition.SchemaHash,
+                            ExpectedSourceChainRevision = chainRevision,
                             Target = new ConfigurationExternalSourceMutationTarget
                             {
                                 SourceKey = source.SourceKey,

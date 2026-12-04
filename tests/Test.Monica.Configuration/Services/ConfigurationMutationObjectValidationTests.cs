@@ -1,3 +1,4 @@
+using Monica.Configuration.Facades;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,75 @@ namespace Test.Monica.Configuration.Services;
 
 public sealed class ConfigurationMutationObjectValidationTests
 {
+    [Fact]
+    public async Task EditableScope_BindsManagedDocumentVersionAndRejectsAnUnloadedStoreChange()
+    {
+        await using var fixture = await ConfigurationMutationObjectValidationFixture.CreateAsync();
+        var facade = new ConfigurationFacade(fixture.Services);
+        var current = await facade.GetEditableScopeSnapshotAsync(fixture.Definition.DefinitionKey, LogicalPath.Root);
+        current.Data.Should().NotBeNull(current.Message);
+        current.Data!.Scope.Value.Version.Should().Be(current.Data.PersistedDocument!.Version);
+        await fixture.ChangeStoredDocumentWithoutReloadAsync("""{"Maximum":99}""");
+        var stale = await facade.GetEditableScopeSnapshotAsync(fixture.Definition.DefinitionKey, LogicalPath.Root);
+        stale.Data.Should().BeNull();
+        stale.Message.Should().Contain("Reload");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenExternalEntriesUseStableKeys_ShouldWriteTheAddressedFileItems()
+    {
+        await using var fixture = await ConfigurationMutationObjectValidationFixture.CreateAsync(
+            """{"ObjectMutation":{"Entries":[{"Id":"1","Value":"first"},{"Id":"0","Value":"second"},{"Id":"other","Value":"third"}]}}""");
+        var ct = TestContext.Current.CancellationToken;
+        var facade = new ConfigurationFacade(fixture.Services);
+        var snapshot = (await facade.GetEditableScopeSnapshotAsync(fixture.Definition.DefinitionKey, LogicalPath.Root)).Data!;
+        var target = fixture.Source(0);
+        target = target with { ExpectedRevision = snapshot.FileSources[target.SourceKey].Revision };
+        ConfigurationMutationCommand SetEntry(string id, string value)
+        {
+            var path = LogicalPath.FromProperties("Entries").Append(new ListItemKeySegment(id)).Append(new PropertySegment("Value"));
+            var entry = snapshot.Values.Single(entry => entry.Value.LogicalPath.Equals(path));
+            entry.SourceChainRevision.Should().NotBeNullOrEmpty();
+            return fixture.Set(id, "Entries", 0, target) with
+            {
+                LogicalPath = path, Value = ConfigurationStoredValue.FromJson(System.Text.Json.JsonSerializer.Serialize(value)),
+                ExpectedSourceChainRevision = entry.SourceChainRevision
+            };
+        }
+
+        var commands = new[] { SetEntry("1", "first-new"), SetEntry("0", "second-new"), SetEntry("other", "third-new") };
+        var request = Group(commands);
+        var preview = await fixture.Mutations.PreviewAsync(request, ct);
+        preview.CanApply.Should().BeTrue();
+        var applied = await fixture.Mutations.ApplyAsync(request with { ExpectedValidationFingerprint = preview.ValidationFingerprint }, ct);
+        applied.Status.Should().Be(ConfigurationMutationGroupApplyStatus.Applied);
+        var entries = JsonNode.Parse(await fixture.ReadSourceAsync(0))!["ObjectMutation"]!["Entries"]!.AsArray();
+        entries.Select(item => (item!["Id"]!.GetValue<string>(), item["Value"]!.GetValue<string>()))
+            .Should().Equal(("1", "first-new"), ("0", "second-new"), ("other", "third-new"));
+        var history = await fixture.History.QueryHistoryAsync(null, null, null, null, applied.MutationGroup!.GroupId, ct);
+        history.Single(row => row.LogicalPath == commands[0].LogicalPath).SourceConfigurationPath!.Should().EndWith(":0:Value");
+        history.Single(row => row.LogicalPath == commands[1].LogicalPath).SourceConfigurationPath!.Should().EndWith(":1:Value");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_WhenNullableCollectionIsExplicitlyNull_ShouldPersistAndReadBackNull()
+    {
+        await using var fixture = await ConfigurationMutationObjectValidationFixture.CreateAsync(
+            """{"ObjectMutation":{"Entries":[]}}""");
+        var ct = TestContext.Current.CancellationToken;
+        var request = Group(fixture.Set("entries", "Entries", 0, fixture.Source(0)) with { Value = ConfigurationStoredValue.Null });
+        var preview = await fixture.Mutations.PreviewAsync(request, ct);
+        preview.CanApply.Should().BeTrue();
+        var applied = await fixture.Mutations.ApplyAsync(request with { ExpectedValidationFingerprint = preview.ValidationFingerprint }, ct);
+        applied.Status.Should().Be(ConfigurationMutationGroupApplyStatus.Applied);
+        var stored = JsonNode.Parse(await fixture.ReadSourceAsync(0))!["ObjectMutation"]!.AsObject();
+        stored.ContainsKey("Entries").Should().BeTrue();
+        stored["Entries"].Should().BeNull();
+        var snapshot = await new ConfigurationFacade(fixture.Services).GetEditableScopeSnapshotAsync(
+            fixture.Definition.DefinitionKey, LogicalPath.FromProperties("Entries"));
+        snapshot.Data!.Scope.Value.SnapshotValue!.Json.Should().Be("null");
+    }
+
     [Fact]
     public async Task ApplyAsync_WhenPairedEditsRepairTransientlyInvalidAggregate_ShouldSaveOnceAndShareHistoryVersion()
     {

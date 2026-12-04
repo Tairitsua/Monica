@@ -29,6 +29,7 @@ public partial class ConfigurationStatePage
     private readonly Dictionary<LogicalPath, ConfigurationSourceDescriptor> _externalEffectiveSources = [];
     private ConfigurationDefinitionSummary? _selectedSummary;
     private ConfigurationDefinition? _selectedDefinition;
+    private ConfigurationEditableScopeSnapshot? _selectedEditableScope;
     private long? _selectedStoreVersion;
     private ConfigurationStartupCandidate? _startupCandidate;
     private Monica.Configuration.Models.ConfigurationStartupStatus? _startupStatus;
@@ -84,6 +85,20 @@ public partial class ConfigurationStatePage
 
     private bool IsSelectedDefinitionRetired =>
         _selectedSummary?.LifecycleState == ConfigurationDefinitionLifecycleState.Retired;
+
+    private bool HasSelectedDefinitionDriftedDrafts =>
+        _selectedDefinition is not null
+        && StateStore.GetScope(_selectedDefinition.DefinitionKey, LogicalPath.Root)
+            .Any(static change => change.IsBaselineDrifted);
+
+    private Task DiscardSelectedDefinitionStaleDraftsAsync() =>
+        RunOwnedAsync(async (route, token) =>
+        {
+            if (_selectedDefinition is null) return;
+            StateStore.UndoScope(_selectedDefinition.DefinitionKey, LogicalPath.Root);
+            await RefreshPendingCount();
+            await ReloadSelectedEffectiveValuesAndValidationAsyncCore(route, token);
+        });
 
     private bool CanUseCatalogOperations => !_loadingDefinitions && _definitionCatalogHealthy;
 
@@ -434,6 +449,11 @@ public partial class ConfigurationStatePage
         {
             ClearRequestedRouteTarget();
         }
+
+        if (StateStore.GetPending().Count > 0)
+        {
+            await RefreshPendingChangeBaselinesAsyncCore(route, token);
+        }
     }
 
     private void ClearSelectedDefinition()
@@ -443,6 +463,7 @@ public partial class ConfigurationStatePage
         _loadingDefinition = false;
         _selectedSummary = null;
         _selectedDefinition = null;
+        _selectedEditableScope = null;
         _selectedStoreVersion = null;
         _startupCandidate = null;
         _startupStatus = null;
@@ -614,7 +635,7 @@ public partial class ConfigurationStatePage
         _externalEffectiveSources.Clear();
         try
         {
-            var result = await Facade.GetDefinitionStateAsync(summary.DefinitionKey, Visibility.ShowSensitiveValues);
+            var result = await Facade.GetDefinitionStateAsync(summary.DefinitionKey);
             if (route.IsRetired || generation != _selectionGeneration || valueGeneration != _valueReadGeneration) return;
             var error = result;
             var definitionState = result.Data;
@@ -653,7 +674,7 @@ public partial class ConfigurationStatePage
 
         var generation = ++_valueReadGeneration;
 
-        var result = await Facade.GetDefinitionStateAsync(definition.DefinitionKey, Visibility.ShowSensitiveValues);
+        var result = await Facade.GetDefinitionStateAsync(definition.DefinitionKey);
         if (route.IsRetired || generation != _valueReadGeneration
             || !string.Equals(_selectedSummary?.DefinitionKey, definition.DefinitionKey, StringComparison.Ordinal)) return;
         var error = result;
@@ -672,6 +693,7 @@ public partial class ConfigurationStatePage
     {
         var selectedPath = resetSelection ? LogicalPath.Root : _selectedNode?.RelativePath ?? LogicalPath.Root;
         _selectedDefinition = state.Definition;
+        _selectedEditableScope = null;
         _selectedStoreVersion = state.EffectiveValueVersion;
         _startupCandidate = state.StartupCandidate;
         _startupStatus = state.StartupStatus;
@@ -698,17 +720,27 @@ public partial class ConfigurationStatePage
     {
         var definition = _selectedDefinition;
         var generation = _valueReadGeneration;
-        if (definition?.Origin != ConfigurationDefinitionOrigin.LocalScan)
+        if (definition is { Kind: ConfigurationKind.Managed })
         {
+            var snapshotResult = await Facade.GetEditableScopeSnapshotAsync(definition.DefinitionKey, LogicalPath.Root);
+            if (route.IsRetired || generation != _valueReadGeneration || !ReferenceEquals(definition, _selectedDefinition)) return;
+            if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
+            {
+                _selectedEditableScope = null;
+                Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {snapshotResult.Message}", Severity.Error);
+            }
+            else AdoptEditableScopeSnapshot(snapshot);
             return;
         }
+
+        if (definition?.Origin != ConfigurationDefinitionOrigin.LocalScan) return;
 
         var nodes = EnumerateNodes(definition.Root)
             .Where(static node => !node.IsScalarCollection() && node.NodeKind is (ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List))
             .ToArray();
         var result = await Facade.GetSourceChainsAsync(
             definition.DefinitionKey,
-            nodes.Select(static node => node.RelativePath).ToArray(), Visibility.ShowSensitiveValues);
+            nodes.Select(static node => node.RelativePath).ToArray());
         if (route.IsRetired || generation != _valueReadGeneration || !ReferenceEquals(definition, _selectedDefinition)) return;
         var sourceChains = result.Data;
         if (result.IsFailure() || sourceChains is null)
@@ -724,6 +756,29 @@ public partial class ConfigurationStatePage
                 _externalEffectiveSources[nodes[index].RelativePath] = externalSource;
             }
         }
+    }
+
+    private void AdoptEditableScopeSnapshot(ConfigurationEditableScopeSnapshot snapshot)
+    {
+        var selectedPath = _selectedNode?.RelativePath ?? LogicalPath.Root;
+        _selectedDefinition = snapshot.Definition;
+        _definitionDetails[snapshot.Definition.DefinitionKey] = snapshot.Definition;
+        _selectedNode = ResolveNodeByPath(snapshot.Definition.Root, selectedPath) ?? snapshot.Definition.Root;
+        _selectedStoreVersion = snapshot.PersistedDocument?.Version;
+        _isUnpersisted = snapshot.Scope.Value.IsUnpersisted;
+        _effectiveValues.Clear();
+        _externalEffectiveSources.Clear();
+        foreach (var entry in snapshot.Values)
+            _effectiveValues[entry.Value.LogicalPath] = entry.Value;
+        foreach (var entry in snapshot.Values)
+        {
+            if (ConfigurationUiSensitivity.ResolveNode(snapshot.Definition.Root, entry.Value.LogicalPath) is not { NodeKind: not ConfigurationNodeKind.Scalar } node)
+                continue;
+            var external = ResolveExternalEffectiveSource(node, entry.SourceChain);
+            if (external is not null) _externalEffectiveSources[entry.Value.LogicalPath] = external;
+        }
+
+        _selectedEditableScope = snapshot;
     }
 
     private ConfigurationSourceDescriptor? ResolveExternalEffectiveSource(
@@ -757,6 +812,8 @@ public partial class ConfigurationStatePage
     private async Task ReloadSelectedEffectiveValuesAndValidationAsyncCore(ConfigurationOperationLifetime route, CancellationToken token)
     {
         await LoadEffectiveValuesAsyncCore(route, token);
+        if (route.IsRetired) return;
+        await RefreshPendingChangeBaselinesAsyncCore(route, token);
         if (route.IsRetired) return;
         await LoadRuntimeValidationReportAsyncCore(route, token);
         if (route.IsRetired) return;
@@ -833,7 +890,10 @@ public partial class ConfigurationStatePage
                 Matches = EnumerateNodes(definition.Root)
                     .Where(node => node.RelativePath.Depth > 0 && (IsNodeSearchMatch(node) ||
                         MatchValues == true && _searchValues.TryGetValue(definition.DefinitionKey, out var values) &&
-                        values.Any(v => !v.IsSensitive && v.LogicalPath.Equals(node.RelativePath) && ContainsAnySearchTerm(v.DisplayValue))))
+                        values.Any(v => !v.IsSensitive
+                                        && !ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(definition.Root, v.LogicalPath)
+                                        && v.LogicalPath.Equals(node.RelativePath)
+                                        && ContainsAnySearchTerm(v.DisplayValue))))
                     .Select(node => new ConfigurationNodeSearchMatch
                     {
                         DefinitionKey = definition.DefinitionKey,
@@ -1194,13 +1254,15 @@ public partial class ConfigurationStatePage
             return;
         }
 
+        var mergedCount = 0;
         foreach (var draft in report.Drafts.Where(draft => draft.HasState))
-        {
-            StateStore.ReplaceScope(draft.DefinitionKey, draft.ScopePath, draft.Changes, draft.ValidationIssues);
-        }
+            mergedCount += StateStore.MergeImportDraft(draft);
 
         await RefreshPendingCount();
-        Snackbar.Add(L["ImportExport:Import:Staged", report.Changes.Count, report.ValidationIssues.Count], Severity.Success);
+        var conflictCount = report.Changes.Count - mergedCount;
+        Snackbar.Add(L["ImportExport:Import:Staged", mergedCount, report.ValidationIssues.Count], Severity.Success);
+        if (conflictCount > 0)
+            Snackbar.Add(L["ImportExport:Import:AncestorDraftConflict", conflictCount], Severity.Warning);
     }
 
     private Task OpenExportDialog(string? definitionKey, string? definitionDisplayName) =>
@@ -1231,29 +1293,36 @@ public partial class ConfigurationStatePage
 
         try
         {
-            var effectiveValue = await PackageService.LoadJsonEditorValueAsync(definition, definition.Root);
+            var snapshotResult = await Facade.GetEditableScopeSnapshotAsync(definition.DefinitionKey, LogicalPath.Root);
             if (route.IsRetired || !ReferenceEquals(definition, _selectedDefinition)) return;
-            var scalarValues = await PackageService.LoadScalarEffectiveValuesAsync(
-                definition,
-                definition.Root,
-                effectiveValue);
-            if (route.IsRetired || !ReferenceEquals(definition, _selectedDefinition)) return;
+            if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
+            {
+                _selectedEditableScope = null;
+                Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {snapshotResult.Message}", Severity.Error);
+                return;
+            }
+
+            AdoptEditableScopeSnapshot(snapshot);
+            var scalarValues = snapshot.Values
+                .ToDictionary(entry => entry.Value.LogicalPath, entry => entry.Value);
             var parameters = new DialogParameters<ConfigurationJsonEditDialog>();
-            parameters.Add(dialog => dialog.Definition, definition);
-            parameters.Add(dialog => dialog.Node, definition.Root);
-            parameters.Add(dialog => dialog.EffectiveValue, effectiveValue);
+            parameters.Add(dialog => dialog.Definition, snapshot.Definition);
+            parameters.Add(dialog => dialog.Node, snapshot.Definition.Root);
+            parameters.Add(dialog => dialog.EffectiveValue, snapshot.Scope.Value);
+            parameters.Add(dialog => dialog.EditableScope, snapshot);
             parameters.Add(dialog => dialog.ScalarEffectiveValues, scalarValues);
             parameters.Add(dialog => dialog.PendingChanges, StateStore.GetPending());
             parameters.Add(dialog => dialog.CompactChanges, false);
             var result = await route.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options));
             if (route.IsRetired) return;
-            if (result is { Canceled: false, Data: ConfigurationJsonEditResult edit })
+            if (result is { Canceled: false, Data: ConfigurationJsonDraftResult draft })
             {
-                if (!StateStore.TryReplaceJsonEditorScope(edit))
+                if (!StateStore.TryReplaceJsonEditorScope(draft))
                 {
                     Snackbar.Add(L["ImportExport:JsonEditor:PendingStateUnavailable"], Severity.Warning);
                     return;
                 }
+
                 await RefreshPendingCount();
             }
         }
@@ -1468,52 +1537,28 @@ public partial class ConfigurationStatePage
                      static change => change.DefinitionKey,
                      StringComparer.OrdinalIgnoreCase))
         {
-            var result = await LoadDefinitionDetailAsyncCore(definitionChanges.Key, route, token);
+            var snapshotResult = await Facade.GetEditableScopeSnapshotAsync(definitionChanges.Key, LogicalPath.Root);
             if (route.IsRetired) return;
-            var detail = result.Data;
-            if (result.IsFailure() || detail is null)
+            if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
             {
-                refreshedChanges.AddRange(definitionChanges);
+                if (string.Equals(_selectedDefinition?.DefinitionKey, definitionChanges.Key, StringComparison.OrdinalIgnoreCase))
+                    _selectedEditableScope = null;
+                refreshedChanges.AddRange(definitionChanges.Select(static change => change with { IsBaselineDrifted = true }));
                 continue;
             }
 
-            var rootValueResult = await Facade.GetEffectiveValueAsync(definitionChanges.Key, LogicalPath.Root, Visibility.ShowSensitiveValues);
-            if (route.IsRetired) return;
-            var rootValue = rootValueResult.Data;
-            if (rootValueResult.IsFailure() || rootValue is null)
+            if (_selectedDefinition is not null
+                && string.Equals(_selectedDefinition.DefinitionKey, definitionChanges.Key, StringComparison.OrdinalIgnoreCase))
             {
-                refreshedChanges.AddRange(definitionChanges);
-                continue;
+                AdoptEditableScopeSnapshot(snapshot);
             }
 
-            // One persisted document version guards every Monica mutation for this definition.
             foreach (var change in definitionChanges)
             {
-                var schema = ResolveSchemaNodeByPath(detail.Definition.Root, change.LogicalPath);
-                if (schema is null)
+                var reconciled = change.ReconcileWithSnapshot(snapshot, L);
+                if (reconciled is not null)
                 {
-                    refreshedChanges.Add(change);
-                    continue;
-                }
-
-                var effectiveValueResult = await Facade.GetEffectiveValueAsync(change.DefinitionKey, change.LogicalPath, Visibility.ShowSensitiveValues);
-                if (route.IsRetired) return;
-                var effectiveValue = effectiveValueResult.Data;
-                if (effectiveValueResult.IsFailure() || effectiveValue is null)
-                {
-                    refreshedChanges.Add(change);
-                    continue;
-                }
-
-                var refreshedChange = change.RebaseBaseline(
-                    detail.Definition,
-                    schema,
-                    effectiveValue,
-                    rootValue.Version,
-                    L);
-                if (!refreshedChange.HasSameOriginalAndNewValue())
-                {
-                    refreshedChanges.Add(refreshedChange);
+                    refreshedChanges.Add(reconciled);
                 }
             }
         }

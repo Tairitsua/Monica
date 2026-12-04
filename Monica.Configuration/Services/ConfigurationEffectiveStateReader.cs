@@ -10,7 +10,7 @@ using Monica.Configuration.Services.Support;
 namespace Monica.Configuration.Services;
 
 /// <summary>
-/// Reads display-safe effective configuration state while sharing one persisted document across a definition snapshot.
+/// Reads effective configuration state while sharing one persisted document across a definition snapshot.
 /// </summary>
 /// <param name="serviceProvider">Resolves the effective-value store only when a managed definition is read.</param>
 /// <param name="seedFactory">The factory for persisted and runtime fallback JSON values.</param>
@@ -27,21 +27,19 @@ public sealed class ConfigurationEffectiveStateReader(
     private bool IsUnpersisted(ConfigurationDefinition definition) => IsManual
         && serviceProvider.GetService<MonicaConfigurationProviderAccessor>()?.Provider?.IsUnpersisted(definition.DefinitionKey) == true;
     /// <summary>
-    /// Reads one display-safe effective value.
+    /// Reads one effective value.
     /// </summary>
     /// <param name="definition">The definition that owns the value.</param>
     /// <param name="logicalPath">The logical path to read.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <param name="includeSensitive">Whether to include annotated sensitive values; false masks them by default.</param>
-    /// <returns>The display-safe effective value.</returns>
+    /// <returns>The effective value.</returns>
     public async Task<ConfigurationEffectiveValue> ReadValueAsync(
         ConfigurationDefinition definition,
         LogicalPath logicalPath,
-        CancellationToken cancellationToken,
-        bool includeSensitive = false)
+        CancellationToken cancellationToken)
     {
         if (definition.Kind == ConfigurationKind.Startup)
-            return sourceInspector.GetSourceChain(definition, logicalPath, includeSensitive).StartupActualValue
+            return sourceInspector.GetSourceChain(definition, logicalPath).StartupActualValue
                 ?? throw new InvalidOperationException("Startup configuration diagnostics are unavailable.");
         var document = await EffectiveValueStore.GetAsync(definition.DefinitionKey, cancellationToken);
         var targetNode = ConfigurationSchemaNavigator.ResolveNode(definition.Root, logicalPath);
@@ -49,7 +47,7 @@ public sealed class ConfigurationEffectiveStateReader(
         var storedValue = documentEditor.ReadValue(definition, snapshotJson, logicalPath);
         var runtimeSourceValue = definition.Origin == ConfigurationDefinitionOrigin.LocalScan
                                  && targetNode?.NodeKind == ConfigurationNodeKind.Scalar
-            ? sourceInspector.GetSourceChain(definition, logicalPath, includeSensitive).Values.FirstOrDefault(value => value.IsEffective)
+            ? sourceInspector.GetSourceChain(definition, logicalPath).Values.FirstOrDefault(value => value.IsEffective)
             : null;
         return MaterializeValue(
             definition,
@@ -57,8 +55,7 @@ public sealed class ConfigurationEffectiveStateReader(
             targetNode,
             document,
             storedValue,
-            runtimeSourceValue,
-            includeSensitive);
+            runtimeSourceValue);
     }
 
     /// <summary>
@@ -66,16 +63,14 @@ public sealed class ConfigurationEffectiveStateReader(
     /// </summary>
     /// <param name="definition">The definition to read.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <param name="includeSensitive">Whether to include annotated sensitive values; false masks them by default.</param>
-    /// <returns>The definition and its display-safe effective values.</returns>
+    /// <returns>The definition and its effective values.</returns>
     public async Task<ConfigurationDefinitionState> ReadDefinitionAsync(
         ConfigurationDefinition definition,
-        CancellationToken cancellationToken,
-        bool includeSensitive = false)
+        CancellationToken cancellationToken)
     {
-        if (definition.Kind == ConfigurationKind.Startup) return ReadStartupDefinition(definition, includeSensitive);
+        if (definition.Kind == ConfigurationKind.Startup) return ReadStartupDefinition(definition);
         var document = await EffectiveValueStore.GetAsync(definition.DefinitionKey, cancellationToken);
-        return MaterializeDefinition(definition, document, includeSensitive);
+        return MaterializeDefinition(definition, document);
     }
 
     /// <summary>
@@ -83,12 +78,10 @@ public sealed class ConfigurationEffectiveStateReader(
     /// </summary>
     /// <param name="definitions">The definitions to read, in required result order.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <param name="includeSensitive">Whether to include annotated sensitive values; false masks them by default.</param>
     /// <returns>Definition states in the same order as <paramref name="definitions"/>.</returns>
     public async Task<IReadOnlyList<ConfigurationDefinitionState>> ReadDefinitionsAsync(
         IReadOnlyList<ConfigurationDefinition> definitions,
-        CancellationToken cancellationToken,
-        bool includeSensitive = false)
+        CancellationToken cancellationToken)
     {
         if (definitions.Count == 0)
         {
@@ -109,17 +102,17 @@ public sealed class ConfigurationEffectiveStateReader(
         for (var index = 0; index < definitions.Count; index++)
         {
             states[index] = definitions[index].Kind == ConfigurationKind.Startup
-                ? ReadStartupDefinition(definitions[index], includeSensitive)
-                : MaterializeDefinition(definitions[index], documents[managedIndex++], includeSensitive);
+                ? ReadStartupDefinition(definitions[index])
+                : MaterializeDefinition(definitions[index], documents[managedIndex++]);
         }
 
         return states;
     }
 
-    private ConfigurationDefinitionState ReadStartupDefinition(ConfigurationDefinition definition, bool includeSensitive)
+    private ConfigurationDefinitionState ReadStartupDefinition(ConfigurationDefinition definition)
     {
         var paths = EnumerateNodes(definition.Root).Select(node => node.RelativePath).ToArray();
-        var chains = sourceInspector.GetSourceChains(definition, paths, includeSensitive);
+        var chains = sourceInspector.GetSourceChains(definition, paths);
         return new ConfigurationDefinitionState
         {
             Definition = definition,
@@ -132,8 +125,7 @@ public sealed class ConfigurationEffectiveStateReader(
 
     private ConfigurationDefinitionState MaterializeDefinition(
         ConfigurationDefinition definition,
-        ConfigurationEffectiveValueDocument? document,
-        bool includeSensitive)
+        ConfigurationEffectiveValueDocument? document)
     {
         var stateNodes = EnumerateNodes(definition.Root)
             .Where(static node => node.RelativePath.Depth > 0)
@@ -143,7 +135,7 @@ public sealed class ConfigurationEffectiveStateReader(
             definition,
             snapshotJson,
             stateNodes.Select(static node => node.RelativePath).ToArray());
-        var runtimeSourceValues = ReadRuntimeSourceValues(definition, stateNodes, includeSensitive);
+        var runtimeSourceValues = ReadRuntimeSourceValues(definition, stateNodes);
         var values = new ConfigurationEffectiveValue[stateNodes.Length];
         for (var index = 0; index < stateNodes.Length; index++)
         {
@@ -153,8 +145,7 @@ public sealed class ConfigurationEffectiveStateReader(
                 stateNodes[index],
                 document,
                 storedValues[index],
-                runtimeSourceValues?[index],
-                includeSensitive);
+                runtimeSourceValues?[index]);
         }
 
         return new ConfigurationDefinitionState
@@ -181,11 +172,9 @@ public sealed class ConfigurationEffectiveStateReader(
         ConfigurationNodeDefinition? targetNode,
         ConfigurationEffectiveValueDocument? document,
         ConfigurationStoredValue? snapshotStoredValue,
-        ConfigurationSourceValue? runtimeSourceValue,
-        bool includeSensitive)
+        ConfigurationSourceValue? runtimeSourceValue)
     {
-        var isSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, logicalPath)
-                          || targetNode is not null && ContainsSensitiveValue(targetNode);
+        var isSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, logicalPath);
         var configurationPath = targetNode?.ConfigurationPath
                                 ?? ProjectPath(definition, logicalPath);
 
@@ -196,11 +185,9 @@ public sealed class ConfigurationEffectiveStateReader(
                 DefinitionKey = definition.DefinitionKey,
                 LogicalPath = logicalPath,
                 ConfigurationPath = configurationPath,
-                SnapshotValue = !includeSensitive && (isSensitive || runtimeSourceValue.IsSensitive) ? null : snapshotStoredValue,
-                DisplayValue = !includeSensitive && (isSensitive || runtimeSourceValue.IsSensitive)
-                    ? null
-                    : runtimeSourceValue.DisplayValue,
-                IsSensitive = isSensitive || runtimeSourceValue.IsSensitive,
+                SnapshotValue = snapshotStoredValue,
+                DisplayValue = runtimeSourceValue.DisplayValue,
+                IsSensitive = isSensitive,
                 IsUnpersisted = runtimeSourceValue.IsUnpersisted,
                 Version = !runtimeSourceValue.IsUnpersisted && runtimeSourceValue.Source.Kind == ConfigurationSourceKind.MonicaEffectiveStore
                     ? document?.Version
@@ -214,8 +201,8 @@ public sealed class ConfigurationEffectiveStateReader(
             DefinitionKey = definition.DefinitionKey,
             LogicalPath = logicalPath,
             ConfigurationPath = configurationPath,
-            SnapshotValue = isSensitive && !includeSensitive ? null : snapshotStoredValue,
-            DisplayValue = isSensitive && !includeSensitive ? null : ToDisplayValue(snapshotStoredValue, targetNode),
+            SnapshotValue = snapshotStoredValue,
+            DisplayValue = ToDisplayValue(snapshotStoredValue, targetNode),
             IsSensitive = isSensitive,
             IsUnpersisted = IsUnpersisted(definition),
             Version = IsUnpersisted(definition) ? null : document?.Version,
@@ -228,8 +215,7 @@ public sealed class ConfigurationEffectiveStateReader(
 
     private ConfigurationSourceValue?[]? ReadRuntimeSourceValues(
         ConfigurationDefinition definition,
-        IReadOnlyList<ConfigurationNodeDefinition> stateNodes,
-        bool includeSensitive)
+        IReadOnlyList<ConfigurationNodeDefinition> stateNodes)
     {
         if (definition.Origin != ConfigurationDefinitionOrigin.LocalScan)
         {
@@ -247,7 +233,7 @@ public sealed class ConfigurationEffectiveStateReader(
 
         var sourceChains = sourceInspector.GetSourceChains(
             definition,
-            scalarNodes.Select(static item => item.Node.RelativePath).ToArray(), includeSensitive);
+            scalarNodes.Select(static item => item.Node.RelativePath).ToArray());
         if (sourceChains.Count != scalarNodes.Length)
         {
             throw new InvalidOperationException(
@@ -340,18 +326,5 @@ public sealed class ConfigurationEffectiveStateReader(
                 yield return descendant;
             }
         }
-    }
-
-    internal static bool ContainsSensitiveValue(ConfigurationNodeDefinition node)
-    {
-        if (node.IsSensitive || node.Children.Any(ContainsSensitiveValue))
-        {
-            return true;
-        }
-
-        return node.DictionaryTemplate?.ValueTemplate is { } dictionaryValue
-                   && ContainsSensitiveValue(dictionaryValue)
-               || node.ListTemplate?.ItemTemplate is { } listItem
-                   && ContainsSensitiveValue(listItem);
     }
 }

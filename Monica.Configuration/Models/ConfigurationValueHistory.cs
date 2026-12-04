@@ -100,7 +100,7 @@ public sealed record ConfigurationValueHistory
     /// </summary>
     /// <remarks>
     /// Null identifies a legacy history row whose original schema identity cannot be proven. Display may use
-    /// current field sensitivity or an explicit disclosure setting. Rollback still requires compatibility review
+    /// current field sensitivity to mask the original historical values. Rollback still requires compatibility review
     /// and validation against the current contract.
     /// </remarks>
     public string? SchemaHash { get; init; }

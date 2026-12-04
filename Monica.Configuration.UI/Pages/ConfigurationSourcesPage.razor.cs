@@ -25,7 +25,7 @@ public partial class ConfigurationSourcesPage
 
     protected override async Task OnInitializedAsync()
     {
-        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations, Visibility.ShowSensitiveValues);
+        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
         await LoadAsync();
     }
 
@@ -116,11 +116,6 @@ public partial class ConfigurationSourcesPage
         return string.IsNullOrWhiteSpace(item.NodeLabel)
             ? item.RelativeConfigurationPath
             : item.NodeLabel!;
-    }
-
-    private string DisplayValue(ConfigurationSourceInventoryItem item)
-    {
-        return Visibility.ShouldMask(item.IsSensitive) ? L["State:Value:Sensitive"] : item.DisplayValue ?? L["Value:States:Empty"];
     }
 
     private ConfigurationSourceDescriptor? OverridingSourceFor(

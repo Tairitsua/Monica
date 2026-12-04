@@ -1,5 +1,4 @@
 @inject NavigationManager Navigation
-@inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.UI.Localization
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
@@ -49,40 +48,67 @@
             </div>
             @foreach (var row in prepared.Rows.Where(r => ActiveFilter is null || r.ChangeKind.ToString() == ActiveFilter))
             {
+                var revealSensitive = _revealedDefinitions.Contains(row.DefinitionKey);
+                var revealDrifted = _expandedDriftedDefinitions.Contains(row.DefinitionKey);
+                var display = FormatRow(row, revealSensitive, revealDrifted);
+                var blockCopy = display.HasSensitiveFields && !revealSensitive;
                 <section class="configuration-unified-version-diff-definition" @key="row.DefinitionKey">
                     <header class="cfg-diff-card-heading">
                         <div class="cfg-diff-card-title">
                             <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a>
                             <code>· @row.DefinitionKey</code>
                         </div>
-                        <MudChip T="string" Size="Size.Small" Color="@ChangeColor(row.ChangeKind)" Variant="Variant.Text">
-                            @ChangeKindText(row.ChangeKind)
-                        </MudChip>
+                        <div class="d-flex align-center gap-1">
+                            @if (display.HasDriftedFields)
+                            {
+                                <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
+                                <MudButton Size="Size.Small" Variant="Variant.Text" aria-expanded="@(revealDrifted ? "true" : "false")" OnClick="() => ToggleDrifted(row.DefinitionKey)">
+                                    @L[revealDrifted ? "State:Value:CollapseSchemaRemoved" : "State:Value:ExpandSchemaRemoved"]
+                                </MudButton>
+                            }
+                            @if (display.HasSensitiveFields)
+                            {
+                                <MudIconButton Icon="@(revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                                               Size="Size.Small"
+                                               aria-pressed="@(revealSensitive ? "true" : "false")"
+                                               aria-label="@L[revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                               title="@L[revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                               OnClick="() => ToggleSensitive(row.DefinitionKey)" />
+                            }
+                            <MudChip T="string" Size="Size.Small" Color="@ChangeColor(row.ChangeKind)" Variant="Variant.Text">
+                                @ChangeKindText(row.ChangeKind)
+                            </MudChip>
+                        </div>
                     </header>
-                    @if (row.HasSchemaDrift && !Visibility.ShowSensitiveValues || row.HasHiddenChanges)
+                    @if (row.HasSchemaDrift || display.HasHiddenChanges)
                     {
                     <div class="cfg-diff-card-notices">
-                        @if (row.HasSchemaDrift && !Visibility.ShowSensitiveValues)
+                        @if (row.HasSchemaDrift)
                         {
                             <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
                                 @L["State:Value:SchemaDriftNotice"]
                             </MudAlert>
                         }
-                        @if (row.HasHiddenChanges)
+                        @if (display.HasHiddenChanges)
                         {
                             <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                                 @L["State:Value:HiddenChangedNotice"]
                             </MudAlert>
                         }
-
                     </div>
                     }
-                    <ConfigurationJsonDiff OriginText="@row.OriginText"
-                                    NewText="@row.TargetText"
-                                    Options="@_diffOptions"
-                                    ViewMode="EDiffViewMode.Split" OriginalLabel="@VersionLabel(prepared.OriginVersion)"
-                                    UpdatedLabel="@VersionLabel(prepared.TargetVersion)" Structured="@(!DisplayJson)" ShowJson="() => SetJson(true)"
-                                    Flush="true" MaxBodyHeight="22rem" />
+                    <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
+                        <ConfigurationJsonDiff OriginText="@display.OriginText"
+                                               NewText="@display.TargetText"
+                                               Options="@_diffOptions"
+                                               ViewMode="EDiffViewMode.Split"
+                                               OriginalLabel="@VersionLabel(prepared.OriginVersion)"
+                                               UpdatedLabel="@VersionLabel(prepared.TargetVersion)"
+                                               Structured="@(!DisplayJson)"
+                                               ShowJson="() => SetJson(true)"
+                                               Flush="true"
+                                               MaxBodyHeight="22rem" />
+                    </div>
                 </section>
             }
         </MudStack>
@@ -96,6 +122,9 @@
         ContextLines = 4,
         MaxCharacterDiffLength = 20000
     };
+    private readonly HashSet<string> _revealedDefinitions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _expandedDriftedDefinitions = new(StringComparer.OrdinalIgnoreCase);
+
     [Parameter] public string? ChangeFilter { get; set; }
     [Parameter] public EventCallback<string?> ChangeFilterChanged { get; set; }
     /// <summary>Whether to show the embedded JSON reader in each snapshot card.</summary>
@@ -117,6 +146,7 @@
         _localFilter = filter;
         return ChangeFilterChanged.InvokeAsync(filter);
     }
+
     private PreparationSession? _session;
     private ConfigurationUnifiedVersionComparison? _lastComparison;
     private DisplayLabels? _lastLabels;
@@ -133,16 +163,54 @@
         var result = await Facade.GetDefinitionAsync(key);
         var detail = result.Data;
         return result.IsFailure() ? null : detail?.Definition;
-    }, Visibility.ShowSensitiveValues);
+    });
 
     protected override Task OnParametersSetAsync()
     {
-        var labels = new DisplayLabels(L["State:Value:Sensitive"], L["State:Value:Hidden"],
+        var labels = new DisplayLabels(L["State:Value:Sensitive"], L["State:Value:SchemaRemoved"],
             L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"]);
         if (ReferenceEquals(_lastComparison, Comparison) && _lastLabels == labels) return Task.CompletedTask;
         _lastComparison = Comparison;
         _lastLabels = labels;
+        _revealedDefinitions.Clear();
+        _expandedDriftedDefinitions.Clear();
         return _session!.PrepareAsync(Comparison, labels);
+    }
+
+    private void ToggleSensitive(string definitionKey)
+    {
+        if (!_revealedDefinitions.Remove(definitionKey)) _revealedDefinitions.Add(definitionKey);
+    }
+
+    private void ToggleDrifted(string definitionKey)
+    {
+        if (!_expandedDriftedDefinitions.Remove(definitionKey)) _expandedDriftedDefinitions.Add(definitionKey);
+    }
+
+    private ConfigurationUnifiedVersionJsonDisplayPair FormatRow(PreparedRow row, bool revealSensitive, bool revealDrifted)
+    {
+        if (!revealSensitive && !revealDrifted)
+        {
+            return new ConfigurationUnifiedVersionJsonDisplayPair(
+                row.OriginText,
+                row.TargetText,
+                row.HasHiddenChanges,
+                row.HasSensitiveFields,
+                row.HasDriftedFields);
+        }
+
+        var labels = _lastLabels ?? new DisplayLabels(L["State:Value:Sensitive"], L["State:Value:SchemaRemoved"],
+            L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"]);
+        return ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
+            row.OriginRawJson,
+            row.TargetRawJson,
+            row.Definition,
+            labels.Sensitive,
+            labels.Hidden,
+            labels.BeforeChange,
+            labels.AfterChange,
+            revealSensitive,
+            revealDrifted);
     }
 
     public ValueTask DisposeAsync() => _session?.DisposeAsync() ?? ValueTask.CompletedTask;
@@ -165,12 +233,22 @@
 
     internal sealed record DisplayLabels(string Sensitive, string Hidden, string BeforeChange, string AfterChange);
     internal sealed record PreparedComparison(long OriginVersion, long TargetVersion, IReadOnlyList<PreparedRow> Rows);
-    internal sealed record PreparedRow(string DefinitionKey, string DisplayName,
-        ConfigurationUnifiedVersionDefinitionChangeKind ChangeKind, string OriginText, string TargetText,
-        bool HasHiddenChanges, bool HasSchemaDrift);
+    internal sealed record PreparedRow(
+        string DefinitionKey,
+        string DisplayName,
+        ConfigurationUnifiedVersionDefinitionChangeKind ChangeKind,
+        string OriginText,
+        string TargetText,
+        bool HasHiddenChanges,
+        bool HasSchemaDrift,
+        bool HasSensitiveFields = false,
+        bool HasDriftedFields = false,
+        string? OriginRawJson = null,
+        string? TargetRawJson = null,
+        ConfigurationDefinition? Definition = null);
 
-    /// <summary>Owns actual tokenless schema reads and publishes only the current fully redacted comparison.</summary>
-    internal sealed class PreparationSession(Func<string, Task<ConfigurationDefinition?>> loadDefinition, bool showSensitiveValues = false) : IAsyncDisposable
+    /// <summary>Owns actual tokenless schema reads and publishes only the current schema-aware comparison.</summary>
+    internal sealed class PreparationSession(Func<string, Task<ConfigurationDefinition?>> loadDefinition) : IAsyncDisposable
     {
         private readonly ConfigurationOperationLifetime _lifetime = new();
         private long _generation;
@@ -179,7 +257,6 @@
 
         internal Task PrepareAsync(ConfigurationUnifiedVersionComparison comparison, DisplayLabels labels)
         {
-            // Facade records carry IReadOnlyList collections; copy them before the first asynchronous boundary.
             var captured = comparison with
             {
                 Origin = comparison.Origin with { Definitions = comparison.Origin.Definitions.ToArray() },
@@ -203,13 +280,23 @@
                 var rows = captured.Changes.Select(change =>
                 {
                     definitions.TryGetValue(change.DefinitionKey, out var definition);
-                    var unproven = ConfigurationUnifiedVersionValuePrivacy.HasSchemaDrift(captured, change, definition);
+                    var unproven = ConfigurationUiSensitivity.HasUnifiedVersionSchemaDrift(captured, change, definition);
                     var display = ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
                         change.OriginJson, change.TargetJson, definition, labels.Sensitive, labels.Hidden,
-                        labels.BeforeChange, labels.AfterChange, showSensitiveValues);
-                    return new PreparedRow(change.DefinitionKey,
+                        labels.BeforeChange, labels.AfterChange);
+                    return new PreparedRow(
+                        change.DefinitionKey,
                         string.IsNullOrWhiteSpace(change.DisplayName) ? change.DefinitionKey : change.DisplayName,
-                        change.ChangeKind, display.OriginText, display.TargetText, display.HasHiddenChanges, unproven);
+                        change.ChangeKind,
+                        display.OriginText,
+                        display.TargetText,
+                        display.HasHiddenChanges,
+                        unproven,
+                        display.HasSensitiveFields,
+                        display.HasDriftedFields,
+                        change.OriginJson,
+                        change.TargetJson,
+                        definition);
                 }).ToArray();
                 _lifetime.TryApply(() =>
                 {

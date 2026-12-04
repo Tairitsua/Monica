@@ -1,4 +1,3 @@
-@inject ConfigurationValueVisibility Visibility
 @using System.Globalization
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
@@ -30,6 +29,10 @@
         }
         @foreach (var row in _rows)
         {
+            var revealSensitive = _revealedTargets.Contains(row.Target.DefinitionKey);
+            var revealDrifted = _expandedDriftedTargets.Contains(row.Target.DefinitionKey);
+            var display = FormatTargetDiff(row, revealSensitive, revealDrifted);
+            var blockCopy = display.HasSensitiveFields && !revealSensitive;
             <div class="unified-version-rollback-target-owner" @key="row.Target.DefinitionKey">
                 <MudExpansionPanels MultiExpansion="true" Elevation="0" Square="true" Outlined="false" Gutters="false">
                     <MudExpansionPanel Icon="@MoIcons.ChevronDown" Expanded="@IsExpanded(row.Target.DefinitionKey)" ExpandedChanged="@(expanded => OnExpansionChanged(row.Target.DefinitionKey, expanded))" KeepContentAlive="false">
@@ -63,7 +66,7 @@
                                             <div class="unified-version-rollback-write">
                                                 <div class="unified-version-rollback-write-heading">
                                                     <span class="unified-version-rollback-badge" data-tone="@(mutation.Status != ConfigurationUnifiedVersionApplyMutationStatus.Ready ? "error" : mutation.MutationKind == ConfigurationMutationKind.Remove ? "warning" : "info")">@MutationKindText(mutation.MutationKind)</span>
-                                                    <code>@DisplayPath(row, mutation.LogicalPath)</code>
+                                                    <code>@DisplayPath(mutation.LogicalPath, row.Definition?.Root)</code>
                                                 </div>
                                                 <dl class="unified-version-rollback-facts">
                                                     <div><dt>@L["Sources:Columns:Source"]</dt><dd>@MutationSourceText(mutation)</dd></div>
@@ -81,9 +84,9 @@
                                                         <div class="unified-version-rollback-fact-wide"><dt>@L["Versions:Rollback:Fields:ExpectedSourceChainRevision"]</dt><dd><code>@mutation.ExpectedSourceChainRevision</code></dd></div>
                                                     }
                                                 </dl>
-                                                @if (!ShouldHidePath(row, mutation.LogicalPath) && !string.IsNullOrWhiteSpace(mutation.ConfigurationPath))
+                                                @if (!string.IsNullOrWhiteSpace(mutation.ConfigurationPath))
                                                 {
-                                                    <p class="unified-version-rollback-support">@L["Versions:Rollback:Fields:ConfigurationPath", mutation.ConfigurationPath]</p>
+                                                    <p class="unified-version-rollback-support">@L["Versions:Rollback:Fields:ConfigurationPath", DisplayMutationConfigurationPath(mutation, row.Definition?.Root) ?? string.Empty]</p>
                                                 }
                                                 @if (!string.IsNullOrWhiteSpace(mutation.BlockingSourceDisplayName))
                                                 {
@@ -106,7 +109,26 @@
                                         <ul class="unified-version-rollback-validation-issues">
                                             @foreach (var issue in row.Target.ValidationIssues)
                                             {
-                                                <li><code>@(Visibility.ShouldMask(issue.DetailsHidden) ? L["Versions:Rollback:Fields:HiddenPath"] : DisplayPath(row, issue.LogicalPath))</code><span>@(Visibility.ShouldMask(issue.DetailsHidden) || ShouldHidePath(row, issue.LogicalPath) ? L["Versions:Rollback:Validation:DetailHidden"] : L["Versions:Rollback:Validation:Incompatible"])</span></li>
+                                                var issueKey = $"{row.Target.DefinitionKey}|{issue.LogicalPath}|{issue.Message}";
+                                                var hideDetail = issue.IsSensitive && !_revealedValidationIssues.Contains(issueKey);
+                                                <li>
+                                                    <code>@DisplayPath(issue.LogicalPath, row.Definition?.Root)</code>
+                                                    @if (issue.IsSensitive)
+                                                    {
+                                                        <span oncopy="@(hideDetail ? "return false" : null)" oncut="@(hideDetail ? "return false" : null)">
+                                                            @(hideDetail ? L["Sensitive:Validation:CodeRuleHidden"].Value : issue.Message)
+                                                        </span>
+                                                        <MudIconButton Icon="@(hideDetail ? MoIcons.Eye : MoIcons.EyeOff)"
+                                                                       Size="Size.Small"
+                                                                       aria-pressed="@(!hideDetail ? "true" : "false")"
+                                                                       aria-label="@L[hideDetail ? "Sensitive:Validation:RevealDetail" : "Sensitive:Validation:HideDetail"]"
+                                                                       OnClick="() => ToggleValidationIssue(issueKey)" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <span>@(string.IsNullOrWhiteSpace(issue.Message) ? L["Versions:Rollback:Validation:Incompatible"].Value : issue.Message)</span>
+                                                    }
+                                                </li>
                                             }
                                         </ul>
                                     </MudAlert>
@@ -115,16 +137,41 @@
                                 {
                                     <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@L["Versions:Rollback:Messages:RuntimeOutOfSync"]</MudAlert>
                                 }
-                                @if (row.HasSchemaDrift && !row.Target.IsSkipped && !Visibility.ShowSensitiveValues)
+                                @if (row.HasSchemaDrift && !row.Target.IsSkipped)
                                 {
                                     <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">@L["State:Value:SchemaDriftNotice"]</MudAlert>
                                 }
-                                @if (row.HasHiddenChanges)
+                                @if (display.HasHiddenChanges)
                                 {
                                     <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["State:Value:HiddenChangedNotice"]</MudAlert>
                                 }
-                                <p class="unified-version-rollback-direction">@L["Versions:Rollback:Fields:DiffDirection"]</p>
-                                <div class="unified-version-rollback-diff"><ConfigurationJsonDiff OriginText="@row.CurrentText" NewText="@row.TargetText" Options="@_diffOptions" ViewMode="EDiffViewMode.Split" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Rollback"]" /></div>
+                                <div class="d-flex flex-wrap align-center justify-space-between gap-2">
+                                    <p class="unified-version-rollback-direction mb-0">@L["Versions:Rollback:Fields:DiffDirection"]</p>
+                                    <div class="d-flex flex-wrap align-center gap-1">
+                                        @if (display.HasDriftedFields)
+                                        {
+                                            <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
+                                            <MudButton Size="Size.Small" Variant="Variant.Outlined" aria-expanded="@(revealDrifted ? "true" : "false")" OnClick="() => ToggleTargetDrifted(row.Target.DefinitionKey)">
+                                                @L[revealDrifted ? "State:Value:CollapseSchemaRemoved" : "State:Value:ExpandSchemaRemoved"]
+                                            </MudButton>
+                                        }
+                                        @if (display.HasSensitiveFields)
+                                        {
+                                            <MudButton Size="Size.Small" Variant="Variant.Outlined"
+                                                       StartIcon="@(revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                                                       aria-pressed="@(revealSensitive ? "true" : "false")"
+                                                       aria-label="@L[revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                                       OnClick="() => ToggleTargetSensitive(row.Target.DefinitionKey)">
+                                                @L[revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]
+                                            </MudButton>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="unified-version-rollback-diff"
+                                     oncopy="@(blockCopy ? "return false" : null)"
+                                     oncut="@(blockCopy ? "return false" : null)">
+                                    <ConfigurationJsonDiff OriginText="@display.OriginText" NewText="@display.TargetText" Options="@_diffOptions" ViewMode="EDiffViewMode.Split" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Rollback"]" />
+                                </div>
                             </div>
                         </ChildContent>
                     </MudExpansionPanel>
@@ -139,13 +186,16 @@
     private readonly DiffHighlightOptions _diffOptions = new() { Mode = EDiffHighlightMode.Line, ContextLines = 4, MaxCharacterDiffLength = 20000 };
     private readonly Dictionary<string, ConfigurationDefinition> _definitions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _expandedTargets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _revealedTargets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _expandedDriftedTargets = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _revealedValidationIssues = new(StringComparer.Ordinal);
     private ConfigurationUnifiedVersionApplyPreview? _preview;
     private IReadOnlyList<RollbackPreviewRow> _rows = [];
     private string? _previewIdentity;
     private string? _error;
     private bool _loading;
     private long _generation;
-    /// <summary>Gets the immutable authoritative rollback plan used for metadata, validation and redacted differences.</summary>
+    /// <summary>Gets the immutable authoritative rollback plan used for metadata, validation and schema-aware differences.</summary>
     [Parameter, EditorRequired] public ConfigurationUnifiedVersionApplyPreview Preview { get; set; } = null!;
     /// <summary>Gets a loading callback whose admitted asynchronous completion is joined during retirement.</summary>
     [Parameter] public EventCallback<bool> LoadingChanged { get; set; }
@@ -163,6 +213,9 @@
         var generation = ++_generation;
         var loadingChanged = LoadingChanged;
         _previewIdentity = identity;
+        _revealedTargets.Clear();
+        _expandedDriftedTargets.Clear();
+        _revealedValidationIssues.Clear();
         _loading = true;
         _error = null;
         try
@@ -212,20 +265,75 @@
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
+
+    private void ToggleTargetSensitive(string definitionKey)
+    {
+        if (!_revealedTargets.Remove(definitionKey)) _revealedTargets.Add(definitionKey);
+    }
+
+    private void ToggleTargetDrifted(string definitionKey)
+    {
+        if (!_expandedDriftedTargets.Remove(definitionKey)) _expandedDriftedTargets.Add(definitionKey);
+    }
+
+    private void ToggleValidationIssue(string key)
+    {
+        if (!_revealedValidationIssues.Remove(key)) _revealedValidationIssues.Add(key);
+    }
+
     private bool IsExpanded(string key) => _expandedTargets.GetValueOrDefault(key);
     private void OnExpansionChanged(string key, bool expanded) => _operations.TryApply(() => _expandedTargets[key] = expanded);
+
     private RollbackPreviewRow CreateRow(ConfigurationUnifiedVersionApplyTarget target, IReadOnlyDictionary<string, ConfigurationDefinition> definitions)
     {
         definitions.TryGetValue(target.DefinitionKey, out var definition);
-        var drift = ConfigurationUnifiedVersionValuePrivacy.HasSchemaDrift(target, definition);
-        var display = ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(target.CurrentJson, target.TargetJson, definition,
-            L["State:Value:Sensitive"], L["State:Value:Hidden"], L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"], Visibility.ShowSensitiveValues);
-        return new(target, display.OriginText, display.TargetText, display.HasHiddenChanges, drift);
+        var drift = ConfigurationUiSensitivity.HasUnifiedVersionSchemaDrift(target, definition);
+        var display = ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
+            target.CurrentJson,
+            target.TargetJson,
+            definition,
+            L["State:Value:Sensitive"],
+            L["State:Value:SchemaRemoved"],
+            L["State:Value:HiddenBeforeChange"],
+            L["State:Value:HiddenAfterChange"]);
+        return new RollbackPreviewRow(target, definition, display, drift);
     }
-    private bool ShouldHidePath(RollbackPreviewRow row, string path) => ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(
-        _definitions.GetValueOrDefault(row.Target.DefinitionKey), path, Visibility.ShowSensitiveValues);
-    private string DisplayPath(RollbackPreviewRow row, string path) => ShouldHidePath(row, path) ? L["Versions:Rollback:Fields:HiddenPath"]
-        : string.IsNullOrWhiteSpace(path) ? L["Versions:Rollback:Fields:DefinitionRoot"] : path;
+
+    private ConfigurationUnifiedVersionJsonDisplayPair FormatTargetDiff(RollbackPreviewRow row, bool revealSensitive, bool revealDrifted)
+    {
+        if (!revealSensitive && !revealDrifted)
+        {
+            return row.InitialDisplay;
+        }
+
+        return ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
+            row.Target.CurrentJson,
+            row.Target.TargetJson,
+            row.Definition,
+            L["State:Value:Sensitive"],
+            L["State:Value:SchemaRemoved"],
+            L["State:Value:HiddenBeforeChange"],
+            L["State:Value:HiddenAfterChange"],
+            revealSensitive,
+            revealDrifted);
+    }
+
+    private string DisplayPath(string path, ConfigurationNodeDefinition? root) => string.IsNullOrWhiteSpace(path)
+        ? L["Versions:Rollback:Fields:DefinitionRoot"].Value
+        : ConfigurationUiSensitivity.DisplayPath(path, root);
+
+    private static string? DisplayMutationConfigurationPath(ConfigurationUnifiedVersionApplyMutation mutation, ConfigurationNodeDefinition? root)
+    {
+        try
+        {
+            return ConfigurationUiSensitivity.DisplayProjectedPath(mutation.ConfigurationPath, LogicalPath.Parse(mutation.LogicalPath), root);
+        }
+        catch (Exception exception) when (exception is ArgumentException or FormatException)
+        {
+            return ConfigurationUiSensitivity.MASK_TEXT;
+        }
+    }
+
     private string ValueOrEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? L["Common:States:Empty"] : value;
     private string MutationSourceText(ConfigurationUnifiedVersionApplyMutation mutation) => string.IsNullOrWhiteSpace(mutation.SourceDisplayName) ? L["Versions:Rollback:Fields:NoWritableTarget"] : mutation.SourceDisplayName;
     private string MutationKindText(ConfigurationMutationKind kind) => kind == ConfigurationMutationKind.Remove ? L["Versions:Rollback:MutationKinds:Remove"] : L["Versions:Rollback:MutationKinds:Set"];
@@ -257,7 +365,11 @@
         ConfigurationUnifiedVersionApplyTargetStatus.MissingDefinition or ConfigurationUnifiedVersionApplyTargetStatus.IncompatibleValue => "warning",
         _ => "error"
     };
-    private sealed record RollbackPreviewRow(ConfigurationUnifiedVersionApplyTarget Target, string CurrentText, string TargetText, bool HasHiddenChanges, bool HasSchemaDrift);
+    private sealed record RollbackPreviewRow(
+        ConfigurationUnifiedVersionApplyTarget Target,
+        ConfigurationDefinition? Definition,
+        ConfigurationUnifiedVersionJsonDisplayPair InitialDisplay,
+        bool HasSchemaDrift);
     /// <summary>Retires definition reads and loading callbacks and shares their actual drained completion.</summary>
     public ValueTask DisposeAsync() => _operations.RetireAsync();
 }

@@ -41,7 +41,7 @@ public partial class ConfigurationDebugPage
             ConfigurationSourceKind.CommandLine => MoVisualRole.Success,
             _ => MoVisualRole.Neutral
         })).ToArray();
-    private string SafeOutput => string.Join(Environment.NewLine, FilteredLines.Select(line => line.GetDisplayText(Visibility.ShowSensitiveValues) + (line.Source is null ? string.Empty : $" ({line.Source.DisplayName})")));
+    private string SafeOutput => string.Join(Environment.NewLine, FilteredLines.Select(line => line.GetDisplayText(revealed: false) + (line.Source is null ? string.Empty : $" ({line.Source.DisplayName})")));
     private void SetSearch(string? text) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", string.IsNullOrWhiteSpace(text) ? null : text), replace: true);
     private void SetProvider(string? key) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", Provider == key ? null : key), replace: true);
     private void ToggleSensitiveFilter() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sensitive", Sensitive == true ? null : (bool?)true), replace: true);
@@ -95,7 +95,7 @@ public partial class ConfigurationDebugPage
     };
 
     private bool IsMatch(ConfigurationDebugLine line) => string.IsNullOrWhiteSpace(Search)
-        || (Visibility.ShowSensitiveValues ? line.RawText : line.SearchText).Contains(Search, StringComparison.OrdinalIgnoreCase)
+        || line.SearchText.Contains(Search, StringComparison.OrdinalIgnoreCase)
         || line.Source?.DisplayName.Contains(Search, StringComparison.OrdinalIgnoreCase) == true;
 
     private void ToggleSensitiveLine(int lineIndex) => _state?.ToggleSensitiveLine(lineIndex);

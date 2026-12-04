@@ -1,5 +1,4 @@
 @using Monica.Configuration.Serialization
-@inject ConfigurationValueVisibility Visibility
 @using Monica.Configuration.Utils
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
@@ -282,6 +281,16 @@
                                     {
                                         <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">@mutationReadOnlyReason</MudAlert>
                                     }
+                                    @if (HasSelectedDefinitionDriftedDrafts)
+                                    {
+                                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
+                                            <p>@L["State:Baseline:DriftedBanner"]</p>
+                                            <MudButton Class="mo-vl-button mt-2" Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
+                                                       StartIcon="@MoIcons.Refresh" OnClick="DiscardSelectedDefinitionStaleDraftsAsync">
+                                                @L["State:Baseline:DiscardAndReload"]
+                                            </MudButton>
+                                        </MudAlert>
+                                    }
 
                                     @if (_loadingDefinition)
                                     {
@@ -320,6 +329,7 @@
                                                 <ConfigurationValueRow @key="(_selectedDefinition.DefinitionKey, node.RelativePath)" Definition="@_selectedDefinition"
                                                                        Node="@node"
                                                                        EffectiveValue="@GetEffectiveValue(node)"
+                                                                       EditableScope="@_selectedEditableScope"
                                                                        ExternalEffectiveSource="@GetExternalEffectiveSource(node)"
                                                                        HighlightedPath="@_highlightedPath" Issues="@reviewIssues"
                                                                        ReadOnly="@(!CanMutateSelectedDefinition)"
@@ -334,7 +344,7 @@
                     </section>
                     @if (Docked)
                     {
-                        <ConfigurationDockedReview Changes="StateStore.GetPending()" Issues="reviewIssues" DraftIssues="StateStore.GetValidationIssues()"
+                        <ConfigurationDockedReview DefinitionDetails="@_definitionDetails" Changes="StateStore.GetPending()" Issues="reviewIssues" DraftIssues="StateStore.GetValidationIssues()"
                                                    RuntimeIssues="RuntimeValidationIssues" CanReview="CanSavePendingGroup"
                                                    JumpIssue="JumpToValidationIssueAsync" JumpChange="JumpToPendingChangeAsync"
                                                    Undo="UndoDocked" UndoAll="UndoAll" Review="OpenSaveGroupDialog" Closed="ToggleDock" />

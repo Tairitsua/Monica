@@ -6,11 +6,12 @@ Framework-created mutation, group, history, and reload-signal IDs use UUIDv7 (`D
 
 ## Inspect definitions and winning sources
 
-- Call `GetDefinitionsAsync()` to list definition keys and `GetDefinitionStateAsync(definitionKey)` for schema, version, and display-safe values.
+- Call `GetDefinitionsAsync()` to list definition keys and `GetDefinitionStateAsync(definitionKey)` for schema, version, and original values.
 - Call `GetSourceChainAsync(definitionKey, LogicalPath.FromProperties("minimum"))` to inspect contributing providers in priority order (use configuration aliases, not CLR property names).
-- Call `GetConfigurationSourcesAsync()` or `GetConfigurationSourceInventoriesAsync()` for the runtime provider stack, and `GetSourceRevisionAsync(sourceKey)` before staging writes to a writable external JSON file.
+- Call `GetConfigurationSourcesAsync()` or `GetConfigurationSourceInventoriesAsync()` for the runtime provider stack.
 - **Shape-aware precedence trap:** an explicit `null` or empty object/list in a higher provider blocks lower descendants (`IsEffective = false`). Constructor defaults can supply an effective member with no winning provider hit, so never assume the first source-chain entry is the winner.
-- **Sensitive disclosure:** effective-state and source-read facade methods mask sensitive fields by default (`includeSensitive: true` opts in explicitly). `GetDebugViewAsync`, history, and unified-version payloads return raw values.
+- Effective-state, source, history, and unified-version reads return original values to authorized workbench callers. Sensitivity follows the selected path and its ancestors. Runtime validation, Startup diagnostics, and health reports mask sensitive values, rule messages, and stable keys.
+- For editing, call `GetEditableScopeSnapshotAsync`. Use the captured schema hash, document version, and file revision with the resulting mutations. Check `GetWriteSources` for the actual write path. A whole-container write requires a single writable owner, or the managed store for a default-only value. Reopen after a source reload or a concurrency conflict.
 
 ## Preview and apply mutation groups
 

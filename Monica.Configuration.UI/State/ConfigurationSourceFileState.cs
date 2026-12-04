@@ -12,8 +12,8 @@ internal sealed class ConfigurationSourceFileState : IAsyncDisposable
     private readonly Func<string, Task<Result<ConfigurationSourceFileView>>> _load;
 
     internal ConfigurationSourceFileState(ConfigurationFacade facade, string unavailableText,
-        ConfigurationOperationLifetime lifetime, bool showSensitiveValues = false)
-        : this(key => facade.GetSourceFileViewAsync(key, showSensitiveValues), unavailableText, lifetime) { }
+        ConfigurationOperationLifetime lifetime)
+        : this(key => facade.GetSourceFileViewAsync(key), unavailableText, lifetime) { }
 
     internal ConfigurationSourceFileState(Func<string, Task<Result<ConfigurationSourceFileView>>> load,
         string unavailableText, ConfigurationOperationLifetime? lifetime = null)

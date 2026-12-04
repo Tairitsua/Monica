@@ -48,14 +48,19 @@ public sealed class ConfigurationObjectValidationWalkerTests
     }
 
     [Fact]
-    public void ValidateInstance_WhenSensitiveSiblingExists_ShouldRedactMemberlessAndMultiMemberMessages()
+    public void ValidateInstance_WhenSensitiveSiblingExists_ShouldFlagRuleMessagesForRuntimeProjection()
     {
         var result = ConfigurationValidationTestServices.CreateCoordinator(typeof(SensitiveOptions))
             .ValidateInstance(Scan<SensitiveOptions>(), new SensitiveOptions());
 
-        result.Issues.Should().HaveCount(3);
+        result.Issues.Should().HaveCount(4);
         result.Issues.Should().OnlyContain(issue => issue.IsSensitive && issue.DisplayValue == null);
-        result.Issues.Should().OnlyContain(issue => !issue.Message.Contains("synthetic-secret", StringComparison.Ordinal));
+        var definition = Scan<SensitiveOptions>();
+        result.Issues.Select(issue => ConfigurationCandidateValidationService.ToCandidateIssue(definition, issue))
+            .Should().OnlyContain(issue => issue.Problem == "synthetic-secret" && issue.IsSensitive);
+        var runtime = ConfigurationValidationReportFactory.Create(definition, result);
+        System.Text.Json.JsonSerializer.Serialize(runtime).Should().NotContain("synthetic-secret");
+        new ConfigurationRuntimeValidationException(runtime).Message.Should().NotContain("synthetic-secret");
     }
 
     [Theory]
@@ -292,6 +297,7 @@ public sealed class ConfigurationObjectValidationWalkerTests
         {
             yield return new ValidationResult(Token);
             yield return new ValidationResult(Token, [nameof(Token), nameof(Other)]);
+            yield return new ValidationResult(Token, [nameof(Other)]);
         }
     }
 

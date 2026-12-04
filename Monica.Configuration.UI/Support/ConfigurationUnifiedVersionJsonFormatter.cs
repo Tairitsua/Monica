@@ -15,46 +15,75 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         string hiddenLabel,
         string hiddenOriginChangeLabel,
         string hiddenTargetChangeLabel,
-        bool showSensitiveValues = false)
-        => FormatNodeComparison(originJson, targetJson, definition?.Root, sensitiveLabel, hiddenLabel,
-            hiddenOriginChangeLabel, hiddenTargetChangeLabel, showSensitiveValues);
+        bool revealSensitive = false,
+        bool? revealDrifted = null)
+    {
+        return FormatNodeComparison(
+            originJson,
+            targetJson,
+            definition?.Root,
+            sensitiveLabel,
+            hiddenLabel,
+            hiddenOriginChangeLabel,
+            hiddenTargetChangeLabel,
+            revealSensitive,
+            revealDrifted ?? revealSensitive);
+    }
 
     internal static ConfigurationUnifiedVersionJsonDisplayPair FormatNodeComparison(
-        string? originJson, string? targetJson, ConfigurationNodeDefinition? schema,
-        string sensitiveLabel, string hiddenLabel, string hiddenOriginChangeLabel, string hiddenTargetChangeLabel,
-        bool showSensitiveValues)
+        string? originJson,
+        string? targetJson,
+        ConfigurationNodeDefinition? schema,
+        string sensitiveLabel,
+        string hiddenLabel,
+        string hiddenOriginChangeLabel,
+        string hiddenTargetChangeLabel,
+        bool revealSensitive = false,
+        bool revealDrifted = false,
+        bool isAncestorSensitive = false)
     {
         var origin = Parse(originJson);
         var target = Parse(targetJson);
 
-        if (showSensitiveValues)
-        {
-            string Display(ParsedJson value) => value.IsValid
-                ? FormatNode(value.Node, value.Exists) : value.RawJson ?? "null";
-            return new(Display(origin), Display(target), false);
-        }
-
         if (schema is null || !origin.IsValid || !target.IsValid)
         {
+            var hasDrifted = origin.Exists || target.Exists;
+            if (revealDrifted)
+            {
+                string Display(ParsedJson value) => value.IsValid
+                    ? FormatNode(value.Node, value.Exists)
+                    : value.RawJson ?? "null";
+                return new ConfigurationUnifiedVersionJsonDisplayPair(
+                    Display(origin),
+                    Display(target),
+                    HasHiddenChanges: false,
+                    HasSensitiveFields: false,
+                    HasDriftedFields: hasDrifted);
+            }
+
             return FormatFullyHiddenComparison(
                 origin,
                 target,
                 hiddenLabel,
                 hiddenOriginChangeLabel,
-                hiddenTargetChangeLabel);
+                hiddenTargetChangeLabel,
+                hasDrifted);
         }
 
-        var hasHiddenChanges = false;
+        var state = new FormatState();
         var formattedOrigin = origin.Exists
             ? RedactNode(
                 origin.Node,
                 target.Node,
                 target.Exists,
                 schema,
+                isAncestorSensitive,
                 sensitiveLabel,
                 hiddenLabel,
                 hiddenOriginChangeLabel,
-                ref hasHiddenChanges)
+                revealSensitive,
+                revealDrifted,
+                state)
             : null;
         var formattedTarget = target.Exists
             ? RedactNode(
@@ -62,16 +91,21 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                 origin.Node,
                 origin.Exists,
                 schema,
+                isAncestorSensitive,
                 sensitiveLabel,
                 hiddenLabel,
                 hiddenTargetChangeLabel,
-                ref hasHiddenChanges)
+                revealSensitive,
+                revealDrifted,
+                state)
             : null;
 
         return new ConfigurationUnifiedVersionJsonDisplayPair(
             FormatNode(formattedOrigin, origin.Exists),
             FormatNode(formattedTarget, target.Exists),
-            hasHiddenChanges);
+            state.HasHiddenChanges,
+            state.HasSensitiveFields,
+            state.HasDriftedFields);
     }
 
     private static ConfigurationUnifiedVersionJsonDisplayPair FormatFullyHiddenComparison(
@@ -79,13 +113,16 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         ParsedJson target,
         string hiddenLabel,
         string hiddenOriginChangeLabel,
-        string hiddenTargetChangeLabel)
+        string hiddenTargetChangeLabel,
+        bool hasDrifted)
     {
-        var hasHiddenChanges = AreEquivalent(origin, target) is false;
+        var hasHiddenChanges = !AreEquivalent(origin, target);
         return new ConfigurationUnifiedVersionJsonDisplayPair(
             FormatFullyHiddenValue(origin, hasHiddenChanges ? hiddenOriginChangeLabel : hiddenLabel),
             FormatFullyHiddenValue(target, hasHiddenChanges ? hiddenTargetChangeLabel : hiddenLabel),
-            hasHiddenChanges);
+            hasHiddenChanges,
+            HasSensitiveFields: false,
+            HasDriftedFields: hasDrifted);
     }
 
     private static string FormatFullyHiddenValue(ParsedJson value, string label)
@@ -98,20 +135,42 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         JsonNode? counterpart,
         bool counterpartExists,
         ConfigurationNodeDefinition schema,
+        bool isAncestorSensitive,
         string sensitiveLabel,
         string hiddenLabel,
         string changedLabel,
-        ref bool hasHiddenChanges)
+        bool revealSensitive,
+        bool revealDrifted,
+        FormatState state)
     {
-        if (schema.IsSensitive)
+        if (isAncestorSensitive || schema.IsSensitive)
         {
+            var nodeHasContent = ConfigurationUiSensitivity.HasNonEmptyJson(node);
+            var counterpartHasContent = counterpartExists && ConfigurationUiSensitivity.HasNonEmptyJson(counterpart);
+            if (!nodeHasContent && !counterpartHasContent)
+            {
+                return node?.DeepClone();
+            }
+
+            state.HasSensitiveFields = true;
+            if (revealSensitive)
+            {
+                return node?.DeepClone();
+            }
+
+            if (!nodeHasContent)
+            {
+                state.HasHiddenChanges = true;
+                return node?.DeepClone();
+            }
+
             return HideNode(
                 node,
                 counterpart,
                 counterpartExists,
                 sensitiveLabel,
                 changedLabel,
-                ref hasHiddenChanges);
+                state);
         }
 
         return schema.NodeKind switch
@@ -124,7 +183,9 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                     sensitiveLabel,
                     hiddenLabel,
                     changedLabel,
-                    ref hasHiddenChanges),
+                    revealSensitive,
+                    revealDrifted,
+                    state),
             ConfigurationNodeKind.Dictionary when node is JsonObject dictionary
                                                   && schema.DictionaryTemplate is not null =>
                 RedactDictionary(
@@ -134,7 +195,9 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                     sensitiveLabel,
                     hiddenLabel,
                     changedLabel,
-                    ref hasHiddenChanges),
+                    revealSensitive,
+                    revealDrifted,
+                    state),
             ConfigurationNodeKind.List when node is JsonArray array
                                             && schema.ListTemplate is not null =>
                 RedactList(
@@ -144,16 +207,38 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                     sensitiveLabel,
                     hiddenLabel,
                     changedLabel,
-                    ref hasHiddenChanges),
+                    revealSensitive,
+                    revealDrifted,
+                    state),
             ConfigurationNodeKind.Scalar when node is JsonValue or null => node?.DeepClone(),
-            _ => HideNode(
+            ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary or ConfigurationNodeKind.List when node is null => null,
+            _ => HandleDriftedNode(
                 node,
                 counterpart,
                 counterpartExists,
                 hiddenLabel,
                 changedLabel,
-                ref hasHiddenChanges)
+                revealDrifted,
+                state)
         };
+    }
+
+    private static JsonNode? HandleDriftedNode(
+        JsonNode? node,
+        JsonNode? counterpart,
+        bool counterpartExists,
+        string hiddenLabel,
+        string changedLabel,
+        bool revealDrifted,
+        FormatState state)
+    {
+        state.HasDriftedFields = true;
+        if (revealDrifted)
+        {
+            return node?.DeepClone();
+        }
+
+        return HideNode(node, counterpart, counterpartExists, hiddenLabel, changedLabel, state);
     }
 
     private static JsonObject RedactObject(
@@ -163,7 +248,9 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         string sensitiveLabel,
         string hiddenLabel,
         string changedLabel,
-        ref bool hasHiddenChanges)
+        bool revealSensitive,
+        bool revealDrifted,
+        FormatState state)
     {
         var result = new JsonObject();
         foreach (var property in jsonObject)
@@ -173,22 +260,26 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                 string.Equals(candidate.Name, property.Key, StringComparison.OrdinalIgnoreCase));
 
             result[property.Key] = child is null
-                ? HideNode(
+                ? HandleDriftedNode(
                     property.Value,
                     counterpartValue,
                     counterpartExists,
                     hiddenLabel,
                     changedLabel,
-                    ref hasHiddenChanges)
+                    revealDrifted,
+                    state)
                 : RedactNode(
                     property.Value,
                     counterpartValue,
                     counterpartExists,
                     child,
+                    isAncestorSensitive: false,
                     sensitiveLabel,
                     hiddenLabel,
                     changedLabel,
-                    ref hasHiddenChanges);
+                    revealSensitive,
+                    revealDrifted,
+                    state);
         }
 
         return result;
@@ -201,7 +292,9 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         string sensitiveLabel,
         string hiddenLabel,
         string changedLabel,
-        ref bool hasHiddenChanges)
+        bool revealSensitive,
+        bool revealDrifted,
+        FormatState state)
     {
         var result = new JsonObject();
         foreach (var property in dictionary)
@@ -212,10 +305,13 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                 counterpartValue,
                 counterpartExists,
                 valueSchema,
+                isAncestorSensitive: false,
                 sensitiveLabel,
                 hiddenLabel,
                 changedLabel,
-                ref hasHiddenChanges);
+                revealSensitive,
+                revealDrifted,
+                state);
         }
 
         return result;
@@ -228,7 +324,9 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         string sensitiveLabel,
         string hiddenLabel,
         string changedLabel,
-        ref bool hasHiddenChanges)
+        bool revealSensitive,
+        bool revealDrifted,
+        FormatState state)
     {
         var result = new JsonArray();
         for (var index = 0; index < array.Count; index++)
@@ -239,10 +337,13 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
                 counterpartExists ? counterpart![index] : null,
                 counterpartExists,
                 itemSchema,
+                isAncestorSensitive: false,
                 sensitiveLabel,
                 hiddenLabel,
                 changedLabel,
-                ref hasHiddenChanges));
+                revealSensitive,
+                revealDrifted,
+                state));
         }
 
         return result;
@@ -254,10 +355,10 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
         bool counterpartExists,
         string hiddenLabel,
         string changedLabel,
-        ref bool hasHiddenChanges)
+        FormatState state)
     {
         var changed = !AreEquivalent(node, true, counterpart, counterpartExists);
-        hasHiddenChanges |= changed;
+        state.HasHiddenChanges |= changed;
         return JsonValue.Create(changed ? changedLabel : hiddenLabel)!;
     }
 
@@ -306,49 +407,7 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
             return !leftExists || left is null && right is null;
         }
 
-        if (left is JsonArray leftArray && right is JsonArray rightArray)
-        {
-            if (leftArray.Count != rightArray.Count)
-            {
-                return false;
-            }
-
-            for (var index = 0; index < leftArray.Count; index++)
-            {
-                if (!AreEquivalent(leftArray[index], true, rightArray[index], true))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        if (left is JsonObject leftObject && right is JsonObject rightObject)
-        {
-            if (leftObject.Count != rightObject.Count)
-            {
-                return false;
-            }
-
-            var unmatched = rightObject.ToList();
-            foreach (var leftProperty in leftObject)
-            {
-                var matchIndex = unmatched.FindIndex(rightProperty =>
-                    string.Equals(leftProperty.Key, rightProperty.Key, StringComparison.OrdinalIgnoreCase));
-                if (matchIndex < 0
-                    || !AreEquivalent(leftProperty.Value, true, unmatched[matchIndex].Value, true))
-                {
-                    return false;
-                }
-
-                unmatched.RemoveAt(matchIndex);
-            }
-
-            return true;
-        }
-
-        return left is JsonValue && right is JsonValue && JsonNode.DeepEquals(left, right);
+        return ConfigurationPendingBaselineVerifier.NormalizedJsonOrderedEquals(left, right);
     }
 
     private static ParsedJson Parse(string? json)
@@ -381,9 +440,18 @@ internal static class ConfigurationUnifiedVersionJsonFormatter
     }
 
     private readonly record struct ParsedJson(bool Exists, bool IsValid, JsonNode? Node, string? RawJson);
+
+    private sealed class FormatState
+    {
+        public bool HasHiddenChanges { get; set; }
+        public bool HasSensitiveFields { get; set; }
+        public bool HasDriftedFields { get; set; }
+    }
 }
 
 internal sealed record ConfigurationUnifiedVersionJsonDisplayPair(
     string OriginText,
     string TargetText,
-    bool HasHiddenChanges);
+    bool HasHiddenChanges,
+    bool HasSensitiveFields = false,
+    bool HasDriftedFields = false);

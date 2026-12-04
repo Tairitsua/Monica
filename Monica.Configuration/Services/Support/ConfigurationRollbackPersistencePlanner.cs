@@ -64,13 +64,17 @@ internal sealed class ConfigurationRollbackPersistencePlanner(
         ConfigurationResolvedEffectiveSnapshot currentSnapshot,
         CancellationToken cancellationToken)
     {
+        var sources = sourceInspector.GetSources();
+        var monica = sources.FirstOrDefault(source => source.Kind == ConfigurationSourceKind.MonicaEffectiveStore)
+            ?? new ConfigurationSourceDescriptor
+            {
+                SourceKey = EFFECTIVE_SOURCE_KEY, DisplayName = EFFECTIVE_SOURCE_DISPLAY_NAME,
+                ProviderType = nameof(MonicaConfigurationProvider), Kind = ConfigurationSourceKind.MonicaEffectiveStore
+            };
         var candidates = ConfigurationRollbackChangePlanner.EnumerateLeaves(definition.Root, currentSnapshot.Json)
-            .Select(leaf => CreateDriftCandidate(definition, leaf))
-            .Where(static candidate => candidate is not null)
-            .Select(static candidate => candidate!)
+            .SelectMany(leaf => CreateDriftCandidates(definition, leaf, monica))
             .ToArray();
         var drifts = new List<ConfigurationUnifiedVersionApplyMutation>();
-        var sources = sourceInspector.GetSources();
 
         FindMonicaDrifts(
             definition,
@@ -82,18 +86,28 @@ internal sealed class ConfigurationRollbackPersistencePlanner(
         return drifts;
     }
 
-    private PersistenceDriftCandidate? CreateDriftCandidate(
-        ConfigurationDefinition definition,
-        ConfigurationRollbackLeafValue leaf)
+    private IEnumerable<PersistenceDriftCandidate> CreateDriftCandidates(
+        ConfigurationDefinition definition, ConfigurationRollbackLeafValue leaf, ConfigurationSourceDescriptor monica)
     {
-        var sourceChain = sourceInspector.GetSourceChain(definition, leaf.LogicalPath);
-        var source = sourceChain.Values.FirstOrDefault(static value => value.IsEffective)?.Source;
-        return source is not null
-               && (source.IsWritable
-                   || source.Kind == ConfigurationSourceKind.JsonFile
-                   && !string.IsNullOrWhiteSpace(source.PhysicalPath))
-            ? new PersistenceDriftCandidate(leaf, source, sourceChain.ConfigurationPath)
-            : null;
+        var chain = sourceInspector.GetSourceChain(definition, leaf.LogicalPath);
+        var winner = chain.Values.FirstOrDefault(value => value.IsEffective);
+        if (winner is null)
+        {
+            if (leaf.Schema.NodeKind == ConfigurationNodeKind.List && chain.Values.Count == 0 &&
+                chain.AncestorBarrierSource is null)
+                yield return new(leaf, monica, chain.ConfigurationPath, IsDefault: true);
+            yield break;
+        }
+
+        // For a composed list each backing store contains only its own contribution.
+        var composed = leaf.Schema.NodeKind == ConfigurationNodeKind.List && chain.Values.Count > 1;
+        foreach (var value in composed ? chain.Values : [winner])
+        {
+            if (!value.Source.IsWritable && (value.Source.Kind != ConfigurationSourceKind.JsonFile ||
+                string.IsNullOrWhiteSpace(value.Source.PhysicalPath))) continue;
+            var contribution = composed && value.DisplayValue is { } json ? leaf with { Json = json } : leaf;
+            yield return new(contribution, value.Source, chain.ConfigurationPath);
+        }
     }
 
     private void FindMonicaDrifts(
@@ -131,7 +145,7 @@ internal sealed class ConfigurationRollbackPersistencePlanner(
                 definition,
                 document.Json,
                 candidate.Leaf.LogicalPath);
-            if (!StoredValueMatches(storedValue, candidate.Leaf))
+            if (!(candidate.IsDefault && storedValue is null) && !StoredValueMatches(storedValue, candidate.Leaf))
             {
                 drifts.Add(CreatePersistenceDriftMutation(
                     candidate,
@@ -456,7 +470,7 @@ internal sealed class ConfigurationRollbackPersistencePlanner(
             LogicalPath = candidate.Leaf.LogicalPath.ToCanonicalString(),
             ConfigurationPath = candidate.ConfigurationPath,
             MutationKind = ConfigurationMutationKind.Set,
-            CurrentJson = candidate.Leaf.Schema.IsSensitive ? null : storedValue?.Json,
+            CurrentJson = storedValue?.Json,
             TargetJson = candidate.Leaf.Json,
             SourceKey = candidate.Source.SourceKey,
             SourceDisplayName = candidate.Source.DisplayName,
@@ -479,7 +493,7 @@ internal sealed class ConfigurationRollbackPersistencePlanner(
             MutationKind = change.CurrentJson is null
                 ? ConfigurationMutationKind.Remove
                 : ConfigurationMutationKind.Set,
-            CurrentJson = change.Schema.IsSensitive ? null : storedValue?.Json,
+            CurrentJson = storedValue?.Json,
             TargetJson = change.CurrentJson,
             ExpectedValueVersion = expectedValueVersion,
             ExpectedSourceRevision = expectedSourceRevision,
@@ -690,5 +704,6 @@ internal sealed class ConfigurationRollbackPersistencePlanner(
     private sealed record PersistenceDriftCandidate(
         ConfigurationRollbackLeafValue Leaf,
         ConfigurationSourceDescriptor Source,
-        string ConfigurationPath);
+        string ConfigurationPath,
+        bool IsDefault = false);
 }

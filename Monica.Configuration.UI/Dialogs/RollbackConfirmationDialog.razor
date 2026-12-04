@@ -43,12 +43,12 @@
                         {
                             <dl @key="row.HistoryId">
                                 <div><dt>@L["History:Dialog:Definition"]</dt><dd><code>@row.DefinitionKey</code></dd></div>
-                                <div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@row.LogicalPath.ToCanonicalString()</code></dd></div>
+                                <div><dt>@L["History:Dialog:LogicalPath"]</dt><dd><code>@ConfigurationUiSensitivity.DisplayPath(row.LogicalPath)</code></dd></div>
                                 <div class="configuration-rollback-identity-wide"><dt>@L["History:Dialog:HistoryRecord"]</dt><dd><code>@row.HistoryId</code></dd></div>
                                 @if (row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
                                 {
                                     <div class="configuration-rollback-identity-wide"><dt>@L["History:Dialog:SourcePhysicalPath"]</dt><dd><code>@ValueOrEmpty(row.SourcePhysicalPath)</code></dd></div>
-                                    <div class="configuration-rollback-identity-wide"><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(row.SourceConfigurationPath ?? row.ConfigurationPath)</code></dd></div>
+                                    <div class="configuration-rollback-identity-wide"><dt>@L["History:Dialog:SourceConfigurationPath"]</dt><dd><code>@ValueOrEmpty(ConfigurationUiSensitivity.DisplayProjectedPath(row.SourceConfigurationPath ?? row.ConfigurationPath, row.LogicalPath))</code></dd></div>
                                 }
                             </dl>
                         }

@@ -55,10 +55,18 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
             _ => redactedLabel);
     }
 
-    internal static (string Before, string After) BuildComparison(IReadOnlyList<ConfigurationValueHistory> rows,
-        bool rollback, bool live, IReadOnlyDictionary<string, ConfigurationStoredValue?> current,
-        Func<ConfigurationValueHistory, bool> sensitive, Func<string, string> definitionDisplay,
-        Func<ConfigurationValueHistory, string> targetDisplay, string hidden, string hiddenBefore, string hiddenAfter, bool singleValue = false)
+    internal static (string Before, string After) BuildComparison(
+        IReadOnlyList<ConfigurationValueHistory> rows,
+        bool rollback,
+        bool live,
+        IReadOnlyDictionary<string, ConfigurationStoredValue?> current,
+        Func<ConfigurationValueHistory, bool> sensitive,
+        Func<string, string> definitionDisplay,
+        Func<ConfigurationValueHistory, string> targetDisplay,
+        string hidden,
+        string hiddenBefore,
+        string hiddenAfter,
+        bool singleValue = false)
     {
         ConfigurationStoredValue? Before(HistoryPathGroup group) => rollback ? CurrentValue(group.Latest, current)
             : live ? group.Latest.NewValue : group.Earliest.OldValue;
@@ -68,14 +76,229 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
         {
             var left = Before(group);
             var right = After(group);
-            // An undisclosed live value supplies no equality evidence.
             if (live && right is null) return false;
             if (left is null || right is null) return left != right;
-            try { return !JsonNode.DeepEquals(JsonNode.Parse(left.Json), JsonNode.Parse(right.Json)); }
-            catch (JsonException) { return !string.Equals(left.Json, right.Json, StringComparison.Ordinal); }
+            return !ConfigurationPendingBaselineVerifier.StoredJsonOrderedEquals(left.Json, right.Json);
         }
+
         return (BuildSnapshot(rows, Before, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenBefore : hidden, singleValue),
             BuildSnapshot(rows, After, sensitive, definitionDisplay, targetDisplay, g => HasHiddenChange(g) ? hiddenAfter : hidden, singleValue));
+    }
+
+    /// <summary>
+    /// Builds a schema-aware history diff that separates current-schema sensitive masking from schema-removed field folding.
+    /// </summary>
+    internal static ConfigurationHistoryDiffResult BuildSchemaAwareComparison(
+        IReadOnlyList<ConfigurationValueHistory> rows,
+        bool rollback,
+        bool live,
+        IReadOnlyDictionary<string, ConfigurationStoredValue?> current,
+        IReadOnlyDictionary<string, ConfigurationDefinition> definitions,
+        Func<string, string> definitionDisplay,
+        Func<ConfigurationValueHistory, string> targetDisplay,
+        string sensitiveLabel,
+        string driftedLabel,
+        string hiddenBeforeLabel,
+        string hiddenAfterLabel,
+        bool revealSensitive = false,
+        bool revealDrifted = false,
+        bool singleValue = false)
+    {
+        var groups = CollapseByPath(rows, _ => false).ToArray();
+        if (groups.Length == 0)
+        {
+            return new ConfigurationHistoryDiffResult("null", "null", false, false, false);
+        }
+
+        ConfigurationStoredValue? SelectBefore(HistoryPathGroup group) => rollback
+            ? CurrentValue(group.Latest, current)
+            : live ? group.Latest.NewValue : group.Earliest.OldValue;
+
+        ConfigurationStoredValue? SelectAfter(HistoryPathGroup group) => rollback
+            ? group.Earliest.OldValue
+            : live ? CurrentValue(group.Latest, current) : group.Latest.NewValue;
+
+        var hasSensitive = false;
+        var hasDrifted = false;
+        var hasHiddenChanges = false;
+
+        if (groups.Length == 1 && (singleValue || groups[0].Earliest.LogicalPath.Depth == 0))
+        {
+            var pair = FormatGroupPair(
+                groups[0],
+                SelectBefore(groups[0]),
+                SelectAfter(groups[0]),
+                definitions,
+                sensitiveLabel,
+                driftedLabel,
+                hiddenBeforeLabel,
+                hiddenAfterLabel,
+                revealSensitive,
+                revealDrifted);
+            return new ConfigurationHistoryDiffResult(
+                pair.OriginText,
+                pair.TargetText,
+                pair.HasSensitiveFields,
+                pair.HasDriftedFields,
+                pair.HasHiddenChanges);
+        }
+
+        var includeDefinitionRoot = groups
+            .Select(group => group.Earliest.DefinitionKey)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Skip(1)
+            .Any();
+        var includeTargetRoot = groups
+            .Select(static group => group.TargetIdentity)
+            .Distinct(HistoryTargetKeyComparer.Instance)
+            .Skip(1)
+            .Any();
+        var beforeRoot = new JsonObject();
+        var afterRoot = new JsonObject();
+        var identities = new Dictionary<(string DefinitionKey, LogicalPath Path), int>();
+
+        foreach (var group in groups)
+        {
+            var row = group.Earliest;
+            var pair = FormatGroupPair(
+                group,
+                SelectBefore(group),
+                SelectAfter(group),
+                definitions,
+                sensitiveLabel,
+                driftedLabel,
+                hiddenBeforeLabel,
+                hiddenAfterLabel,
+                revealSensitive,
+                revealDrifted);
+            hasSensitive |= pair.HasSensitiveFields;
+            hasDrifted |= pair.HasDriftedFields;
+            hasHiddenChanges |= pair.HasHiddenChanges;
+
+            var maskedPath = ConfigurationUiSensitivity.MaskPath(row.LogicalPath,
+                definitions.GetValueOrDefault(row.DefinitionKey)?.Root, prefix =>
+                {
+                    var key = (row.DefinitionKey, prefix);
+                    if (!identities.TryGetValue(key, out var index))
+                        identities[key] = index = identities.Count + 1;
+                    return $"{ConfigurationUiSensitivity.MASK_TEXT}{index}";
+                });
+            hasSensitive |= !maskedPath.Equals(row.LogicalPath);
+            var displayedPath = revealSensitive ? row.LogicalPath : maskedPath;
+            AttachFormattedNode(beforeRoot, row, ParseFormattedNode(pair.OriginText), includeTargetRoot, includeDefinitionRoot, definitionDisplay, targetDisplay, displayedPath);
+            AttachFormattedNode(afterRoot, row, ParseFormattedNode(pair.TargetText), includeTargetRoot, includeDefinitionRoot, definitionDisplay, targetDisplay, displayedPath);
+        }
+
+        return new ConfigurationHistoryDiffResult(
+            beforeRoot.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions),
+            afterRoot.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions),
+            hasSensitive,
+            hasDrifted,
+            hasHiddenChanges);
+    }
+
+    private static ConfigurationUnifiedVersionJsonDisplayPair FormatGroupPair(
+        HistoryPathGroup group,
+        ConfigurationStoredValue? before,
+        ConfigurationStoredValue? after,
+        IReadOnlyDictionary<string, ConfigurationDefinition> definitions,
+        string sensitiveLabel,
+        string driftedLabel,
+        string hiddenBeforeLabel,
+        string hiddenAfterLabel,
+        bool revealSensitive,
+        bool revealDrifted)
+    {
+        definitions.TryGetValue(group.Latest.DefinitionKey, out var definition);
+        var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(group.Latest, definition);
+        if (classification.IsSchemaRemovedField)
+        {
+            return ConfigurationUnifiedVersionJsonFormatter.FormatNodeComparison(
+                before?.Json,
+                after?.Json,
+                schema: null,
+                sensitiveLabel,
+                driftedLabel,
+                hiddenBeforeLabel,
+                hiddenAfterLabel,
+                revealSensitive,
+                revealDrifted);
+        }
+
+        var nodeSchema = classification.ResolvedNode;
+        var isAncestorSensitive = definition is not null
+                                  && nodeSchema is not null
+                                  && !nodeSchema.IsSensitive
+                                  && ConfigurationUiSensitivity.IsSensitivePath(definition.Root, group.Latest.LogicalPath);
+
+        return ConfigurationUnifiedVersionJsonFormatter.FormatNodeComparison(
+            before?.Json,
+            after?.Json,
+            nodeSchema,
+            sensitiveLabel,
+            driftedLabel,
+            hiddenBeforeLabel,
+            hiddenAfterLabel,
+            revealSensitive,
+            revealDrifted,
+            isAncestorSensitive);
+    }
+
+    private static void AttachFormattedNode(
+        JsonObject root,
+        ConfigurationValueHistory row,
+        JsonNode? node,
+        bool includeTargetRoot,
+        bool includeDefinitionRoot,
+        Func<string, string> definitionDisplay,
+        Func<ConfigurationValueHistory, string> targetDisplay,
+        LogicalPath? presentationPath = null)
+    {
+        var destinationRoot = root;
+        var path = presentationPath ?? row.LogicalPath;
+        if (includeTargetRoot)
+        {
+            var targetKey = targetDisplay(row);
+            if (root[targetKey] is not JsonObject targetRoot)
+            {
+                targetRoot = new JsonObject();
+                root[targetKey] = targetRoot;
+            }
+
+            destinationRoot = targetRoot;
+        }
+
+        if (includeDefinitionRoot)
+        {
+            var definitionKey = BuildDefinitionNodeKey(row.DefinitionKey, definitionDisplay);
+            if (destinationRoot[definitionKey] is not JsonObject definitionRoot)
+            {
+                definitionRoot = new JsonObject();
+                destinationRoot[definitionKey] = definitionRoot;
+            }
+
+            SetPath(definitionRoot, path, node);
+            return;
+        }
+
+        SetPath(destinationRoot, path, node);
+    }
+
+    private static JsonNode? ParseFormattedNode(string formattedJson)
+    {
+        if (string.IsNullOrWhiteSpace(formattedJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonNode.Parse(formattedJson);
+        }
+        catch (JsonException)
+        {
+            return JsonValue.Create(formattedJson);
+        }
     }
 
     private static string BuildSnapshot(
@@ -114,34 +337,7 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
         {
             var row = group.Earliest;
             var node = CreateNode(selectValue(group), group.IsSensitive, redactedLabel(group));
-            var destinationRoot = root;
-            if (includeTargetRoot)
-            {
-                var targetKey = targetDisplay(row);
-                if (root[targetKey] is not JsonObject targetRoot)
-                {
-                    targetRoot = new JsonObject();
-                    root[targetKey] = targetRoot;
-                }
-
-                destinationRoot = targetRoot;
-            }
-
-            if (includeDefinitionRoot)
-            {
-                var definitionKey = BuildDefinitionNodeKey(row.DefinitionKey, definitionDisplay);
-                var definitionRoot = destinationRoot[definitionKey] as JsonObject;
-                if (definitionRoot is null)
-                {
-                    definitionRoot = new JsonObject();
-                    destinationRoot[definitionKey] = definitionRoot;
-                }
-
-                SetPath(definitionRoot, row.LogicalPath, node);
-                continue;
-            }
-
-            SetPath(destinationRoot, row.LogicalPath, node);
+            AttachFormattedNode(root, row, node, includeTargetRoot, includeDefinitionRoot, definitionDisplay, targetDisplay);
         }
 
         return root.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
@@ -165,7 +361,6 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
                     .ThenBy(row => row.Version)
                     .ThenBy(row => row.HistoryId, StringComparer.OrdinalIgnoreCase)
                     .ToArray();
-                // Every member must prove value privacy before any collapsed payload is exposed.
                 return new HistoryPathGroup(group.Key.Target, ordered[0], ordered[^1], ordered.Any(isSensitive));
             })
             .OrderBy(static group => group.TargetIdentity.TargetKind)
@@ -223,7 +418,7 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
 
     private static JsonNode? CreateNode(ConfigurationStoredValue? value, bool isSensitive, string redactedLabel)
     {
-        if (isSensitive)
+        if (isSensitive && ConfigurationUiSensitivity.HasNonEmptyStoredValue(value))
         {
             return JsonValue.Create(redactedLabel);
         }
@@ -335,3 +530,10 @@ internal static class ConfigurationHistoryDiffSnapshotBuilder
         }
     }
 }
+
+internal sealed record ConfigurationHistoryDiffResult(
+    string Before,
+    string After,
+    bool HasSensitiveContent,
+    bool HasDriftedContent,
+    bool HasHiddenChanges);

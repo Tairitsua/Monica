@@ -1,7 +1,6 @@
 @implements IAsyncDisposable
 @using Monica.Configuration.Serialization
 @inject ConfigurationFacade Facade
-@inject ConfigurationValueVisibility Visibility
 @inject ConfigurationStateStore Drafts
 @inject NavigationManager Navigation
 @inject IStringLocalizer<ConfigurationUIResource> L
@@ -100,7 +99,7 @@
                             <div>
                                 <span id="@_focusHeading" class="cfg-qv-eyebrow">@L["Console:QuickView:Spotlight"]</span>
                                 <div class="cfg-qv-field-title">
-                                    <h3>@FieldName(selected, node)</h3><code>@selected.LogicalPath.ToCanonicalString()</code>
+                                    <h3>@FieldName(selected, node)</h3><code>@ConfigurationUiSensitivity.DisplayPath(selected.LogicalPath, definition.Root)</code>
                                     @if (node?.ValidationRules.OfType<RequiredRule>().Any() == true) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
                                     @if (selected.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
                                     @if (node?.IsRegexPatternText == true) { <ConfigurationBadge Role="MoVisualRole.Info">@L["State:Editor:RegexPattern"]</ConfigurationBadge> }
@@ -128,19 +127,33 @@
                         }
                         <dl class="cfg-qv-spotlight-grid">
                             <div>
+                                @{
+                                    var selectedDisplay = RawDisplay(definition, selected);
+                                    var selectedSensitive = IsValueSensitive(definition, selected) && ConfigurationUiSensitivity.HasNonEmptyDisplayValue(selectedDisplay);
+                                    var candidateDisplay = RawCandidateDisplay(selected);
+                                    var candidateSensitive = IsValueSensitive(definition, selected) && ConfigurationUiSensitivity.HasNonEmptyDisplayValue(candidateDisplay);
+                                    var spotlightResetKey = $"{DefinitionKey}:{selected.LogicalPath.ToCanonicalString()}";
+                                }
                                 <dt>@L[definition.Kind == ConfigurationKind.Startup ? "Startup:ActualValue" : "Console:QuickView:EffectiveValue"]</dt>
-                                <dd><code>@Display(selected)</code></dd>
+                                <dd>
+                                    <ConfigurationSensitiveText Value="@selectedDisplay" IsSensitive="@selectedSensitive" ResetKey="@($"{spotlightResetKey}:actual")" />
+                                </dd>
                                 @if (definition.Kind == ConfigurationKind.Startup)
                                 {
                                     <dt>@L["Startup:CandidateValue"]</dt>
                                     <dd>
-                                        <code>@(Visibility.ShouldMask(selected.IsSensitive) ? L["State:Value:Sensitive"].Value : selected.StartupCandidate?.DisplayValue ?? "—")</code>
+                                        <ConfigurationSensitiveText Value="@candidateDisplay" IsSensitive="@candidateSensitive" ResetKey="@($"{spotlightResetKey}:candidate")" />
                                         @if (selected.StartupCandidate?.RequiresRestart == true) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["Startup:RestartRequired"]</ConfigurationBadge> }
                                     </dd>
                                 }
                                 @if (draft is not null)
                                 {
-                                    <dd class="cfg-qv-staged">@L["Console:QuickView:Draft"] · <code>@DraftValue(selected, draft)</code></dd>
+                                    var draftDisplay = RawDraftValue(draft);
+                                    var draftSensitive = (IsValueSensitive(definition, selected) || draft.IsSensitive) && ConfigurationUiSensitivity.HasNonEmptyDisplayValue(draftDisplay);
+                                    <dd class="cfg-qv-staged">
+                                        @L["Console:QuickView:Draft"] ·
+                                        <ConfigurationSensitiveText Value="@draftDisplay" IsSensitive="@draftSensitive" ResetKey="@($"{spotlightResetKey}:draft")" />
+                                    </dd>
                                 }
                             </div>
                             <div>
@@ -162,7 +175,35 @@
                                 </dd>
                                 @foreach (var issue in issues)
                                 {
-                                    <dd class="cfg-qv-problem">@issue.Problem</dd>
+                                    var issueKey = $"{DefinitionKey}|{issue.LogicalPath.ToCanonicalString()}|{issue.Kind}|{issue.Problem}";
+                                    var hideCode = IsSensitiveRuntimeCodeIssue(definition, issue) && !_revealedCodeIssues.Contains(issueKey);
+                                    <dd class="cfg-qv-problem">
+                                        @if (IsSensitiveRuntimeCodeIssue(definition, issue))
+                                        {
+                                            <span class="cfg-qv-sensitive-issue">
+                                                @if (hideCode)
+                                                {
+                                                    <span oncopy="return false" oncut="return false">@L["Sensitive:Validation:CodeRuleHidden"]</span>
+                                                }
+                                                else
+                                                {
+                                                    <span>@issue.Problem</span>
+                                                }
+                                                <button type="button"
+                                                        class="cfg-qv-eye-btn"
+                                                        aria-pressed="@(!hideCode ? "true" : "false")"
+                                                        aria-label="@L[hideCode ? "Sensitive:Validation:RevealDetail" : "Sensitive:Validation:HideDetail"]"
+                                                        title="@L[hideCode ? "Sensitive:Validation:RevealDetail" : "Sensitive:Validation:HideDetail"]"
+                                                        @onclick="() => ToggleCodeIssue(issueKey)">
+                                                    <MoIcon Icon="@(hideCode ? MoIcons.Eye : MoIcons.EyeOff)" Size="13px" />
+                                                </button>
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            @issue.Problem
+                                        }
+                                    </dd>
                                 }
                             </div>
                         </dl>
@@ -201,13 +242,26 @@
                                                                 @if (FindDraft(value) is not null) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:State:Modified"]</ConfigurationBadge> }
                                                                 @if (issues.Length > 0) { <ConfigurationBadge Role="MoVisualRole.Error">@L["Console:InvalidField"]</ConfigurationBadge> }
                                                             </span>
-                                                            <code>@value.LogicalPath.ToCanonicalString()</code>
+                                                            <code>@ConfigurationUiSensitivity.DisplayPath(value.LogicalPath, definition.Root)</code>
                                                         </button>
                                                     </th>
-                                                    <td><code class="cfg-qv-value">@Display(value)</code></td>
+                                                    <td>
+                                                        @{
+                                                            var rowDisplay = RawDisplay(definition, value);
+                                                            var rowSensitive = IsValueSensitive(definition, value) && ConfigurationUiSensitivity.HasNonEmptyDisplayValue(rowDisplay);
+                                                        }
+                                                        <ConfigurationSensitiveText Value="@rowDisplay"
+                                                                                    IsSensitive="@rowSensitive"
+                                                                                    ResetKey="@($"{DefinitionKey}:{value.LogicalPath.ToCanonicalString()}")"
+                                                                                    Class="cfg-qv-value" />
+                                                    </td>
                                                     <td>
                                                         @if (value.EffectiveSource is { } source) { <code class="cfg-qv-muted">P@(source.PriorityIndex) · @source.DisplayName</code> }
-                                                        @if (issues.Length > 0) { <small class="cfg-qv-problem">@issues[0].Problem</small> }
+                                                        @if (issues.Length > 0)
+                                                        {
+                                                            var firstIssue = issues[0];
+                                                            <small class="cfg-qv-problem">@(IsSensitiveRuntimeCodeIssue(definition, firstIssue) ? L["Sensitive:Validation:CodeRuleHidden"].Value : firstIssue.Problem)</small>
+                                                        }
                                                     </td>
                                                 </tr>
                                             }
@@ -228,7 +282,7 @@
                             {
                                 @if (FocusedValue is { } selectedField)
                                 {
-                                    <h3>@L["Console:QuickView:ChainHeading", selectedField.LogicalPath.ToCanonicalString()]</h3>
+                                    <h3>@L["Console:QuickView:ChainHeading", ConfigurationUiSensitivity.DisplayPath(selectedField.LogicalPath, definition.Root)]</h3>
                                     @if (_focusLoading) { <MudProgressLinear Indeterminate="true" /> }
                                     else if (_chain is null) { <p class="cfg-qv-empty">@L["Common:Errors:LoadFailed"]</p> }
                                     else
@@ -301,14 +355,15 @@
                             {
                                 <div class="cfg-qv-actions cfg-qv-history-filters">
                                     <button type="button" aria-pressed="@(!_fieldHistoryOnly ? "true" : "false")" @onclick="ShowAllHistory">@L["Console:QuickView:AllFields"]</button>
-                                    <button type="button" aria-pressed="@(_fieldHistoryOnly ? "true" : "false")" @onclick="OpenFieldHistoryAsync">@L["Console:QuickView:OnlyField", field.LogicalPath.ToCanonicalString()]</button>
+                                    <button type="button" aria-pressed="@(_fieldHistoryOnly ? "true" : "false")" @onclick="OpenFieldHistoryAsync">@L["Console:QuickView:OnlyField", ConfigurationUiSensitivity.DisplayPath(field.LogicalPath, definition.Root)]</button>
                                 </div>
                             }
                             @if (_fieldHistoryOnly && _fieldHistoryLoading) { <MudProgressLinear Indeterminate="true" /> }
                             else { @HistoryRows(_fieldHistoryOnly ? _fieldHistory : _history) }
                             @if ((_fieldHistoryOnly ? _fieldHistory : _history)?.HasMore == true)
                             {
-                                <a class="cfg-qv-history-more" href="@ConfigurationUiRoutes.History(DefinitionKey, _fieldHistoryOnly ? FocusedValue?.LogicalPath : null)">@L["Console:QuickView:MoreHistory"]</a>
+                                <a class="cfg-qv-history-more" href="@ConfigurationUiRoutes.History(DefinitionKey, _fieldHistoryOnly && FocusedValue is { } focus
+                                    && ConfigurationUiSensitivity.MaskPath(focus.LogicalPath, definition.Root).Equals(focus.LogicalPath) ? focus.LogicalPath : null)">@L["Console:QuickView:MoreHistory"]</a>
                             }
                         </ChildContent>
                     </MudTabPanel>
@@ -351,7 +406,9 @@
                     <li class="@(contribution.IsEffective ? "is-effective" : null)">
                         <ConfigurationBadge>P@(contribution.Source.PriorityIndex)</ConfigurationBadge>
                         <strong>@contribution.Source.DisplayName</strong>
-                        <code>@(Visibility.ShouldMask(contribution.IsSensitive) ? L["State:Value:Sensitive"].Value : contribution.DisplayValue ?? "—")</code>
+                        <ConfigurationSensitiveText Value="@contribution.DisplayValue"
+                                                    IsSensitive="@IsContributionSensitive(contribution)"
+                                                    ResetKey="@($"{DefinitionKey}:{_focusedPath?.ToCanonicalString()}:{contribution.Source.SourceKey}")" />
                         <ConfigurationBadge Role="@(contribution.IsEffective ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[contribution.IsEffective ? "Sources:Effective" : "Sources:Inventory:Overridden"]</ConfigurationBadge>
                     </li>
                 }
@@ -367,13 +424,41 @@
             <ol class="cfg-qv-history">
                 @foreach (var record in history.Items)
                 {
+                    var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(record, _auditDefinitions);
+                    var expandedRemoved = _expandedRemovedHistory.Contains(record.HistoryId);
                     <li>
                         <div class="cfg-qv-history-row">
-                            <code>@(record.LogicalPath.Depth == 0 ? L["History:Workbench:Root"].Value : record.LogicalPath.ToCanonicalString())</code>
+                            <code>@(record.LogicalPath.Depth == 0 ? L["History:Workbench:Root"].Value : ConfigurationUiSensitivity.DisplayPath(record.LogicalPath, _state?.Definition.Root))</code>
+                            @if (classification.IsSchemaRemovedField)
+                            {
+                                <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
+                            }
                             <time datetime="@record.ModifiedTime.ToString("O")">@TimeDisplay.Format(record.ModifiedTime)</time>
                             <span>@(record.ModifierName ?? record.ModifierId ?? L["History:Workbench:UnknownOperator"].Value)</span>
                         </div>
-                        <div class="cfg-qv-history-diff"><del>@AuditValue(record, record.OldValue)</del><span aria-hidden="true">→</span><ins>@AuditValue(record, record.NewValue)</ins></div>
+                        @if (classification.IsSchemaRemovedField && !expandedRemoved)
+                        {
+                            <div class="cfg-qv-history-diff">
+                                <span>@L["State:Value:SchemaRemoved"]</span>
+                                <button type="button" class="cfg-qv-eye-btn" aria-expanded="false" @onclick="() => ToggleRemovedHistory(record.HistoryId)">
+                                    @L["State:Value:ExpandSchemaRemoved"]
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="cfg-qv-history-diff">
+                                <del><ConfigurationSensitiveText Value="@ConfigurationUiSensitivity.UnwrapStoredValueForDisplay(record.OldValue)" IsSensitive="@(classification.IsSensitive && ConfigurationUiSensitivity.HasNonEmptyStoredValue(record.OldValue))" EmptyText="—" ResetKey="@($"{record.HistoryId}:old")" /></del>
+                                <span aria-hidden="true">→</span>
+                                <ins><ConfigurationSensitiveText Value="@ConfigurationUiSensitivity.UnwrapStoredValueForDisplay(record.NewValue)" IsSensitive="@(classification.IsSensitive && ConfigurationUiSensitivity.HasNonEmptyStoredValue(record.NewValue))" EmptyText="—" ResetKey="@($"{record.HistoryId}:new")" /></ins>
+                                @if (classification.IsSchemaRemovedField)
+                                {
+                                    <button type="button" class="cfg-qv-eye-btn" aria-expanded="true" @onclick="() => ToggleRemovedHistory(record.HistoryId)">
+                                        @L["State:Value:CollapseSchemaRemoved"]
+                                    </button>
+                                }
+                            </div>
+                        }
                         @if (!string.IsNullOrWhiteSpace(record.Reason)) { <small>@record.Reason</small> }
                     </li>
                 }

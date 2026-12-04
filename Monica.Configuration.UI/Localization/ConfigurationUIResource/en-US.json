@@ -201,16 +201,18 @@
     },
     "Value": {
       "Sensitive": "Sensitive",
-      "Hidden": "Hidden",
       "HiddenBeforeChange": "Hidden value (before change)",
       "HiddenAfterChange": "Hidden value (after change)",
       "HiddenChangedNotice": "One or more hidden values changed. Their contents are not shown.",
       "SchemaDriftNotice": "The captured schema differs from the current definition. Current field sensitivity rules apply; unrecognized fields remain hidden.",
       "Required": "Required",
-      "RestartNeeded": "Restart needed"
+      "RestartNeeded": "Restart needed",
+      "SchemaRemoved": "Schema changed (field no longer in current structure)",
+      "SchemaChangedBadge": "Schema changed",
+      "ExpandSchemaRemoved": "Show historical value",
+      "CollapseSchemaRemoved": "Hide historical value"
     },
     "Editor": {
-      "SensitivePlaceholder": "Configured. Leave empty to avoid changing the secret.",
       "Required": "Value is required.",
       "InvalidPattern": "Value does not match the required pattern.",
       "InvalidRegexPattern": "Invalid regular expression: {0}",
@@ -253,6 +255,11 @@
         "Modified": "Modified item",
         "Deleted": "Removed item"
       }
+    },
+    "Baseline": {
+      "DriftedBanner": "The underlying configuration changed after these drafts were staged. Discard stale drafts to load the latest values.",
+      "DiscardAndReload": "Discard stale drafts and load latest values",
+      "DriftedBadge": "Baseline drifted"
     }
   },
   "Value": {
@@ -610,7 +617,6 @@
       "Fields": {
         "PlannedWrites": "Exact persistence plan",
         "BlockingFindings": "Blocking source findings (no writes will run)",
-        "HiddenPath": "Hidden sensitive path",
         "DefinitionRoot": "Definition root",
         "ConfigurationPath": "Physical configuration path: {0}",
         "BlockingSource": "Controlled by read-only source {0}",
@@ -633,8 +639,7 @@
       },
       "Validation": {
         "IssueCount": "{0} validation issues",
-        "Incompatible": "The captured value is not valid under the current configuration schema.",
-        "DetailHidden": "Details are hidden because this path may contain sensitive metadata."
+        "Incompatible": "The captured value is not valid under the current configuration schema."
       },
       "Actions": {
         "Apply": "Roll back version",
@@ -691,8 +696,6 @@
     "RevealSensitiveAria": "Reveal sensitive configuration value for {0}",
     "HideSensitiveAria": "Hide sensitive configuration value for {0}",
     "Workbench": {
-      "FullVisibilitySearchLabel": "Search raw debug text",
-      "FullVisibilitySearchHelp": "Search includes all displayed configuration values.",
       "SearchLabel": "Search safe debug text",
       "SearchHelp": "Hidden credential values are excluded from search. Revealing a line does not change that search boundary.",
       "NoMatches": "No debug lines match this search."
@@ -799,13 +802,11 @@
     },
     "File": {
       "Title": "Configuration file - {0}",
-      "Redacted": "Sensitive values redacted",
       "SourceKey": "Source key",
       "PhysicalPath": "Physical path",
       "DeclaredPath": "Declared source path",
       "ProviderType": "Provider type",
-      "Content": "Normalized JSON",
-      "RedactionHelp": "Known sensitive paths in registered definitions are hidden; other file content remains visible."
+      "Content": "Normalized JSON"
     },
     "Edit": {
       "Title": "Edit Source Value",
@@ -870,7 +871,9 @@
       "Saving": "Saving changes",
       "AuditLabel": "Audit label (required)",
       "AuditReason": "Reason (optional)",
-      "DefinitionCount": "Configuration definitions · {0}"
+      "DefinitionCount": "Configuration definitions · {0}",
+      "MissingSourceRevision": "External source revision is missing. Refresh the configuration and restage this edit.",
+      "DriftedBaseline": "One or more staged drafts have a drifted baseline. Discard stale drafts and reload before saving."
     },
     "CurrentValue": {
       "Title": "Current Value",
@@ -923,7 +926,9 @@
       "CopyJson": "Copy JSON",
       "NoEntryMatch": "No entries match this filter.",
       "ValidationCount": "{0} validation issues",
-      "FragmentNotice": "Draft changes are staged as path patches. The complete effective configuration is validated when the change group is saved."
+      "FragmentNotice": "Draft changes are staged as path patches. The complete effective configuration is validated when the change group is saved.",
+      "NullContainer": "This container is currently null.",
+      "InitializeEmpty": "Initialize empty container"
     }
   },
   "PendingReview": {
@@ -958,7 +963,6 @@
   },
   "ImportExport": {
     "RedactedValue": "***redacted***",
-    "RedactedCount": "{0} redacted",
     "Export": {
       "Title": "Export Configuration",
       "AllTitle": "Export all managed configuration",
@@ -979,6 +983,7 @@
       "InvalidPackage": "The selected file is not a valid Monica configuration package.",
       "PackageMeta": "Exported at {0}; by {1}; system version {2}.",
       "Staged": "Imported {0} changes and {1} validation issues into the staging area.",
+      "AncestorDraftConflict": "{0} imported changes conflict with existing parent drafts and were skipped. Save or undo the parent drafts before importing those changes.",
       "ProgressReadingPackage": "Reading package...",
       "ProgressAnalyzingDefinitions": "Analyzing imported definitions...",
       "ProgressDefinitions": "Loaded {0}/{1} current definitions; analyzed {2}/{3} imported definitions"
@@ -994,10 +999,11 @@
       "BaselineUnavailable": "The current object or collection structure cannot be established safely. JSON editing is unavailable; edit known scalar values individually instead.",
       "PendingStateUnavailable": "Staged sensitive or structural edits cannot be preserved safely here. Save or undo those edits before editing JSON.",
       "NoState": "The JSON does not produce any staged changes or validation issues.",
-      "Subtitle": "Edit the verified redacted JSON baseline and analyze it before applying to drafts.",
+      "Subtitle": "Edit the current JSON values, then analyze your changes before applying them to the draft.",
       "Apply": "Apply to drafts",
       "DefinitionTitle": "Edit definition JSON",
-      "Analyze": "Analyze changes"
+      "Analyze": "Analyze changes",
+      "OrderDraftPreserved": "Per-item JSON changes cannot represent this item order. Existing drafts are preserved. Save or undo the reorder before applying further JSON changes."
     },
     "Report": {
       "Changes": "{0} changes",
@@ -1025,7 +1031,12 @@
       "FormatVersionMismatch": "Package format version {0} is not the current format.",
       "UnknownDefinition": "Unknown definition was skipped: {0}",
       "SchemaVersionMismatch": "Schema version differs. Exported {0}, current {1}.",
-      "SchemaHashMismatch": "{0} ({1}) has a schema hash mismatch: imported package {2}, current definition {3}. Review this definition's schema changes before applying."
+      "SchemaHashMismatch": "{0} ({1}) has a schema hash mismatch: imported package {2}, current definition {3}. Review this definition's schema changes before applying.",
+      "MixedSources": "Cannot write this container because its values come from multiple sources ({0}).",
+      "SkippedSensitivePath": "Skipped sensitive path '{0}' in share-pack import.",
+      "SkippedSensitiveList": "Skipped unkeyed list '{0}' because its items contain sensitive fields.",
+      "SkippedSensitiveKeyedList": "Skipped keyed list '{0}' because its stable key is sensitive.",
+      "SkippedSensitiveRemoval": "Preserved existing sensitive target item at '{0}' during share-pack import."
     }
   },
   "Common": {
@@ -1195,8 +1206,6 @@
     "Refreshing": "Refreshing…",
     "Manual": "Manual · maintenance read-only",
     "StartupOnly": "Startup inputs only",
-    "Masked": "Secrets masked",
-    "Visible": "Sensitive values visible",
     "Governance": "Governance",
     "Live": "Live values",
     "MissingField": "Field {0} is unavailable in the current definition.",
@@ -1265,13 +1274,11 @@
       "FilterSensitiveOnly": "Credential-like only",
       "MatchingLines": "Matching lines",
       "CopySafe": "Copy safe output",
-      "VisibleFinding": "Loaded {0} across {1} with {2}.",
       "MaskedFinding": "Loaded {0} across {1}. Heuristic masking covers {2}.",
       "Reveal": "Reveal",
       "Hide": "Hide",
       "FindingLines": "{0} raw lines",
       "FindingProviders": "{0} providers",
-      "PlaintextFinding": "full plaintext visibility",
       "CredentialLines": "{0} credential-like lines",
       "PolicyFinding": " Application:DebugMode · {0}."
     },
@@ -1406,5 +1413,24 @@
     },
     "Stale": "Refresh failed. Showing the last accepted evidence from {0}.",
     "ManualNote": "Inspection is available. The host restricts configuration maintenance and snapshot deletion in manual mode."
+  },
+  "Sensitive": {
+    "Actions": {
+      "Reveal": "Show sensitive value",
+      "Hide": "Mask sensitive value",
+      "RevealJson": "Reveal and edit JSON",
+      "MaskJson": "Mask JSON"
+    },
+    "EntryFallback": "Item #{0}",
+    "MaskBanner": {
+      "JsonTitle": "This JSON scope contains sensitive values",
+      "JsonDescription": "Values are masked by default. Reveal the editor to view or modify them; re-masking keeps your unapplied edits in memory.",
+      "JsonDraftPreserved": "Unapplied edits are preserved while masked."
+    },
+    "Validation": {
+      "CodeRuleHidden": "Sensitive object validation rule failed.",
+      "RevealDetail": "Show validation detail",
+      "HideDetail": "Hide validation detail"
+    }
   }
 }

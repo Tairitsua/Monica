@@ -15,6 +15,7 @@ internal static class ConfigurationSourceChainRevision
         var content = JsonSerializer.Serialize(new
         {
             chain.ConfigurationPath,
+            AncestorBarrier = chain.AncestorBarrierSource?.SourceKey,
             Sources = chain.Values.Select(static value => new
             {
                 value.Source.SourceKey,

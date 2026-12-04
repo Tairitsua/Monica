@@ -1,5 +1,4 @@
 @inject NavigationManager Navigation
-@inject ConfigurationValueVisibility Visibility
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
@@ -164,7 +163,12 @@
                                                             <HeaderContent><MudTh>@L["Sources:Inventory:FieldColumn"]</MudTh><MudTh>@L["Sources:Inventory:ValueColumn"]</MudTh><MudTh>@L["Sources:Inventory:StateColumn"]</MudTh></HeaderContent>
                                                             <RowTemplate>
                                                                 <MudTd DataLabel="@L["Sources:Inventory:FieldColumn"]"><div class="configuration-source-field">@if (context.DefinitionKey is { } key) { <a class="cfg-reference" href="@Navigation.Inspect(key, context.ConfigurationPath)">@FieldLabel(context)</a> } else { <strong>@FieldLabel(context)</strong> }<code>@context.ConfigurationPath</code>@if (context.BarrierPath is { } barrier) { <small>@L["Console:Sources:Barrier", barrier, context.OverridingSource?.DisplayName ?? "—"]</small> }</div></MudTd>
-                                                                <MudTd DataLabel="@L["Sources:Inventory:ValueColumn"]"><code class="configuration-source-value" data-sensitive="@(context.IsSensitive ? "true" : "false")">@DisplayValue(context)</code></MudTd>
+                                                                <MudTd DataLabel="@L["Sources:Inventory:ValueColumn"]">
+                                                                    <ConfigurationSensitiveText Value="@context.DisplayValue"
+                                                                                                IsSensitive="@context.IsSensitive"
+                                                                                                ResetKey="@($"{inventory.Source.SourceKey}:{context.ConfigurationPath}")"
+                                                                                                Class="configuration-source-value" />
+                                                                </MudTd>
                                                                 <MudTd DataLabel="@L["Sources:Inventory:StateColumn"]">
                                                                     <div class="configuration-source-state" data-tone="@(context.IsEffective ? "success" : "secondary")">
                                                                         @if (context.IsEffective)

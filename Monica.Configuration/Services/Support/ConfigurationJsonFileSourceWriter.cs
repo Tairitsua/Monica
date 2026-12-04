@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -318,15 +319,92 @@ internal sealed class ConfigurationJsonFileSourceWriter : IConfigurationJsonFile
         }
     }
 
-    /// <summary>Uses the physical writer's exact path, casing, array, and removal rules without file I/O.</summary>
-    internal static string PreviewMutationBatch(string documentJson,
-        IReadOnlyList<ConfigurationJsonFileMutation> mutations)
+    /// <summary>Resolves stable keys and previews the exact ordered physical writes against one reviewed file.</summary>
+    internal static (string Json, IReadOnlyList<PreparedConfigurationMutation> Mutations) PreviewMutationBatch(
+        string documentJson, IReadOnlyList<PreparedConfigurationMutation> mutations)
     {
         ConfigurationJsonStructureValidator.ValidateNoCaseInsensitiveDuplicates(documentJson, DOCUMENT_OPTIONS, "configuration preview");
         var root = JsonNode.Parse(documentJson, documentOptions: DOCUMENT_OPTIONS) ?? new JsonObject();
-        foreach (var mutation in mutations) ApplyPhysicalMutation(root, mutation);
-        return root.ToJsonString();
+        var resolved = new List<PreparedConfigurationMutation>(mutations.Count);
+        var pendingIdentities = new List<PendingListIdentity>();
+        foreach (var mutation in mutations)
+        {
+            var newIdentities = new List<(string[] Path, string KeyName, string Key)>();
+            var physicalPath = ResolveMutationPath(root, mutation, pendingIdentities, newIdentities);
+            if (resolved.Any(previous => !string.Equals(previous.Definition.DefinitionKey,
+                    mutation.Definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)
+                && ConfigurationPathOverlapDetector.Overlaps(previous.ConfigurationPath, physicalPath)))
+                throw new ConfigurationValidationFailedException("Definitions overlap at the resolved physical source path.");
+
+            ApplyPhysicalMutation(root, new ConfigurationJsonFileMutation
+            {
+                ConfigurationPath = physicalPath,
+                MutationKind = mutation.Request.MutationKind,
+                Value = mutation.Request.Value
+            });
+            foreach (var (path, keyName, key) in newIdentities)
+            {
+                if (GetExistingNode(root, path) is not JsonObject item)
+                    throw new ConfigurationValidationFailedException("A keyed list item must be a JSON object.");
+                pendingIdentities.Add(new(item, keyName, key));
+            }
+
+            resolved.Add(mutation with { ConfigurationPath = physicalPath });
+        }
+
+        if (pendingIdentities.Any(identity => !MatchesItemKey(identity.Item, identity.KeyName, identity.Key)))
+            throw new ConfigurationValidationFailedException(
+                "A new or replaced external list item must contain its declared stable key.");
+
+        return (root.ToJsonString(), resolved);
     }
+
+    private static string ResolveMutationPath(JsonNode root, PreparedConfigurationMutation mutation,
+        IReadOnlyList<PendingListIdentity> pendingIdentities,
+        ICollection<(string[] Path, string KeyName, string Key)> newIdentities)
+    {
+        var segments = mutation.Command.LogicalPath.Segments;
+        var parts = mutation.Definition.SectionPath.Split(':', StringSplitOptions.RemoveEmptyEntries).ToList();
+        for (var segmentIndex = 0; segmentIndex < segments.Count; segmentIndex++)
+        {
+            if (segments[segmentIndex] is not ListItemKeySegment itemKey)
+            {
+                parts.Add(segments[segmentIndex].Value);
+                continue;
+            }
+
+            var listPath = new LogicalPath(segments.Take(segmentIndex).ToArray());
+            var keyName = ConfigurationSchemaNavigator.ResolveNode(mutation.Definition.Root, listPath)?.ListTemplate?.ItemKeyPropertyName
+                ?? throw new ConfigurationValidationFailedException("The external list path has no stable key schema.");
+            var current = GetExistingNode(root, parts);
+            if (current is not null && current is not JsonArray)
+                throw new ConfigurationValidationFailedException("A keyed external list must be a physical JSON array.");
+            var array = current as JsonArray;
+            var matches = array is null ? [] : Enumerable.Range(0, array.Count)
+                .Where(index => array[index] is JsonObject item &&
+                    (MatchesItemKey(item, keyName, itemKey.ItemKey) || pendingIdentities.Any(identity =>
+                        ReferenceEquals(identity.Item, item) && string.Equals(identity.Key, itemKey.ItemKey, StringComparison.OrdinalIgnoreCase))))
+                .ToArray();
+            if (matches.Length > 1)
+                throw new ConfigurationValidationFailedException("The external list contains an ambiguous stable key.");
+
+            // A missing identity can only be added at the tail, never by interpreting its key as an array index.
+            // Detailed additions may supply their key in a later command; require the complete batch to establish it.
+            var index = matches.Length == 1 ? matches[0] : array?.Count ?? 0;
+            parts.Add(index.ToString(CultureInfo.InvariantCulture));
+            if (mutation.Request.MutationKind == ConfigurationMutationKind.Set
+                && (matches.Length == 0 || segmentIndex == segments.Count - 1))
+                newIdentities.Add((parts.ToArray(), keyName, itemKey.ItemKey));
+        }
+
+        return string.Join(':', parts);
+    }
+
+    private static bool MatchesItemKey(JsonObject item, string keyName, string key) =>
+        TryGetObjectValue(item, keyName, out var value) && value is JsonValue
+            && string.Equals(value.ToString(), key, StringComparison.OrdinalIgnoreCase);
+
+    private sealed record PendingListIdentity(JsonObject Item, string KeyName, string Key);
 
     internal static ConfigurationStoredValue? ReadSection(string documentJson, string sectionPath) =>
         Read(JsonNode.Parse(documentJson, documentOptions: DOCUMENT_OPTIONS), sectionPath.Split(':', StringSplitOptions.RemoveEmptyEntries));
@@ -441,12 +519,14 @@ internal sealed class ConfigurationJsonFileSourceWriter : IConfigurationJsonFile
         return current;
     }
 
-    private static JsonNode? GetExistingParent(JsonNode root, IReadOnlyList<string> segments)
+    private static JsonNode? GetExistingParent(JsonNode root, IReadOnlyList<string> segments) =>
+        GetExistingNode(root, segments.Take(segments.Count - 1));
+
+    private static JsonNode? GetExistingNode(JsonNode root, IEnumerable<string> segments)
     {
         var current = root;
-        for (var i = 0; i < segments.Count - 1; i++)
+        foreach (var segment in segments)
         {
-            var segment = segments[i];
             current = current switch
             {
                 JsonObject jsonObject => GetObjectValue(jsonObject, segment),

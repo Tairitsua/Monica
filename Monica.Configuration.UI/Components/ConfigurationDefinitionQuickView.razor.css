@@ -200,3 +200,7 @@
     .cfg-qv-table .cfg-qv-number { width: 18%; }
     .cfg-qv-footer > div { margin-inline-start: auto; }
 }
+.cfg-qv-sensitive-issue { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-qv-eye-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 22px; padding: 1px 6px; border: 1px solid var(--mud-palette-divider); border-radius: 5px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); font-size: 11.5px; cursor: pointer; }
+.cfg-qv-eye-btn:hover { color: var(--mud-palette-text-primary); background: var(--mud-palette-action-default-hover); }
+.cfg-qv-eye-btn[aria-pressed="true"], .cfg-qv-eye-btn[aria-expanded="true"] { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }

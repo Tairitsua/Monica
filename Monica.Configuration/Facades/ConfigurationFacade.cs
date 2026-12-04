@@ -84,7 +84,7 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     /// </summary>
     /// <remarks>
     /// This method is intentionally separate from <see cref="GetDefinitionsAsync"/>. Authoritative consumers such
-    /// as mutation, export, source redaction, and unified-version capture must continue to fail closed when metadata
+    /// as mutation, export, and unified-version capture must continue to fail closed when metadata
     /// is incomplete instead of treating a partial catalog as complete.
     /// </remarks>
     /// <returns>Available definitions, unavailable metadata entries, and any store-wide read diagnostic.</returns>
@@ -138,6 +138,7 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     private static ConfigurationSourceChain WithMutationAuthority(ConfigurationSourceChain chain, string? readOnlyReason)
         => readOnlyReason is null ? chain : chain with
         {
+            AncestorBarrierSource = chain.AncestorBarrierSource is { } barrier ? WithMutationAuthority(barrier, readOnlyReason) : null,
             Values = chain.Values.Select(value => value with
             {
                 Source = WithMutationAuthority(value.Source, readOnlyReason)
@@ -257,19 +258,40 @@ public sealed class ConfigurationFacade(IServiceProvider services)
         }
     }
 
-    /// <summary>
-    /// Gets the display-safe effective value for one configuration path.
-    /// </summary>
-    /// <param name="definitionKey">The definition key.</param>
-    /// <param name="logicalPath">The logical path.</param>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
-    /// <returns>The effective value, if one exists.</returns>
-    public async Task<Result<ConfigurationEffectiveValue>> GetEffectiveValueAsync(string definitionKey, LogicalPath logicalPath, bool includeSensitive = false)
+    /// <summary>Reads original managed values, per-path source ownership and the paired persistence revisions.
+    /// Retry after reloading when a file or document differs from its loaded contribution.</summary>
+    public async Task<Result<ConfigurationEditableScopeSnapshot>> GetEditableScopeSnapshotAsync(string definitionKey, LogicalPath scopePath)
     {
         try
         {
             var definition = await definitionResolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None);
-            return Result.Success(await effectiveStateReader.ReadValueAsync(definition, logicalPath, CancellationToken.None, includeSensitive));
+            var reason = await GetMutationReadOnlyReasonAsync(definition);
+            var snapshot = await services.GetRequiredService<ConfigurationEditableScopeReader>()
+                .ReadAsync(definition, scopePath, reason, CancellationToken.None);
+            var current = await definitionResolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None);
+            if (current.SchemaHash != definition.SchemaHash || current.DefinitionRevision != definition.DefinitionRevision ||
+                current.SchemaVersion != definition.SchemaVersion || current.SectionPath != definition.SectionPath)
+                return Result.Failure<ConfigurationEditableScopeSnapshot>("The configuration definition changed. Reopen the editor.");
+            return Result.Success(snapshot);
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure<ConfigurationEditableScopeSnapshot>($"Failed to read the editable configuration scope: {ex.GetMessageRecursively()}");
+        }
+    }
+
+    /// <summary>
+    /// Gets the effective value for one configuration path.
+    /// </summary>
+    /// <param name="definitionKey">The definition key.</param>
+    /// <param name="logicalPath">The logical path.</param>
+    /// <returns>The effective value, if one exists.</returns>
+    public async Task<Result<ConfigurationEffectiveValue>> GetEffectiveValueAsync(string definitionKey, LogicalPath logicalPath)
+    {
+        try
+        {
+            var definition = await definitionResolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None);
+            return Result.Success(await effectiveStateReader.ReadValueAsync(definition, logicalPath, CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -278,17 +300,16 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     }
 
     /// <summary>
-    /// Gets one definition and all display-safe effective values required by the management state view.
+    /// Gets one definition and all effective values required by the management state view.
     /// </summary>
     /// <param name="definitionKey">The definition key.</param>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
     /// <returns>The definition state snapshot.</returns>
-    public async Task<Result<ConfigurationDefinitionState>> GetDefinitionStateAsync(string definitionKey, bool includeSensitive = false)
+    public async Task<Result<ConfigurationDefinitionState>> GetDefinitionStateAsync(string definitionKey)
     {
         try
         {
             var definition = await definitionResolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None);
-            return Result.Success(await effectiveStateReader.ReadDefinitionAsync(definition, CancellationToken.None, includeSensitive));
+            return Result.Success(await effectiveStateReader.ReadDefinitionAsync(definition, CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -297,21 +318,20 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     }
 
     /// <summary>
-    /// Gets every definition and its display-safe effective values in one cohesive snapshot.
+    /// Gets every definition and its effective values in one cohesive snapshot.
     /// </summary>
     /// <remarks>
     /// Definitions are resolved once and effective documents are loaded in one store operation. Results preserve the
     /// catalog order, and each state's non-root values follow schema preorder so callers can flatten the snapshot without
     /// issuing per-definition or per-node reads.
     /// </remarks>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
     /// <returns>All definition state snapshots.</returns>
-    public async Task<Result<IReadOnlyList<ConfigurationDefinitionState>>> GetDefinitionStatesAsync(bool includeSensitive = false)
+    public async Task<Result<IReadOnlyList<ConfigurationDefinitionState>>> GetDefinitionStatesAsync()
     {
         try
         {
             var definitions = await definitionResolver.GetMergedDefinitionsAsync(CancellationToken.None);
-            return Result.Success(await effectiveStateReader.ReadDefinitionsAsync(definitions, CancellationToken.None, includeSensitive));
+            return Result.Success(await effectiveStateReader.ReadDefinitionsAsync(definitions, CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -577,13 +597,12 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     /// <summary>
     /// Gets managed configuration values supplied by each runtime Microsoft configuration source.
     /// </summary>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
     /// <returns>Source inventories ordered from highest priority to lowest priority.</returns>
-    public async Task<Result<IReadOnlyList<ConfigurationSourceInventory>>> GetConfigurationSourceInventoriesAsync(bool includeSensitive = false)
+    public async Task<Result<IReadOnlyList<ConfigurationSourceInventory>>> GetConfigurationSourceInventoriesAsync()
     {
         try
         {
-            return Result.Success(await sourceInspector.GetSourceInventoriesAsync(CancellationToken.None, includeSensitive));
+            return Result.Success(await sourceInspector.GetSourceInventoriesAsync(CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -625,9 +644,8 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     /// <remarks>Managed-store editability includes the current Manual publication and document authority.</remarks>
     /// <param name="definitionKey">The definition key.</param>
     /// <param name="logicalPath">The logical path.</param>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
     /// <returns>The source chain.</returns>
-    public async Task<Result<ConfigurationSourceChain>> GetSourceChainAsync(string definitionKey, LogicalPath logicalPath, bool includeSensitive = false)
+    public async Task<Result<ConfigurationSourceChain>> GetSourceChainAsync(string definitionKey, LogicalPath logicalPath)
     {
         try
         {
@@ -637,7 +655,7 @@ public sealed class ConfigurationFacade(IServiceProvider services)
             }
 
             var reason = await GetMutationReadOnlyReasonAsync(definition, mergeReadMetadata: true);
-            return Result.Success(WithMutationAuthority(sourceInspector.GetSourceChain(definition, logicalPath, includeSensitive), reason));
+            return Result.Success(WithMutationAuthority(sourceInspector.GetSourceChain(definition, logicalPath), reason));
         }
         catch (Exception ex)
         {
@@ -651,11 +669,10 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     /// <remarks>Managed-store editability is checked once for the definition against current Manual write authority.</remarks>
     /// <param name="definitionKey">The locally scanned definition key.</param>
     /// <param name="logicalPaths">The logical paths to inspect, in result order.</param>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
     /// <returns>One source chain for each requested path.</returns>
     public async Task<Result<IReadOnlyList<ConfigurationSourceChain>>> GetSourceChainsAsync(
         string definitionKey,
-        IReadOnlyList<LogicalPath> logicalPaths, bool includeSensitive = false)
+        IReadOnlyList<LogicalPath> logicalPaths)
     {
         try
         {
@@ -665,7 +682,7 @@ public sealed class ConfigurationFacade(IServiceProvider services)
             }
 
             var reason = await GetMutationReadOnlyReasonAsync(definition, mergeReadMetadata: true);
-            return Result.Success<IReadOnlyList<ConfigurationSourceChain>>(sourceInspector.GetSourceChains(definition, logicalPaths, includeSensitive)
+            return Result.Success<IReadOnlyList<ConfigurationSourceChain>>(sourceInspector.GetSourceChains(definition, logicalPaths)
                 .Select(chain => WithMutationAuthority(chain, reason)).ToArray());
         }
         catch (Exception ex)
@@ -675,16 +692,15 @@ public sealed class ConfigurationFacade(IServiceProvider services)
     }
 
     /// <summary>
-    /// Gets a display-safe JSON file view for one source.
+    /// Gets a workbench JSON file view for one source.
     /// </summary>
     /// <param name="sourceKey">The source key.</param>
-    /// <param name="includeSensitive">Whether to include unmasked sensitive values; false by default. Callers own disclosure.</param>
     /// <returns>The source file view.</returns>
-    public async Task<Result<ConfigurationSourceFileView>> GetSourceFileViewAsync(string sourceKey, bool includeSensitive = false)
+    public async Task<Result<ConfigurationSourceFileView>> GetSourceFileViewAsync(string sourceKey)
     {
         try
         {
-            return Result.Success(await sourceInspector.GetSourceFileViewAsync(sourceKey, CancellationToken.None, includeSensitive));
+            return Result.Success(await sourceInspector.GetSourceFileViewAsync(sourceKey, CancellationToken.None));
         }
         catch (Exception ex)
         {
@@ -729,7 +745,7 @@ public sealed class ConfigurationFacade(IServiceProvider services)
                     path.Equals(d.SectionPath, StringComparison.OrdinalIgnoreCase) ||
                     path.StartsWith(d.SectionPath + ":", StringComparison.OrdinalIgnoreCase)).ToArray();
                 entries.Add(new(path, value, source, matches.FirstOrDefault()?.DefinitionKey,
-                    matches.Any(d => ConfigurationSourceInspector.IsSensitiveConfigurationPath(d, path))));
+                    matches.Any(d => d.IsSensitiveConfigurationPath(path))));
             }
 
             if (runtimeContext.Root is { } root)

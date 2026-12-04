@@ -27,6 +27,8 @@ public sealed record PendingChange
     /// </summary>
     public required LogicalPath LogicalPath { get; init; }
 
+    internal LogicalPath? PresentationPath { get; init; }
+
     /// <summary>
     /// Gets the target node display name.
     /// </summary>
@@ -93,6 +95,11 @@ public sealed record PendingChange
     public int ExpectedSchemaVersion { get; init; }
 
     /// <summary>
+    /// Gets the expected schema hash observed when the mutation was staged.
+    /// </summary>
+    public string? ExpectedSchemaHash { get; init; }
+
+    /// <summary>
     /// Gets the expected effective-document version for optimistic concurrency.
     /// </summary>
     /// <remarks>
@@ -100,6 +107,16 @@ public sealed record PendingChange
     /// mutations do not use this value.
     /// </remarks>
     public long? ExpectedValueVersion { get; init; }
+
+    /// <summary>
+    /// Gets the paired external source revision observed when the mutation was staged.
+    /// </summary>
+    public string? ExpectedSourceRevision { get; init; }
+
+    /// <summary>
+    /// Gets whether the underlying baseline value, schema, revision, or ownership drifted after this draft was staged.
+    /// </summary>
+    public bool IsBaselineDrifted { get; init; }
 
     /// <summary>
     /// Gets whether the node contains sensitive data.
