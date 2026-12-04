@@ -7,6 +7,7 @@
     <MoMudMarkdown Value="@Value"
                    SourceType="@SourceType"
                    MarkdownPipeline="@ResolvedMarkdownPipeline"
+                   RestrictLinkTargets="@DisableHtml"
                    Props="@_resolvedProps"
                    Styling="@_resolvedStyling"
                    HasTableOfContents="@HasTableOfContents"
@@ -78,10 +79,11 @@
     [Parameter] public string? FencedCodeCopyLabel { get; set; }
 
     /// <summary>
-    /// Gets or sets whether raw HTML in the Markdown source is rendered as text instead of markup.
-    /// Defaults to <see langword="true"/>, so untrusted content such as model output cannot inject markup.
-    /// Set it to <see langword="false"/> only for documents the host authors and controls, such as its own
-    /// documentation library. The option is not a sanitizer, and it does not constrain link destinations.
+    /// Gets or sets whether the Markdown source is untrusted. The default is <see langword="true"/>: raw HTML is rendered
+    /// as text instead of markup, and a link whose destination is neither a relative reference nor an absolute HTTP(S) URI
+    /// keeps only its label text, so content such as model output can inject neither markup nor script links.
+    /// Set it to <see langword="false"/> only for documents the host authors and controls, such as its own documentation
+    /// library. The option is not a sanitizer.
     /// </summary>
     [Parameter]
     public bool DisableHtml { get; set; } = true;
@@ -91,10 +93,10 @@
 
     /// <summary>
     /// Optionally renders selected non-image links using their authored destination and formatted label.
-    /// Return null to retain ordinary URL resolution and navigation, which keeps only the label when the destination
-    /// is neither a relative reference nor an absolute HTTP(S) URI.
+    /// Return null to retain ordinary URL resolution and navigation. While the source is untrusted, a link whose
+    /// destination is neither a relative reference nor an absolute HTTP(S) URI then keeps only its label text.
     /// <see cref="MoMarkdownLink.Url"/> is the unvalidated destination; a template that renders its own link must
-    /// check it with <see cref="MoMarkdownLinkTarget.IsAllowed"/>.
+    /// check it with <see cref="MoMarkdownLinkTarget.IsAllowed"/> when the source is untrusted.
     /// </summary>
     [Parameter]
     public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
