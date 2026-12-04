@@ -399,3 +399,6 @@ temp/
 
 # Browser review captures written by the prototype smoke tooling
 /captures/
+
+# README films are distributed separately from the source.
+/.github/media/*.mp4
