@@ -21,7 +21,7 @@ public sealed class ModuleAuthenticationTests
     public async Task CreateAsync_WhenOutsideDevelopmentAndSecretKeepsPlaceholder_ShouldFailCompositionWithGuidance(
         string environmentName)
     {
-        var factory = new AuthenticationFactory(environmentName, secret: null);
+        var factory = new AuthenticationFactory(environmentName);
 
         var act = () => factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
@@ -29,10 +29,30 @@ public sealed class ModuleAuthenticationTests
             .WithMessage("*Secret*placeholder*Development*AddAuthentication*");
     }
 
+    [Theory]
+    [InlineData("Production", null)]
+    [InlineData("Production", "")]
+    [InlineData("Development", " \t ")]
+    [InlineData("Production", "sample-\u00e9")]
+    [InlineData("Production", "sample-key\0")]
+    public async Task CreateAsync_WhenSecretFormatIsInvalid_ShouldFailCompositionWithGuidance(
+        string environmentName,
+        string? secret)
+    {
+        var factory = new AuthenticationFactory(environmentName, options => options.Secret = secret!);
+
+        var act = () => factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var failure = await act.Should().ThrowAsync<Exception>();
+
+        failure.WithInnerException<InvalidOperationException>()
+            .WithMessage("*Secret*non-blank ASCII*AddAuthentication*");
+    }
+
     [Fact]
     public async Task CreateAsync_WhenDevelopmentAndSecretKeepsPlaceholder_ShouldStart()
     {
-        var factory = new AuthenticationFactory(Environments.Development, secret: null);
+        var factory = new AuthenticationFactory(Environments.Development);
 
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
@@ -42,7 +62,8 @@ public sealed class ModuleAuthenticationTests
     [Fact]
     public async Task CreateAsync_WhenOutsideDevelopmentAndSecretIsHostOwned_ShouldStartWithConfiguredSecret()
     {
-        var factory = new AuthenticationFactory(Environments.Production, HOST_SECRET);
+        var factory = new AuthenticationFactory(
+            Environments.Production, options => options.Secret = HOST_SECRET);
 
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
@@ -50,19 +71,15 @@ public sealed class ModuleAuthenticationTests
             .Should().Be(HOST_SECRET);
     }
 
-    private sealed class AuthenticationFactory(string environmentName, string? secret)
+    private sealed class AuthenticationFactory(
+        string environmentName,
+        Action<ModuleAuthenticationOption>? configure = null)
         : MonicaTestApplicationFactory<ModuleAuthenticationTests>
     {
         protected override void ConfigureHost(WebApplicationBuilder builder) =>
             builder.Environment.EnvironmentName = environmentName;
 
-        protected override void ConfigureMonica(IMonicaBuilder builder)
-        {
-            var authentication = builder.AddAuthentication();
-            if (secret is not null)
-            {
-                authentication.Configure(options => options.Secret = secret);
-            }
-        }
+        protected override void ConfigureMonica(IMonicaBuilder builder) =>
+            builder.AddAuthentication(configure);
     }
 }

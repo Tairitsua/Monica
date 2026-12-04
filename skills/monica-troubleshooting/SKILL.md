@@ -15,7 +15,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Host composition, module graph, or startup order fails | `$monica-infra-hosting` → `references/host-composition.md` |
 | Missing DI service, lifetime mismatch, or decoration issue | `$monica-infra-hosting` → `references/dependency-injection.md` |
 | Role activation, quarantine, or startup fault isolation triggers | `$monica-infra-hosting` → `references/application-model.md#startup-fault-policy` |
-| Startup fails because the JWT signing `Secret` keeps its built-in placeholder | `$monica-infra-web` → `references/access-control.md` |
+| JWT signing `Secret` is rejected at startup | `$monica-infra-web` → `references/access-control.md` |
 
 ## Web API and UI
 
