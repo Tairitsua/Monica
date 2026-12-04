@@ -28,7 +28,11 @@ internal partial class ExpressionGeneratorDynamicLinqProvider(IOptions<ModelQuer
     private string _curFieldParam = null!;
     private int _curTotalParamCount = 0;
     private EFieldConditions _conditions;
-    private readonly List<object> _supplementParameterObjects = [];
+    /// <summary>
+    /// Supplement parameter list shared with the caller for the whole expression; it already contains the
+    /// values appended for earlier tokens, so indexes derived from its count stay unique across tokens.
+    /// </summary>
+    private List<object> _supplementParameterObjects = null!;
     private bool _isFuzzy => (_features & EFieldConditionFeatures.Fuzzy) != 0;
     private bool _isMulti => (_features & EFieldConditionFeatures.Multi) != 0;
 
@@ -56,11 +60,10 @@ internal partial class ExpressionGeneratorDynamicLinqProvider(IOptions<ModelQuer
         return false;
     }
 
-    public string GenerateTokenExpression(FieldToken token, int num, int totalParamCount, out List<object> supplementParamObjects)
+    public string GenerateTokenExpression(FieldToken token, int num, int totalParamCount, List<object> supplementParamObjects)
     {
-        _supplementParameterObjects.Clear();
+        _supplementParameterObjects = supplementParamObjects;
         _curValue = token.ConvertedValue;
-        supplementParamObjects = _supplementParameterObjects;
         if (ShouldBreakConvertedValue(out var result)) return result;
 
         _token = token;
@@ -242,7 +245,10 @@ internal partial class ExpressionGeneratorDynamicLinqProvider(IOptions<ModelQuer
     /// Appends an auxiliary parameter and returns its parameter index.
     /// </summary>
     /// <param name="supplement">The auxiliary parameter value.</param>
-    /// <returns>The absolute parameter index used in the generated expression.</returns>
+    /// <returns>
+    /// The absolute parameter index used in the generated expression. It is unique across the tokens of one
+    /// expression because the shared list still holds the values appended for earlier tokens.
+    /// </returns>
     private int SupplementParameter(object supplement)
     {
         _supplementParameterObjects.Add(supplement);
