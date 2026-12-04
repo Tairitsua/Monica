@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Annotations;
@@ -70,6 +73,40 @@ public sealed class TypeDiscoveryCompilerTests
     }
 
     [Fact]
+    public void Compile_WhenTypesShareAncestors_ShouldHonorInheritanceOfConcreteAttributes()
+    {
+        var inheritedMarker = TypeQuery.All.HasAttribute<MarkerAttribute>(inherit: true);
+        var directMarker = TypeQuery.All.HasAttribute<InheritableMarkerAttribute>();
+        var localOnly = TypeQuery.All.HasAttribute<LocalMarkerAttribute>(inherit: true);
+
+        var compilation = TypeDiscoveryCompiler.Compile(
+            [typeof(LocallyMarkedSibling), typeof(MarkedBase), typeof(InheritingSibling)],
+            [(ITypeDiscoveryPlan)CreatePlan(inheritedMarker, directMarker, localOnly)]);
+
+        compilation.GetMatches(inheritedMarker).Select(match => match.Type)
+            .Should().Equal(typeof(LocallyMarkedSibling), typeof(MarkedBase), typeof(InheritingSibling));
+        compilation.GetMatches(directMarker).Select(match => match.Type).Should().Equal(typeof(MarkedBase));
+        compilation.GetMatches(localOnly).Select(match => match.Type)
+            .Should().Equal(typeof(LocallyMarkedSibling), typeof(MarkedBase));
+    }
+
+    [Fact]
+    public void Release_WhenOneShapeIsRetained_ShouldAllowUnrelatedCollectibleBaseTypesToUnload()
+    {
+        var (retainedShape, collectibleBase) = CompileCollectibleHierarchy();
+
+        for (var attempt = 0; collectibleBase.IsAlive && attempt < 5; attempt++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        collectibleBase.IsAlive.Should().BeFalse();
+        GC.KeepAlive(retainedShape);
+    }
+
+    [Fact]
     public void Release_AfterCompilation_ShouldRejectMatchAccessAndDropQueryReferences()
     {
         var query = TypeQuery.All;
@@ -85,6 +122,24 @@ public sealed class TypeDiscoveryCompilerTests
             .WithMessage("*already been released*");
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (BusinessTypeShape Retained, WeakReference CollectibleBase) CompileCollectibleHierarchy()
+    {
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(
+            new AssemblyName("CollectibleDiscoveryHierarchy"), AssemblyBuilderAccess.RunAndCollect);
+        var module = assembly.DefineDynamicModule("Hierarchy");
+        var baseType = module.DefineType("CollectibleBase", TypeAttributes.Public).CreateType()!;
+        var candidate = module.DefineType("CollectibleCandidate", TypeAttributes.Public, baseType).CreateType()!;
+        var inheritedMarker = TypeQuery.All.HasAttribute<MarkerAttribute>(inherit: true);
+
+        var compilation = TypeDiscoveryCompiler.Compile(
+            [candidate, typeof(InheritingSibling)],
+            [(ITypeDiscoveryPlan)CreatePlan(inheritedMarker)]);
+        var retained = compilation.GetMatches(inheritedMarker).Single().Shape;
+        compilation.Release();
+        return (retained, new WeakReference(baseType));
+    }
+
     private static TypeDiscoveryPlan<DiscoveryOptions> CreatePlan(params TypeQuery[] queries)
     {
         var plan = new TypeDiscoveryPlan<DiscoveryOptions>();
@@ -95,6 +150,27 @@ public sealed class TypeDiscoveryCompilerTests
 
         return plan;
     }
+
+    [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+    private abstract class MarkerAttribute : Attribute
+    {
+        protected MarkerAttribute() => throw new InvalidOperationException("Discovery must only read attribute metadata.");
+    }
+
+    [AttributeUsage(AttributeTargets.Class, Inherited = true)]
+    private sealed class InheritableMarkerAttribute : MarkerAttribute;
+
+    private sealed class LocalMarkerAttribute : MarkerAttribute;
+
+    [InheritableMarker, LocalMarker]
+    private abstract class MarkedBase;
+
+    private abstract class Intermediate : MarkedBase;
+
+    private sealed class InheritingSibling : Intermediate;
+
+    [LocalMarker]
+    private sealed class LocallyMarkedSibling : Intermediate;
 
     private sealed class DiscoveryOptions : IModuleOptions;
 }

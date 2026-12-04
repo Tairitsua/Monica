@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Monica.Core.TypeDiscovery.Models;
 
@@ -14,20 +15,24 @@ namespace Monica.Core.TypeDiscovery.Models;
 public sealed class BusinessTypeShape
 {
     private readonly object _factGate = new();
-    private Dictionary<Type, bool>? _assignability;
+    private readonly ConditionalWeakTable<Type, Type[]> _inheritableAttributesByBaseType;
     private IReadOnlyList<Type>? _baseTypes;
     private IReadOnlyList<ConstructorInfo>? _constructors;
     private IReadOnlyList<CustomAttributeData>? _customAttributes;
-    private IReadOnlyList<CustomAttributeData>? _inheritedCustomAttributes;
     private IReadOnlyList<Type>? _interfaces;
     private Dictionary<(Type AttributeType, bool Inherit), IReadOnlyList<Attribute>>? _materializedAttributes;
     private IReadOnlyDictionary<Type, IReadOnlyList<OpenGenericInterfaceMatch>>? _openGenericInterfaces;
     private Dictionary<Type, BusinessTypeShape>? _constructedGenericShapes;
 
-    internal BusinessTypeShape(Type type)
+    internal BusinessTypeShape(Type type) : this(type, new ConditionalWeakTable<Type, Type[]>())
+    {
+    }
+
+    internal BusinessTypeShape(Type type, ConditionalWeakTable<Type, Type[]> inheritableAttributesByBaseType)
     {
         ArgumentNullException.ThrowIfNull(type);
         Type = type;
+        _inheritableAttributesByBaseType = inheritableAttributesByBaseType;
     }
 
     /// <summary>
@@ -90,7 +95,7 @@ public sealed class BusinessTypeShape
             _constructedGenericShapes ??= [];
             if (!_constructedGenericShapes.TryGetValue(constructedType, out var shape))
             {
-                shape = new BusinessTypeShape(constructedType);
+                shape = new BusinessTypeShape(constructedType, _inheritableAttributesByBaseType);
                 _constructedGenericShapes.Add(constructedType, shape);
             }
 
@@ -137,19 +142,7 @@ public sealed class BusinessTypeShape
     public bool IsAssignableTo(Type targetType)
     {
         ArgumentNullException.ThrowIfNull(targetType);
-
-        lock (_factGate)
-        {
-            _assignability ??= [];
-            if (_assignability.TryGetValue(targetType, out var assignable))
-            {
-                return assignable;
-            }
-
-            assignable = targetType.IsAssignableFrom(Type);
-            _assignability.Add(targetType, assignable);
-            return assignable;
-        }
+        return targetType.IsAssignableFrom(Type);
     }
 
     /// <summary>
@@ -178,11 +171,25 @@ public sealed class BusinessTypeShape
     public bool HasAttribute(Type attributeType, bool inherit = false)
     {
         ValidateAttributeType(attributeType);
-        var attributes = inherit
-            ? GetOrCreate(ref _inheritedCustomAttributes, CreateInheritedCustomAttributes)
-            : CustomAttributes;
+        var declared = CustomAttributes.Any(attribute => attributeType.IsAssignableFrom(attribute.AttributeType));
+        if (declared || !inherit)
+        {
+            return declared;
+        }
 
-        return attributes.Any(attribute => attributeType.IsAssignableFrom(attribute.AttributeType));
+        for (var baseType = Type.BaseType; baseType is not null; baseType = baseType.BaseType)
+        {
+            var candidates = _inheritableAttributesByBaseType.GetValue(baseType, ReadInheritableAttributeTypes);
+            foreach (var candidate in candidates)
+            {
+                if (attributeType.IsAssignableFrom(candidate))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -293,21 +300,12 @@ public sealed class BusinessTypeShape
         return Array.AsReadOnly(Type.GetCustomAttributesData().ToArray());
     }
 
-    private IReadOnlyList<CustomAttributeData> CreateInheritedCustomAttributes()
+    private static Type[] ReadInheritableAttributeTypes(Type baseType)
     {
-        var attributes = new List<CustomAttributeData>(CustomAttributes);
-        foreach (var baseType in BaseTypes)
-        {
-            foreach (var attribute in baseType.GetCustomAttributesData())
-            {
-                if (IsAttributeInherited(attribute.AttributeType))
-                {
-                    attributes.Add(attribute);
-                }
-            }
-        }
-
-        return attributes.AsReadOnly();
+        return baseType.GetCustomAttributesData()
+            .Select(static declaration => declaration.AttributeType)
+            .Where(IsAttributeInherited)
+            .ToArray();
     }
 
     private IReadOnlyDictionary<Type, IReadOnlyList<OpenGenericInterfaceMatch>> CreateOpenGenericInterfaces()
