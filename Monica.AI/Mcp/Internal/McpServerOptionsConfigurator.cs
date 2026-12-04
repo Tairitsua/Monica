@@ -25,6 +25,11 @@ internal sealed class McpServerOptionsConfigurator(
     private readonly Lazy<AgentCapabilityState> _state = new(() =>
         stateStore.LoadAsync().GetAwaiter().GetResult());
 
+    /// <summary>
+    /// Gets whether the startup exposure snapshot that gates skill tools has been captured.
+    /// </summary>
+    internal bool HasCapturedStartupState => _state.IsValueCreated;
+
     public void Configure(McpServerOptions options)
     {
         catalog.TryConfigureStdioServerOptions(options, _state.Value);

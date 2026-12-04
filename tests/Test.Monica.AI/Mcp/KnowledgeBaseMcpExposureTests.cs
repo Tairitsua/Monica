@@ -4,12 +4,17 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Facades;
 using Monica.AI.KnowledgeBase.Facades;
 using Monica.AI.KnowledgeBase.Skills;
+using Monica.AI.Mcp.Internal;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -62,6 +67,8 @@ public sealed class KnowledgeBaseMcpExposureTests
         await using (var enabling = await factory.CreateAsync(cancellationToken: ct))
         {
             await SeedKnowledgeBaseAsync(enabling);
+            (await McpEntryAsync(enabling, ct)).McpHostExposureActive.Should().BeFalse();
+
             await using (var scope = enabling.CreateScope(ct))
             {
                 var enabled = await scope.Resolve<AgentCapabilityFacade>()
@@ -69,7 +76,9 @@ public sealed class KnowledgeBaseMcpExposureTests
                 enabled.Status.Should().Be(ResultStatus.Ok);
             }
 
-            // HTTP exposure is captured at startup, so the running host keeps hiding the tools.
+            // Host startup captures the exposure, so the running host keeps hiding the tools until it restarts.
+            (await McpEntryAsync(enabling, ct)).McpHostExposureActive.Should().BeFalse(
+                "an exposure change takes effect on the next host startup");
             var beforeRestart = await WithMcpClientAsync(
                 enabling,
                 async (client, token) => await client.ListToolsAsync(cancellationToken: token),
@@ -78,6 +87,7 @@ public sealed class KnowledgeBaseMcpExposureTests
         }
 
         await using var restarted = await factory.CreateAsync(cancellationToken: ct);
+        (await McpEntryAsync(restarted, ct)).McpHostExposureActive.Should().BeTrue();
         var tools = await WithMcpClientAsync(
             restarted,
             async (client, token) => await client.ListToolsAsync(cancellationToken: token),
@@ -95,6 +105,33 @@ public sealed class KnowledgeBaseMcpExposureTests
 
         tools.Select(static tool => tool.Name).Should().Contain(LIST_TOOL_NAME);
         content.Should().Contain(KNOWLEDGE_BASE_NAME);
+    }
+
+    [Fact]
+    public async Task HostStartup_WhenLaterHostedServicesStart_ShouldHaveCapturedSkillMcpExposure()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var factory = new KnowledgeBaseMcpTestApplicationFactory(
+            files.Options.Value.StorageRootPath,
+            services => services.AddSingleton<IHostedService>(serviceProvider =>
+                new StartupCaptureProbe(serviceProvider.GetServices<IConfigureOptions<McpServerOptions>>())));
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+
+        var probe = application.Services.GetServices<IHostedService>().OfType<StartupCaptureProbe>().Single();
+        probe.CapturedWhenLaterServicesStart.Should().BeTrue(
+            "MCP requests are gated by the exposure snapshot, which must be taken before the host finishes starting");
+    }
+
+    private static async Task<AgentCapabilityEntryInfo> McpEntryAsync(
+        MonicaTestApplication application,
+        CancellationToken ct)
+    {
+        await using var scope = application.CreateScope(ct);
+        var management = await scope.Resolve<AgentCapabilityFacade>().GetManagementInfoAsync(ct);
+        management.Status.Should().Be(ResultStatus.Ok);
+        management.Data.Should().NotBeNull();
+        return management.Data!.McpEntries.Should().ContainSingle(entry => entry.Name == MCP_SERVER_NAME).Which;
     }
 
     private static async Task SeedKnowledgeBaseAsync(MonicaTestApplication application)
@@ -125,7 +162,26 @@ public sealed class KnowledgeBaseMcpExposureTests
         return await action(client, ct);
     }
 
-    private sealed class KnowledgeBaseMcpTestApplicationFactory(string root)
+    /// <summary>
+    /// A hosted service registered after the module-owned ones. Its start runs on the starting thread after host
+    /// startup has moved past the MCP service, without yielding to the thread pool.
+    /// </summary>
+    private sealed class StartupCaptureProbe(IEnumerable<IConfigureOptions<McpServerOptions>> configurators)
+        : IHostedService
+    {
+        public bool? CapturedWhenLaterServicesStart { get; private set; }
+
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            CapturedWhenLaterServicesStart = configurators.OfType<McpServerOptionsConfigurator>().Single()
+                .HasCapturedStartupState;
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class KnowledgeBaseMcpTestApplicationFactory(string root, Action<IServiceCollection>? configureServices = null)
         : MonicaTestApplicationFactory<KnowledgeBaseMcpExposureTests>
     {
         // The default test scope only scans the test assembly; the built-in skill under test lives in the production assembly.
@@ -151,6 +207,7 @@ public sealed class KnowledgeBaseMcpExposureTests
         {
             base.ConfigureServices(services);
             services.AddDataProtection().UseEphemeralDataProtectionProvider();
+            configureServices?.Invoke(services);
         }
     }
 }
