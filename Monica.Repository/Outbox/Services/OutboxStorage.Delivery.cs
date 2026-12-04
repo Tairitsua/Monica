@@ -8,32 +8,19 @@ using Monica.Repository.Outbox.Models;
 
 namespace Monica.Repository.Outbox.Services;
 
-public sealed partial class OutboxDispatcher<TDbContext>
+internal sealed partial class OutboxStorage<TDbContext>
 {
-    private readonly SemaphoreSlim _deliverySlots = new(registration.Options.DeliveryConcurrency,
-        registration.Options.DeliveryConcurrency);
+    private readonly SemaphoreSlim _deliverySlots = new(options.DeliveryConcurrency, options.DeliveryConcurrency);
 
-    /// <summary>
-    /// Runs one bounded pass, claiming only available delivery slots. Failed attempts count toward the limit.
-    /// The result counts successful acknowledgments. Distributed messages on the same route within a claim
-    /// can share a bounded batch. Local deliveries and providers without batch support keep independent scopes.
-    /// Delivery remains at least once.
-    /// </summary>
-    /// <remarks>
-    /// Must run outside an ambient transaction: claims must commit before any external delivery starts.
-    /// All passes share this dispatcher's capacity. A timed-out send retains its slot and scope until it actually
-    /// finishes; a pass returns without claiming more messages when all slots are occupied. Accepted messages use
-    /// bounded EF conditional updates; a native bulk-insert provider is not required for acknowledgment.
-    /// </remarks>
-    public async Task<int> DrainAsync(int maximumMessages = 100, CancellationToken cancellationToken = default)
+    public async Task<int> DrainAsync(OutboxRoleAdmission role, int maximumMessages, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumMessages, 1);
-        using var admission = _admission.AdmitDelivery();
+        using var admission = role.AdmitDelivery();
         if (System.Transactions.Transaction.Current is not null)
             throw new InvalidOperationException("Outbox delivery cannot run inside an ambient transaction; claims must commit before sending.");
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
-        var eligibleTargets = registration.Options.SharedStoreKey is null ? null
+        var eligibleTargets = Options.SharedStoreKey is null ? null
             : scope.ServiceProvider.GetRequiredService<OutboxDeliveryCapabilities>().GetEligibleTargets();
         if (eligibleTargets is { Length: 0 }) return 0;
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -48,7 +35,7 @@ public sealed partial class OutboxDispatcher<TDbContext>
             {
                 stopping.Token.ThrowIfCancellationRequested();
                 // Completed claims retain their send/acknowledgment budget after role quarantine.
-                if (_admission.IsQuarantined) remaining = 0;
+                if (role.IsQuarantined) remaining = 0;
                 var available = ReserveDeliverySlots(remaining);
                 if (available > 0)
                 {
@@ -145,7 +132,7 @@ public sealed partial class OutboxDispatcher<TDbContext>
         Task<int>? delivery = null;
         try
         {
-            var duration = registration.Options.DeliveryLease;
+            var duration = Options.DeliveryLease;
             var margin = TimeSpan.FromTicks(Math.Min(TimeSpan.TicksPerSecond, duration.Ticks / 10));
             var remaining = duration - margin - time.GetElapsedTime(claimStarted);
             if (remaining <= TimeSpan.Zero) return 0;
@@ -190,7 +177,7 @@ public sealed partial class OutboxDispatcher<TDbContext>
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<TDbContext>();
-        var options = registration.Options;
+        var options = Options;
         IReadOnlyList<EventSendResult> results;
         try
         {

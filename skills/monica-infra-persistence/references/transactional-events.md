@@ -40,20 +40,19 @@ Native insertion writes already-serialized pending messages after the business f
 
 ## Shared physical stores
 
-Assign one stable `SharedStoreKey` to every context sharing one physical Outbox table so eligible hosts run one delivery loop and one maintenance pair per physical store:
+When several business contexts use one physical Outbox, register their repository contexts and declare the storage context and its delivery policy once.
 
 ```csharp
-repository.AddOutbox<OrdersDbContext>(options =>
-{
-    options.SharedStoreKey = "application-messages";
-    options.ExcludeFromMigrations = true;
-    options.LeaseTable.ExcludeFromMigrations = true;
-});
-// A dedicated technical context owns migrations for the shared tables.
+repository.AddSharedOutboxStore<MessagingDbContext>("application-messages",
+        options => options.DeliveryConcurrency = 8)
+    .AddOutboxWriter<OrdersDbContext, MessagingDbContext>()
+    .AddOutboxWriter<BillingDbContext, MessagingDbContext>();
 monica.AddHostedService(options => options.FailFastOnStartupError = true);
 ```
 
-- Conflicting providers, endpoints, schemas, tables, or policies across contributors fault the worker (and abort startup when `FailFastOnStartupError = true`). Private SQLite memory connections cannot represent a shared store.
+- Each writer stages rows inside its own business transaction and excludes the shared tables from migrations. The store context owns migrations, claims, delivery, cleanup and backlog sampling. Only eligible writer roles start the worker. When a role is quarantined, its in-flight deliveries drain before another eligible role takes over.
+- Automatic startup resolves the physical store once for all its declared writers. The first transaction that stages a message compares the writer's actual connection and mapped table against the declared store before committing. The comparison uses local metadata. PostgreSQL and GaussDB require an explicitly mapped Outbox schema for this registration. SQLite supports persistent databases and named shared memory databases.
+- Applications that configure each writer independently can keep `AddOutbox<TContext>` with the same `SharedStoreKey`. Give one context ownership of the migrations and exclude the shared tables on the other contexts. The worker checks each independent physical mapping and delivery policy at startup. Conflicts fault the worker and abort startup when `FailFastOnStartupError` is enabled.
 - Shared publication records `DeliveryTarget` with the payload (for local targets, the complete registered typed handler set; delegates are rejected). Shared workers claim only targets available locally; drain or reconcile pending local rows before changing the intended local handler set.
 - **Ordered streams:** implement `IOrderedOutboxEvent.GetOutboxOrder()` (stream UUID + positive position) to claim only the first undelivered position per stream key across replicas while other streams progress concurrently (at-least-once delivery still applies; consumers retain deduplication).
 

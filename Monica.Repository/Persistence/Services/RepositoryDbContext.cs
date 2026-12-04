@@ -432,7 +432,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                 ? [] : PersistencePolicies.Apply(this, AuditPropertySetter, CachedServiceProvider.GetServices<IPersistencePolicy>());
             CaptureSnapshotChanges(changes.Select(change => change.Entry.Metadata.ClrType));
             ChangeTracker.AutoDetectChangesEnabled = false;
-            var outbox = OutboxOptions;
+            var outbox = CachedServiceProvider.GetService<OutboxRegistration<TDbContext>>();
             var switches = CachedServiceProvider.GetServices<IEntityEventPublishSwitch>().ToArray();
             if (EntityEventOptions is { } entityEvents)
             {
@@ -452,18 +452,16 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
             unitOfWork?.ThrowIfRollbackOnly("complete saving changes");
             if (useAsync) await CaptureEntityEventsAsync(changes, switches, token);
             else CaptureEntityEvents(changes, switches);
-            if (outbox is not null)
+            if (outbox is not null && _pendingMessages.Count != 0)
             {
-                if (_pendingMessages.Count != 0)
+                outbox.ValidateWriter?.Invoke(this);
+                if (outbox.Options.UseBulkInsert)
                 {
-                    if (outbox.UseBulkInsert)
-                    {
-                        var insert = CachedServiceProvider.GetRequiredService<IBulkWriter>().Insert(this, _pendingMessages);
-                        if (useAsync) await insert.ExecuteAsync(token);
-                        else insert.Execute(token);
-                    }
-                    else Set<OutboxMessage>().AddRange(_pendingMessages);
+                    var insert = CachedServiceProvider.GetRequiredService<IBulkWriter>().Insert(this, _pendingMessages);
+                    if (useAsync) await insert.ExecuteAsync(token);
+                    else insert.Execute(token);
                 }
+                else Set<OutboxMessage>().AddRange(_pendingMessages);
             }
             ChangeTracker.DetectChanges();
             if (ChangeTracker.Entries().Any(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))

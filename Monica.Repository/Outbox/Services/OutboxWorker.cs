@@ -26,23 +26,24 @@ internal sealed class OutboxWorker(
     {
         var selected = new List<IOutboxStore[]>();
         var identities = new HashSet<OutboxStoreIdentity>();
-        foreach (var group in _contributions.Where(store => !store.IsQuarantined && store.SharedStoreKey is not null)
-                     .GroupBy(store => store.SharedStoreKey, StringComparer.Ordinal))
+        foreach (var group in _contributions.Where(store => !store.Admission.IsQuarantined && store.Storage.Options.SharedStoreKey is not null)
+                     .GroupBy(store => store.Storage.Options.SharedStoreKey, StringComparer.Ordinal))
         {
-            var owner = group.First();
+            var stores = group.Select(member => member.Storage).Distinct().ToArray();
+            var owner = stores[0];
             var identity = await owner.GetIdentityAsync(cancellationToken);
-            foreach (var contribution in group.Skip(1))
+            foreach (var other in stores.Skip(1))
             {
-                if (contribution.Policy != owner.Policy)
+                if (OutboxStorePolicy.From(other.Options) != OutboxStorePolicy.From(owner.Options))
                     throw new InvalidOperationException($"Shared Outbox '{group.Key}' has conflicting delivery or maintenance policies.");
-                if (await contribution.GetIdentityAsync(cancellationToken) != identity)
+                if (await other.GetIdentityAsync(cancellationToken) != identity)
                     throw new InvalidOperationException($"Shared Outbox '{group.Key}' maps to different physical stores.");
             }
             if (!identities.Add(identity))
                 throw new InvalidOperationException("The same physical Outbox is registered under different shared store keys.");
             selected.Add(group.ToArray());
         }
-        selected.AddRange(_contributions.Where(store => store.SharedStoreKey is null)
+        selected.AddRange(_contributions.Where(store => store.Storage.Options.SharedStoreKey is null)
             .Select(store => new[] { store }));
         _storeGroups = selected.ToArray();
     }
@@ -55,28 +56,28 @@ internal sealed class OutboxWorker(
         foreach (var store in group)
         {
             stoppingToken.ThrowIfCancellationRequested();
-            if (!store.IsQuarantined) await RunStoreAsync(store, stoppingToken);
-            if (store.IsQuarantined) await store.DrainQuarantinedDeliveriesAsync(stoppingToken);
+            if (!store.Admission.IsQuarantined) await RunStoreAsync(store, stoppingToken);
+            if (store.Admission.IsQuarantined) await store.Admission.DrainAsync(stoppingToken);
         }
     }
 
     private async Task RunStoreAsync(IOutboxStore store, CancellationToken stoppingToken)
     {
         OutboxStoreStatus? previousStatus = null;
-        await using var coordinator = store.CreateMaintenanceCoordinator();
+        await using var coordinator = store.Storage.CreateMaintenanceCoordinator();
         // Each operation owns a fresh scope. Slow maintenance or another context's transport
         // must not hold up delivery. The host awaits all loops during shutdown.
         await Task.WhenAll(
             DeliverAsync(store, stoppingToken),
-            RunMaintenanceAsync(store, coordinator, store.CleanupInterval, "cleanup", async (identity, token) =>
+            RunMaintenanceAsync(store, coordinator, store.Storage.Options.CleanupInterval, "cleanup", async (identity, token) =>
             {
-                var cleaned = await store.CleanupAsync(identity, token);
+                var cleaned = await store.Storage.CleanupAsync(store.Admission, identity, token);
                 if (cleaned != 0)
                     RecordState($"{store.StoreName}: pruned {cleaned} acknowledged outbox messages", logLevel: LogLevel.Debug);
             }, stoppingToken),
-            RunMaintenanceAsync(store, coordinator, store.StatusInterval, "status sampling", async (_, token) =>
+            RunMaintenanceAsync(store, coordinator, store.Storage.Options.StatusInterval, "status sampling", async (_, token) =>
             {
-                var status = await store.GetStatusAsync(token);
+                var status = await store.Storage.GetStatusAsync(token);
                 ReportStatus(store, status, previousStatus);
                 previousStatus = status;
             }, stoppingToken));
@@ -84,12 +85,12 @@ internal sealed class OutboxWorker(
 
     private async Task DeliverAsync(IOutboxStore store, CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested && !store.IsQuarantined)
+        while (!stoppingToken.IsCancellationRequested && !store.Admission.IsQuarantined)
         {
             var delivered = 0;
             try
             {
-                delivered = await store.DrainAsync(store.BatchSize, stoppingToken);
+                delivered = await store.Storage.DrainAsync(store.Admission, store.Storage.Options.BatchSize, stoppingToken);
                 if (delivered != 0)
                     RecordState($"{store.StoreName}: delivered {delivered} outbox messages", logLevel: LogLevel.Debug);
             }
@@ -97,7 +98,7 @@ internal sealed class OutboxWorker(
             {
                 return;
             }
-            catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (store.IsQuarantined)
+            catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (store.Admission.IsQuarantined)
             {
                 return;
             }
@@ -107,8 +108,8 @@ internal sealed class OutboxWorker(
                     exception: exception, logLevel: LogLevel.Error);
             }
 
-            if (delivered < store.BatchSize)
-                await Task.WhenAny(Task.Delay(store.PollInterval, time, stoppingToken), store.QuarantineStarted);
+            if (delivered < store.Storage.Options.BatchSize)
+                await Task.WhenAny(Task.Delay(store.Storage.Options.PollInterval, time, stoppingToken), store.Admission.QuarantineStarted);
             else
                 await Task.Yield();
         }
@@ -118,18 +119,18 @@ internal sealed class OutboxWorker(
         Func<LeaseIdentity, CancellationToken, Task> action, CancellationToken stoppingToken)
     {
         var delay = interval;
-        while (!stoppingToken.IsCancellationRequested && !store.IsQuarantined)
+        while (!stoppingToken.IsCancellationRequested && !store.Admission.IsQuarantined)
         {
             // Maintenance has its own cadence and does not scan the database at host startup.
-            await Task.WhenAny(Task.Delay(delay, time, stoppingToken), store.QuarantineStarted);
-            if (store.IsQuarantined || stoppingToken.IsCancellationRequested) return;
+            await Task.WhenAny(Task.Delay(delay, time, stoppingToken), store.Admission.QuarantineStarted);
+            if (store.Admission.IsQuarantined || stoppingToken.IsCancellationRequested) return;
             LeaseContext? context = null;
             try
             {
-                context = await coordinator.GetAsync(await store.GetMaintenanceResourceAsync(stoppingToken), stoppingToken);
+                context = await coordinator.GetAsync(await store.Storage.GetMaintenanceResourceAsync(stoppingToken), stoppingToken);
                 if (context is null)
                 {
-                    delay = store.MaintenanceRetryInterval;
+                    delay = store.Storage.Options.MaintenanceLease.StandbyInterval;
                     continue;
                 }
                 delay = interval;
@@ -142,9 +143,9 @@ internal sealed class OutboxWorker(
             }
             catch (OperationCanceledException) when (context?.StoppingToken.IsCancellationRequested == true)
             {
-                delay = store.MaintenanceRetryInterval;
+                delay = store.Storage.Options.MaintenanceLease.StandbyInterval;
             }
-            catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (store.IsQuarantined)
+            catch (Monica.Core.ApplicationRoles.RoleUnavailableException) when (store.Admission.IsQuarantined)
             {
                 return;
             }

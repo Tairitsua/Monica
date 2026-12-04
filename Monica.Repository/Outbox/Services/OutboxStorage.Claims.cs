@@ -7,7 +7,7 @@ using Monica.Repository.Outbox.Models;
 
 namespace Monica.Repository.Outbox.Services;
 
-public sealed partial class OutboxDispatcher<TDbContext>
+internal sealed partial class OutboxStorage<TDbContext>
 {
     private static readonly ConditionalWeakTable<IModel, string> CLAIM_SQL = new();
     private static readonly ConditionalWeakTable<IModel, string> SHARED_CLAIM_SQL = new();
@@ -24,8 +24,8 @@ public sealed partial class OutboxDispatcher<TDbContext>
             var sql = eligibleTargets is null ? CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db, false))
                 : SHARED_CLAIM_SQL.GetValue(db.Model, _ => BuildClaimSql(db, true));
             object[] parameters = eligibleTargets is null
-                ? [afterSequence, count, lease, registration.Options.DeliveryLease.TotalMilliseconds]
-                : [afterSequence, count, lease, registration.Options.DeliveryLease.TotalMilliseconds, eligibleTargets];
+                ? [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds]
+                : [afterSequence, count, lease, Options.DeliveryLease.TotalMilliseconds, eligibleTargets];
             var claimed = await rows.FromSqlRaw(sql, parameters).AsNoTracking().ToListAsync(cancellationToken);
             claimed.Sort((left, right) => left.Sequence.CompareTo(right.Sequence));
             return claimed;
@@ -47,7 +47,7 @@ public sealed partial class OutboxDispatcher<TDbContext>
         if (keys.Count == 0) return [];
         now = time.GetUtcNow().UtcDateTime;
         // Repository timestamps may have whole-second precision. Round up so storage cannot shorten a claim.
-        var expiryTicks = now.Add(registration.Options.DeliveryLease).Ticks;
+        var expiryTicks = now.Add(Options.DeliveryLease).Ticks;
         var expiry = new DateTime(expiryTicks - expiryTicks % TimeSpan.TicksPerSecond + TimeSpan.TicksPerSecond, DateTimeKind.Utc);
         var selected = heads.Where(x => keys.Contains(x.Sequence));
         await selected.Where(x => x.DeliveredAtUtc == null

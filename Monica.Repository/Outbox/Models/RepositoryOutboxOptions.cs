@@ -24,7 +24,7 @@ public sealed class RepositoryOutboxOptions
     public string? SharedStoreKey { get; set; }
 
     /// <summary>Shared coordinator table mapping. Select one migration owner when Outbox and JobScheduler share a database.</summary>
-    public LeaseTableOptions LeaseTable { get; } = new();
+    public LeaseTableOptions LeaseTable { get; private set; } = new();
 
     /// <summary>Maintenance coordination: 30-second grant, five-second standby/operation bounds. Delivery claims remain independent.</summary>
     public LeaseCoordinatorOptions MaintenanceLease { get; set; } = new();
@@ -89,4 +89,14 @@ public sealed class RepositoryOutboxOptions
     /// (owner) on exactly one context per database.
     /// </summary>
     public bool ExcludeFromMigrations { get; set; }
+
+    internal RepositoryOutboxOptions ForWriter(bool useBulkInsert, bool enableWorker)
+    {
+        var writer = (RepositoryOutboxOptions)MemberwiseClone();
+        writer.UseBulkInsert = useBulkInsert;
+        writer.EnableWorker = enableWorker;
+        writer.ExcludeFromMigrations = true;
+        writer.LeaseTable = new LeaseTableOptions { ExcludeFromMigrations = true };
+        return writer;
+    }
 }

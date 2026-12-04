@@ -165,26 +165,104 @@ public static class ModuleRepositoryRegistrationExtensions
     {
         var options = new RepositoryOutboxOptions();
         configure?.Invoke(options);
+        return RegisterOutboxStorage<TDbContext>(module, options);
+    }
+
+    /// <summary>
+    /// Declares the physical Outbox and its delivery policy once. Register the repository context separately.
+    /// Eligible business writers start the worker; declaring the storage context alone never starts it.
+    /// </summary>
+    /// <remarks>Use a stable key and a fixed database and table mapping across all writers and replicas.
+    /// For PostgreSQL and GaussDB the table must have an explicit schema. Migrations belong to this context.</remarks>
+    public static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> AddSharedOutboxStore<TStoreContext>(
+        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, string storeKey,
+        Action<RepositoryOutboxOptions>? configure = null)
+        where TStoreContext : RepositoryDbContext<TStoreContext>
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(storeKey);
+        var options = new RepositoryOutboxOptions { SharedStoreKey = storeKey, EnableWorker = false };
+        configure?.Invoke(options);
+        if (options.SharedStoreKey != storeKey || options.EnableWorker)
+            throw new ArgumentException("A declared Outbox takes its key from the declaration and its worker admission from its writers.", nameof(configure));
+        module.ConfigureServices(context =>
+        {
+            if (context.Services.Any(d => d.ServiceType == typeof(DeclaredOutboxStore)
+                    && d.ImplementationInstance is DeclaredOutboxStore declared && declared.Key == storeKey))
+                throw new InvalidOperationException($"Physical Outbox '{storeKey}' has already been declared.");
+            context.Services.AddSingleton(new DeclaredOutboxStore(storeKey));
+            context.Services.AddSingleton<SharedOutboxBinding<TStoreContext>>();
+        });
+        return RegisterOutboxStorage<TStoreContext>(module, options);
+    }
+
+    /// <summary>
+    /// Writes Outbox rows in the business context's own transaction. Explicit and automatic delivery use the
+    /// declared store context. The writer's role controls automatic dispatch and quarantine.
+    /// </summary>
+    /// <param name="module">The repository registration.</param>
+    /// <param name="useBulkInsert">Use the writer's registered native bulk provider. The default is EF insertion.</param>
+    /// <param name="enableWorker">Allow the writer's role to contribute to the shared worker. Defaults to true.</param>
+    /// <remarks>Declare the store with AddSharedOutboxStore in the same host, in either registration order.
+    /// Writers exclude the shared tables from migrations and must map the store's database and Outbox table.</remarks>
+    public static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> AddOutboxWriter<TDbContext, TStoreContext>(
+        this ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, bool useBulkInsert = false, bool enableWorker = true)
+        where TDbContext : RepositoryDbContext<TDbContext>
+        where TStoreContext : RepositoryDbContext<TStoreContext>
+    {
+        module.ConfigureServices(context => context.Composition.OnServicesFinalized(services =>
+        {
+            if (!services.Any(descriptor => descriptor.ServiceType == typeof(SharedOutboxBinding<TStoreContext>)))
+                throw new InvalidOperationException($"Outbox writer '{typeof(TDbContext)}' requires a declared shared store '{typeof(TStoreContext)}'.");
+        }));
+        return RegisterOutboxContext<TDbContext>(module, enableWorker,
+            sp => new OutboxRegistration<TDbContext>(sp.GetRequiredService<OutboxRegistration<TStoreContext>>()
+                .Options.ForWriter(useBulkInsert, enableWorker))
+            {
+                ValidateWriter = sp.GetRequiredService<SharedOutboxBinding<TStoreContext>>().ValidateWriter,
+                RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>()
+            }, sp => sp.GetRequiredService<OutboxStorage<TStoreContext>>());
+    }
+
+    private static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> RegisterOutboxStorage<TDbContext>(
+        ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, RepositoryOutboxOptions options)
+        where TDbContext : RepositoryDbContext<TDbContext>
+    {
         if (options.SharedStoreKey is not null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(options.SharedStoreKey);
             if (options.SharedStoreKey.Length > 200)
-                throw new ArgumentOutOfRangeException(nameof(configure), "Shared store keys must be at most 200 characters.");
+                throw new ArgumentOutOfRangeException(nameof(options), "Shared store keys must be at most 200 characters.");
         }
         ArgumentNullException.ThrowIfNull(options.MaintenanceLease);
         options.MaintenanceLease.Validate();
-        if (options.DeliveryLease <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(configure), "Delivery lease must be positive.");
-        if (options.PollInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(configure), "Poll interval must be positive.");
-        if (options.BatchSize <= 0) throw new ArgumentOutOfRangeException(nameof(configure), "Batch size must be positive.");
-        if (options.DeliveryConcurrency <= 0) throw new ArgumentOutOfRangeException(nameof(configure), "Delivery concurrency must be positive.");
-        if (options.CleanupBatchSize <= 0) throw new ArgumentOutOfRangeException(nameof(configure), "Cleanup batch size must be positive.");
-        if (options.CleanupInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(configure), "Cleanup interval must be positive.");
-        if (options.CleanupTimeBudget <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(configure), "Cleanup time budget must be positive.");
-        if (options.StatusInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(configure), "Status interval must be positive.");
+        if (options.DeliveryLease <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Delivery lease must be positive.");
+        if (options.PollInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Poll interval must be positive.");
+        if (options.BatchSize <= 0) throw new ArgumentOutOfRangeException(nameof(options), "Batch size must be positive.");
+        if (options.DeliveryConcurrency <= 0) throw new ArgumentOutOfRangeException(nameof(options), "Delivery concurrency must be positive.");
+        if (options.CleanupBatchSize <= 0) throw new ArgumentOutOfRangeException(nameof(options), "Cleanup batch size must be positive.");
+        if (options.CleanupInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Cleanup interval must be positive.");
+        if (options.CleanupTimeBudget <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Cleanup time budget must be positive.");
+        if (options.StatusInterval <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(options), "Status interval must be positive.");
         if (options.RetryBaseDelay <= TimeSpan.Zero || options.RetryMaxDelay < options.RetryBaseDelay)
-            throw new ArgumentOutOfRangeException(nameof(configure), "Retry delays must be positive and ordered.");
+            throw new ArgumentOutOfRangeException(nameof(options), "Retry delays must be positive and ordered.");
         if (options.DeliveredRetention <= TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(configure), "Delivered retention must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(options), "Delivered retention must be positive.");
+        module.ConfigureServices(context => context.Services.AddSingleton(sp => new OutboxStorage<TDbContext>(
+            sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), options,
+            sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(), sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
+            options.MaintenanceLeaseStore is { } selection ? sp.GetRequiredKeyedService<IExclusiveLeaseStore>(selection.ServiceKey) : null,
+            sp.GetService<IMeterFactory>(), sp.GetService<SharedOutboxBinding<TDbContext>>())));
+
+        return RegisterOutboxContext<TDbContext>(module, options.EnableWorker,
+            sp => new OutboxRegistration<TDbContext>(options) { RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>() },
+            sp => sp.GetRequiredService<OutboxStorage<TDbContext>>());
+    }
+
+    private static ModuleRegistration<ModuleRepository, ModuleRepositoryOption> RegisterOutboxContext<TDbContext>(
+        ModuleRegistration<ModuleRepository, ModuleRepositoryOption> module, bool enableWorker,
+        Func<IServiceProvider, OutboxRegistration<TDbContext>> registration, Func<IServiceProvider, IOutboxStorage> storage)
+        where TDbContext : RepositoryDbContext<TDbContext>
+    {
         module.Require<ModuleUnitOfWork>();
         module.Require<ModuleEventBus>();
         module.Require<ModuleHostedService>();
@@ -194,10 +272,7 @@ public static class ModuleRepositoryRegistrationExtensions
                 throw new InvalidOperationException($"Outbox context '{typeof(TDbContext).FullName}' must be registered once with one declaring owner.");
             context.Services.AddSingleton<OutboxRoleAdmission<TDbContext>>();
             context.Services.AddSingleton<IRoleLifecycleParticipant>(sp => sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>());
-            context.Services.AddSingleton(sp => new OutboxRegistration<TDbContext>(options)
-            {
-                RoleAdmission = sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>()
-            });
+            context.Services.AddSingleton(registration);
             // Inspect the completed host collection at first resolution, including host overrides applied
             // after AddMonica. Never construct scoped transports while building this singleton catalog.
             context.Services.TryAddSingleton(sp => new OutboxDeliveryCapabilities(
@@ -207,15 +282,9 @@ public static class ModuleRepositoryRegistrationExtensions
                     .Select(descriptor => descriptor.IsKeyedService ? (string?)descriptor.ServiceKey : null)
                     .Distinct().ToArray()));
             context.Services.TryAddScoped<ITransactionalEventSink, TransactionalEventSink>();
-            context.Services.AddSingleton(sp => new OutboxDispatcher<TDbContext>(
-                sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(),
-                sp.GetRequiredService<OutboxRegistration<TDbContext>>(),
-                sp.GetRequiredService<ILogger<OutboxDispatcher<TDbContext>>>(),
-                sp.GetRequiredService<IDbContextFactory<TDbContext>>(),
-                options.MaintenanceLeaseStore is { } selection
-                    ? sp.GetRequiredKeyedService<IExclusiveLeaseStore>(selection.ServiceKey) : null,
-                sp.GetService<IMeterFactory>(), sp.GetService<IRoleHealthStateProvider>()));
-            var mode = options.EnableWorker
+            context.Services.AddSingleton(sp => new OutboxDispatcher<TDbContext>(storage(sp),
+                sp.GetRequiredService<OutboxRoleAdmission<TDbContext>>()));
+            var mode = enableWorker
                 ? context.Application.TypeActivation!.GetActivation(typeof(TDbContext), TypeActivationKind.Outbox)
                 : ActivationMode.Disabled;
             context.Application.RecordActivation(new ResourceActivation

@@ -5,7 +5,7 @@ using Monica.Repository.Outbox.Models;
 
 namespace Monica.Repository.Outbox.Services;
 
-public sealed partial class OutboxDispatcher<TDbContext>
+internal sealed partial class OutboxStorage<TDbContext>
 {
     private const int MAX_ACKNOWLEDGMENT_BATCH_SIZE = 100;
 
@@ -72,7 +72,7 @@ public sealed partial class OutboxDispatcher<TDbContext>
         if (error.Length > 1000) error = error[..1000];
         try
         {
-            var options = registration.Options;
+            var options = Options;
             var backoff = Math.Min(options.RetryMaxDelay.TotalMilliseconds,
                 options.RetryBaseDelay.TotalMilliseconds * Math.Pow(2, Math.Min(candidate.Attempts - 1, 16)));
             var jittered = Math.Min(options.RetryMaxDelay.TotalMilliseconds,
