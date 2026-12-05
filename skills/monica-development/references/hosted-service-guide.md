@@ -66,6 +66,8 @@ Use `RecordState(...)` for operational state so one action updates the observabl
 
 The built-in states are `NotStarted`, `Starting`, `Running`, `Executing`, `WaitingDependency`, `Stopping`, `Stopped`, `Degraded`, and `Faulted`. Override `ConfigureStateLogLevels(ObservableInstanceTracker tracker)` only when the default mapping is unsuitable.
 
+`ExecuteBackgroundAsync` should run until the stopping token is cancelled. For a service without a role binding, an exit caused by an exception or an unrelated cancellation is reported as failed and stops the heartbeat ([runtime faults](../../monica-infra-hosting/references/hosted-services.md)). A normal return is not interpreted, so return normally only from finite startup work after recording its final state with `RecordState`.
+
 The base class seals `StartAsync`, `StopAsync`, and `ExecuteAsync`. Customize lifecycle work through:
 
 - `OnStartingAsync` and `OnStartedAsync`

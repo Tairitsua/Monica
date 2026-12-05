@@ -28,6 +28,10 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     private CancellationTokenSource? _heartbeatCts;
     private Task? _heartbeatTask;
 
+    // Set when the stop pipeline begins. BackgroundService.StopAsync cancels the stopping token only after the
+    // stop hooks ran, so a hook can end a loop with a cancellation while that token is still live.
+    private volatile bool _stopRequested;
+
     /// <summary>
     /// Initializes an observable background service with dependencies owned by the current host.
     /// </summary>
@@ -279,6 +283,7 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
 
     private async Task StopCoreAsync(CancellationToken cancellationToken)
     {
+        _stopRequested = true;
         try
         {
             await HostedServiceExecutionAdapter.ExecuteLifecycleAsync(
@@ -358,26 +363,42 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
         {
             Logger.LogDebug("{ServiceName} stopped accepting work for its quarantined role", ServiceName);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested || RuntimeInfo.Role is null)
+        // Graceful shutdown is the only quiet exit. The stopping token is cancelled after the stop hooks ran, so
+        // for a loop without a role binding a cancellation those hooks cause counts as shutdown too. Any other
+        // cancellation falls through to the failure handling below.
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested
+                                                || (RuntimeInfo.Role is null && _stopRequested))
         {
             Logger.LogDebug("{ServiceName} background work cancelled", ServiceName);
         }
         catch (Exception ex)
         {
             RecordState("Background work failed", HostedServiceState.Faulted, ex);
-            if (RuntimeInfo.Role is { } role)
-            {
-                await StopHeartbeatAsync().ConfigureAwait(false);
-                // StopAsync waits for this loop. Let it return while the host-owned coordinator drains the role.
-                _ = role.ObserveBackgroundFaultAsync(ex, Logger);
-            }
+            // A loop that has ended must not keep reporting a live heartbeat.
+            await StopHeartbeatAsync().ConfigureAwait(false);
+            // StopAsync waits for this loop. Let it return while the host-owned coordinator drains the role.
+            if (RuntimeInfo.Role is { } role) _ = role.ObserveBackgroundFaultAsync(ex, Logger);
         }
     }
 
     /// <summary>
-    /// Executes the background work for this service (override in derived classes)
+    /// Executes the background work for this service (override in derived classes).
+    /// The loop normally runs until <paramref name="stoppingToken"/> is cancelled.
     /// </summary>
     /// <param name="stoppingToken">Triggered when the application host is performing a graceful shutdown</param>
+    /// <remarks>
+    /// <para>
+    /// A cancellation observed while the service is stopping ends quietly, including a cancellation raised by the
+    /// stopping hooks. For a service without a role binding, any other exit is a failure: an unhandled exception or
+    /// an <see cref="OperationCanceledException"/> from an unrelated token records
+    /// <see cref="HostedServiceState.Faulted"/>, logs an error and stops the heartbeat while the host keeps running.
+    /// A role-bound service reports an unhandled exception to its owning role instead.
+    /// </para>
+    /// <para>
+    /// A normal return is not interpreted. Return only from finite startup work, after recording its final state
+    /// with <see cref="RecordState"/>.
+    /// </para>
+    /// </remarks>
     protected abstract Task ExecuteBackgroundAsync(CancellationToken stoppingToken);
 
     /// <summary>
