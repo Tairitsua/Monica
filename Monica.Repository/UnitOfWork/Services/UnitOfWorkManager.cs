@@ -169,12 +169,26 @@ public sealed class UnitOfWorkManager(
         if (FirstFailure is { } failure) throw new TransactionRollbackOnlyException(Id, action, failure);
     }
 
+    /// <summary>
+    /// Rejects publishing inside a read-only root, which never drains domain events or saves Outbox rows.
+    /// Only the root's options decide: a nested read-only participant inherits a writable root, while nested
+    /// writable work inside a read-only root is rejected as well.
+    /// </summary>
+    internal void ThrowIfReadOnlyRoot(string action)
+    {
+        if (_active && _options.IsReadOnly)
+            throw new InvalidOperationException(
+                $"Cannot {action}: transaction '{Id}' is a read-only root, which never drains domain events or saves Outbox messages. " +
+                "Declare a write transaction for this operation, or remove the publication.");
+    }
+
     internal IOutboxStoreContext RequireOutboxOwner()
     {
         EnsureUsable();
         ThrowIfRollbackOnly("publish an Outbox message");
         if (!_active || _transaction is null || _contexts.Count == 0)
             throw new InvalidOperationException("Durable publishing requires an active, healthy local transaction.");
+        ThrowIfReadOnlyRoot("publish an Outbox message");
         var primary = _contexts[0];
         if (primary is not IOutboxStoreContext owner || !owner.HasOutbox)
             throw new InvalidOperationException("The primary transaction context must enable AddOutbox.");

@@ -4,6 +4,7 @@ namespace Monica.Repository.UnitOfWork.Abstractions;
 public interface IDomainEventQueue
 {
     /// <summary>Queues an event. Its handlers resolve from this operation's scope and must avoid external side effects.</summary>
+    /// <exception cref="InvalidOperationException">There is no active operation, or the root transaction is read-only and never drains events.</exception>
     void Enqueue<TEvent>(TEvent domainEvent) where TEvent : class;
 }
 
