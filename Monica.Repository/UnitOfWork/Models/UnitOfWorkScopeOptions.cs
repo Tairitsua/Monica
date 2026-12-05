@@ -11,9 +11,11 @@ namespace Monica.Repository.UnitOfWork.Models;
 /// <param name="IsolationLevel">Null uses the database provider's default isolation.</param>
 /// <param name="CommandTimeout">Optional command timeout applied to every participant.</param>
 /// <param name="IsReadOnly">
-/// Declares a Query boundary. A read-only root may own a consistency transaction but does not automatically
-/// drain domain events or save changes. A nested Query still joins the caller's physical transaction;
-/// failure handling is identical for queries and commands. This is a contract, not SQL write detection.
+/// Declares a Query boundary. A read-only root may own a consistency transaction but never publishes: queueing a
+/// domain event, staging a durable event, or saving changes that raise entity-change projections throws
+/// <see cref="InvalidOperationException"/> before anything is written. Other changes are not saved automatically.
+/// A nested Query still joins the caller's physical transaction and follows the root's writability; failure handling
+/// is identical for queries and commands. This is a contract, not SQL write detection.
 /// </param>
 public sealed record UnitOfWorkScopeOptions(
     IReadOnlyList<Type>? DbContextTypes = null,

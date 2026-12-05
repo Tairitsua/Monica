@@ -3,7 +3,7 @@ using Monica.Repository.UnitOfWork.Abstractions;
 
 namespace Monica.Repository.UnitOfWork.Services;
 
-internal sealed class DomainEventQueue(IServiceProvider services, IUnitOfWorkManager manager) : IDomainEventQueue
+internal sealed class DomainEventQueue(IServiceProvider services, UnitOfWorkManager manager) : IDomainEventQueue
 {
     private readonly Queue<Func<CancellationToken, Task>> _events = new();
     private bool _closed;
@@ -13,6 +13,7 @@ internal sealed class DomainEventQueue(IServiceProvider services, IUnitOfWorkMan
         ArgumentNullException.ThrowIfNull(domainEvent);
         if (_closed || manager.Current is null)
             throw new InvalidOperationException("Queue domain events only inside an active operation.");
+        manager.ThrowIfReadOnlyRoot("queue a domain event");
         _events.Enqueue(async token =>
         {
             foreach (var handler in services.GetServices<IDomainEventHandler<TEvent>>())

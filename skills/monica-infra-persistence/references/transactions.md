@@ -104,7 +104,7 @@ var result = await inventoryApi
 
 Declare application requests with `IQuery<TData>` / `IQuery` or `ICommand<TData>` / `ICommand` (or custom `IRequest<TResult>` with `IQueryRequest` / `ICommandRequest`; never both). Generated endpoints require intent matching the Query/Command prefix.
 
-Ordinary queries default to `None` (no root transaction), but a local Shared query joins an active caller transaction so it can read uncommitted flushed writes. Queries suppress write-side domain-event draining and automatic flushing (forbidding business writes even when explicitly set to `Automatic` for consistent reads) while keeping the same [explicit-abort contract](#business-outcomes-and-explicit-abort).
+Ordinary queries default to `None` (no root transaction), but a local Shared query joins an active caller transaction so it can read uncommitted flushed writes. A query that explicitly requests a consistency transaction is a **read-only root**: it saves nothing automatically and never publishes. Queueing a domain event, publishing a durable event, or saving changes that raise entity-change projections throws `InvalidOperationException` before anything is written, so declare a write transaction or drop the publication. The root's declaration decides: a nested read-only query inside a writable root publishes normally. Read-only remains a contract rather than SQL write detection; an explicit save that raises no projection still writes. Queries keep the same [explicit-abort contract](#business-outcomes-and-explicit-abort).
 
 ## Overrides and explicit participants
 
