@@ -12,6 +12,10 @@ namespace Monica.DevOps.Git.Providers;
 /// <summary>
 /// Base class for GitHub webhook providers.
 /// </summary>
+/// <remarks>
+/// Requests are authenticated with the configured <see cref="GitHubWebhookOption.Secret"/> and are rejected with
+/// <c>401 Unauthorized</c> while it is blank.
+/// </remarks>
 public abstract class GitHubWebhookProviderBase(
     IOptions<ModuleGitOption> options,
     ILogger logger) : GitWebhookProviderBase(logger)
@@ -63,9 +67,11 @@ public abstract class GitHubWebhookProviderBase(
 
     private bool ValidateSignature(HttpRequest request, string rawBody)
     {
-        if (string.IsNullOrWhiteSpace(Option.GitHubWebhook.Secret))
+        var secret = Option.GitHubWebhook.Secret;
+        // Without a configured secret there is nothing to verify the signature against; never accept the request.
+        if (string.IsNullOrWhiteSpace(secret))
         {
-            return true;
+            return false;
         }
 
         var signatureHeader = request.Headers["X-Hub-Signature-256"].ToString();
@@ -75,7 +81,7 @@ public abstract class GitHubWebhookProviderBase(
             return false;
         }
 
-        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(Option.GitHubWebhook.Secret));
+        using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
         var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(rawBody));
         var expected = $"sha256={Convert.ToHexString(hash).ToLowerInvariant()}";
 

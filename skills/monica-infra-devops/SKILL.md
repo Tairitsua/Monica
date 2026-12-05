@@ -11,7 +11,7 @@ Register only the independent operational workbenches required by this host; all
 
 | Task | Read |
 | --- | --- |
-| Manage disposable Git working copies, sync history, and credentials | [Git workspace](references/git-workspace.md) |
+| Manage disposable Git working copies, inbound webhooks, sync history, and credentials | [Git workspace](references/git-workspace.md) |
 | Browse and manage scoped host files | [FileOps workspace](references/fileops-workspace.md) |
 | Execute host commands or inspect terminal sessions and cancellation | [Terminal workspace](references/terminal-workspace.md) |
 | Inspect Kubernetes resources, operate Services, or publish NodePorts | [K8S operations](references/k8s-workspace.md) |
