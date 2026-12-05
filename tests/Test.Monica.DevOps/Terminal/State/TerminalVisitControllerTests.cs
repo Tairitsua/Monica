@@ -235,17 +235,15 @@ public sealed class TerminalVisitControllerTests
     {
         await using var fixture = new TerminalRuntimeFixture();
         var session = fixture.CreateSession(OWNER);
-        // The completion observer inherits the execution context captured at command admission. Marking later
-        // calls from this test lets the dispatcher hold that observer until the read below adopts the completion;
-        // unheld, either side may adopt first, and an observer that wins discards the in-flight read.
-        var fromTest = new AsyncLocal<bool>();
-        var holding = false;
+        // Arm only after foreground admission and keep the clock unadvanced. The next dispatch belongs to
+        // the completion observer; hold it once so the refresh below must adopt the completion first.
+        var holdNextDispatch = 0;
         var held = Signal();
         var released = Signal();
         var finished = Signal();
         Task Dispatch(Func<Task> work)
         {
-            if (!holding || fromTest.Value) return work();
+            if (Interlocked.Exchange(ref holdNextDispatch, 0) == 0) return work();
             held.TrySetResult();
             return HoldAsync();
             async Task HoldAsync()
@@ -259,17 +257,19 @@ public sealed class TerminalVisitControllerTests
         await controller.InitializeAsync();
         controller.SetDraft("owned command");
         await controller.StartCommandAsync();
-        holding = true;
-        fromTest.Value = true;
         var ownedProcess = Assert.Single(fixture.Factory.Processes);
         await WaitAsync(ownedProcess.Started);
-        ownedProcess.Complete();
-        await WaitAsync(held.Task);
-        await WaitForIdleAsync(fixture, session.Id);
-        await controller.RefreshAsync();
-        var intent = Assert.IsType<TerminalFocusIntent>(controller.TakeFocusIntent());
-        Assert.True(controller.IsFocusIntentCurrent(intent));
-        released.TrySetResult();
+        TerminalFocusIntent intent;
+        try
+        {
+            Interlocked.Exchange(ref holdNextDispatch, 1);
+            ownedProcess.Complete();
+            await WaitAsync(held.Task);
+            await controller.RefreshAsync();
+            intent = Assert.IsType<TerminalFocusIntent>(controller.TakeFocusIntent());
+            Assert.True(controller.IsFocusIntentCurrent(intent));
+        }
+        finally { released.TrySetResult(); }
         await WaitAsync(finished.Task);
         Assert.Null(controller.TakeFocusIntent());
         controller.SetDraft("later draft");
@@ -283,6 +283,8 @@ public sealed class TerminalVisitControllerTests
         foreignProcess.Complete();
         await WaitForIdleAsync(fixture, session.Id);
         await controller.RefreshAsync();
+        Assert.False(controller.IsRunning);
+        Assert.Equal("other visit command", controller.ActiveSession?.LastResult?.Command);
         Assert.Equal("later draft", controller.Draft);
         Assert.Null(controller.TakeFocusIntent());
     }
@@ -336,6 +338,9 @@ public sealed class TerminalVisitControllerTests
         firstProcess.Complete(7);
         await WaitAsync(adopted.Task);
         var previous = controller.ActiveSession!.LastResult;
+        Assert.NotNull(previous);
+        Assert.Equal("completed command", previous.Command);
+        Assert.Equal(7, previous.ExitCode);
         controller.TakeFocusIntent();
 
         adopted = Signal();
@@ -347,7 +352,7 @@ public sealed class TerminalVisitControllerTests
         await controller.RefreshAsync();
         Assert.Equal(previous, controller.ActiveSession!.LastResult);
         Assert.Equal("accepted but failed command", controller.ActiveSession.LastExecutionFailure?.Command);
-        Assert.NotEqual(previous!.CommandId, controller.ActiveSession.LastExecutionFailure?.CommandId);
+        Assert.NotEqual(previous.CommandId, controller.ActiveSession.LastExecutionFailure?.CommandId);
         Assert.Null(controller.OperationFailure);
         Assert.Empty(controller.Draft);
     }
