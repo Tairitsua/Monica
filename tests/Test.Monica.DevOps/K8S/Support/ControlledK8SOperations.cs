@@ -185,6 +185,7 @@ internal sealed class ControlledK8SRuntimeConfigStore(K8SRuntimeConfig initial) 
     }
 
     public void Update(K8SRuntimeConfig runtimeConfig) => _store.Update(runtimeConfig);
+    public K8SRuntimeConfig Update(K8SRuntimeConfigUpdate update) => _store.Update(update);
 }
 
 internal sealed record K8SProviderCall(

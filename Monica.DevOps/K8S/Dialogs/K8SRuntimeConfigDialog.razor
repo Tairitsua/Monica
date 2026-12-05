@@ -43,7 +43,9 @@
 
             <MudTextField T="string"
                           Label="@L["RuntimeConfigDialog:SshPassword"]"
+                          Placeholder="@L[RuntimeConfig.HasPassword ? "Workspace:CfgPassKept" : "Workspace:CfgPassUnset"]"
                           @bind-Value="_password"
+                          Disabled="@_clearPassword"
                           InputType="@(_showPassword ? InputType.Text : InputType.Password)"
                           Adornment="Adornment.End"
                           AdornmentIcon="@(_showPassword ? MoIcons.EyeOff : MoIcons.Eye)"
@@ -51,6 +53,14 @@
                           Variant="Variant.Outlined"
                           Margin="Margin.Dense"
                           Immediate="true" />
+
+            @if (RuntimeConfig.HasPassword)
+            {
+                <MudCheckBox T="bool"
+                             Label="@L["Workspace:CfgClearPass"]"
+                             @bind-Value="_clearPassword"
+                             Disabled="@(!string.IsNullOrEmpty(_password))" />
+            }
 
             <MudTextField T="string"
                           Label="@L["RuntimeConfigDialog:NamespaceScope"]"
@@ -91,7 +101,8 @@
 @code {
     [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
 
-    [Parameter] public K8SRuntimeConfig RuntimeConfig { get; set; } = new();
+    /// <summary>The current configuration to edit. The stored SSH password is not part of it and is kept unless the dialog replaces or clears it.</summary>
+    [Parameter] public K8SRuntimeConfigInfo RuntimeConfig { get; set; } = new();
 
     private bool _initialized;
     private string _masterNodesText = string.Empty;
@@ -99,6 +110,7 @@
     private string _executionNode = string.Empty;
     private string _userName = string.Empty;
     private string _password = string.Empty;
+    private bool _clearPassword;
     private bool _showPassword;
     private string _namespaceScopeText = string.Empty;
     private string _sensitiveRestrictionsText = string.Empty;
@@ -111,12 +123,11 @@
             return;
         }
 
-        var runtimeConfig = RuntimeConfig.Clone().Normalize();
+        var runtimeConfig = RuntimeConfig.Normalized();
         _masterNodesText = K8SRuntimeConfig.ToMultilineText(runtimeConfig.MasterNodes);
         _workerNodesText = K8SRuntimeConfig.ToMultilineText(runtimeConfig.WorkerNodes);
         _executionNode = runtimeConfig.ExecutionNode;
         _userName = runtimeConfig.UserName;
-        _password = runtimeConfig.Password;
         _namespaceScopeText = K8SRuntimeConfig.ToMultilineText(runtimeConfig.NamespaceScope);
         _sensitiveRestrictionsText = K8SRuntimeConfig.ToMultilineText(runtimeConfig.SensitiveOperationNameRestrictions);
         _initialized = true;
@@ -134,14 +145,15 @@
 
     private void Save()
     {
-        var result = new K8SRuntimeConfig
+        var result = new K8SRuntimeConfigUpdate
         {
             Provider = RuntimeConfig.Provider,
             MasterNodes = K8SRuntimeConfig.ParseMultiValue(_masterNodesText),
             WorkerNodes = K8SRuntimeConfig.ParseMultiValue(_workerNodesText),
             ExecutionNode = _executionNode,
             UserName = _userName,
-            Password = _password,
+            Password = string.IsNullOrWhiteSpace(_password) ? null : _password,
+            ClearPassword = _clearPassword,
             NamespaceScope = K8SRuntimeConfig.ParseMultiValue(_namespaceScopeText),
             SensitiveOperationNameRestrictions = K8SRuntimeConfig.ParseMultiValue(_sensitiveRestrictionsText)
         }.Normalize();
