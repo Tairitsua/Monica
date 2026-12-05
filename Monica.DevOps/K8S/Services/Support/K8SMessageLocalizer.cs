@@ -7,7 +7,7 @@ namespace Monica.DevOps.K8S.Services.Support;
 
 public class K8SMessageLocalizer(IStringLocalizer<K8SResource> localizer)
 {
-    public string GetRuntimeConfigSavedMessage(K8SRuntimeConfig runtimeConfig)
+    public string GetRuntimeConfigSavedMessage(K8SRuntimeConfigUpdate runtimeConfig)
     {
         return runtimeConfig.NamespaceScope.Count == 0
             ? localizer["Messages:RuntimeConfigSavedAllNamespaces"].Value
@@ -33,6 +33,7 @@ public class K8SMessageLocalizer(IStringLocalizer<K8SResource> localizer)
             K8SMessageCode.ExecutionNodeRequired => localizer["GeneratedMessages:ExecutionNodeRequired"].Value,
             K8SMessageCode.SshUserNameRequired => localizer["GeneratedMessages:SshUserNameRequired"].Value,
             K8SMessageCode.SshPasswordRequired => localizer["GeneratedMessages:SshPasswordRequired"].Value,
+            K8SMessageCode.PasswordUpdateConflict => localizer["GeneratedMessages:PasswordUpdateConflict"].Value,
             K8SMessageCode.NamespaceRequired => localizer["GeneratedMessages:NamespaceRequired"].Value,
             K8SMessageCode.NamespaceOutsideScope => localizer["GeneratedMessages:NamespaceOutsideScope", arguments[0]].Value,
             K8SMessageCode.ServiceNotFound => localizer["GeneratedMessages:ServiceNotFound", arguments[0], arguments[1]].Value,

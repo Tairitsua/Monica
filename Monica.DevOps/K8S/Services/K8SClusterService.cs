@@ -16,33 +16,23 @@ public class K8SClusterService(
     IK8SProvider provider,
     ILogger<K8SClusterService> logger)
 {
-    public Task<K8SRuntimeConfig> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
+    public Task<K8SRuntimeConfigInfo> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(runtimeConfigStore.GetCurrent());
+        return Task.FromResult(K8SRuntimeConfigInfo.From(runtimeConfigStore.GetCurrent()));
     }
 
-    public Task UpdateRuntimeConfigAsync(K8SRuntimeConfig runtimeConfig, CancellationToken cancellationToken = default)
+    public Task UpdateRuntimeConfigAsync(K8SRuntimeConfigUpdate runtimeConfig, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(runtimeConfig);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(runtimeConfig.ResolvedExecutionNode))
-        {
-            throw K8SOperationException.ExecutionNodeRequired();
-        }
-
-        if (string.IsNullOrWhiteSpace(runtimeConfig.UserName))
-        {
-            throw K8SOperationException.SshUserNameRequired();
-        }
-
-        runtimeConfigStore.Update(runtimeConfig);
+        var stored = runtimeConfigStore.Update(runtimeConfig);
         logger.LogInformation(
             "Updated K8S runtime configuration. Execution node: {ExecutionNode}. Namespace scope count: {NamespaceCount}. Restriction count: {RestrictionCount}",
-            runtimeConfig.ResolvedExecutionNode,
-            runtimeConfig.NamespaceScope.Count,
-            runtimeConfig.SensitiveOperationNameRestrictions.Count);
+            stored.ResolvedExecutionNode,
+            stored.NamespaceScope.Count,
+            stored.SensitiveOperationNameRestrictions.Count);
 
         return Task.CompletedTask;
     }

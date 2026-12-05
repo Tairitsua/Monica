@@ -1,3 +1,4 @@
+using Monica.DevOps.K8S.Models;
 using Monica.DevOps.K8S.State;
 using Test.Monica.DevOps.K8S.Support;
 using Xunit;
@@ -6,13 +7,28 @@ namespace Test.Monica.DevOps.K8S.State;
 
 public sealed class K8SRuntimeConfigVisitControllerTests
 {
+    private const string STORED_PASSWORD = "fixture-secret";
+
+    [Fact]
+    public async Task Load_WhenPasswordIsStored_ShouldKeepItOutOfTheDraft()
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+
+        await visit.LoadAsync();
+
+        Assert.Null(visit.Draft!.Password);
+        Assert.False(visit.Draft.ClearPassword);
+        Assert.True(visit.HasPassword);
+        Assert.False(visit.IsDirty);
+    }
+
     [Fact]
     public async Task Save_WhenDraftChanges_ShouldNormalizeStoreWithoutConnecting()
     {
         var fixture = new K8SStateFixture();
         await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
         await visit.LoadAsync();
-        visit.Draft!.Password = string.Empty;
         visit.NamespaceScope = "alpha; ALPHA, beta";
         visit.NameKeywords = "api; API";
         visit.ShowPassword = true;
@@ -22,11 +38,71 @@ public sealed class K8SRuntimeConfigVisitControllerTests
         var config = fixture.Store.GetCurrent();
         Assert.Equal(new[] { "alpha", "beta" }, config.NamespaceScope);
         Assert.Equal("api", Assert.Single(config.SensitiveOperationNameRestrictions));
-        Assert.Empty(config.Password);
+        Assert.Equal(STORED_PASSWORD, config.Password);
         Assert.Empty(fixture.Provider.Commands);
         Assert.True(visit.Saved);
         Assert.False(visit.IsDirty);
         Assert.False(visit.ShowPassword);
+        Assert.True(visit.HasPassword);
+    }
+
+    [Fact]
+    public async Task Save_WhenNewPasswordIsEntered_ShouldReplaceStoredPasswordAndDropItFromTheDraft()
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+        await visit.LoadAsync();
+        visit.Draft!.Password = "rotated-secret";
+
+        Assert.Contains(K8SRuntimeConfigField.Password, visit.ChangedFields);
+
+        await visit.SaveAsync();
+
+        Assert.Equal("rotated-secret", fixture.Store.GetCurrent().Password);
+        Assert.Null(visit.Draft!.Password);
+        Assert.True(visit.HasPassword);
+        Assert.False(visit.IsDirty);
+        Assert.False(visit.ShowPassword);
+        Assert.True(visit.Saved);
+        Assert.Empty(fixture.Provider.Commands);
+    }
+
+    [Fact]
+    public async Task Save_WhenClearPasswordIsChecked_ShouldClearStoredPassword()
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+        await visit.LoadAsync();
+        visit.Draft!.ClearPassword = true;
+
+        Assert.Contains(K8SRuntimeConfigField.Password, visit.ChangedFields);
+
+        await visit.SaveAsync();
+
+        Assert.Empty(fixture.Store.GetCurrent().Password);
+        Assert.False(visit.HasPassword);
+        Assert.False(visit.Draft!.ClearPassword);
+        Assert.False(visit.IsDirty);
+        Assert.True(visit.Saved);
+        Assert.Empty(fixture.Provider.Commands);
+    }
+
+    [Fact]
+    public async Task Save_WhenPasswordWasRotatedElsewhere_ShouldKeepTheRotatedPassword()
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+        await visit.LoadAsync();
+        var rotated = fixture.Store.GetCurrent();
+        rotated.Password = "rotated-elsewhere";
+        fixture.Store.Update(rotated);
+        visit.NameKeywords = "api";
+
+        await visit.SaveAsync();
+
+        var saved = fixture.Store.GetCurrent();
+        Assert.Equal("rotated-elsewhere", saved.Password);
+        Assert.Equal("api", Assert.Single(saved.SensitiveOperationNameRestrictions));
     }
 
     [Fact]
@@ -83,6 +159,7 @@ public sealed class K8SRuntimeConfigVisitControllerTests
 
         Assert.Empty(visit.Draft!.ExecutionNode);
         Assert.Equal(originalNode, fixture.Store.GetCurrent().ExecutionNode);
+        Assert.Equal(STORED_PASSWORD, fixture.Store.GetCurrent().Password);
         Assert.True(visit.IsDirty);
         Assert.NotNull(visit.Failure);
         Assert.False(visit.Saved);
@@ -114,18 +191,19 @@ public sealed class K8SRuntimeConfigVisitControllerTests
     }
 
     [Fact]
-    public async Task Dispose_WhenDraftWasRevealed_ShouldClearOwnedCredentialReferences()
+    public async Task Dispose_WhenDraftHeldANewPassword_ShouldClearOwnedCredentialReferences()
     {
         var fixture = new K8SStateFixture();
         var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
         await visit.LoadAsync();
         var draft = visit.Draft!;
+        draft.Password = "unsaved-secret";
         visit.ShowPassword = true;
 
         await visit.DisposeAsync();
 
-        Assert.Empty(draft.Password);
+        Assert.Null(draft.Password);
         Assert.Null(visit.Draft);
-        Assert.NotEmpty(fixture.Store.GetCurrent().Password);
+        Assert.Equal(STORED_PASSWORD, fixture.Store.GetCurrent().Password);
     }
 }

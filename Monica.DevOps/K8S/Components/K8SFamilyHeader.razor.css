@@ -1738,6 +1738,16 @@
     font-weight: 500;
 }
 
+.k8-page ::deep .k8-field .k8-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
 .k8-page ::deep .k8-parsed-chips {
     display: flex;
     flex-wrap: wrap;

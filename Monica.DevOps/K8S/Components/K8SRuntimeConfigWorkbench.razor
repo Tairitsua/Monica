@@ -39,6 +39,8 @@
                 _evidence.Capture.ExecutionUserName == normalized.UserName;
             var missing = observed is null ? 0 : normalized.NamespaceScope.Count(ns => !observed.Contains(ns));
             var dirty = _visit.ChangedFields;
+            // The password field is incomplete only when nothing would provide one after saving: no new value, no stored value and no explicit clear.
+            var missingPassword = !draft.ProvidesPassword && !draft.ClearPassword && !_visit.HasPassword;
 
             <section class="k8-sig k8-cfg-sig" aria-label="@L["Workspace:CfgImpactLabel"]">
                 <K8SDecision Label="@L["Workspace:CfgImpactLabel"]" Badge="@(dirty.Count > 0 ? L["Workspace:CfgDraftBadge"].Value : null)"
@@ -146,15 +148,25 @@
                                 <div class="k8-pass-wrap">
                                     <input id="k8-ssh-pass" type="@(_visit.ShowPassword ? "text" : "password")" class="k8-input mono" spellcheck="false"
                                            autocomplete="new-password" aria-describedby="k8-pass-help"
-                                           aria-invalid="@(string.IsNullOrWhiteSpace(draft.Password) ? "true" : null)"
-                                           @bind="draft.Password" @bind:event="oninput" disabled="@_visit.IsBusy" />
+                                           placeholder="@L[_visit.HasPassword ? "Workspace:CfgPassKept" : "Workspace:CfgPassUnset"]"
+                                           aria-invalid="@(missingPassword ? "true" : null)"
+                                           @bind="draft.Password" @bind:event="oninput" disabled="@(_visit.IsBusy || draft.ClearPassword)" />
                                     <button type="button" class="k8-icon-button k8-pass-btn" aria-label="@L[_visit.ShowPassword ? "Workspace:CfgHidePass" : "Workspace:CfgShowPass"]"
                                             aria-pressed="@(_visit.ShowPassword ? "true" : "false")" @onclick="() => _visit.ShowPassword = !_visit.ShowPassword">
                                         <MoIcon Icon="@(_visit.ShowPassword ? MoIcons.EyeOff : MoIcons.Eye)" Size="15px" />
                                     </button>
                                 </div>
                                 <p id="k8-pass-help" class="k8-field-help">@L["Workspace:CfgFieldPassHelp"]</p>
-                                @if (string.IsNullOrWhiteSpace(draft.Password)) { <p class="k8-field-err">@L["Workspace:CfgErrPassRequired"]</p> }
+                                @if (_visit.HasPassword)
+                                {
+                                    <label class="k8-check-label" for="k8-ssh-pass-clear">
+                                        <input id="k8-ssh-pass-clear" type="checkbox" class="k8-check"
+                                               @bind="draft.ClearPassword" disabled="@(_visit.IsBusy || draft.ProvidesPassword)" />
+                                        @L["Workspace:CfgClearPass"]
+                                    </label>
+                                    @if (draft.ClearPassword) { <p id="k8-pass-clear-help" class="k8-field-help">@L["Workspace:CfgClearPassHelp"]</p> }
+                                }
+                                @if (missingPassword) { <p class="k8-field-err">@L["Workspace:CfgErrPassRequired"]</p> }
                             </div>
                         </div>
                         <details class="k8-cfg-addr">
@@ -238,7 +250,7 @@
     private K8SNamespaceEvidence? _evidence;
     private bool _disposed;
     private bool CanSave => !_visit.IsBusy && _visit.IsDirty && _visit.Draft is not null &&
-        _visit.BuildDraft() is { ResolvedExecutionNode.Length: > 0 } draft && !string.IsNullOrWhiteSpace(draft.Password);
+        _visit.BuildDraft() is { ResolvedExecutionNode.Length: > 0 } draft && (draft.ProvidesPassword || draft.ClearPassword || _visit.HasPassword);
 
     private (string Key, MoVisualRole Role) CaptureStatus => _evidence is null
         ? ("Workspace:NoCapture", MoVisualRole.Neutral)
@@ -267,7 +279,7 @@
 
     private void UpdateContext()
     {
-        var next = K8SWorkspaceContext.From(_visit.BuildDraft());
+        var next = K8SWorkspaceContext.From(_visit.BuildDraft().ToInfo(_visit.HasPassword));
         if (Context.Execution is { } previous && (previous.Node != next.Node || previous.UserName != next.UserName) && Context.Evidence is not null)
             Context.CaptureStale = true;
         Context.Execution = next;
@@ -283,7 +295,7 @@
         ? L["Workspace:CfgImpactUnrestrictedUnit"] : impact is not null
             ? L["Workspace:CfgImpactUnit", _evidence!.Services.Length, _evidence.Capture.Namespace] : L["Workspace:CfgFactKeywords"];
 
-    private IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> ExecutionFacts(K8SRuntimeConfig draft,
+    private IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> ExecutionFacts(K8SRuntimeConfigUpdate draft,
         (string Address, K8SExecutionNodeSource Source) target, IReadOnlySet<string>? observed, int missing) =>
     [
         (L["Workspace:CfgFactExec"], target.Address.Length > 0 ? target.Address : "—",

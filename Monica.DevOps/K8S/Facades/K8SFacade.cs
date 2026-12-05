@@ -17,7 +17,8 @@ public class K8SFacade(
     IStringLocalizer<K8SResource> localizer,
     ILogger<K8SFacade> logger)
 {
-    public Task<Result<K8SRuntimeConfig>> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
+    /// <summary>Reads the current runtime configuration without the stored SSH password.</summary>
+    public Task<Result<K8SRuntimeConfigInfo>> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(
             () => clusterService.GetRuntimeConfigAsync(cancellationToken),
@@ -25,7 +26,13 @@ public class K8SFacade(
             "Failed to load K8S runtime configuration.");
     }
 
-    public Task<Result> SaveRuntimeConfigAsync(K8SRuntimeConfig runtimeConfig, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Replaces the non-secret runtime configuration settings and changes the stored SSH password as the update
+    /// specifies. A null or blank <see cref="K8SRuntimeConfigUpdate.Password"/> keeps the stored password, and
+    /// <see cref="K8SRuntimeConfigUpdate.ClearPassword"/> removes it; supplying both fails with
+    /// <see cref="ResultStatus.BadRequest"/>.
+    /// </summary>
+    public Task<Result> SaveRuntimeConfigAsync(K8SRuntimeConfigUpdate runtimeConfig, CancellationToken cancellationToken = default)
     {
         var normalizedConfig = runtimeConfig.Clone().Normalize();
         return ExecuteAsync(

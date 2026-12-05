@@ -59,17 +59,17 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                 .WithName("GetK8SRuntimeConfig")
                 .WithTags(tagName)
                 .WithSummary("Gets the current K8S runtime configuration")
-                .WithDescription("Returns the current K8S runtime configuration used by the mixed Monica K8S module.");
+                .WithDescription("Returns the current K8S runtime configuration used by the mixed Monica K8S module without the stored SSH password; hasPassword reports whether one is configured.");
 
             endpoints.MapPut("/k8s/runtime-config",
-                    async ([FromBody] K8SRuntimeConfig runtimeConfig,
+                    async ([FromBody] K8SRuntimeConfigUpdate runtimeConfig,
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveRuntimeConfigAsync(runtimeConfig, cancellationToken)).GetResponse())
                 .WithName("UpdateK8SRuntimeConfig")
                 .WithTags(tagName)
                 .WithSummary("Updates the K8S runtime configuration")
-                .WithDescription("Updates the runtime K8S access settings including node addresses, execution node, credentials, and namespace scope.");
+                .WithDescription("Updates the runtime K8S access settings including node addresses, execution node, credentials, and namespace scope. Omit password to keep the stored SSH password; set clearPassword to remove it.");
 
             endpoints.MapGet("/k8s/namespaces",
                     async ([FromServices] K8SFacade facade, CancellationToken cancellationToken) =>

@@ -26,4 +26,16 @@ public class K8SRuntimeConfigStore(IOptions<Modules.ModuleK8SOption> options) : 
             _current = runtimeConfig.Clone();
         }
     }
+
+    public K8SRuntimeConfig Update(K8SRuntimeConfigUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        lock (_syncRoot)
+        {
+            // ApplyTo throws before assignment, so a rejected update leaves _current unchanged.
+            _current = update.ApplyTo(_current);
+            return _current.Clone();
+        }
+    }
 }

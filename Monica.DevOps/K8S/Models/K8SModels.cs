@@ -96,6 +96,11 @@ public static class K8SResourceTypeExtensions
     }
 }
 
+/// <summary>
+/// The complete K8S connection configuration, including the SSH password. The module uses it in process to
+/// connect and never returns it to API or UI callers: reads expose <see cref="K8SRuntimeConfigInfo"/>, and writes
+/// accept <see cref="K8SRuntimeConfigUpdate"/>.
+/// </summary>
 public class K8SRuntimeConfig
 {
     public K8SProviderKind Provider { get; set; } = K8SProviderKind.SshRemoteKubectl;
@@ -114,13 +119,24 @@ public class K8SRuntimeConfig
     public string ResolvedExecutionNode => ExecutionTarget.Address;
 
     internal (string Address, K8SExecutionNodeSource Source) ExecutionTarget =>
-        !string.IsNullOrWhiteSpace(ExecutionNode) ? (ExecutionNode.Trim(), K8SExecutionNodeSource.Explicit) :
-        MasterNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } master ? (master.Trim(), K8SExecutionNodeSource.Master) :
-        WorkerNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } worker ? (worker.Trim(), K8SExecutionNodeSource.Worker) :
+        ResolveExecutionTarget(ExecutionNode, MasterNodes, WorkerNodes);
+
+    /// <summary>Resolves the effective SSH address from an explicit override, the master pool, and then the worker pool.</summary>
+    internal static (string Address, K8SExecutionNodeSource Source) ResolveExecutionTarget(
+        string executionNode,
+        IReadOnlyList<string> masterNodes,
+        IReadOnlyList<string> workerNodes) =>
+        !string.IsNullOrWhiteSpace(executionNode) ? (executionNode.Trim(), K8SExecutionNodeSource.Explicit) :
+        masterNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } master ? (master.Trim(), K8SExecutionNodeSource.Master) :
+        workerNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } worker ? (worker.Trim(), K8SExecutionNodeSource.Worker) :
         (string.Empty, K8SExecutionNodeSource.Missing);
 
     public string UserName { get; set; } = "root";
 
+    /// <summary>
+    /// Gets or sets the SSH password used to connect to the execution node. The value never leaves the process
+    /// through a read; callers that supply this type only write it.
+    /// </summary>
     public string Password { get; set; } = string.Empty;
 
     public List<string> NamespaceScope { get; set; } = [];
@@ -161,6 +177,17 @@ public class K8SRuntimeConfig
 
     public void ValidateForConnection()
     {
+        ValidateForSave();
+
+        if (string.IsNullOrWhiteSpace(Password))
+        {
+            throw K8SOperationException.SshPasswordRequired();
+        }
+    }
+
+    /// <summary>Rejects a configuration that cannot be saved because it has no execution node or SSH user name.</summary>
+    internal void ValidateForSave()
+    {
         if (string.IsNullOrWhiteSpace(ResolvedExecutionNode))
         {
             throw K8SOperationException.ExecutionNodeRequired();
@@ -169,11 +196,6 @@ public class K8SRuntimeConfig
         if (string.IsNullOrWhiteSpace(UserName))
         {
             throw K8SOperationException.SshUserNameRequired();
-        }
-
-        if (string.IsNullOrWhiteSpace(Password))
-        {
-            throw K8SOperationException.SshPasswordRequired();
         }
     }
 
@@ -233,13 +255,204 @@ public class K8SRuntimeConfig
         return string.Join(Environment.NewLine, NormalizeList(values));
     }
 
-    private static List<string> NormalizeList(IEnumerable<string>? values)
+    /// <summary>Trims, drops blanks, and removes case-insensitive duplicates; the runtime configuration views and updates share this normalization.</summary>
+    internal static List<string> NormalizeList(IEnumerable<string>? values)
     {
         var combined = values == null
             ? string.Empty
             : string.Join(Environment.NewLine, values);
 
         return ParseMultiValue(combined);
+    }
+}
+
+/// <summary>
+/// The credential-free view of the current K8S runtime configuration that reads return to API and UI callers.
+/// </summary>
+public sealed class K8SRuntimeConfigInfo
+{
+    public K8SProviderKind Provider { get; init; } = K8SProviderKind.SshRemoteKubectl;
+
+    public List<string> MasterNodes { get; init; } = [];
+
+    public List<string> WorkerNodes { get; init; } = [];
+
+    /// <summary>Gets the explicitly configured SSH address. A blank value selects the node pool fallback.</summary>
+    public string ExecutionNode { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the first configured SSH address from the explicit override, masters, and then workers.
+    /// Returns an empty string when no address is configured.
+    /// </summary>
+    public string ResolvedExecutionNode => ExecutionTarget.Address;
+
+    internal (string Address, K8SExecutionNodeSource Source) ExecutionTarget =>
+        K8SRuntimeConfig.ResolveExecutionTarget(ExecutionNode, MasterNodes, WorkerNodes);
+
+    public string UserName { get; init; } = string.Empty;
+
+    /// <summary>Gets whether a non-empty SSH password is stored. Its value is never exposed.</summary>
+    public bool HasPassword { get; init; }
+
+    public List<string> NamespaceScope { get; init; } = [];
+
+    public List<string> SensitiveOperationNameRestrictions { get; init; } = [];
+
+    /// <summary>Returns this view with its lists and identifiers normalized by the stored configuration's rules.</summary>
+    internal K8SRuntimeConfigInfo Normalized() => K8SRuntimeConfigUpdate.From(this).Normalize().ToInfo(HasPassword);
+
+    internal static K8SRuntimeConfigInfo From(K8SRuntimeConfig config)
+    {
+        return new K8SRuntimeConfigInfo
+        {
+            Provider = config.Provider,
+            MasterNodes = [.. config.MasterNodes],
+            WorkerNodes = [.. config.WorkerNodes],
+            ExecutionNode = config.ExecutionNode,
+            UserName = config.UserName,
+            HasPassword = !string.IsNullOrWhiteSpace(config.Password),
+            NamespaceScope = [.. config.NamespaceScope],
+            SensitiveOperationNameRestrictions = [.. config.SensitiveOperationNameRestrictions]
+        };
+    }
+}
+
+/// <summary>
+/// One replacement of the non-secret K8S runtime configuration settings together with an optional change of
+/// its SSH password. Submit it to <c>PUT /k8s/runtime-config</c> or <see cref="Facades.K8SFacade.SaveRuntimeConfigAsync"/>.
+/// Start editing from a read with <see cref="From(K8SRuntimeConfigInfo)"/>, which keeps every current value.
+/// </summary>
+public sealed class K8SRuntimeConfigUpdate
+{
+    public K8SProviderKind Provider { get; set; } = K8SProviderKind.SshRemoteKubectl;
+
+    public List<string> MasterNodes { get; set; } = [];
+
+    public List<string> WorkerNodes { get; set; } = [];
+
+    /// <summary>Gets or sets the explicitly configured SSH address. A blank value selects the node pool fallback.</summary>
+    public string ExecutionNode { get; set; } = string.Empty;
+
+    public string UserName { get; set; } = "root";
+
+    /// <summary>
+    /// Gets or sets the new SSH password. A null, omitted, or blank value keeps the stored password, so a
+    /// submitter never needs the current password. A value cannot be combined with <see cref="ClearPassword"/>.
+    /// </summary>
+    public string? Password { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether to remove the stored password. The module cannot connect until a new password is saved.
+    /// </summary>
+    public bool ClearPassword { get; set; }
+
+    public List<string> NamespaceScope { get; set; } = [];
+
+    public List<string> SensitiveOperationNameRestrictions { get; set; } = [];
+
+    /// <summary>Gets the first configured SSH address from the explicit override, masters, and then workers. Returns an empty string when no address is configured.</summary>
+    public string ResolvedExecutionNode => ExecutionTarget.Address;
+
+    internal (string Address, K8SExecutionNodeSource Source) ExecutionTarget =>
+        K8SRuntimeConfig.ResolveExecutionTarget(ExecutionNode, MasterNodes, WorkerNodes);
+
+    /// <summary>Gets whether this update supplies a new password.</summary>
+    internal bool ProvidesPassword => !string.IsNullOrWhiteSpace(Password);
+
+    /// <summary>Creates an update that keeps every current value of <paramref name="info"/>, including the stored password.</summary>
+    public static K8SRuntimeConfigUpdate From(K8SRuntimeConfigInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        return new K8SRuntimeConfigUpdate
+        {
+            Provider = info.Provider,
+            MasterNodes = [.. info.MasterNodes],
+            WorkerNodes = [.. info.WorkerNodes],
+            ExecutionNode = info.ExecutionNode,
+            UserName = info.UserName,
+            NamespaceScope = [.. info.NamespaceScope],
+            SensitiveOperationNameRestrictions = [.. info.SensitiveOperationNameRestrictions]
+        };
+    }
+
+    public K8SRuntimeConfigUpdate Clone()
+    {
+        return new K8SRuntimeConfigUpdate
+        {
+            Provider = Provider,
+            MasterNodes = [.. MasterNodes],
+            WorkerNodes = [.. WorkerNodes],
+            ExecutionNode = ExecutionNode,
+            UserName = UserName,
+            Password = Password,
+            ClearPassword = ClearPassword,
+            NamespaceScope = [.. NamespaceScope],
+            SensitiveOperationNameRestrictions = [.. SensitiveOperationNameRestrictions]
+        };
+    }
+
+    /// <summary>Normalizes lists and identifiers in place with the same rules as the stored configuration.</summary>
+    public K8SRuntimeConfigUpdate Normalize()
+    {
+        MasterNodes = K8SRuntimeConfig.NormalizeList(MasterNodes);
+        WorkerNodes = K8SRuntimeConfig.NormalizeList(WorkerNodes);
+        NamespaceScope = K8SRuntimeConfig.NormalizeList(NamespaceScope);
+        SensitiveOperationNameRestrictions = K8SRuntimeConfig.NormalizeList(SensitiveOperationNameRestrictions);
+        ExecutionNode = ExecutionNode.Trim();
+        UserName = UserName.Trim();
+
+        if (string.IsNullOrWhiteSpace(UserName))
+        {
+            UserName = "root";
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Applies this update to <paramref name="current"/> and returns the normalized replacement. The stored
+    /// password is kept unless this update replaces or clears it.
+    /// </summary>
+    /// <exception cref="K8SOperationException">This update supplies and clears a password at the same time, or
+    /// the replacement has no execution node or no SSH user name.</exception>
+    public K8SRuntimeConfig ApplyTo(K8SRuntimeConfig current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+
+        if (ClearPassword && ProvidesPassword)
+        {
+            throw K8SOperationException.PasswordUpdateConflict();
+        }
+
+        var replacement = new K8SRuntimeConfig
+        {
+            Provider = Provider,
+            MasterNodes = MasterNodes,
+            WorkerNodes = WorkerNodes,
+            ExecutionNode = ExecutionNode,
+            UserName = UserName,
+            Password = ClearPassword ? string.Empty : ProvidesPassword ? Password! : current.Password,
+            NamespaceScope = NamespaceScope,
+            SensitiveOperationNameRestrictions = SensitiveOperationNameRestrictions
+        }.Normalize();
+        replacement.ValidateForSave();
+        return replacement;
+    }
+
+    /// <summary>Projects this update as it reads back after a successful save. <paramref name="storedHasPassword"/> describes the configuration before that save.</summary>
+    internal K8SRuntimeConfigInfo ToInfo(bool storedHasPassword)
+    {
+        return new K8SRuntimeConfigInfo
+        {
+            Provider = Provider,
+            MasterNodes = [.. MasterNodes],
+            WorkerNodes = [.. WorkerNodes],
+            ExecutionNode = ExecutionNode,
+            UserName = UserName,
+            HasPassword = ClearPassword ? false : ProvidesPassword || storedHasPassword,
+            NamespaceScope = [.. NamespaceScope],
+            SensitiveOperationNameRestrictions = [.. SensitiveOperationNameRestrictions]
+        };
     }
 }
 
