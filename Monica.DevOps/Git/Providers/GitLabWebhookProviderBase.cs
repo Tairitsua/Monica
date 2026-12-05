@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -10,6 +12,10 @@ namespace Monica.DevOps.Git.Providers;
 /// <summary>
 /// Base class for GitLab webhook providers.
 /// </summary>
+/// <remarks>
+/// Requests are authenticated with the configured <see cref="GitLabWebhookOption.Token"/> and are rejected with
+/// <c>401 Unauthorized</c> while it is blank.
+/// </remarks>
 public abstract class GitLabWebhookProviderBase(
     IOptions<ModuleGitOption> options,
     ILogger logger) : GitWebhookProviderBase(logger)
@@ -62,7 +68,11 @@ public abstract class GitLabWebhookProviderBase(
 
     private bool ValidateToken(string token)
     {
-        return string.IsNullOrWhiteSpace(Option.GitLabWebhook.Token)
-               || string.Equals(Option.GitLabWebhook.Token, token, StringComparison.Ordinal);
+        var expected = Option.GitLabWebhook.Token;
+        // Without a configured token there is nothing to compare against; never accept the request.
+        return !string.IsNullOrWhiteSpace(expected)
+               && CryptographicOperations.FixedTimeEquals(
+                   Encoding.UTF8.GetBytes(expected),
+                   Encoding.UTF8.GetBytes(token));
     }
 }

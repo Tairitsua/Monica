@@ -45,6 +45,29 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
         module.Require<ModuleHostedService>();
     }
 
+    /// <summary>
+    /// Requires the secret of each enabled built-in webhook provider so that its requests can be authenticated.
+    /// </summary>
+    /// <inheritdoc />
+    public override void ValidateOptions(ModuleGitOption options, string? profileName)
+    {
+        if (options.GitHubWebhook.IsEnabled && string.IsNullOrWhiteSpace(options.GitHubWebhook.Secret))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(ModuleGitOption.GitHubWebhook)}.{nameof(GitHubWebhookOption.Secret)} must be configured with " +
+                $"non-blank text because the built-in GitHub webhook provider is enabled. " +
+                $"Set it through {nameof(ModuleGitRegistrationExtensions.UseGitHubWebhookProvider)}(options => options.Secret = ...).");
+        }
+
+        if (options.GitLabWebhook.IsEnabled && string.IsNullOrWhiteSpace(options.GitLabWebhook.Token))
+        {
+            throw new InvalidOperationException(
+                $"{nameof(ModuleGitOption.GitLabWebhook)}.{nameof(GitLabWebhookOption.Token)} must be configured with " +
+                $"non-blank text because the built-in GitLab webhook provider is enabled. " +
+                $"Set it through {nameof(ModuleGitRegistrationExtensions.UseGitLabWebhookProvider)}(options => options.Token = ...).");
+        }
+    }
+
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleGitOption> context)
     {
@@ -180,10 +203,15 @@ public static class ModuleGitRegistrationExtensions
     /// <summary>
     /// Enables the built-in GitHub webhook provider.
     /// </summary>
+    /// <remarks>
+    /// The provider authenticates requests with <see cref="GitHubWebhookOption.Secret"/>. Composition fails while it
+    /// is blank.
+    /// </remarks>
     public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitHubWebhookProvider(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitHubWebhookOption>? configure = null)
     {
         module.Configure(options =>
         {
+            options.GitHubWebhook.IsEnabled = true;
             configure?.Invoke(options.GitHubWebhook);
         });
 
@@ -198,10 +226,15 @@ public static class ModuleGitRegistrationExtensions
     /// <summary>
     /// Enables the built-in GitLab webhook provider.
     /// </summary>
+    /// <remarks>
+    /// The provider authenticates requests with <see cref="GitLabWebhookOption.Token"/>. Composition fails while it
+    /// is blank.
+    /// </remarks>
     public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitLabWebhookProvider(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitLabWebhookOption>? configure = null)
     {
         module.Configure(options =>
         {
+            options.GitLabWebhook.IsEnabled = true;
             configure?.Invoke(options.GitLabWebhook);
         });
 
@@ -216,6 +249,11 @@ public static class ModuleGitRegistrationExtensions
     /// <summary>
     /// Registers a custom webhook provider.
     /// </summary>
+    /// <remarks>
+    /// The provider owns the authentication of its requests. A provider derived from
+    /// <see cref="GitHubWebhookProviderBase"/> or <see cref="GitLabWebhookProviderBase"/> authenticates with the
+    /// matching built-in secret and rejects every request while it is blank.
+    /// </remarks>
     public static ModuleRegistration<ModuleGit, ModuleGitOption> AddWebhookProvider<TProvider>(this ModuleRegistration<ModuleGit, ModuleGitOption> module, string? registrationKey = null)
         where TProvider : class, IGitWebhookProvider
     {

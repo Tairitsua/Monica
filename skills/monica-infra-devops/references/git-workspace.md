@@ -34,3 +34,13 @@ builder.AddMonica(monica =>
 
 - `/git-credentials` and `GitFacade.GetRepositoryReferencesAsync()` expose registered credential metadata (ID, auth kind, username, token/password presence) and resolver precedence (descending `Order`, then case-insensitive resolver ID; first non-null resolver wins).
 - Presence is not proof of valid authentication. Built-in redaction strips configured token/password literals and common URL secrets from retained operation errors, but is not an arbitrary-secret scanner—keep credentials out of UI payloads and screenshots.
+
+## Inbound webhooks
+
+`POST /git/webhooks/{provider}` hands each request to the registered provider whose `RouteSegment` matches. The route is optional: set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault`, and keep the `Webhook` sync trigger enabled for requests to be processed.
+
+- **Built-in providers:** `UseGitHubWebhookProvider(options => options.Secret = ...)` and `UseGitLabWebhookProvider(options => options.Token = ...)` handle push events. Each secret is required: `AddMonica` fails composition while it is blank. GitHub verifies the `X-Hub-Signature-256` HMAC of the raw body and GitLab compares the `X-Gitlab-Token` header in constant time; a request that fails validation returns `401`.
+- **Derived providers:** a provider derived from `GitHubWebhookProviderBase` or `GitLabWebhookProviderBase` authenticates with the same secret and returns `401` for every request while it is blank.
+- **Custom providers:** `AddWebhookProvider<TProvider>()` registers a provider that implements `IGitWebhookProvider` and owns its own request authentication.
+
+An authenticated push that matches a registered repository synchronizes it with the `Webhook` trigger; one with no matching repository returns `404`.
