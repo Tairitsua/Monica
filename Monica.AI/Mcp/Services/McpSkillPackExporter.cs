@@ -36,6 +36,9 @@ internal sealed class McpSkillPackExporter
     /// <summary>
     /// Renders the skill pack for one local HTTP MCP server.
     /// </summary>
+    /// <remarks>
+    /// The endpoint is embedded in each helper script as a quoted literal of that script's shell language.
+    /// </remarks>
     /// <param name="serverName">Logical MCP server name in the local catalog.</param>
     /// <param name="endpointUrl">Absolute HTTP endpoint the helper scripts call by default.</param>
     /// <returns>The rendered pack with deterministic file contents.</returns>
@@ -264,7 +267,7 @@ internal sealed class McpSkillPackExporter
         return BASH_SCRIPT_TEMPLATE
             .Replace("__SERVER_NAME__", entry.Definition.Name)
             .Replace("__ENVVAR__", DeriveEndpointEnvironmentVariable(entry.Definition.Name))
-            .Replace("__ENDPOINT__", endpointUrl.AbsoluteUri);
+            .Replace("__ENDPOINT__", ToBashSingleQuotedLiteral(endpointUrl.AbsoluteUri));
     }
 
     private static string RenderPowerShellScript(LocalMcpServerEntry entry, Uri endpointUrl)
@@ -272,7 +275,24 @@ internal sealed class McpSkillPackExporter
         return POWERSHELL_SCRIPT_TEMPLATE
             .Replace("__SERVER_NAME__", entry.Definition.Name)
             .Replace("__ENVVAR__", DeriveEndpointEnvironmentVariable(entry.Definition.Name))
-            .Replace("__ENDPOINT__", endpointUrl.AbsoluteUri);
+            .Replace("__ENDPOINT__", ToPowerShellSingleQuotedLiteral(endpointUrl.AbsoluteUri));
+    }
+
+    /// <summary>
+    /// Quotes a value as one single-quoted bash word, the form in which bash treats every character literally.
+    /// </summary>
+    private static string ToBashSingleQuotedLiteral(string value)
+    {
+        return "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+    }
+
+    /// <summary>
+    /// Quotes a value as one single-quoted PowerShell string literal, in which nothing is interpolated
+    /// and an apostrophe is the only character that needs escaping.
+    /// </summary>
+    private static string ToPowerShellSingleQuotedLiteral(string value)
+    {
+        return "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
     }
 
     private static string ToSingleLine(string? text)
@@ -294,7 +314,12 @@ internal sealed class McpSkillPackExporter
         #        mcp-call.sh <tool-name> --payload-file <path-to-json>
         set -euo pipefail
 
-        endpoint="${__ENVVAR__:-__ENDPOINT__}"
+        # The default endpoint is assigned as a single-quoted literal: inside the default word of a
+        # parameter expansion it would be parsed as shell syntax.
+        endpoint="${__ENVVAR__:-}"
+        if [ -z "$endpoint" ]; then
+          endpoint=__ENDPOINT__
+        fi
         tool="${1:-}"
         arguments=""
         if [ "${2:-}" = "--payload-file" ]; then
@@ -370,7 +395,7 @@ internal sealed class McpSkillPackExporter
             $Arguments = '{}'
         }
 
-        $endpoint = if ($env:__ENVVAR__) { $env:__ENVVAR__ } else { '__ENDPOINT__' }
+        $endpoint = if ($env:__ENVVAR__) { $env:__ENVVAR__ } else { __ENDPOINT__ }
 
         try {
             $argumentsJson = $Arguments | ConvertFrom-Json

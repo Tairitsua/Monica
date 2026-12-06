@@ -90,6 +90,55 @@ public sealed class McpSkillPackExporterTests : IDisposable
     }
 
     [Fact]
+    public void Render_WhenEndpointContainsBashSyntax_ShouldEmbedItAsASingleQuotedLiteral()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var script = Content(
+            exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp/monica-workflow?label=a'$b")),
+            "scripts/mcp-call.sh");
+
+        script.Should().Contain("""
+            endpoint="${MONICA_WORKFLOW_MCP_URL:-}"
+            if [ -z "$endpoint" ]; then
+              endpoint='http://localhost:1/mcp/monica-workflow?label=a'\''$b'
+            fi
+            """);
+    }
+
+    [Fact]
+    public void Render_WhenEndpointContainsPowerShellSyntax_ShouldEmbedItAsASingleQuotedLiteral()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var script = Content(
+            exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp/monica-workflow?label=a'$b")),
+            "scripts/mcp-call.ps1");
+
+        script.Should().Contain(
+            "$endpoint = if ($env:MONICA_WORKFLOW_MCP_URL) { $env:MONICA_WORKFLOW_MCP_URL } "
+            + "else { 'http://localhost:1/mcp/monica-workflow?label=a''$b' }");
+    }
+
+    [Fact]
+    public void Render_WhenEndpointNeedsNoEscaping_ShouldKeepThePlainLiteralInBothScripts()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var pack = exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp/monica-workflow"));
+
+        Content(pack, "scripts/mcp-call.sh").Should().Contain("""
+            endpoint="${MONICA_WORKFLOW_MCP_URL:-}"
+            if [ -z "$endpoint" ]; then
+              endpoint='http://localhost:1/mcp/monica-workflow'
+            fi
+            """);
+        Content(pack, "scripts/mcp-call.ps1").Should().Contain(
+            "$endpoint = if ($env:MONICA_WORKFLOW_MCP_URL) { $env:MONICA_WORKFLOW_MCP_URL } "
+            + "else { 'http://localhost:1/mcp/monica-workflow' }");
+    }
+
+    [Fact]
     public void WriteToDirectory_ShouldWritePackOnceAndRefuseExistingDirectory()
     {
         var exporter = CreateExporter(new TestWorkflowServer());
