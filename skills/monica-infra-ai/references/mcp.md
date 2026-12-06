@@ -50,6 +50,7 @@ builder.AddMonica(monica =>
 ```
 
 - **Runtime profiles & headers:** `McpFacade.SaveExternalProfileAsync` / `DeleteExternalProfileAsync` persist user-defined external profiles in `ModuleMcpOption.ExternalMcpClientProfileStoreFilePath` (default `monica_data/ai/external_mcp_clients.json`, independent of `ModuleAIOption.StorageRootPath`) and cannot overwrite code-defined or local entries. External profile headers are stored as connection config (not write-only like provider API keys); treat Copy MCP configuration output as credential-bearing.
+- **Unreadable profile store:** a store file that exists but is not valid JSON is never read as an empty list and never overwritten. While it stays unreadable, `IExternalMcpClientProfileStore` operations throw `InvalidDataException` naming the file: the capability management read and profile saves and deletes fail, and with MCP enabled each chat turn fails with the same message instead of running without the external tools. Restore the file from a backup, or remove it to start with an empty profile list.
 - **Connectivity checks:** `McpFacade.TestConnectivityAsync(name)` and `TestExternalProfileAsync(profile)` probe HTTP servers and list tools (stdio and local HTTP without an absolute display URL report in-process readiness only).
 - **Skill-pack export:** `McpFacade.ExportSkillPack(serverName, endpointUrl, targetRoot)` exports a local/skill-backed HTTP server to a target directory on the host filesystem without overwriting existing directories (external clients and stdio servers cannot be exported).
 
@@ -57,3 +58,4 @@ builder.AddMonica(monica =>
 
 - **Hosted server missing:** check type discovery, author enablement, required modules, `TransportKind`, saved MCP exposure/restart state, and `MapMonica()`.
 - **Remote tools missing:** check profile discovery errors and access gates in `/ai/capabilities/mcp` (`AgentCapabilityFacade.GetManagementInfoAsync()`), then run `TestConnectivityAsync`.
+- **Capability management page, profile save, or chat turn fails with `InvalidDataException` naming the profile store file:** the store file is not valid JSON. Recover as described under [Unreadable profile store](#connect-external-http-mcp-clients), then reload `/ai/capabilities/mcp`.

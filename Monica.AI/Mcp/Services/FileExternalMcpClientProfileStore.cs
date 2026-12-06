@@ -119,8 +119,11 @@ internal sealed class FileExternalMcpClientProfileStore(
         }
         catch (JsonException ex)
         {
-            logger.LogWarning(ex, "Failed to read external MCP client profiles from {Path}; using an empty profile list.", _filePath);
-            return [];
+            // Treating an unreadable store as empty would let the next save overwrite the profiles it still holds.
+            throw new InvalidDataException(
+                $"External MCP client profile store '{_filePath}' is not valid JSON and was left unchanged. "
+                + "Restore it from a backup, or remove it to start with an empty profile list.",
+                ex);
         }
     }
 

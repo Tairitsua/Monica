@@ -20,6 +20,18 @@ namespace Test.Monica.AI.Mcp.Facades;
 
 public sealed class McpFacadeTests
 {
+    // A write that stopped midway leaves a document that still holds recoverable profile data.
+    private const string DAMAGED_STORE_DOCUMENT = """
+        {
+          "Version": 1,
+          "Profiles": [
+            {
+              "Name": "kept-client",
+              "Description": "External client kept-client",
+              "Endpoint": "https://kept-client.example/mcp",
+              "TransportMode": "AutoDetect",
+        """;
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -84,6 +96,101 @@ public sealed class McpFacadeTests
         subsequent.Data!.McpEntries.Should().NotContain(entry => entry.Name == profile.Name);
         var catalogEntries = await subsequentScope.Resolve<MonicaMcpCatalog>().GetEntriesAsync(afterState, ct);
         catalogEntries.Should().NotContain(entry => entry.Name == profile.Name);
+    }
+
+    [Fact]
+    public async Task GetManagementInfoAsync_WhenExternalProfileStoreIsUnparseable_ShouldFailNamingTheFileUntilItIsRemoved()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var profilesPath = await WriteDamagedStoreAsync(files);
+
+        // A damaged store does not stop the host from starting.
+        var factory = new McpTestApplicationFactory(files.Options.Value.StorageRootPath, profilesPath);
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+
+        var management = await scope.Resolve<AgentCapabilityFacade>().GetManagementInfoAsync(ct);
+
+        management.Status.Should().Be(ResultStatus.BadRequest);
+        management.Data.Should().BeNull();
+        management.Message.Should().Contain(profilesPath);
+
+        // Removing the damaged file is the documented recovery; the running host needs no restart.
+        File.Delete(profilesPath);
+
+        var recovered = await scope.Resolve<AgentCapabilityFacade>().GetManagementInfoAsync(ct);
+
+        recovered.Status.Should().Be(ResultStatus.Ok);
+        recovered.Message.Should().BeNull();
+        recovered.Data.Should().NotBeNull();
+        recovered.Data!.McpEntries.Should().NotContain(entry => entry.IsUserManaged);
+    }
+
+    [Fact]
+    public async Task SaveExternalProfileAsync_WhenStoreFileIsUnparseable_ShouldFailNamingTheFileAndLeaveItUntouched()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var profilesPath = await WriteDamagedStoreAsync(files);
+        var factory = new McpTestApplicationFactory(files.Options.Value.StorageRootPath, profilesPath);
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+
+        var saved = await scope.Resolve<McpFacade>().SaveExternalProfileAsync(new ExternalMcpClientProfile
+        {
+            Name = "new-client",
+            Description = "External client new-client",
+            Endpoint = "https://new-client.example/mcp"
+        }, ct);
+
+        saved.Status.Should().Be(ResultStatus.BadRequest);
+        saved.Data.Should().BeNull();
+        saved.Message.Should().Contain(profilesPath);
+        (await File.ReadAllTextAsync(profilesPath, ct)).Should().Be(DAMAGED_STORE_DOCUMENT);
+    }
+
+    [Fact]
+    public async Task DeleteExternalProfileAsync_WhenStoreFileIsUnparseable_ShouldFailNamingTheFileAndLeaveItUntouched()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var profilesPath = await WriteDamagedStoreAsync(files);
+        var factory = new McpTestApplicationFactory(files.Options.Value.StorageRootPath, profilesPath);
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+
+        var deleted = await scope.Resolve<McpFacade>().DeleteExternalProfileAsync("kept-client", ct);
+
+        deleted.Status.Should().Be(ResultStatus.BadRequest);
+        deleted.Data.Should().BeNull();
+        deleted.Message.Should().Contain(profilesPath);
+        (await File.ReadAllTextAsync(profilesPath, ct)).Should().Be(DAMAGED_STORE_DOCUMENT);
+    }
+
+    [Fact]
+    public async Task GetAgentToolsAsync_WhenExternalProfileStoreIsUnparseable_ShouldFailNamingTheFile()
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var profilesPath = await WriteDamagedStoreAsync(files);
+        var factory = new McpTestApplicationFactory(files.Options.Value.StorageRootPath, profilesPath);
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+
+        // Chat agents receive their tools from this catalog; MCP is enabled in the default capability state.
+        Func<Task> getAgentTools = () => scope.Resolve<MonicaMcpCatalog>().GetAgentToolsAsync(new AgentCapabilityState(), ct);
+
+        var failure = (await getAgentTools.Should().ThrowAsync<InvalidDataException>()).Which;
+        failure.Message.Should().Contain(profilesPath);
+    }
+
+    private static async Task<string> WriteDamagedStoreAsync(FileChatStorageFixture files)
+    {
+        var path = files.Files.GetPath("external-profiles.json");
+        Directory.CreateDirectory(files.Options.Value.StorageRootPath);
+        await File.WriteAllTextAsync(path, DAMAGED_STORE_DOCUMENT, TestContext.Current.CancellationToken);
+        return path;
     }
 
     private sealed class McpTestApplicationFactory(string root, string profilesPath)
