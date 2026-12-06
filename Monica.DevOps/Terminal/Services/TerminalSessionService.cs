@@ -187,6 +187,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
     }
 
     /// <summary>Stops server admission, requests cancellation and joins every actual producer before releasing state.</summary>
+    /// <remarks>Each join is bounded by the runner's drainage grace period. A producer whose process exit or output
+    /// stream end is not confirmed within it is reported as a retirement failure instead of blocking retirement.</remarks>
     public ValueTask DisposeAsync()
     {
         TaskCompletionSource reserved;

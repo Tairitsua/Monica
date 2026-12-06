@@ -109,6 +109,81 @@ public sealed class TerminalSessionServiceTests
     }
 
     [Fact]
+    public async Task CancelCommandAsync_WhenStreamsOutliveDrainageGracePeriod_ShouldReleaseAdmissionAndRecordFailure()
+    {
+        var clock = new ControlledTerminalTimeProvider();
+        await using var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        var session = fixture.CreateSession();
+        var process = fixture.Factory.NextProcess;
+        try
+        {
+            var acceptance = fixture.SessionService.StartCommand("owner", session.Id, new() { Command = "detached" });
+            // Registered after the command timer exists, so it observes the cleanup bound armed by cancellation.
+            var cleanupBound = clock.NextTimerCreated();
+            await fixture.SessionService.CancelCommandAsync("owner", session.Id, acceptance.CommandId);
+            await process.KillRequested.WaitAsync(TestContext.Current.CancellationToken);
+            // The shell exited, but a surviving descendant keeps both redirected streams away from EOF.
+            process.CompleteRootExit();
+            await cleanupBound.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.True(fixture.SessionService.GetSession("owner", session.Id).IsRunning);
+            clock.FireTimers();
+            var failed = await fixture.WaitForIdleAsync("owner", session.Id, TestContext.Current.CancellationToken);
+            Assert.Null(failed.LastResult);
+            var failure = failed.LastExecutionFailure!;
+            Assert.Equal(acceptance.CommandId, failure.CommandId);
+            Assert.Equal("detached", failure.Command);
+            Assert.Equal(fixture.Root, failure.WorkingDirectory);
+            Assert.Contains("30-second drainage grace period", failure.Message);
+            Assert.Contains("Command canceled.", failed.Output.Select(line => line.Text));
+            // Admission is released for the next command of the same session.
+            var next = fixture.Factory.NextProcess;
+            fixture.SessionService.StartCommand("owner", session.Id, new() { Command = "next" });
+            next.Complete();
+            var completed = await fixture.WaitForIdleAsync("owner", session.Id, TestContext.Current.CancellationToken);
+            Assert.Equal("next", completed.LastResult!.Command);
+            Assert.Null(completed.LastExecutionFailure);
+            Assert.Equal(0, next.KillCount);
+        }
+        finally { process.Complete(); }
+    }
+
+    [Fact]
+    public async Task DisposeAsync_WhenStreamsOutliveDrainageGracePeriod_ShouldRetireAndReportUnconfirmedTermination()
+    {
+        var clock = new ControlledTerminalTimeProvider();
+        var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        var session = fixture.CreateSession();
+        var process = fixture.Factory.NextProcess;
+        Task? retirement = null;
+        try
+        {
+            fixture.SessionService.StartCommand("owner", session.Id, new() { Command = "stuck" });
+            // Registered after the command timer exists, so it observes the cleanup bound armed by cancellation.
+            var cleanupBound = clock.NextTimerCreated();
+            retirement = fixture.SessionService.DisposeAsync().AsTask();
+            await process.KillRequested.WaitAsync(TestContext.Current.CancellationToken);
+            // The shell exited, but a surviving descendant keeps both redirected streams away from EOF.
+            process.CompleteRootExit();
+            await cleanupBound.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.False(retirement.IsCompleted);
+            clock.FireTimers();
+            // Watchdog: a regression must fail here instead of hanging like the unbounded join did.
+            var failure = await Assert.ThrowsAsync<AggregateException>(
+                () => retirement.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+            Assert.StartsWith("Terminal host retirement failed.", failure.Message);
+            var unconfirmed = Assert.Single(failure.Flatten().InnerExceptions);
+            Assert.Contains("30-second drainage grace period", unconfirmed.Message);
+            Assert.Equal(1, process.DisposeCount);
+        }
+        finally
+        {
+            process.Complete();
+            try { await fixture.DisposeAsync(); }
+            catch (AggregateException) when (retirement is { IsFaulted: true }) { }
+        }
+    }
+
+    [Fact]
     public async Task CancelCommandAsync_WhenTokenCallbackRemainsPending_ShouldJoinRequestBeforeReleasingCtsAndAdmission()
     {
         await using var fixture = new TerminalRuntimeFixture();
