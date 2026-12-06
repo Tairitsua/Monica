@@ -136,6 +136,59 @@ public sealed class TerminalCommandRunnerTests
         Assert.Equal(1, process.DisposeCount);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task ExecuteAsync_WhenStreamsOutliveDrainageGracePeriod_ShouldFailAndStopObserving(bool timedOut, bool killFails)
+    {
+        var clock = new ControlledTerminalTimeProvider();
+        await using var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var process = fixture.Factory.NextProcess;
+        process.KillFailure = killFails ? new InvalidOperationException("kill denied") : null;
+        var observed = new List<string>();
+        var execution = fixture.Runner.ExecuteAsync("harmless", fixture.Root, 900, (line, _) =>
+        {
+            observed.Add(line.Text);
+            return ValueTask.CompletedTask;
+        }, cancellation.Token);
+        try
+        {
+            var cleanupBound = clock.NextTimerCreated();
+            process.Emit("captured before termination");
+            if (timedOut) clock.FireTimers(); else cancellation.Cancel();
+            await process.KillRequested.WaitAsync(TestContext.Current.CancellationToken);
+            // The shell exited, but a surviving descendant keeps both redirected streams away from EOF.
+            process.CompleteRootExit();
+            await cleanupBound.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.False(execution.IsCompleted);
+            clock.FireTimers();
+            // Watchdog: a regression must fail here instead of hanging like the unbounded join did.
+            var completed = execution.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            const string unconfirmed = "Terminal command cleanup did not confirm process exit and the end of both output "
+                + "streams within the 30-second drainage grace period. A descendant may still be running and holding "
+                + "the redirected streams; its later output is not observed.";
+            if (killFails)
+            {
+                var failure = await Assert.ThrowsAsync<AggregateException>(() => completed);
+                Assert.StartsWith("Terminal execution or drainage failed.", failure.Message);
+                Assert.Equal(new[] { "kill denied", unconfirmed }, failure.InnerExceptions.Select(exception => exception.Message));
+            }
+            else
+            {
+                var failure = await Assert.ThrowsAsync<TimeoutException>(() => completed);
+                Assert.Equal(unconfirmed, failure.Message);
+            }
+            Assert.Equal(new[] { "captured before termination", timedOut ? "Command timed out after 900 second(s)." : "Command canceled." }, observed);
+            Assert.Equal(1, process.DisposeCount);
+            // The abandoned streams stay open: later output is neither captured nor observed.
+            process.Emit("late descendant output", TerminalOutputStreams.Stderr);
+            Assert.Equal(2, observed.Count);
+        }
+        finally { process.Complete(); }
+    }
+
     [Fact]
     public async Task ExecuteAsync_WhenReaderInitializationFails_ShouldKillAndJoinStartedProcess()
     {

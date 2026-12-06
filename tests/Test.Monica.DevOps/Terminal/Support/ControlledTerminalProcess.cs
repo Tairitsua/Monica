@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Monica.DevOps.Terminal.Models;
 using Monica.DevOps.Terminal.Services.Support;
@@ -77,12 +78,21 @@ internal sealed class ControlledTerminalProcess : ITerminalProcess
 internal sealed class ControlledTerminalTimeProvider : TimeProvider
 {
     private readonly List<ControlledTimer> _timers = [];
+    private readonly ConcurrentQueue<TaskCompletionSource> _timerWaiters = new();
     public TimeSpan LastDueTime { get; private set; }
+    /// <summary>Completes when tested code creates its next timer, such as the cleanup bound armed after cancellation.</summary>
+    public Task NextTimerCreated()
+    {
+        var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _timerWaiters.Enqueue(waiter);
+        return waiter.Task;
+    }
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
         LastDueTime = dueTime;
         var timer = new ControlledTimer(callback, state);
         _timers.Add(timer);
+        if (_timerWaiters.TryDequeue(out var waiter)) waiter.TrySetResult();
         return timer;
     }
     public void FireTimers()

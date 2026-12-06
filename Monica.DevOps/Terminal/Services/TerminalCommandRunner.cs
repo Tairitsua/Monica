@@ -12,6 +12,8 @@ namespace Monica.DevOps.Terminal.Services;
 /// <summary>Executes a fresh non-interactive local shell and joins its output observers before returning.</summary>
 public sealed class TerminalCommandRunner
 {
+    // Matches the framework's default drain timeouts. A terminated healthy tree joins within milliseconds.
+    private static readonly TimeSpan DRAINAGE_GRACE_PERIOD = TimeSpan.FromSeconds(30);
     private readonly TerminalEnvironmentDetector _environmentDetector;
     private readonly ModuleTerminalOption _options;
     private readonly ILogger<TerminalCommandRunner> _logger;
@@ -38,8 +40,11 @@ public sealed class TerminalCommandRunner
         Math.Clamp(requestedSeconds ?? _options.DefaultTimeoutSeconds, 1, _options.MaxTimeoutSeconds);
 
     /// <summary>Executes one command, preserving plaintext output and observing every callback.</summary>
-    /// <remarks>Cancellation requests tree termination, then joins the associated process, output readers and
-    /// callback consumer with uncanceled cleanup. This does not guarantee all descendants have exited.
+    /// <remarks>Explicit cancellation or timeout requests tree termination, then joins the associated process, output
+    /// readers and callback consumer with uncanceled cleanup bounded by a fixed 30-second drainage grace period. When
+    /// process exit and the end of both output streams are not confirmed within it, the join is abandoned and this
+    /// method throws instead of returning a result: a descendant may still be running and holding the redirected
+    /// streams, which are closed and no longer observed. This never guarantees that all descendants have exited.
     /// Callback failures propagate after drainage. A callback that never completes prevents completion.</remarks>
     /// <param name="command">Command text.</param>
     /// <param name="workingDirectory">Process starting directory.</param>
@@ -102,8 +107,19 @@ public sealed class TerminalCommandRunner
                     catch (Exception stateFailure) { failures.Add(exception); failures.Add(stateFailure); }
                 }
                 catch (Exception exception) { failures.Add(exception); }
-                // A canceled wait proves neither exit nor EOF. Failed kill still retains ownership here.
-                try { await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); }
+                // A canceled wait proves neither exit nor EOF. A failed kill still waits here for the actual exit.
+                // A descendant that survived termination keeps the redirected streams open, so the uncanceled join is bounded.
+                try
+                {
+                    await process.WaitForExitAsync(CancellationToken.None)
+                        .WaitAsync(DRAINAGE_GRACE_PERIOD, _timeProvider).ConfigureAwait(false);
+                }
+                catch (TimeoutException)
+                {
+                    failures.Add(new TimeoutException($"Terminal command cleanup did not confirm process exit and the end "
+                        + $"of both output streams within the {DRAINAGE_GRACE_PERIOD.TotalSeconds:0}-second drainage grace period. "
+                        + "A descendant may still be running and holding the redirected streams; its later output is not observed."));
+                }
                 catch (Exception exception) { failures.Add(exception); }
             }
             if (result.Canceled)
