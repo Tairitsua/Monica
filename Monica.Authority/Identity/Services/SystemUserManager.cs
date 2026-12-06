@@ -1,18 +1,24 @@
-﻿using System.Security.Claims;
+﻿using System.Collections.Concurrent;
+using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Models;
 using Monica.Authority.Localization;
+using Monica.Modules;
 
 namespace Monica.Authority.Identity.Services;
 
 internal class SystemUserManager(
     IAccessTokenIssuer manager,
     IOptions<SystemUserOptions> options,
+    IOptions<ModuleAuthenticationOption> authenticationOptions,
+    TimeProvider timeProvider,
     AuthorityMessageLocalizer authorityLocalizer) : ISystemUserManager
 {
     private readonly SystemUserOptions _options = options.Value;
+    private readonly ModuleAuthenticationOption _authenticationOptions = authenticationOptions.Value;
+    private readonly ConcurrentDictionary<SystemUserOptions.SystemUserInfo, CachedAccessToken> _accessTokens = new();
 
     public SystemUserOptions.SystemUserInfo GetCurSystemUserInfo()
     {
@@ -59,14 +65,34 @@ internal class SystemUserManager(
     {
         var list = GetCurSystemUserClaims();
         var user = GetCurSystemUserInfo();
-        return manager.GenerateTokens(user.Username, [.. list], DateTime.Now);
+        return GetAccessToken(user, list);
     }
     public string GetTokenOfSystemUser<T>(T userEnum) where T : struct, Enum
     {
         var list = GetSystemUserClaims(userEnum);
         var user = GetSystemUserInfo(userEnum);
-        return manager.GenerateTokens(user.Username, [.. list], DateTime.Now);
+        return GetAccessToken(user, list);
     }
+
+    // A token is reused while more than half of its lifetime remains, which leaves room for a request to reach its
+    // receiver. Concurrent misses may each issue a token; every caller gets a valid one and the last write wins, so
+    // the issuer never runs under a lock.
+    private string GetAccessToken(SystemUserOptions.SystemUserInfo user, List<Claim> claims)
+    {
+        var lifetime = TimeSpan.FromMinutes(_authenticationOptions.AccessTokenExpiration);
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        if (_accessTokens.TryGetValue(user, out var cached) && cached.ExpiresAt - now > lifetime / 2)
+        {
+            return cached.Token;
+        }
+
+        var issued = new CachedAccessToken(manager.GenerateTokens(user.Username, [.. claims], now), now + lifetime);
+        _accessTokens[user] = issued;
+        return issued.Token;
+    }
+
+    private sealed record CachedAccessToken(string Token, DateTime ExpiresAt);
+
     public List<Claim> GetCurSystemUserClaims()
     {
         if (_options.CurrentSystemUserEnum == null)

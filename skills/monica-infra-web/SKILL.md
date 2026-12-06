@@ -13,7 +13,7 @@ description: Compose Monica Web API, typed CRUD, ModelQuery, Swagger, authentica
 | Inspect discovered units, naming diagnostics or routing evidence | [Building Blocks catalog](references/building-block-catalog.md) |
 | Publish typed CRUD reads and declare resource write actions | [Typed CRUD services](references/typed-crud.md) |
 | Configure model fields, resolve query names, filter data, or project selected fields | [Model queries](references/model-query.md) |
-| Configure JWT authentication, permission checks, or CORS | [Access control](references/access-control.md) |
+| Configure JWT authentication, issue or refresh tokens, permission checks, or CORS | [Access control](references/access-control.md) |
 | Configure Swagger documents or control the visibility of module routes | [API documentation and visibility](references/api-documentation-and-visibility.md) |
 
 For application request and handler design, use `$monica-application-building-block-development`. For module implementation, use `$monica-framework`, then `$monica-development`.

@@ -20,6 +20,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
 using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Abstractions;
+using Monica.Authority.Authentication.Abstractions;
+using Monica.Authority.Authentication.Services;
+using Monica.Authority.Identity.Abstractions;
+using Monica.Authority.Identity.Extensions;
+using Monica.Authority.Identity.Models;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
 using Monica.Core.Execution.Mvc;
@@ -174,6 +179,36 @@ public sealed class ApplicationInvocationTests
         Assert.Equal(ResultStatus.ServiceUnavailable, result.Status);
         Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
+    }
+
+    [Fact]
+    public async Task Invoke_WhenThereIsNoHttpContext_ShouldReuseTheSystemUserTokenAndRegisterNoRefreshToken()
+    {
+        await using var host = await new InvocationApplicationFactory(remoteOnly: true)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
+        var invoker = scope.Resolve<IApplicationApiInvoker>();
+
+        var first = await invoker.InvokeAsync(new QueryRemoteOnly(17), OrdinaryEndpoint, scope.CancellationToken);
+        var second = await invoker.InvokeAsync(new QueryRemoteOnly(17), OrdinaryEndpoint, scope.CancellationToken);
+
+        Assert.Equal(501, first.Data);
+        Assert.Equal(501, second.Data);
+        var sent = host.Services.GetRequiredService<RecordingTransport>().Calls.ToArray();
+        Assert.Equal(2, sent.Length);
+        var authManager = host.Services.GetRequiredService<IJwtAuthManager>();
+        var systemUser = host.Services.GetRequiredService<ISystemUserManager>()
+            .GetSystemUserInfo(EDefaultSystemUser.System);
+        foreach (var request in sent)
+        {
+            var (principal, _) = authManager.DecodeJwtToken(request.Authorization!);
+            Assert.Equal(systemUser.Username, principal.AsCurrentUser().Username);
+        }
+        Assert.Equal(sent[0].Authorization, sent[1].Authorization);
+        // The issuer contract is served by its own manager instance, so observe that instance's refresh-token store.
+        var issuerStore = Assert.IsType<JwtAuthManager>(host.Services.GetRequiredService<IAccessTokenIssuer>())
+            .UsersRefreshTokensReadOnlyDictionary;
+        Assert.Empty(issuerStore);
     }
 
     [Fact]

@@ -15,9 +15,13 @@ public interface ISystemUserManager
     /// <returns></returns>
     public bool IsSystemUser(IAuthorityUser userInfo);
     /// <summary>
-    /// Gets the token of the current system user
+    /// Gets a bearer access token for the current system user.
     /// </summary>
-    /// <returns></returns>
+    /// <remarks>
+    /// The token is reused while more than half of its access-token lifetime remains and is signed again after that,
+    /// so repeated calls do not sign a token each time. No refresh token is registered.
+    /// </remarks>
+    /// <returns>The signed access token.</returns>
     public string GetTokenOfCurSystemUser();
     /// <summary>
     /// Gets the claims of the current system user
@@ -30,6 +34,10 @@ public interface ISystemUserManager
     /// <returns></returns>
     public ClaimsPrincipal GetCurSystemUserPrinciple();
     SystemUserOptions.SystemUserInfo GetSystemUserInfo<T>(T userEnum) where T : struct, Enum;
+    /// <summary>
+    /// Gets a bearer access token for the given system user, reused as described in
+    /// <see cref="GetTokenOfCurSystemUser" />.
+    /// </summary>
     string GetTokenOfSystemUser<T>(T userEnum) where T : struct, Enum;
     List<Claim> GetSystemUserClaims<T>(T userEnum) where T : struct, Enum;
     ClaimsPrincipal GetSystemUserPrinciple<T>(T userEnum) where T : struct, Enum;

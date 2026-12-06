@@ -22,10 +22,11 @@ public class JwtAuthManager(
     public IImmutableDictionary<string, RefreshToken> UsersRefreshTokensReadOnlyDictionary => _usersRefreshTokens.ToImmutableDictionary();
     private readonly ConcurrentDictionary<string, RefreshToken> _usersRefreshTokens = new();  // can store in a database or a distributed cache
 
-    // optional: clean up expired refresh tokens
+    // ExpireAt is stored in UTC, so the caller's clock is converted before it is compared.
     public void RemoveExpiredRefreshTokens(DateTime now)
     {
-        var expiredTokens = _usersRefreshTokens.Where(x => x.Value.ExpireAt < now).ToList();
+        var currentTime = now.ToUniversalTime();
+        var expiredTokens = _usersRefreshTokens.Where(x => x.Value.ExpireAt < currentTime).ToList();
         foreach (var expiredToken in expiredTokens)
         {
             _usersRefreshTokens.TryRemove(expiredToken.Key, out _);
@@ -45,22 +46,16 @@ public class JwtAuthManager(
     public JwtAuthResult GenerateTokens(string username, Claim[] claims, DateTime? now = null)
     {
         now ??= DateTime.Now;
-        var shouldAddAudienceClaim = string.IsNullOrWhiteSpace(claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Aud)?.Value);
-        var accessExpiresAt = now.Value.AddMinutes(JwtTokenConfig.AccessTokenExpiration);
-        var refreshExpiresAt = now.Value.AddMinutes(JwtTokenConfig.RefreshTokenExpiration);
-        var jwtToken = new JwtSecurityToken(
-            JwtTokenConfig.Issuer,
-            shouldAddAudienceClaim ? JwtTokenConfig.Audience : string.Empty,
-            claims,
-            expires: accessExpiresAt,
-            signingCredentials: new SigningCredentials(JwtTokenConfig.SecurityKey, SecurityAlgorithms.HmacSha256Signature));
-        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwtToken);
+        var (accessToken, accessExpiresAt) = CreateAccessToken(claims, now.Value);
 
+        // Sweeping before the registration keeps the returned refresh token listed and bounds the store to the
+        // sign-ins and refreshes of one refresh-token lifetime.
+        RemoveExpiredRefreshTokens(now.Value);
         var refreshToken = new RefreshToken
         {
             Username = username,
             TokenString = GenerateRefreshTokenString(),
-            ExpireAt = refreshExpiresAt
+            ExpireAt = now.Value.ToUniversalTime().AddMinutes(JwtTokenConfig.RefreshTokenExpiration)
         };
         _usersRefreshTokens.AddOrUpdate(refreshToken.TokenString, refreshToken, (_, _) => refreshToken);
 
@@ -86,7 +81,7 @@ public class JwtAuthManager(
         {
             throw new AuthorizationException(AuthorizationException.ExceptionType.RefreshTokenExpired);
         }
-        if (existingRefreshToken.Username != username || existingRefreshToken.ExpireAt < now)
+        if (existingRefreshToken.Username != username || existingRefreshToken.ExpireAt < now.Value.ToUniversalTime())
         {
             throw new AuthorizationException(AuthorizationException.ExceptionType.RefreshTokenExpired);
         }
@@ -133,6 +128,19 @@ public class JwtAuthManager(
 
     string IAccessTokenIssuer.GenerateTokens(string username, Claim[] claims, DateTime? now)
     {
-        return GenerateTokens(username, claims, now).AccessToken;
+        return CreateAccessToken(claims, now ?? DateTime.Now).AccessToken;
+    }
+
+    private (string AccessToken, DateTime ExpiresAt) CreateAccessToken(Claim[] claims, DateTime now)
+    {
+        var expires = now.AddMinutes(JwtTokenConfig.AccessTokenExpiration);
+        var shouldAddAudienceClaim = string.IsNullOrWhiteSpace(claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Aud)?.Value);
+        var jwtToken = new JwtSecurityToken(
+            JwtTokenConfig.Issuer,
+            shouldAddAudienceClaim ? JwtTokenConfig.Audience : string.Empty,
+            claims,
+            expires: expires,
+            signingCredentials: new SigningCredentials(JwtTokenConfig.SecurityKey, SecurityAlgorithms.HmacSha256Signature));
+        return (new JwtSecurityTokenHandler().WriteToken(jwtToken), expires);
     }
 }
