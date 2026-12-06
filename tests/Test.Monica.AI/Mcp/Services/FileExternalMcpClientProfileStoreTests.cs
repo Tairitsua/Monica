@@ -23,6 +23,11 @@ public sealed class FileExternalMcpClientProfileStoreTests
               "TransportMode": "AutoDetect",
         """;
 
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -51,6 +56,39 @@ public sealed class FileExternalMcpClientProfileStoreTests
 
         var profiles = await store.LoadAsync(ct);
         profiles.Should().ContainSingle().Which.Name.Should().Be("first-client");
+        Directory.GetFiles(directory.DirectoryPath).Should().Equal([directory.StorePath]);
+    }
+
+    [Fact]
+    public async Task SaveAsync_WhenReplacingAnExistingStore_ShouldPublishOneCompleteDocumentWithoutTemporaryFiles()
+    {
+        using var directory = new StoreDirectory();
+        var ct = TestContext.Current.CancellationToken;
+        var store = directory.CreateStore();
+        await store.SaveAsync(Profile("alpha"), ct);
+
+        await store.SaveAsync(Profile("beta"), ct);
+
+        Directory.GetFiles(directory.DirectoryPath).Should().Equal([directory.StorePath]);
+        var payload = JsonSerializer.Deserialize<ExternalMcpClientProfileStorePayload>(
+            await File.ReadAllTextAsync(directory.StorePath, ct), JsonOptions);
+        payload!.Profiles.Select(static profile => profile.Name).Should().Equal(["alpha", "beta"]);
+    }
+
+    [Fact]
+    public async Task SaveAsync_WhenStoreFileCannotBeReplaced_ShouldFailWithoutLeavingTemporaryFiles()
+    {
+        // Occupying the store path with a directory is the portable way to make the final replacement fail
+        // after the temporary document has been written.
+        using var directory = new StoreDirectory();
+        Directory.CreateDirectory(directory.StorePath);
+        var ct = TestContext.Current.CancellationToken;
+
+        Func<Task> save = () => directory.CreateStore().SaveAsync(Profile("alpha"), ct);
+
+        (await save.Should().ThrowAsync<Exception>()).Which.Should().NotBeOfType<OperationCanceledException>();
+        Directory.GetFileSystemEntries(directory.DirectoryPath).Should().Equal([directory.StorePath]);
+        Directory.GetFileSystemEntries(directory.StorePath).Should().BeEmpty();
     }
 
     [Fact]

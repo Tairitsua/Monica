@@ -140,9 +140,45 @@ internal sealed class FileExternalMcpClientProfileStore(
             Version = 1,
             Profiles = Normalize(profiles).ToList()
         };
-        var json = JsonSerializer.Serialize(payload, JsonOptions);
-        await File.WriteAllTextAsync(_filePath, json, ct);
+        var temporaryPath = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write,
+                             FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.WriteThrough))
+            {
+                await JsonSerializer.SerializeAsync(stream, payload, JsonOptions, ct);
+                await stream.FlushAsync(ct);
+                stream.Flush(flushToDisk: true);
+            }
+
+            ct.ThrowIfCancellationRequested();
+            // Replacing through a same-directory rename publishes only complete documents; an interrupted
+            // save leaves the previous document in place instead of a truncated file.
+            File.Move(temporaryPath, _filePath, overwrite: true);
+        }
+        finally
+        {
+            RemoveTemporaryFile(temporaryPath);
+        }
+
         logger.LogDebug("Saved external MCP client profiles to {Path}", _filePath);
+    }
+
+    private void RemoveTemporaryFile(string temporaryPath)
+    {
+        try
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Cleanup must not replace the failure that is already propagating, such as a cancellation.
+            logger.LogWarning(ex, "Could not remove the temporary external MCP client profile store file {Path}.",
+                temporaryPath);
+        }
     }
 
     private static IReadOnlyList<ExternalMcpClientProfile> Normalize(IEnumerable<ExternalMcpClientProfile>? profiles)
