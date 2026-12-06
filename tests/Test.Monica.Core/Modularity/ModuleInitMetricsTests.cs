@@ -10,6 +10,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Metrics;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -23,6 +24,7 @@ public sealed class ModuleInitMetricsTests
     public async Task ApplicationStartup_WhenTrackedHostStopsImmediately_ShouldStillPublishTheTerminalDuration()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(MonicaStartup.Start(), monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -42,6 +44,7 @@ public sealed class ModuleInitMetricsTests
     public async Task ApplicationStartup_WhenMetricsWorkerIsCancelledBeforeStarting_ShouldPublishDuringStop()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(MonicaStartup.Start(), monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -68,6 +71,7 @@ public sealed class ModuleInitMetricsTests
     {
         using var gate = new ControlledWorkGate();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(MonicaStartup.Start(), monica =>
         {
             monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);

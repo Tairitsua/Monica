@@ -16,6 +16,7 @@ using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.UISystemInfo.Facades;
 using Monica.UI.UISystemInfo.Models;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.UI.UISystemInfo.Facades;
@@ -219,6 +220,7 @@ public sealed class SystemInfoFacadeTests
     private static async Task<IHost> StartHostAsync(MonicaStartup? startup = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         if (startup is null)
         {

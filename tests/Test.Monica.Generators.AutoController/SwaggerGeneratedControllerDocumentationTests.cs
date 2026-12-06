@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using Monica.WebApi.Swagger.Extensions;
+using Monica.Testing.Hosting;
 using Swashbuckle.AspNetCore.SwaggerGen;
 using Xunit;
 
@@ -73,6 +74,7 @@ public sealed class SwaggerGeneratedControllerDocumentationTests
         {
             EnvironmentName = Environments.Development
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.Services.AddControllers()
             .AddApplicationPart(typeof(SwaggerDocumentationController).Assembly);

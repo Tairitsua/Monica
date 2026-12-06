@@ -8,6 +8,7 @@ using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
 using Monica.Framework.UI.UIEventBus.State;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using MudBlazor;
 using Xunit;
 
@@ -153,6 +154,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
     private static WebApplication CreateHost()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

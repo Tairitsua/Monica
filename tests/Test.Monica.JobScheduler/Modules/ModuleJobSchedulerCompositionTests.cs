@@ -8,6 +8,7 @@ using Monica.JobScheduler.Providers;
 using Monica.JobScheduler.Services;
 using Monica.JobScheduler.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.Modules;
@@ -18,6 +19,7 @@ public sealed class ModuleJobSchedulerCompositionTests
     public void AddJobScheduler_WithoutStoreOrScope_ShouldFailFinalization()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         var act = () => builder.AddMonica(monica =>
         {
@@ -33,6 +35,7 @@ public sealed class ModuleJobSchedulerCompositionTests
     public void AutomaticScheduler_WithScopeButNoStore_ShouldRejectMissingServiceContract()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var error = Assert.ThrowsAny<Exception>(() => builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
@@ -45,6 +48,7 @@ public sealed class ModuleJobSchedulerCompositionTests
     public void AddJobScheduler_WithInMemoryStoreAndScope_ShouldRegisterBothPlanesForEveryHost()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options =>

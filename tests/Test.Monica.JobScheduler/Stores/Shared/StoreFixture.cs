@@ -220,6 +220,7 @@ file sealed class EfCoreStoreFixture : StoreFixture
             $"Data Source=contract-store-{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
         await connection.OpenAsync();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica => monica.AddRepository()
             .AddRepositoryDbContext<JobSchedulerDbContext>(
                 (_, options) => options.UseSqlite(connection.ConnectionString).AddInterceptors(interceptors), DbContextProviderType.Default));

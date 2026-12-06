@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Diagnostics.Services;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -74,6 +75,7 @@ public sealed class ModuleDiagnosticsTopologySemanticsTests
     private static IHost CreateHost(Action<IMonicaBuilder> configure)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

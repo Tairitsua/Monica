@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.EventBus.Modules;
@@ -12,6 +13,7 @@ public sealed class ModuleEventBusCompositionTests
     public void Composition_WhenNoOpDistributedProviderIsSelected_ShouldValidateProviderFeature()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {

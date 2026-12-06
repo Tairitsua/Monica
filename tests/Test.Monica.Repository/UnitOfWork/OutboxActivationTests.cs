@@ -9,6 +9,7 @@ using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Repository.UnitOfWork;
@@ -19,6 +20,7 @@ public sealed class OutboxActivationTests
     public void DuplicateContext_RejectsAmbiguousStoreOwnershipBeforeStartup()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var failure = Assert.ThrowsAny<Exception>(() => builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
@@ -31,6 +33,7 @@ public sealed class OutboxActivationTests
     public void OwnedStores_AreAdmittedIndependentlyBeforeSharedWorkerConstruction()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());

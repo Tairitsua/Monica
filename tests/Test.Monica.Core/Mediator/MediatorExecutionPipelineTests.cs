@@ -5,6 +5,7 @@ using Monica.Core.Execution;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Mediator;
@@ -15,6 +16,7 @@ public sealed class MediatorExecutionPipelineTests
     public async Task Send_WhenHandlerMethodDeclaresNone_ShouldSkipAutomaticTransaction()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddTransient<IRequestHandler<OrchestrationRequest, string>, OrchestrationHandler>();
         builder.AddMonica(monica =>
         {
@@ -47,6 +49,7 @@ public sealed class MediatorExecutionPipelineTests
     public async Task Send_ShouldExecuteHandlerThroughMediatorPointInTheSameScope()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddScoped<ScopeIdentity>();
         builder.Services.AddTransient<IRequestHandler<TestRequest, string>, TestHandler>();
         builder.AddMonica(monica =>
@@ -71,6 +74,7 @@ public sealed class MediatorExecutionPipelineTests
     public async Task Send_WhenExecutionBehaviorShortCircuits_ShouldNotInvokeHandler()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddSingleton<HandlerInvocationCounter>();
         builder.Services.AddTransient<IRequestHandler<ShortCircuitRequest, string>, ShortCircuitHandler>();
         builder.AddMonica(monica =>
@@ -94,6 +98,7 @@ public sealed class MediatorExecutionPipelineTests
     public async Task Send_WhenHandlerIsDiscoveredWithoutMonicaDependencyInjection_ShouldUseFallbackActivation()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options

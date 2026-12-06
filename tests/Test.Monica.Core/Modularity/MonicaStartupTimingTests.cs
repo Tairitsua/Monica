@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -21,6 +22,7 @@ public sealed class MonicaStartupTimingTests
     public async Task AddMonica_WithoutStartupMarker_ShouldKeepTimingAbsentAndFreezeTerminalDiagnostics()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ConfigureMonica(builder);
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
@@ -55,6 +57,7 @@ public sealed class MonicaStartupTimingTests
             .Should().BeTrue();
         var elapsedBeforeComposition = Stopwatch.GetElapsedTime(startup.StartedTimestamp);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ConfigureMonica(builder, startup);
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
@@ -107,8 +110,10 @@ public sealed class MonicaStartupTimingTests
     {
         var startup = MonicaStartup.Start();
         var firstBuilder = Host.CreateApplicationBuilder();
+        firstBuilder.Logging.RemoveEventLogProvider();
         ConfigureMonica(firstBuilder, startup);
         var secondBuilder = Host.CreateApplicationBuilder();
+        secondBuilder.Logging.RemoveEventLogProvider();
 
         Action reuse = () => ConfigureMonica(secondBuilder, startup);
 
@@ -122,7 +127,9 @@ public sealed class MonicaStartupTimingTests
         var firstStartup = MonicaStartup.Start();
         var secondStartup = MonicaStartup.Start();
         var firstBuilder = Host.CreateApplicationBuilder();
+        firstBuilder.Logging.RemoveEventLogProvider();
         var secondBuilder = Host.CreateApplicationBuilder();
+        secondBuilder.Logging.RemoveEventLogProvider();
         ConfigureMonica(firstBuilder, firstStartup);
         ConfigureMonica(secondBuilder, secondStartup);
         using var firstHost = firstBuilder.Build();
@@ -157,6 +164,7 @@ public sealed class MonicaStartupTimingTests
         var startup = MonicaStartup.Start();
         var gate = new StartupGate();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ConfigureMonica(builder, startup);
         builder.Services.AddSingleton(gate);
         builder.Services.AddHostedService<BlockingStartupService>();
@@ -186,6 +194,7 @@ public sealed class MonicaStartupTimingTests
         var startup = MonicaStartup.Start();
         var gate = new StartupGate();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ConfigureMonica(builder, startup);
         builder.Services.Configure<HostOptions>(static options => options.ServicesStartConcurrently = true);
         builder.Services.AddSingleton(gate);
@@ -214,6 +223,7 @@ public sealed class MonicaStartupTimingTests
     public async Task StartupTiming_WhenAHostedServiceFails_ShouldKeepCompositionFinalWithoutInventingReadiness()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ConfigureMonica(builder, MonicaStartup.Start());
         builder.Services.AddHostedService<FailingStartupService>();
         using var host = builder.Build();
@@ -237,6 +247,7 @@ public sealed class MonicaStartupTimingTests
     public async Task StartupTiming_WhenLifecycleStartedAsyncFails_ShouldRemainIncomplete()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ConfigureMonica(builder, MonicaStartup.Start());
         builder.Services.Configure<HostOptions>(static options => options.ServicesStartConcurrently = true);
         builder.Services.AddHostedService<FailingStartedLifecycleService>();

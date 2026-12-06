@@ -12,6 +12,7 @@ using Monica.EventBus.Services;
 using Monica.Framework.UI.UIEventBus.State;
 using Monica.Framework.UI.UIEventBus.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Framework.UI.EventBus;
@@ -22,6 +23,7 @@ public sealed class ModuleEventBusUICompositionTests
     public async Task TransitiveComposition_WithoutDistributedProvider_ShouldAllowLocalDiagnostics()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -50,6 +52,7 @@ public sealed class ModuleEventBusUICompositionTests
     public async Task TransitiveComposition_WithDefaultDistributedProvider_ShouldComposeIntrinsicContracts()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

@@ -15,6 +15,7 @@ using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -296,6 +297,7 @@ public sealed class ModuleDiagnosticsFacadeTests
     public void Composition_WhenSensitiveValueRevealRunsOutsideDevelopment_ShouldRejectTheHostConfiguration()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Environment.EnvironmentName = Environments.Production;
 
         Action compose = () => builder.AddMonica(monica =>
@@ -469,6 +471,7 @@ public sealed class ModuleDiagnosticsFacadeTests
     public void GetAssemblyInventory_WhenNoPlanRequiresEnumeration_ShouldReportResolvedNotScannedAssemblies()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options
@@ -492,6 +495,7 @@ public sealed class ModuleDiagnosticsFacadeTests
     public void GetSnapshot_WhenWebCompositionCallbackFails_ShouldBecomeTerminalWithOneSanitizedFinding()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -551,6 +555,7 @@ public sealed class ModuleDiagnosticsFacadeTests
         bool configureFaultingCollection = false)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         if (exposureMode == ModuleOptionDiagnosticsExposureMode.RevealSensitive)
         {
             builder.Environment.EnvironmentName = Environments.Development;

@@ -11,6 +11,7 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Monica.HealthCheck\Monica.HealthCheck.csproj" />
+		<ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

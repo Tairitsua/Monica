@@ -5,6 +5,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Markdown.UIMarkdown.Interop;
 using Monica.Markdown.UIMarkdown.State;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 
 namespace Test.Monica.Markdown.Modules;
 
@@ -14,6 +15,7 @@ public sealed class ModuleMarkdownUITests
     public void Composition_ShouldRegisterFactoriesWithoutCapturingDisposablePageState()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

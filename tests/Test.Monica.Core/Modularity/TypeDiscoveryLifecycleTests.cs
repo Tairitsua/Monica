@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.TypeDiscovery.Services;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -30,6 +31,7 @@ public sealed class TypeDiscoveryLifecycleTests
         var emptyProbe = new DiscoveryProbe();
         var queryProbe = new DiscoveryProbe();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica =>
         {
@@ -139,6 +141,7 @@ public sealed class TypeDiscoveryLifecycleTests
     {
         var probe = new DiscoveryProbe();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options
@@ -173,6 +176,7 @@ public sealed class TypeDiscoveryLifecycleTests
     {
         WeakReference? marker = null;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         try
         {
             builder.AddMonica(monica =>
@@ -209,6 +213,7 @@ public sealed class TypeDiscoveryLifecycleTests
     {
         WeakReference? marker = null;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options

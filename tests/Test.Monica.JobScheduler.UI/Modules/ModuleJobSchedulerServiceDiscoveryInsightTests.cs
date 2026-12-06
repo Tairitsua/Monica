@@ -8,6 +8,7 @@ using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Models;
 using Monica.StateStore.Abstractions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Modules;
@@ -18,6 +19,7 @@ public sealed class ModuleJobSchedulerServiceDiscoveryInsightTests
     public async Task AddJobSchedulerServiceDiscoveryInsight_ShouldBridgeRegistryInstancesIntoWorkerViews()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

@@ -15,6 +15,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Configuration.Modules;
@@ -32,6 +33,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
             .AddManagedJsonFile(firstPath, optional: true, reloadOnChange: true)
             .AddManagedJsonFile(secondPath, optional: true, reloadOnChange: true));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica =>
         {
@@ -68,6 +70,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
                 options.RootDirectory = Path.Combine(Path.GetTempPath(), $"monica-input-plan-{Guid.NewGuid():N}"))
             .UseSectionPathConvention(ConfigurationSectionPathConvention.ClrFullName));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -90,6 +93,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
         var secondPlan = MonicaConfigurationInputPlan.Create(inputs => inputs
             .UseFileConfigurationStore());
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -110,6 +114,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
         var assembly = DynamicConfigurationAssembly.Create(definition);
         var optionsType = assembly.GetType(definition.TypeName, throwOnError: true)!;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration["Pilot:Value"] = "ready";
 
         builder.AddMonica(monica =>
@@ -139,6 +144,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
         var observedOptionsBinding = false;
         var observedOptionsValidator = false;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica =>
         {
@@ -170,6 +176,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
             ConfigurationTypeDefinition.Create("BetaOptions", "Shared", "test.beta"),
             ConfigurationTypeDefinition.Create("AlphaOptions", "Shared", "test.alpha"));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -189,6 +196,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
             ConfigurationTypeDefinition.Create("BetaOptions", "Shared", "test.beta"),
             ConfigurationTypeDefinition.Create("AlphaOptions", "Shared", "test.alpha"));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica =>
         {
@@ -215,6 +223,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
             ConfigurationTypeDefinition.Create("BetaOptions", "Beta", "test.duplicate"),
             ConfigurationTypeDefinition.Create("AlphaOptions", "Alpha", "test.duplicate"));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -234,6 +243,7 @@ public sealed class ModuleConfigurationCompositionWorkTests
             ConfigurationTypeDefinition.Create("AlphaValidOptions", "Valid", "test.valid"),
             ConfigurationTypeDefinition.CreateInvalidList("OmegaInvalidOptions", "Invalid", "test.invalid"));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {

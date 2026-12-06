@@ -15,6 +15,7 @@ using Monica.Core.Execution.Mvc;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Repository.UnitOfWork;
@@ -149,6 +150,7 @@ public sealed class MvcExecutionPipelineIntegrationTests
         {
             EnvironmentName = Environments.Production
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton<MvcPipelineObservation>();
         builder.Services.AddTransient<MvcExecutionPipelineTestController>();

@@ -7,6 +7,7 @@ using Monica.Core;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 using Monica.BuildingBlocks.Abstractions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.BuildingBlocks;
@@ -17,6 +18,7 @@ public sealed class BuildingBlocksGenericHostTests
     public void Build_WhenUsingGenericHost_ShouldRetainBuildingBlockDiscoveryServices()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -37,6 +39,7 @@ public sealed class BuildingBlocksGenericHostTests
     public void Composition_ShouldEnrichReloadBehaviorBeforeCatalogResolution()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options
@@ -61,6 +64,7 @@ public sealed class BuildingBlocksGenericHostTests
     public async Task Resolve_Concurrently_ShouldPublishOneFullyConnectedCatalog()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options

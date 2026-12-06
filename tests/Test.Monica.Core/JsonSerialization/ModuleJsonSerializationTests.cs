@@ -8,6 +8,7 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.JsonSerialization;
@@ -18,6 +19,7 @@ public sealed class ModuleJsonSerializationTests
     public void AddJsonSerialization_WhenHostDoesNotSelectAFormat_ShouldUseIso8601WallClock()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -34,6 +36,7 @@ public sealed class ModuleJsonSerializationTests
     public void AddJsonSerialization_WhenHostSelectsSpaceSeparatedFormat_ShouldExposeAndApplyTheSamePolicy()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -55,6 +58,7 @@ public sealed class ModuleJsonSerializationTests
     public void ConfigureSerializer_ShouldCompileEquivalentReadOnlyCanonicalAndAspNetSnapshots()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -86,6 +90,7 @@ public sealed class ModuleJsonSerializationTests
     public void ConfigureSerializer_AfterComposition_ShouldRejectLateMutation()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -115,6 +120,7 @@ public sealed class ModuleJsonSerializationTests
         Action<ModuleJsonSerializationOption> configure)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

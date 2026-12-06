@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
 using Monica.Repository.UnitOfWork.Abstractions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Repository.UnitOfWork;
@@ -19,6 +20,7 @@ public sealed class UnitOfWorkPipelineIntegrationTests
     public async Task Mediator_WhenHandlerDeclaresNone_ShouldSkipTransactionAndRetainEnclosingSession()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.AddUnitOfWork();
@@ -51,6 +53,7 @@ public sealed class UnitOfWorkPipelineIntegrationTests
         bool registerTransitively)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             if (registerTransitively)

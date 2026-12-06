@@ -16,6 +16,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.ExceptionHandling;
@@ -216,6 +217,7 @@ public sealed class ModuleExceptionHandlingIntegrationTests
         {
             EnvironmentName = Environments.Production
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         if (loggerProvider is not null) builder.Logging.AddProvider(loggerProvider);
         if (diagnostics is not null) builder.Services.AddSingleton<IExceptionResponseDiagnostics>(diagnostics);

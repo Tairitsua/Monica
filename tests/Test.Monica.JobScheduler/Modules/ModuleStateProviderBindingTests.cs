@@ -8,6 +8,7 @@ using Monica.Locker.Leases;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Cancellation.Abstractions;
 using Monica.StateStore.Cancellation.Services;
+using Monica.Testing.Hosting;
 using NSubstitute;
 using Xunit;
 
@@ -30,6 +31,7 @@ public sealed class ModuleStateProviderBindingTests
     public async Task UseMemoryStorage_ShouldBindServiceDiscoveryDirectlyToMemoryProvider()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -53,6 +55,7 @@ public sealed class ModuleStateProviderBindingTests
     {
         const string externalKey = "external-service-discovery";
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -76,6 +79,7 @@ public sealed class ModuleStateProviderBindingTests
     public async Task AddTaskProgress_ShouldBindItsMemoryProvidersWithoutAmbientFallbacks()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -98,6 +102,7 @@ public sealed class ModuleStateProviderBindingTests
     {
         var distributedStore = Substitute.For<IDistributedStateStore>();
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

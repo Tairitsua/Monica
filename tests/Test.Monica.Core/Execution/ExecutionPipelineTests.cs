@@ -6,6 +6,7 @@ using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Execution;
@@ -20,6 +21,7 @@ public sealed class ExecutionPipelineTests
     public void AddMonica_WhenBehaviorImplementationIsDuplicated_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica => monica
             .AddExecutionPipeline()
@@ -35,6 +37,7 @@ public sealed class ExecutionPipelineTests
     public void AddMonica_WhenBehaviorHasIndependentServiceRegistration_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddTransient<OuterBehavior>();
 
         Action compose = () => builder.AddMonica(monica => monica
@@ -49,6 +52,7 @@ public sealed class ExecutionPipelineTests
     public void Build_WhenBehaviorIsRegisteredAgainAfterComposition_ShouldRejectResolution()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica => monica
             .AddExecutionPipeline()
             .AddBehavior<OuterBehavior>());
@@ -356,6 +360,7 @@ public sealed class ExecutionPipelineTests
         Action<IServiceCollection>? configureServices = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddScoped<ExecutionTrace>();
         configureServices?.Invoke(builder.Services);
         builder.AddMonica(monica => configure(monica.AddExecutionPipeline()));

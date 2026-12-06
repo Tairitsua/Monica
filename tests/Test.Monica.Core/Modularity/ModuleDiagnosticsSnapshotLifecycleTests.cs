@@ -7,6 +7,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -21,6 +22,7 @@ public sealed class ModuleDiagnosticsSnapshotLifecycleTests
     {
         using var gate = new ControlledWorkGate();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);

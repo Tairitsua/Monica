@@ -10,6 +10,7 @@ using Monica.Configuration.Services.Support;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Configuration;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Configuration.Services;
@@ -30,6 +31,7 @@ public sealed class ConfigurationStartupSourceTests
                 """{"StartupSources":{"Name":"original","Credentials":{"main":{"Token":"dictionary-secret"}},"Items":[{"Token":"list-secret"}]}}""",
                 TestContext.Current.CancellationToken);
             var builder = Host.CreateApplicationBuilder();
+            builder.Logging.RemoveEventLogProvider();
             using var configuration = builder.Configuration;
             configuration.Sources.Clear();
             if (environmentFile)

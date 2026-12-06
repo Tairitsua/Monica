@@ -12,6 +12,7 @@ using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.HealthCheck.Modules;
@@ -77,6 +78,7 @@ public sealed class ModuleHealthCheckTests
         {
             EnvironmentName = Environments.Production
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.AddMonica(monica =>
         {

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -14,6 +15,7 @@ public sealed class ModuleKeyCollisionHostTests
     public void AddMonica_WhenDistinctModuleTypesAreRegistered_ShouldUseTypeIdentity()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.AddModule<CollisionAlphaModule, CollisionAlphaModuleOption>();

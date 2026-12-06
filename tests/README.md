@@ -69,6 +69,7 @@ Use `ConfigureHost(WebApplicationBuilder)` for test environment or configuration
 - Use xUnit collections only for a named external resource that cannot be isolated. Document the resource and why serialization is required.
 - Dispose every `MonicaTestScope` before its `MonicaTestApplication`.
 - Never copy descriptors from a built provider, build a second root around an existing `MonicaApplication`, or mutate registrations while creating a scope.
+- Keep test hosts out of the Windows Application event log. Scenario hosts from `MonicaTestApplicationFactory<TDiscoveryAnchor>` already omit the default EventLog logger provider; a test that creates its own host with `Host.CreateApplicationBuilder` or `WebApplication.CreateBuilder` calls `builder.Logging.RemoveEventLogProvider()` right after creating the builder. Console and debug logging stay enabled.
 - Do not start multiple independent `dotnet build` or `dotnet test` processes in WSL. Test-runner parallelism inside one process remains allowed.
 
 ## Repository Scenarios

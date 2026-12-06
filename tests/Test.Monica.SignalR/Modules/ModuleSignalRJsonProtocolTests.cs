@@ -65,6 +65,7 @@ public sealed class ModuleSignalRJsonProtocolTests
     public async Task AddSignalR_WhenTwoRegistrationsConfigureJsonProtocol_ShouldComposeBeforeSealing()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

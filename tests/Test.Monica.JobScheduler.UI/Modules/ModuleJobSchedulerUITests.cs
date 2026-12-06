@@ -8,6 +8,7 @@ using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.UI.Pages;
 using Monica.Modules;
 using Monica.UI.Shell.Support;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.Modules;
@@ -89,6 +90,7 @@ public sealed class ModuleJobSchedulerUITests
         {
             ApplicationName = typeof(ModuleJobSchedulerUI).Assembly.GetName().Name
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options =>

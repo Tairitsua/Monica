@@ -12,6 +12,7 @@ using Monica.Core.ObservableInstance.Services;
 using Monica.Core.Results;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.ObservableInstance;
@@ -175,6 +176,7 @@ public sealed class ObservableSnapshotTests
         static IHost CreateHost(int capacity)
         {
             var builder = Host.CreateApplicationBuilder();
+            builder.Logging.RemoveEventLogProvider();
             builder.AddMonica(monica =>
             {
                 monica.ConfigureTypeDiscovery(d => d.ExcludeDefault());

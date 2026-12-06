@@ -8,6 +8,7 @@ using Monica.Configuration.Binding;
 using Monica.Configuration.Bootstrap;
 using Monica.Configuration.Models;
 using Monica.Core.Modularity.Extensions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Configuration.Binding;
@@ -84,6 +85,7 @@ public class MonicaConfigurationCollectionBindingTests
     public void RuntimeOptionsBinding_WhenConfiguredListHasDefaults_ShouldReplaceDefaultItems()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Runtime:Items:0"] = "configured"
@@ -102,6 +104,7 @@ public class MonicaConfigurationCollectionBindingTests
     public void RuntimeOptionsBinding_WhenConfigurationReloads_ShouldRefreshOptionsMonitor()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Runtime:Items:0"] = "initial"
@@ -122,6 +125,7 @@ public class MonicaConfigurationCollectionBindingTests
     private static TOptions ReadStartupOptions<TOptions>(IConfiguration configuration) where TOptions : class, new()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration.AddConfiguration(configuration);
         TOptions? actual = null;
         builder.AddMonica(monica =>

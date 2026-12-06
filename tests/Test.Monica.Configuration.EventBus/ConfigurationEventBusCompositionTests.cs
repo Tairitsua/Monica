@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Providers.NoOp;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Configuration.EventBus;
@@ -19,6 +20,7 @@ public sealed class ConfigurationEventBusCompositionTests
     public void AddMonica_WhenManual_ShouldRetainExplicitNotificationsWithoutStartingASubscription()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddKeyedSingleton<IDistributedEventBus, NoOpDistributedEventBus>("configuration");
         builder.AddMonica(monica =>
         {
@@ -37,6 +39,7 @@ public sealed class ConfigurationEventBusCompositionTests
     public void AddMonica_WhenDefaultDistributedEventBusIsMissing_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -52,6 +55,7 @@ public sealed class ConfigurationEventBusCompositionTests
     public void AddMonica_WhenHostOwnsSelectedKeyedDistributedEventBus_ShouldCompose()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddKeyedSingleton<IDistributedEventBus, NoOpDistributedEventBus>("configuration");
 
         builder.AddMonica(monica =>

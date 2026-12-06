@@ -5,6 +5,7 @@ using Monica.Core;
 using Monica.Core.Modularity.Extensions;
 using Monica.Framework.ChainTracing.Abstractions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Framework.ChainTracing;
@@ -15,6 +16,7 @@ public sealed class ChainTracingGenericHostTests
     public void Build_WhenUsingCoreChainTracing_ShouldRetainGenericHostServices()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

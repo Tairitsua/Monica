@@ -9,6 +9,7 @@ using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Annotations;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -22,6 +23,7 @@ public sealed class ApplicationActivationTests
     public async Task StandalonePolicy_ShouldFreezeInputAndHoldOnlyOrdinaryBackgroundWork(string? input, bool automatic)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         if (input is not null) builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Application:AutonomousWork"] = input });
         var ordinary = new OrdinaryWork();
         var local = new LocalInitialization();
@@ -81,6 +83,7 @@ public sealed class ApplicationActivationTests
     public void StartupPolicy_ShouldRejectInvalidOrConflictingInput(string value, bool configureTrue)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Application:AutonomousWork"] = value });
         var error = Assert.Throws<InvalidOperationException>(() => builder.AddMonica(monica =>
         {
@@ -101,6 +104,7 @@ public sealed class ApplicationActivationTests
         bool duringFinalization, string mutation)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var factoryCalls = 0;
         var error = Assert.Throws<InvalidOperationException>(() => builder.AddMonica(monica =>
         {

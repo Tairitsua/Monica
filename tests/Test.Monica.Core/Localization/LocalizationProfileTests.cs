@@ -6,6 +6,7 @@ using Monica.Core;
 using Monica.Core.Localization.Models;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Localization;
@@ -88,6 +89,7 @@ public sealed class LocalizationProfileTests
     public void AddMonica_WhenProfileIsInvalid_ShouldRejectDuringOptionFinalization()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
             monica.AddLocalization(options =>
@@ -123,6 +125,7 @@ public sealed class LocalizationProfileTests
     private static IHost BuildHost(string culture, string displayName, string cookieName)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

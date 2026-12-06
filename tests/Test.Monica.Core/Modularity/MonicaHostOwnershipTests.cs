@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -129,6 +130,7 @@ public sealed class MonicaHostOwnershipTests
     private static IHost BuildHost(string hostName)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureApplication(options => options.ProjectName = hostName);

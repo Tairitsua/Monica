@@ -11,6 +11,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Core.ObservableInstance.Services;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.HostedService;
@@ -156,6 +157,7 @@ public sealed class HostedServiceRegistryLifecycleTests
     private static HostApplicationBuilder CreateBuilder()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.Configure<HostOptions>(options =>
         {
             options.ServicesStartConcurrently = true;

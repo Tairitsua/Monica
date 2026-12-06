@@ -10,6 +10,7 @@ using Monica.Framework.UI.UISeeder.State;
 using Monica.Modules;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Framework.UI.Seeder;
@@ -108,6 +109,7 @@ public sealed class ModuleSeederUITests
         {
             ApplicationName = typeof(ModuleSeederUI).Assembly.GetName().Name
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options =>

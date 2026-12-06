@@ -16,6 +16,7 @@ using Monica.WebApi.Annotations;
 using Monica.Application.Annotations;
 using Monica.WebApi.AutoControllers.ModelBinding;
 using Monica.WebApi.AutoControllers.Services.Support;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Generators.AutoController;
@@ -178,6 +179,7 @@ public sealed class CompositeRequestModelBindingTests
         {
             EnvironmentName = Environments.Development
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.Services.AddControllers()
             .AddApplicationPart(typeof(CompositeRequestModelBindingController).Assembly);

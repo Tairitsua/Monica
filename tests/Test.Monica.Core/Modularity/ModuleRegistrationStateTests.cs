@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -19,6 +20,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenRequiredFeatureIsMissing_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var optionsMaterialized = false;
 
         Action compose = () => builder.AddMonica(monica =>
@@ -35,6 +37,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenRequiredFeatureIsSatisfied_ShouldCompleteComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica => monica
             .AddModule<RequiredFeatureProbeModule, RequiredFeatureProbeModuleOption>()
@@ -48,6 +51,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenSatisfiedFeatureWasNeverRequired_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica => monica
             .AddModule<FeaturelessProbeModule, FeaturelessProbeModuleOption>()
@@ -61,6 +65,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenConsumerRequiresDependencyFeature_ShouldValidateDependency()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica => monica
             .AddModule<DependencyFeatureConsumerModule, DependencyFeatureConsumerModuleOption>()
@@ -75,6 +80,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenConsumerRequiresMissingDependencyFeature_ShouldNameDependency()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
             monica.AddModule<DependencyFeatureConsumerModule, DependencyFeatureConsumerModuleOption>());
@@ -87,6 +93,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenDependencyFeatureIsDeclaredBeforeDependency_ShouldRejectDescriptor()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
             monica.AddModule<InvalidDependencyFeatureConsumerModule, InvalidDependencyFeatureConsumerModuleOption>());
@@ -99,6 +106,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenFinalizedContractRequiresContributedKeyedService_ShouldCompleteComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica => monica
             .AddModule<ServiceContractProbeModule, ServiceContractProbeModuleOption>(options =>
@@ -115,6 +123,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenFinalizedContractRequiresMissingKeyedService_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica => monica
             .AddModule<ServiceContractProbeModule, ServiceContractProbeModuleOption>(options =>
@@ -128,6 +137,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenFinalizedContractRequiresHostOwnedUnkeyedService_ShouldCompleteComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddSingleton<IServiceContractProbe, ServiceContractProbe>();
 
         builder.AddMonica(monica => monica
@@ -141,6 +151,7 @@ public sealed class ModuleRegistrationStateTests
     public void AddMonica_WhenContractPhaseCompletes_ShouldExposeItInSnapshotAndPortableExport()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

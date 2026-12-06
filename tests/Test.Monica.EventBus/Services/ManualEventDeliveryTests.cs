@@ -7,6 +7,7 @@ using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.EventBus.Services;
@@ -17,6 +18,7 @@ public sealed class ManualEventDeliveryTests
     public async Task ManualHost_KeepsSubscriptionsHeldAndDeliversOnlySelectedHandlersThroughOwnedScopes()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration["Application:AutonomousWork"] = "false";
         var recorder = new Recorder();
         builder.Services.AddSingleton(recorder);

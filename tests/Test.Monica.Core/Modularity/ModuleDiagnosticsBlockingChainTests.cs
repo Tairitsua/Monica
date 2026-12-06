@@ -7,6 +7,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -20,6 +21,7 @@ public sealed class ModuleDiagnosticsBlockingChainTests
     public async Task GetSnapshot_WhenMultipleItemsBlockOneBarrier_ShouldPreserveEveryCausalSegmentAndReleaser()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

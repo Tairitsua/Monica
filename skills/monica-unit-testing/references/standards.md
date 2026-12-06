@@ -44,6 +44,7 @@
 - Keep stateful doubles owned by the scenario host or a scenario scope.
 - Use unique database names, ports, directories, topics, and queue names when a test touches external state.
 - Serialize only a named shared external resource that cannot be isolated. Document the reason on that collection or fixture.
+- Keep test hosts out of the Windows Application event log: scenario hosts from the factory already omit the default EventLog logger provider, and a test that builds its own host with the default host builders calls `builder.Logging.RemoveEventLogProvider()` right after creating the builder, so failure-path scenarios do not displace real crash records.
 - Add contract coverage for two simultaneous hosts when changing module composition, logging ownership, type discovery, or singleton lifetimes.
 
 ## Core Assertions

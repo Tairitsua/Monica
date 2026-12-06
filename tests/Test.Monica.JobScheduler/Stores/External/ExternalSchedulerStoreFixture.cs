@@ -58,6 +58,7 @@ internal sealed class ExternalSchedulerStoreFixture : IAsyncDisposable
         try
         {
             var builder = Host.CreateApplicationBuilder();
+            builder.Logging.RemoveEventLogProvider();
             builder.AddMonica(monica => monica.AddRepository()
                 .AddRepositoryDbContext<JobSchedulerDbContext>(
                     (_, options) =>

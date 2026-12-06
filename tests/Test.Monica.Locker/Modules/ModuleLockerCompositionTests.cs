@@ -4,6 +4,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Locker.Abstractions;
 using Monica.Locker.Providers.Medallion;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using NSubstitute;
 using Test.Monica.Locker.Support;
 using Xunit;
@@ -18,6 +19,7 @@ public sealed class ModuleLockerCompositionTests
     public void AddLocker_WhenNoProviderIsSelected_ShouldRejectIncompleteComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         var failure = Record.Exception(() => builder.AddMonica(monica => monica.AddLocker()));
 

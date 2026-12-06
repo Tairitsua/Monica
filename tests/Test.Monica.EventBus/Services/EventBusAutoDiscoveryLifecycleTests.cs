@@ -11,6 +11,7 @@ using Monica.EventBus.Models;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.EventBus.Services;
@@ -310,6 +311,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
         bool disableAutoDiscovery = false, bool discoverHandlers = true)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         // Auto-discovery only subscribes handler types this host registered; dispatch resolves them from DI.
         builder.Services.AddTransient<AutoDiscoveredHandler>();
         builder.Services.Configure<HostOptions>(options =>

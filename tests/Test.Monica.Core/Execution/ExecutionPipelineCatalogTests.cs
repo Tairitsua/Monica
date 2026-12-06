@@ -11,6 +11,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Tool.Extensions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Execution;
@@ -24,6 +25,7 @@ public sealed class ExecutionPipelineCatalogTests
     public async Task GetSnapshot_WhenHostAndModuleBehaviorsExecute_ShouldReportExactOrderAndSources()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.AddExecutionPipeline()
@@ -196,6 +198,7 @@ public sealed class ExecutionPipelineCatalogTests
     public void InspectPlan_WhenOpenGenericBehaviorApplies_ShouldReportRegistrationAndClosedTypeMetadata()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica => monica.AddModule<
             OpenCatalogContributorModule,
             OpenCatalogContributorModuleOption>());
@@ -233,6 +236,7 @@ public sealed class ExecutionPipelineCatalogTests
         Action<IServiceCollection>? configureServices = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         configureServices?.Invoke(builder.Services);
         builder.AddMonica(monica => configure(monica.AddExecutionPipeline()));
         return builder.Build();

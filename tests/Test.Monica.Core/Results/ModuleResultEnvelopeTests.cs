@@ -10,6 +10,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Results;
@@ -20,6 +21,7 @@ public sealed class ModuleResultEnvelopeTests
     public void UseResultFieldNames_ShouldApplyToEveryHostSerializer()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

@@ -17,6 +17,7 @@ using Monica.JobScheduler.Providers;
 using Monica.JobScheduler.Services;
 using Monica.JobScheduler.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using NSubstitute;
 using Test.Monica.JobScheduler.Stores.Shared;
 using Xunit;
@@ -43,6 +44,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
                 cron: "0 0 0 1 1 *")
         };
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<CancellationObservingRecurringJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
@@ -95,7 +97,9 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     [Fact]
     public async Task ClaimAvailableWorkAsync_WhenMultipleOwnersAreLocal_ShouldSendEachOwnersDeclarationManifest()
     {
-        using var host = Host.CreateApplicationBuilder().Build();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
+        using var host = hostBuilder.Build();
         var first = CreateDefinition<CancellationObservingRecurringJob>() with { OwnerKey = OWNER };
         var second = CreateDefinition<CancellationIgnoringRecurringJob>() with { OwnerKey = StoreFixture.OWNER_B };
         var store = Substitute.For<IJobSchedulerStore>();
@@ -131,6 +135,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     {
         var probe = new CancellationProbe();
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<CancellationObservingRecurringJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
@@ -175,6 +180,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     {
         var probe = new CompletionProbe();
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<CompletingRecurringJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
@@ -235,7 +241,9 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     [Fact]
     public async Task ExecuteLease_WhenLocalJobIsMissing_ShouldCompleteAttemptAsFailed()
     {
-        using var host = Host.CreateApplicationBuilder().Build();
+        var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
+        using var host = hostBuilder.Build();
         var store = Substitute.For<IJobSchedulerStore>();
         store.CompleteAttemptAsync(
                 Arg.Any<JobAttemptCompletion>(),
@@ -270,6 +278,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     {
         var probe = new CancellationProbe();
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<CancellationIgnoringRecurringJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
@@ -330,6 +339,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     {
         var probe = new CancellationProbe();
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<CancellationIgnoringRecurringJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
@@ -391,6 +401,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     {
         var probe = new CompletionProbe();
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<CompletingRecurringJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
@@ -1138,6 +1149,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         where TProbe : class
     {
         var hostBuilder = Host.CreateApplicationBuilder();
+        hostBuilder.Logging.RemoveEventLogProvider();
         hostBuilder.Services.AddSingleton(probe);
         hostBuilder.Services.AddScoped<TJob>();
         hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());

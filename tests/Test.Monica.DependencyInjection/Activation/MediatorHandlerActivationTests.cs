@@ -5,6 +5,7 @@ using Monica.Application.Abstractions;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.DependencyInjection.Activation;
@@ -18,6 +19,7 @@ public sealed class MediatorHandlerActivationTests
         bool registerMediatorFirst)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddScoped(_ => new ScopedDependency());
         builder.AddMonica(monica =>
         {

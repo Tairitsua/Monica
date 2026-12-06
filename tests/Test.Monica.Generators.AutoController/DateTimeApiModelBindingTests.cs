@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Invocation.Extensions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Generators.AutoController;
@@ -86,6 +87,7 @@ public sealed class DateTimeApiModelBindingTests
         {
             EnvironmentName = Environments.Development
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.Services.AddControllers()
             .AddApplicationPart(typeof(DateTimeApiModelBindingController).Assembly);

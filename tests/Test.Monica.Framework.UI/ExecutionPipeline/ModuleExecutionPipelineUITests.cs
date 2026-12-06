@@ -8,6 +8,7 @@ using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Framework.UI.UIExecutionPipeline.State;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Framework.UI.ExecutionPipeline;
@@ -69,6 +70,7 @@ public sealed class ModuleExecutionPipelineUITests
     public void GenericHost_WhenLeafUiIsIncludedTransitively_ShouldAttributeHostRequirementToShell()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -83,6 +85,7 @@ public sealed class ModuleExecutionPipelineUITests
     private static WebApplication Compose(bool useConvenienceEntry)
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options =>

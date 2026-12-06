@@ -8,6 +8,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 using Monica.Profiling.ExecutionTiming.Abstractions;
 using Monica.Profiling.ExecutionTiming.Models;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Profiling.ExecutionTiming;
@@ -21,6 +22,7 @@ public sealed class ExecutionTimingGenericHostTests
         ExecutionTimingAggregationMode aggregationMode)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             var timing = monica.AddExecutionTiming();
@@ -60,6 +62,7 @@ public sealed class ExecutionTimingGenericHostTests
     public async Task MapMonica_WhenUsingWebHost_ShouldUseTheSharedMinimalApiSwitch(bool enableMinimalApi)
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica => monica.AddExecutionTiming(options =>
             options.EnableMinimalApi = enableMinimalApi));
 

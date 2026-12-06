@@ -8,6 +8,7 @@ using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Extensions;
 using Monica.HealthCheck.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.HealthCheck.Modules;
@@ -100,6 +101,7 @@ public sealed class RoleReadinessTests
     private static async Task<WebApplication> StartAsync(ProbeFixture state)
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton<IRoleHealthStateProvider>(state);

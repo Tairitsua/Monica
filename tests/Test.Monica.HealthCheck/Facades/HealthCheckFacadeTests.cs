@@ -10,6 +10,7 @@ using Monica.Core.Results;
 using Monica.HealthCheck.Facades;
 using Monica.HealthCheck.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.HealthCheck.Facades;
@@ -66,6 +67,7 @@ public sealed class HealthCheckFacadeTests
         {
             EnvironmentName = Environments.Production
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         builder.AddMonica(monica =>
         {

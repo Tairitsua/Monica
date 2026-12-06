@@ -12,6 +12,7 @@ using Monica.EventBus.Providers.Local;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using NSubstitute;
 using Xunit;
 
@@ -148,6 +149,7 @@ public sealed class EventHandlerInvokerTests
     private static IHost BuildExecutionHost(List<string> trace)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services
             .AddSingleton(trace)
             .AddScoped<AsyncOnlyDisposableHandler>();

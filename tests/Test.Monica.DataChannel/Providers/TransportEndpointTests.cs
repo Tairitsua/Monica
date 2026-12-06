@@ -30,6 +30,7 @@ public sealed class TransportEndpointTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var probe = new ReceiveProbe();
         builder.Services.AddSingleton(probe);
         builder.Services.AddSingleton(new ChannelPlan(channels => channels.Add("headless", pipe => pipe

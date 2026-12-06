@@ -17,6 +17,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.State;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -30,6 +31,7 @@ public sealed class ModuleCompositionLifecycleTests
     public void AddMonica_WhenNoModulesAreRegistered_ShouldStillCompleteOneCompositionTimeline()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(static _ => Thread.Sleep(25));
 
         using var host = builder.Build();
@@ -60,6 +62,7 @@ public sealed class ModuleCompositionLifecycleTests
     {
         var logFactory = new RecordingLoggerFactory();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureModuleSystem(options => options.EnableSummaryLog = true);
@@ -118,6 +121,7 @@ public sealed class ModuleCompositionLifecycleTests
     public void AddMonica_WhenOptionalWebCapabilityUsesGenericHost_ShouldKeepNonWebRegistrations()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -138,6 +142,7 @@ public sealed class ModuleCompositionLifecycleTests
     public void AddMonica_WhenModuleRequiresWebHost_ShouldFailBeforeServiceCollectionMutation()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var servicesBeforeComposition = builder.Services.ToArray();
 
         Action compose = () => builder.AddMonica(monica =>
@@ -155,6 +160,7 @@ public sealed class ModuleCompositionLifecycleTests
     public void AddMonica_WhenSelectedWebFeatureRequiresHost_ShouldFailWithReasonBeforeMutation()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var servicesBeforeComposition = builder.Services.ToArray();
 
         Action compose = () => builder.AddMonica(monica =>
@@ -199,6 +205,7 @@ public sealed class ModuleCompositionLifecycleTests
     public void GetDependencyGraph_WhenUIIdentityIsExplicit_ShouldIgnoreTypeNameSuffixes()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -372,6 +379,7 @@ public sealed class ModuleCompositionLifecycleTests
     public void ResetModuleState_AfterComposition_ShouldClearCompletionAndProfilingState()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -406,8 +414,10 @@ public sealed class ModuleCompositionLifecycleTests
     [Fact]
     public void CompleteComposition_WhenFinalizationFails_ShouldRecordATerminalFailure()
     {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var state = new ModuleCompositionState();
-        state.Initialize(Host.CreateApplicationBuilder());
+        state.Initialize(builder);
         state.TryBeginCompletion(ModuleCompositionCompletionPoint.ServiceRegistration).Should().BeTrue();
         var failure = new InvalidOperationException("Final module validation failed.");
 
@@ -443,6 +453,7 @@ public sealed class ModuleCompositionLifecycleTests
     private static WebApplicationBuilder CreateWebBuilder()
     {
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         return builder;
     }

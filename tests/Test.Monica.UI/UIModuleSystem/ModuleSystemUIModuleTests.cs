@@ -8,6 +8,7 @@ using Monica.UI.Localization;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.UI.UIModuleSystem;
@@ -74,6 +75,7 @@ public sealed class ModuleSystemUIModuleTests
         {
             ApplicationName = typeof(ModuleSystemUI).Assembly.GetName().Name
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options =>

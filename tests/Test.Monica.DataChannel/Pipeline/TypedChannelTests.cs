@@ -16,6 +16,7 @@ using Monica.DataChannel.Pipeline;
 using Monica.DataChannel.Facades;
 using Test.Monica.DataChannel.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Test.Monica.DataChannel.Providers;
 using Xunit;
 
@@ -64,6 +65,7 @@ public sealed class TypedChannelTests
         Assert.Empty(DataChannelRegistrationValidator.Validate([options]));
         var results = Channel.CreateUnbounded<Result>();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddSingleton(results).AddScoped<Attempt>();
         builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(options)));
         builder.AddMonica(monica =>
@@ -114,6 +116,7 @@ public sealed class TypedChannelTests
         var left = new BridgeOptions();
         var right = new BridgeOptions { AwaitAcknowledgement = true };
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
         {
             Id = "bridge", Local = left, Peer = right, Flow = ChannelFlow.Duplex
@@ -188,6 +191,7 @@ public sealed class TypedChannelTests
         var token = TestContext.Current.CancellationToken;
         var log = new AttemptLog();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddSingleton(log).AddScoped<FailingAttempt>();
         builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
         {
@@ -246,6 +250,7 @@ public sealed class TypedChannelTests
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var frames = Channel.CreateUnbounded<int>();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddSingleton(frames);
         builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
         {

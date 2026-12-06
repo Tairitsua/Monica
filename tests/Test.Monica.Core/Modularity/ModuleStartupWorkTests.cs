@@ -17,6 +17,7 @@ using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Services.Support;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -41,6 +42,7 @@ public sealed class ModuleStartupWorkTests
     public void Diagnostics_AfterStartupWorkCompletes_ShouldKeepSerialAndWorkerDurationsSeparate()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -403,6 +405,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 1);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -454,6 +457,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 1);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(() => builder.AddMonica(monica =>
         {
             monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 2);
@@ -500,6 +504,7 @@ public sealed class ModuleStartupWorkTests
         using var noBarrierGate = new WorkGate(expectedEntrants: 1);
         var requiredCompleted = NewSignal();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(() => builder.AddMonica(monica =>
         {
             monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 1);
@@ -601,6 +606,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 1);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureModuleSystem(options => options.MaxConcurrentStartupWorkItems = 2);
@@ -645,6 +651,7 @@ public sealed class ModuleStartupWorkTests
     {
         var attempted = NewSignal();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -677,6 +684,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 1);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -720,6 +728,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 1);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -764,6 +773,7 @@ public sealed class ModuleStartupWorkTests
     public void Dispose_WhenHostNeverStarted_ShouldDisposeHostOwnedMonicaApplication()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -786,6 +796,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenLateBarrierHasSerialCommit_ShouldRejectIt(ModuleStartupWorkBarrier barrier)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action add = () => builder.AddMonica(monica =>
         {
@@ -813,6 +824,7 @@ public sealed class ModuleStartupWorkTests
         try
         {
             var builder = Host.CreateApplicationBuilder();
+            builder.Logging.RemoveEventLogProvider();
             builder.AddMonica(monica =>
             {
                 monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -834,6 +846,7 @@ public sealed class ModuleStartupWorkTests
     {
         var workRan = false;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         using (ExecutionContext.SuppressFlow())
         {
@@ -898,6 +911,7 @@ public sealed class ModuleStartupWorkTests
         using var gate = new WorkGate(expectedEntrants: 1);
         var discoveryReached = NewSignal();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
             {
@@ -938,6 +952,7 @@ public sealed class ModuleStartupWorkTests
         var discoveryReached = NewSignal();
         var postConfigureReached = NewSignal();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
             {
@@ -978,6 +993,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 2);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
             {
@@ -1020,6 +1036,7 @@ public sealed class ModuleStartupWorkTests
     {
         using var gate = new WorkGate(expectedEntrants: 2);
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
             {
@@ -1078,6 +1095,7 @@ public sealed class ModuleStartupWorkTests
         using var gate = new WorkGate(expectedEntrants: 2);
         var discoveryReached = NewSignal();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
             {
@@ -1121,6 +1139,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenAWorkNameIsDuplicated_ShouldRejectTheSecondSchedule()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1140,6 +1159,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenWorkAttemptsNestedScheduling_ShouldRejectOutsideTheSynchronousCallback()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1159,6 +1179,7 @@ public sealed class ModuleStartupWorkTests
         var discoveryReached = NewSignal();
         var postConfigureReached = NewSignal();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Run(
             () => builder.AddMonica(monica =>
             {
@@ -1211,6 +1232,7 @@ public sealed class ModuleStartupWorkTests
         IReadOnlyList<string>? observedAtPostConfigure = null;
         var compositionThreadId = 0;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var composition = Task.Factory.StartNew(() =>
         {
             compositionThreadId = Environment.CurrentManagedThreadId;
@@ -1291,6 +1313,7 @@ public sealed class ModuleStartupWorkTests
         var successfulCommitRan = false;
         var failedWorkerCommitRan = false;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1318,6 +1341,7 @@ public sealed class ModuleStartupWorkTests
     {
         var laterCommitRan = false;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1343,6 +1367,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenACommitAttemptsNestedScheduling_ShouldRejectTheCommit()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1359,6 +1384,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenTypeDiscoveryWorkTargetsThePassedBarrier_ShouldRejectTheBarrier()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1381,6 +1407,7 @@ public sealed class ModuleStartupWorkTests
     {
         var postConfigureReached = false;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1404,6 +1431,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenCapturedCodeSchedulesFromAnotherThread_ShouldRejectTheThread()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1426,6 +1454,7 @@ public sealed class ModuleStartupWorkTests
             await Task.Yield();
         };
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1451,6 +1480,7 @@ public sealed class ModuleStartupWorkTests
             await Task.Yield();
         };
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1474,6 +1504,7 @@ public sealed class ModuleStartupWorkTests
     public void AddMonica_WhenPostConfigureSchedulesWorkForAPassedBarrier_ShouldRejectTheBarrier()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1493,6 +1524,7 @@ public sealed class ModuleStartupWorkTests
     {
         var invocationCount = 0;
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -1512,10 +1544,13 @@ public sealed class ModuleStartupWorkTests
     {
         if (!useWebHost)
         {
-            return Host.CreateApplicationBuilder();
+            var hostBuilder = Host.CreateApplicationBuilder();
+            hostBuilder.Logging.RemoveEventLogProvider();
+            return hostBuilder;
         }
 
         var builder = WebApplication.CreateBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         return builder;
     }

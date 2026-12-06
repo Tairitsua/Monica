@@ -5,6 +5,7 @@ using Monica.Core.Execution;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Mediator;
@@ -33,6 +34,7 @@ public sealed class RequestIntentTests
     public async Task Send_WhenQueryExplicitlyRequestsTransaction_ShouldHonorOverride()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services
             .AddTransient<IRequestHandler<ReadProjectionRequest, string>, ConsistentReadHandler<ReadProjectionRequest>>();
         builder.AddMonica(monica =>
@@ -61,6 +63,7 @@ public sealed class RequestIntentTests
     private static IHost BuildHost<TRequest>() where TRequest : IRequest<string>, new()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddTransient<IRequestHandler<TRequest, string>, NoOpHandler<TRequest>>();
         builder.AddMonica(monica =>
         {

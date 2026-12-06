@@ -12,6 +12,7 @@ using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.Services;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using NSubstitute;
 using Xunit;
 
@@ -50,6 +51,7 @@ public sealed class JobOrchestratorAsyncScopeTests
     public async Task ExecuteAsync_WhenUserCodeFails_ShouldReturnFailedOutcome()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services.AddScoped<FailingRecurringJob>();
         builder.AddMonica(monica => monica.AddExecutionPipeline());
         using var host = builder.Build();
@@ -73,6 +75,7 @@ public sealed class JobOrchestratorAsyncScopeTests
     private static IHost BuildExecutionHost(List<string> trace)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Services
             .AddSingleton(trace)
             .AddScoped<AsyncOnlyDisposableRecurringJob>();

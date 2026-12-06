@@ -284,6 +284,7 @@ public sealed partial class ExternalOutboxLeaseTests
         Action<DbContextOptionsBuilder>? configureDbContext = null, IExclusiveLeaseStore? maintenanceStore = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         if (maintenanceStore is not null)
             builder.Services.AddKeyedSingleton<IExclusiveLeaseStore>("test-maintenance", maintenanceStore);

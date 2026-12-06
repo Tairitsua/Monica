@@ -13,6 +13,7 @@ using Monica.DependencyInjection.Abstractions;
 using Monica.DependencyInjection.Services;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Configuration.EfCore;
@@ -24,6 +25,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.Configuration["StartupInputPlan:Enabled"] = "true";
         var inputPlan = MonicaConfigurationInputPlan.Create(inputs => inputs
             .UseDbConfigurationStore(options =>

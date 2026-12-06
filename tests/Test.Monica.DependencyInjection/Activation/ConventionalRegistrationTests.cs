@@ -8,6 +8,7 @@ using Monica.DependencyInjection.Annotations;
 using Monica.DependencyInjection.Facades;
 using Monica.DependencyInjection.Models;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.DependencyInjection.Activation;
@@ -101,6 +102,7 @@ public sealed class ConventionalRegistrationTests
     private static IHost BuildHost(bool enableDiagnostics, Action<IServiceCollection>? beforeMonica = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         beforeMonica?.Invoke(builder.Services);
         builder.AddMonica(monica =>
         {

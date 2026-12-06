@@ -6,6 +6,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -16,6 +17,7 @@ public sealed class ModuleCompilerInvariantTests
     public void AddMonica_WhenHardDependencyCycleHasAcyclicDependent_ShouldReportOnlyCyclePath()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
             monica.AddModule<HardCycleDependentModule, HardCycleDependentModuleOption>());
@@ -34,6 +36,7 @@ public sealed class ModuleCompilerInvariantTests
     public void AddMonica_WhenOptionalOrderingCycleHasAcyclicDependent_ShouldReportOnlyCyclePath()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
         {
@@ -57,6 +60,7 @@ public sealed class ModuleCompilerInvariantTests
     {
         var events = new List<string>();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         builder.AddMonica(monica =>
         {
@@ -78,6 +82,7 @@ public sealed class ModuleCompilerInvariantTests
     public void AddMonica_WhenTypeDiscoveryDeclarationFails_ShouldNotMutateHostBuilderOrServices()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var originalServiceCount = builder.Services.Count;
 
         Action compose = () => builder.AddMonica(monica =>
@@ -100,6 +105,7 @@ public sealed class ModuleCompilerInvariantTests
     public void AddMonica_WhenServiceConfigurationFails_ShouldMakeTheMutatedBuilderTerminal()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
             monica.AddModule<FailingServiceModule, FailingServiceModuleOption>());

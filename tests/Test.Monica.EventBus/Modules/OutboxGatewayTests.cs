@@ -8,6 +8,7 @@ using Monica.EventBus.Annotations;
 using Monica.EventBus.Models;
 using Monica.EventBus.Providers.NoOp;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.EventBus.Modules;
@@ -152,6 +153,7 @@ public sealed class OutboxGatewayTests
         {
             ApplicationName = "Test.Monica.EventBus"
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

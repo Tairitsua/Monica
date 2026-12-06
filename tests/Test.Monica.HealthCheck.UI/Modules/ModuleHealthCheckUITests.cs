@@ -9,6 +9,7 @@ using Monica.HealthCheck.UI.Pages;
 using Monica.Modules;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.HealthCheck.UI.Modules;
@@ -71,6 +72,7 @@ public sealed class ModuleHealthCheckUITests
         {
             ApplicationName = typeof(ModuleHealthCheckUI).Assembly.GetName().Name
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options =>

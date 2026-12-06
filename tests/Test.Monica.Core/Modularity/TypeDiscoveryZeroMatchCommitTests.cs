@@ -7,6 +7,7 @@ using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.TypeDiscovery.Models;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -18,6 +19,7 @@ public sealed class TypeDiscoveryZeroMatchCommitTests
     {
         var probe = new ZeroMatchCommitProbe();
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(options => options

@@ -11,6 +11,7 @@
     <ProjectReference Include="../../Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../Monica.DependencyInjection/Monica.DependencyInjection.csproj" />
     <ProjectReference Include="../../Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" />
+    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
     <ProjectReference Include="../../Monica.WebApi/Monica.WebApi.csproj" />
   </ItemGroup>
 

@@ -16,6 +16,7 @@ using Monica.DependencyInjection.Abstractions;
 using Monica.DependencyInjection.Services;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Configuration.EfCore;
@@ -369,6 +370,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
                 }
             }));
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());

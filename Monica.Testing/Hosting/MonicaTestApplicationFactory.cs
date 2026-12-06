@@ -17,6 +17,8 @@ namespace Monica.Testing.Hosting;
 /// The factory is an immutable composition recipe and can be shared by test classes. Each call to
 /// <see cref="CreateAsync"/> creates, starts, and returns a distinct host. Registration changes are applied
 /// before that host is built; scopes created from the returned application never alter the service graph.
+/// Scenario hosts never register the Windows EventLog logger provider, so test runs leave the machine's
+/// Application log to real crashes. Console, debug and event source logging stay enabled.
 /// </remarks>
 public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
 {
@@ -67,6 +69,7 @@ public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
         {
             EnvironmentName = "Testing"
         });
+        builder.Logging.RemoveEventLogProvider();
         builder.WebHost.UseTestServer();
         ConfigureHost(builder);
 

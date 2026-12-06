@@ -9,6 +9,7 @@ using Monica.Core.Modularity.Diagnostics.Services;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;
@@ -19,6 +20,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenDependencyAndHostContributeOptions_ShouldApplyHostContributionLast()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
@@ -42,6 +44,7 @@ public sealed class ModuleGraphCompilationTests
         bool includeOptionalTarget)
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>()
@@ -75,6 +78,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenTypedDependencySuppliesNoOptionDefaults_ShouldIncludeDependency()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
             monica.AddModule<LegacyDependencyConsumerModule, LegacyDependencyConsumerModuleOption>());
 
@@ -86,6 +90,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenRequiredModuleUsesOptionsOwnedByAnotherModule_ShouldRejectComposition()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
 
         Action compose = () => builder.AddMonica(monica =>
             monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>()
@@ -99,6 +104,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenOptionalOrderingTargetIsAbsent_ShouldNotIncludeIt()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
             monica.AddModule<OptionalFollowerModule, OptionalFollowerModuleOption>());
 
@@ -117,6 +123,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenModuleIsExplicitlyDisabled_ShouldOmitItBeforeOptionsAreMaterialized()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         var optionsMaterialized = false;
         builder.AddMonica(monica => monica
             .AddModule<DisabledGraphModule, DisabledGraphModuleOption>(_ => optionsMaterialized = true)
@@ -140,6 +147,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenRequiredModuleIsDisabled_ShouldDisableOnlyHardDependents()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.AddModule<DisabledGraphModule, DisabledGraphModuleOption>()
@@ -168,6 +176,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenOptionalOrderingTargetIsDisabled_ShouldKeepFollowerActive()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         builder.AddMonica(monica =>
         {
             monica.AddModule<OptionalTargetModule, OptionalTargetModuleOption>()
@@ -186,6 +195,7 @@ public sealed class ModuleGraphCompilationTests
     public void AddMonica_WhenRetainedRegistrationIsMutated_ShouldRejectMutation()
     {
         var builder = Host.CreateApplicationBuilder();
+        builder.Logging.RemoveEventLogProvider();
         ModuleRegistration<IndependentGraphModule, IndependentGraphModuleOption>? registration = null;
         builder.AddMonica(monica =>
             registration = monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>());
