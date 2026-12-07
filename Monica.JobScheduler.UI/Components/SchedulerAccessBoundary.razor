@@ -23,6 +23,13 @@ else
 }
 
 @code {
+    [CascadingParameter] private SchedulerWorkspace? Workspace { get; set; }
+
+    protected override Task OnParametersSetAsync() => !AccessChecked || !IsAuthorized
+        ? Workspace?.ClearAccessEvidenceAsync() ?? Task.CompletedTask
+        : Task.CompletedTask;
+
+
     /// <summary>
     /// Gets whether the circuit access check has completed.
     /// </summary>

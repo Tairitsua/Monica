@@ -4,7 +4,7 @@
 <PageTitle>@L["Executions:PageTitle"]</PageTitle>
 <SchedulerWorkspace Title="@L["Workspace:Pages:Executions:Title"]"
                     Description="@L["Workspace:Pages:Executions:Description"]"
-                    ActivePanelIndex="2">
-    <ExecutionLedgerContent
+                    ActivePanelIndex="2" RuntimeOwnersChanged="@(owners => _runtimeOwners = owners)">
+    <ExecutionLedgerContent RuntimeOwners="@_runtimeOwners"
                             InitialStates="@InitialStates" InitialInstanceId="@InitialInstanceId" InitialOwner="@InitialOwner" InitialJob="@InitialJob" InitialFrom="@InitialFrom" InitialTo="@InitialTo" InitialSearch="@InitialSearch" InitialRange="@InitialRange" InitialTime="@InitialTime" />
 </SchedulerWorkspace>

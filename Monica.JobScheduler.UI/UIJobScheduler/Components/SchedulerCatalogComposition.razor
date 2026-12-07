@@ -26,17 +26,36 @@
     </div>
     @if (!_expanded)
     {
-        <div class="catalog-composition__cadences">@foreach(var bucket in SchedulerCadence.Buckets)
-        {
-            var definitions = Definitions.Where(d => _buckets.GetValueOrDefault(d.Id) == bucket).ToArray();
-            @if (definitions.Length > 0) { <div><a href="@FilterUrl("cadence", Cadence == bucket ? null : bucket)" aria-pressed="@((Cadence == bucket).ToString().ToLowerInvariant())">@L[$"Workspace:Cadences:{bucket}"]<b>@definitions.Length</b></a><div class="catalog-composition__marks">@foreach(var definition in definitions) { @Mark(definition) }</div></div> }
-        }</div>
+        <div class="catalog-composition__spectrum">
+            <header class="catalog-composition__spectrum-head">
+                <span>@L["Workspace:CadenceSpectrum"]</span>
+                @Legend
+            </header>
+            <div class="catalog-composition__cadences" aria-label="@L["Workspace:CadenceSpectrum"]">
+                @foreach (var bucket in SchedulerCadence.Buckets)
+                {
+                    var definitions = Definitions.Where(d => _buckets.GetValueOrDefault(d.Id) == bucket).ToArray();
+                    if (definitions.Length == 0) continue;
+                    var active = Cadence == bucket;
+                    <div class="catalog-composition__cadence @(active ? "is-active" : null)">
+                        <div class="catalog-composition__cadence-bar" aria-hidden="true">
+                            @foreach (var role in definitions.GroupBy(Tone))
+                            {
+                                <span data-tone="@role.Key" style="@($"flex-grow:{role.Count()}")"></span>
+                            }
+                        </div>
+                        <a href="@FilterUrl("cadence", active ? null : bucket)" aria-pressed="@active.ToString().ToLowerInvariant()"><span>@L[$"Workspace:Cadences:{bucket}"]</span><b>@definitions.Length.ToString("N0")</b></a>
+                        <div class="catalog-composition__marks">@foreach (var definition in definitions) { @Mark(definition) }</div>
+                    </div>
+                }
+            </div>
+        </div>
     }
     <button class="catalog-composition__toggle" type="button" aria-expanded="@((_expanded).ToString().ToLowerInvariant())" @onclick="@(() => _expanded = !_expanded)"><span><MoIcon Icon="@MoIcons.Grid" Size="1rem" /><b>@L["Workspace:OwnerCadence"]</b><small>@L["Workspace:MapDescription"]</small></span><span>@L[_expanded ? "Workspace:CollapseMap" : "Workspace:ExpandMap"]<MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="1rem" /></span></button>
     @if (_expanded)
     {
         <div class="catalog-composition__matrix">
-            <div class="catalog-composition__legend">@foreach(var standing in new[] { "attention", "unknown", "healthy", "ondemand", "paused", "absent" }) { <span><i data-tone="@(standing switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => standing })"></i>@L[$"Workspace:Standings:{standing}"]</span> }</div>
+            @Legend
             <table><thead><tr><th>@L["Catalog:Columns:Owner"]</th>@foreach(var bucket in SchedulerCadence.Buckets) { <th><a href="@FilterUrl("cadence", Cadence == bucket ? null : bucket)" aria-pressed="@((Cadence == bucket).ToString().ToLowerInvariant())">@L[$"Workspace:Cadences:{bucket}"]</a></th> }<th></th></tr></thead><tbody>@foreach(var owner in _owners)
             {
                 <tr><th><a href="@FilterUrl("owner", owner)">@owner</a></th>@foreach(var bucket in SchedulerCadence.Buckets) { <td data-label="@L[$"Workspace:Cadences:{bucket}"]"><div class="catalog-composition__marks">@foreach(var definition in Definitions.Where(d => d.OwnerKey == owner && _buckets.GetValueOrDefault(d.Id) == bucket)) { @Mark(definition) }</div></td> }<td class="catalog-composition__total">@Definitions.Count(d => d.OwnerKey == owner)</td></tr>
@@ -60,6 +79,22 @@
     [Parameter] public bool Truncated { get; set; }
     /// <summary>Gets the snapshot instant for calendar-aware cadence projection.</summary>
     [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
+    private static readonly (string Tone, string Key)[] LEGEND =
+    [
+        ("error", "Workspace:FailureSignal"),
+        ("warning", "Workspace:CadenceWarning"),
+        ("success", "Workspace:Standings:healthy"),
+        ("primary", "Workspace:Standings:ondemand"),
+        ("paused", "Workspace:Standings:paused"),
+        ("absent", "Workspace:Standings:absent"),
+        ("neutral", "Workspace:Standings:unknown")
+    ];
+    private RenderFragment Legend => @<div class="catalog-composition__legend">
+        @foreach (var item in LEGEND)
+        {
+            <span><i data-tone="@item.Tone" aria-hidden="true"></i>@L[item.Key]</span>
+        }
+    </div>;
     private bool _expanded;
     private int _recurring, _failures, _slow, _never;
     private List<JobDefinition> _present = [];
@@ -78,7 +113,7 @@
         _slow = failing.Count(row => row.Definition.EffectiveConfiguration.RetryCount == 0 && _buckets.GetValueOrDefault(row.Definition.Id) is "1h" or "hours" or "1d" or "1mo");
         _never = Catalog.Count(row => row.Definition.IsPresent && row.Definition.Declaration.JobType == JobType.Triggered && row.LatestExecution is null);
     }
-    private string Tone(JobDefinition definition) => !definition.IsPresent ? "absent" : definition.IsDisabled ? "paused" : Tones.GetValueOrDefault(definition.Id) ?? (definition.Declaration.JobType == JobType.Triggered ? "primary" : "success");
+    private string Tone(JobDefinition definition) => !definition.IsPresent ? "absent" : definition.IsDisabled ? "paused" : Tones.GetValueOrDefault(definition.Id) ?? "neutral";
     private string Label(JobDefinition definition) => $"{definition.EffectiveConfiguration.JobName} · {definition.OwnerKey}";
     private string FilterUrl(string key,string? value) => Navigation.GetUriWithQueryParameters(new Dictionary<string,object?> { [key] = value, ["instanceId"] = null });
     private RenderFragment CountMark(int value, MoVisualRole role = MoVisualRole.Neutral) =>

@@ -3,9 +3,8 @@
 @inject NavigationManager Navigation
 @inject SchedulerTimePresentation TimePresentation
 @inject IStringLocalizer<JobSchedulerResource> L
-<SchedulerHistoryCoverage />
 <div class="analytics-dashboard">
-    <section class="an-signature" data-calm="@((FailedCount == 0).ToString().ToLowerInvariant())">
+    <section class="an-signature">
         <div class="an-band">@FilterContent</div>
         <div class="an-decision"><div><p class="display-label">@L["Workspace:FailedCompletions"]</p><div class="display">@FailedCount.ToString("N0")</div></div>
             <div class="an-finding">
@@ -22,10 +21,11 @@
         <p class="an-window" data-start="@Snapshot.StartTimeUtc.ToString("O")" data-end="@Snapshot.EndTimeUtc.ToString("O")">@TimePresentation.FormatRange(Snapshot.StartTimeUtc,Snapshot.EndTimeUtc) · @L["Analytics:Window:Bounds"]</p>
         <SchedulerCompletionTrend Snapshot="@Snapshot" Owner="@Owner" Job="@Job" />
         <dl class="an-facts">
-            <div data-tone="success"><dt><i></i>@L["Analytics:Metrics:Reliability"]</dt><dd>@FormatRatio(Snapshot.Reliability,DecidedCount)</dd><small>@L["Analytics:Metrics:DecidedRuns",DecidedCount]</small></div>
-            <div data-tone="warning"><dt><i></i>@L["Analytics:Metrics:ScheduleFulfillment"]</dt><dd>@FormatRatio(Snapshot.RecurringScheduleFulfillment,Snapshot.RecurringScheduleDispositionCount)</dd><small>@L["Analytics:Metrics:ScheduledDispositions",Snapshot.RecurringScheduleDispositionCount]</small></div>
+            <div data-tone="success"><dt><i></i>@L["Analytics:Metrics:Reliability"]</dt><dd>@FormatRatio(Snapshot.Reliability,DecidedCount)</dd>@if (DecidedCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.Reliability)"></i></span> }<small>@L["Analytics:Metrics:DecidedRuns",DecidedCount]</small></div>
+            <div data-tone="warning"><dt><i></i>@L["Analytics:Metrics:ScheduleFulfillment"]</dt><dd>@FormatRatio(Snapshot.RecurringScheduleFulfillment,Snapshot.RecurringScheduleDispositionCount)</dd>@if (Snapshot.RecurringScheduleDispositionCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.RecurringScheduleFulfillment)"></i></span> }<small>@L["Analytics:Metrics:ScheduledDispositions",Snapshot.RecurringScheduleDispositionCount]</small></div>
             <div data-tone="info"><dt><i></i>@L["Analytics:Metrics:Throughput"]</dt><dd>@Snapshot.ExecutedThroughputPerHour.ToString("N1")<small>@L["Workspace:PerHour"]</small></dd><small>@L["Analytics:Metrics:ExecutionSample",Snapshot.ExecutedTerminalCount,WindowHours]</small></div>
         </dl>
+        <SchedulerHistoryCoverage Embedded="true" />
     </section>
     <SchedulerExecutionStateShare Snapshot="@Snapshot" />
     <div class="an-evidence">
@@ -34,7 +34,7 @@
             <ol class="an-ranked">@foreach(var pair in Ranking.Take(_expanded ? int.MaxValue : 6).Select((item,index) => (item,index)))
             {
                 var value = _volume ? pair.item.CompletedTerminalCount : pair.item.FailedCount; var total = _volume ? Snapshot.CompletedTerminalCount : FailedCount;
-                <li><span class="an-rank-number">@((pair.index+1).ToString("00"))</span><div class="an-rank-copy"><a href="@JobUrl(pair.item)">@pair.item.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size=".75rem" /></a><small>@pair.item.OwnerKey</small><progress max="@Math.Max(1,total)" value="@value" aria-label="@L["Workspace:FailureShare",FormatShare(value,total)]"></progress></div><a class="an-rank-value" href="@LedgerUrl(_volume ? null : JobExecutionState.Failed,pair.item.OwnerKey,pair.item.JobKey)"><b>@value.ToString("N0")</b><small>@FormatShare(value,total)</small><MoIcon Icon="@MoIcons.ChevronRight" Size=".875rem" /></a></li>
+                <li class="@(pair.index < 3 ? "is-top" : null)"><span class="an-rank-number">@((pair.index+1).ToString("00"))</span><div class="an-rank-copy"><a href="@JobUrl(pair.item)">@pair.item.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size=".75rem" /></a><small>@pair.item.OwnerKey</small><progress max="@Math.Max(1,total)" value="@value" aria-label="@L["Workspace:FailureShare",FormatShare(value,total)]"></progress></div><a class="an-rank-value" href="@LedgerUrl(_volume ? null : JobExecutionState.Failed,pair.item.OwnerKey,pair.item.JobKey)"><b>@value.ToString("N0")</b><small>@FormatShare(value,total)</small><MoIcon Icon="@MoIcons.ChevronRight" Size=".875rem" /></a></li>
             }</ol>
             @if (Ranking.Count == 0) { <p class="an-empty">@L[_volume ? "Analytics:Rankings:VolumeEmpty" : "Analytics:Rankings:FailuresEmpty"]</p> }
             <footer><span>@L["Workspace:RankingCount",Math.Min(_expanded ? int.MaxValue : 6,Ranking.Count),Ranking.Count]</span>@if(Ranking.Count > 6) { <button type="button" @onclick="@(() => _expanded = !_expanded)">@L[_expanded ? "Workspace:CollapseJobs" : "Workspace:ShowAllJobs",Ranking.Count]</button> }</footer>
@@ -68,6 +68,7 @@
     private RenderFragment ShareMark(long value, long total) =>
         @<MoValueMark Role="@(value == 0 || total == 0 ? MoVisualRole.Neutral : MoVisualRole.Error)">@FormatShare(value, total)</MoValueMark>;
     private string LedgerUrl(JobExecutionState? state,string? owner=null,string? job=null) => SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey=string.Empty, OwnerKey=owner??Owner,JobKey=job??Job,States=state is {} value ? new[]{value}:null,CompletedAfterUtc=Snapshot.StartTimeUtc,CompletedBeforeUtc=Snapshot.EndTimeUtc.AddTicks(-1) },Snapshot.StartTimeUtc,Snapshot.EndTimeUtc);
+    private static string KpiWidth(double value) => FormattableString.Invariant($"width:{Math.Clamp(value,0,1)*100:0.##}%");
     private static string FormatRatio(double value,long total) => total > 0 ? value.ToString("P1",CultureInfo.CurrentCulture) : "—";
     private static string FormatShare(long value,long total) => total > 0 ? (value/(double)total).ToString("P1",CultureInfo.CurrentCulture) : "—";
 }

@@ -3,12 +3,44 @@
 @inject SchedulerTimePresentation TimePresentation
 <section class="analytics-duration" aria-labelledby="@_headingId">
     <header><div><h2 id="@_headingId">@L["Analytics:Duration:Title"]</h2><p>@L["Workspace:DurationDescription",Snapshot.Duration.Count]</p></div><MoIcon Icon="@MoIcons.Timer" Size="18px"/></header>
-    <dl class="analytics-duration__percentiles">@foreach(var metric in Percentiles) { <div title="@metric.Description"><dt>@metric.Label</dt><dd>@FormatDuration(metric.Value)</dd></div> }</dl>
-    <div class="analytics-duration__range" aria-label="@L["Analytics:Duration:PercentilesAriaLabel"]"><div class="analytics-duration__rail">@foreach(var metric in Percentiles.Where(item => item.Value is not null)) { <i style="@($"left:{Position(metric.Value)}%")" title="@($"{metric.Label}: {FormatDuration(metric.Value)}")"></i> }</div><span>@L["Analytics:Duration:Minimum"] @FormatDuration(Snapshot.Duration.Minimum)</span><span>@L["Analytics:Duration:Maximum"] @FormatDuration(Snapshot.Duration.Maximum)</span></div>
+    <dl class="analytics-duration__percentiles">
+        @foreach (var metric in Percentiles)
+        {
+            <div class="@(metric.Percentile >= 95 ? "is-tail" : null)" title="@metric.Description"><dt>@metric.Label</dt><dd>@FormatDuration(metric.Value)</dd></div>
+        }
+    </dl>
+    @if (SchedulerQuantileRuler.Place(Snapshot.Duration) is { Count: > 0 } pins)
+    {
+        var topRows = pins.Where(pin => pin.Lane % 2 == 1).Select(pin => pin.Lane / 2 + 1).DefaultIfEmpty(1).Max();
+        var bottomRows = pins.Where(pin => pin.Lane % 2 == 0).Select(pin => pin.Lane / 2 + 1).DefaultIfEmpty(1).Max();
+        <div class="analytics-duration__range" aria-label="@L["Analytics:Duration:PercentilesAriaLabel"]">
+            <header class="analytics-duration__ends">
+                <span>@L["Analytics:Duration:Minimum"] <b>@FormatDuration(Snapshot.Duration.Minimum)</b></span>
+                <span class="analytics-duration__scale">@L["Workspace:LogScale"]</span>
+                <span>@L["Analytics:Duration:Maximum"] <b>@FormatDuration(Snapshot.Duration.Maximum)</b></span>
+            </header>
+            <div class="analytics-duration__quantiles" style="@($"--top-rows:{topRows};--bottom-rows:{bottomRows}")">
+                <div class="analytics-duration__rail">
+                    @if (pins.Any(pin => pin.Percentile == 50) && pins.Any(pin => pin.Percentile == 95))
+                    {
+                        var from = pins.Single(pin => pin.Percentile == 50).Position;
+                        var to = pins.Single(pin => pin.Percentile == 95).Position;
+                        <span class="analytics-duration__band" style="@FormattableString.Invariant($"left:{from:0.###}%;width:{Math.Max(0,to-from):0.###}%")" aria-hidden="true"></span>
+                    }
+                    @foreach (var pin in pins)
+                    {
+                        var metric = Percentiles.Single(item => item.Percentile == pin.Percentile);
+                        <span class="analytics-duration__pin" data-percentile="@pin.Percentile" data-side="@(pin.Lane % 2 == 1 ? "above" : "below")"
+                              style="@FormattableString.Invariant($"left:{pin.Position:0.###}%;--tier:{pin.Lane/2}")" title="@($"{metric.Label}: {FormatDuration(metric.Value)}")"><span>@metric.Label</span></span>
+                    }
+                </div>
+            </div>
+        </div>
+    }
     <div class="analytics-duration__slow-heading"><h3>@L["Analytics:Slowest:Top"]</h3><p>@L["Analytics:Slowest:Description"]</p></div>
     <ol class="analytics-duration__slow-list">@foreach(var capture in Snapshot.SlowestExecutions)
     {
-        <li @key="capture.InstanceId"><button type="button" class="analytics-duration__inspect" aria-label="@L["Analytics:Slowest:OpenDetails",1,capture.JobName,capture.InstanceId,L[$"ExecutionStates:{capture.State}"],TimePresentation.FormatTimestamp(capture.CompletedAtUtc),FormatDuration(capture.Duration)]" @onclick="@(() => InspectExecution.InvokeAsync(capture))"><span class="analytics-duration__status" data-state="@capture.State.ToString().ToLowerInvariant()"><MoIcon Icon="@ExecutionUiPresentation.GetStateIcon(capture.State)" Size="16px"/></span><span class="analytics-duration__identity"><b>@capture.JobName</b><small>@capture.OwnerKey</small></span><span class="analytics-duration__value"><b>@FormatDuration(capture.Duration)</b><small>@L[$"ExecutionStates:{capture.State}"]</small></span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px"/></button></li>
+        <li @key="capture.InstanceId"><button type="button" class="analytics-duration__inspect" aria-label="@L["Analytics:Slowest:OpenDetails",1,capture.JobName,capture.InstanceId,L[$"ExecutionStates:{capture.State}"],TimePresentation.FormatTimestamp(capture.CompletedAtUtc),FormatDuration(capture.Duration)]" @onclick="@(() => InspectExecution.InvokeAsync(capture))"><span class="analytics-duration__status" data-state="@capture.State.ToString().ToLowerInvariant()"><MoIcon Icon="@ExecutionUiPresentation.GetStateIcon(capture.State)" Size="16px"/></span><span class="analytics-duration__identity"><b>@capture.JobName</b><small>@capture.OwnerKey</small><span class="analytics-duration__slow-bar" aria-hidden="true"><i style="@SlowWidth(capture.Duration)"></i></span></span><span class="analytics-duration__value"><b>@FormatDuration(capture.Duration)</b><small>@L[$"ExecutionStates:{capture.State}"]</small></span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px"/></button></li>
     }</ol>
     @if(Snapshot.SlowestExecutions.Count==0) { <p class="analytics-duration__empty">@L["Analytics:Slowest:Empty"]</p> }
 </section>
@@ -29,13 +61,18 @@
 
     private IReadOnlyList<DurationMetric> Percentiles =>
     [
-        new(L["Analytics:Duration:P50"], L["Analytics:Duration:P50Description"], Snapshot.Duration.P50),
-        new(L["Analytics:Duration:P90"], L["Analytics:Duration:P90Description"], Snapshot.Duration.P90),
-        new(L["Analytics:Duration:P95"], L["Analytics:Duration:P95Description"], Snapshot.Duration.P95),
-        new(L["Analytics:Duration:P99"], L["Analytics:Duration:P99Description"], Snapshot.Duration.P99)
+        new(50, L["Analytics:Duration:P50"], L["Analytics:Duration:P50Description"], Snapshot.Duration.P50),
+        new(90, L["Analytics:Duration:P90"], L["Analytics:Duration:P90Description"], Snapshot.Duration.P90),
+        new(95, L["Analytics:Duration:P95"], L["Analytics:Duration:P95Description"], Snapshot.Duration.P95),
+        new(99, L["Analytics:Duration:P99"], L["Analytics:Duration:P99Description"], Snapshot.Duration.P99)
     ];
 
-    private string Position(TimeSpan? value) => (Snapshot.Duration.Maximum?.TotalMilliseconds > 0 ? Math.Clamp((value?.TotalMilliseconds ?? 0) / Snapshot.Duration.Maximum.Value.TotalMilliseconds * 100,0,100) : 0).ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+    private string SlowWidth(TimeSpan duration)
+    {
+        var max = Snapshot.SlowestExecutions.Max(item => item.Duration);
+        var percent = max > TimeSpan.Zero ? Math.Clamp(duration.TotalMilliseconds / max.TotalMilliseconds * 100, 0, 100) : 0;
+        return FormattableString.Invariant($"width:{percent:0.##}%");
+    }
     private string FormatDuration(TimeSpan? value) => value is null ? L["Common:NotAvailable"] : TimePresentation.FormatDuration(value);
-    private sealed record DurationMetric(string Label, string Description, TimeSpan? Value);
+    private sealed record DurationMetric(int Percentile, string Label, string Description, TimeSpan? Value);
 }

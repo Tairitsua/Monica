@@ -13,7 +13,20 @@
             <a @ref="_marks[lane * Snapshot.Trend.Count + column]" @onkeydown="@(e => MoveAsync(e, lane, column))" class="an-bar @(column==Selected ? "is-selected" : null) @(value==0 ? "is-zero" : null)" href="@Ledger(bucket,state)" title="@Label(bucket,state)" aria-label="@Label(bucket,state)" @onfocus="@(()=>_selected=column)" @onmouseenter="@(()=>_hover=column)" @onmouseleave="@(()=>_hover=null)"><i style="@($"height:{(peak==0 ? 0 : Math.Max(value>0 ? 5 : 0,value*100d/peak)).ToString("0.###",CultureInfo.InvariantCulture)}%")"></i></a>
         }</div></div>
     }<div class="an-axis"><span>@ShortTime(Snapshot.StartTimeUtc)</span><span>@ShortTime(Snapshot.StartTimeUtc+(Snapshot.EndTimeUtc-Snapshot.StartTimeUtc)/2)</span><span>@ShortTime(Snapshot.EndTimeUtc)</span></div></div>
-    @if(Current is {} current) { <div class="an-readout" aria-live="polite"><time>@TimePresentation.FormatRange(current.StartTimeUtc,current.EndTimeUtc)</time><span>@L["Workspace:BucketOutcomes",current.SucceededCount,current.FailedCount,current.SkippedCount]</span><a href="@Ledger(current,null)">@L["Workspace:OpenRecords"] <MoIcon Icon="@MoIcons.ArrowRight" Size=".875rem" /></a></div> }
+    @if (Current is { } current)
+    {
+        <div class="an-readout" aria-live="polite">
+            <time>@TimePresentation.FormatRange(current.StartTimeUtc,current.EndTimeUtc)</time>
+            <span class="an-readout-pills" role="group" aria-label="@L["Workspace:BucketOutcomes",current.SucceededCount,current.FailedCount,current.SkippedCount]">
+                @foreach (var state in States)
+                {
+                    var count = Count(current, state);
+                    <span class="an-rpill @(count == 0 ? "is-zero" : null)" data-state="@state"><i aria-hidden="true"></i>@L[$"ExecutionStates:{state}"] <b>@count.ToString("N0")</b></span>
+                }
+            </span>
+            <a href="@Ledger(current,null)">@L["Workspace:OpenRecords"] <MoIcon Icon="@MoIcons.ArrowRight" Size=".875rem" /></a>
+        </div>
+    }
     <p class="an-chart-foot">@L["Workspace:TrendHint"]</p>
     <details class="an-data"><summary>@L["Analytics:Trend:ViewData"]</summary><div class="an-bucket-table"><table><thead><tr><th>@L["Analytics:Trend:Interval"]</th>@foreach(var state in States.Append(JobExecutionState.Cancelled)) { <th>@L[$"ExecutionStates:{state}"]</th> }</tr></thead><tbody>@foreach(var bucket in Snapshot.Trend) { <tr><td>@TimePresentation.FormatRange(bucket.StartTimeUtc,bucket.EndTimeUtc)</td>@foreach(var state in States.Append(JobExecutionState.Cancelled)) { <td>@Count(bucket,state)</td> }</tr> }</tbody></table></div></details>
 </section>

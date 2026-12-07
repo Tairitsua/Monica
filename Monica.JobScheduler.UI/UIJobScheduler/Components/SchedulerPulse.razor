@@ -14,12 +14,11 @@
 @inject TimeProvider TimeProvider
 @implements IAsyncDisposable
 
-<SchedulerHistoryCoverage />
 <section class="scheduler-pulse" aria-labelledby="scheduler-pulse-title" style="@($"--pl-now:{Position(_acceptedAt)}%")">
     <div class="scheduler-pulse__decision">
         <div>
             <p>@L["Workspace:AttentionJobs"]</p>
-            <div class="scheduler-pulse__value">@(_sample is null ? "—" : _jobs.Count(job => job.NeedsAttention && job.Definition.IsPresent && !job.Definition.IsDisabled).ToString())<small>/ @Definitions.Count(job => job.IsPresent) @L["Workspace:PresentUnit"]</small></div>
+            <div class="scheduler-pulse__value">@(AttentionCount?.ToString("N0") ?? "—")<small>/ @Definitions.Count(job => job.IsPresent) @L["Workspace:PresentUnit"]</small></div>
             <div class="scheduler-pulse__reasons">
                 @foreach (var signal in Signals)
                 {
@@ -76,6 +75,7 @@
             }
             <span><i class="is-plan"></i>@L["Workspace:Planned"]</span>
             <span class="pulse-timezone">@TimePresentation.FormatTimestamp(_acceptedAt)</span>
+            <span class="pulse-projected"><i aria-hidden="true"></i>@L["Workspace:ProjectedAxis"]</span>
         </div>
         <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@_loading">
             <div class="scheduler-pulse__axis">
@@ -83,9 +83,12 @@
                 <div>
                     @foreach (var at in AxisTicks)
                     {
-                        <span style="@($"left:{Position(at)}%")">@ClockFormatter.Format(at,"HH:mm")</span>
+                        if (SchedulerPulseAxis.MinimumLabelTrackWidth(PositionPercent(at), PositionPercent(_acceptedAt)) is { } width)
+                        {
+                            <span data-min-track="@width" style="@($"left:{Position(at)}%")">@ClockFormatter.Format(at,"HH:mm")</span>
+                        }
                     }
-                    <b>@L["Workspace:Now"] <time>@TimePresentation.FormatClock(_acceptedAt)</time></b>
+                    <b><i aria-hidden="true"></i>@L["Workspace:Now"] <time>@TimePresentation.FormatClock(_acceptedAt)</time></b>
                 </div>
                 <span>@L["Workspace:Next"]</span>
             </div>
@@ -152,10 +155,16 @@
             else { <i></i>@L["Workspace:PulseHint"] }
         </div>
     </div>
+    <SchedulerHistoryCoverage Embedded="true" />
 </section>
 <div class="scheduler-pulse__lower">
     <section class="pulse-panel">
-        <header><span class="pulse-panel__tile" data-tone="info"><MoIcon Icon="@MoIcons.Pulse" Size="16px"/></span><div><h2>@L["Workspace:RunningNow"]</h2><p>@L["Workspace:RunningNowDescription"]</p></div><b class="pulse-count">@Active.Count()</b></header>
+        <header><span class="pulse-panel__tile" data-tone="info"><MoIcon Icon="@MoIcons.Pulse" Size="16px"/></span><div><h2>@L["Workspace:RunningNow"]</h2><p>@L["Workspace:RunningNowDescription"]</p></div><div class="pulse-running__header-meta"><b class="pulse-count">@Active.Count()</b>
+            @if (Active.Any(record => record.State == JobExecutionState.Running))
+            {
+                <span class="pulse-running__legend"><span><i></i>@L["Workspace:MedianLabel"]</span><span><i class="is-p95"></i>@L["Analytics:Duration:P95"]</span></span>
+            }
+        </div></header>
         <ul class="pulse-running">
             @foreach (var record in Active)
             {
@@ -163,14 +172,22 @@
                 var tone = IsOverrun(record) ? "warning" : "info";
                 <li><button type="button" data-tone="@tone" class="@(running ? null : "is-queued")" @onclick="@(() => InspectAsync(record.InstanceId))">
                     <span class="pulse-running__id"><b>@JobSchedulerUiPresentation.GetJobDisplayName(record.Template)</b><small><span>@record.Template.OwnerKey</span>@if (record.RunningWorkerInstanceId is {} worker) { <span>@worker</span> }</small></span>
-                    <strong>@(running ? Elapsed(record) : L["ExecutionStates:Queued"])</strong>
+                    <span class="pulse-running__end">
+                        @if (running && IsOverrun(record) && Quantile(record,.5) is { Ticks: > 0 } median
+                            && SchedulerTimePresentation.GetExecutionDuration(record,_acceptedAt) is { } elapsed)
+                        {
+                            <span class="pulse-running__overrun">@L["Workspace:OverrunMultiple", (elapsed.TotalMilliseconds / median.TotalMilliseconds).ToString("0.#")]</span>
+                        }
+                        <strong>@(running ? Elapsed(record) : L["ExecutionStates:Queued"])</strong>
+                        <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" Class="pulse-running__chevron" />
+                    </span>
                     @if (running)
                     {
                         <span class="pulse-running__track"><i style="@($"width:{Progress(record)}")"></i>
-                            @if (Quantile(record,.5) is {} p50) { <span class="pulse-running__marker" style="@($"left:{Progress(record,p50)}")" title="P50"></span> }
-                            @if (Quantile(record,.95) is {} p95) { <span class="pulse-running__marker is-p95" style="@($"left:{Progress(record,p95)}")" title="P95"></span> }
+                            @if (Quantile(record,.5) is {} p50) { <span class="pulse-running__marker" style="@($"left:{Progress(record,p50)}")" title="@L["Analytics:Duration:P50"]"></span> }
+                            @if (Quantile(record,.95) is {} p95) { <span class="pulse-running__marker is-p95" style="@($"left:{Progress(record,p95)}")" title="@L["Analytics:Duration:P95"]"></span> }
                         </span>
-                        <span class="pulse-running__caption"><span>P50 @TimePresentation.FormatDuration(Quantile(record,.5))</span><span>P95 @TimePresentation.FormatDuration(Quantile(record,.95))</span>@if (record.LeaseExpiresAtUtc is {} lease) { <span>@L["Workspace:LeaseUntil",TimePresentation.FormatClock(lease)]</span> }</span>
+                        <span class="pulse-running__caption"><span>@L["Analytics:Duration:P50"] <b>@TimePresentation.FormatDuration(Quantile(record,.5))</b></span><span>@L["Analytics:Duration:P95"] <b>@TimePresentation.FormatDuration(Quantile(record,.95))</b></span>@if (record.LeaseExpiresAtUtc is {} lease) { <span>@L["Workspace:LeaseUntil",TimePresentation.FormatClock(lease)]</span> }</span>
                     }
                 </button></li>
             }
@@ -191,10 +208,21 @@
         <ol class="pulse-arrivals">
             @foreach (var arrival in Arrivals)
             {
-                <li><b>@TimePresentation.FormatClock(arrival.Key)</b><small>@L["Workspace:DueIn",TimePresentation.FormatDuration(arrival.Key-_acceptedAt)]</small><span>
-                    @foreach (var item in arrival.Take(3)) { <a href="@JobUrl(item.Job)">@item.Job.EffectiveConfiguration.JobName</a> }
-                    @if (arrival.Count()>3) { <small>+@(arrival.Count()-3)</small> }
-                </span></li>
+                <li>
+                    <span class="pulse-arrivals__node" aria-hidden="true"><i></i></span>
+                    <span class="pulse-arrivals__when"><b>@TimePresentation.FormatClock(arrival.Key)</b><small>@L["Workspace:DueIn",TimePresentation.FormatDuration(arrival.Key-_acceptedAt)]</small></span>
+                    <span class="pulse-arrivals__jobs">
+                        @foreach (var item in arrival.Take(3))
+                        {
+                            var attention = _jobs.FirstOrDefault(job => job.Definition.Id == item.Job.Id && job.NeedsAttention);
+                            <a class="@(attention is null ? null : "has-attention")" data-tone="@attention?.Tone" href="@JobUrl(item.Job)">
+                                @if (attention is not null) { <i aria-hidden="true"></i> }
+                                @item.Job.EffectiveConfiguration.JobName
+                            </a>
+                        }
+                        @if (arrival.Count()>3) { <small>+@(arrival.Count()-3)</small> }
+                    </span>
+                </li>
             }
         </ol>
         @if (!Arrivals.Any()) { <p class="pulse-empty">@L["Workspace:NoArrivals"]</p> }
@@ -217,6 +245,8 @@
     [Parameter] public EventCallback<string> SearchChanged { get; set; }
     /// <summary>Gets the explicit refresh generation, independently of automatic overview captures.</summary>
     [Parameter] public int RefreshVersion { get; set; }
+    [CascadingParameter] private SchedulerWorkspace? Workspace { get; set; }
+    private int? AttentionCount => _sample is null ? null : _jobs.Count(job => job.NeedsAttention && job.Definition.IsPresent && !job.Definition.IsDisabled);
     private readonly SchedulerOperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private CancellationTokenSource? _loadCancellation;
@@ -330,6 +360,8 @@
         {
             if (ReferenceEquals(_loadCancellation, cancellation)) _loadCancellation = null;
             _lifetime.TryApply(() => { if (version == _version) _loading = false; });
+            if (!_lifetime.IsRetired && version == _version && Workspace is { } workspace)
+                await workspace.ReportNavBadgeAsync(AttentionCount);
         }
     }
     private void ClearSnapshot()
@@ -385,7 +417,8 @@
     private RenderFragment GridLines => @<text>@foreach (var at in AxisTicks) { <i class="scheduler-pulse__gridline" style="@($"left:{Position(at)}%")"></i> }</text>;
     private RenderFragment ExecutionMark(JobExecutionInstance record) => @<button type="button" class="scheduler-pulse__mark" data-state="@record.State.ToString().ToLowerInvariant()" data-kind="@Kind(record)" style="@MarkStyle(record)" title="@RecordLabel(record)" aria-label="@RecordLabel(record)" @onmouseenter="@(() => _hovered=record)" @onfocus="@(() => _hovered=record)" @onclick="@(() => InspectAsync(record.InstanceId))"></button>;
     private RenderFragment PlanMark(DateTimeOffset at) => @<span class="scheduler-pulse__plan" style="@($"left:{Position(at)}%")" title="@TimePresentation.FormatTimestamp(at)"></span>;
-    private string Position(DateTimeOffset at) => Math.Clamp((at - Start).TotalMilliseconds / (End - Start).TotalMilliseconds * 100, 0, 100).ToString("0.###", CultureInfo.InvariantCulture);
+    private double PositionPercent(DateTimeOffset at) => Math.Clamp((at - Start).TotalMilliseconds / (End - Start).TotalMilliseconds * 100, 0, 100);
+    private string Position(DateTimeOffset at) => PositionPercent(at).ToString("0.###", CultureInfo.InvariantCulture);
     private string MarkStyle(JobExecutionInstance record)
     {
         var begin = record.StartedAtUtc ?? record.RecurringOccurrenceUtc ?? record.CreatedAtUtc;
@@ -434,7 +467,7 @@
         var max = Math.Max(elapsed,Quantile(record,.95)?.TotalMilliseconds ?? 0)*1.2;
         return (max > 0 ? (value?.TotalMilliseconds ?? elapsed)/max*100 : 0).ToString("0.##",CultureInfo.InvariantCulture)+"%";
     }
-    private bool IsOverrun(JobExecutionInstance record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.IsOverrun == true;
+    private bool IsOverrun(JobExecutionInstance record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.OverrunExecutionIds.Contains(record.InstanceId) == true;
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

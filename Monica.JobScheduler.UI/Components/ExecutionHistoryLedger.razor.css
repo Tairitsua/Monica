@@ -19,3 +19,10 @@
 .execution-history__message summary { cursor: pointer; }
 .execution-history__message pre { max-height: 260px; overflow: auto; padding: 10px; margin: 8px 0; border-radius: 5px; background: var(--mud-palette-background-gray); white-space: pre-wrap; overflow-wrap: anywhere; font: 11.5px/1.65 var(--mo-font-family-mono); }
 @container execution-inspector (max-width:350px) { .execution-history__entry { grid-template-columns: 12px minmax(0,1fr) auto; gap: 6px; } .execution-history time { font-size: 10px; } }
+
+.execution-history__log-box { display: flex; align-items: flex-start; gap: 8px; min-width: 0; margin-top: 5px; padding: 8px 10px; border-radius: var(--mo-radius-control); background: color-mix(in srgb,var(--mud-palette-error) 7%,var(--mud-palette-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--mud-palette-error) 24%,transparent); }
+.execution-history__log-box > :is(code, details) { flex: 1; min-width: 0; color: color-mix(in srgb,var(--mud-palette-error) 66%,var(--mud-palette-text-primary)); font: 11.5px/1.55 var(--mo-font-family-mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+.execution-history__log-box ::deep .mo-copy-button { flex: none; }
+.execution-history__log-box pre { color: inherit; }
+
+.execution-history__log-box details:not([open]) summary { max-height:3.1em; overflow:hidden; }

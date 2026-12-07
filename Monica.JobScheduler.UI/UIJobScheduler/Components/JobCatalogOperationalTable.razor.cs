@@ -122,7 +122,7 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
 
     /// <summary>Gets the standing derived from the accepted catalog capture.</summary>
     [Parameter] public Func<JobOperationalSummary, string>? StandingResolver { get; set; }
-    /// <summary>Gets the bounded evidence explanation displayed beneath a row's standing.</summary>
+    /// <summary>Gets a specific attention reason or secondary explanation from the accepted bounded evidence.</summary>
     [Parameter] public Func<JobOperationalSummary, string?>? StandingDetailResolver { get; set; }
     /// <summary>Gets the semantic tone of the accepted finding, including warning-level overrun and skip signals.</summary>
     [Parameter] public Func<JobOperationalSummary, string>? StandingToneResolver { get; set; }

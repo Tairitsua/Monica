@@ -1,1 +1,46 @@
-.job-trajectory{padding:20px 28px 22px}.job-trajectory header{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:16px}.job-trajectory h3{font-size:15px;font-weight:600;margin:0}.job-trajectory header p{font-size:12.5px;line-height:1.65;margin:5px 0 0;color:var(--mud-palette-text-secondary)}.job-trajectory header a{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mud-palette-text-secondary);text-decoration:none}.job-trajectory__plot{display:flex;gap:2px;position:relative;height:72px;margin-top:0;align-items:stretch;border-bottom:1px solid var(--mud-palette-lines-default)}.job-trajectory__plot button{flex:1;position:relative;min-width:2px;border:0;background:transparent;padding:0;cursor:pointer;z-index:1}.job-trajectory__plot button i{position:absolute;bottom:0;left:0;right:0;height:var(--height);background:var(--tone);border-radius:2px 2px 0 0;opacity:1}.job-trajectory__plot:hover button i{opacity:.55}.job-trajectory__plot button:hover i,.job-trajectory__plot button:focus-visible i{opacity:1}.job-trajectory__plot button:focus-visible{outline:2px solid var(--mud-palette-primary);outline-offset:2px}.job-trajectory__plot [data-state=skipped] i{height:6px;background:transparent;box-shadow:inset 0 0 0 1.5px var(--tone)}.job-trajectory__plot [data-state=running] i{background:repeating-linear-gradient(135deg,var(--tone) 0,var(--tone) 4px,color-mix(in srgb,var(--tone) 45%,var(--mud-palette-surface)) 4px,color-mix(in srgb,var(--tone) 45%,var(--mud-palette-surface)) 8px)}[data-state]{--tone:var(--mud-palette-text-disabled)}[data-state=succeeded]{--tone:var(--mud-palette-success)}[data-state=failed]{--tone:var(--mud-palette-error)}[data-state=running]{--tone:var(--mud-palette-info)}[data-state=skipped]{--tone:var(--mud-palette-warning)}.job-trajectory__median{position:absolute;left:0;right:0;border-bottom:1px dashed var(--mud-palette-text-disabled);pointer-events:none}.job-trajectory__median span{position:absolute;right:0;bottom:3px;font:10.5px var(--mo-font-family-mono);color:var(--mud-palette-text-secondary);background:var(--mud-palette-surface);padding-left:6px}.job-trajectory__axis{display:flex;justify-content:space-between;margin-top:6px;color:var(--mud-palette-text-secondary);font:11px var(--mo-font-family-mono)}.job-trajectory__readout{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:12px;min-height:34px;font-size:11.5px;color:var(--mud-palette-text-secondary)}.job-trajectory__readout small{margin-left:auto;font-size:10.5px}.job-trajectory__readout strong{font-family:var(--mo-font-family-mono);font-weight:500;color:var(--mud-palette-text-primary)}.job-trajectory__state{display:flex;align-items:center;gap:6px;color:color-mix(in srgb,var(--tone) 80%,var(--mud-palette-text-primary))}.job-trajectory__state i{flex:none;width:7px;height:7px;border-radius:2px;background:var(--tone)}.job-trajectory__empty{font-size:13px;color:var(--mud-palette-text-secondary);padding:16px 0}@container scheduler-page (max-width:620px){.job-trajectory{padding:18px 16px}.job-trajectory header{flex-wrap:wrap}.job-trajectory__readout small{margin-left:0}}
+.job-trajectory { padding:20px 28px 22px; }
+.job-trajectory header { display:flex; align-items:start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.job-trajectory h3 { font-size:15px; font-weight:600; margin:0; }
+.job-trajectory header p { font-size:12.5px; line-height:1.65; margin:5px 0 0; color:var(--mud-palette-text-secondary); }
+.job-trajectory header a { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--mud-palette-text-secondary); text-decoration:none; }
+.job-trajectory__plot { --plot-span:72px; display:flex; gap:3px; position:relative; height:calc(var(--plot-span) + 10px); padding-top:10px; align-items:flex-end; box-shadow:inset 0 -1px 0 var(--mud-palette-lines-default); }
+.job-trajectory__cap { position:absolute; top:10px; right:0; left:0; border-top:1px dotted var(--mud-palette-divider); pointer-events:none; }
+.job-trajectory__plot button { flex:1 1 0; position:relative; min-width:2px; height:100%; border:0; border-radius:2px; background:transparent; padding:0; cursor:pointer; }
+.job-trajectory__plot button i { position:absolute; bottom:0; left:0; right:0; height:var(--height); background:var(--tone); border-radius:2.5px 2.5px 0 0; opacity:1; transition:opacity var(--mo-duration-fast) var(--mo-ease); }
+.job-trajectory__plot:hover button i { opacity:.5; }
+.job-trajectory__plot button:hover, .job-trajectory__plot button:focus-visible { background:color-mix(in srgb,var(--tone) 9%,transparent); }
+.job-trajectory__plot button:hover i,.job-trajectory__plot button:focus-visible i { opacity:1; }
+.job-trajectory__plot button:focus-visible { outline:2px solid var(--mud-palette-primary); outline-offset:1px; z-index:2; }
+.job-trajectory__plot [data-state="skipped"] i { height:6px; background:transparent; box-shadow:inset 0 0 0 1.5px var(--tone); }
+.job-trajectory__plot button.is-clipped i { box-shadow:inset 0 3px 0 color-mix(in srgb,var(--mud-palette-text-primary) 55%,transparent); }
+[data-state] { --tone:var(--mud-palette-text-secondary); }
+[data-state="succeeded"] { --tone:var(--mud-palette-success); }
+[data-state="failed"] { --tone:var(--mud-palette-error); }
+[data-state="running"] { --tone:var(--mud-palette-info); }
+[data-state="skipped"] { --tone:var(--mud-palette-warning); }
+.job-trajectory__median { position:absolute; left:0; right:0; z-index:1; border-top:1px dashed color-mix(in srgb,var(--mud-palette-text-primary) 42%,transparent); pointer-events:none; }
+.job-trajectory__median span { position:absolute; left:0; bottom:2px; padding:0 5px; border-radius:3px; background:var(--mud-palette-surface); box-shadow:inset 0 0 0 1px var(--mud-palette-divider); color:var(--mud-palette-text-secondary); font:500 10px/15px var(--mo-font-family-mono); }
+.job-trajectory__axis { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:baseline; gap:6px 14px; margin:7px 0 10px; color:var(--mud-palette-text-secondary); font:11px var(--mo-font-family-mono); }
+.job-trajectory__axis > span:last-child { text-align:end; }
+.job-trajectory__scale { font-family:var(--mo-font-family-body); font-variant-numeric:tabular-nums; color:var(--mud-palette-text-secondary); text-align:center; }
+.job-trajectory__scale b { color:var(--mud-palette-text-primary); font-weight:500; }
+.job-trajectory__footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+.job-trajectory__legend { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:12px; }
+.job-trajectory__legend b { font-variant-numeric:tabular-nums; font-weight:500; }
+.job-trajectory__readout { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px 12px; padding:5px 10px; border-radius:var(--mo-radius-control); background:var(--mud-palette-background); font-size:12px; font-variant-numeric:tabular-nums; color:var(--mud-palette-text-secondary); }
+.job-trajectory__readout.is-live { background:color-mix(in srgb,var(--mud-palette-info) 9%,var(--mud-palette-surface)); color:var(--mud-palette-text-primary); }
+.job-trajectory__readout time { font:11px var(--mo-font-family-mono); }
+.job-trajectory__readout strong { font-weight:500; color:var(--mud-palette-text-primary); }
+.job-trajectory__hint { color:var(--mud-palette-text-secondary); font-size:10.5px; margin-left:auto; }
+.job-trajectory__state { display:flex; align-items:center; gap:6px; color:color-mix(in srgb,var(--tone) 66%,var(--mud-palette-text-primary)); }
+.job-trajectory__state i { flex:none; width:7px; height:7px; border-radius:2px; background:var(--tone); }
+.job-trajectory__empty { font-size:13px; color:var(--mud-palette-text-secondary); padding:16px 0; }
+@container scheduler-page (max-width:720px) {
+    .job-trajectory { padding:18px 16px; }
+    .job-trajectory header { flex-wrap:wrap; }
+    .job-trajectory__axis { grid-template-columns:1fr 1fr; }
+    .job-trajectory__axis > span:first-child { grid-column:1; grid-row:1; }
+    .job-trajectory__axis > span:last-child { grid-column:2; grid-row:1; }
+    .job-trajectory__scale { grid-column:1/-1; grid-row:2; }
+    .job-trajectory__hint { margin-left:0; }
+}

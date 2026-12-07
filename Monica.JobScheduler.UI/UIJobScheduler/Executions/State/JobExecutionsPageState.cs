@@ -52,6 +52,14 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
     /// <summary>Gets the successfully accepted bounded execution page, if one exists.</summary>
     public IReadOnlyList<JobExecutionInstance> Executions { get; private set; } = [];
 
+    /// <summary>Gets owner identities from the currently accepted execution page, including execution-only owners.</summary>
+    internal IEnumerable<string> ObservedOwnerKeys => Executions.Select(execution => execution.Template.OwnerKey).Distinct(StringComparer.Ordinal);
+
+    /// <summary>Gets the maximum recorded or active elapsed duration in the accepted page, not the whole scope.</summary>
+    internal TimeSpan? MaximumPageDuration => ObservedAtUtc is { } observed
+        ? Executions.Select(execution => SchedulerTimePresentation.GetExecutionDuration(execution, observed)).Max()
+        : null;
+
     /// <summary>Gets whether authorization has been evaluated.</summary>
     public bool AccessChecked { get; private set; }
 

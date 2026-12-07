@@ -35,8 +35,11 @@ button:focus-visible,summary:focus-visible { outline:2px solid var(--mud-palette
 .rt-coordinator-table td a { color:var(--mud-palette-text-primary); }
 .rt-coordinator-table td a:hover { text-decoration:underline; }
 .rt-coordinator-table .status { white-space:normal; align-items:baseline; line-height:1.6; }
-.rt-holder { display:flex; align-items:flex-start; gap:6px; font-size:12px; line-height:1.65; }
-.rt-holder .icon-btn { flex:none; }
+.rt-coord-link { display:inline-flex; align-items:center; gap:4px; max-width:100%; font-size:12.5px; font-weight:500; }
+.rt-coord-link > span,.rt-holder > span { min-width:0; overflow-wrap:anywhere; }
+.rt-coord-link ::deep .mo-icon { flex:none; color:var(--mud-palette-text-secondary); }
+.rt-holder { display:inline-flex; align-items:center; gap:4px; max-width:100%; font-size:12px; line-height:1.5; }
+.rt-holder ::deep .mo-copy-button { flex:none; }
 .rt-show-coordinators { display:flex; justify-content:center; align-items:center; gap:8px; width:100%; padding:13px 22px; color:var(--mud-palette-text-secondary); font-size:12px; }
 .rt-show-coordinators:hover { background:var(--mud-palette-action-default-hover); }
 .rt-coordination-foot { display:flex; align-items:flex-start; gap:20px; padding:14px 22px; font-size:12px; color:var(--mud-palette-text-secondary); background:var(--mud-palette-background-gray); }

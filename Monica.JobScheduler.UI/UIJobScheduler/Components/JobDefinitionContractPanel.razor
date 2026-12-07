@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Visual
 @using System.Globalization
 @using Monica.JobScheduler.Models.Definitions
 @using Monica.JobScheduler.UI.Localization
@@ -23,7 +24,7 @@
         <dl>
             @foreach (var fact in PolicyFacts)
             {
-                <div class="job-contract-panel__row">
+                <div class="job-contract-panel__row @(fact.IsExplicit ? "is-override" : null)">
                     <dt>
                         @fact.Label
                         @if (fact.Help is { } help)
@@ -34,7 +35,7 @@
                         }
                     </dt>
                     <dd class="job-contract-panel__declared" data-label="@L["Policy:Provenance:Declared"]">@fact.Declared</dd>
-                    <dd class="job-contract-panel__override" data-label="@L["Policy:Provenance:Override"]"><span class="@(fact.Override == L["Policy:InheritDefault"].Value ? "job-contract-panel__inherited" : "job-contract-panel__explicit")">@fact.Override</span></dd>
+                    <dd class="job-contract-panel__override" data-label="@L["Policy:Provenance:Override"]"><span class="@(fact.IsExplicit ? "job-contract-panel__explicit" : "job-contract-panel__inherited")">@fact.Override</span></dd>
                     <dd class="job-contract-panel__effective" data-label="@L["Policy:Provenance:Effective"]">@fact.Effective</dd>
                 </div>
             }
@@ -44,11 +45,11 @@
         <MudText Typo="Typo.subtitle1" HtmlTag="h3" id="job-identity-heading">@L["JobDetail:Contract:IdentityTitle"]</MudText>
         <dl>
             <div><dt>@L["JobDetail:Contract:SchedulerScope"]</dt><dd><code>@Definition.SchedulerScopeKey</code></dd></div>
-            <div><dt>@L["JobDetail:Contract:Owner"]</dt><dd><code>@Definition.OwnerKey</code></dd></div>
-            <div><dt>@L["JobDetail:Contract:JobKey"]</dt><dd><code>@Definition.Declaration.JobKey</code></dd></div>
+            <div><dt>@L["JobDetail:Contract:Owner"]</dt><dd class="job-contract-panel__copy"><code>@Definition.OwnerKey</code><MoCopyButton Value="@Definition.OwnerKey" Label="@L["Cleanup:CopyOwner"]" /></dd></div>
+            <div><dt>@L["JobDetail:Contract:JobKey"]</dt><dd class="job-contract-panel__copy"><code>@Definition.Declaration.JobKey</code><MoCopyButton Value="@Definition.Declaration.JobKey" Label="@L["Workspace:CopyJobKey"]" /></dd></div>
             <div><dt>@L["JobDetail:Contract:ArgumentsKey"]</dt><dd><code>@Display(Definition.Declaration.JobArgsKey)</code></dd></div>
             <div><dt>@L["JobDetail:Contract:Presence"]</dt><dd>@(Definition.IsPresent ? L["JobDetail:Contract:Present"] : L["JobDetail:Contract:Absent"])</dd></div>
-            <div><dt>@L["JobDetail:Contract:PolicyStamp"]</dt><dd><code>@Definition.Policy.ConcurrencyStamp</code></dd></div>
+            <div><dt>@L["JobDetail:Contract:PolicyStamp"]</dt><dd class="job-contract-panel__copy"><code>@Definition.Policy.ConcurrencyStamp</code><MoCopyButton Value="@Definition.Policy.ConcurrencyStamp" Label="@L["Workspace:CopyPolicyStamp"]" /></dd></div>
             <div><dt>@L["JobDetail:Contract:PolicyUpdated"]</dt><dd>@TimePresentation.FormatTimestamp(Definition.Policy.UpdatedAtUtc)</dd></div>
             <div><dt>@L["JobDetail:Contract:OwnerObserved"]</dt><dd>@TimePresentation.FormatTimestamp(Definition.LastObservedAtUtc)</dd></div>
         </dl>
@@ -77,14 +78,14 @@
             var effective = Definition.EffectiveConfiguration;
             return
             [
-                new(L["Policy:Fields:Enabled"], Enabled(!declaration.IsDisabledByDefault), DisabledOverride(policy.DisabledOverride), Enabled(!effective.IsDisabled)),
-                new(L["Policy:Fields:DisplayName"], declaration.JobName, Override(policy.DisplayNameOverride), effective.JobName),
-                new(L["Policy:Fields:Description"], Display(declaration.Description), policy.DescriptionOverride is null ? L["Policy:InheritDefault"] : policy.DescriptionOverride.Value is null ? L["Policy:Values:Cleared"] : policy.DescriptionOverride.Value, Display(effective.Description)),
-                new(L["Policy:Fields:MaxConcurrency"], Number(declaration.MaxConcurrency), Override(policy.MaxConcurrencyOverride), Number(effective.MaxConcurrency), L["JobDetail:Contract:MaxConcurrencyHelp"]),
-                new(L["Policy:Fields:RetryCount"], Number(declaration.RetryCount), Override(policy.RetryCountOverride), Number(effective.RetryCount), L["JobDetail:Contract:RetryCountHelp"]),
-                new(L["Policy:Fields:ExecutionTimeout"], TimePresentation.FormatDuration(declaration.MaxExecutionTimeout), policy.MaxExecutionTimeoutOverride is { } timeout ? TimePresentation.FormatDuration(timeout) : L["Policy:InheritDefault"], TimePresentation.FormatDuration(effective.MaxExecutionTimeout), L["JobDetail:Contract:ExecutionTimeoutHelp"]),
-                new(L["Policy:Fields:MaxRecords"], Number(JobPolicy.DEFAULT_MAX_RETAINED_HISTORY_RECORDS), policy.MaxRetainedHistoryRecords is { } count ? RetainedCount(count) : L["Policy:InheritDefault"], RetainedCount(effective.MaxRetainedHistoryRecords), L["Policy:MaxRecordsHelp"]),
-                new(L["Policy:Fields:MaxDays"], L["Policy:Values:NoLimit"], policy.MaxRetentionDays is { } days ? L["Policy:Values:Days", days] : L["Policy:InheritDefault"], effective.MaxRetentionDays is { } age ? L["Policy:Values:Days", age] : L["Policy:Values:NoLimit"], L["Policy:MaxDaysHelp"])
+                new(L["Policy:Fields:Enabled"], Enabled(!declaration.IsDisabledByDefault), DisabledOverride(policy.DisabledOverride), Enabled(!effective.IsDisabled), policy.DisabledOverride is not null),
+                new(L["Policy:Fields:DisplayName"], declaration.JobName, Override(policy.DisplayNameOverride), effective.JobName, policy.DisplayNameOverride is not null),
+                new(L["Policy:Fields:Description"], Display(declaration.Description), policy.DescriptionOverride is null ? L["Policy:InheritDefault"] : policy.DescriptionOverride.Value is null ? L["Policy:Values:Cleared"] : policy.DescriptionOverride.Value, Display(effective.Description), policy.DescriptionOverride is not null),
+                new(L["Policy:Fields:MaxConcurrency"], Number(declaration.MaxConcurrency), Override(policy.MaxConcurrencyOverride), Number(effective.MaxConcurrency), policy.MaxConcurrencyOverride is not null, L["JobDetail:Contract:MaxConcurrencyHelp"]),
+                new(L["Policy:Fields:RetryCount"], Number(declaration.RetryCount), Override(policy.RetryCountOverride), Number(effective.RetryCount), policy.RetryCountOverride is not null, L["JobDetail:Contract:RetryCountHelp"]),
+                new(L["Policy:Fields:ExecutionTimeout"], TimePresentation.FormatDuration(declaration.MaxExecutionTimeout), policy.MaxExecutionTimeoutOverride is { } timeout ? TimePresentation.FormatDuration(timeout) : L["Policy:InheritDefault"], TimePresentation.FormatDuration(effective.MaxExecutionTimeout), policy.MaxExecutionTimeoutOverride is not null, L["JobDetail:Contract:ExecutionTimeoutHelp"]),
+                new(L["Policy:Fields:MaxRecords"], Number(JobPolicy.DEFAULT_MAX_RETAINED_HISTORY_RECORDS), policy.MaxRetainedHistoryRecords is { } count ? RetainedCount(count) : L["Policy:InheritDefault"], RetainedCount(effective.MaxRetainedHistoryRecords), policy.MaxRetainedHistoryRecords is not null, L["Policy:MaxRecordsHelp"]),
+                new(L["Policy:Fields:MaxDays"], L["Policy:Values:NoLimit"], policy.MaxRetentionDays is { } days ? L["Policy:Values:Days", days] : L["Policy:InheritDefault"], effective.MaxRetentionDays is { } age ? L["Policy:Values:Days", age] : L["Policy:Values:NoLimit"], policy.MaxRetentionDays is not null, L["Policy:MaxDaysHelp"])
             ];
         }
     }
@@ -95,5 +96,5 @@
     private string RetainedCount(int value) => value == 0 ? L["Policy:Retention:ZeroUnlimited"] : Number(value);
     private static string Number(int value) => value.ToString(CultureInfo.CurrentCulture);
     private string Display(string? value) => string.IsNullOrWhiteSpace(value) ? L["Common:NotAvailable"] : value;
-    private sealed record PolicyFact(string Label, string Declared, string Override, string Effective, string? Help = null);
+    private sealed record PolicyFact(string Label, string Declared, string Override, string Effective, bool IsExplicit, string? Help = null);
 }
