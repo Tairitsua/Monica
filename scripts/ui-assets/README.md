@@ -11,6 +11,6 @@ npm run build
 
 - D3 builds the graph APIs Monica uses into `Monica.UI/wwwroot/lib/d3.min.mjs`.
 - Mermaid builds into `Monica.UI/wwwroot/lib/mermaid/`. Browser imports load the diagram-specific chunks and the built-in ELK layout on demand.
-- cRonstrue and SignalR use their published browser builds in JobScheduler.UI and SignalR. The rebuild removes source-map references because the maps are outside the deployed assets.
+- cRonstrue and SignalR use their published browser builds in Monica.JobScheduler.UI and Monica.SignalR.UI. The rebuild removes source-map references because the maps are outside the deployed assets.
 
 Commit the generated files and their notices with lockfile changes. The SignalR npm package declares MIT and omits the license text. Its [upstream license](https://github.com/dotnet/aspnetcore/blob/v10.0.11/LICENSE.txt) is included alongside the browser script.

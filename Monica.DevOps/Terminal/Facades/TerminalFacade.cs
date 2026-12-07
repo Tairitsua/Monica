@@ -9,7 +9,7 @@ using Monica.DevOps.Terminal.Services;
 namespace Monica.DevOps.Terminal.Facades;
 
 /// <summary>
-/// Public terminal entry point used by the DevOps terminal UI.
+/// Host-facing terminal session and command operations.
 /// </summary>
 public sealed class TerminalFacade(
     TerminalSessionService sessionService,
@@ -79,8 +79,13 @@ public sealed class TerminalFacade(
             () => Task.FromResult(sessionService.StartCommand(ownerKey, sessionId, request)),
             localizer["Messages:RunCommandFailed"].Value);
 
-    /// <summary>Waits for an admitted command's evidence without binding execution to the caller's lifetime.</summary>
-    internal Task<Result<TerminalSessionSnapshot?>> WaitForCommandCompletionAsync(string ownerKey, string sessionId,
+    /// <summary>Observes an admitted command until its completion is available in the host-owned session.</summary>
+    /// <param name="ownerKey">Stable owner key that isolates terminal sessions.</param>
+    /// <param name="sessionId">Session identifier.</param>
+    /// <param name="commandId">Command identifier returned by <see cref="StartCommandAsync"/>.</param>
+    /// <param name="ct">Cancels the wait while the command remains host-owned.</param>
+    /// <returns>The current session snapshot, or a successful result with null data if the session no longer exists.</returns>
+    public Task<Result<TerminalSessionSnapshot?>> WaitForCommandCompletionAsync(string ownerKey, string sessionId,
         string commandId, CancellationToken ct)
         => ExecuteAsync(
             () => sessionService.WaitForCommandCompletionAsync(ownerKey, sessionId, commandId, ct),

@@ -1,0 +1,183 @@
+@inject IStringLocalizer<K8SUIResource> L
+
+@{
+    var evidence = Workspace.Evidence!;
+    var counts = Enum.GetValues<K8SPodHealth>().ToDictionary(state => state, state => evidence.Pods.Count(pod => PodHealth(pod) == state));
+    var attention = evidence.PodAttention;
+    var healthy = counts[K8SPodHealth.Healthy];
+    var role = counts[K8SPodHealth.Error] > 0 ? MoVisualRole.Error : attention > 0 ? MoVisualRole.Warning : MoVisualRole.Success;
+}
+<K8SDecision Label="@L["Workspace:PodsReadinessLabel"]" Value="@((attention > 0 ? attention : healthy).ToString())"
+             Unit="@L[attention > 0 ? "Workspace:PodsAttentionUnit" : "Workspace:PodsReadyUnit", evidence.Pods.Length]" Role="@role">
+    <Reasons>
+        @foreach (var health in ReasonOrder)
+        {
+            <K8SReason Role="@PodRole(health)" Label="@HealthLabel(health)" Value="@counts[health].ToString()" Zero="@(counts[health] == 0)" />
+        }
+    </Reasons>
+    <ChildContent>
+        @if (evidence.Pods.Length == 0)
+        {
+            @L["Workspace:PodsFindingEmpty"]
+        }
+        else
+        {
+            @foreach (var pod in evidence.Pods.Where(pod => PodHealth(pod) >= K8SPodHealth.NotReady).Take(2))
+            {
+                var reason = pod.Reason.Length > 0 ? pod.Reason : HealthLabel(PodHealth(pod));
+                @MoRichFinding.Compose(L["Workspace:PodIssueFinding", "{0}", reason], PodLink(pod))
+            }
+            @if (evidence.Lanes.FirstOrDefault(lane => lane.Unscheduled) is { } unplaced)
+            {
+                @MoRichFinding.Compose(L["Workspace:UnplacedFinding"], @<MoValueMark Role="MoVisualRole.Warning"
+                    Href="@Workspace.Href(("node", UNSCHEDULED_NODE), ("page", null))">@L[unplaced.Pods.Length == 1 ? "Workspace:PodsFindingUnscheduledSingle" : "Workspace:PodsFindingUnscheduledTag", unplaced.Pods.Length]</MoValueMark>)
+            }
+            @if (evidence.Pods.FirstOrDefault(pod => PodHealth(pod) == K8SPodHealth.Restarts) is { } restarted)
+            {
+                @MoRichFinding.Compose(L["Workspace:PodRestartFinding", "{0}", restarted.RestartCount], PodLink(restarted))
+            }
+            var observedNodes = evidence.Lanes.Count(lane => !lane.Unscheduled);
+            if (attention > 0)
+            {
+                @MoRichFinding.Compose(L["Workspace:PodCoverageFinding", "{0}", observedNodes], CountMark(evidence.Pods.Length, MoVisualRole.Neutral))
+            }
+            else
+            {
+                @MoRichFinding.Compose(L["Workspace:PodCalmFinding", "{0}", "{1}"],
+                    CountMark(evidence.Pods.Length, MoVisualRole.Success), CountMark(observedNodes, MoVisualRole.Info))
+            }
+        }
+    </ChildContent>
+</K8SDecision>
+
+@if (evidence.Pods.Length > 0)
+{
+    var foldedCount = _foldHealthy ? evidence.Lanes.Where(lane => !lane.Unscheduled && !_expanded.Contains(lane.Key))
+        .Sum(lane => lane.Pods.Length - lane.Alerts) : 0;
+    var hovered = evidence.Pods.FirstOrDefault(pod => pod.Name == _hovered);
+    var first = true;
+    <section class="k8-lanes" data-k8-roving @onpointerleave="() => _hovered = null" @onkeydown="HandleKeys">
+        <div class="k8-atlas-head">
+            <div><h2>@L["Workspace:PlacementTitle"]</h2><p>@L["Workspace:PlacementDesc"]</p></div>
+            <div class="k8-atlas-actions">
+                <div class="k8-legend">
+                    <span class="@MoVisualRole.Error.ToCssClass()"><i class="k8-swatch"></i>@L["Workspace:PodsReasonError"]</span>
+                    <span class="@MoVisualRole.Warning.ToCssClass()"><i class="k8-swatch"></i>@L["Workspace:PodsLegendNotReadyPending"]</span>
+                    <span class="@MoVisualRole.Info.ToCssClass()"><i class="k8-swatch"></i>@L["Workspace:PodsReasonRestarts"]</span>
+                    <span class="@MoVisualRole.Success.ToCssClass()"><i class="k8-swatch"></i>@L["Workspace:PodsReasonHealthy"]</span>
+                    <span><i class="k8-swatch hatch"></i>@L["Workspace:PlacementUnscheduled"]</span>
+                </div>
+                @if (healthy >= 16 || evidence.Pods.Length > AUTO_AGGREGATE_THRESHOLD && healthy > 0)
+                {
+                    <button type="button" class="k8-native-button is-small" @onclick="() => ToggleAll(foldedCount == 0)">
+                        @(foldedCount > 0 ? L["Workspace:LanesExpandAll", evidence.Pods.Length] : L["Workspace:LanesFoldHealthy", healthy])
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="k8-node-list">
+            @foreach (var lane in evidence.Lanes)
+            {
+                var selected = Workspace.Query("node") == lane.Key;
+                var label = lane.Unscheduled ? L["Workspace:PlacementUnscheduled"].Value : lane.Key;
+                var laneHealthy = lane.Pods.Length - lane.Alerts;
+                var folded = _foldHealthy && laneHealthy > 0 && !lane.Unscheduled && !_expanded.Contains(lane.Key);
+                <div class="k8-node-row @(lane.Unscheduled ? "is-unscheduled" : null) @(selected ? "is-selected" : null)" @key="lane.Key">
+                    <button type="button" class="k8-node-head" aria-pressed="@(selected ? "true" : "false")"
+                            @onclick="() => FilterNode(selected ? null : lane.Key)">
+                        <span class="k8-node-name mono"><MoIcon Icon="@(lane.Unscheduled ? MoIcons.Warning : MoIcons.Server)" Size="14px" />@label</span>
+                        <span class="k8-node-sub @(lane.Alerts > 0 ? "is-alert" : null)">
+                            @L[lane.Pods.Length == 1 ? "Workspace:NodePodSingle" : "Workspace:NodePods", lane.Pods.Length]
+                        @if (lane.Alerts > 0)
+                        {
+                            <span> · @L[lane.Alerts == 1 ? "Workspace:NodeAlertSingle" : "Workspace:NodeAlertCount", lane.Alerts]</span>
+                        }
+                        </span>
+                    </button>
+                    <div class="k8-node-track @(lane.Unscheduled ? "hatch" : null)" role="group" aria-label="@label">
+                        @foreach (var pod in lane.Pods.Where(pod => !folded || PodHealth(pod) != K8SPodHealth.Healthy))
+                        {
+                            var health = PodHealth(pod);
+                            <button type="button" class="k8-pod-cap @PodRole(health).ToCssClass() @(health != K8SPodHealth.Healthy ? "is-alert" : null) @(Workspace.Query("pod") == pod.Name ? "is-selected" : null)"
+                                    data-k8-tile tabindex="@(_tabTile == pod.Name || _tabTile is null && first ? 0 : -1)"
+                                    aria-label="@Readout(pod)" title="@pod.Name"
+                                    @onpointerenter="() => _hovered = pod.Name" @onfocus="() => Focus(pod.Name)" @onclick="() => Workspace.OpenPod(pod.Name)">
+                                <i class="k8-dot"></i>
+                                <K8SResourceName Name="@pod.WorkloadName" Namespace="@evidence.Capture.Namespace" Compact="true" />
+                                <span class="k8-pod-cap-id mono">@ReplicaSuffix(pod)</span>
+                                <span class="k8-pod-cap-r mono">@pod.ReadyDisplay</span>
+                                @if (pod.RestartCount > 0) { <span class="k8-pod-cap-rst mono">↻@pod.RestartCount</span> }
+                            </button>
+                            first = false;
+                        }
+                        @if (folded)
+                        {
+                            <button type="button" class="k8-pod-fold-cap @MoVisualRole.Success.ToCssClass()"
+                                    aria-label="@L["Workspace:LaneHealthyAria", laneHealthy, label]" @onclick="() => ToggleLane(lane.Key)">
+                                <i class="k8-dot"></i>@L["Workspace:LaneHealthySummary", laneHealthy]<MoIcon Icon="@MoIcons.ChevronRight" Size="12px" />
+                            </button>
+                        }
+                        else if (_foldHealthy && _expanded.Contains(lane.Key))
+                        {
+                            <button type="button" class="k8-inline-link k8-lane-fold-btn" @onclick="() => ToggleLane(lane.Key)">@L["Workspace:LaneHealthyFold", laneHealthy]</button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        <p class="k8-caption @(hovered is null ? null : "is-active")" aria-live="polite"><i class="k8-caption-dot"></i>
+            <span>@(hovered is not null ? Readout(hovered) : foldedCount > 0 ? L["Workspace:PlacementFoldedHint", foldedCount].Value : L["Workspace:PlacementHint"].Value)</span>
+        </p>
+    </section>
+}
+
+@code {
+    [CascadingParameter] public K8SInventoryWorkbench Workspace { get; set; } = null!;
+    private const int AUTO_AGGREGATE_THRESHOLD = 40;
+    private static readonly K8SPodHealth[] ReasonOrder =
+        [K8SPodHealth.Error, K8SPodHealth.NotReady, K8SPodHealth.Pending, K8SPodHealth.Restarts, K8SPodHealth.Healthy];
+
+    private bool _foldHealthy;
+    private readonly HashSet<string> _expanded = [];
+    private (string? Namespace, int Count) _population;
+    private string? _tabTile;
+    private string? _hovered;
+
+    protected override void OnParametersSet()
+    {
+        if (Workspace.Evidence is not { } evidence) return;
+        var population = (evidence.Capture.Namespace, evidence.Pods.Length);
+        if (_population == population) return;
+        _population = population;
+        ToggleAll(population.Length > AUTO_AGGREGATE_THRESHOLD);
+    }
+
+    private void ToggleAll(bool fold) { _foldHealthy = fold; _expanded.Clear(); _hovered = _tabTile = null; }
+    private void ToggleLane(string node) { if (!_expanded.Add(node)) _expanded.Remove(node); _hovered = _tabTile = null; }
+    private void Focus(string name) => _tabTile = _hovered = name;
+    private void FilterNode(string? node) => Workspace.Set(false, ("node", node), ("page", null));
+
+    private void HandleKeys(KeyboardEventArgs args)
+    {
+        if (args.Key != "Escape") return;
+        _hovered = null;
+        FilterNode(null);
+    }
+
+    private string HealthLabel(K8SPodHealth health) => L[health switch
+    {
+        K8SPodHealth.Error => "Workspace:PodsReasonError",
+        K8SPodHealth.Pending => "Workspace:PodsReasonPending",
+        K8SPodHealth.NotReady => "Workspace:PodsReasonNotReady",
+        K8SPodHealth.Restarts => "Workspace:PodsReasonRestarts",
+        _ => "Workspace:PodsReasonHealthy"
+    }];
+
+    private string Readout(K8SPodSummary pod) => L["Workspace:PodReadout", pod.Name, pod.PhaseDisplay, pod.ReadyDisplay,
+        pod.RestartCount, NodeKey(pod) == UNSCHEDULED_NODE ? L["Workspace:PlacementUnscheduled"].Value : pod.NodeName, pod.WorkloadDisplayName, pod.IssueSummary];
+
+    private static RenderFragment CountMark(int count, MoVisualRole role) => @<MoValueMark Role="@role">@count</MoValueMark>;
+
+    private RenderFragment PodLink(K8SPodSummary pod) => @<MoValueMark Role="@PodRole(PodHealth(pod))"
+        Href="@Workspace.Href(("pod", pod.Name), ("inspect", null), ("tab", null))">@SplitName(pod.Name, pod.Namespace).Stem</MoValueMark>;
+}

@@ -23,7 +23,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleLocalization>();
+        module.Require<ModuleLocalization, ModuleLocalizationOption>(
+            static option => option.AddResource<K8SResource>());
     }
 
     public override void ConfigureServices(ModuleContext<ModuleK8SOption> context)
@@ -295,12 +296,12 @@ public static class ModuleK8SBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
+        /// <summary>
+        /// Registers Kubernetes operations, including localized operation results and optional HTTP endpoints.
+        /// </summary>
         public ModuleRegistration<ModuleK8S, ModuleK8SOption> AddK8S(Action<ModuleK8SOption>? action = null)
         {
-            var module = builder.AddModule<ModuleK8S, ModuleK8SOption>(action);
-            module.Require<ModuleLocalization, ModuleLocalizationOption>()
-                .AddResource<K8SResource>();
-            return module;
+            return builder.AddModule<ModuleK8S, ModuleK8SOption>(action);
         }
     }
 }

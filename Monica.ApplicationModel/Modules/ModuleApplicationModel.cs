@@ -90,6 +90,16 @@ public sealed class ModuleApplicationModel : MonicaModule<ModuleApplicationModel
         foreach (var (plan, registration) in registrations.Where(item => item.Plan.IsActive && !_model.IsRoleFaulted(item.Plan.ActiveRoleId!)))
             builder.Composition.RunRegistration(plan.RegistrationType, () => registration.ConfigureActive(
                 new ApplicationRegistrationContext(builder, hostBuilder, isActive: true, Application.Application.AutonomousWork)));
+
+        if (Option.ConfigureActiveRole is { } configureHost)
+        {
+            var context = new ApplicationRegistrationContext(builder, hostBuilder, isActive: true, Application.Application.AutonomousWork);
+            foreach (var roleId in _model.Deployment.Applications[_model.AppId].Roles)
+            {
+                if (!_model.IsRoleFaulted(roleId))
+                    configureHost(roleId, context);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -121,7 +131,17 @@ public sealed class ModuleApplicationModelOption : ModuleOptions<ModuleApplicati
 {
     private IReadOnlyDictionary<string, ApplicationPlacement>? _applications;
     private Type? _manifestType;
+    private Action<string, ApplicationRegistrationContext>? _configureActiveRole;
     private bool _frozen;
+
+    /// <summary>Optionally registers host-owned integrations for each locally active role that passed startup preflight.</summary>
+    /// <remarks>Runs once per admitted role after domain and role registrations, while module and service declarations
+    /// are open. This also applies in manual mode. The default adds no host contributions.</remarks>
+    public Action<string, ApplicationRegistrationContext>? ConfigureActiveRole
+    {
+        get => _configureActiveRole;
+        set { EnsureOpen(); _configureActiveRole = value; }
+    }
 
     /// <summary>Supplies the complete AppId map in code. Null selects Deployment:Applications from startup configuration.</summary>
     /// <remarks>Code and configuration cannot both supply this value. Every catalog role needs one owner; selected roles must be implemented locally.</remarks>

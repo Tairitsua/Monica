@@ -1,5 +1,7 @@
 # Execution timing
 
+Use `Monica.Profiling` to collect measurements. A host can add `Monica.Profiling.UI` to browse them.
+
 `monica.AddExecutionTiming()` installs an ordered behavior for business operations on the shared typed execution pipeline (including generic hosts). If measurements are missing, inspect the effective plan in `$monica-infra-web` (`references/execution-pipeline.md`).
 
 ## Register inline or batch aggregation

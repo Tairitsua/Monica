@@ -1,5 +1,7 @@
 # Knowledge inventory and semantic retrieval
 
+The AI runtime uses the document catalog in `Monica.Markdown`. A host can select the separate `Monica.Markdown.UI` document browser independently of AI previews.
+
 `AddKnowledgeBase()` provides knowledge-base metadata and document inventory without requiring embeddings or a vector store. It brings in the skill system and Markdown services. Its default document-index state and source-content stores are file-backed under `monica_data/rag/`, relative to the running application directory; replace them through the knowledge-base registration extensions only when the host needs another store. `KnowledgeBaseFacade` creates and manages bases, and `KnowledgeDocumentFacade` uploads or imports documents, previews source, and reports inventory.
 
 For semantic search, register `AddRAG()` and choose exactly the vector-store implementation the deployment can operate. `UseVectorStoreInMemoryProvider()` is suitable for local work; `UseVectorStoreQdrantProvider(...)` or `UseVectorStoreProvider<TVectorStore>()` supplies an external/custom store. RAG composition fails if no vector-store feature is selected. In-memory vectors disappear on restart even though document metadata and source files persist. `AddRAG()` brings in knowledge-base and Markdown modules; an AI provider and matching embedding model are still required for real indexing. `AddFakeEmbeddingsModel(...)` exercises the normal AI path in development and tests.

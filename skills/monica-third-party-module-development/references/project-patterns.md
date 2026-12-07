@@ -2,7 +2,7 @@
 
 ## Choose repository, package, and runtime boundaries first
 
-Use one package when its modules share ownership, versioning, support policy, release cadence, and consumers. Split packages only when users need to install or version capabilities independently.
+An independently consumable runtime and its Blazor UI have separate packages. Group modules that share the same consumers, ownership, versioning, and support policy.
 
 One schema-v2 repository may release several aligned packages:
 
@@ -66,18 +66,13 @@ Each feature follows the normal Monica layer rules. Do not let one feature consu
 
 All independently published module registration units and `Add*` extensions use `<PackageId>.Modules`. References to Monica-owned module types continue to import `Monica.Modules`.
 
-## Mixed infrastructure and UI package
+## Host-selected UI package
 
-Use this when UI is tightly coupled to the capability and does not need independent distribution.
+The UI package references the capability package. A terminal workbench used exclusively by hosts may keep its supporting services in its UI package. A headless consumer must be able to restore its runtime and ordinary tests without Monica UI or MudBlazor.
 
 ```text
-<PackageId>/
-├── Modules/
-│   ├── Module{Name}.cs
-│   └── Module{Name}UI.cs
-├── Models/
-├── Facades/
-├── Services/
+<UiPackageId>/
+├── Modules/Module{Name}UI.cs
 ├── Pages/
 │   └── UI{Name}Page.razor
 ├── UI{Name}/
@@ -96,7 +91,7 @@ Rules:
 
 - The UI strategy derives from `MonicaModule<Module{Name}Option>` and implements `IUIModule`.
 - A UI strategy adds `IWebModule` only if it contributes middleware or endpoints, and adds `IWebHostRequiredModule` only when those contributions are essential. UI identity itself does not imply web capability.
-- The UI module declares concrete hard dependencies on the infrastructure module, `ModuleLocalization`, and `ModuleShellUI` in `Describe`.
+- The UI module declares its required runtime modules, localization, and shell dependencies in `Describe`.
 - Register navigation with the UI module's own localization resource type. Derive its category ID from that UI module's key by removing only the final `.UI`; do not derive it from the package ID when a package contains multiple UI modules.
 - Derive every public UI route from the package family after removing `<Publisher>.Monica.` and a distribution-only final `.UI` segment. Convert the remaining PascalCase segments to readable kebab-case words: `Tairitsua.Monica.GachaPool` owns `/gacha-pool` and subroutes such as `/gacha-pool-history`. The host route namespace is shared, and Monica rejects duplicate normalized routes, so use distinct package families or package-family subroutes for extensions that must coexist. Never claim an unrelated generic route such as `/dashboard`.
 - Pages inject Facades directly. Do not add a UI service wrapper around a Facade.

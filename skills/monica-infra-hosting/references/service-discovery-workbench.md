@@ -1,5 +1,7 @@
 # Service discovery workbench
 
+Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless membership and endpoint clients reference `Monica.ServiceDiscovery`.
+
 `monica.AddServiceDiscoveryUI()` adds the full Service Discovery workspace (bringing Service Discovery, Localization, and Shell UI); `monica.AddServiceEndpointDiscoveryUI()` adds only `/service-discovery-manage/endpoints` without requiring a membership store. Configure the underlying role, storage, or endpoints in [service discovery](service-discovery.md), and enforce host access via `$monica-infra-ui` (`references/shell-and-access.md`).
 
 ## Workspaces and routes

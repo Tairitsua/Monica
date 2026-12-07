@@ -39,6 +39,9 @@ if (-not $NoBuild) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+& python (Join-Path $root 'eng/check-ui-dependencies.py')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 $all = @(Get-ChildItem (Join-Path $root 'tests') -Recurse -Depth 2 -Filter '*.csproj' |
     Where-Object { $_.Directory.Parent.Name -eq 'tests' -and $_.Directory.Name -like 'Test.Monica.*' })
 if ($all.Count -eq 0) {
