@@ -37,11 +37,14 @@ internal sealed class McpSkillPackExporter
     /// Renders the skill pack for one local HTTP MCP server.
     /// </summary>
     /// <remarks>
-    /// The endpoint is embedded in each helper script as a quoted literal of that script's shell language.
+    /// The endpoint is formatted once as an ASCII URI, with internationalized DNS host names converted to Punycode.
+    /// Pack metadata, documentation, and both helper scripts share that endpoint; each script embeds it as a
+    /// quoted literal of its shell language.
     /// </remarks>
     /// <param name="serverName">Logical MCP server name in the local catalog.</param>
     /// <param name="endpointUrl">Absolute HTTP endpoint the helper scripts call by default.</param>
     /// <returns>The rendered pack with deterministic file contents.</returns>
+    /// <exception cref="ArgumentException">The endpoint is not an absolute HTTP or HTTPS URL or cannot be represented as ASCII.</exception>
     /// <exception cref="KeyNotFoundException">No local MCP server with that name exists.</exception>
     /// <exception cref="InvalidOperationException">The server does not use HTTP transport.</exception>
     public McpSkillPack Render(string serverName, Uri endpointUrl)
@@ -70,23 +73,24 @@ internal sealed class McpSkillPackExporter
                     ModelContextProtocol.McpJsonUtilities.DefaultOptions))
                 .ToList());
 
+        var exportEndpoint = FormatExportEndpoint(endpointUrl);
         var skillName = DeriveSkillName(entry.Definition.Name);
         return new McpSkillPack(
             skillName,
             entry.Definition.Name,
             string.IsNullOrWhiteSpace(entry.Definition.Title) ? entry.Definition.Name : entry.Definition.Title,
             entry.Definition.Version,
-            endpointUrl.AbsoluteUri,
+            exportEndpoint,
             DeriveEndpointEnvironmentVariable(entry.Definition.Name),
             digest,
             tools.Count,
         [
-            new McpSkillPackFile(SKILL_FILE, RenderSkillMarkdown(entry, tools, endpointUrl, digest)),
+            new McpSkillPackFile(SKILL_FILE, RenderSkillMarkdown(entry, tools, exportEndpoint, digest)),
             .. tools.Select(tool => new McpSkillPackFile(
                 $"{TOOL_REFERENCE_DIRECTORY}/{tool.Name}.md",
                 RenderToolFile(tool))),
-            new McpSkillPackFile(BASH_SCRIPT_FILE, RenderBashScript(entry, endpointUrl)),
-            new McpSkillPackFile(POWERSHELL_SCRIPT_FILE, RenderPowerShellScript(entry, endpointUrl))
+            new McpSkillPackFile(BASH_SCRIPT_FILE, RenderBashScript(entry, exportEndpoint)),
+            new McpSkillPackFile(POWERSHELL_SCRIPT_FILE, RenderPowerShellScript(entry, exportEndpoint))
         ]);
     }
 
@@ -153,6 +157,40 @@ internal sealed class McpSkillPackExporter
     }
 
     /// <summary>
+    /// Formats the validated endpoint as an ASCII URI shared by every skill pack export surface.
+    /// </summary>
+    /// <param name="endpointUrl">An absolute HTTP or HTTPS URL.</param>
+    /// <returns>The escaped ASCII endpoint, with any internationalized DNS host converted to Punycode.</returns>
+    /// <remarks>
+    /// For a non-ASCII DNS host, replaces only the host while preserving the escaped scheme, user info,
+    /// non-default port, path, query, and fragment. Otherwise uses <see cref="Uri.AbsoluteUri"/>, including IPv6 brackets.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The formatted endpoint contains a non-ASCII character.</exception>
+    internal static string FormatExportEndpoint(Uri endpointUrl)
+    {
+        string formatted;
+        if (endpointUrl.HostNameType == UriHostNameType.Dns && !Ascii.IsValid(endpointUrl.Host))
+        {
+            var prefix = endpointUrl.GetComponents(UriComponents.Scheme | UriComponents.UserInfo, UriFormat.UriEscaped);
+            var suffix = endpointUrl.GetComponents(
+                UriComponents.Port | UriComponents.PathAndQuery | UriComponents.Fragment,
+                UriFormat.UriEscaped);
+            formatted = prefix + endpointUrl.IdnHost + suffix;
+        }
+        else
+        {
+            formatted = endpointUrl.AbsoluteUri;
+        }
+
+        if (!Ascii.IsValid(formatted))
+        {
+            throw new ArgumentException("The endpoint URL must be representable as an ASCII URI.", nameof(endpointUrl));
+        }
+
+        return formatted;
+    }
+
+    /// <summary>
     /// Derives the skill directory name for one MCP server name.
     /// </summary>
     internal static string DeriveSkillName(string serverName)
@@ -175,7 +213,7 @@ internal sealed class McpSkillPackExporter
     private static string RenderSkillMarkdown(
         LocalMcpServerEntry entry,
         IReadOnlyList<McpServerToolDescriptor> tools,
-        Uri endpointUrl,
+        string exportEndpoint,
         string digest)
     {
         var envVar = DeriveEndpointEnvironmentVariable(entry.Definition.Name);
@@ -195,7 +233,7 @@ internal sealed class McpSkillPackExporter
             .Append(entry.Definition.Version)
             .Append(". It lets an agent host call every advertised tool over plain HTTP instead of holding a registered MCP client connection.\n\n")
             .Append("## Invocation\n\n")
-            .Append("- Endpoint: `").Append(endpointUrl.AbsoluteUri).Append("`. Override with the `")
+            .Append("- Endpoint: `").Append(exportEndpoint).Append("`. Override with the `")
             .Append(envVar).Append("` environment variable when the server moves.\n")
             .Append("- Bash (Linux, macOS, WSL, Git Bash), from this skill's directory: `")
             .Append(BASH_SCRIPT_FILE).Append(" <tool-name> '<json-arguments>'`.\n")
@@ -262,37 +300,48 @@ internal sealed class McpSkillPackExporter
         return builder.ToString();
     }
 
-    private static string RenderBashScript(LocalMcpServerEntry entry, Uri endpointUrl)
+    private static string RenderBashScript(LocalMcpServerEntry entry, string exportEndpoint)
     {
         return BASH_SCRIPT_TEMPLATE
             .Replace("__SERVER_NAME__", entry.Definition.Name)
             .Replace("__ENVVAR__", DeriveEndpointEnvironmentVariable(entry.Definition.Name))
-            .Replace("__ENDPOINT__", ToBashSingleQuotedLiteral(endpointUrl.AbsoluteUri));
+            .Replace("__ENDPOINT__", ToBashSingleQuotedLiteral(exportEndpoint));
     }
 
-    private static string RenderPowerShellScript(LocalMcpServerEntry entry, Uri endpointUrl)
+    private static string RenderPowerShellScript(LocalMcpServerEntry entry, string exportEndpoint)
     {
         return POWERSHELL_SCRIPT_TEMPLATE
             .Replace("__SERVER_NAME__", entry.Definition.Name)
             .Replace("__ENVVAR__", DeriveEndpointEnvironmentVariable(entry.Definition.Name))
-            .Replace("__ENDPOINT__", ToPowerShellSingleQuotedLiteral(endpointUrl.AbsoluteUri));
+            .Replace("__ENDPOINT__", ToPowerShellSingleQuotedLiteral(exportEndpoint));
     }
 
     /// <summary>
-    /// Quotes a value as one single-quoted bash word, the form in which bash treats every character literally.
+    /// Quotes a value as one literal Bash word, escaping each ASCII apostrophe by closing the single-quoted
+    /// segment, emitting an escaped apostrophe, and reopening the single quotes.
     /// </summary>
-    private static string ToBashSingleQuotedLiteral(string value)
+    internal static string ToBashSingleQuotedLiteral(string value)
     {
         return "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
     }
 
     /// <summary>
-    /// Quotes a value as one single-quoted PowerShell string literal, in which nothing is interpolated
-    /// and an apostrophe is the only character that needs escaping.
+    /// Quotes a value as one non-interpolated PowerShell string literal by doubling every single-quote character
+    /// recognized by the PowerShell lexer: U+0027, U+2018, U+2019, U+201A, and U+201B.
     /// </summary>
-    private static string ToPowerShellSingleQuotedLiteral(string value)
+    internal static string ToPowerShellSingleQuotedLiteral(string value)
     {
-        return "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+        var builder = new StringBuilder(value.Length + 2).Append('\'');
+        foreach (var character in value)
+        {
+            builder.Append(character);
+            if (character is '\'' or '\u2018' or '\u2019' or '\u201A' or '\u201B')
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.Append('\'').ToString();
     }
 
     private static string ToSingleLine(string? text)
@@ -348,12 +397,13 @@ internal sealed class McpSkillPackExporter
         cleanup_payload_file() { rm -f "$payload_file"; }
         trap cleanup_payload_file EXIT
         printf '%s' "$request" > "$payload_file"
-        raw="$(curl -sS -X POST "$endpoint" \
+        raw="$(curl -sS --globoff -X POST \
           -H 'Content-Type: application/json' \
           -H 'Accept: application/json, text/event-stream' \
           -H 'User-Agent: monica-mcp-skill/1.0' \
           --data-binary "@$payload_file" \
-          -w '\n%{http_code}')"
+          -w '\n%{http_code}' \
+          -- "$endpoint")"
 
         http_code="${raw##*$'\n'}"
         payload="${raw%$'\n'*}"
