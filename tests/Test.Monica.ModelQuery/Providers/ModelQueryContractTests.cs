@@ -51,6 +51,41 @@ public sealed class ModelQueryContractTests(ModelQueryTestApplicationFactory fac
         Assert.Same(source[0], Assert.Single(query.ApplyFilter(source, "Name explike \"alpha&beta\"")));
     }
 
+    [Theory]
+    // A single token keeps its behavior.
+    [InlineData("Title explike \"b|c\"", new[] { 0, 2 }, new[] { "%b%", "%c%" })]
+    // The earlier token adds more supplement parameters than the later one.
+    [InlineData("Name explike \"a|b\" and Title explike \"c\"", new[] { 0 }, new[] { "%a%", "%b%", "%c%" })]
+    // The later token adds more supplement parameters than the earlier one.
+    [InlineData("Name explike \"a\" and Title explike \"b|c\"", new[] { 0 }, new[] { "%a%", "%b%", "%c%" })]
+    // An ordinary token between them does not change the numbering.
+    [InlineData("Name explike \"a|b\" and Count >= \"1\" and Title explike \"c|d\"", new[] { 0 }, new[] { "%a%", "%b%", "%c%", "%d%" })]
+    // The offset accumulates across more than two tokens.
+    [InlineData("Name explike \"a|b\" and Title explike \"c\" and Note explike \"d\"", new[] { 0 }, new[] { "%a%", "%b%", "%c%", "%d%" })]
+    public async Task ApplyFilter_WhenTokensAddSupplementParameters_ShouldBindEachClauseToItsOwnPattern(
+        string filter, int[] expectedIndexes, string[] expectedPatterns)
+    {
+        await using var host = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var query = host.Services.GetRequiredService<IModelQuery<ExpLikeModel>>();
+        ExpLikeModel[] source =
+        [
+            // Satisfies every filter above.
+            new() { Name = "cat", Title = "cic", Note = "dad", Count = 1 },
+            // Its Title and Note only match patterns that belong to another clause.
+            new() { Name = "beta", Title = "alpha", Note = "alpha", Count = 1 },
+            // Its Name matches no multi-token filter above.
+            new() { Name = "zzz", Title = "cic", Note = "dad", Count = 1 },
+        ];
+        var expected = expectedIndexes.Select(index => source[index]).ToArray();
+
+        Assert.Equal(expected, query.ApplyFilter(source, filter));
+        // The queryable path is inspected on its expression: EF.Functions.Like is rejected once an in-memory
+        // source evaluates it, so the bound patterns are read from the Like calls instead of matching rows.
+        var patterns = new LikePatternVisitor();
+        patterns.Visit(query.ApplyFilter(source.AsQueryable(), filter).Expression);
+        Assert.Equal(expectedPatterns, patterns.Patterns);
+    }
+
     [Fact]
     public async Task ApplySearch_WhenFieldIsExcludedFromDefault_ShouldStillAllowExplicitSearch()
     {
@@ -273,6 +308,14 @@ public sealed class ModelQueryContractTests(ModelQueryTestApplicationFactory fac
         public decimal Amount { get; init; }
     }
 
+    public sealed class ExpLikeModel
+    {
+        public string Name { get; init; } = "";
+        public string Title { get; init; } = "";
+        public string Note { get; init; } = "";
+        public int Count { get; init; }
+    }
+
     public sealed class HostBoundModel
     {
         [QueryField] public int Id { get; init; }
@@ -326,6 +369,18 @@ public sealed class ModelQueryContractTests(ModelQueryTestApplicationFactory fac
         {
             if (node.Value is IList<int> list) Lists.Add(list);
             return base.VisitConstant(node);
+        }
+    }
+
+    private sealed class LikePatternVisitor : ExpressionVisitor
+    {
+        public List<string> Patterns { get; } = [];
+
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            if (node.Method.Name == "Like")
+                Patterns.AddRange(node.Arguments.OfType<ConstantExpression>().Select(argument => argument.Value).OfType<string>());
+            return base.VisitMethodCall(node);
         }
     }
 
