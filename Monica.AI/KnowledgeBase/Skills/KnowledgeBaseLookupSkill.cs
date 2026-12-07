@@ -15,8 +15,11 @@ namespace Monica.AI.KnowledgeBase.Skills;
 /// <summary>
 /// Provides lookup-only scripts for knowledge-base inventory and source documents.
 /// </summary>
-internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService queryService)
-    : Skill<KnowledgeBaseLookupSkill>
+/// <remarks>
+/// The query service is resolved when a tool runs so the constructor stays satisfiable without the knowledge-base
+/// module, as required by <see cref="RequiredModules"/>.
+/// </remarks>
+internal sealed class KnowledgeBaseLookupSkill : Skill<KnowledgeBaseLookupSkill>
 {
     private static readonly JsonSerializerOptions _toolJsonOptions = new()
     {
@@ -55,19 +58,26 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
     /// <summary>
     /// Lists all knowledge bases.
     /// </summary>
+    /// <param name="services">Invocation service provider used to resolve the knowledge document query service.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>Serialized knowledge-base summaries.</returns>
     [SkillTool(
         Name = "list-knowledge-bases",
         Description = "List all knowledge bases, including id, display name, description, and document counts.")]
-    public async Task<string> ListAsync(CancellationToken ct = default)
-        => JsonSerializer.Serialize(await queryService.ListAsync(ct), _toolJsonOptions);
+    public async Task<string> ListAsync(IServiceProvider services, CancellationToken ct = default)
+    {
+        var queryService = services.GetRequiredService<IKnowledgeDocumentQueryService>();
+        return JsonSerializer.Serialize(await queryService.ListAsync(ct), _toolJsonOptions);
+    }
 
     /// <summary>
     /// Lists documents in a knowledge base.
     /// </summary>
     /// <param name="kbId">Knowledge base id.</param>
-    /// <param name="services">Invocation service provider used to read the current runtime context.</param>
+    /// <param name="services">
+    /// Invocation service provider used to resolve the knowledge document query service and read the current
+    /// runtime context.
+    /// </param>
     /// <param name="directoryPath">Optional directory path filter.</param>
     /// <param name="maxResults">Maximum documents to return.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -82,6 +92,7 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
         int maxResults = 50,
         CancellationToken ct = default)
     {
+        var queryService = services.GetRequiredService<IKnowledgeDocumentQueryService>();
         var resolvedKbId = ResolveKnowledgeBaseId(kbId, services);
         var result = await queryService.BrowseDocumentsAsync(resolvedKbId, directoryPath, maxResults, ct);
         return JsonSerializer.Serialize(result, _toolJsonOptions);
@@ -92,7 +103,10 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
     /// </summary>
     /// <param name="kbId">Knowledge base id.</param>
     /// <param name="query">Fuzzy query text or regular expression pattern.</param>
-    /// <param name="services">Invocation service provider used to read the current runtime context.</param>
+    /// <param name="services">
+    /// Invocation service provider used to resolve the knowledge document query service and read the current
+    /// runtime context.
+    /// </param>
     /// <param name="mode">Search mode: fuzzy or regex.</param>
     /// <param name="directoryPath">Optional directory path filter.</param>
     /// <param name="includeContent">Whether to search source content when it is available.</param>
@@ -112,6 +126,7 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
         int maxResults = 20,
         CancellationToken ct = default)
     {
+        var queryService = services.GetRequiredService<IKnowledgeDocumentQueryService>();
         var resolvedKbId = ResolveKnowledgeBaseId(kbId, services);
         var searchMode = ParseSearchMode(mode);
         var result = await queryService.SearchDocumentsAsync(
@@ -129,7 +144,10 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
     /// Browses the document tree for a knowledge base.
     /// </summary>
     /// <param name="kbId">Knowledge base id.</param>
-    /// <param name="services">Invocation service provider used to read the current runtime context.</param>
+    /// <param name="services">
+    /// Invocation service provider used to resolve the knowledge document query service and read the current
+    /// runtime context.
+    /// </param>
     /// <param name="directoryPath">Optional directory path used as the tree root.</param>
     /// <param name="maxDepth">Maximum directory depth.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -144,6 +162,7 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
         int maxDepth = 3,
         CancellationToken ct = default)
     {
+        var queryService = services.GetRequiredService<IKnowledgeDocumentQueryService>();
         var resolvedKbId = ResolveKnowledgeBaseId(kbId, services);
         var result = await queryService.GetDocumentTreeAsync(resolvedKbId, directoryPath, maxDepth, ct);
         return JsonSerializer.Serialize(result, _toolJsonOptions);
@@ -154,7 +173,10 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
     /// </summary>
     /// <param name="kbId">Knowledge base id.</param>
     /// <param name="documentId">Document id returned by browsing scripts.</param>
-    /// <param name="services">Invocation service provider used to read the current runtime context.</param>
+    /// <param name="services">
+    /// Invocation service provider used to resolve the knowledge document query service and read the current
+    /// runtime context.
+    /// </param>
     /// <param name="maxCharacters">Maximum characters to return.</param>
     /// <param name="startCharacterIndex">Character index to start reading from.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -170,6 +192,7 @@ internal sealed class KnowledgeBaseLookupSkill(IKnowledgeDocumentQueryService qu
         int startCharacterIndex = 0,
         CancellationToken ct = default)
     {
+        var queryService = services.GetRequiredService<IKnowledgeDocumentQueryService>();
         var resolvedKbId = ResolveKnowledgeBaseId(kbId, services);
         var result = await queryService.GetDocumentContentAsync(
             resolvedKbId,
