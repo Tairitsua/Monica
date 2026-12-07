@@ -1,5 +1,10 @@
+using System.Text;
 using AwesomeAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Monica.AI.Abstractions;
+using Monica.AI.Skills.Models;
 using Monica.AI.Skills.Services;
+using NSubstitute;
 
 namespace Test.Monica.AI.Skills.Services;
 
@@ -8,11 +13,13 @@ public sealed class ReadOnlyFileAccessServiceTests
     private const string SEARCH_PATH = "/roots/work/sub";
 
     [Theory]
+    [InlineData("needle")]
     [InlineData("--version")]
     [InlineData("-zzz-unknown")]
     [InlineData("--")]
     [InlineData("-")]
-    public void BuildSearchArguments_WhenPatternStartsWithDash_ShouldPassItAfterEndOfOptions(string pattern)
+    [InlineData("  needle  ")]
+    public void BuildSearchArguments_WhenOptionalFiltersAreAbsent_ShouldPreserveOrderedArguments(string pattern)
     {
         var arguments = ReadOnlyFileAccessService.BuildSearchArguments(
             pattern,
@@ -22,25 +29,147 @@ public sealed class ReadOnlyFileAccessServiceTests
             contextLines: 0,
             maxSearchLineCharacters: 500);
 
-        arguments.TakeLast(3).Should().Equal("--", pattern, SEARCH_PATH);
+        arguments.Should().Equal(
+            "--json",
+            "--max-columns", "500",
+            "--max-columns-preview",
+            "--hidden",
+            "--glob", "!.git/**",
+            "--glob", "!.hg/**",
+            "--glob", "!.svn/**",
+            "--", pattern, SEARCH_PATH);
     }
 
-    [Fact]
-    public void BuildSearchArguments_WhenOptionalFiltersAreSet_ShouldPassThemBeforeEndOfOptions()
+    [Theory]
+    [InlineData(" *.cs ", "*.cs")]
+    [InlineData(" -notes*.md ", "-notes*.md")]
+    public void BuildSearchArguments_WhenOptionalFiltersAreSet_ShouldPassThemBeforeEndOfOptions(string glob, string expectedGlob)
     {
         var arguments = ReadOnlyFileAccessService.BuildSearchArguments(
             "needle",
             SEARCH_PATH,
-            glob: " *.cs ",
+            glob,
             ignoreCase: true,
             contextLines: 2,
             maxSearchLineCharacters: 120);
 
-        arguments.Should().ContainInOrder(
+        arguments.Should().Equal(
+            "--json",
             "--max-columns", "120",
+            "--max-columns-preview",
             "-i",
             "-C", "2",
-            "--glob", "*.cs",
+            "--hidden",
+            "--glob", "!.git/**",
+            "--glob", "!.hg/**",
+            "--glob", "!.svn/**",
+            "--glob", expectedGlob,
             "--", "needle", SEARCH_PATH);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" \t")]
+    public void BuildListArguments_WhenGlobIsAbsent_ShouldEndOptionsBeforePath(string? glob)
+    {
+        var arguments = ReadOnlyFileAccessService.BuildListArguments(SEARCH_PATH, glob);
+
+        arguments.Should().Equal(
+            "--files",
+            "--hidden",
+            "--glob", "!.git/**",
+            "--glob", "!.hg/**",
+            "--glob", "!.svn/**",
+            "--", SEARCH_PATH);
+    }
+
+    [Theory]
+    [InlineData(" *.cs ", "*.cs")]
+    [InlineData(" -notes*.md ", "-notes*.md")]
+    public void BuildListArguments_WhenGlobIsSet_ShouldPassItBeforeEndOfOptions(string glob, string expectedGlob)
+    {
+        var arguments = ReadOnlyFileAccessService.BuildListArguments(SEARCH_PATH, glob);
+
+        arguments.Should().Equal(
+            "--files",
+            "--hidden",
+            "--glob", "!.git/**",
+            "--glob", "!.hg/**",
+            "--glob", "!.svn/**",
+            "--glob", expectedGlob,
+            "--", SEARCH_PATH);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BuildProcessStartInfo_WhenOperationArgumentsAreValid_ShouldPrependNoConfig(bool listFiles)
+    {
+        var arguments = listFiles
+            ? ReadOnlyFileAccessService.BuildListArguments(SEARCH_PATH, "*.cs")
+            : ReadOnlyFileAccessService.BuildSearchArguments("needle", SEARCH_PATH, "*.cs", true, 2, 500);
+
+        var startInfo = ReadOnlyFileAccessService.BuildProcessStartInfo(null, arguments);
+
+        startInfo.ArgumentList.First().Should().Be("--no-config");
+        startInfo.ArgumentList.Skip(1).Should().Equal(arguments);
+    }
+
+    [Theory]
+    [InlineData(null, "rg")]
+    [InlineData(" \t", "rg")]
+    [InlineData("custom-rg", "custom-rg")]
+    public void BuildProcessStartInfo_WhenExecutablePathIsProvided_ShouldPreserveProcessSettings(string? executablePath, string expectedFileName)
+    {
+        var startInfo = ReadOnlyFileAccessService.BuildProcessStartInfo(executablePath, []);
+
+        startInfo.FileName.Should().Be(expectedFileName);
+        startInfo.UseShellExecute.Should().BeFalse();
+        startInfo.CreateNoWindow.Should().BeTrue();
+        startInfo.RedirectStandardOutput.Should().BeTrue();
+        startInfo.RedirectStandardError.Should().BeTrue();
+        startInfo.StandardOutputEncoding.Should().Be(Encoding.UTF8);
+        startInfo.StandardErrorEncoding.Should().Be(Encoding.UTF8);
+    }
+
+    [Theory]
+    [InlineData("needle\0suffix", "*.cs")]
+    [InlineData("needle", "*.cs\0suffix")]
+    public void BuildProcessStartInfo_WhenSearchArgumentContainsNul_ShouldRejectIt(string pattern, string glob)
+    {
+        var arguments = ReadOnlyFileAccessService.BuildSearchArguments(pattern, SEARCH_PATH, glob, false, 0, 500);
+
+        Action act = () => ReadOnlyFileAccessService.BuildProcessStartInfo(null, arguments);
+
+        act.Should().Throw<ArgumentException>().WithMessage("*NUL*").WithParameterName("arguments");
+    }
+
+    [Theory]
+    [InlineData(SEARCH_PATH + "\0suffix", "*.cs")]
+    [InlineData(SEARCH_PATH, "*.cs\0suffix")]
+    public void BuildProcessStartInfo_WhenListArgumentContainsNul_ShouldRejectIt(string listPath, string glob)
+    {
+        var arguments = ReadOnlyFileAccessService.BuildListArguments(listPath, glob);
+
+        Action act = () => ReadOnlyFileAccessService.BuildProcessStartInfo(null, arguments);
+
+        act.Should().Throw<ArgumentException>().WithMessage("*NUL*").WithParameterName("arguments");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \t\r\n")]
+    public async Task SearchFilesAsync_WhenPatternIsWhitespace_ShouldRejectIt(string pattern)
+    {
+        var service = new ReadOnlyFileAccessService(
+            new ReadOnlyFileAccessOptions(),
+            Substitute.For<ITokenCountProvider>(),
+            NullLogger<ReadOnlyFileAccessService>.Instance);
+
+        Func<Task> act = () => service.SearchFilesAsync(
+            "workspace", pattern, null, null, false, 0, 0, 50, TestContext.Current.CancellationToken);
+
+        var exception = await act.Should().ThrowAsync<ArgumentException>();
+        exception.Which.ParamName.Should().Be("pattern");
     }
 }
