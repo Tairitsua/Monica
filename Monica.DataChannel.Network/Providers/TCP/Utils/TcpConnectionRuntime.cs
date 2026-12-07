@@ -199,32 +199,47 @@ public sealed class TcpConnectionRuntime
         CancellationToken cancellationToken)
     {
         var buffer = new byte[4096];
+        FrameReader? reader = null;
         try
         {
-            await using var reader = connection.Framing?.CreateReader();
-            var stream = connection.Client?.GetStream()
-                ?? throw new IOException("TCP connection has no stream.");
-            while (connection.Connected && !cancellationToken.IsCancellationRequested)
+            try
             {
-
-                var count = await stream.ReadAsync(buffer, cancellationToken);
-                if (count == 0) break;
-                if (!connection.IsMainThread || handler is null) continue;
-                try
+                reader = connection.Framing?.CreateReader();
+                var stream = connection.Client?.GetStream()
+                    ?? throw new IOException("TCP connection has no stream.");
+                while (connection.Connected && !cancellationToken.IsCancellationRequested)
                 {
-                    await handler(new MsgReceivedEventArgs
+                    var count = await stream.ReadAsync(buffer, cancellationToken);
+                    if (count == 0) break;
+                    if (!connection.IsMainThread || handler is null) continue;
+                    try
                     {
-                        Reader = reader,
-                        Data = buffer[..count],
-                        ConnectionName = connection.ConnectionName,
-                        ConnectionEpoch = connection.ConnectionEpoch
-                    }, cancellationToken);
+                        await handler(new MsgReceivedEventArgs
+                        {
+                            Reader = reader,
+                            Data = buffer[..count],
+                            ConnectionName = connection.ConnectionName,
+                            ConnectionEpoch = connection.ConnectionEpoch
+                        }, cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
+                    catch (Exception exception)
+                    {
+                        // Pipeline dispatch already records the exception. Keep the receiver alive for subsequent input.
+                        logger.LogError(exception, "TCP pipeline delivery failed for {ConnectionName}.", connection.ConnectionName);
+                    }
                 }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
-                catch (Exception exception)
+            }
+            finally
+            {
+                // Retire before closing the socket and releasing the decoder. A replacement accepted
+                // during decoder release must not be assigned standby behind a finished read loop.
+                // Keep both releases within the receive-error handling below.
+                await using (reader)
+                using (connection.Client)
                 {
-                    // Pipeline dispatch already records the exception. Keep the receiver alive for subsequent input.
-                    logger.LogError(exception, "TCP pipeline delivery failed for {ConnectionName}.", connection.ConnectionName);
+                    connection.Connected = false;
+                    if (connection.IsServerConnection) HandleServerDisconnect(connection);
                 }
             }
         }
@@ -232,13 +247,6 @@ public sealed class TcpConnectionRuntime
         catch (Exception exception) when (exception is SocketException or IOException or ObjectDisposedException)
         {
             logger.LogWarning(exception, "TCP connection {ConnectionName} was interrupted.", connection.ConnectionName);
-        }
-        finally
-        {
-            connection.Connected = false;
-            connection.Client?.Dispose();
-            if (connection.IsServerConnection) HandleServerDisconnect(connection);
-
         }
     }
 
