@@ -18,13 +18,14 @@
         "Monica.Authority",
         "Monica.BlobStorage",
         "Monica.BuildingBlocks",
+        "Monica.BuildingBlocks.UI",
         "Monica.ChainTracing",
         "Monica.Configuration",
         "Monica.Configuration.UI",
         "Monica.Core",
         "Monica.EntityFrameworkCore",
         "Monica.EventBus",
-        "Monica.Framework.UI",
+        "Monica.EventBus.UI",
         "Monica.Generators",
         "Monica.HealthCheck",
         "Monica.HealthCheck.UI",
@@ -34,6 +35,7 @@
         "Monica.Locker.EfCore",
         "Monica.Locker.UI",
         "Monica.Logging",
+        "Monica.Logging.UI",
         "Monica.Markdown",
         "Monica.Markdown.UI",
         "Monica.OpenTelemetry",
@@ -50,7 +52,8 @@
         "Monica.Tool",
         "Monica.UI",
         "Monica.Utilities.UI",
-        "Monica.WebApi"
+        "Monica.WebApi",
+        "Monica.WebApi.UI"
       ]
     },
     {

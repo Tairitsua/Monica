@@ -60,6 +60,11 @@ public partial class JobPolicyDialog : IAsyncDisposable
 
     private bool IsDisposed => _lifetime.IsRetired;
 
+    private string DescribePreservedDrafts(JobPolicyEditorState state) =>
+        L["Policy:Conflict:DraftsPreserved",
+            state.ConflictPreviousPolicyRevision ?? L["Common:NotAvailable"].Value,
+            state.Definition.Policy.ConcurrencyStamp];
+
     protected override void OnInitialized()
     {
         _concurrencyConverter = CreateNumericConverter<int>(NumberStyles.Integer, "Policy:Validation:WholeNumber");

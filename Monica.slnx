@@ -55,7 +55,9 @@
   </Folder>
   <Folder Name="/src/Web/">
     <Project Path="src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+    <Project Path="src/Web/Monica.BuildingBlocks.UI/Monica.BuildingBlocks.UI.csproj" />
     <Project Path="src/Web/Monica.WebApi/Monica.WebApi.csproj" />
+    <Project Path="src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
   </Folder>
   <Folder Name="/src/Hosting/">
     <Project Path="src/Hosting/Monica.Locker/Monica.Locker.csproj" />
@@ -94,6 +96,7 @@
     <Project Path="src/Messaging/Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
     <Project Path="src/Messaging/Monica.DataChannel.UI/Monica.DataChannel.UI.csproj" />
     <Project Path="src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
+    <Project Path="src/Messaging/Monica.EventBus.UI/Monica.EventBus.UI.csproj" />
     <Project Path="src/Messaging/Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
     <Project Path="src/Messaging/Monica.Kafka/Monica.Kafka.csproj" />
     <Project Path="src/Messaging/Monica.Kafka.EfCore/Monica.Kafka.EfCore.csproj" />
@@ -106,6 +109,7 @@
     <Project Path="src/Observability/Monica.HealthCheck/Monica.HealthCheck.csproj" />
     <Project Path="src/Observability/Monica.HealthCheck.UI/Monica.HealthCheck.UI.csproj" />
     <Project Path="src/Observability/Monica.Logging/Monica.Logging.csproj" />
+    <Project Path="src/Observability/Monica.Logging.UI/Monica.Logging.UI.csproj" />
     <Project Path="src/Observability/Monica.OpenTelemetry/Monica.OpenTelemetry.csproj" />
     <Project Path="src/Observability/Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />
     <Project Path="src/Observability/Monica.Profiling/Monica.Profiling.csproj" />
@@ -125,7 +129,6 @@
     <Project Path="src/DevOps/Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
   </Folder>
   <Folder Name="/src/UI/">
-    <Project Path="src/UI/Monica.Framework.UI/Monica.Framework.UI.csproj" />
     <Project Path="src/UI/Monica.UI/Monica.UI.csproj" />
     <Project Path="src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
   </Folder>

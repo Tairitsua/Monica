@@ -30,6 +30,8 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     [Inject] private IOptions<ModuleJobSchedulerUIOption> Options { get; set; } = null!;
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
 
+    private string AccessDeniedDescription => L["Access:DeniedDescription"].Value;
+
     /// <summary>
     /// Gets or sets the exact, opaque execution ID loaded once for this native dialog owner.
     /// A caller must open a new dialog for a different identity; whitespace and reserved characters are preserved.

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>Monica.Framework.UI</RootNamespace>
+    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageDescription>BuildingBlock catalog, topology, and enum reference workbenches.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+    <ProjectReference Include="../../UI/Monica.UI/Monica.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localization/**/*.json" />
+    <StaticWebAssetFingerprintPattern Include="EnumReferenceModule"
+                                     Pattern="UIBuildingBlocks/enumInfoViewer.js"
+                                     Expression="#[.{fingerprint}]" />
+  </ItemGroup>
+</Project>

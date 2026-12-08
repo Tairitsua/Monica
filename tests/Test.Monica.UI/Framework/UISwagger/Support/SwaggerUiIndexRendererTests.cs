@@ -82,8 +82,8 @@ public sealed class SwaggerUiIndexRendererTests
         using var configuration = ReadConfiguration(html);
 
         html.Should().Contain("<title>%(DocumentTitle)</title>").And.Contain("id=host-native-root")
-            .And.Contain("/_content/Monica.Framework.UI/UISwagger/custom.js")
-            .And.Contain("/_content/Monica.Framework.UI/UISwagger/custom.css")
+            .And.Contain("/_content/Monica.WebApi.UI/UISwagger/custom.js")
+            .And.Contain("/_content/Monica.WebApi.UI/UISwagger/custom.css")
             .And.Contain("/_content/Monica.UI/css/mo-fonts.css");
         configuration.RootElement.GetProperty("buttons").GetArrayLength().Should().Be(0);
         configuration.RootElement.GetProperty("themes").GetArrayLength().Should().Be(ThemeCatalog.GetAvailableThemes().Length);

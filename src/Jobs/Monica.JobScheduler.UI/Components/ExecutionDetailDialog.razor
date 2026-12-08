@@ -27,7 +27,7 @@
             else if (!state.IsAuthorized)
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
-                    @(state.Error ?? L["Access:DeniedDescription"].Value)
+                    @(state.Error ?? AccessDeniedDescription)
                 </MudAlert>
             }
             else if (state.Error is not null && !state.HasLoadedSnapshot)

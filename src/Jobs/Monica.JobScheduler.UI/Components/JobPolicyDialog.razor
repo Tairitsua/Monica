@@ -22,9 +22,7 @@
                 @if (_state.HasConflict)
                 {
                     <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Dense="true" Icon="@MoIcons.Merge">
-                        @L["Policy:Conflict:DraftsPreserved",
-                            _state.ConflictPreviousPolicyRevision ?? L["Common:NotAvailable"].Value,
-                            _state.Definition.Policy.ConcurrencyStamp]
+                        @DescribePreservedDrafts(_state)
                     </MudAlert>
                     @if (_state.HasSameFieldConflict)
                     {

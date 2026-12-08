@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageDescription>Blazor UI components and utilities for Monica framework based on MudBlazor, providing reusable UI building blocks and theming support.</PackageDescription>
+    <PackageDescription>Blazor UI foundation for Monica, including reusable MudBlazor components, theming, and core host diagnostics.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,6 +24,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <EmbeddedResource Update="Localization\DependencyInjectionResource\*.json" LogicalName="Monica.Framework.UI.Localization.DependencyInjectionResource.%(Filename)%(Extension)" />
+    <EmbeddedResource Update="Localization\ExecutionPipelineResource\*.json" LogicalName="Monica.Framework.UI.Localization.ExecutionPipelineResource.%(Filename)%(Extension)" />
+    <EmbeddedResource Update="Localization\ObservableInstanceResource\*.json" LogicalName="Monica.Framework.UI.Localization.ObservableInstanceResource.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

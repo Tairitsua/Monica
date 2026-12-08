@@ -35,7 +35,7 @@ public sealed class SwaggerUiCompositionTests
         configuration.RootElement.GetProperty("buttons").GetArrayLength().Should().Be(0);
         configuration.RootElement.GetProperty("defaults").GetProperty("themeKind").GetInt32().Should().Be(0);
         configuration.RootElement.GetProperty("defaults").GetProperty("isDarkMode").GetBoolean().Should().BeFalse();
-        html.Should().Contain("/_content/Monica.Framework.UI/UISwagger/custom.js");
+        html.Should().Contain("/_content/Monica.WebApi.UI/UISwagger/custom.js");
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class SwaggerUiCompositionTests
         document.Url.Should().Be(expectedDocumentUrl);
         documentUri.AbsolutePath.Should().Be("/review-mount/swagger/v1/swagger.json");
         response.EnsureSuccessStatusCode();
-        html.Should().Contain("/review-mount/_content/Monica.Framework.UI/UISwagger/custom.js");
+        html.Should().Contain("/review-mount/_content/Monica.WebApi.UI/UISwagger/custom.js");
         configuration.RootElement.GetProperty("storage").GetProperty("moduleUrl").GetString()
             .Should().Be("/review-mount/_content/Monica.UI/js/mo-browser-storage.js");
     }

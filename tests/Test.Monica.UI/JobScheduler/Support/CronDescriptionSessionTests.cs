@@ -48,7 +48,7 @@ public sealed class CronDescriptionSessionTests
     {
         var source = File.ReadAllText(FindRepositoryFile(
             "src",
-            "UI",
+            "Jobs",
             "Monica.JobScheduler.UI",
             "wwwroot",
             "js",
