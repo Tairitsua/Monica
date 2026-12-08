@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Results;
-using Monica.Framework.UI.UILogging.Models;
-using Monica.Framework.UI.UILogging.Components;
-using Monica.Framework.UI.UILogging.Support;
+using Monica.Logging.UI.UILogging.Models;
+using Monica.Logging.UI.UILogging.Components;
+using Monica.Logging.UI.UILogging.Support;
 using Monica.Logging.Services.Support;
 
-namespace Monica.Framework.UI.Pages;
+namespace Monica.Logging.UI.Pages;
 
 public partial class UILoggingFilesPage
 {

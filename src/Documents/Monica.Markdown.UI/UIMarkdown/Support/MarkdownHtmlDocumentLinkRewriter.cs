@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
-using Monica.Markdown.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.Models;
 
-namespace Monica.Markdown.UIMarkdown.Support;
+namespace Monica.Markdown.UI.UIMarkdown.Support;
 
 /// <summary>
 /// Rewrites raw HTML anchor tags inside markdown source so local document links stay within the markdown viewer.

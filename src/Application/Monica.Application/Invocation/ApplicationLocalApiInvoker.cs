@@ -8,8 +8,8 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Mediator;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Models;
 
 namespace Monica.Application.Invocation;
 

@@ -16,7 +16,7 @@ using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.Repository.ChainTracing;
 
 public sealed class ChainTracingHttpMetadataTests
 {

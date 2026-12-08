@@ -1,4 +1,4 @@
-namespace Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
+namespace Monica.Kafka.UI.UIEventBusKafka.Workspaces;
 
 /// <summary>Identifies the operational task hosted by a Kafka workspace route.</summary>
 public enum KafkaWorkspace

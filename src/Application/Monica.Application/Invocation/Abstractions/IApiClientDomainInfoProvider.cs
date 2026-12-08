@@ -13,5 +13,5 @@ public interface IApiClientDomainInfoProvider
     object GetDependencyDomains();
 
     /// <summary>Resolves logical identity, display name, and the private destination for one dependent domain.</summary>
-    Monica.Invocation.Models.ApiServiceDescriptor GetDomain(Enum domain);
+    Monica.Application.Invocation.Models.ApiServiceDescriptor GetDomain(Enum domain);
 }

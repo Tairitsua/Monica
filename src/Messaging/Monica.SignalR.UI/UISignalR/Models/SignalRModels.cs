@@ -1,6 +1,6 @@
 using Monica.SignalR.Models;
 
-namespace Monica.SignalR.UISignalR.Models;
+namespace Monica.SignalR.UI.UISignalR.Models;
 
 /// <summary>
 /// Represents a callable hub method in the debug UI.

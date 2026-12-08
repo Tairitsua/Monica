@@ -1,6 +1,6 @@
 using System.Net;
 
-namespace Monica.Utilities.Connectivity.Models;
+namespace Monica.Utilities.UI.Connectivity.Models;
 
 /// <summary>
 /// Identifies the transport or application-level probe that should be executed.

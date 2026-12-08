@@ -1,7 +1,7 @@
 using Monica.Core.Results;
 using Monica.DevOps.FileOps.Exceptions;
 using Monica.DevOps.FileOps.Models;
-using Monica.DevOps.FileOps.State;
+using Monica.DevOps.UI.FileOps.State;
 using Test.Monica.DevOps.FileOps.Support;
 using Xunit;
 

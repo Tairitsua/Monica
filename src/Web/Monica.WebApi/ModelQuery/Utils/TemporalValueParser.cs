@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Monica.Tool.Extensions;
 
-namespace Monica.ModelQuery.Utils;
+namespace Monica.WebApi.ModelQuery.Utils;
 
 internal static partial class TemporalValueParser
 {

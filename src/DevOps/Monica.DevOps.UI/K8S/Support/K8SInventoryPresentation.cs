@@ -1,7 +1,7 @@
 using Monica.DevOps.K8S.Models;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.DevOps.K8S.Support;
+namespace Monica.DevOps.UI.K8S.Support;
 
 /// <summary>Classifies captured Kubernetes evidence without making a health or authorization request.</summary>
 internal static class K8SInventoryPresentation

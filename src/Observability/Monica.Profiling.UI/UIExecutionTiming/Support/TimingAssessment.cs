@@ -1,7 +1,7 @@
 using Monica.Core.Execution;
 using Monica.Profiling.ExecutionTiming.Models;
 
-namespace Monica.Profiling.UIExecutionTiming.Support;
+namespace Monica.Profiling.UI.UIExecutionTiming.Support;
 
 internal static class TimingAssessment
 {

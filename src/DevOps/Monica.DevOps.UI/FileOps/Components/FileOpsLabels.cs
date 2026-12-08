@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
-using Monica.DevOps.FileOps.State;
-using Monica.DevOps.Localization;
+using Monica.DevOps.UI.FileOps.State;
+using Monica.DevOps.UI.Localization;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.DevOps.FileOps.Components;
+namespace Monica.DevOps.UI.FileOps.Components;
 
 internal static class FileOpsLabels
 {

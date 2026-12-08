@@ -1,4 +1,4 @@
-namespace Monica.Markdown.UIMarkdown.State;
+namespace Monica.Markdown.UI.UIMarkdown.State;
 
 /// <summary>Owns admitted viewer producers until cancellation and actual completion have drained.</summary>
 /// <remarks>

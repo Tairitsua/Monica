@@ -3,7 +3,7 @@ using Monica.ApplicationModel.Models;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Domains.Models;
 using Monica.ServiceDiscovery.Models;
-using Monica.ServiceDiscovery.UIServiceDiscovery.State;
+using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 using Xunit;
 
 namespace Test.Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;

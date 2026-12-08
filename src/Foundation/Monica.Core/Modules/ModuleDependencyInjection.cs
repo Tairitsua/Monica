@@ -5,11 +5,11 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.DependencyInjection.Abstractions;
-using Monica.DependencyInjection.Annotations;
-using Monica.DependencyInjection.Facades;
-using Monica.DependencyInjection.Services;
-using Monica.DependencyInjection.Services.Support;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Annotations;
+using Monica.Core.DependencyInjection.Facades;
+using Monica.Core.DependencyInjection.Services;
+using Monica.Core.DependencyInjection.Services.Support;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

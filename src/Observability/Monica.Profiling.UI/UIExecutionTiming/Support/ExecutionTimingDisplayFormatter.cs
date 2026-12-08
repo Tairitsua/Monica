@@ -2,7 +2,7 @@ using System.Globalization;
 using Monica.Profiling.ExecutionTiming.Models;
 using Monica.Tool.Text;
 
-namespace Monica.Profiling.UIExecutionTiming.Support;
+namespace Monica.Profiling.UI.UIExecutionTiming.Support;
 
 internal static class ExecutionTimingDisplayFormatter
 {

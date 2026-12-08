@@ -8,6 +8,6 @@
     <ProjectReference Include="../Monica.Kafka/Monica.Kafka.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Localization/KafkaManagementResource/*.json" LogicalName="Monica.Kafka.Management.Localization.KafkaManagementResource.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Localization/KafkaManagementResource/*.json" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.Seeder.Annotations;
+namespace Monica.JobScheduler.Seeder.Annotations;
 
 /// <summary>
 /// Overrides host-level scheduling policy for one seeder.

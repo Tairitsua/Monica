@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Localization;
 
-namespace Monica.Framework.UI.Localization;
+namespace Monica.BuildingBlocks.UI.Localization;
 
 internal static class BuildingBlocksWorkbenchText
 {

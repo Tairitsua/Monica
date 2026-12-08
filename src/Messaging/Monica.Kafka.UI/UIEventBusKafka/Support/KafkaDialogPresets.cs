@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.Support;
+namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
 /// <summary>
 /// Creates the consistent dialog layouts used by the Kafka console.

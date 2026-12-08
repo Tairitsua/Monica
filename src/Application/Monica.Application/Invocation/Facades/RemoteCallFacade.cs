@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Monica.Invocation.Metrics;
+using Monica.Application.Invocation.Metrics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -8,12 +8,12 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Exceptions;
-using Monica.Invocation.Models;
-using Monica.Invocation.Services;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Exceptions;
+using Monica.Application.Invocation.Models;
+using Monica.Application.Invocation.Services;
 
-namespace Monica.Invocation.Facades;
+namespace Monica.Application.Invocation.Facades;
 
 /// <summary>Owns a complete remote exchange and projects classified failures into the declared result.</summary>
 internal sealed class RemoteCallFacade(

@@ -1,6 +1,6 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.Framework.UI.Localization;
+namespace Monica.Logging.UI.Localization;
 
 /// <summary>
 /// Marker class for logging diagnostics localization resources.

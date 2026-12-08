@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Monica.Framework.ChainTracing.Models;
+namespace Monica.ChainTracing.Models;
 
 /// <summary>Observed EF lifecycle boundary. These phases do not claim database-server-only execution time.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<DatabaseTracePhase>))]

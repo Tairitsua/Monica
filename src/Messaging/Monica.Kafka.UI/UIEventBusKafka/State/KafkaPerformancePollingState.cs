@@ -3,7 +3,7 @@ using Monica.EventBus.Kafka.Facades;
 using Monica.EventBus.Kafka.Models;
 using Monica.Modules;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.State;
+namespace Monica.Kafka.UI.UIEventBusKafka.State;
 
 /// <summary>
 /// Owns one workbench session's Kafka performance sampler.

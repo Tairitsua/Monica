@@ -3,7 +3,7 @@ using Monica.Core.Results;
 using Monica.Profiling.ExecutionTiming.Abstractions;
 using Monica.Profiling.ExecutionTiming.Facades;
 using Monica.Profiling.ExecutionTiming.Models;
-using Monica.Profiling.UIExecutionTiming.State;
+using Monica.Profiling.UI.UIExecutionTiming.State;
 using Test.Monica.Profiling.Support;
 using Test.Monica.Profiling.UIExecutionTiming.Support;
 using Xunit;

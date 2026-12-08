@@ -1,7 +1,7 @@
 using Monica.SignalR.Models;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.SignalR.UISignalR.Support;
+namespace Monica.SignalR.UI.UISignalR.Support;
 
 /// <summary>Derives SignalR display judgments without widening the underlying evidence boundary.</summary>
 internal static class SignalRDiagnosticRules

@@ -1,10 +1,10 @@
-using Monica.Framework.UI.UIDependencyInjection.State;
+using Monica.UI.UIDependencyInjection.State;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
+using Monica.UI.Localization;
+using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 
@@ -42,7 +42,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<DependencyInjectionResource>(
-                    "Monica.Framework.UI.DependencyInjection", "Navigation:Category", 10,
+                    "Monica.UI.DependencyInjection", "Navigation:Category", 10,
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 

@@ -3,10 +3,10 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Shell.Models;
-using Monica.Utilities.Connectivity.Models;
-using Monica.Utilities.Localization;
-using Monica.Utilities.Pages;
-using Monica.Utilities.UIUtilities.State;
+using Monica.Utilities.UI.Connectivity.Models;
+using Monica.Utilities.UI.Localization;
+using Monica.Utilities.UI.Pages;
+using Monica.Utilities.UI.UIUtilities.State;
 using Monica.UI.Icons;
 using MudBlazor;
 

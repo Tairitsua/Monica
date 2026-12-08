@@ -24,9 +24,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
-    <EmbeddedResource Update="Localization\DependencyInjectionResource\*.json" LogicalName="Monica.Framework.UI.Localization.DependencyInjectionResource.%(Filename)%(Extension)" />
-    <EmbeddedResource Update="Localization\ExecutionPipelineResource\*.json" LogicalName="Monica.Framework.UI.Localization.ExecutionPipelineResource.%(Filename)%(Extension)" />
-    <EmbeddedResource Update="Localization\ObservableInstanceResource\*.json" LogicalName="Monica.Framework.UI.Localization.ObservableInstanceResource.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

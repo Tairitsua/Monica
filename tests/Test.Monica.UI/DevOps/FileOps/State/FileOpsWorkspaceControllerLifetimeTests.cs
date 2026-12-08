@@ -1,8 +1,8 @@
 using Microsoft.JSInterop;
-using Monica.DevOps.FileOps.Dialogs;
+using Monica.DevOps.UI.FileOps.Dialogs;
 using Monica.DevOps.FileOps.Models;
-using Monica.DevOps.FileOps.State;
-using Monica.DevOps.FileOps.Support;
+using Monica.DevOps.UI.FileOps.State;
+using Monica.DevOps.UI.FileOps.Support;
 using MudBlazor;
 using NSubstitute;
 using Test.Monica.DevOps.FileOps.Support;

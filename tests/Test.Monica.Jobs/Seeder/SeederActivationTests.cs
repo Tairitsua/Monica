@@ -10,15 +10,15 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Annotations;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Annotations;
-using Monica.Framework.Seeder.Facades;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Annotations;
+using Monica.JobScheduler.Seeder.Facades;
+using Monica.JobScheduler.Seeder.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.Framework.Seeder;
+namespace Test.Monica.JobScheduler.Seeder;
 
 public sealed class SeederActivationTests
 {

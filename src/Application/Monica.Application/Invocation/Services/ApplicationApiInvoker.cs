@@ -7,11 +7,11 @@ using Monica.Core.Mediator;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Extensions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Extensions;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Services;
+namespace Monica.Application.Invocation.Services;
 
 internal sealed class ApplicationApiInvoker(
     IApplicationModel model,

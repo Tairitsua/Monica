@@ -11,7 +11,7 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Models;
-using Monica.Kafka.Management.Localization;
+using Monica.EventBus.Kafka.Localization;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;

@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.EfCore;
 using Monica.JobScheduler.Models;

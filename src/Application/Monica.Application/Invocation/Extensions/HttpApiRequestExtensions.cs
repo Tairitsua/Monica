@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Routing.Patterns;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Tool.Extensions;
 
-namespace Monica.Invocation.Extensions;
+namespace Monica.Application.Invocation.Extensions;
 
 /// <summary>
 /// Provides request serialization helpers used by generated HTTP API clients.

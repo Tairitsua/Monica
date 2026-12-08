@@ -1,4 +1,4 @@
-namespace Monica.DependencyInjection.Models;
+namespace Monica.Core.DependencyInjection.Models;
 
 /// <summary>
 /// Describes one service identity exposed by Monica conventional registration.

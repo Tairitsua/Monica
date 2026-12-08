@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Domains.Ordering.Entities;
 using Domains.Ordering.Interfaces;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 
 namespace Domains.Ordering.Repository;
 

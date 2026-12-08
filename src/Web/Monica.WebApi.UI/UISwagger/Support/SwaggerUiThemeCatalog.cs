@@ -1,9 +1,9 @@
 using System.Collections.Frozen;
-using Monica.Framework.UI.UISwagger.Models;
+using Monica.WebApi.UI.UISwagger.Models;
 using Monica.UI.Theming;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UISwagger.Support;
+namespace Monica.WebApi.UI.UISwagger.Support;
 
 /// <summary>
 /// Projects the real Monica theme factories onto the standalone Swagger presentation roles.

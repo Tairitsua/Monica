@@ -1,6 +1,6 @@
 using Monica.DevOps.FileOps.Models;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 internal static class FileOpsWorkspaceSnapshots
 {

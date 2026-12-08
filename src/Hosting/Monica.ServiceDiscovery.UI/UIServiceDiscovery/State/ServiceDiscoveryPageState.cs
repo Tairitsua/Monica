@@ -1,8 +1,8 @@
 using Monica.Core.Results;
 using Monica.ServiceDiscovery.Facades;
-using Monica.ServiceDiscovery.UIServiceDiscovery.Support;
+using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
 
-namespace Monica.ServiceDiscovery.UIServiceDiscovery.State;
+namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 
 /// <summary>Retains the latest complete membership capture and polling preference for this circuit.</summary>
 public sealed class ServiceDiscoveryPageState(ServiceDiscoveryFacade facade, ServiceInstanceEvictionTracker evictionTracker)

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace Monica.DependencyInjection.Abstractions;
+namespace Monica.Core.DependencyInjection.Abstractions;
 
 /// <summary>
 /// Provides host-bound logging for conventionally activated services.

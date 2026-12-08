@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Monica.EventBus.Kafka.Models;
 
-namespace Monica.EventBus.Kafka.Providers.EfCore;
+namespace Monica.Kafka.EfCore.Providers.EfCore;
 
 /// <summary>
 /// Persisted Kafka cluster entity.

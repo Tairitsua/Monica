@@ -2,7 +2,7 @@ using Monica.Core.Execution.Models;
 using Monica.UI.Icons;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIExecutionPipeline.Support;
+namespace Monica.UI.UIExecutionPipeline.Support;
 
 internal static class ExecutionPipelinePresentation
 {

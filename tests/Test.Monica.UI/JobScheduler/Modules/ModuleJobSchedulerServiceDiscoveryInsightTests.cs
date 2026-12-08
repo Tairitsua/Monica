@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Extensions;
-using Monica.JobScheduler.ServiceDiscovery.Providers;
+using Monica.JobScheduler.ServiceDiscovery.UI.Providers;
 using Monica.JobScheduler.UI.UIJobScheduler.Abstractions;
 using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Models;

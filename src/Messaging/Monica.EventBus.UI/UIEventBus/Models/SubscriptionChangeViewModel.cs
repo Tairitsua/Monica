@@ -3,7 +3,7 @@ using Monica.EventBus.Models;
 using Monica.UI.Icons;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>
 /// Subscribe to change view model

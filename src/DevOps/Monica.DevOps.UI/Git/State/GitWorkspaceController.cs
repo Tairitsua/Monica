@@ -5,7 +5,7 @@ using Monica.DevOps.Git.Models;
 using Monica.DevOps.Git.Support;
 using Monica.Modules;
 
-namespace Monica.DevOps.Git.State;
+namespace Monica.DevOps.UI.Git.State;
 
 /// <summary>Owns the accepted Git evidence and admitted operations shared in a UI circuit.</summary>
 /// <remarks>Call from the component dispatcher. Routed consumers own their confirmation and subscriptions.

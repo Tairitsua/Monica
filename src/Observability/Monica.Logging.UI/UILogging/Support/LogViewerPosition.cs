@@ -1,6 +1,6 @@
-using Monica.Framework.UI.UILogging.Models;
+using Monica.Logging.UI.UILogging.Models;
 
-namespace Monica.Framework.UI.UILogging.Support;
+namespace Monica.Logging.UI.UILogging.Support;
 
 /// <summary>Detached navigation intent for one source-qualified physical-line ledger.</summary>
 /// <remarks>

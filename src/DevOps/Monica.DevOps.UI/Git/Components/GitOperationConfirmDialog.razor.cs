@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
-using Monica.DevOps.Git.State;
-using Monica.DevOps.Localization;
+using Monica.DevOps.UI.Git.State;
+using Monica.DevOps.UI.Localization;
 using MudBlazor;
 
-namespace Monica.DevOps.Git.Components;
+namespace Monica.DevOps.UI.Git.Components;
 
 /// <summary>Presents frozen, pre-redacted command targets; never executes a Git producer.</summary>
 public partial class GitOperationConfirmDialog

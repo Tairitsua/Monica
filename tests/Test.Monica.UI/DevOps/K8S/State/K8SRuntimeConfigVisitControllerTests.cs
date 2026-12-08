@@ -1,4 +1,4 @@
-using Monica.DevOps.K8S.State;
+using Monica.DevOps.UI.K8S.State;
 using Test.Monica.DevOps.K8S.Support;
 using Xunit;
 

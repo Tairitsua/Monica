@@ -3,17 +3,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Execution;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Annotations;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.Seeder.Models.Internal;
-using Monica.Framework.Seeder.Services.Support;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Annotations;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models.Internal;
+using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.Tool.Extensions;
 using Xunit;
 
-namespace Test.Monica.Framework.Seeder;
+namespace Test.Monica.JobScheduler.Seeder;
 
 public sealed class SeederSchedulerTests
 {

@@ -3,7 +3,7 @@ using Monica.Core.Results;
 using Monica.DataChannel.Facades;
 using Monica.DataChannel.Models;
 
-namespace Monica.DataChannel.UIDataChannel.State;
+namespace Monica.DataChannel.UI.UIDataChannel.State;
 
 /// <summary>Retains detached DataChannel evidence and serializes circuit-local reads and commands.</summary>
 /// <remarks>

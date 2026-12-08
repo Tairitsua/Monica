@@ -2,7 +2,7 @@ using Monica.Core.Results;
 using Monica.Markdown.Facades;
 using Monica.Markdown.Models;
 
-namespace Monica.Markdown.UIMarkdown.State;
+namespace Monica.Markdown.UI.UIMarkdown.State;
 
 /// <summary>Owns a group dialog's rescan and catalog read without disposing the borrowed facade.</summary>
 internal sealed class MarkdownGroupSwitcherState(MarkdownFacade facade, List<MarkdownDocumentGroup> groups)

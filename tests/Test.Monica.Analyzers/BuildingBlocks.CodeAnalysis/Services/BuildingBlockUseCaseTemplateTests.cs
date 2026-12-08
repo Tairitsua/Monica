@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.ApplicationModel.Annotations;
 using Monica.BuildingBlocks.CodeAnalysis.Models;

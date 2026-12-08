@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
-using Monica.Framework.UI.UISeeder.State;
+using Monica.JobScheduler.UI.Localization;
+using Monica.JobScheduler.UI.Pages;
+using Monica.JobScheduler.UI.UISeeder.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Monica.UI.Icons;
@@ -49,7 +49,7 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<SeederResource>(
-                    "Monica.Framework.UI.Seeder", "Navigation:Category", 25,
+                    "Monica.JobScheduler.UI.Seeder", "Navigation:Category", 25,
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Sprout);
 

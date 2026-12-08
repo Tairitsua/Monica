@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DependencyInjection.Annotations;
+using Monica.Core.DependencyInjection.Annotations;
 
-namespace Monica.DependencyInjection.Abstractions;
+namespace Monica.Core.DependencyInjection.Abstractions;
 
 /// <summary>
 /// Exposes a cached service provider for services activated by Monica DI.

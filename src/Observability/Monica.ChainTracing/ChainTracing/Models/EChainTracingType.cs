@@ -1,4 +1,4 @@
-namespace Monica.Framework.ChainTracing.Models;
+namespace Monica.ChainTracing.Models;
 /// <summary>
 /// Identifies the kind of component represented by a trace node.
 /// </summary>

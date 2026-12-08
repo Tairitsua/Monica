@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Monica.Framework.UI.UIObservableInstance.Support;
+using Monica.UI.UIObservableInstance.Support;
 using Monica.Tool.Extensions;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIObservableInstance.Models;
+namespace Monica.UI.UIObservableInstance.Models;
 
 /// <summary>
 /// UI-friendly view model for ObservableInstanceTracker instances

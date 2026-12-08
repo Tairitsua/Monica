@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using Monica.Core.Results;
-using Monica.Utilities.Text.Models;
+using Monica.Utilities.UI.Text.Models;
 using Test.Monica.Utilities.Support;
 using Xunit;
 

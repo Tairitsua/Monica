@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace Monica.Framework.ChainTracing.Services.Support;
+namespace Monica.ChainTracing.Services.Support;
 
 public static class ChainTracingResultHelper
 {

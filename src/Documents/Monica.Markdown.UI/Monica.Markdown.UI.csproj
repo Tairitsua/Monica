@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <RootNamespace>Monica.Markdown</RootNamespace>
     <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
     <PackageDescription>Blazor document viewer, search, and local image asset endpoints for Monica Markdown.</PackageDescription>
   </PropertyGroup>

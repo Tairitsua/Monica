@@ -10,18 +10,18 @@ using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.ObservableInstance.Services;
 using Monica.Core.Results;
-using Monica.Framework.Seeder.Annotations;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Facades;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.Seeder.Models.Internal;
-using Monica.Framework.Seeder.Services;
-using Monica.Framework.Seeder.Services.Support;
+using Monica.JobScheduler.Seeder.Annotations;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Facades;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models.Internal;
+using Monica.JobScheduler.Seeder.Services;
+using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.Framework.Seeder;
+namespace Test.Monica.JobScheduler.Seeder;
 
 public sealed class ModuleSeederTests
 {
@@ -74,7 +74,7 @@ public sealed class ModuleSeederTests
         result.Data.Should().NotBeNull();
         result.Data!.Run.Status.Should().Be(SeederRunStatus.Aborted);
         result.Data.Run.FailFastTriggerSeederTypeName.Should().Be(
-            "Test.Monica.Framework.Seeder.OptionalFailFastHostSeeder");
+            "Test.Monica.JobScheduler.Seeder.OptionalFailFastHostSeeder");
         var seeder = result.Data.Run.Seeders.Should().ContainSingle().Which;
         seeder.Criticality.Should().Be(SeederCriticality.Optional);
         seeder.FailureBehavior.Should().Be(SeederFailureBehavior.FailFast);
@@ -252,11 +252,11 @@ public sealed class ModuleSeederTests
     private static Assembly CreateOptionalFailFastSeederAssembly()
     {
         var assembly = AssemblyBuilder.DefineDynamicAssembly(
-            new AssemblyName("Test.Monica.Framework.OptionalFailFastSeeder"),
+            new AssemblyName("Test.Monica.JobScheduler.OptionalFailFastSeeder"),
             AssemblyBuilderAccess.Run);
         var module = assembly.DefineDynamicModule("Main");
         var type = module.DefineType(
-            "Test.Monica.Framework.Seeder.OptionalFailFastHostSeeder",
+            "Test.Monica.JobScheduler.Seeder.OptionalFailFastHostSeeder",
             TypeAttributes.Public | TypeAttributes.Class | TypeAttributes.Sealed,
             typeof(OptionalFailFastHostSeederBase));
         type.DefineDefaultConstructor(MethodAttributes.Public);

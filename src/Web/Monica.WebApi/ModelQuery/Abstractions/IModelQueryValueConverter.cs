@@ -1,7 +1,7 @@
-using Monica.ModelQuery.Exceptions;
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Models;
 
-namespace Monica.ModelQuery.Abstractions;
+namespace Monica.WebApi.ModelQuery.Abstractions;
 
 /// <summary>
 /// Converts raw filter values to typed ModelQuery values.

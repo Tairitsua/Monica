@@ -4,13 +4,13 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Facades;
-using Monica.EventBus.Kafka.Localization;
+using Monica.Kafka.UI.Localization;
 using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Kafka.Services;
-using Monica.EventBus.Kafka.UIEventBusKafka.State;
+using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.Kafka;
 using Monica.Modules;
-using Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
+using Monica.Kafka.UI.UIEventBusKafka.Workspaces;
 using NSubstitute;
 using Xunit;
 

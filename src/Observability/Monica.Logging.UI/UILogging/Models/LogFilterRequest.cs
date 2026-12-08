@@ -1,4 +1,4 @@
-namespace Monica.Framework.UI.UILogging.Models;
+namespace Monica.Logging.UI.UILogging.Models;
 
 /// <summary>
 /// Filter requests passed by the front end

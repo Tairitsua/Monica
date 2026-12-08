@@ -4,13 +4,13 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Results;
-using Monica.Framework.UI.UIObservableInstance.Dialogs;
-using Monica.Framework.UI.UIObservableInstance.Models;
-using Monica.Framework.UI.UIObservableInstance.Support;
+using Monica.UI.UIObservableInstance.Dialogs;
+using Monica.UI.UIObservableInstance.Models;
+using Monica.UI.UIObservableInstance.Support;
 using Monica.UI.Shared.Components.Visual;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIObservableInstance.Components;
+namespace Monica.UI.UIObservableInstance.Components;
 
 public partial class ObservableWorkspace
 {

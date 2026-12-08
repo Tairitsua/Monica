@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Localization;
-using Monica.EventBus.Kafka.Localization;
+using Monica.Kafka.UI.Localization;
 using MudBlazor;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.Support;
+namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
 /// <summary>
 /// Resolves Kafka consumer group lifecycle states to semantic UI colors.

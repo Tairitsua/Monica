@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
     <PackageDescription>Operator workbench for Monica DataChannel.</PackageDescription>
-    <RootNamespace>Monica.DataChannel</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../UI/Monica.UI/Monica.UI.csproj" />

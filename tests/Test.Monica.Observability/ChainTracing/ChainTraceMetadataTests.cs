@@ -6,13 +6,13 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Services.Support;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.ChainTracing;
 
 public sealed class ChainTraceMetadataTests
 {

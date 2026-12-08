@@ -1,7 +1,7 @@
 using System.Globalization;
 using Monica.BuildingBlocks.Models;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.State;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.State;
 
 internal readonly record struct EnumReferenceHit(int Assembly, int Enum = -1, int Member = -1)
 {

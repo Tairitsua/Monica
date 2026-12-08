@@ -1,12 +1,12 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.ModelQuery.Abstractions;
+namespace Test.Monica.WebApi.ModelQuery.Abstractions;
 
 public sealed class ModelQueryTestApplicationFactory : MonicaTestApplicationFactory<ModuleModelQuery>
 {

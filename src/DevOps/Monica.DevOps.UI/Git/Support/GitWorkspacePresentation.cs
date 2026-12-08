@@ -3,7 +3,7 @@ using Microsoft.Extensions.Localization;
 using Monica.DevOps.Git.Models;
 using MudBlazor;
 
-namespace Monica.DevOps.Git.Support;
+namespace Monica.DevOps.UI.Git.Support;
 
 /// <summary>Formats accepted Git evidence without adding connectivity, authentication, or operation claims.</summary>
 /// <remarks>Callers redact service strings before passing them to ordinary Razor text. This formatter owns

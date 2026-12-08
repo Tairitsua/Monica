@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.Providers.EfCore;
+using Monica.Kafka.EfCore.Providers.EfCore;
 using Xunit;
 
 namespace Test.Monica.EventBus.Kafka.Providers.EfCore;

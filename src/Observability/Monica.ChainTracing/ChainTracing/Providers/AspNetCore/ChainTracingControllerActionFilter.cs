@@ -2,12 +2,12 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services.Support;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.ChainTracing.Providers.AspNetCore;
+namespace Monica.ChainTracing.Providers.AspNetCore;
 
 /// <summary>
 /// Action filter that wraps controller execution in chain tracing.

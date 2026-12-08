@@ -13,13 +13,13 @@ using Microsoft.JSInterop;
 using Monica.Modules;
 using Monica.SignalR.Abstractions;
 using Monica.SignalR.Facades;
-using Monica.SignalR.Localization;
+using Monica.SignalR.UI.Localization;
 using Monica.SignalR.Metrics;
 using Monica.SignalR.Models;
 using Monica.SignalR.Services;
 using Monica.SignalR.Services.Support;
-using Monica.SignalR.UISignalR.State;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.UISignalR.State;
+using Monica.SignalR.UI.UISignalR.Support;
 using Xunit;
 
 namespace Test.Monica.SignalR.UI.UISignalR.Support;

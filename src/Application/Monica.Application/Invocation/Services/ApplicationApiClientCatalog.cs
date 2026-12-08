@@ -1,6 +1,6 @@
 using System.Collections.Frozen;
 
-namespace Monica.Invocation.Services;
+namespace Monica.Application.Invocation.Services;
 
 internal sealed class ApplicationApiClientCatalog(
     IReadOnlyDictionary<(string AppId, string? ProviderKey), string> clients)

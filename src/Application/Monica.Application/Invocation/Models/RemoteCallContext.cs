@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>Describes a call without retaining its payload, headers, or resolved address.</summary>
 /// <param name="Service">The target descriptor.</param>

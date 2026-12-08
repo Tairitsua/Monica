@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Logging;
 
-namespace Monica.Framework.UI.UILogging.State;
+namespace Monica.Logging.UI.UILogging.State;
 
 /// <summary>
 /// Owns one independent logging reader for the current Blazor circuit while navigation remains in the

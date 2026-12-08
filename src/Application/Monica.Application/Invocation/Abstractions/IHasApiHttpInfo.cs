@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Carries optional HTTP headers for adapters that explicitly forward caller transport metadata.</summary>
 /// <remarks>Header values are untrusted input and do not establish caller identity or authority.</remarks>

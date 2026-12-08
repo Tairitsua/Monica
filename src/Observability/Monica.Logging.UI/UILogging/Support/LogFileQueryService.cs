@@ -1,11 +1,11 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
-using Monica.Framework.UI.UILogging.Models;
+using Monica.Logging.UI.UILogging.Models;
 using Monica.Logging.Services.Support;
 using Monica.Modules;
 
-namespace Monica.Framework.UI.UILogging.Support;
+namespace Monica.Logging.UI.UILogging.Support;
 
 /// <summary>Shared stateless catalog, context and download access beneath the configured local log directory.</summary>
 public sealed class LogFileQueryService(

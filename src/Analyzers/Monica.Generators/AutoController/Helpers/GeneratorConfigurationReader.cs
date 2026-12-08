@@ -11,7 +11,7 @@ namespace Monica.Generators.AutoController.Helpers;
 internal static class GeneratorConfigurationReader
 {
     private const string CACHED_SERVICE_PROVIDER =
-        "Monica.DependencyInjection.Abstractions.ICachedServiceProvider";
+        "Monica.Core.DependencyInjection.Abstractions.ICachedServiceProvider";
     private const string HTTP_CLIENT = "System.Net.Http.HttpClient";
 
     public static GeneratorConfigReadResult Read(IAssemblySymbol assembly)
@@ -74,7 +74,7 @@ internal static class GeneratorConfigurationReader
             !TryValidateClientBaseType(
                 httpClientBaseType,
                 assembly,
-                "Monica.Invocation.Abstractions.HttpApiClient",
+                "Monica.Application.Invocation.Abstractions.HttpApiClient",
                 new[] { CACHED_SERVICE_PROVIDER, HTTP_CLIENT },
                 out var httpBaseError))
         {
@@ -86,7 +86,7 @@ internal static class GeneratorConfigurationReader
             !TryValidateClientBaseType(
                 localClientBaseType,
                 assembly,
-                "Monica.Invocation.Abstractions.LocalApiClient",
+                "Monica.Application.Invocation.Abstractions.LocalApiClient",
                 new[] { CACHED_SERVICE_PROVIDER },
                 out var localBaseError))
         {

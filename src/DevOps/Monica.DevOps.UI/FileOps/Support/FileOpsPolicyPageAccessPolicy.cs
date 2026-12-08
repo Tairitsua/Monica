@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.UI.Shell.Support;
 
-namespace Monica.DevOps.FileOps.Support;
+namespace Monica.DevOps.UI.FileOps.Support;
 
 internal sealed class FileOpsPolicyPageAccessPolicy(IOptions<ModuleFileOpsUIOption> options, IServiceProvider services) : IPageAccessPolicy
 {

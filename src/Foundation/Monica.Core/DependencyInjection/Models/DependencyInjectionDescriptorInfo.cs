@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Monica.DependencyInjection.Models;
+namespace Monica.Core.DependencyInjection.Models;
 
 /// <summary>
 /// Describes one final <see cref="ServiceDescriptor"/> entry from the built service collection.

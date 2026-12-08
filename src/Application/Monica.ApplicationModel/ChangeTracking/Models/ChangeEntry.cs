@@ -2,10 +2,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Monica.Framework.ChangeTracking.Abstractions;
+using Monica.ApplicationModel.ChangeTracking.Abstractions;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.ChangeTracking.Models;
+namespace Monica.ApplicationModel.ChangeTracking.Models;
 
 
 public interface IChangeEntry

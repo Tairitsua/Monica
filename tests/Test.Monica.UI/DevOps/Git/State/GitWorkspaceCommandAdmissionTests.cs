@@ -1,4 +1,4 @@
-using Monica.DevOps.Git.State;
+using Monica.DevOps.UI.Git.State;
 using Test.Monica.DevOps.Git.Support;
 using Xunit;
 

@@ -1,5 +1,5 @@
 using Monica.DevOps.K8S.Models;
-using Monica.DevOps.K8S.State;
+using Monica.DevOps.UI.K8S.State;
 using Xunit;
 
 namespace Test.Monica.DevOps.K8S.State;

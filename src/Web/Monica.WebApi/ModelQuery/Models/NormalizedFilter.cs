@@ -1,6 +1,6 @@
 using Monica.Tool.Diagnostics;
 
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// A normalized Dynamic LINQ filter with its parameter values and source tokenization context.

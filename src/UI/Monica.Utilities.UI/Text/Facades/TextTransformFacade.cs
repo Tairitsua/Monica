@@ -3,11 +3,11 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
-using Monica.Utilities.Localization;
-using Monica.Utilities.Text.Models;
-using Monica.Utilities.Text.Services;
+using Monica.Utilities.UI.Localization;
+using Monica.Utilities.UI.Text.Models;
+using Monica.Utilities.UI.Text.Services;
 
-namespace Monica.Utilities.Text.Facades;
+namespace Monica.Utilities.UI.Text.Facades;
 
 /// <summary>
 /// Result-envelope entry point for text and JSON transformations consumed by UI pages or APIs.

@@ -1,8 +1,8 @@
 using Monica.Core.TypeDiscovery.Models;
-using Monica.DependencyInjection.Abstractions.Internal;
+using Monica.Core.DependencyInjection.Abstractions.Internal;
 using Monica.Tool.Extensions;
 
-namespace Monica.DependencyInjection.Annotations;
+namespace Monica.Core.DependencyInjection.Annotations;
 
 /// <summary>
 /// Declares which service types should be exposed when Monica conventionally registers the annotated implementation.

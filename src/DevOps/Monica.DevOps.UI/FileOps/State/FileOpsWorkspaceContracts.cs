@@ -2,7 +2,7 @@ using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.DevOps.FileOps.Models;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 /// <summary>Describes admission or confirmation, independently of a backend outcome.</summary>
 public enum FileOpsOperationDisposition { Completed, Cancelled, Rejected, Retired }

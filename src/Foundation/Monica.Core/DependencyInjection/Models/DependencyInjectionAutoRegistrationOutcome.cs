@@ -1,4 +1,4 @@
-namespace Monica.DependencyInjection.Models;
+namespace Monica.Core.DependencyInjection.Models;
 
 /// <summary>
 /// Describes the applied result of a successful Monica conventional registration.

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 using Monica.Modules;
 using Monica.Tool.Extensions;
 
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// ModelQuery field metadata.

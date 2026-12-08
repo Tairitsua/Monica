@@ -79,7 +79,7 @@ internal static class ControllerCodeGenerator
         builder.AppendLine("using Microsoft.AspNetCore.Mvc;");
         builder.AppendLine("using Monica.Core.Mediator;");
         builder.AppendLine("using Monica.Core.Results;");
-        builder.AppendLine("using Monica.DependencyInjection.Abstractions;");
+        builder.AppendLine("using Monica.Core.DependencyInjection.Abstractions;");
         builder.AppendLine();
         builder.Append("namespace ").Append(GeneratorConstants.GENERATED_CONTROLLER_NAMESPACE).AppendLine(";");
         builder.AppendLine();

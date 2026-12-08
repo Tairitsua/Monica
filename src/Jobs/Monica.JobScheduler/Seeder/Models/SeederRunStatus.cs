@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Describes the current lifecycle state of the host-owned seeder run.

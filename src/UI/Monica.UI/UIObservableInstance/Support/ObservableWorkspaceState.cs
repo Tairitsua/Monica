@@ -1,8 +1,8 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
-using Monica.Framework.UI.UIObservableInstance.Models;
+using Monica.UI.UIObservableInstance.Models;
 
-namespace Monica.Framework.UI.UIObservableInstance.Support;
+namespace Monica.UI.UIObservableInstance.Support;
 
 /// <summary>
 /// Circuit-owned detached capture shared between the two diagnostic views.

@@ -1,7 +1,7 @@
 using Monica.Core.Results.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Executes one HTTP exchange using Monica's result contract.</summary>
 public interface IRemoteCallClient

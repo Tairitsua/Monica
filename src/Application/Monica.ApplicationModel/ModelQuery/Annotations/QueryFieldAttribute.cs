@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Annotations;
+namespace Monica.ApplicationModel.ModelQuery.Annotations;
 
 /// <summary>
 /// Includes or configures a model property for queries. Annotation overrides automatic omission of

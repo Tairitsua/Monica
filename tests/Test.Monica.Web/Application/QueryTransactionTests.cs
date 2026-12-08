@@ -9,7 +9,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 using Monica.Repository.Bulk.Abstractions;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.UnitOfWork.Abstractions;

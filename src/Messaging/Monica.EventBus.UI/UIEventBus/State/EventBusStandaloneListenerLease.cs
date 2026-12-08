@@ -1,8 +1,8 @@
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
-using Monica.Framework.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.Models;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>Exclusively controls a scoped service's standalone listener for one mounted component.</summary>
 /// <remarks>

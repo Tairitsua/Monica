@@ -1,6 +1,6 @@
 using Monica.ApplicationModel.Models;
 
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>Trusted compiled ownership and the current request supplied to product authority policy.</summary>
 /// <param name="Request">The current request; its payload is not an authority or authentication source.</param>

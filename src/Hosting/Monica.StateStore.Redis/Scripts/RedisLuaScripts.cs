@@ -1,6 +1,6 @@
 using StackExchange.Redis;
 
-namespace Monica.StateStore.StackExchange.Scripts;
+namespace Monica.StateStore.Redis.Scripts;
 
 /// <summary>
 /// Atomic operations for state hashes containing JSON in <c>data</c> and an integer ETag in <c>version</c>.

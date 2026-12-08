@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// Configures the separators and tokens used when normalizing model query expressions.

@@ -4,9 +4,9 @@ using Microsoft.Extensions.Localization;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.UISwagger.Models;
-using Monica.Framework.UI.UISwagger.Support;
+using Monica.WebApi.UI.Localization;
+using Monica.WebApi.UI.UISwagger.Models;
+using Monica.WebApi.UI.UISwagger.Support;
 using Monica.UI.Theming;
 using Monica.WebApi.Swagger.Abstractions;
 

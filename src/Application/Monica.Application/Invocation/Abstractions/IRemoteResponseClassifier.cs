@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Recognizes one provider's non-Monica JSON response without reading streams or retrying calls.</summary>
 public interface IRemoteResponseClassifier

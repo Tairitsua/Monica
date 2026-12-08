@@ -1,7 +1,7 @@
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using Monica.Core.Results
-@using Monica.Framework.UI.UIEventBus.Models
-@using Monica.Framework.UI.UIEventBus.State
+@using Monica.EventBus.UI.UIEventBus.Models
+@using Monica.EventBus.UI.UIEventBus.State
 @using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject EventBusTestService TestService
@@ -12,8 +12,8 @@
 
 @using Monica.EventBus.Abstractions
 @using Monica.EventBus.Models
-@using Monica.Framework.UI.Pages
-@using Monica.Framework.UI.UIEventBus.Support
+@using Monica.EventBus.UI.Pages
+@using Monica.EventBus.UI.UIEventBus.Support
 @using Monica.UI.Shared.Components.States
 @{
     var rows = Workbench.RowListenerIds.Order(StringComparer.Ordinal).ToArray();

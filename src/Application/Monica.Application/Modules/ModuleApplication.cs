@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Application.Abstractions;
 using Monica.Application.Invocation;
-using Monica.Invocation.Abstractions;
+using Monica.Application.Invocation.Abstractions;
 using Monica.Application.Validation;
 using Monica.Core;
 using Monica.Core.Execution;

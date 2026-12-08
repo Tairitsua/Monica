@@ -1,4 +1,4 @@
-namespace Monica.DependencyInjection.Models;
+namespace Monica.Core.DependencyInjection.Models;
 
 /// <summary>Describes the activation recorded for a finalized service descriptor.</summary>
 public enum DependencyInjectionActivation

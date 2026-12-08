@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.BuildingBlocks.Models;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Models;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
 internal sealed class BuildingBlockQueryState
 {

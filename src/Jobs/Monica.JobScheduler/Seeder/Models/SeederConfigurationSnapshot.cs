@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Captures the effective host-level configuration used by one seeder run.

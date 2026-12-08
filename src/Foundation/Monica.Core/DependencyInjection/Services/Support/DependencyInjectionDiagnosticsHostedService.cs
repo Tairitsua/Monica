@@ -6,7 +6,7 @@ using Monica.Core.HostedService.Models;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Modules;
 
-namespace Monica.DependencyInjection.Services.Support;
+namespace Monica.Core.DependencyInjection.Services.Support;
 
 /// <summary>
 /// Warms the diagnostics snapshot after the host starts building application services.

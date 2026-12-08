@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
-namespace Monica.DevOps.Terminal.Support;
+namespace Monica.DevOps.UI.Terminal.Support;
 
 /// <summary>Owns scrolling, workspace observation, and their actual browser producers for one transcript.</summary>
 internal sealed class TerminalScrollInteropSession(

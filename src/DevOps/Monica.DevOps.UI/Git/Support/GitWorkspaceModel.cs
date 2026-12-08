@@ -1,7 +1,7 @@
-namespace Monica.DevOps.Git.Support;
+namespace Monica.DevOps.UI.Git.Support;
 
 using Monica.DevOps.Git.Models;
-using Monica.DevOps.Git.State;
+using Monica.DevOps.UI.Git.State;
 using Monica.UI.Shared.Components.Visual;
 
 /// <summary>Derives detached Git workbench judgments from accepted observations.</summary>

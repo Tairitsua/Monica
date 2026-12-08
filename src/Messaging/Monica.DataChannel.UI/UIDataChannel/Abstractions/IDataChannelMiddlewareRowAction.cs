@@ -1,7 +1,7 @@
 using Monica.DataChannel.Models;
 using MudBlazor;
 
-namespace Monica.DataChannel.UIDataChannel.Abstractions;
+namespace Monica.DataChannel.UI.UIDataChannel.Abstractions;
 
 /// <summary>
 /// Contributes a host-owned action to a middleware row in the DataChannel status UI.

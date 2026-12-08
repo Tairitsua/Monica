@@ -6,7 +6,7 @@ using Monica.Application.Abstractions;
 using Monica.Application.Annotations;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.WebApi.AutoControllers.Abstractions;
 
 [assembly: ApplicationRole("ordering.invocation", DomainId.Ordering)]

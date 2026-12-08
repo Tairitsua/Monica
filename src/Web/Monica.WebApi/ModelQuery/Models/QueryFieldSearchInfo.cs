@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// Search settings for a field.

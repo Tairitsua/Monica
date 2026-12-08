@@ -2,7 +2,7 @@ using Xunit;
 using System.Globalization;
 using AwesomeAssertions;
 using Monica.Markdown.Providers.FileSystem;
-using Monica.Markdown.UIMarkdown.Support;
+using Monica.Markdown.UI.UIMarkdown.Support;
 using YamlDotNet.Serialization;
 
 namespace Test.Monica.Markdown.UIMarkdown.Support;

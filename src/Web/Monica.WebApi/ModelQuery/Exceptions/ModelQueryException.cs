@@ -1,6 +1,6 @@
 using Monica.Core.ExceptionHandling.Exceptions;
 
-namespace Monica.ModelQuery.Exceptions;
+namespace Monica.WebApi.ModelQuery.Exceptions;
 
 /// <summary>
 /// Base exception for ModelQuery execution failures.

@@ -2,7 +2,7 @@ using System.Runtime.ExceptionServices;
 using Monica.Core.Results;
 using Monica.DevOps.FileOps.Models;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 public sealed partial class FileOpsWorkspaceController
 {

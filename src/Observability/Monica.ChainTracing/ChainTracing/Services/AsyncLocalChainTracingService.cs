@@ -4,13 +4,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Models;
 using Monica.Modules;
 using Monica.Tool.Diagnostics;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.ChainTracing.Services;
+namespace Monica.ChainTracing.Services;
 
 /// <summary>
 /// Chain tracing implementation backed by <see cref="AsyncLocal{T}" />. The chain context is shared by

@@ -1,4 +1,4 @@
-namespace Monica.StateStore.StackExchange.Connection;
+namespace Monica.StateStore.Redis.Connection;
 
 /// <summary>
 /// Connection settings for standalone Redis, Sentinel discovery, and Redis Cluster.

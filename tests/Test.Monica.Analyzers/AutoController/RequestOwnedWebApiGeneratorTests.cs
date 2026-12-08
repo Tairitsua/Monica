@@ -713,11 +713,11 @@ public sealed class RequestOwnedWebApiGeneratorTests
 
     private const string CustomTransportBaseScenario = """
         using System.Net.Http;
-        using Monica.DependencyInjection.Abstractions;
+        using Monica.Core.DependencyInjection.Abstractions;
         using Monica.Application.Abstractions;
         using Monica.WebApi.Annotations;
         using Monica.Application.Annotations;
-        using Monica.Invocation.Abstractions;
+        using Monica.Application.Invocation.Abstractions;
 
         [assembly: WebApiGenerationConfig(
             "api/v1",

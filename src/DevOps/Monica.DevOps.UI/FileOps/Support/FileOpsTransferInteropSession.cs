@@ -1,7 +1,7 @@
 using Microsoft.JSInterop;
 using Monica.DevOps.FileOps.Models;
 
-namespace Monica.DevOps.FileOps.Support;
+namespace Monica.DevOps.UI.FileOps.Support;
 
 /// <summary>Owns stream-reference and module interop for one FileOps visit.</summary>
 /// <remarks>The runtime and download descriptor are borrowed. The descriptor owner keeps its stream open until

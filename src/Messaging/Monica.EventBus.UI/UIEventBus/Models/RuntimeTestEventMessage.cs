@@ -1,4 +1,4 @@
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>
 /// Captured payload from a row-level EventBus test listener.

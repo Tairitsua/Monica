@@ -1,8 +1,8 @@
 using Monica.Core.Mediator;
 using Monica.Core.Results.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Routes one generated application call before entering its Local or HTTP execution boundary.</summary>
 /// <remarks>Scoped to the caller. Placement is fixed at startup; execution failures never trigger another delivery path.</remarks>

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Localization;
-using Monica.DevOps.Localization;
+using Monica.DevOps.UI.Localization;
 using Monica.DevOps.Terminal.Models;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.DevOps.Terminal.State;
+namespace Monica.DevOps.UI.Terminal.State;
 
 internal static class TerminalPresentation
 {

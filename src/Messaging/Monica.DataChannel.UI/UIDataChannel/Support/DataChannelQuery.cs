@@ -1,8 +1,8 @@
 using System.Globalization;
 using Microsoft.AspNetCore.WebUtilities;
-using Monica.DataChannel.Pages;
+using Monica.DataChannel.UI.Pages;
 
-namespace Monica.DataChannel.UIDataChannel.Support;
+namespace Monica.DataChannel.UI.UIDataChannel.Support;
 
 /// <summary>The shareable DataChannel workbench selection and filters.</summary>
 public sealed record DataChannelQuery

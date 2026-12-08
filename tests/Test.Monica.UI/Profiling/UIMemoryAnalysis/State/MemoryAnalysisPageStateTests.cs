@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Monica.Core.Results;
 using Monica.Profiling.MemoryDiagnostics.Models;
-using Monica.Profiling.UIMemoryAnalysis.State;
+using Monica.Profiling.UI.UIMemoryAnalysis.State;
 using Xunit;
 
 namespace Test.Monica.Profiling.UIMemoryAnalysis.State;

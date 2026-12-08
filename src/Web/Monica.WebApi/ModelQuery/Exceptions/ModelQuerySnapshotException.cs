@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Exceptions;
+namespace Monica.WebApi.ModelQuery.Exceptions;
 
 /// <summary>
 /// Exception thrown when snapshot construction or configuration fails.

@@ -2,7 +2,7 @@ using Monica.Core.Results;
 using Monica.BuildingBlocks.Facades;
 using Monica.BuildingBlocks.Models;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Services;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
 
 internal interface IBuildingBlocksUiDataSource
 {

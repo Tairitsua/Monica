@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 
-namespace Monica.Framework.UI.UISwagger.Support;
+namespace Monica.WebApi.UI.UISwagger.Support;
 
 /// <summary>
 /// Resolves Monica-owned links at the current application's mounted root.

@@ -1,9 +1,9 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
-using Monica.Markdown.Localization;
+using Monica.Markdown.UI.Localization;
 using Monica.Markdown.Models;
 
-namespace Monica.Markdown.UIMarkdown.Support;
+namespace Monica.Markdown.UI.UIMarkdown.Support;
 
 internal static class MarkdownLanguageLabels
 {

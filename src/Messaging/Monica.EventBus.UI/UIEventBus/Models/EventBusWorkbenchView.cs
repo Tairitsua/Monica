@@ -1,4 +1,4 @@
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>Identifies an independently addressable EventBus diagnostic workflow.</summary>
 public enum EventBusWorkbenchView

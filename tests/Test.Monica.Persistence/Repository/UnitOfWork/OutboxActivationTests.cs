@@ -6,7 +6,7 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Xunit;

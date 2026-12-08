@@ -2,7 +2,7 @@ using Monica.Core.Execution;
 using Monica.Core.Execution.Models;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Framework.UI.UIExecutionPipeline.Models;
+namespace Monica.UI.UIExecutionPipeline.Models;
 
 /// <summary>Projects the immutable host catalog into the execution-pipeline workbench.</summary>
 public sealed class ExecutionPipelineView

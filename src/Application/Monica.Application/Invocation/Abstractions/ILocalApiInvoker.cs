@@ -1,8 +1,8 @@
 using Monica.Core.Mediator;
 using Monica.Core.Results.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Dispatches generated Local calls through the host's operation boundary.</summary>
 /// <remarks>Generated clients resolve this scoped service at invocation time. Application hosts supply scope and caller-context handling.</remarks>

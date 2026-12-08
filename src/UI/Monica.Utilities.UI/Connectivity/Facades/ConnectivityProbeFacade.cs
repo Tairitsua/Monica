@@ -2,11 +2,11 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
-using Monica.Utilities.Connectivity.Models;
-using Monica.Utilities.Connectivity.Services;
-using Monica.Utilities.Localization;
+using Monica.Utilities.UI.Connectivity.Models;
+using Monica.Utilities.UI.Connectivity.Services;
+using Monica.Utilities.UI.Localization;
 
-namespace Monica.Utilities.Connectivity.Facades;
+namespace Monica.Utilities.UI.Connectivity.Facades;
 
 /// <summary>
 /// Result-envelope entry point for connectivity diagnostics consumed by UI pages or APIs.

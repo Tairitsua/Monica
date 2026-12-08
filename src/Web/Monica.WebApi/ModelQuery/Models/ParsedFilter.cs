@@ -1,6 +1,6 @@
-using Monica.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Abstractions;
 
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// A parsed model filter reusable for queryable and in-memory execution through services in its originating host.

@@ -3,10 +3,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
-using Monica.Profiling.Localization;
+using Monica.Profiling.UI.Localization;
 using Monica.Profiling.MemoryDiagnostics.Models;
 
-namespace Monica.Profiling.UIMemoryAnalysis.Support;
+namespace Monica.Profiling.UI.UIMemoryAnalysis.Support;
 
 internal static class MemoryAnalysisEvidence
 {

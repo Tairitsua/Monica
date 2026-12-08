@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Monica.DevOps.FileOps.Support;
+namespace Monica.DevOps.UI.FileOps.Support;
 
 /// <summary>Owns native dialog references, results and renderer close dispatches for one FileOps visit.</summary>
 /// <remarks>Call on the component dispatcher and supply its <c>InvokeAsync</c> delegate. The dialog service is

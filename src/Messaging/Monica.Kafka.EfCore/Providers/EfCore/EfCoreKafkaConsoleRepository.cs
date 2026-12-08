@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Models;
 
-namespace Monica.EventBus.Kafka.Providers.EfCore;
+namespace Monica.Kafka.EfCore.Providers.EfCore;
 
 /// <summary>
 /// EF Core-backed Kafka console repository.

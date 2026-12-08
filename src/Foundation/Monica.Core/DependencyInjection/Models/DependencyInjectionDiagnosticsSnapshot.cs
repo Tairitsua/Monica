@@ -1,4 +1,4 @@
-namespace Monica.DependencyInjection.Models;
+namespace Monica.Core.DependencyInjection.Models;
 
 /// <summary>
 /// Represents a point-in-time snapshot of the finalized service collection.

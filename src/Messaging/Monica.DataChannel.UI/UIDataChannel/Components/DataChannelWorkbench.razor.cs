@@ -3,15 +3,15 @@ using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
-using Monica.DataChannel.Localization;
-using Monica.DataChannel.UIDataChannel.Dialogs;
+using Monica.DataChannel.UI.Localization;
+using Monica.DataChannel.UI.UIDataChannel.Dialogs;
 using Monica.DataChannel.Models;
-using Monica.DataChannel.UIDataChannel.State;
-using Monica.DataChannel.UIDataChannel.Support;
-using Monica.DataChannel.Pages;
+using Monica.DataChannel.UI.UIDataChannel.State;
+using Monica.DataChannel.UI.UIDataChannel.Support;
+using Monica.DataChannel.UI.Pages;
 using MudBlazor;
 
-namespace Monica.DataChannel.UIDataChannel.Components;
+namespace Monica.DataChannel.UI.UIDataChannel.Components;
 
 /// <summary>A routed DataChannel workflow borrowing circuit evidence and owning admitted work and native dialogs.</summary>
 public partial class DataChannelWorkbench : IAsyncDisposable

@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
-    <RootNamespace>Monica.DevOps</RootNamespace>
     <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
     <PackageDescription>Blazor workbenches for Monica Git, Kubernetes, FileOps, and local terminal sessions.</PackageDescription>
   </PropertyGroup>

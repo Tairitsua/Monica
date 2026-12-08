@@ -7,12 +7,12 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Facades;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.Seeder.Models.Internal;
-using Monica.Framework.Seeder.Services;
-using Monica.Framework.Seeder.Services.Support;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Facades;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models.Internal;
+using Monica.JobScheduler.Seeder.Services;
+using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.HealthCheck.Extensions;
 
 // ReSharper disable once CheckNamespace

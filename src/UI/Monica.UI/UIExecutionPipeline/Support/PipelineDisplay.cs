@@ -5,7 +5,7 @@ using Microsoft.Extensions.Localization;
 using Monica.Core.Execution;
 using Monica.Core.Execution.Models;
 
-namespace Monica.Framework.UI.UIExecutionPipeline.Support;
+namespace Monica.UI.UIExecutionPipeline.Support;
 
 internal static partial class PipelineDisplay
 {

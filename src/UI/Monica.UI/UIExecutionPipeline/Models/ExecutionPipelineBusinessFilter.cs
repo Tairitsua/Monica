@@ -1,4 +1,4 @@
-namespace Monica.Framework.UI.UIExecutionPipeline.Models;
+namespace Monica.UI.UIExecutionPipeline.Models;
 
 /// <summary>
 /// Filters observed execution plans by business-operation classification.

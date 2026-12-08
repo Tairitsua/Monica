@@ -2,10 +2,10 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Modules;
-using Monica.Utilities.Connectivity.Facades;
-using Monica.Utilities.Connectivity.Models;
+using Monica.Utilities.UI.Connectivity.Facades;
+using Monica.Utilities.UI.Connectivity.Models;
 
-namespace Monica.Utilities.UIUtilities.State;
+namespace Monica.Utilities.UI.UIUtilities.State;
 
 /// <summary>
 /// Retains connectivity drafts and completed evidence for the circuit across tool visits.

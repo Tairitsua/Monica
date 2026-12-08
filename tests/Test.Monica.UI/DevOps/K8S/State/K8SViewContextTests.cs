@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Monica.DevOps.K8S.Models;
-using Monica.DevOps.K8S.State;
+using Monica.DevOps.UI.K8S.State;
 using Monica.UI.Shell.Support;
 using Test.Monica.DevOps.K8S.Support;
 using Xunit;

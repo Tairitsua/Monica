@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Defines whether a seeder contributes to application readiness.

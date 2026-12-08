@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>The shared HTTP mapping used when a generated application call needs remote delivery.</summary>
 /// <param name="Method">The HTTP method.</param>

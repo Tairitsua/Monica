@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 
-namespace Monica.Framework.UI.UIObservableInstance.Support;
+namespace Monica.UI.UIObservableInstance.Support;
 
 /// <summary>Reads and updates the workbench's shareable route, filters, and evidence selection.</summary>
 public sealed class ObservableViewQuery

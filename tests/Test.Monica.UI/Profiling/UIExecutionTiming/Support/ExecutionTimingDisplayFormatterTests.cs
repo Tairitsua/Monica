@@ -1,7 +1,7 @@
 using System.Globalization;
 using AwesomeAssertions;
 using Monica.Profiling.ExecutionTiming.Models;
-using Monica.Profiling.UIExecutionTiming.Support;
+using Monica.Profiling.UI.UIExecutionTiming.Support;
 using Xunit;
 
 namespace Test.Monica.Profiling.UIExecutionTiming.Support;

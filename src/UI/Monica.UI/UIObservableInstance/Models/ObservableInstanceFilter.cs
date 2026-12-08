@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace Monica.Framework.UI.UIObservableInstance.Models;
+namespace Monica.UI.UIObservableInstance.Models;
 
 /// <summary>
 /// Filter model for observable instances

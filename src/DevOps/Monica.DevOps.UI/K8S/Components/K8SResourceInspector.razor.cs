@@ -1,12 +1,12 @@
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Results;
 using Monica.DevOps.K8S.Models;
-using Monica.DevOps.K8S.State;
-using Monica.DevOps.K8S.Support;
+using Monica.DevOps.UI.K8S.State;
+using Monica.DevOps.UI.K8S.Support;
 using Monica.UI.Shared.Components.Visual;
-using static Monica.DevOps.K8S.Support.K8SInventoryPresentation;
+using static Monica.DevOps.UI.K8S.Support.K8SInventoryPresentation;
 
-namespace Monica.DevOps.K8S.Components;
+namespace Monica.DevOps.UI.K8S.Components;
 
 /// <summary>URL-addressable resource and Pod evidence in one shared side sheet.</summary>
 public partial class K8SResourceInspector : IAsyncDisposable

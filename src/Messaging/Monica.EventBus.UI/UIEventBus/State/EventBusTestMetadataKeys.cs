@@ -1,7 +1,7 @@
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>
 /// Metadata keys used to identify temporary EventBus UI test subscriptions.

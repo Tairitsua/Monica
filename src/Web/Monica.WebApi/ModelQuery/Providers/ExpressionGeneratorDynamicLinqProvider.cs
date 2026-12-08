@@ -3,13 +3,13 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Exceptions;
-using Monica.ModelQuery.Models;
-using Monica.ModelQuery.Utils;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Utils;
 using Monica.Tool.Diagnostics;
 
-namespace Monica.ModelQuery.Providers;
+namespace Monica.WebApi.ModelQuery.Providers;
 
 internal partial class ExpressionGeneratorDynamicLinqProvider(IOptions<ModelQueryExpressionOptions> expressionOptions) : IModelQueryExpressionGenerator
 {

@@ -1,4 +1,4 @@
-using Monica.Invocation.Abstractions;
+using Monica.Application.Invocation.Abstractions;
 
 namespace Monica.WebApi.Annotations;
 

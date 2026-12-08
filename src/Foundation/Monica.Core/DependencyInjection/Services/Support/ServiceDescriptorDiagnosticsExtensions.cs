@@ -2,7 +2,7 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Tool.Extensions;
 
-namespace Monica.DependencyInjection.Services.Support;
+namespace Monica.Core.DependencyInjection.Services.Support;
 
 /// <summary>
 /// Provides safe, allocation-light helpers for inspecting service descriptors without invoking factories.

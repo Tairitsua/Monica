@@ -5,7 +5,7 @@ using Monica.Core.ExceptionHandling.Services;
 using Monica.Core.Execution;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;

@@ -8,11 +8,12 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Tool.Extensions;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Annotations;
-using Monica.Invocation.Models;
-using Monica.Invocation.Facades;
-using Monica.Invocation.Services;
+using Monica.Core.Execution.Abstractions;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Annotations;
+using Monica.Application.Invocation.Models;
+using Monica.Application.Invocation.Facades;
+using Monica.Application.Invocation.Services;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -128,7 +129,7 @@ public class ModuleApiClient : MonicaModule<ModuleApiClientOption>
             throw new InvalidOperationException("API timeout and response size must be positive and within supported limits.");
         services.TryAddSingleton(TimeProvider.System);
         services.AddMetrics();
-        services.AddSingleton<Monica.Invocation.Metrics.InvocationMetrics>();
+        services.AddSingleton<Monica.Application.Invocation.Metrics.InvocationMetrics>();
         services.AddSingleton<RemoteResponseDecoder>();
         services.AddSingleton<IRemoteCallClient, RemoteCallFacade>();
         if (Option.ResponseClassifierType is { } classifierType)

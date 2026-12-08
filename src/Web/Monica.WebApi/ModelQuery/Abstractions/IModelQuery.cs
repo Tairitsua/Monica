@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Models;
 
-namespace Monica.ModelQuery.Abstractions;
+namespace Monica.WebApi.ModelQuery.Abstractions;
 
 /// <summary>
 /// Resolves model fields and composes filters, searches and projections for queryable and in-memory sources.

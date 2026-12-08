@@ -1,7 +1,7 @@
 using Monica.Core.Results;
 using Monica.Profiling.MemoryDiagnostics.Models;
 
-namespace Monica.Profiling.UIMemoryAnalysis.State;
+namespace Monica.Profiling.UI.UIMemoryAnalysis.State;
 
 internal sealed class MemoryAnalysisPageState(Func<Result<MemorySnapshot>> capture)
 {

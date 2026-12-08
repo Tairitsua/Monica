@@ -1,6 +1,6 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.DataChannel.Localization;
+namespace Monica.DataChannel.UI.Localization;
 
 /// <summary>
 /// Marker class for DataChannel management UI localization resources.

@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Provides an immutable view of the latest batch and every seeder's current-process outcome.

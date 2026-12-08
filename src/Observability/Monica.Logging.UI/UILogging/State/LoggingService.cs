@@ -2,11 +2,11 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
-using Monica.Framework.UI.UILogging.Models;
-using Monica.Framework.UI.UILogging.Support;
+using Monica.Logging.UI.UILogging.Models;
+using Monica.Logging.UI.UILogging.Support;
 using Monica.Modules;
 
-namespace Monica.Framework.UI.UILogging.State;
+namespace Monica.Logging.UI.UILogging.State;
 
 /// <summary>
 /// Host-owned facade for the log catalog and a separate legacy host buffer. Built-in reader/catalog pages

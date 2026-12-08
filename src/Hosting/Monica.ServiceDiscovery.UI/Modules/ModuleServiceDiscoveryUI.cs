@@ -2,10 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.ServiceDiscovery.Localization;
-using Monica.ServiceDiscovery.Pages;
-using Monica.ServiceDiscovery.UIServiceDiscovery.State;
-using Monica.ServiceDiscovery.UIServiceDiscovery.Support;
+using Monica.ServiceDiscovery.UI.Localization;
+using Monica.ServiceDiscovery.UI.Pages;
+using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
+using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
 using Monica.UI.Icons;
 using MudBlazor;
 

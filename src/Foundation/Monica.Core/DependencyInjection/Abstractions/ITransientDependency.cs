@@ -1,4 +1,4 @@
-namespace Monica.DependencyInjection.Abstractions;
+namespace Monica.Core.DependencyInjection.Abstractions;
 
 /// <summary>
 /// Marks a type for Monica conventional transient registration.

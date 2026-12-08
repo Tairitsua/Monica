@@ -1,11 +1,11 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
-using Monica.DataChannel.Localization;
+using Monica.DataChannel.UI.Localization;
 using Monica.DataChannel.Models;
 using Monica.UI.Icons;
 using MudBlazor;
 
-namespace Monica.DataChannel.UIDataChannel.Support;
+namespace Monica.DataChannel.UI.UIDataChannel.Support;
 
 /// <summary>Formats captured DataChannel evidence without reading live host state.</summary>
 internal static class DataChannelPresentation

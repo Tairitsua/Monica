@@ -3,8 +3,8 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.StateStore.StackExchange;
-using Monica.StateStore.StackExchange.Connection;
+using Monica.StateStore.Redis;
+using Monica.StateStore.Redis.Connection;
 using Monica.StateStore.Abstractions;
 using StackExchange.Redis;
 

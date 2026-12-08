@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.EventBus.Kafka.Abstractions;
-using Monica.EventBus.Kafka.Providers.EfCore;
+using Monica.Kafka.EfCore.Providers.EfCore;
 
 namespace Monica.Modules;
 

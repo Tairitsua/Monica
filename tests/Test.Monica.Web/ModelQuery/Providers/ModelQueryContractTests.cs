@@ -2,16 +2,17 @@ using System.Globalization;
 using System.Linq.Expressions;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Annotations;
-using Monica.ModelQuery.Exceptions;
-using Monica.ModelQuery.Models;
+using Monica.ApplicationModel.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.ApplicationModel.ModelQuery.Annotations;
+using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Test.Monica.ModelQuery.Abstractions;
+using Test.Monica.WebApi.ModelQuery.Abstractions;
 using Xunit;
 
-namespace Test.Monica.ModelQuery.Providers;
+namespace Test.Monica.WebApi.ModelQuery.Providers;
 
 public sealed class ModelQueryContractTests(ModelQueryTestApplicationFactory factory)
     : IClassFixture<ModelQueryTestApplicationFactory>

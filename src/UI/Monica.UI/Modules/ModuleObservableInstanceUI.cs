@@ -7,10 +7,10 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
+using Monica.UI.Localization;
+using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
-using Monica.Framework.UI.UIObservableInstance.Support;
+using Monica.UI.UIObservableInstance.Support;
 using Monica.UI.Icons;
 using MudBlazor;
 
@@ -48,7 +48,7 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<ObservableInstanceResource>(
-                    "Monica.Framework.UI.ObservableInstances", "Navigation:Category", 10,
+                    "Monica.UI.ObservableInstances", "Navigation:Category", 10,
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Pulse);
 

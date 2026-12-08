@@ -4,7 +4,7 @@ using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 
-namespace Monica.JobScheduler.ServiceDiscovery.Providers;
+namespace Monica.JobScheduler.ServiceDiscovery.UI.Providers;
 
 /// <summary>
 /// Projects the ServiceDiscovery registry's heartbeat view onto the JobScheduler worker-instance insight model.

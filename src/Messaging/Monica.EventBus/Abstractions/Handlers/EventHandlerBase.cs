@@ -1,4 +1,4 @@
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 
 namespace Monica.EventBus.Abstractions.Handlers;
 

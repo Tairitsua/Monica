@@ -3,11 +3,11 @@ using System.Net;
 using Microsoft.Extensions.Localization;
 using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Visual;
-using Monica.Utilities.Connectivity.Models;
-using Monica.Utilities.Localization;
-using Monica.Utilities.UIUtilities.State;
+using Monica.Utilities.UI.Connectivity.Models;
+using Monica.Utilities.UI.Localization;
+using Monica.Utilities.UI.UIUtilities.State;
 
-namespace Monica.Utilities.UIUtilities.Components;
+namespace Monica.Utilities.UI.UIUtilities.Components;
 
 internal sealed class ConnectivityProbeView
 {

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text.Json;
 
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>Provides bounded provider evidence valid only during response classification.</summary>
 /// <param name="StatusCode">Actual upstream HTTP status.</param>

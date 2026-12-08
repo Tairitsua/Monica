@@ -1,7 +1,7 @@
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
-using Monica.Markdown.UIMarkdown.State;
+using Monica.Markdown.UI.UIMarkdown.State;
 using MudBlazor;
 using NSubstitute;
 

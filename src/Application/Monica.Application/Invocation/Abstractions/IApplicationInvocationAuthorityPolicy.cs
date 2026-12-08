@@ -1,6 +1,6 @@
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Applies product authority rules before ordinary Local or required-role routing.</summary>
 /// <remarks>

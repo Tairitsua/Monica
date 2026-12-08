@@ -8,16 +8,16 @@ using MudBlazor;
 using Monica.Core.Localization.Models;
 using Monica.Core.Results;
 using Monica.Markdown.Facades;
-using Monica.Markdown.Localization;
+using Monica.Markdown.UI.Localization;
 using Monica.Markdown.Models;
-using Monica.Markdown.UIMarkdown.Dialogs;
-using Monica.Markdown.UIMarkdown.Interop;
-using Monica.Markdown.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.Dialogs;
+using Monica.Markdown.UI.UIMarkdown.Interop;
+using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Modules;
 using Monica.UI.Shared.Components.Markdown;
 using Monica.Tool.Algorithms.Trees;
 
-namespace Monica.Markdown.UIMarkdown.State;
+namespace Monica.Markdown.UI.UIMarkdown.State;
 
 /// <summary>
 /// Creates markdown viewer state whose asynchronous lifetime is owned by the rendering page.

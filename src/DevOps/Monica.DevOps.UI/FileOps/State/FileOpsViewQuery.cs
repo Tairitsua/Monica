@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.WebUtilities;
-using Monica.DevOps.FileOps.Pages;
+using Monica.DevOps.UI.FileOps.Pages;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 /// <summary>Directory inventory categories used in the Files workbench URL.</summary>
 public enum FileOpsCapability { All, Dir, Editable, Preview, Binary, Blocked }

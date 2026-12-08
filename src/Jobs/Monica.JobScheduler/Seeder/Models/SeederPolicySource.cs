@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Identifies where an effective seeder policy value was configured.

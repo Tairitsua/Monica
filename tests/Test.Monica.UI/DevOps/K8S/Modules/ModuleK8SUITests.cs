@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.DevOps.K8S.Pages;
+using Monica.DevOps.UI.K8S.Pages;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.UI.Shell.Support;

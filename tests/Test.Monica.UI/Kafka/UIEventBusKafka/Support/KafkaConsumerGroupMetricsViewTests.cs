@@ -1,6 +1,6 @@
 using AwesomeAssertions;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.UIEventBusKafka.Support;
+using Monica.Kafka.UI.UIEventBusKafka.Support;
 using MudBlazor;
 using Xunit;
 

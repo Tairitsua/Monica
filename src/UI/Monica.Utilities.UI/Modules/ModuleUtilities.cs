@@ -2,11 +2,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Utilities.Connectivity.Facades;
-using Monica.Utilities.Connectivity.Services;
-using Monica.Utilities.Localization;
-using Monica.Utilities.Text.Facades;
-using Monica.Utilities.Text.Services;
+using Monica.Utilities.UI.Connectivity.Facades;
+using Monica.Utilities.UI.Connectivity.Services;
+using Monica.Utilities.UI.Localization;
+using Monica.Utilities.UI.Text.Facades;
+using Monica.Utilities.UI.Text.Services;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

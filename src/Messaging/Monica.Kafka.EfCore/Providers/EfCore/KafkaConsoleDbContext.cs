@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Monica.EntityFrameworkCore.Extensions;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Persistence.Services;
 
-namespace Monica.EventBus.Kafka.Providers.EfCore;
+namespace Monica.Kafka.EfCore.Providers.EfCore;
 
 /// <summary>
 /// EF Core DbContext for Kafka console persistence.

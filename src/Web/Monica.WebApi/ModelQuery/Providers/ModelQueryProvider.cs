@@ -7,14 +7,14 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Exceptions;
-using Monica.ModelQuery.Models;
-using Monica.ModelQuery.Utils;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Utils;
 using Monica.Tool.Extensions;
 using Monica.Tool.Text;
 
-namespace Monica.ModelQuery.Providers;
+namespace Monica.WebApi.ModelQuery.Providers;
 
 internal sealed class ModelQueryProvider<TModel>(
     IModelQuerySnapshot<TModel> snapshot,

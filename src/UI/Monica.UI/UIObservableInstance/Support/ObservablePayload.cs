@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Monica.Core.ObservableInstance.Models;
 
-namespace Monica.Framework.UI.UIObservableInstance.Support;
+namespace Monica.UI.UIObservableInstance.Support;
 
 internal static class ObservablePayload
 {

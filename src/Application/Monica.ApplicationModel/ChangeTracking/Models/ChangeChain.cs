@@ -2,10 +2,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Monica.Framework.ChangeTracking.Abstractions;
+using Monica.ApplicationModel.ChangeTracking.Abstractions;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.ChangeTracking.Models;
+namespace Monica.ApplicationModel.ChangeTracking.Models;
 
 /// <summary>Replays accepted changes without persistence or external effects.</summary>
 /// <remarks>Entry identities must be unique. Rollback targets must exist in this chain and form an acyclic graph.</remarks>

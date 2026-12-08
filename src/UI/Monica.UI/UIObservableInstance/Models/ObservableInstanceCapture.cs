@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Monica.Core.ObservableInstance.Models;
 
-namespace Monica.Framework.UI.UIObservableInstance.Models;
+namespace Monica.UI.UIObservableInstance.Models;
 
 /// <summary>A detached registry read shared by the four observable workspace views.</summary>
 /// <param name="ReadAt">UTC time when the completed registry capture was adopted.</param>

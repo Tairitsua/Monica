@@ -4,7 +4,7 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.JobScheduler.UI.UIJobScheduler.Abstractions;
-using Monica.JobScheduler.ServiceDiscovery.Providers;
+using Monica.JobScheduler.ServiceDiscovery.UI.Providers;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

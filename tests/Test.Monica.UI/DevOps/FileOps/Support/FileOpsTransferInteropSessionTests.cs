@@ -1,5 +1,5 @@
 using Microsoft.JSInterop;
-using Monica.DevOps.FileOps.Support;
+using Monica.DevOps.UI.FileOps.Support;
 using Xunit;
 
 namespace Test.Monica.DevOps.FileOps.Support;

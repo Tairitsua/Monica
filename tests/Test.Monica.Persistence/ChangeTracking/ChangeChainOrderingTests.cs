@@ -1,8 +1,9 @@
-using Monica.Framework.ChangeTracking.Abstractions;
-using Monica.Framework.ChangeTracking.Models;
+using Monica.ApplicationModel.ChangeTracking.Abstractions;
+using Monica.Repository.ChangeTracking.Abstractions;
+using Monica.ApplicationModel.ChangeTracking.Models;
 using Xunit;
 
-namespace Test.Monica.Framework.ChangeTracking;
+namespace Test.Monica.ApplicationModel.ChangeTracking;
 
 public sealed class ChangeChainOrderingTests
 {

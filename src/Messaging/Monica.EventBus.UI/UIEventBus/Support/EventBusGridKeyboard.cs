@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
-namespace Monica.Framework.UI.UIEventBus.Support;
+namespace Monica.EventBus.UI.UIEventBus.Support;
 
 /// <summary>Owns one ElementReference attachment for keyboard movement in an EventBus evidence instrument.</summary>
 internal sealed class EventBusGridKeyboard : IAsyncDisposable

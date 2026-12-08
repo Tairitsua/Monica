@@ -1,6 +1,6 @@
-using Monica.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Models.Internal;
 
-namespace Monica.DependencyInjection.Abstractions.Internal;
+namespace Monica.Core.DependencyInjection.Abstractions.Internal;
 
 internal interface IExposedKeyedServiceTypesProvider
 {

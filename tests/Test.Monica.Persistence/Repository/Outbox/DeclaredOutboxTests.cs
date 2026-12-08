@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Abstractions;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Outbox.Models;

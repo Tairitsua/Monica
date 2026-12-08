@@ -1,4 +1,4 @@
-namespace Monica.Utilities.Text.Models;
+namespace Monica.Utilities.UI.Text.Models;
 
 /// <summary>
 /// Identifies the text or JSON transformation to execute.

@@ -4,16 +4,16 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
 using Monica.EventBus.Models;
 using Monica.EventBus.Abstractions;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
-using Monica.Framework.UI.UIEventBus.Dialogs;
-using Monica.Framework.UI.UIEventBus.Models;
-using Monica.Framework.UI.UIEventBus.State;
-using Monica.Framework.UI.UIEventBus.Support;
+using Monica.EventBus.UI.Localization;
+using Monica.EventBus.UI.Pages;
+using Monica.EventBus.UI.UIEventBus.Dialogs;
+using Monica.EventBus.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.UI.Icons;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIEventBus.Components;
+namespace Monica.EventBus.UI.UIEventBus.Components;
 
 /// <summary>A routed EventBus diagnostic view borrowing circuit state and owning its mounted observation lifetime.</summary>
 public partial class EventBusWorkbench : IAsyncDisposable

@@ -3,10 +3,10 @@ using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.Modules;
 using Monica.SignalR.Facades;
-using Monica.SignalR.Localization;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.Localization;
+using Monica.SignalR.UI.UISignalR.Support;
 
-namespace Monica.SignalR.UISignalR.State;
+namespace Monica.SignalR.UI.UISignalR.State;
 
 /// <summary>
 /// Creates page-owned SignalR debug state and its isolated browser session.

@@ -6,7 +6,7 @@ using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.Mediator;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Events;
-using Monica.Framework.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.JobScheduler;
 using Monica.JobScheduler.Abstractions;
 using Monica.BuildingBlocks.Models;

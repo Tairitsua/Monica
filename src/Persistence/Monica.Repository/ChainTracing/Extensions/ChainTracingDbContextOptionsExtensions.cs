@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
+using Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
 
-namespace Monica.Framework.ChainTracing.Extensions;
+namespace Monica.Repository.ChainTracing.Extensions;
 
 /// <summary>Explicit attachment for manually constructed or third-party physical DbContext options.</summary>
 public static class ChainTracingDbContextOptionsExtensions

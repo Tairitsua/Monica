@@ -6,9 +6,9 @@ using System.Net.Security;
 using System.Net.Sockets;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.Utilities.Connectivity.Models;
+using Monica.Utilities.UI.Connectivity.Models;
 
-namespace Monica.Utilities.Connectivity.Services;
+namespace Monica.Utilities.UI.Connectivity.Services;
 
 /// <summary>
 /// Executes DNS, ICMP, TCP, and optional HTTP or HTTPS probes for the utilities toolbox.

@@ -2,8 +2,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
+using Monica.ChainTracing.Services.Support;
 
 namespace Monica.Modules;
 

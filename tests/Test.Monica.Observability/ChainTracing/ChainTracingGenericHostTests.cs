@@ -3,11 +3,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
 using Monica.Core.Modularity.Extensions;
-using Monica.Framework.ChainTracing.Abstractions;
+using Monica.ChainTracing.Abstractions;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.ChainTracing;
 
 public sealed class ChainTracingGenericHostTests
 {

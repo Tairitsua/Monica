@@ -1,10 +1,10 @@
 using Microsoft.Extensions.Localization;
 using Monica.EventBus.Models;
-using Monica.Framework.UI.Localization;
+using Monica.EventBus.UI.Localization;
 using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Framework.UI.UIEventBus.Support;
+namespace Monica.EventBus.UI.UIEventBus.Support;
 
 internal static class EventBusVisuals
 {

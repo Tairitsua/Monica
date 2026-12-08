@@ -3,11 +3,11 @@ using Monica.EventBus.Kafka.Models;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.EventBus.Kafka.Facades;
-using Monica.EventBus.Kafka.Localization;
+using Monica.Kafka.UI.Localization;
 using Monica.Modules;
-using Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
+using Monica.Kafka.UI.UIEventBusKafka.Workspaces;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.State;
+namespace Monica.Kafka.UI.UIEventBusKafka.State;
 
 /// <summary>Creates a routed workbench's independently owned sampling session.</summary>
 /// <remarks>

@@ -1,7 +1,7 @@
-using Monica.Markdown.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.UI.Shared.Components.Markdown;
 
-namespace Monica.Markdown.UIMarkdown.Support;
+namespace Monica.Markdown.UI.UIMarkdown.Support;
 
 /// <summary>
 /// Rewrites local markdown resources to runtime-safe viewer or asset URLs.

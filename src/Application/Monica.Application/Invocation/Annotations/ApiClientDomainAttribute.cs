@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Annotations;
+namespace Monica.Application.Invocation.Annotations;
 
 /// <summary>
 /// Declares which dependency domain a concrete API client implementation belongs to.

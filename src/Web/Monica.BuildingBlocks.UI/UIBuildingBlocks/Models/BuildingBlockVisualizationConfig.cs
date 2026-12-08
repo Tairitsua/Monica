@@ -1,7 +1,7 @@
 using Monica.BuildingBlocks.Models;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Models;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
 /// <summary>Provides the Building Blocks catalog's shared kind and diagnostic appearance.</summary>
 public static class BuildingBlockVisualizationConfig

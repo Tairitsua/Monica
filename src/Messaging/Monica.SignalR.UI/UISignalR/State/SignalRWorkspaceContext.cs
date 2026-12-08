@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 
-namespace Monica.SignalR.UISignalR.State;
+namespace Monica.SignalR.UI.UISignalR.State;
 
 /// <summary>Shares one owned browser session and URL navigation across the three SignalR workspaces.</summary>
 /// <remarks>The route component owns and drains operations. Child views borrow this context and never dispose its state.</remarks>

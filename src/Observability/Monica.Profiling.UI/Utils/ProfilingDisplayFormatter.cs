@@ -1,4 +1,4 @@
-namespace Monica.Profiling.Utils;
+namespace Monica.Profiling.UI.Utils;
 
 internal static class ProfilingDisplayFormatter
 {

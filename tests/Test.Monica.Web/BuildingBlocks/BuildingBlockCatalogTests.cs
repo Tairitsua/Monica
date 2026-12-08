@@ -15,7 +15,7 @@ using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.XmlDocumentation.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Events;
-using Monica.Framework.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.Modules;
 using Monica.BuildingBlocks.Abstractions;
 using Monica.ApplicationModel.Annotations;

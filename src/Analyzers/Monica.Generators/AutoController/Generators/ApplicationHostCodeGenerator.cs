@@ -86,18 +86,18 @@ internal static class ApplicationHostCodeGenerator
         builder.AppendLine();
         builder.AppendLine("/// <summary>Dispatches each application operation through its host-owned placement policy.</summary>");
         builder.Append("public sealed class Application").Append(first.Domain).Append(first.RequestKind).AppendLine("ApiClient(");
-        builder.Append("    global::Monica.Invocation.Abstractions.IApplicationApiInvoker invoker) : ").Append(client.Key).AppendLine();
+        builder.Append("    global::Monica.Application.Invocation.Abstractions.IApplicationApiInvoker invoker) : ").Append(client.Key).AppendLine();
         builder.AppendLine("{");
-        builder.AppendLine("    private readonly global::Monica.Invocation.Models.ApiTransaction _transaction;");
+        builder.AppendLine("    private readonly global::Monica.Application.Invocation.Models.ApiTransaction _transaction;");
         builder.Append("    private Application").Append(first.Domain).Append(first.RequestKind).AppendLine("ApiClient(");
-        builder.AppendLine("        global::Monica.Invocation.Abstractions.IApplicationApiInvoker invoker,");
-        builder.AppendLine("        global::Monica.Invocation.Models.ApiTransaction transaction) : this(invoker)");
+        builder.AppendLine("        global::Monica.Application.Invocation.Abstractions.IApplicationApiInvoker invoker,");
+        builder.AppendLine("        global::Monica.Application.Invocation.Models.ApiTransaction transaction) : this(invoker)");
         builder.AppendLine("    {");
         builder.AppendLine("        if (!global::System.Enum.IsDefined(transaction)) throw new global::System.ArgumentOutOfRangeException(nameof(transaction));");
         builder.AppendLine("        _transaction = transaction;");
         builder.AppendLine("    }");
         builder.AppendLine("    /// <inheritdoc />");
-        builder.Append("    public ").Append(client.Key).AppendLine(" WithTransaction(global::Monica.Invocation.Models.ApiTransaction transaction)");
+        builder.Append("    public ").Append(client.Key).AppendLine(" WithTransaction(global::Monica.Application.Invocation.Models.ApiTransaction transaction)");
         builder.Append("        => new Application").Append(first.Domain).Append(first.RequestKind).AppendLine("ApiClient(invoker, transaction);");
         builder.AppendLine();
         foreach (var operation in client.OrderBy(static operation => operation.Endpoint!.OperationName, StringComparer.Ordinal))
@@ -108,7 +108,7 @@ internal static class ApplicationHostCodeGenerator
                 .Append(endpoint.OperationName).Append('(').Append(endpoint.RequestTypeName).AppendLine(" request,");
             builder.AppendLine("        global::System.Threading.CancellationToken cancellationToken = default)");
             builder.Append("        => invoker.InvokeAsync<").Append(endpoint.ResultTypeName).AppendLine(">(request,");
-            builder.Append("            new global::Monica.Invocation.Models.ApiHttpEndpoint(")
+            builder.Append("            new global::Monica.Application.Invocation.Models.ApiHttpEndpoint(")
                 .Append(Literal(endpoint.HttpMethod.ToUpperInvariant())).Append(", ").Append(Literal(endpoint.CompleteRoute))
                 .Append(", ").Append(endpoint.Binding == "Query" ? "true" : "false")
                 .Append(", ").Append(endpoint.Binding == "Body" ? "true" : "false")

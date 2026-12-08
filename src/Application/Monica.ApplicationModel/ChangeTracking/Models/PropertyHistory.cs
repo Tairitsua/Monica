@@ -1,5 +1,5 @@
 
-namespace Monica.Framework.ChangeTracking.Models;
+namespace Monica.ApplicationModel.ChangeTracking.Models;
 
 /// <summary>
 /// Change record attribute history

@@ -2,11 +2,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Models;
 using Monica.Modules;
 
-namespace Monica.Framework.Seeder.Facades;
+namespace Monica.JobScheduler.Seeder.Facades;
 
 /// <summary>
 /// Exposes sanitized, current-process Seeder diagnostics to host and UI consumers.

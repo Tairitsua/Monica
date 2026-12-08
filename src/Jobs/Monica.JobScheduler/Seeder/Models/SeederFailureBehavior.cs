@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Controls how the scheduler responds after a seeder exhausts its configured attempts.

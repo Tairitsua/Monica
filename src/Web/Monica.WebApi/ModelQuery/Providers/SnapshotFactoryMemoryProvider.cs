@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Models;
 
-namespace Monica.ModelQuery.Providers;
+namespace Monica.WebApi.ModelQuery.Providers;
 
 internal sealed class SnapshotFactoryMemoryProvider(IServiceProvider serviceProvider) : IModelQuerySnapshotFactory
 {

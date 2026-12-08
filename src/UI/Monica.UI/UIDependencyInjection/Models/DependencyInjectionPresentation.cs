@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using Monica.DependencyInjection.Models;
-using Monica.Framework.UI.Localization;
+using Monica.Core.DependencyInjection.Models;
+using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Framework.UI.UIDependencyInjection.Models;
+namespace Monica.UI.UIDependencyInjection.Models;
 
 internal static class DependencyInjectionPresentation
 {

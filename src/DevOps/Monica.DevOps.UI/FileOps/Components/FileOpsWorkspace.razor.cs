@@ -3,17 +3,17 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
-using Monica.DevOps.FileOps.Dialogs;
+using Monica.DevOps.UI.FileOps.Dialogs;
 using Monica.DevOps.FileOps.Facades;
 using Monica.DevOps.FileOps.Models;
-using Monica.DevOps.FileOps.Pages;
-using Monica.DevOps.FileOps.State;
-using Monica.DevOps.FileOps.Support;
-using Monica.DevOps.Localization;
+using Monica.DevOps.UI.FileOps.Pages;
+using Monica.DevOps.UI.FileOps.State;
+using Monica.DevOps.UI.FileOps.Support;
+using Monica.DevOps.UI.Localization;
 using Monica.UI.Shell.Support;
 using MudBlazor;
 
-namespace Monica.DevOps.FileOps.Components;
+namespace Monica.DevOps.UI.FileOps.Components;
 
 /// <summary>Composes one Files route and owns its rendered dialogs and browser transfers.</summary>
 public partial class FileOpsWorkspace

@@ -1,9 +1,9 @@
 using Monica.Core.Execution.Facades;
 using Monica.Core.Execution.Models;
 using Monica.Core.Results;
-using Monica.Framework.UI.UIExecutionPipeline.Models;
+using Monica.UI.UIExecutionPipeline.Models;
 
-namespace Monica.Framework.UI.UIExecutionPipeline.State;
+namespace Monica.UI.UIExecutionPipeline.State;
 
 /// <summary>
 /// Owns loading, filtering, and selection state for the execution-pipeline catalog page.

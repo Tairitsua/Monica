@@ -2,10 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Profiling.Localization;
+using Monica.Profiling.UI.Localization;
 using Monica.Profiling.MemoryDiagnostics.Facades;
-using Monica.Profiling.Pages;
-using Monica.Profiling.UIMemoryAnalysis.State;
+using Monica.Profiling.UI.Pages;
+using Monica.Profiling.UI.UIMemoryAnalysis.State;
 using Monica.UI.Icons;
 using Monica.UI.Shell.Models;
 

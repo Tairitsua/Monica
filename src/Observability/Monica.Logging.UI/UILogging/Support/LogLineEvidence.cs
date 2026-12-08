@@ -1,6 +1,6 @@
-using Monica.Framework.UI.UILogging.Models;
+using Monica.Logging.UI.UILogging.Models;
 
-namespace Monica.Framework.UI.UILogging.Support;
+namespace Monica.Logging.UI.UILogging.Support;
 
 /// <summary>Detached physical-line evidence captured from one source-qualified reader view.</summary>
 /// <remarks>The source generation is an observed content generation, not an operating-system file identity or archive guarantee.</remarks>

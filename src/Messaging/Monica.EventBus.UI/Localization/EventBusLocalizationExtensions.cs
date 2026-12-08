@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Localization;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
-using Monica.Framework.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.Models;
 
-namespace Monica.Framework.UI.Localization;
+namespace Monica.EventBus.UI.Localization;
 
 /// <summary>
 /// Provides display text helpers for EventBus UI localization.

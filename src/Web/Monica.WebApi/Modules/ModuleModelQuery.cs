@@ -2,14 +2,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Providers;
-using Monica.ModelQuery.Services;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Providers;
+using Monica.WebApi.ModelQuery.Services;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Tool.Extensions;
-using ExpressionGeneratorDynamicLinqProvider = Monica.ModelQuery.Providers.ExpressionGeneratorDynamicLinqProvider;
+using ExpressionGeneratorDynamicLinqProvider = Monica.WebApi.ModelQuery.Providers.ExpressionGeneratorDynamicLinqProvider;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -44,7 +44,7 @@ public class ModuleModelQuery : MonicaModule<ModuleModelQueryOption>, IWebModule
         services.AddSingleton(typeof(IModelQuerySnapshot<>), typeof(SnapshotMemoryProvider<>));
         services.AddTransient(typeof(IModelQuery<>), typeof(ModelQueryProvider<>));
         services.AddTransient(typeof(IModelQueryExpressionTokenizer<>),
-            typeof(ModelQuery.Services.ExpressionTokenizer<>));
+            typeof(ExpressionTokenizer<>));
         services.AddTransient<IModelQueryExpressionGenerator, ExpressionGeneratorDynamicLinqProvider>();
         services.AddTransient<IModelQueryValueConverter, TypeConverter>();
     }

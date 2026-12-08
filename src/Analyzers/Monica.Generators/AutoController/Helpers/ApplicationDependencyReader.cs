@@ -23,7 +23,7 @@ internal static class ApplicationDependencyReader
                 token.ThrowIfCancellationRequested();
                 if (semantics.GetSymbolInfo(call, token).Symbol is not IMethodSymbol method ||
                     !method.ContainingType.AllInterfaces.Any(static contract =>
-                        contract.ToDisplayString() == "Monica.Invocation.Abstractions.IApplicationApi")) continue;
+                        contract.ToDisplayString() == "Monica.Core.Execution.Abstractions.IApplicationApi")) continue;
                 var request = method.Parameters.Select(static parameter => parameter.Type).OfType<INamedTypeSymbol>()
                     .FirstOrDefault(static type => EndpointModelFactory.IsPublishedRequest(type) &&
                         EndpointModelFactory.GetEndpointAttribute(type) is not null);

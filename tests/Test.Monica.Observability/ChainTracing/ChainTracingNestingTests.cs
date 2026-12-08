@@ -5,12 +5,12 @@ using Microsoft.Extensions.Options;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
 using Monica.Core.Results;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Services;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.ChainTracing;
 
 /// <summary>
 /// Verifies chain-tree integrity for nested, parallel, and out-of-order scopes, including database

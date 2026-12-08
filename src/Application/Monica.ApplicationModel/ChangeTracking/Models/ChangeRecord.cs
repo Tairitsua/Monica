@@ -1,4 +1,4 @@
-namespace Monica.Framework.ChangeTracking.Models;
+namespace Monica.ApplicationModel.ChangeTracking.Models;
 
 public record ChangeRecord
 {

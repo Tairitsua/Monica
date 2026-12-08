@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Monica.Configuration.EventBus.Modules;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.EventBus.Services;
 using Monica.Core.Modularity.Exceptions;

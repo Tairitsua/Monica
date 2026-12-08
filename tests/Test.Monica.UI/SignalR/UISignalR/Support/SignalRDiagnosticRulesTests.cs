@@ -1,5 +1,5 @@
 using Monica.SignalR.Models;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.UISignalR.Support;
 using Monica.UI.Shared.Components.Visual;
 using Xunit;
 

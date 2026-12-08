@@ -2,7 +2,7 @@ using ApplicationModel.Domain;
 using Microsoft.Extensions.Hosting;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Mediator;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.TypeDiscovery.Annotations;
 
 [assembly: ApplicationRole("ordering.worker", DomainId.Ordering)]

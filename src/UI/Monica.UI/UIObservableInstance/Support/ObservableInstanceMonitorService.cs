@@ -2,10 +2,10 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.ObservableInstance.Facades;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Results;
-using Monica.Framework.UI.UIObservableInstance.Models;
+using Monica.UI.UIObservableInstance.Models;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.UI.UIObservableInstance.Support;
+namespace Monica.UI.UIObservableInstance.Support;
 
 /// <summary>
 /// UI support service that maps observable instance facade results to UI view models.

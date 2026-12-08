@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace Monica.SignalR.UISignalR.Support;
+namespace Monica.SignalR.UI.UISignalR.Support;
 
 /// <summary>
 /// Converts raw user input from the debug UI into typed SignalR invocation arguments.

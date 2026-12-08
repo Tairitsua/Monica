@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using Monica.Core.TypeDiscovery.Abstractions;
 
-namespace Monica.Framework.Seeder.Models;
+namespace Monica.JobScheduler.Seeder.Models;
 
 /// <summary>
 /// Captures the point-in-time execution state of one seeder.

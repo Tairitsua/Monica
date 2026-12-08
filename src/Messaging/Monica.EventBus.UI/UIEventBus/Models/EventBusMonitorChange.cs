@@ -1,6 +1,6 @@
 using Monica.EventBus.Models;
 
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>
 /// A real-time change pushed by <see cref="State.EventBusMonitorService"/> to open monitor pages.

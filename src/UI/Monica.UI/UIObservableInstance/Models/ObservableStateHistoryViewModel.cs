@@ -1,12 +1,12 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
-using Monica.Framework.UI.UIObservableInstance.Support;
+using Monica.UI.UIObservableInstance.Support;
 using Monica.Tool.Extensions;
 using Monica.UI.Icons;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIObservableInstance.Models;
+namespace Monica.UI.UIObservableInstance.Models;
 
 /// <summary>
 /// UI-friendly view model for ObservableStateEntry entries

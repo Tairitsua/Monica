@@ -3,7 +3,7 @@ using Monica.DevOps.Terminal.Facades;
 using Monica.DevOps.Terminal.Models;
 using Monica.UI.Shell.Support;
 
-namespace Monica.DevOps.Terminal.State;
+namespace Monica.DevOps.UI.Terminal.State;
 
 /// <summary>Owns one routed visit's evidence, draft, short operations and presentation work.</summary>
 /// <remarks>

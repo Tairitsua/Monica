@@ -4,14 +4,14 @@ using System.ComponentModel.DataAnnotations.Schema;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Annotations;
-using Monica.ModelQuery.Exceptions;
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.ApplicationModel.ModelQuery.Annotations;
+using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Models;
 using Monica.Modules;
 using Monica.Tool.Extensions;
 
-namespace Monica.ModelQuery.Providers;
+namespace Monica.WebApi.ModelQuery.Providers;
 
 /// <summary>
 /// Builds and caches in-memory ModelQuery snapshots.

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.Abstractions;
-using Monica.Configuration.EventBus.Modules;
+using Monica.Modules;
 using Monica.Configuration.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;

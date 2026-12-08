@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Models;
 
-namespace Monica.Framework.UI.UIDependencyInjection.Models;
+namespace Monica.UI.UIDependencyInjection.Models;
 
 /// <summary>Attention and advisory flags for the conventional-registration workbench.</summary>
 [Flags]

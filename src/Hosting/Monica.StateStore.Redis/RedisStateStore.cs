@@ -7,10 +7,10 @@ using Monica.Modules;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Models;
 using Monica.StateStore.Queries;
-using Monica.StateStore.StackExchange.Scripts;
+using Monica.StateStore.Redis.Scripts;
 using StackExchange.Redis;
 
-namespace Monica.StateStore.StackExchange;
+namespace Monica.StateStore.Redis;
 
 /// <summary>
 /// Redis state store implementation based on StackExchange.Redis.

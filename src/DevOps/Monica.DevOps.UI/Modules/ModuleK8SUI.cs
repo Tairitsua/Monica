@@ -3,9 +3,9 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.DevOps.K8S.Pages;
-using Monica.DevOps.K8S.State;
-using Monica.DevOps.Localization;
+using Monica.DevOps.UI.K8S.Pages;
+using Monica.DevOps.UI.K8S.State;
+using Monica.DevOps.UI.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 

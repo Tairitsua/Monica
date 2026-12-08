@@ -1,7 +1,7 @@
 using Monica.Tool.Annotations;
 using Monica.Tool.Extensions;
 
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 internal class FieldToken(string fieldStr, string conditionStr, string valueStr, int start, int end)
 {

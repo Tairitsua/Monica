@@ -1,15 +1,15 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.JsonSerialization.Abstractions;
-using Monica.DependencyInjection.Abstractions;
-using Monica.Invocation.Extensions;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Application.Invocation.Extensions;
 using Monica.Core.Results.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.Invocation.Services;
+using Monica.Application.Invocation.Services;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>
 /// Provides the shared HTTP transport behavior for generated API clients.

@@ -1,9 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
 using Monica.DevOps.Git.Models;
-using Monica.DevOps.Localization;
+using Monica.DevOps.Git.Support;
+using Monica.DevOps.UI.Localization;
 
-namespace Monica.DevOps.Git.Support;
+namespace Monica.DevOps.UI.Git.Support;
 
 /// <summary>Formats the workbench's localized labels and redacted Git evidence.</summary>
 public sealed class GitWorkspaceText(IStringLocalizer<GitResource> localizer, GitPresentationPrivacy privacy)

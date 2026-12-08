@@ -1,15 +1,15 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
-using Monica.SignalR.Localization;
+using Monica.SignalR.UI.Localization;
 using Monica.SignalR.Models;
-using Monica.SignalR.UISignalR.Models;
-using Monica.SignalR.UISignalR.State;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.UISignalR.Models;
+using Monica.SignalR.UI.UISignalR.State;
+using Monica.SignalR.UI.UISignalR.Support;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
 
-namespace Monica.SignalR.UISignalR.Components;
+namespace Monica.SignalR.UI.UISignalR.Components;
 
 /// <summary>Provides borrowed family context, localized presentation and deployment-time formatting to SignalR views.</summary>
 public abstract class SignalRWorkspaceView : ComponentBase

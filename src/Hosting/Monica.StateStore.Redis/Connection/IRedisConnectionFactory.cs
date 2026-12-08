@@ -1,7 +1,7 @@
 using Monica.Modules;
 using StackExchange.Redis;
 
-namespace Monica.StateStore.StackExchange.Connection;
+namespace Monica.StateStore.Redis.Connection;
 
 /// <summary>
 /// Creates caller-owned Redis data connections and owns their Sentinel discovery connections.

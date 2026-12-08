@@ -1,6 +1,6 @@
 using System.Text;
 using Monica.Core.Results;
-using Monica.DevOps.FileOps.State;
+using Monica.DevOps.UI.FileOps.State;
 using Test.Monica.DevOps.FileOps.Support;
 using Xunit;
 

@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Abstractions;
+namespace Monica.ApplicationModel.ModelQuery.Abstractions;
 
 /// <summary>Optional model filter and search parameters supplied by an HTTP request.</summary>
 public interface IModelFilterRequest

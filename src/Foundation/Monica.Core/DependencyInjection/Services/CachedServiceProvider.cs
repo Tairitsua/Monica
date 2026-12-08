@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DependencyInjection.Abstractions;
-using Monica.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Models.Internal;
 
-namespace Monica.DependencyInjection.Services;
+namespace Monica.Core.DependencyInjection.Services;
 
 /// <summary>
 /// Wraps an underlying service provider and caches resolution results for the lifetime of the wrapper instance.

@@ -1,4 +1,4 @@
-namespace Monica.Markdown.UIMarkdown.Models;
+namespace Monica.Markdown.UI.UIMarkdown.Models;
 
 /// <summary>
 /// Represents a validated local image asset that can be streamed to the browser.

@@ -1,4 +1,4 @@
-namespace Monica.DependencyInjection.Models;
+namespace Monica.Core.DependencyInjection.Models;
 
 /// <summary>
 /// Describes which registration mode Monica conventional registration used.

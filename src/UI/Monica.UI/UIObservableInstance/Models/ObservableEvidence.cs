@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.ObservableInstance.Models;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Framework.UI.UIObservableInstance.Models;
+namespace Monica.UI.UIObservableInstance.Models;
 
 /// <summary>Projects one detached registry capture into tracker and exception evidence for the workbench.</summary>
 public sealed class ObservableEvidence

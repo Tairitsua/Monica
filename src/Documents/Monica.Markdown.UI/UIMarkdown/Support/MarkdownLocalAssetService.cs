@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Options;
 using Monica.Markdown.Abstractions;
 using Monica.Modules;
-using Monica.Markdown.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.Models;
 
-namespace Monica.Markdown.UIMarkdown.Support;
+namespace Monica.Markdown.UI.UIMarkdown.Support;
 
 /// <summary>
 /// Resolves and validates local markdown image assets inside registered document groups.

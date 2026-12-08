@@ -3,7 +3,7 @@ using Monica.DevOps.K8S.Facades;
 using Monica.DevOps.K8S.Models;
 using Monica.UI.Shell.Support;
 
-namespace Monica.DevOps.K8S.State;
+namespace Monica.DevOps.UI.K8S.State;
 
 /// <summary>Coordinates evidence and complete operation chains for one Inventory visit.</summary>
 internal sealed class K8SInventoryVisitController(K8SFacade facade, K8SNavigationState navigation,

@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.Core.JsonSerialization.Models;
-using Monica.Invocation.Extensions;
+using Monica.Application.Invocation.Extensions;
 using Xunit;
 
 namespace Test.Monica.Generators.AutoController;

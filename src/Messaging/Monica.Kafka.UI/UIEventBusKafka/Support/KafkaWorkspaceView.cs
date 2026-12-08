@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Localization;
-using Monica.EventBus.Kafka.Localization;
+using Monica.Kafka.UI.Localization;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.UIEventBusKafka.State;
+using Monica.Kafka.UI.UIEventBusKafka.State;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.Support;
+namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
 /// <summary>Shared text and URL state of a Kafka workbench view.</summary>
 public abstract class KafkaWorkspaceView : ComponentBase

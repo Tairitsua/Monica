@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
-namespace Monica.Markdown.UIMarkdown.State;
+namespace Monica.Markdown.UI.UIMarkdown.State;
 
 /// <summary>Owns native acquisition, close dispatch, result, and async component work for viewer dialogs.</summary>
 /// <remarks>The dialog service and renderer are borrowed. Dialog components must retire idempotently.</remarks>

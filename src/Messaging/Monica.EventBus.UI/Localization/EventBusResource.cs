@@ -1,7 +1,7 @@
 using Monica.Core.Localization;
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.Framework.UI.Localization;
+namespace Monica.EventBus.UI.Localization;
 
 /// <summary>
 /// Marker class for EventBus diagnostics UI localization resources.

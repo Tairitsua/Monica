@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Facades;
 using Monica.Markdown.Models;
-using Monica.Markdown.UIMarkdown.State;
+using Monica.Markdown.UI.UIMarkdown.State;
 using Monica.Modules;
 using NSubstitute;
 

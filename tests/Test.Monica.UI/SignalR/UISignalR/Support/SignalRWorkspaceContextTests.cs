@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Components;
-using Monica.SignalR.UISignalR.State;
+using Monica.SignalR.UI.UISignalR.State;
 using Xunit;
 
 namespace Test.Monica.SignalR.UI.UISignalR.Support;

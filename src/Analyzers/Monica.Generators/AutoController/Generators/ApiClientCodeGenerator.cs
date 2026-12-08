@@ -41,7 +41,7 @@ internal static class ApiClientCodeGenerator
             {
                 var implementationName = $"Http{group.Key.Domain}{group.Key.RequestKind}ApiClient";
                 var baseType = config.HttpClientBaseTypeName
-                               ?? "global::Monica.Invocation.Abstractions.HttpApiClient";
+                               ?? "global::Monica.Application.Invocation.Abstractions.HttpApiClient";
                 context.AddSource(
                     $"{implementationName}.g.cs",
                     GenerateHttpImplementation(
@@ -57,7 +57,7 @@ internal static class ApiClientCodeGenerator
             {
                 var implementationName = $"Local{group.Key.Domain}{group.Key.RequestKind}ApiClient";
                 var baseType = config.LocalClientBaseTypeName
-                               ?? "global::Monica.Invocation.Abstractions.LocalApiClient";
+                               ?? "global::Monica.Application.Invocation.Abstractions.LocalApiClient";
                 context.AddSource(
                     $"{implementationName}.g.cs",
                     GenerateLocalImplementation(
@@ -133,10 +133,10 @@ internal static class ApiClientCodeGenerator
         builder.AppendLine();
         builder.AppendLine("/// <summary>Published application operations with explicit per-call transaction participation.</summary>");
         builder.Append("public interface ").Append(interfaceName)
-            .AppendLine(" : global::Monica.Invocation.Abstractions.IApplicationApi");
+            .AppendLine(" : global::Monica.Core.Execution.Abstractions.IApplicationApi");
         builder.AppendLine("{");
         builder.AppendLine("    /// <summary>Creates an immutable call view with explicit transaction participation; the injected client remains unchanged.</summary>");
-        builder.Append("    ").Append(interfaceName).AppendLine(" WithTransaction(global::Monica.Invocation.Models.ApiTransaction transaction);");
+        builder.Append("    ").Append(interfaceName).AppendLine(" WithTransaction(global::Monica.Application.Invocation.Models.ApiTransaction transaction);");
         builder.AppendLine();
         foreach (var endpoint in endpoints)
         {
@@ -164,12 +164,12 @@ internal static class ApiClientCodeGenerator
         var builder = CreateFileBuilder();
         builder.Append("namespace ").Append(contractNamespaceRoot).AppendLine(".Implementations.Http;");
         builder.AppendLine();
-        builder.Append("[global::Monica.Invocation.Annotations.ApiClientDomain(\"")
+        builder.Append("[global::Monica.Application.Invocation.Annotations.ApiClientDomain(\"")
             .Append(EscapeString(domain)).AppendLine("\")]");
         builder.Append("public class ").Append(implementationName).AppendLine("(");
         builder.AppendLine("    global::System.Net.Http.HttpClient httpClient,");
-        builder.AppendLine("    global::Monica.DependencyInjection.Abstractions.ICachedServiceProvider serviceProvider,");
-        builder.AppendLine("    global::Monica.Invocation.Models.ApiServiceDescriptor serviceDescriptor)");
+        builder.AppendLine("    global::Monica.Core.DependencyInjection.Abstractions.ICachedServiceProvider serviceProvider,");
+        builder.AppendLine("    global::Monica.Application.Invocation.Models.ApiServiceDescriptor serviceDescriptor)");
         builder.Append("    : ").Append(baseType).Append("(serviceProvider, httpClient), ")
             .Append(contractNamespaceRoot).Append(".Contracts.").AppendLine(interfaceName);
         builder.AppendLine("{");
@@ -194,10 +194,10 @@ internal static class ApiClientCodeGenerator
         var builder = CreateFileBuilder();
         builder.Append("namespace ").Append(contractNamespaceRoot).AppendLine(".Implementations.Local;");
         builder.AppendLine();
-        builder.Append("[global::Monica.Invocation.Annotations.ApiClientDomain(\"")
+        builder.Append("[global::Monica.Application.Invocation.Annotations.ApiClientDomain(\"")
             .Append(EscapeString(domain)).AppendLine("\")]");
         builder.Append("public class ").Append(implementationName).AppendLine("(");
-        builder.AppendLine("    global::Monica.DependencyInjection.Abstractions.ICachedServiceProvider serviceProvider)");
+        builder.AppendLine("    global::Monica.Core.DependencyInjection.Abstractions.ICachedServiceProvider serviceProvider)");
         builder.Append("    : ").Append(baseType).Append("(serviceProvider), ")
             .Append(contractNamespaceRoot).Append(".Contracts.").AppendLine(interfaceName);
         builder.AppendLine("{");
@@ -223,7 +223,7 @@ internal static class ApiClientCodeGenerator
     {
         var contract = $"global::{root}.Contracts.{interfaceName}";
         builder.AppendLine("    /// <inheritdoc />");
-        builder.Append("    public ").Append(contract).AppendLine(" WithTransaction(global::Monica.Invocation.Models.ApiTransaction transaction)");
+        builder.Append("    public ").Append(contract).AppendLine(" WithTransaction(global::Monica.Application.Invocation.Models.ApiTransaction transaction)");
         builder.Append("        => WithTransactionCore<").Append(contract).AppendLine(">(transaction);");
         builder.AppendLine();
     }
@@ -247,7 +247,7 @@ internal static class ApiClientCodeGenerator
             .Append(includeQueryString).Append(", includeBody: ")
             .Append(endpoint.Binding == "Body" ? "true" : "false").AppendLine("));");
         builder.AppendLine("            },");
-        builder.Append("            new global::Monica.Invocation.Models.RemoteCallContext(serviceDescriptor, \"")
+        builder.Append("            new global::Monica.Application.Invocation.Models.RemoteCallContext(serviceDescriptor, \"")
             .Append(EscapeString(endpoint.OperationName)).Append("\", \"")
             .Append(EscapeString(endpoint.CompleteRoute)).AppendLine("\"),");
         builder.AppendLine("            cancellationToken);");

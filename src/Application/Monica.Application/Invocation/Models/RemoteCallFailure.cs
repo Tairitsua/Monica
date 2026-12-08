@@ -1,7 +1,7 @@
 using System.Net;
 using Monica.Core.Results;
 
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>Describes a classified dependency failure; transport details are for diagnostics only.</summary>
 /// <param name="Status">Status for the caller-facing result.</param>

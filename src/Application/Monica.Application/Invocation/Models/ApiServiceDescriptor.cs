@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>Separates logical service identity from its private HTTP destination.</summary>
 /// <param name="Name">Stable logical name.</param>

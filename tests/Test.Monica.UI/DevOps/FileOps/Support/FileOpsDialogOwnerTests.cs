@@ -1,5 +1,5 @@
-using Monica.DevOps.FileOps.Dialogs;
-using Monica.DevOps.FileOps.Support;
+using Monica.DevOps.UI.FileOps.Dialogs;
+using Monica.DevOps.UI.FileOps.Support;
 using MudBlazor;
 using NSubstitute;
 using Xunit;

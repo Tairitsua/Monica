@@ -98,7 +98,7 @@ public sealed class RequestHandlerDependencyAnalyzer : DiagnosticAnalyzer
         if (method.ContainingType.ToDisplayString() is not ("System.IServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.ServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.ActivatorUtilities" or
-            "Monica.DependencyInjection.Services.CachedServiceProvider" or
+            "Monica.Core.DependencyInjection.Services.CachedServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.IKeyedServiceProvider" or
             "Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions" or
             "Microsoft.Extensions.DependencyInjection.ServiceProviderKeyedServiceExtensions")) return;

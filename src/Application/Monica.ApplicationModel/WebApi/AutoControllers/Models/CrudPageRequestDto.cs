@@ -1,4 +1,4 @@
-using Monica.ModelQuery.Abstractions;
+using Monica.ApplicationModel.ModelQuery.Abstractions;
 using Monica.WebApi.AutoControllers.Abstractions;
 
 namespace Monica.WebApi.AutoControllers.Models;

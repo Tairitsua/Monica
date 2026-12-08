@@ -1,8 +1,8 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.UI.Localization;
+namespace Monica.JobScheduler.UI.Localization;
 
 /// <summary>
 /// Provides localized display text for Seeder diagnostics values.

@@ -2,7 +2,7 @@ using Monica.Markdown.Models;
 using Monica.Tool.Algorithms.Trees;
 using MudBlazor;
 
-namespace Monica.Markdown.UIMarkdown.Support;
+namespace Monica.Markdown.UI.UIMarkdown.Support;
 
 /// <summary>
 /// Builds filtered tree view items for the markdown document navigation panel.

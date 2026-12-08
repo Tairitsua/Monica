@@ -1,6 +1,6 @@
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Models;
 
-namespace Monica.ModelQuery.Abstractions;
+namespace Monica.WebApi.ModelQuery.Abstractions;
 
 /// <summary>
 /// Provides access to registered ModelQuery snapshots.

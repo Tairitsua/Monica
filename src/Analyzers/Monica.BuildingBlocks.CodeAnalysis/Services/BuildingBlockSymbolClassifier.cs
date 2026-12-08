@@ -31,7 +31,7 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string MO_HOSTED_SERVICE = "Monica.Core.HostedService.Abstractions.MoHostedService";
     private const string MVC_ACTION_EXECUTION_POINT = "webapi.mvc-action";
     private const string RECURRING_JOB_EXECUTION_POINT = "jobs.recurring-attempt";
-    private const string SEEDER = "Monica.Framework.Seeder.Abstractions.ISeeder";
+    private const string SEEDER = "Monica.JobScheduler.Seeder.Abstractions.ISeeder";
     private const string SEEDER_RUN_EXECUTION_POINT = "seeder.run";
     private const string LOCAL_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.ILocalEventHandler`1";
     private const string METADATA_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockMetadataAttribute";

@@ -1,4 +1,4 @@
-namespace Monica.Framework.ChangeTracking.Models;
+namespace Monica.ApplicationModel.ChangeTracking.Models;
 
 /// <summary>Orders accepted changes by business time, preserved historical position, and stable identity.</summary>
 /// <param name="TimeTicks">Ticks of the effective time, including the historical microsecond adjustment.</param>

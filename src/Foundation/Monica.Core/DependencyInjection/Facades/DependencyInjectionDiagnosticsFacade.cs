@@ -2,10 +2,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
-using Monica.DependencyInjection.Models;
-using Monica.DependencyInjection.Services;
+using Monica.Core.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Services;
 
-namespace Monica.DependencyInjection.Facades;
+namespace Monica.Core.DependencyInjection.Facades;
 
 /// <summary>
 /// Query-oriented facade for dependency-injection diagnostics consumers such as UI pages.

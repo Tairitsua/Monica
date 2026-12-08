@@ -1,7 +1,7 @@
 using Monica.Core.Extensions;
 using Monica.Core.Results;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.State;
+namespace Monica.Kafka.UI.UIEventBusKafka.State;
 
 internal sealed record KafkaSamplingTarget(string ClusterId, string? GroupId = null, string? TopicName = null);
 

@@ -8,7 +8,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.DependencyInjection.Activation;
+namespace Test.Monica.Core.DependencyInjection.Activation;
 
 public sealed class MediatorHandlerActivationTests
 {
@@ -20,7 +20,7 @@ public sealed class MediatorHandlerActivationTests
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Services.AddScoped(_ => new ScopedDependency());
-        builder.AddMonicaWithTestDiscovery(typeof(MediatorHandlerActivationTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.DependencyInjection"), monica =>
+        builder.AddMonicaWithTestDiscovery(typeof(MediatorHandlerActivationTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Core.DependencyInjection"), monica =>
         {
             monica.ConfigureTypeDiscovery(options => options
                 .ExcludeDefault()

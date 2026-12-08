@@ -1,7 +1,7 @@
 using Monica.Core.Modularity.Annotations;
 using Monica.EventBus.Abstractions.Handlers;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>
 /// Runtime local event handler used by EventBus UI test listeners.

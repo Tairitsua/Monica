@@ -2,11 +2,11 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.SignalR.Facades;
 using Monica.SignalR.Models;
-using Monica.SignalR.UISignalR.Models;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.UISignalR.Models;
+using Monica.SignalR.UI.UISignalR.Support;
 using Monica.Modules;
 
-namespace Monica.SignalR.UISignalR.State;
+namespace Monica.SignalR.UI.UISignalR.State;
 
 /// <summary>
 /// Holds all mutable state for the SignalR debug page.

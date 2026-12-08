@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Monica.Framework.UI.UILogging.Models;
+namespace Monica.Logging.UI.UILogging.Models;
 
 /// <summary>
 /// Log matching fragments for front-end highlighting

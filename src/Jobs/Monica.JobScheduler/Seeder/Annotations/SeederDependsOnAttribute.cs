@@ -1,6 +1,6 @@
-using Monica.Framework.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Abstractions;
 
-namespace Monica.Framework.Seeder.Annotations;
+namespace Monica.JobScheduler.Seeder.Annotations;
 
 /// <summary>
 /// Declares that a seeder can run only after <typeparamref name="TSeeder"/> succeeds.

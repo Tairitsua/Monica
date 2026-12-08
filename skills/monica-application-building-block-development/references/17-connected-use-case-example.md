@@ -160,7 +160,7 @@ Place the context in `Repository/OrderingDbContext.cs`. The example uses caller-
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Domains.Ordering.Entities;
 

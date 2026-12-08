@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 using Monica.Markdown.Models;
 using Monica.UI.Shared.Components.Markdown;
 
-namespace Monica.Markdown.UIMarkdown.Interop;
+namespace Monica.Markdown.UI.UIMarkdown.Interop;
 
 /// <summary>
 /// Owns the JavaScript references and callback producers for one rendered markdown viewer.

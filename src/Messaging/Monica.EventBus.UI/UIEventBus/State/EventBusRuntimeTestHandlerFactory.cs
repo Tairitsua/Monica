@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>
 /// Creates runtime test handlers for row-level EventBus listener sessions.

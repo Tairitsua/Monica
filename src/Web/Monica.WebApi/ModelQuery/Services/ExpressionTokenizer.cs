@@ -3,13 +3,13 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
-using Monica.ModelQuery.Abstractions;
-using Monica.ModelQuery.Exceptions;
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Models;
 using Monica.Tool.Extensions;
 using Monica.Tool.Text;
 
-namespace Monica.ModelQuery.Services;
+namespace Monica.WebApi.ModelQuery.Services;
 
 internal partial class ExpressionTokenizer<TModel>(
     IModelQuerySnapshot<TModel> snapshot,

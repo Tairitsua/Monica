@@ -1,10 +1,10 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.UIEventBusKafka.State;
+using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.Support;
+namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
 internal static class KafkaWorkspaceEvidence
 {

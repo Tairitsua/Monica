@@ -10,12 +10,12 @@ using Monica.Core.Modularity.Services;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.UIEventBus.Models;
-using Monica.Framework.UI.UIEventBus.State;
+using Monica.EventBus.UI.Localization;
+using Monica.EventBus.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.State;
 using Monica.Modules;
 
-namespace Monica.Framework.UI.UIEventBus.Support;
+namespace Monica.EventBus.UI.UIEventBus.Support;
 
 /// <summary>
 /// EventBus Provider Discovery Service - Provides Provider discovery and information query

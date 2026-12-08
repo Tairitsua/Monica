@@ -2,11 +2,11 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using Monica.Core.ObservableInstance.Models;
-using Monica.Framework.UI.UIObservableInstance.Models;
-using Monica.Framework.UI.UIObservableInstance.Support;
+using Monica.UI.UIObservableInstance.Models;
+using Monica.UI.UIObservableInstance.Support;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Framework.UI.UIObservableInstance.Components;
+namespace Monica.UI.UIObservableInstance.Components;
 
 public partial class ObservableRetentionHorizon
 {

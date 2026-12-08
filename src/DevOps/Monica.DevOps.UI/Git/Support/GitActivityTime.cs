@@ -1,7 +1,7 @@
 using System.Globalization;
 using Monica.UI.Shared.Services;
 
-namespace Monica.DevOps.Git.Support;
+namespace Monica.DevOps.UI.Git.Support;
 
 internal static class GitActivityTime
 {

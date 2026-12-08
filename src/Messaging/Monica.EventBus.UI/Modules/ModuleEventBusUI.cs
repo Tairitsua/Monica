@@ -8,12 +8,12 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
+using Monica.EventBus.UI.Localization;
+using Monica.EventBus.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Localization;
-using Monica.Framework.UI.UIEventBus.State;
-using Monica.Framework.UI.UIEventBus.Support;
+using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.UI.Icons;
 using MudBlazor;
 
@@ -53,7 +53,7 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<EventBusResource>(
-                    "Monica.Framework.UI.EventBus", "Navigation:Category", 90,
+                    "Monica.EventBus.UI.EventBus", "Navigation:Category", 90,
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Network);
 

@@ -4,7 +4,7 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace Monica.Framework.Generators.ChangeDataGenerator;
+namespace Monica.Generators.ChangeDataGenerator;
 
 /// <summary>
 /// Change-item data source generator.
@@ -13,8 +13,8 @@ namespace Monica.Framework.Generators.ChangeDataGenerator;
 [Generator]
 public class ChangeDataGenerator : IIncrementalGenerator
 {
-    private const string GenerateChangeItemDataAttributeName = "Monica.Framework.ChangeTracking.Annotations.GenerateChangeDataAttribute";
-    private const string ChangeTrackedEntityInterfaceName = "Monica.Framework.ChangeTracking.Abstractions.IChangeTrackedEntity";
+    private const string GenerateChangeItemDataAttributeName = "Monica.ApplicationModel.ChangeTracking.Annotations.GenerateChangeDataAttribute";
+    private const string ChangeTrackedEntityInterfaceName = "Monica.Repository.ChangeTracking.Abstractions.IChangeTrackedEntity";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {

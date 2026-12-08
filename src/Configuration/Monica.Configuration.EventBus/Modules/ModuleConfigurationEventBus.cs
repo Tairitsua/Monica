@@ -8,9 +8,9 @@ using Monica.Core.Modularity.Models;
 using Monica.EventBus.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Modules;
 
-namespace Monica.Configuration.EventBus.Modules;
+// ReSharper disable once CheckNamespace
+namespace Monica.Modules;
 
 /// <summary>
 /// Bridges Monica.Configuration change notifications to the distributed EventBus.

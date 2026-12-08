@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DependencyInjection.Models;
-using Monica.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Models.Internal;
 
-namespace Monica.DependencyInjection.Services.Support;
+namespace Monica.Core.DependencyInjection.Services.Support;
 
 /// <summary>
 /// Stores the metadata Monica captured when conventional registration successfully applied a descriptor.

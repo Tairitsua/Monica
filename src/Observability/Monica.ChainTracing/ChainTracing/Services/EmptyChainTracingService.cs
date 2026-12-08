@@ -1,8 +1,8 @@
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Models;
 
-namespace Monica.Framework.ChainTracing.Services;
+namespace Monica.ChainTracing.Services;
 
 /// <summary>
 /// No-op chain tracing implementation used when tracing is disabled.

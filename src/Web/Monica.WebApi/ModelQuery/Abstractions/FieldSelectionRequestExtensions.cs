@@ -1,7 +1,8 @@
-using Monica.ModelQuery.Models;
-using Monica.ModelQuery.Exceptions;
+using Monica.ApplicationModel.ModelQuery.Abstractions;
+using Monica.WebApi.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Exceptions;
 
-namespace Monica.ModelQuery.Abstractions;
+namespace Monica.WebApi.ModelQuery.Abstractions;
 
 /// <summary>Validates and converts request field selection parameters.</summary>
 public static class FieldSelectionRequestExtensions

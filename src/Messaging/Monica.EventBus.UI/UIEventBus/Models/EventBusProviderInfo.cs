@@ -2,7 +2,7 @@ using System.Globalization;
 using Monica.EventBus.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Models;
 
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>
 /// Represents registered EventBus Provider information

@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Monica.Profiling.UIMemoryAnalysis.Support;
+namespace Monica.Profiling.UI.UIMemoryAnalysis.Support;
 
 /// <summary>
 /// Formats memory evidence without conflating its measurement bases or changing recorded values.

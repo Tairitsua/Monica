@@ -8,9 +8,9 @@ using Monica.Core.ExceptionHandling.Services;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Models;
 
-namespace Monica.Framework.ChainTracing.Services.Support;
+namespace Monica.ChainTracing.Services.Support;
 
 /// <summary>
 /// Attaches completed chain-trace metadata to a result envelope at the owning HTTP boundary. Shared by

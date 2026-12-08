@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Abstractions;
-using Monica.Configuration.EventBus.Modules;
 using Monica.Configuration.Models;
 using Monica.EventBus.Abstractions;
 using Monica.Modules;

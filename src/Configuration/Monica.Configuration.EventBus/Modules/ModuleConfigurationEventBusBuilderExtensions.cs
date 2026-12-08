@@ -1,4 +1,3 @@
-using Monica.Configuration.EventBus.Modules;
 using Monica.Core.Modularity.Abstractions;
 using Monica.EventBus.Abstractions;
 

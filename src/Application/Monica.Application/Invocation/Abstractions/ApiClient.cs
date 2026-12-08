@@ -1,8 +1,9 @@
-using Monica.DependencyInjection.Abstractions;
-using Monica.Invocation.Models;
-using Monica.Invocation.Services;
+using Monica.Core.Execution.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Application.Invocation.Models;
+using Monica.Application.Invocation.Services;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>Base type for explicitly registered API clients that use the current host's cached services.</summary>
 /// <param name="serviceProvider">The borrowed service provider for the client's dependency-injection scope.</param>

@@ -1,7 +1,7 @@
 using Microsoft.JSInterop;
-using Monica.Framework.UI.UILogging.Models;
+using Monica.Logging.UI.UILogging.Models;
 
-namespace Monica.Framework.UI.UILogging.Support;
+namespace Monica.Logging.UI.UILogging.Support;
 
 /// <summary>Owns browser transfers for one page, including late imports and cancellation of file fetches.</summary>
 internal sealed class LogBrowserTransfer(IJSRuntime runtime) : IAsyncDisposable

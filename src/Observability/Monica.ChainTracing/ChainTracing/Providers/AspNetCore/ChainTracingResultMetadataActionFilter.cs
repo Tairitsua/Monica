@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Mvc.Filters;
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services.Support;
 
-namespace Monica.Framework.ChainTracing.Providers.AspNetCore;
+namespace Monica.ChainTracing.Providers.AspNetCore;
 
 /// <summary>
 /// Completes controller tracing and attaches correlation metadata to result envelopes through the shared

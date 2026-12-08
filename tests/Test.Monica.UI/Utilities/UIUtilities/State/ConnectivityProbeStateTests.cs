@@ -2,8 +2,8 @@ using System.Net;
 using AwesomeAssertions;
 using Monica.Core.Results;
 using Monica.Modules;
-using Monica.Utilities.Connectivity.Models;
-using Monica.Utilities.UIUtilities.State;
+using Monica.Utilities.UI.Connectivity.Models;
+using Monica.Utilities.UI.UIUtilities.State;
 using Test.Monica.Utilities.Support;
 using Xunit;
 

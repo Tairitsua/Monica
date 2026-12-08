@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 
-namespace Monica.Framework.ChangeTracking.Abstractions;
+namespace Monica.ApplicationModel.ChangeTracking.Abstractions;
 
 /// <summary>
 /// Captures a state baseline for change-chain replay without a persistence dependency.

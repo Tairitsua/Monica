@@ -2,7 +2,7 @@ using Monica.Core.Results;
 using Monica.DevOps.K8S.Facades;
 using Monica.DevOps.K8S.Models;
 
-namespace Monica.DevOps.K8S.State;
+namespace Monica.DevOps.UI.K8S.State;
 
 /// <summary>Owns a detached credential-bearing editor draft only for the current routed visit.</summary>
 internal sealed class K8SRuntimeConfigVisitController(K8SFacade facade, Func<Task> publish) : K8SVisitController(publish)

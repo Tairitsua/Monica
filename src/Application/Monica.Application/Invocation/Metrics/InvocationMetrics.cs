@@ -1,12 +1,12 @@
 using System.Diagnostics.Metrics;
 
-namespace Monica.Invocation.Metrics;
+namespace Monica.Application.Invocation.Metrics;
 
 /// <summary>Meter identity for host-owned exporters of complete remote invocation measurements.</summary>
 public static class InvocationMetricNames
 {
     /// <summary>Meter emitted by the Invocation module.</summary>
-    public const string MeterName = "Monica.Invocation";
+    public const string MeterName = "Monica.Application.Invocation";
 }
 
 internal sealed class InvocationMetrics(IMeterFactory meters)

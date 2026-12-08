@@ -1,11 +1,11 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
-using Monica.Markdown.Localization;
-using Monica.Markdown.UIMarkdown.Models;
-using Monica.Markdown.UIMarkdown.State;
+using Monica.Markdown.UI.Localization;
+using Monica.Markdown.UI.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.State;
 
-namespace Monica.Markdown.Pages;
+namespace Monica.Markdown.UI.Pages;
 
 /// <summary>Displays the registered Markdown libraries in a shell-bounded reading workspace.</summary>
 public partial class UIMarkdownPage : IAsyncDisposable

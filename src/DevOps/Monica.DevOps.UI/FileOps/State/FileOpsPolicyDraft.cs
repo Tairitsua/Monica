@@ -1,7 +1,7 @@
 using System.Globalization;
 using Monica.DevOps.FileOps.Models;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 internal sealed record FileOpsPolicyFields(
     string Roots, string Startup, string ReadOnly, bool Write, bool Delete, bool Hidden,

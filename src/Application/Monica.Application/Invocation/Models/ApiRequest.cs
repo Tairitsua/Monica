@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Monica.Invocation.Abstractions;
+using Monica.Application.Invocation.Abstractions;
 
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 
 /// <summary>An optional API request base carrying validation and HTTP caller headers.</summary>

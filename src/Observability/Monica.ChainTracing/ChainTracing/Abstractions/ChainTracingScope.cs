@@ -1,7 +1,7 @@
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Models;
 
-namespace Monica.Framework.ChainTracing.Abstractions;
+namespace Monica.ChainTracing.Abstractions;
 
 /// <summary>
 /// Disposable scope wrapper for chain tracing.

@@ -3,7 +3,7 @@ using Monica.EventBus.Kafka.Facades;
 using Monica.EventBus.Kafka.Models;
 using Monica.Modules;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.State;
+namespace Monica.Kafka.UI.UIEventBusKafka.State;
 
 /// <summary>Creates independently owned native-dialog consumer metrics samplers.</summary>
 public sealed class KafkaConsumerMetricsPollingStateFactory(

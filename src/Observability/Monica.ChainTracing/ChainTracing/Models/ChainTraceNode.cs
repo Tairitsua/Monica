@@ -4,7 +4,7 @@ using System.Globalization;
 using Monica.Core.ExceptionHandling.Models;
 using Monica.Core.Results.Abstractions;
 
-namespace Monica.Framework.ChainTracing.Models;
+namespace Monica.ChainTracing.Models;
 
 /// <summary>
 /// Represents a single node in a call chain.

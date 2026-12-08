@@ -1,7 +1,7 @@
 using System.Globalization;
 using Monica.BuildingBlocks.Models;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.State;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.State;
 
 internal readonly record struct EnumReferenceQuery(string Text, string? Assembly, string? Enum, string? Member)
 {

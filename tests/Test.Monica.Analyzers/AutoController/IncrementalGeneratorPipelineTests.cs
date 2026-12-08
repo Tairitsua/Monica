@@ -627,11 +627,11 @@ public sealed class IncrementalGeneratorPipelineTests
 
     private const string InvalidConfiguredBaseScenario = """
         using System.Net.Http;
-        using Monica.DependencyInjection.Abstractions;
+        using Monica.Core.DependencyInjection.Abstractions;
         using Monica.Application.Abstractions;
         using Monica.WebApi.Annotations;
         using Monica.Application.Annotations;
-        using Monica.Invocation.Abstractions;
+        using Monica.Application.Invocation.Abstractions;
 
         [assembly: WebApiGenerationConfig(
             "api/v1",
@@ -655,11 +655,11 @@ public sealed class IncrementalGeneratorPipelineTests
 
     private const string GenericConfiguredBaseScenario = """
         using System.Net.Http;
-        using Monica.DependencyInjection.Abstractions;
+        using Monica.Core.DependencyInjection.Abstractions;
         using Monica.Application.Abstractions;
         using Monica.WebApi.Annotations;
         using Monica.Application.Annotations;
-        using Monica.Invocation.Abstractions;
+        using Monica.Application.Invocation.Abstractions;
 
         [assembly: WebApiGenerationConfig(
             "api/v1",
@@ -685,11 +685,11 @@ public sealed class IncrementalGeneratorPipelineTests
 
     private const string FileLocalConfiguredBaseScenario = """
         using System.Net.Http;
-        using Monica.DependencyInjection.Abstractions;
+        using Monica.Core.DependencyInjection.Abstractions;
         using Monica.Application.Abstractions;
         using Monica.WebApi.Annotations;
         using Monica.Application.Annotations;
-        using Monica.Invocation.Abstractions;
+        using Monica.Application.Invocation.Abstractions;
 
         [assembly: WebApiGenerationConfig(
             "api/v1",

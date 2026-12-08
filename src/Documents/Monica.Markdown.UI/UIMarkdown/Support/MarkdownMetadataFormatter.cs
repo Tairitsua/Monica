@@ -2,7 +2,7 @@ using System.Globalization;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.Converters;
 
-namespace Monica.Markdown.UIMarkdown.Support;
+namespace Monica.Markdown.UI.UIMarkdown.Support;
 
 /// <summary>Formats front-matter values as plain text without discarding their nested structure.</summary>
 internal static class MarkdownMetadataFormatter

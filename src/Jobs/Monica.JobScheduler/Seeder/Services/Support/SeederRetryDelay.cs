@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Services.Support;
+namespace Monica.JobScheduler.Seeder.Services.Support;
 
 internal sealed class SeederRetryDelay(TimeProvider timeProvider) : ISeederRetryDelay
 {

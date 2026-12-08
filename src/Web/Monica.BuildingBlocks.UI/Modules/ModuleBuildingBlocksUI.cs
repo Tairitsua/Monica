@@ -2,9 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
-using Monica.Framework.UI.UIBuildingBlocks.Services;
+using Monica.BuildingBlocks.UI.Localization;
+using Monica.BuildingBlocks.UI.Pages;
+using Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 using MudBlazor;
@@ -42,7 +42,7 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<BuildingBlocksResource>(
-                    "Monica.Framework.UI.BuildingBlocks",
+                    "Monica.BuildingBlocks.UI.BuildingBlocks",
                     "Pages:BuildingBlocks:Title",
                     order: 20,
                     parentId: BuiltInNavigationCategoryIds.Monitor,

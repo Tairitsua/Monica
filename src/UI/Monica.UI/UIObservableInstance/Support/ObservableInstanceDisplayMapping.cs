@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
-using Monica.Framework.UI.UIObservableInstance.Models;
+using Monica.UI.UIObservableInstance.Models;
 using Monica.UI.Icons;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIObservableInstance.Support;
+namespace Monica.UI.UIObservableInstance.Support;
 
 /// <summary>
 /// Provides shared UI display metadata for observable instance health and log states.

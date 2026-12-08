@@ -1,8 +1,8 @@
 using Monica.DevOps.FileOps.Models;
-using Monica.DevOps.FileOps.State;
+using Monica.DevOps.UI.FileOps.State;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.DevOps.FileOps.Components;
+namespace Monica.DevOps.UI.FileOps.Components;
 
 /// <summary>Filtered rows and capability counts over one accepted, sorted directory subset.</summary>
 public sealed class FileOpsInventoryView(IReadOnlyList<FileOpsEntrySummary> entries, FileOpsViewQuery query)

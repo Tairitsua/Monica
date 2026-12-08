@@ -2,12 +2,12 @@ using System.Collections.Immutable;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Extensions;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.Seeder.Models.Internal;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models.Internal;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.Seeder.Services.Support;
+namespace Monica.JobScheduler.Seeder.Services.Support;
 
 internal sealed class SeederState(SeederGraph graph, TimeProvider timeProvider, IRoleHealthStateProvider? roles = null) : ISeederState
 {

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.JSInterop;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.UISignalR.Support;
 using Xunit;
 
 namespace Test.Monica.SignalR.UI.UISignalR.Support;

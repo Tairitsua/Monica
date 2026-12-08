@@ -1,4 +1,4 @@
-namespace Monica.Framework.ChangeTracking.Abstractions;
+namespace Monica.ApplicationModel.ChangeTracking.Abstractions;
 
 public interface IChangeData<in TEntity> where TEntity : class, IChangeTrackedState
 {

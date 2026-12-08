@@ -1,4 +1,4 @@
-namespace Monica.Framework.UI.UIObservableInstance.Models;
+namespace Monica.UI.UIObservableInstance.Models;
 
 /// <summary>
 /// Health state enumeration for observable instances

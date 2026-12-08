@@ -1,6 +1,6 @@
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Exceptions;
+namespace Monica.Application.Invocation.Exceptions;
 
 /// <summary>Carries classified dependency evidence to the result boundary without exposing exception prose.</summary>
 /// <param name="failure">The typed failure description.</param>

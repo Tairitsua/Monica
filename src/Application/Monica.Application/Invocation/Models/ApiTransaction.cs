@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>Defines how one API invocation participates in its caller's transaction.</summary>
 public enum ApiTransaction

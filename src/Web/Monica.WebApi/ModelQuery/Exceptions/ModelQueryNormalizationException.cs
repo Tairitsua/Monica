@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Exceptions;
+namespace Monica.WebApi.ModelQuery.Exceptions;
 
 /// <summary>
 /// Exception thrown when an expression or query cannot be normalized or parsed.

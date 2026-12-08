@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Monica.DependencyInjection.Abstractions;
+namespace Monica.Core.DependencyInjection.Abstractions;
 
 /// <summary>
 /// Provides service resolution with per-instance caching.

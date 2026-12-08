@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Services.Support;
+namespace Monica.Application.Invocation.Services.Support;
 
 /// <summary>Enforces the limit on decoded bytes, including compressed and lengthless responses.</summary>
 internal sealed class BoundedResponseStream(Stream inner, long maximumBytes) : Stream

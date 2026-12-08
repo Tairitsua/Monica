@@ -1,4 +1,4 @@
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
 namespace Monica.Application.Annotations;
 

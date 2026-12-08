@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.Seeder.Services.Support;
+namespace Monica.JobScheduler.Seeder.Services.Support;
 
 internal sealed class SeederHealthCheck(ISeederState seederState) : IHealthCheck
 {

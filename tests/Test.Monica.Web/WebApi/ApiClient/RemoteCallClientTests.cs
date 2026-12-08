@@ -13,13 +13,14 @@ using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.DependencyInjection.Abstractions;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Annotations;
-using Monica.Invocation.Models;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Core.Execution.Abstractions;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Annotations;
+using Monica.Application.Invocation.Models;
 using Xunit;
 
-namespace Test.Monica.Invocation;
+namespace Test.Monica.Application.Invocation;
 
 public sealed class RemoteCallClientTests
 {
@@ -399,7 +400,7 @@ public sealed class RemoteCallClientTests
         : MonicaTestApplicationFactory<RemoteCallClientTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
-            TestTypeDiscovery.InNamespace("Test.Monica.Invocation");
+            TestTypeDiscovery.InNamespace("Test.Monica.Application.Invocation");
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {

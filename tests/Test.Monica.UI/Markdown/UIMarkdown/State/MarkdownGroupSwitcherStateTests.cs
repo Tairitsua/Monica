@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Facades;
 using Monica.Markdown.Models;
-using Monica.Markdown.UIMarkdown.State;
+using Monica.Markdown.UI.UIMarkdown.State;
 using NSubstitute;
 
 namespace Test.Monica.Markdown.UIMarkdown.State;

@@ -1,11 +1,11 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Modules;
-using Monica.StateStore.StackExchange.Connection;
+using Monica.StateStore.Redis.Connection;
 using NSubstitute;
 using StackExchange.Redis;
 using Xunit;
 
-namespace Test.Monica.StateStore.StackExchange.Connection;
+namespace Test.Monica.StateStore.Redis.Connection;
 
 public class RedisConnectionFactoryTests
 {

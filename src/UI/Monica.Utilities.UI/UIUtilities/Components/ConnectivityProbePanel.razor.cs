@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.Core.Results;
 using Monica.UI.Shared.Components.Visual;
-using Monica.Utilities.Connectivity.Models;
+using Monica.Utilities.UI.Connectivity.Models;
 
-namespace Monica.Utilities.UIUtilities.Components;
+namespace Monica.Utilities.UI.UIUtilities.Components;
 
 public partial class ConnectivityProbePanel
 {

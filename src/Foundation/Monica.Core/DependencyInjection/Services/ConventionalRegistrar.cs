@@ -2,15 +2,15 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Services.Support;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.DependencyInjection.Abstractions;
-using Monica.DependencyInjection.Annotations;
-using Monica.DependencyInjection.Models;
-using Monica.DependencyInjection.Models.Internal;
-using Monica.DependencyInjection.Services.Support;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Annotations;
+using Monica.Core.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Services.Support;
 using Monica.Modules;
 using Monica.Tool.Extensions;
 
-namespace Monica.DependencyInjection.Services;
+namespace Monica.Core.DependencyInjection.Services;
 /// <summary>
 /// Registers discovered Monica services using lifetime markers and exposure attributes.
 /// </summary>

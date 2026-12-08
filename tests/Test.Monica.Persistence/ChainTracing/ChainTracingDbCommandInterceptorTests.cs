@@ -8,16 +8,16 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Extensions;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
-using Monica.Framework.ChainTracing.Services;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Extensions;
+using Monica.ChainTracing.Models;
+using Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
+using Monica.ChainTracing.Services;
+using Monica.ChainTracing.Services.Support;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.Repository.ChainTracing;
 
 /// <summary>
 /// Verifies command-shape aggregation: batch writers repeating the same command inside one scope

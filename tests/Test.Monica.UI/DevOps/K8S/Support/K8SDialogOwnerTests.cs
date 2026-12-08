@@ -1,5 +1,5 @@
-using Monica.DevOps.K8S.Dialogs;
-using Monica.DevOps.K8S.Support;
+using Monica.DevOps.UI.K8S.Dialogs;
+using Monica.DevOps.UI.K8S.Support;
 using MudBlazor;
 using NSubstitute;
 using Xunit;

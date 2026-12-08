@@ -1,4 +1,4 @@
-namespace Monica.Markdown.UIMarkdown.Models;
+namespace Monica.Markdown.UI.UIMarkdown.Models;
 
 /// <summary>
 /// Represents a requested document that does not exist in the currently

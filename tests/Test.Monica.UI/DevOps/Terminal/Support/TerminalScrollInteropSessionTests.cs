@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using Monica.DevOps.Terminal.Support;
+using Monica.DevOps.UI.Terminal.Support;
 using Xunit;
 
 namespace Test.Monica.DevOps.Terminal.Support;

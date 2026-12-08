@@ -3,10 +3,10 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.EventBus.Models;
-using Monica.Framework.UI.UIEventBus.Models;
-using Monica.Framework.UI.UIEventBus.Support;
+using Monica.EventBus.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.Support;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>
 /// Holds detached EventBus captures and bounded observed changes for one circuit without owning component lifetimes.

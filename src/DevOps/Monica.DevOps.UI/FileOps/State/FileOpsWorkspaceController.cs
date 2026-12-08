@@ -1,7 +1,7 @@
 using Monica.DevOps.FileOps.Facades;
 using Monica.DevOps.FileOps.Models;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 /// <summary>Owns one FileOps visit's accepted evidence, draft and serialized facade operations.</summary>
 /// <remarks>Create this controller in the routed component; the facade is borrowed, never disposed.

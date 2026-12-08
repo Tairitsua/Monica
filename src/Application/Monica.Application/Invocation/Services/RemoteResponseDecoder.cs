@@ -6,12 +6,12 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Exceptions;
-using Monica.Invocation.Models;
-using Monica.Invocation.Services.Support;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Exceptions;
+using Monica.Application.Invocation.Models;
+using Monica.Application.Invocation.Services.Support;
 
-namespace Monica.Invocation.Services;
+namespace Monica.Application.Invocation.Services;
 
 internal sealed class RemoteResponseDecoder(
     IJsonSerializerOptionsProvider serializer,

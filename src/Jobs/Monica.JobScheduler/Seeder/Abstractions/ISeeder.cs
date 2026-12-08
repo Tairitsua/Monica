@@ -1,4 +1,4 @@
-namespace Monica.Framework.Seeder.Abstractions;
+namespace Monica.JobScheduler.Seeder.Abstractions;
 
 /// <summary>
 /// Defines one finite, idempotent seed operation executed after the host has started.

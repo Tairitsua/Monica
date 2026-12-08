@@ -1,4 +1,4 @@
-namespace Monica.Invocation.Models;
+namespace Monica.Application.Invocation.Models;
 
 /// <summary>
 /// Selects which API client transport implementation should be registered for a contract.

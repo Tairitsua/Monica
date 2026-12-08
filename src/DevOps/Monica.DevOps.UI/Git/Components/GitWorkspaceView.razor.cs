@@ -6,13 +6,13 @@ using Microsoft.JSInterop;
 using Monica.Core.Results;
 using Monica.DevOps.Git.Facades;
 using Monica.DevOps.Git.Models;
-using Monica.DevOps.Git.State;
-using Monica.DevOps.Git.Support;
-using Monica.DevOps.Localization;
+using Monica.DevOps.UI.Git.State;
+using Monica.DevOps.UI.Git.Support;
+using Monica.DevOps.UI.Localization;
 using Monica.UI.Shared.Services;
 using MudBlazor;
 
-namespace Monica.DevOps.Git.Components;
+namespace Monica.DevOps.UI.Git.Components;
 
 /// <summary>Composes each routed view and owns its detail reads and native confirmation lifetime.</summary>
 public partial class GitWorkspaceView

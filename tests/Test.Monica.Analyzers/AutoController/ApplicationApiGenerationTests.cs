@@ -71,7 +71,7 @@ public sealed class ApplicationApiGenerationTests
         var (protocol, _) = CompileBackend();
         var run = GeneratorTestHarness.RunWithReferences("""
             [assembly: Monica.Application.Annotations.ApplicationApiGenerationConfig(
-                Monica.Invocation.Models.ApiClientTransportKind.Http, typeof(Scenario.PublishedLanguages.DomainOrdering.Requests.QueryTotal))]
+                Monica.Application.Invocation.Models.ApiClientTransportKind.Http, typeof(Scenario.PublishedLanguages.DomainOrdering.Requests.QueryTotal))]
             """, [protocol], new ApiClientSourceGenerator(), new HttpApiControllerSourceGenerator());
         run.OutputErrors.Should().BeEmpty();
         run.GeneratedSources.Keys.Should().Contain("HttpOrderingQueryApiClient.g.cs");
@@ -82,7 +82,7 @@ public sealed class ApplicationApiGenerationTests
     public void Run_WhenGrpcIsSelected_ShouldRejectUnsupportedAdapter()
     {
         var run = GeneratorTestHarness.Run("""
-            [assembly: Monica.Application.Annotations.ApplicationApiGenerationConfig(Monica.Invocation.Models.ApiClientTransportKind.Grpc)]
+            [assembly: Monica.Application.Annotations.ApplicationApiGenerationConfig(Monica.Application.Invocation.Models.ApiClientTransportKind.Grpc)]
             """, new ApiClientSourceGenerator());
         run.RunResult.Diagnostics.Should().Contain(diagnostic => diagnostic.Id == "AC1004");
     }
@@ -152,7 +152,7 @@ public sealed class ApplicationApiGenerationTests
 
     private const string Host = """
         [assembly: Monica.Application.Annotations.ApplicationApiGenerationConfig(
-            Monica.Invocation.Models.ApiClientTransportKind.Local, typeof(Scenario.PublishedLanguages.DomainOrdering.Requests.QueryTotal),
+            Monica.Application.Invocation.Models.ApiClientTransportKind.Local, typeof(Scenario.PublishedLanguages.DomainOrdering.Requests.QueryTotal),
             HandlerAssemblies = new[] { typeof(Scenario.Handlers.TotalHandler) })]
         #if DEBUG
         [assembly: Monica.WebApi.Annotations.WebApiGenerationConfig]

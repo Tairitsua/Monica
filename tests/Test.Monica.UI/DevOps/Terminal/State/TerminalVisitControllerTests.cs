@@ -1,4 +1,4 @@
-using Monica.DevOps.Terminal.State;
+using Monica.DevOps.UI.Terminal.State;
 using Monica.UI.Shell.Support;
 using Test.Monica.DevOps.Terminal.Support;
 using Xunit;

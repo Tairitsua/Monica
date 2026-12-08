@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Monica.DependencyInjection.Services.Support;
+namespace Monica.Core.DependencyInjection.Services.Support;
 
 /// <summary>
 /// Resolves the diagnostics registry instance from the service collection during registration-time mutations.

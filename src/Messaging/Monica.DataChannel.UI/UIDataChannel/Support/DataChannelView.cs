@@ -7,7 +7,7 @@ using Monica.DataChannel.Models;
 using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.DataChannel.UIDataChannel.Support;
+namespace Monica.DataChannel.UI.UIDataChannel.Support;
 
 /// <summary>Derived directory and ledger evidence from one detached management capture.</summary>
 public sealed class DataChannelView

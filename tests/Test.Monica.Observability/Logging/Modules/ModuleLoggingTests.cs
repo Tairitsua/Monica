@@ -10,7 +10,7 @@ using Serilog.Core;
 using Serilog.Events;
 using Xunit;
 
-namespace Test.Monica.Framework.Logging.Modules;
+namespace Test.Monica.Logging.Modules;
 
 public sealed class ModuleLoggingTests
 {

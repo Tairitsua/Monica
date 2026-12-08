@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 
-namespace Monica.DevOps.Git.Support;
+namespace Monica.DevOps.UI.Git.Support;
 
 /// <summary>The three operational views in the Git workspace.</summary>
 public enum GitWorkspacePageKind

@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Abstractions;
+namespace Monica.ApplicationModel.ModelQuery.Abstractions;
 
 /// <summary>Optional, mutually exclusive field inclusion and exclusion parameters.</summary>
 public interface IFieldSelectionRequest

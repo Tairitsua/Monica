@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// Metadata describing a model whose properties are available for queries.

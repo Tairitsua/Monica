@@ -1,6 +1,6 @@
 using System.Globalization;
 using AwesomeAssertions;
-using Monica.Profiling.UIMemoryAnalysis.Support;
+using Monica.Profiling.UI.UIMemoryAnalysis.Support;
 using Xunit;
 
 namespace Test.Monica.Profiling.UIMemoryAnalysis.Support;

@@ -1,5 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 
 namespace Monica.Testing.BuildingBlocks;
 

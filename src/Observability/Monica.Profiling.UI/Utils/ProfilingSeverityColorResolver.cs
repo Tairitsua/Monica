@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Monica.Profiling.Utils;
+namespace Monica.Profiling.UI.Utils;
 
 internal static class ProfilingSeverityColorResolver
 {

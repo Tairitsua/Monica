@@ -1,6 +1,6 @@
 using Monica.DevOps.FileOps.Facades;
 
-namespace Monica.DevOps.FileOps.State;
+namespace Monica.DevOps.UI.FileOps.State;
 
 /// <summary>Owns one Files workbench session inside a Blazor circuit.</summary>
 /// <remarks>Sibling routes borrow the same controller and drafts. A confirmed departure ends the visit.

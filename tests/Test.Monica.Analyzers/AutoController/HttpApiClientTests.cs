@@ -6,9 +6,9 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.JsonSerialization.Converters;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
-using Monica.DependencyInjection.Abstractions;
-using Monica.DependencyInjection.Services;
-using Monica.Invocation.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Services;
+using Monica.Application.Invocation.Abstractions;
 using Xunit;
 
 namespace Test.Monica.Generators.AutoController;

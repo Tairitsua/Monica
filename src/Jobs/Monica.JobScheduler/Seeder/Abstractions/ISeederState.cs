@@ -1,6 +1,6 @@
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.Seeder.Abstractions;
+namespace Monica.JobScheduler.Seeder.Abstractions;
 
 /// <summary>
 /// Exposes the current host-owned seeder state without permitting consumers to mutate scheduler state.

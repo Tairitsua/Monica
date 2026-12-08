@@ -1,6 +1,6 @@
 using Monica.DevOps.K8S.Models;
 
-namespace Monica.DevOps.K8S.State;
+namespace Monica.DevOps.UI.K8S.State;
 
 /// <summary>Passive circuit-local workspace context. Stores no credentials and owns no provider or dialog work.</summary>
 public sealed class K8SNavigationState

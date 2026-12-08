@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.WebUtilities;
 
-namespace Monica.Framework.UI.UIEventBus.Support;
+namespace Monica.EventBus.UI.UIEventBus.Support;
 
 internal sealed class EventBusRouteQuery
 {

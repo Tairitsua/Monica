@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Monica.ModelQuery.Utils;
+namespace Monica.WebApi.ModelQuery.Utils;
 
 /// <summary>
 /// Used by DynamicLinq to generate lambda expressions.

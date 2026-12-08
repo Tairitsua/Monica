@@ -1,7 +1,7 @@
 using Monica.Core.Localization;
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.EventBus.Kafka.Localization;
+namespace Monica.Kafka.UI.Localization;
 
 /// <summary>
 /// Marker class for Kafka EventBus console localization resources.

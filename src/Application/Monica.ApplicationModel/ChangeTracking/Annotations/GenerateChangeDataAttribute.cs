@@ -1,4 +1,4 @@
-namespace Monica.Framework.ChangeTracking.Annotations;
+namespace Monica.ApplicationModel.ChangeTracking.Annotations;
 
 /// <summary>
 /// Marking entity classes requires generating the corresponding ChangeItemData class and Apply method

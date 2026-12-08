@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.WebUtilities;
 
-namespace Monica.Markdown.UIMarkdown.Models;
+namespace Monica.Markdown.UI.UIMarkdown.Models;
 
 /// <summary>
 /// Represents the shareable URL state of the markdown viewer page.

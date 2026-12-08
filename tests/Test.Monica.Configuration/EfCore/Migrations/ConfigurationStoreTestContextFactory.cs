@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.EfCore.DbContext;
-using Monica.DependencyInjection.Services;
+using Monica.Core.DependencyInjection.Services;
 using Monica.Modules;
 
 namespace Test.Monica.Configuration.EfCore;

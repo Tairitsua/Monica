@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using Monica.Core.TypeDiscovery.Abstractions;
 
-namespace Monica.Framework.Seeder.Models.Internal;
+namespace Monica.JobScheduler.Seeder.Models.Internal;
 
 internal sealed record SeederDescriptor(
     Type SeederType,

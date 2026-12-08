@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
-using Monica.Framework.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Abstractions;
 
-namespace Monica.Framework.Seeder.Services;
+namespace Monica.JobScheduler.Seeder.Services;
 
 /// <summary>
 /// Base class for a finite, idempotent seed operation scheduled after application startup.

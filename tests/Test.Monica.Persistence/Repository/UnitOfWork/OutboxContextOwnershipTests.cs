@@ -10,7 +10,7 @@ using Monica.ApplicationModel.Models;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Framework.UI.UIObservableInstance.Support;
+namespace Monica.UI.UIObservableInstance.Support;
 
 internal static class ObservableMarkup
 {

@@ -5,11 +5,11 @@ using Microsoft.Extensions.Options;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.HostedService.Models;
 using Monica.Core.ObservableInstance.Abstractions;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.Seeder.Services.Support;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
 
-namespace Monica.Framework.Seeder.Services;
+namespace Monica.JobScheduler.Seeder.Services;
 
 internal sealed class SeederBackgroundService(
     IHostApplicationLifetime applicationLifetime,

@@ -1,9 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Results;
-using Monica.DependencyInjection.Facades;
-using Monica.Framework.UI.UIDependencyInjection.Models;
+using Monica.Core.DependencyInjection.Facades;
+using Monica.UI.UIDependencyInjection.Models;
 
-namespace Monica.Framework.UI.UIDependencyInjection.State;
+namespace Monica.UI.UIDependencyInjection.State;
 
 internal sealed class DependencyInjectionPageSession(IServiceProvider services)
 {

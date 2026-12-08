@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Entity.Abstractions.Auditing;
 using Monica.Repository.Persistence.Services;

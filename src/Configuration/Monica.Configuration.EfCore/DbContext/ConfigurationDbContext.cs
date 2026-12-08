@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Monica.EntityFrameworkCore.Extensions;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Configuration.EfCore.Entities;
 using Monica.Configuration.Models;
 using Monica.Repository.Persistence.Services;

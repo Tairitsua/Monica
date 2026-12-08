@@ -1,7 +1,7 @@
 using Monica.EventBus.Models;
-using Monica.Framework.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.Models;
 
-namespace Monica.Framework.UI.UIEventBus.Support;
+namespace Monica.EventBus.UI.UIEventBus.Support;
 
 internal enum EventBusCoverage
 {

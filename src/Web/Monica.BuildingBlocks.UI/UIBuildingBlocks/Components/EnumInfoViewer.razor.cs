@@ -7,13 +7,13 @@ using Microsoft.JSInterop;
 using Monica.BuildingBlocks.Facades;
 using Monica.BuildingBlocks.Models;
 using Monica.Core.Results;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
-using Monica.Framework.UI.UIBuildingBlocks.State;
+using Monica.BuildingBlocks.UI.Localization;
+using Monica.BuildingBlocks.UI.Pages;
+using Monica.BuildingBlocks.UI.UIBuildingBlocks.State;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Components;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Components;
 
 public partial class EnumInfoViewer : IAsyncDisposable
 {

@@ -1,6 +1,6 @@
 using Monica.EventBus.Models;
 
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>
 /// A detached EventBus capture whose subscription-derived aggregates refer to the same captured handler set.

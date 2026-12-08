@@ -4,7 +4,7 @@ using Monica.Modules;
 using Monica.Locker.EfCore;
 using Microsoft.EntityFrameworkCore;
 using Monica.EntityFrameworkCore.Extensions;
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.JobScheduler.EfCore.Entities;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;

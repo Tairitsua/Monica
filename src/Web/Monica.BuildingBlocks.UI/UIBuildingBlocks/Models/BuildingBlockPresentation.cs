@@ -2,7 +2,7 @@ using Monica.BuildingBlocks.Models;
 using Monica.Core.ApplicationRoles;
 using Monica.UI.Icons;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Models;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
 internal static class BuildingBlockPresentation
 {

@@ -2,9 +2,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.Pages;
-using Monica.Framework.UI.UIExecutionPipeline.State;
+using Monica.UI.Localization;
+using Monica.UI.Pages;
+using Monica.UI.UIExecutionPipeline.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 using MudBlazor;
@@ -47,7 +47,7 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<ExecutionPipelineResource>(
-                    "Monica.Framework.UI.ExecutionPipeline", "Navigation:Category", 20,
+                    "Monica.UI.ExecutionPipeline", "Navigation:Category", 20,
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 

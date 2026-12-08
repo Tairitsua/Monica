@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Components;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models;
 using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Visual;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UISeeder.Support;
+namespace Monica.JobScheduler.UI.UISeeder.Support;
 
 /// <summary>
 /// Maps Seeder diagnostics states onto MudBlazor's shared semantic presentation roles.

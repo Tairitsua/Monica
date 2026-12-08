@@ -2,7 +2,7 @@ using System.Text;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 
-namespace Monica.Framework.UI.UILogging.Models;
+namespace Monica.Logging.UI.UILogging.Models;
 
 /// <summary>
 /// A reader-owned bounded physical-line buffer. Snapshots and their lines are detached and immutable.

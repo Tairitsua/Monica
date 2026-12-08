@@ -9,14 +9,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Extensions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Extensions;
+using Monica.ChainTracing.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.Repository.ChainTracing;
 
 /// <summary>
 /// Exercises real EF async interceptor composition and the business execution boundary used by jobs

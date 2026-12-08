@@ -10,9 +10,9 @@ using Monica.Modules;
 using Monica.UI.Icons;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
-using Monica.ServiceDiscovery.UIServiceDiscovery.State;
+using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 
-namespace Monica.ServiceDiscovery.UIServiceDiscovery.Workbench;
+namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
 
 internal sealed record DiscoveryContext(DiscoveryWorkbench Owner);
 

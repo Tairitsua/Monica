@@ -1,7 +1,7 @@
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Models;
 
-namespace Monica.Framework.ChainTracing.Extensions;
+namespace Monica.ChainTracing.Extensions;
 
 /// <summary>
 /// Extension methods for chain tracing.

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.Profiling.ExecutionTiming.Facades;
 
-namespace Monica.Profiling.UIExecutionTiming.State;
+namespace Monica.Profiling.UI.UIExecutionTiming.State;
 
 /// <summary>
 /// Creates page-owned execution timing state so periodic work ends with the rendered page.

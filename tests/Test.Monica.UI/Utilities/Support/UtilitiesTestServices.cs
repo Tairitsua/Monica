@@ -2,12 +2,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.Testing.Localization;
-using Monica.Utilities.Connectivity.Facades;
-using Monica.Utilities.Connectivity.Services;
-using Monica.Utilities.Localization;
-using Monica.Utilities.Text.Facades;
-using Monica.Utilities.Text.Services;
-using Monica.Utilities.UIUtilities.State;
+using Monica.Utilities.UI.Connectivity.Facades;
+using Monica.Utilities.UI.Connectivity.Services;
+using Monica.Utilities.UI.Localization;
+using Monica.Utilities.UI.Text.Facades;
+using Monica.Utilities.UI.Text.Services;
+using Monica.Utilities.UI.UIUtilities.State;
 
 namespace Test.Monica.Utilities.Support;
 

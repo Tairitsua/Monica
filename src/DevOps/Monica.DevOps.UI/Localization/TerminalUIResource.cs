@@ -1,6 +1,6 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.DevOps.Localization;
+namespace Monica.DevOps.UI.Localization;
 
 /// <summary>
 /// Localized navigation and presentation text for the Terminal workbench.

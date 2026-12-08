@@ -1,0 +1,9 @@
+@using Monica.UI.UIObservableInstance.Support
+@attribute [Route(PAGE_URL)]
+@inject NavigationManager Navigation
+
+@code {
+    public const string PAGE_URL = "/observable-instance-monitor/instances";
+
+    protected override void OnInitialized() => ObservableViewQuery.Redirect(Navigation, grouped: false);
+}

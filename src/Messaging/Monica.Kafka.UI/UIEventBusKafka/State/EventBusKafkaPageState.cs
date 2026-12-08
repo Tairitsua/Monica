@@ -4,11 +4,11 @@ using Microsoft.Extensions.Localization;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Facades;
-using Monica.EventBus.Kafka.Localization;
+using Monica.Kafka.UI.Localization;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.UIEventBusKafka.Workspaces;
+using Monica.Kafka.UI.UIEventBusKafka.Workspaces;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.State;
+namespace Monica.Kafka.UI.UIEventBusKafka.State;
 
 /// <summary>
 /// Page state for the Kafka EventBus console.

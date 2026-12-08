@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Annotations;
+namespace Monica.ApplicationModel.ModelQuery.Annotations;
 
 /// <summary>
 /// Configures query metadata for a model type. Unspecified settings inherit the module options.

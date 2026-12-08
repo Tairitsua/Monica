@@ -4,13 +4,13 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Localization;
 using Microsoft.Net.Http.Headers;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.UISwagger.Models;
+using Monica.WebApi.UI.Localization;
+using Monica.WebApi.UI.UISwagger.Models;
 using Monica.UI.Theming;
 using Monica.WebApi.Swagger.Abstractions;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
-namespace Monica.Framework.UI.UISwagger.Support;
+namespace Monica.WebApi.UI.UISwagger.Support;
 
 /// <summary>
 /// Adds per-request localization and mounted URLs to the host's original Swagger index template.

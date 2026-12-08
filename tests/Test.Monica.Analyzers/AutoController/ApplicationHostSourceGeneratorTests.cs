@@ -197,7 +197,7 @@ public sealed class ApplicationHostSourceGeneratorTests
             .And.Contain("ApiHttpEndpoint(\"POST\", \"api/v2/Ordering/queries/Total\", false, true)")
             .And.Contain("ApiHttpEndpoint(\"GET\", \"api/v2/Ordering/queries/ChatTotal\", true, false)")
             .And.Contain("cancellationToken, _transaction);")
-            .And.Contain("IOrderingQueryApi WithTransaction(global::Monica.Invocation.Models.ApiTransaction transaction)")
+            .And.Contain("IOrderingQueryApi WithTransaction(global::Monica.Application.Invocation.Models.ApiTransaction transaction)")
             .And.NotContain("LocalApiClient").And.NotContain("HttpApiClient");
         var receiver = run.GeneratedSources["HttpEndpointQueryOrdering.g.cs"];
         receiver.Should().Contain("ApplicationApiReceiver(typeof(global::Scenario.PublishedLanguages.DomainOrdering.Requests.QueryGetTotal))")
@@ -215,7 +215,7 @@ public sealed class ApplicationHostSourceGeneratorTests
         var source = Host + """
 
             [assembly: Monica.Application.Annotations.ApplicationApiGenerationConfig(
-                Monica.Invocation.Models.ApiClientTransportKind.Local,
+                Monica.Application.Invocation.Models.ApiClientTransportKind.Local,
                 typeof(Scenario.PublishedLanguages.DomainOrdering.Requests.QueryGetTotal))]
             [assembly: Monica.WebApi.Annotations.WebApiGenerationConfig]
             """;

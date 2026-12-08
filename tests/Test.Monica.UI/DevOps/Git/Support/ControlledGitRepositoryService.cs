@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Facades;
 using Monica.DevOps.Git.Models;
-using Monica.DevOps.Git.State;
+using Monica.DevOps.UI.Git.State;
 using Monica.Modules;
 
 namespace Test.Monica.DevOps.Git.Support;

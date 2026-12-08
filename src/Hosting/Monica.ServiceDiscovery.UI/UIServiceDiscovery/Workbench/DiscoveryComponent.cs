@@ -2,12 +2,12 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.Core.ApplicationRoles;
-using Monica.ServiceDiscovery.Localization;
+using Monica.ServiceDiscovery.UI.Localization;
 using Monica.ServiceDiscovery.Models;
-using Monica.ServiceDiscovery.UIServiceDiscovery.State;
+using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 using Monica.UI.Shared.Services;
 
-namespace Monica.ServiceDiscovery.UIServiceDiscovery.Workbench;
+namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
 
 /// <summary>Shared formatting used by the five service discovery diagnostic views.</summary>
 public abstract class DiscoveryComponent : ComponentBase

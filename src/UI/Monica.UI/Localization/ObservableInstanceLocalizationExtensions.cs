@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using Monica.Framework.UI.UIObservableInstance.Models;
+using Monica.UI.UIObservableInstance.Models;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.UI.Localization;
+namespace Monica.UI.Localization;
 
 /// <summary>
 /// Provides display text helpers for observable-instance UI localization.

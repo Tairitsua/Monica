@@ -1,6 +1,6 @@
 using Monica.DevOps.K8S.Models;
 
-namespace Monica.DevOps.K8S.State;
+namespace Monica.DevOps.UI.K8S.State;
 
 internal readonly record struct K8SResourceIdentity(string Namespace, K8SResourceType ResourceType, string Name)
 {

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Monica.Modules;
 using StackExchange.Redis;
 
-namespace Monica.StateStore.StackExchange.Connection;
+namespace Monica.StateStore.Redis.Connection;
 
 /// <summary>
 /// Creates Redis data connections and retains Sentinel discovery connections for their failover lifecycle.

@@ -1,8 +1,8 @@
 using Monica.DevOps.K8S.Models;
-using Monica.DevOps.K8S.State;
-using static Monica.DevOps.K8S.Support.K8SInventoryPresentation;
+using Monica.DevOps.UI.K8S.State;
+using static Monica.DevOps.UI.K8S.Support.K8SInventoryPresentation;
 
-namespace Monica.DevOps.K8S.Support;
+namespace Monica.DevOps.UI.K8S.Support;
 
 /// <summary>Applies the draft namespace and name rules to captured topology without contacting Kubernetes.</summary>
 internal sealed class K8SGuardrailImpact(K8SNamespaceEvidence evidence, K8SRuntimeConfig draft, K8SWorkspaceContext? active)

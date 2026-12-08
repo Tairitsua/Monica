@@ -1,10 +1,10 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.DependencyInjection.Models;
-using Monica.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Models.Internal;
 using Monica.Tool.Extensions;
 
-namespace Monica.DependencyInjection.Services.Support;
+namespace Monica.Core.DependencyInjection.Services.Support;
 
 /// <summary>
 /// Tracks conventional-registration metadata and materializes a final diagnostics snapshot from the service collection.

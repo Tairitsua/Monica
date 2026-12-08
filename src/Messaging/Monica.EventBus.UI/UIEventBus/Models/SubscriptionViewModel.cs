@@ -2,7 +2,7 @@ using Monica.EventBus.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
 using MudBlazor;
 
-namespace Monica.Framework.UI.UIEventBus.Models;
+namespace Monica.EventBus.UI.UIEventBus.Models;
 
 /// <summary>
 /// UI friendly subscription view model

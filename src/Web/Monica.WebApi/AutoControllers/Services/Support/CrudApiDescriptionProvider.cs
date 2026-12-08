@@ -2,7 +2,7 @@ using System.Reflection;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Monica.Core.Results;
-using Monica.ModelQuery.Abstractions;
+using Monica.ApplicationModel.ModelQuery.Abstractions;
 using Monica.Tool.Extensions;
 using Monica.WebApi.Annotations;
 using Monica.WebApi.AutoControllers.Abstractions;

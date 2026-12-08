@@ -6,11 +6,11 @@ using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Constants;
 using Monica.EventBus.Models;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.UIEventBus.Models;
+using Monica.EventBus.UI.Localization;
+using Monica.EventBus.UI.UIEventBus.Models;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>
 /// Queries this host's EventBus subscriptions and owns broadcast change feeds for monitor consumers.

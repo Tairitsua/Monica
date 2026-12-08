@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Identity.Models;
 using Monica.Modules;
-using Monica.SignalR.UISignalR.Support;
+using Monica.SignalR.UI.UISignalR.Support;
 using AwesomeAssertions;
 using Xunit;
 

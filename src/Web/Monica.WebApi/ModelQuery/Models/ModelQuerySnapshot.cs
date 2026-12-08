@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// Immutable host-owned metadata for one model type and its queryable fields.

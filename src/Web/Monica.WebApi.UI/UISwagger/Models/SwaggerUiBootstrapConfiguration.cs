@@ -1,6 +1,6 @@
 using Monica.UI.Theming;
 
-namespace Monica.Framework.UI.UISwagger.Models;
+namespace Monica.WebApi.UI.UISwagger.Models;
 
 internal sealed record SwaggerUiBootstrapConfiguration(
     IReadOnlyList<SwaggerUiNavigationLink> Buttons,

@@ -2,7 +2,7 @@ using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using Monica.Markdown.UIMarkdown.Interop;
+using Monica.Markdown.UI.UIMarkdown.Interop;
 using Test.Monica.Markdown.Support;
 
 namespace Test.Monica.Markdown.UIMarkdown.Interop;

@@ -1,10 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Mediator;
 using Monica.Core.Results.Abstractions;
-using Monica.DependencyInjection.Abstractions;
-using Monica.Invocation.Services;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Application.Invocation.Services;
 
-namespace Monica.Invocation.Abstractions;
+namespace Monica.Application.Invocation.Abstractions;
 
 /// <summary>
 /// Base type for explicitly selected in-process application API clients.

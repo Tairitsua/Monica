@@ -1,7 +1,7 @@
 using Monica.BuildingBlocks.Models;
 using Monica.Core.Results;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Services;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
 
 // Scoped to the interactive circuit so all three pages share the last successful observation.
 internal sealed class BuildingBlocksSession(IBuildingBlocksUiDataSource source)

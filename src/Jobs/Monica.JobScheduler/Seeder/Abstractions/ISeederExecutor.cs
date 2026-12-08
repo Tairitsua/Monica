@@ -1,6 +1,6 @@
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.Seeder.Abstractions;
+namespace Monica.JobScheduler.Seeder.Abstractions;
 
 /// <summary>Runs explicitly selected seeders through the current host's native execution pipeline.</summary>
 public interface ISeederExecutor

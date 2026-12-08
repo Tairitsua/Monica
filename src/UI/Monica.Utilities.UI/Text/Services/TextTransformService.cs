@@ -1,9 +1,9 @@
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Monica.Utilities.Text.Models;
+using Monica.Utilities.UI.Text.Models;
 
-namespace Monica.Utilities.Text.Services;
+namespace Monica.Utilities.UI.Text.Services;
 
 /// <summary>
 /// Performs escaped-text decoding and JSON formatting for the utilities toolbox.

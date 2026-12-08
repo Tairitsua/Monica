@@ -1,4 +1,4 @@
-using Monica.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 
 namespace Monica.Repository.Persistence.Abstractions;

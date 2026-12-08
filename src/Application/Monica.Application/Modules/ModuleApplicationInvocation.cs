@@ -4,9 +4,9 @@ using Monica.ApplicationModel.Abstractions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Models;
-using Monica.Invocation.Services;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Models;
+using Monica.Application.Invocation.Services;
 
 namespace Monica.Modules;
 

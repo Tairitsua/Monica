@@ -1,5 +1,5 @@
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder;
 using Monica.Modules;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.BuildingBlocks.Services.Support;

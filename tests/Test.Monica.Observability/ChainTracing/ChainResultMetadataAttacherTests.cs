@@ -10,14 +10,14 @@ using Monica.Core.ExceptionHandling.Exceptions;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
 using Monica.Core.Results;
-using Monica.Framework.ChainTracing.Extensions;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Services;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Extensions;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services;
+using Monica.ChainTracing.Services.Support;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.ChainTracing;
 
 public sealed class ChainResultMetadataAttacherTests
 {

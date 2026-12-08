@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using Monica.Framework.ChainTracing.Models;
+using Monica.ChainTracing.Models;
 
-namespace Monica.Framework.ChainTracing.Services.Support;
+namespace Monica.ChainTracing.Services.Support;
 
 /// <summary>Creates captured database leaves without changing the ambient business node.</summary>
 internal sealed class DatabaseTraceRecorder(AsyncLocalChainTracingService tracing)

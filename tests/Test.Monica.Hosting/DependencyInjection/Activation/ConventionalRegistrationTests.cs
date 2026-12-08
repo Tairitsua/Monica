@@ -4,14 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
-using Monica.DependencyInjection.Abstractions;
-using Monica.DependencyInjection.Annotations;
-using Monica.DependencyInjection.Facades;
-using Monica.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.Core.DependencyInjection.Annotations;
+using Monica.Core.DependencyInjection.Facades;
+using Monica.Core.DependencyInjection.Models;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.DependencyInjection.Activation;
+namespace Test.Monica.Core.DependencyInjection.Activation;
 
 public sealed class ConventionalRegistrationTests
 {
@@ -103,7 +103,7 @@ public sealed class ConventionalRegistrationTests
     {
         var builder = Host.CreateApplicationBuilder();
         beforeMonica?.Invoke(builder.Services);
-        builder.AddMonicaWithTestDiscovery(typeof(ConventionalRegistrationTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.DependencyInjection"), monica =>
+        builder.AddMonicaWithTestDiscovery(typeof(ConventionalRegistrationTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Core.DependencyInjection"), monica =>
         {
             monica.ConfigureTypeDiscovery(options => options
                 .ExcludeDefault()

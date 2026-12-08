@@ -1,7 +1,7 @@
 using Monica.Markdown.Models;
 using Monica.Tool.Algorithms.Trees;
 
-namespace Monica.Markdown.UIMarkdown.Models;
+namespace Monica.Markdown.UI.UIMarkdown.Models;
 
 internal sealed record MarkdownTranslationRow(string Path, IReadOnlyDictionary<string, MarkdownDocument> Translations);
 

@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Monica.Framework.ChainTracing.Extensions;
+using Monica.Repository.ChainTracing.Extensions;
 
-namespace Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
+namespace Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
 
 /// <summary>Host-owned EF options contribution, also used by standard pooled and factory registrations.</summary>
 internal sealed class ChainTracingDbContextOptionsConfiguration<TContext> : IDbContextOptionsConfiguration<TContext>

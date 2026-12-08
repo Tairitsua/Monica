@@ -2,10 +2,10 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Markdown.Facades;
 using Monica.Markdown.Models;
-using Monica.Markdown.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Modules;
 
-namespace Monica.Markdown.UIMarkdown.State;
+namespace Monica.Markdown.UI.UIMarkdown.State;
 
 /// <summary>
 /// Creates search state whose asynchronous lifetime is owned by the rendering dialog.

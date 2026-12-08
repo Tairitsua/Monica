@@ -1,6 +1,6 @@
 using Monica.Core.TypeDiscovery.Models;
 
-namespace Monica.DependencyInjection.Abstractions.Internal;
+namespace Monica.Core.DependencyInjection.Abstractions.Internal;
 
 internal interface IExposedServiceTypesProvider
 {

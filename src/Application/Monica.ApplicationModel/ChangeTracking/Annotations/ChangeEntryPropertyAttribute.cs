@@ -1,4 +1,4 @@
-namespace Monica.Framework.ChangeTracking.Annotations;
+namespace Monica.ApplicationModel.ChangeTracking.Annotations;
 
 /// <summary>
 /// Used to configure the property behavior when ChangeItemData is generated

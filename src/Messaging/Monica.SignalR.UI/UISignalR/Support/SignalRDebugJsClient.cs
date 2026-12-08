@@ -1,11 +1,11 @@
 using System.Text.Json;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
-using Monica.SignalR.Localization;
+using Monica.SignalR.UI.Localization;
 using Monica.SignalR.Models;
-using Monica.SignalR.UISignalR.Models;
+using Monica.SignalR.UI.UISignalR.Models;
 
-namespace Monica.SignalR.UISignalR.Support;
+namespace Monica.SignalR.UI.UISignalR.Support;
 
 /// <summary>
 /// Encapsulates browser-side SignalR debug interactions and JavaScript callbacks.

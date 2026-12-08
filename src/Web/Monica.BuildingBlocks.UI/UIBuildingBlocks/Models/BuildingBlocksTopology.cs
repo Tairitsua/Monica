@@ -1,7 +1,7 @@
 using Monica.BuildingBlocks.Models;
-using static Monica.Framework.UI.UIBuildingBlocks.Models.BuildingBlockPresentation;
+using static Monica.BuildingBlocks.UI.UIBuildingBlocks.Models.BuildingBlockPresentation;
 
-namespace Monica.Framework.UI.UIBuildingBlocks.Models;
+namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
 internal sealed class BuildingBlocksTopology
 {

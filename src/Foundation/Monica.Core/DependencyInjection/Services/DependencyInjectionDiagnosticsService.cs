@@ -1,7 +1,7 @@
-using Monica.DependencyInjection.Models;
-using Monica.DependencyInjection.Services.Support;
+using Monica.Core.DependencyInjection.Models;
+using Monica.Core.DependencyInjection.Services.Support;
 
-namespace Monica.DependencyInjection.Services;
+namespace Monica.Core.DependencyInjection.Services;
 
 /// <summary>
 /// Provides finalized dependency-injection diagnostics snapshots to facades.

@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Services;
+namespace Monica.Application.Invocation.Services;
 
 internal static class ApiTransactionPolicy
 {

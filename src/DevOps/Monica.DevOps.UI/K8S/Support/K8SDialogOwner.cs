@@ -1,6 +1,6 @@
 using MudBlazor;
 
-namespace Monica.DevOps.K8S.Support;
+namespace Monica.DevOps.UI.K8S.Support;
 
 /// <summary>Owns native dialog references, results and renderer close dispatches for one K8S visit.</summary>
 /// <remarks>Call on the component dispatcher and supply its <c>InvokeAsync</c> delegate. The dialog service is

@@ -1,16 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.DependencyInjection.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Extensions;
-using Monica.Framework.ChainTracing.Models;
+using Monica.Core.DependencyInjection.Abstractions;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Extensions;
+using Monica.Repository.ChainTracing.Extensions;
+using Monica.ChainTracing.Models;
 using Monica.Modules;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.Repository.ChainTracing;
 
 public sealed class ChainTracingEfOptionsTests
 {

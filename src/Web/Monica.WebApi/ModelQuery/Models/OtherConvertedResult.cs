@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 internal class FieldResult
 {

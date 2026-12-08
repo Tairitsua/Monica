@@ -1,7 +1,7 @@
 using Monica.DevOps.K8S.Models;
-using static Monica.DevOps.K8S.Support.K8SInventoryPresentation;
+using static Monica.DevOps.UI.K8S.Support.K8SInventoryPresentation;
 
-namespace Monica.DevOps.K8S.Support;
+namespace Monica.DevOps.UI.K8S.Support;
 
 /// <summary>Derived views of one complete namespace capture, shared by both operational workbenches.</summary>
 internal sealed class K8SNamespaceEvidence

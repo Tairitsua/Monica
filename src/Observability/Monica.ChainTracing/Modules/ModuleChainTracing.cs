@@ -6,11 +6,11 @@ using Monica.Core.Execution;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Providers.AspNetCore;
-using Monica.Framework.ChainTracing.Providers.Execution;
-using Monica.Framework.ChainTracing.Services;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Providers.AspNetCore;
+using Monica.ChainTracing.Providers.Execution;
+using Monica.ChainTracing.Services;
+using Monica.ChainTracing.Services.Support;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

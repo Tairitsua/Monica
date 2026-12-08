@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Models;
 
-namespace Monica.ServiceDiscovery.UIServiceDiscovery.Support;
+namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
 
 public sealed class ServiceInstanceEvictionTracker(IOptions<ModuleServiceDiscoveryUIOption> uiOptions)
 {

@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Components;
 using Monica.Markdown.Models;
-using Monica.Markdown.UIMarkdown.State;
+using Monica.Markdown.UI.UIMarkdown.State;
 using MudBlazor;
 
-namespace Monica.Markdown.UIMarkdown.Dialogs;
+namespace Monica.Markdown.UI.UIMarkdown.Dialogs;
 
 /// <summary>A native group selector whose refresh work is owned by this dialog instance.</summary>
 public partial class DocumentGroupSwitcherDialog : IAsyncDisposable

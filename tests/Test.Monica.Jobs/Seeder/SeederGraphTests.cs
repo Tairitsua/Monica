@@ -1,12 +1,12 @@
 using AwesomeAssertions;
-using Monica.Framework.Seeder.Abstractions;
-using Monica.Framework.Seeder.Annotations;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.Seeder.Models.Internal;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Annotations;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models.Internal;
 using Monica.Modules;
 using Xunit;
 
-namespace Test.Monica.Framework.Seeder;
+namespace Test.Monica.JobScheduler.Seeder;
 
 public sealed class SeederGraphTests
 {

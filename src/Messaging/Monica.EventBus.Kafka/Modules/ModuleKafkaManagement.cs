@@ -11,7 +11,7 @@ using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Abstractions;
 using Monica.EventBus.Kafka.Facades;
-using Monica.Kafka.Management.Localization;
+using Monica.EventBus.Kafka.Localization;
 using Monica.EventBus.Kafka.Models;
 using Monica.EventBus.Kafka.Providers.ConfluentKafka;
 using Monica.EventBus.Kafka.Services;

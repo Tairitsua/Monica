@@ -6,7 +6,7 @@ using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Identity.Models;
 using Monica.Modules;
 
-namespace Monica.SignalR.UISignalR.Support;
+namespace Monica.SignalR.UI.UISignalR.Support;
 
 /// <summary>
 /// A freshly minted SignalR debug test-user token.

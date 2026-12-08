@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Monica.Core.Results;
 using Monica.Modules;
-using Monica.Utilities.Connectivity.Models;
+using Monica.Utilities.UI.Connectivity.Models;
 using Test.Monica.Utilities.Support;
 using Xunit;
 

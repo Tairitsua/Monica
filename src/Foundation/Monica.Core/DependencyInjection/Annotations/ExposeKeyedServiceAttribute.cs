@@ -1,7 +1,7 @@
-using Monica.DependencyInjection.Abstractions.Internal;
-using Monica.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Abstractions.Internal;
+using Monica.Core.DependencyInjection.Models.Internal;
 
-namespace Monica.DependencyInjection.Annotations;
+namespace Monica.Core.DependencyInjection.Annotations;
 
 /// <summary>
 /// Declares a keyed service exposure for the annotated implementation type.

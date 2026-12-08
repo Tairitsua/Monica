@@ -1,10 +1,10 @@
 using Monica.Core.TypeDiscovery.Models;
-using Monica.DependencyInjection.Abstractions.Internal;
-using Monica.DependencyInjection.Annotations;
-using Monica.DependencyInjection.Models.Internal;
+using Monica.Core.DependencyInjection.Abstractions.Internal;
+using Monica.Core.DependencyInjection.Annotations;
+using Monica.Core.DependencyInjection.Models.Internal;
 using Monica.Tool.Extensions;
 
-namespace Monica.DependencyInjection.Services.Support;
+namespace Monica.Core.DependencyInjection.Services.Support;
 
 internal static class ExposedServiceExplorer
 {

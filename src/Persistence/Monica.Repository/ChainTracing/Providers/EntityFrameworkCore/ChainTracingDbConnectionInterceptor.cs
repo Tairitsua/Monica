@@ -2,10 +2,10 @@ using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services.Support;
 
-namespace Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
+namespace Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
 
 /// <summary>Measures logical connection opening without interpreting it as physical connection or pool wait.</summary>
 internal sealed class ChainTracingDbConnectionInterceptor(DatabaseTraceRecorder recorder,

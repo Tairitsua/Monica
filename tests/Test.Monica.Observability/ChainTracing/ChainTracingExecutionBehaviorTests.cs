@@ -2,13 +2,13 @@ using AwesomeAssertions;
 using Monica.Core.Execution;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
-using Monica.Framework.ChainTracing.Abstractions;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Providers.Execution;
-using Monica.Invocation.Abstractions;
+using Monica.ChainTracing.Abstractions;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Providers.Execution;
+using Monica.Core.Execution.Abstractions;
 using Xunit;
 
-namespace Test.Monica.Framework.ChainTracing;
+namespace Test.Monica.ChainTracing;
 
 public sealed class ChainTracingExecutionBehaviorTests
 {

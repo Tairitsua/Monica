@@ -4,7 +4,7 @@ using Monica.Modules;
 using Monica.Profiling.ExecutionTiming.Facades;
 using Monica.Profiling.ExecutionTiming.Models;
 
-namespace Monica.Profiling.UIExecutionTiming.State;
+namespace Monica.Profiling.UI.UIExecutionTiming.State;
 
 /// <summary>
 /// Owns a rendered page's retained timing snapshot and polling loop, not the host's measurements.

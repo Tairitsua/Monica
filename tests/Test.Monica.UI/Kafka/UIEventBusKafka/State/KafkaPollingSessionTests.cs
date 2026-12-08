@@ -3,7 +3,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Facades;
 using Monica.EventBus.Kafka.Models;
-using Monica.EventBus.Kafka.UIEventBusKafka.State;
+using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.Modules;
 using Xunit;
 

@@ -2,10 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution;
 using Monica.Core.Mediator;
 using Monica.Core.Results.Abstractions;
-using Monica.Invocation.Abstractions;
-using Monica.Invocation.Models;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Application.Invocation.Models;
 
-namespace Monica.Invocation.Services;
+namespace Monica.Application.Invocation.Services;
 
 /// <summary>Local adapter that joins an active unit of work or owns a fresh invocation scope.</summary>
 internal sealed class MediatorLocalApiInvoker(IServiceProvider services, IServiceScopeFactory scopes, ExecutionScopeContext operation) : ILocalApiInvoker

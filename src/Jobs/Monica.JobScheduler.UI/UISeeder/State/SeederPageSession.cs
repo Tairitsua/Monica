@@ -1,8 +1,8 @@
 using Monica.Core.Results;
-using Monica.Framework.Seeder.Models;
-using Monica.Framework.UI.UISeeder.Support;
+using Monica.JobScheduler.Seeder.Models;
+using Monica.JobScheduler.UI.UISeeder.Support;
 
-namespace Monica.Framework.UI.UISeeder.State;
+namespace Monica.JobScheduler.UI.UISeeder.State;
 
 /// <summary>
 /// Describes the availability of the first current-host Seeder diagnostics snapshot.

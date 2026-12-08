@@ -1,6 +1,6 @@
 using Monica.Core.Localization.Abstractions;
 
-namespace Monica.Profiling.Localization;
+namespace Monica.Profiling.UI.Localization;
 
 /// <summary>
 /// Marker class for profiling UI copy that must remain available when an optional profiling page is not enabled.

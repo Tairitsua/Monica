@@ -7,13 +7,13 @@ using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
 using Monica.Modules;
 using Monica.StateStore.Models;
-using Monica.StateStore.StackExchange;
-using Monica.StateStore.StackExchange.Scripts;
+using Monica.StateStore.Redis;
+using Monica.StateStore.Redis.Scripts;
 using NSubstitute;
 using StackExchange.Redis;
 using Xunit;
 
-namespace Test.Monica.StateStore.StackExchange.Providers;
+namespace Test.Monica.StateStore.Redis.Providers;
 
 public sealed class RedisStateStoreTests
 {

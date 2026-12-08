@@ -1,8 +1,8 @@
 using Monica.Core.Results;
-using Monica.Utilities.Text.Facades;
-using Monica.Utilities.Text.Models;
+using Monica.Utilities.UI.Text.Facades;
+using Monica.Utilities.UI.Text.Models;
 
-namespace Monica.Utilities.UIUtilities.State;
+namespace Monica.Utilities.UI.UIUtilities.State;
 
 /// <summary>
 /// Owns the transient UI state for the text and JSON transformation panel.

@@ -8,12 +8,12 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
-using Monica.Framework.UI.UILogging.Models;
-using Monica.Framework.UI.Pages;
+using Monica.Logging.UI.UILogging.Models;
+using Monica.Logging.UI.Pages;
 using Monica.Core.Results;
-using Monica.Framework.UI.UILogging.State;
-using Monica.Framework.UI.UILogging.Support;
-using Monica.Framework.UI.Localization;
+using Monica.Logging.UI.UILogging.State;
+using Monica.Logging.UI.UILogging.Support;
+using Monica.Logging.UI.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
 using MudBlazor;
@@ -51,7 +51,7 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<LoggingResource>(
-                    "Monica.Framework.UI.Logging", "Navigation:Category", 30,
+                    "Monica.Logging.UI.Logging", "Navigation:Category", 30,
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.FileText);
 

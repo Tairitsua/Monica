@@ -1,7 +1,7 @@
 using Monica.Profiling.MemoryDiagnostics.Models;
 using Monica.UI.Shared.Components.Visual;
 
-namespace Monica.Profiling.UIMemoryAnalysis.Support;
+namespace Monica.Profiling.UI.UIMemoryAnalysis.Support;
 
 internal enum HostMemoryStanding
 {

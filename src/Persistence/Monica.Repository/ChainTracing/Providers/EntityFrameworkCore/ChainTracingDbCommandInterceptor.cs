@@ -2,11 +2,11 @@ using System.Data.Common;
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Monica.Framework.ChainTracing.Models;
-using Monica.Framework.ChainTracing.Services.Support;
+using Monica.ChainTracing.Models;
+using Monica.ChainTracing.Services.Support;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.ChainTracing.Providers.EntityFrameworkCore;
+namespace Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
 
 /// <summary>Captures command execution and reader lifetime beneath the original business node.</summary>
 internal sealed class ChainTracingDbCommandInterceptor(

@@ -1,9 +1,9 @@
 using System.Collections;
 using System.Text.Json.Serialization;
-using Monica.ModelQuery.Exceptions;
+using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.Tool.Extensions;
 
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>
 /// Describes a field's CLR type, supported value classification, and collection or nullable features.

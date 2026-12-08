@@ -2,7 +2,7 @@ using Monica.Core.ApplicationRoles;
 using Monica.Core.Domains.Models;
 using Monica.ServiceDiscovery.Models;
 
-namespace Monica.ServiceDiscovery.UIServiceDiscovery.State;
+namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 
 internal sealed class DiscoveryEvidence
 {

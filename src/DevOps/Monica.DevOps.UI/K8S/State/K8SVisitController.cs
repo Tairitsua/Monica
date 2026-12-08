@@ -1,4 +1,4 @@
-namespace Monica.DevOps.K8S.State;
+namespace Monica.DevOps.UI.K8S.State;
 
 /// <summary>Owns actual producers and publication for one explicitly created routed visit.</summary>
 internal abstract class K8SVisitController : IAsyncDisposable

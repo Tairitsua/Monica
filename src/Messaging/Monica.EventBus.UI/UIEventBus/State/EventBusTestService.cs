@@ -14,13 +14,13 @@ using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
-using Monica.Framework.UI.Localization;
-using Monica.Framework.UI.UIEventBus.Models;
-using Monica.Framework.UI.UIEventBus.Support;
+using Monica.EventBus.UI.Localization;
+using Monica.EventBus.UI.UIEventBus.Models;
+using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.Modules;
 using Monica.Tool.Extensions;
 
-namespace Monica.Framework.UI.UIEventBus.State;
+namespace Monica.EventBus.UI.UIEventBus.State;
 
 /// <summary>
 /// Event bus test service for managing test publishing, listener sessions, and message collection.

@@ -1,7 +1,7 @@
 @attribute [Route(PAGE_URL)]
 @using Monica.Core
 @using Monica.Markdown.Models
-@using Monica.Markdown.UIMarkdown.Components
+@using Monica.Markdown.UI.UIMarkdown.Components
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject MonicaApplication Application
@@ -193,7 +193,7 @@
     private RenderFragment LibraryLink(MarkdownDocumentGroup group, bool atlas) =>
         @<a class="doc-finding-link" href="@(PageState.LibraryLocation(group.Key, atlas).ToRelativeUri())">@group.Title</a>;
 
-    private RenderFragment FindingDetails(Monica.Markdown.UIMarkdown.Models.MarkdownLibrarySummary summary) => @<text>
+    private RenderFragment FindingDetails(Monica.Markdown.UI.UIMarkdown.Models.MarkdownLibrarySummary summary) => @<text>
         @if (summary.Faults.Count == 0 && summary.Missing == 0)
         {
             @L["MarkdownViewer:Workbench:FindingCalm"]

@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Dynamic;
 using System.Text.Json.Serialization;
 
-namespace Monica.Framework.ChainTracing.Models;
+namespace Monica.ChainTracing.Models;
 
 /// <summary>
 /// Stores the state for a single call chain. Nodes are linked into a tree when they begin; the ambient

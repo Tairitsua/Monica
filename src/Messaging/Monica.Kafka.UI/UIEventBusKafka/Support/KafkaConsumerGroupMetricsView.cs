@@ -1,7 +1,7 @@
 using Monica.EventBus.Kafka.Models;
 using MudBlazor;
 
-namespace Monica.EventBus.Kafka.UIEventBusKafka.Support;
+namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
 /// <summary>
 /// Projects a consumer metrics snapshot into the member and partition rows required by the detail dialog.

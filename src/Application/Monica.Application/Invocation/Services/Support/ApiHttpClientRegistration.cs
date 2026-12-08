@@ -4,13 +4,13 @@ using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
 
-namespace Monica.Invocation.Services;
+namespace Monica.Application.Invocation.Services;
 
 /// <summary>Shares named-client ownership, authentication, provider setup, and timeout policy across API clients.</summary>
 internal static class ApiHttpClientRegistration
 {
     public static string GetClientName(string appId, string? providerKey = null) => providerKey is null
-        ? $"Monica.Invocation.{appId}" : $"Monica.ApplicationInvocation.{providerKey.Length}:{providerKey}.{appId}";
+        ? $"Monica.Application.Invocation.{appId}" : $"Monica.ApplicationInvocation.{providerKey.Length}:{providerKey}.{appId}";
 
     public static void Register(IServiceCollection services, string appId, Type providerType,
         Action<IHttpClientBuilder>? configure, string? providerKey = null)

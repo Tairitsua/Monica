@@ -1,6 +1,6 @@
 using Monica.Core.Execution;
 
-namespace Monica.Framework.Seeder;
+namespace Monica.JobScheduler.Seeder;
 
 /// <summary>
 /// Stable execution points emitted by the background seeder scheduler.

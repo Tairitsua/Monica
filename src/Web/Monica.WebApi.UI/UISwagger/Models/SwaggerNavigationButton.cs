@@ -1,4 +1,4 @@
-namespace Monica.Framework.UI.UISwagger.Models;
+namespace Monica.WebApi.UI.UISwagger.Models;
 
 /// <summary>
 /// Represents a custom destination in the standalone Swagger UI toolbar.

@@ -1,4 +1,4 @@
-namespace Monica.ModelQuery.Models;
+namespace Monica.WebApi.ModelQuery.Models;
 
 /// <summary>An immutable inclusion or exclusion of model query names.</summary>
 public sealed class FieldSelection

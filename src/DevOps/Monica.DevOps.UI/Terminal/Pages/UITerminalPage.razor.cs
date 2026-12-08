@@ -3,12 +3,13 @@ using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using Monica.DevOps.Localization;
-using Monica.DevOps.Terminal.Components;
+using Monica.DevOps.UI.Localization;
+using Monica.DevOps.UI.Terminal.Components;
 using Monica.DevOps.Terminal.Models;
-using Monica.DevOps.Terminal.State;
+using Monica.DevOps.UI.Terminal.State;
 using MudBlazor;
 
-namespace Monica.DevOps.Terminal.Pages;
+namespace Monica.DevOps.UI.Terminal.Pages;
 
 /// <summary>The host-local terminal workbench and its URL-addressable evidence views.</summary>
 public partial class UITerminalPage

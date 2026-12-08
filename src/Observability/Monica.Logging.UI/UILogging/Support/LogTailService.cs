@@ -6,7 +6,7 @@ using Monica.Core.Results;
 using Monica.Logging.Services.Support;
 using Monica.Modules;
 
-namespace Monica.Framework.UI.UILogging.Support;
+namespace Monica.Logging.UI.UILogging.Support;
 
 /// <summary>Complete physical lines read from one observed file generation.</summary>
 public readonly record struct LogReadResult(IReadOnlyList<string> Lines, long StartLineNumber)

@@ -1,7 +1,7 @@
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.UI.UISeeder.Support;
+namespace Monica.JobScheduler.UI.UISeeder.Support;
 
 internal sealed class SeederGraphView
 {

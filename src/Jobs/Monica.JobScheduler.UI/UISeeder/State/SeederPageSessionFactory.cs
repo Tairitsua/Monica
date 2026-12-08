@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Results;
-using Monica.Framework.Seeder.Facades;
-using Monica.Framework.Seeder.Models;
+using Monica.JobScheduler.Seeder.Facades;
+using Monica.JobScheduler.Seeder.Models;
 
-namespace Monica.Framework.UI.UISeeder.State;
+namespace Monica.JobScheduler.UI.UISeeder.State;
 
 /// <summary>
 /// Creates explicitly page-owned Seeder sessions without extending their disposable lifetime through dependency injection.
