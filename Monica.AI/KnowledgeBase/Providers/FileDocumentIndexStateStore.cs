@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.AI.KnowledgeBase.Abstractions;
+using Monica.AI.KnowledgeBase.Models;
+using Monica.AI.Storage.Providers;
 using Monica.Modules;
 using Monica.Tool.Runtime;
 using DocumentIndexStateModel = Monica.AI.KnowledgeBase.Models.DocumentIndexState;
@@ -22,7 +24,7 @@ internal sealed class FileDocumentIndexStateStore(
     };
 
     private readonly string _filePath =
-        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.DocumentIndexStateStoreFilePath);
+        Path.GetFullPath(RuntimePathHelper.GetRelativePathInRunningPath(options.Value.DocumentIndexStateStoreFilePath));
 
     private readonly SemaphoreSlim _lock = new(1, 1);
 
@@ -160,7 +162,54 @@ internal sealed class FileDocumentIndexStateStore(
         }
     }
 
-    public async Task UpsertDocumentStateAsync(DocumentIndexStateModel state, CancellationToken ct = default)
+    public async Task<KnowledgeBaseDocumentImportResult> AddPendingDocumentStatesAsync(
+        string knowledgeBaseId,
+        IEnumerable<DocumentIndexStateModel> states,
+        CancellationToken ct = default)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var payload = await ReadAsync(ct);
+            var existingPaths = payload.DocumentStates
+                .Where(state => string.Equals(state.KnowledgeBaseId, knowledgeBaseId, StringComparison.OrdinalIgnoreCase))
+                .Select(state => state.DocumentPath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var addedCount = 0;
+            var skippedCount = 0;
+            foreach (var state in states)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!existingPaths.Add(state.DocumentPath))
+                {
+                    skippedCount++;
+                    continue;
+                }
+
+                payload.DocumentStates.Add(PrepareDocumentState(state, existing: null));
+                addedCount++;
+            }
+
+            if (addedCount > 0)
+            {
+                await WriteAsync(payload, ct);
+            }
+
+            return new KnowledgeBaseDocumentImportResult(addedCount, skippedCount);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public Task UpsertDocumentStateAsync(DocumentIndexStateModel state, CancellationToken ct = default)
+        => WriteDocumentStateAsync(state, insertIfMissing: true, ct);
+
+    public Task UpdateDocumentStateIfExistsAsync(DocumentIndexStateModel state, CancellationToken ct = default)
+        => WriteDocumentStateAsync(state, insertIfMissing: false, ct);
+
+    private async Task WriteDocumentStateAsync(DocumentIndexStateModel state, bool insertIfMissing, CancellationToken ct)
     {
         await _lock.WaitAsync(ct);
         try
@@ -170,17 +219,13 @@ internal sealed class FileDocumentIndexStateStore(
                 string.Equals(item.KnowledgeBaseId, state.KnowledgeBaseId, StringComparison.OrdinalIgnoreCase)
                 && string.Equals(item.DocumentPath, state.DocumentPath, StringComparison.OrdinalIgnoreCase));
 
-            var existing = index >= 0 ? payload.DocumentStates[index] : null;
-            var nextVersion = existing is null
-                ? Math.Max(1, state.RowVersion)
-                : Math.Max(existing.RowVersion + 1, state.RowVersion + 1);
-
-            var normalized = CloneDocumentState(state);
-            normalized.RowVersion = nextVersion;
-            if (normalized.UpdatedAt == default)
+            if (index < 0 && !insertIfMissing)
             {
-                normalized.UpdatedAt = DateTimeOffset.UtcNow;
+                return;
             }
+
+            var existing = index >= 0 ? payload.DocumentStates[index] : null;
+            var normalized = PrepareDocumentState(state, existing);
 
             if (index >= 0)
             {
@@ -243,31 +288,31 @@ internal sealed class FileDocumentIndexStateStore(
 
     private async Task<DocumentIndexStateStorePayload> ReadAsync(CancellationToken ct)
     {
-        if (!File.Exists(_filePath))
+        await using var stream = AtomicFileStorage.OpenReadOrNull(_filePath);
+        if (stream is null)
         {
             return new DocumentIndexStateStorePayload();
         }
 
-        var json = await File.ReadAllTextAsync(_filePath, ct);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new DocumentIndexStateStorePayload();
-        }
-
-        return JsonSerializer.Deserialize<DocumentIndexStateStorePayload>(json, JsonOptions)
-               ?? new DocumentIndexStateStorePayload();
+        return await JsonSerializer.DeserializeAsync<DocumentIndexStateStorePayload>(stream, JsonOptions, ct)
+               ?? throw new InvalidDataException("The document index state file contains no state.");
     }
 
-    private async Task WriteAsync(DocumentIndexStateStorePayload payload, CancellationToken ct)
+    private Task WriteAsync(DocumentIndexStateStorePayload payload, CancellationToken ct)
+        => AtomicFileStorage.WriteJsonAsync(_filePath, payload, JsonOptions, flushToDisk: true, ct);
+
+    private static DocumentIndexStateModel PrepareDocumentState(DocumentIndexStateModel state, DocumentIndexStateModel? existing)
     {
-        var directory = Path.GetDirectoryName(_filePath);
-        if (directory is not null)
+        var next = CloneDocumentState(state);
+        next.RowVersion = existing is null
+            ? Math.Max(1, state.RowVersion)
+            : Math.Max(existing.RowVersion + 1, state.RowVersion + 1);
+        if (next.UpdatedAt == default)
         {
-            Directory.CreateDirectory(directory);
+            next.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
-        var json = JsonSerializer.Serialize(payload, JsonOptions);
-        await File.WriteAllTextAsync(_filePath, json, ct);
+        return next;
     }
 
     private static KnowledgeBaseModel CloneKnowledgeBase(KnowledgeBaseModel kb)

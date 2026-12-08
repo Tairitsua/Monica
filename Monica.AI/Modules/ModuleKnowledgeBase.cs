@@ -45,6 +45,21 @@ public sealed class ModuleKnowledgeBase : MonicaModule<ModuleKnowledgeBaseOption
     }
 
     /// <inheritdoc />
+    public override void ValidateOptions(ModuleKnowledgeBaseOption options, string? profileName)
+    {
+        ValidateStoragePath(options.DocumentIndexStateStoreFilePath, nameof(options.DocumentIndexStateStoreFilePath));
+        ValidateStoragePath(options.UploadedDocumentSourceRootPath, nameof(options.UploadedDocumentSourceRootPath));
+    }
+
+    private static void ValidateStoragePath(string path, string paramName)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path.Contains('\0'))
+        {
+            throw new ArgumentException("Knowledge base storage paths must be non-empty and cannot contain null characters.", paramName);
+        }
+    }
+
+    /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleKnowledgeBaseOption> context)
     {
         var services = context.Services;
@@ -70,13 +85,16 @@ public sealed class ModuleKnowledgeBase : MonicaModule<ModuleKnowledgeBaseOption
 public sealed class ModuleKnowledgeBaseOption : ModuleOptions<ModuleKnowledgeBase>
 {
     /// <summary>
-    /// Relative file path for the unified knowledge-base and document index state store.
-    /// Resolved relative to the application's running directory.
+    /// File path for the unified knowledge-base and document index state store, resolved relative to the
+    /// application's running directory when not absolute. The default is <c>monica_data/rag/document_index_state.json</c>.
+    /// Its parent directory must be host-owned and private, not shared with untrusted local writers or manually planted symlinks.
     /// </summary>
     public string DocumentIndexStateStoreFilePath { get; set; } = "monica_data/rag/document_index_state.json";
 
     /// <summary>
-    /// Relative root path for source document content storage.
+    /// Root path for source document content storage. The default is <c>monica_data/rag/document_sources</c>
+    /// under the application's running directory. This host-owned private directory must not be shared with
+    /// untrusted local writers or contain manually planted symlinks. The file provider exclusively uses the v2 layout.
     /// </summary>
     public string UploadedDocumentSourceRootPath { get; set; } = "monica_data/rag/document_sources";
 }

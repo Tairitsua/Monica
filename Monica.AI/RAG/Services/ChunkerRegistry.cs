@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Abstractions;
 using Monica.AI.RAG.Models;
 
@@ -92,7 +93,7 @@ internal sealed class ChunkerRegistry(
     {
         await EnsureInitializedAsync(ct);
 
-        var extension = NormalizeExtension(Path.GetExtension(documentPath));
+        var extension = NormalizeExtension(KnowledgeDocumentPathPolicy.GetExtension(documentPath));
         if (!_chunkersByExtension.TryGetValue(extension, out var candidates) || candidates.Count == 0)
         {
             throw new NotSupportedException($"No chunker registered for extension '{extension}'.");

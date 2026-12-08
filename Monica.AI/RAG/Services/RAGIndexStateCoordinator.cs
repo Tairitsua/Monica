@@ -13,22 +13,24 @@ internal sealed class RAGIndexStateCoordinator(IDocumentIndexStateStore indexSta
 
     public async Task<KnowledgeBaseModel> GetKnowledgeBaseRequiredAsync(string knowledgeBaseId, CancellationToken ct)
     {
-        return await indexStateStore.GetKnowledgeBaseAsync(knowledgeBaseId, ct)
-               ?? throw new KeyNotFoundException($"Knowledge base '{knowledgeBaseId}' not found.");
+        var canonicalId = KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId);
+        return await indexStateStore.GetKnowledgeBaseAsync(canonicalId, ct)
+               ?? throw new KeyNotFoundException($"Knowledge base '{canonicalId}' not found.");
     }
 
     public Task<DocumentIndexState?> GetDocumentStateAsync(
         string knowledgeBaseId,
         string documentPath,
         CancellationToken ct)
-        => indexStateStore.GetDocumentStateAsync(knowledgeBaseId, documentPath, ct);
+        => indexStateStore.GetDocumentStateAsync(knowledgeBaseId,
+            KnowledgeDocumentPathPolicy.NormalizeRelativePath(documentPath), ct);
 
     public async Task<DocumentIndexState> GetDocumentStateRequiredAsync(
         string knowledgeBaseId,
         string documentPath,
         CancellationToken ct)
     {
-        return await indexStateStore.GetDocumentStateAsync(knowledgeBaseId, documentPath, ct)
+        return await GetDocumentStateAsync(knowledgeBaseId, documentPath, ct)
                ?? throw new KeyNotFoundException(
                    $"Document '{documentPath}' not found in knowledge base '{knowledgeBaseId}'.");
     }
@@ -79,49 +81,6 @@ internal sealed class RAGIndexStateCoordinator(IDocumentIndexStateStore indexSta
         }
 
         return recovered;
-    }
-
-    public async Task<int> AddDocumentsToQueueAsync(
-        string knowledgeBaseId,
-        IEnumerable<string> documentPaths,
-        string sourceKind,
-        string? sourceGroupKey,
-        CancellationToken ct)
-    {
-        var addedCount = 0;
-        foreach (var documentPath in documentPaths
-                     .Where(path => !string.IsNullOrWhiteSpace(path))
-                     .Select(path => path.Trim())
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            var existing = await indexStateStore.GetDocumentStateAsync(knowledgeBaseId, documentPath, ct);
-            if (existing is not null)
-            {
-                continue;
-            }
-
-            await indexStateStore.UpsertDocumentStateAsync(
-                new DocumentIndexState
-                {
-                    KnowledgeBaseId = knowledgeBaseId,
-                    DocumentPath = documentPath,
-                    DocumentName = ResolveDocumentName(documentPath, documentPath),
-                    Status = DocumentStatus.Pending,
-                    ChunkCount = 0,
-                    Progress = 0,
-                    IndexedAt = null,
-                    ErrorMessage = null,
-                    UpdatedAt = DateTimeOffset.UtcNow,
-                    ChunkerId = null,
-                    SourceKind = NormalizeSourceKind(sourceKind),
-                    SourceGroupKey = sourceGroupKey
-                },
-                ct);
-
-            addedCount++;
-        }
-
-        return addedCount;
     }
 
     public async Task SetIndexingStateAsync(
@@ -227,20 +186,11 @@ internal sealed class RAGIndexStateCoordinator(IDocumentIndexStateStore indexSta
         string errorMessage,
         CancellationToken ct)
     {
-        var state = await indexStateStore.GetDocumentStateAsync(knowledgeBaseId, documentPath, ct)
-                    ?? new DocumentIndexState
-                    {
-                        KnowledgeBaseId = knowledgeBaseId,
-                        DocumentPath = documentPath,
-                        DocumentName = ResolveDocumentName(documentPath, documentPath),
-                        Status = DocumentStatus.Error,
-                        SourceKind = KnowledgeDocumentSourceKinds.Unknown,
-                        UpdatedAt = DateTimeOffset.UtcNow
-                    };
+        var state = await GetDocumentStateAsync(knowledgeBaseId, documentPath, ct);
 
-        if (state.Status == DocumentStatus.Done)
+        if (state is null || state.Status == DocumentStatus.Done)
         {
-            // Done is terminal until an explicit indexing restart.
+            // A removed row must not be recreated, and Done is terminal until an explicit indexing restart.
             return;
         }
 
@@ -249,7 +199,7 @@ internal sealed class RAGIndexStateCoordinator(IDocumentIndexStateStore indexSta
         state.ErrorMessage = errorMessage;
         state.UpdatedAt = DateTimeOffset.UtcNow;
 
-        await indexStateStore.UpsertDocumentStateAsync(state, ct);
+        await indexStateStore.UpdateDocumentStateIfExistsAsync(state, ct);
     }
 
     public Task DeleteDocumentStateAsync(string knowledgeBaseId, string documentPath, CancellationToken ct)
@@ -317,8 +267,7 @@ internal sealed class RAGIndexStateCoordinator(IDocumentIndexStateStore indexSta
             return documentTitle.Trim();
         }
 
-        var fileName = Path.GetFileName(documentPath);
-        return string.IsNullOrWhiteSpace(fileName) ? documentPath : fileName;
+        return KnowledgeDocumentPathPolicy.GetFileName(documentPath);
     }
 
     public static string NormalizeSourceKind(string? sourceKind)

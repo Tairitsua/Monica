@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Models;
 using Monica.AI.RAG.Services;
 using Monica.AI.RAG.Services.Support;
@@ -47,19 +46,6 @@ public sealed class RAGIndexingFacade
             return Result.Failure<IReadOnlyList<RAGCollectionReadiness>>(ex.GetMessageRecursively());
         }
     }
-
-    /// <summary>Adds markdown documents to the indexing queue.</summary>
-    public async Task<Result<int>> AddDocumentsAsync(
-        string knowledgeBaseId,
-        IEnumerable<string> documentIds,
-        string? sourceGroupKey = null)
-        => await ExecuteAsync(
-            () => documentService.AddToQueueAsync(
-                knowledgeBaseId,
-                documentIds,
-                KnowledgeDocumentSourceKinds.Markdown,
-                sourceGroupKey),
-            $"add documents to '{knowledgeBaseId}'");
 
     /// <summary>Clears pending and failed queue entries.</summary>
     public async Task<Result<int>> ClearPendingQueueAsync(string knowledgeBaseId)
