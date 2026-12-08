@@ -58,7 +58,7 @@ Use the host-owned scenario model for any of those behaviors. Do not introduce a
 
 ## Roslyn Generator Boundary
 
-Test source generators with raw Roslyn inputs under a dedicated `tests/Test.Monica.{GeneratorProject}` project.
+Test source generators with raw Roslyn inputs under `tests/Test.Monica.Analyzers`.
 
 - Reference the generator as a normal test dependency so the test can instantiate its public `IIncrementalGenerator` types. Do not rely on MSBuild analyzer execution for semantic generator tests.
 - Create all source text in memory, provide explicit metadata references, and run `CSharpGeneratorDriver` with the same language version the scenario requires.
@@ -70,8 +70,8 @@ Test source generators with raw Roslyn inputs under a dedicated `tests/Test.Moni
 
 ## Required Conventions
 
-- Shared toolkit: `Monica.Testing/Monica.Testing.csproj`
-- Runnable project: `tests/Test.Monica.{ProjectName}/`
+- Shared toolkits: `src/Testing/Monica.Testing/Monica.Testing.csproj` and `src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj`
+- Runnable suites (`13` projects): `tests/Test.Monica.{Suite}/` (grouped by vertical pillar, plus shared non-runnable fixtures under `tests/Fixtures/`)
 - Test class: `{TypeName}Tests`
 - Test method: `Method_WhenCondition_ShouldExpectation`
 - Test folders mirror source folders such as `Modules/`, `Facades/`, `Providers/`, `Services/`, `Pages/`, and `Components/`.

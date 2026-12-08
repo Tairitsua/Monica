@@ -4,7 +4,7 @@ Select the existing component by semantic meaning before writing page-local mark
 
 ## Select a component
 
-Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `Monica.UI/wwwroot/css/components/mo-visual-language.css`; never copy or override its fill/radius/padding in page CSS):
+Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/UI/Monica.UI/wwwroot/css/components/mo-visual-language.css`; never copy or override its fill/radius/padding in page CSS):
 
 | Need | Component | Caller responsibility and boundary |
 | --- | --- | --- |

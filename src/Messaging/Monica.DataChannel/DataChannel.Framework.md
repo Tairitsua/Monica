@@ -114,7 +114,7 @@ setup 只在第 3 步持有 registrar；运行期代码不得缓存 registrar �
 
 ## 5. Provider 边界
 
-核心包提供默认端点。TCP 和 UDP 由 Monica.DataChannel.Network 提供，Kafka、ActiveMQ 和串口各有独立的传输包。
+核心包提供默认端点以及 TCP 和 UDP 传输，Kafka、ActiveMQ 和串口各有独立的传输包。
 
 Provider 负责：
 

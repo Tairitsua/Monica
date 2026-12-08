@@ -120,7 +120,7 @@ using Monica.ApplicationModel.Annotations;
 public sealed record CommandApproveOrder(Guid OrderId) : ICommand;
 ```
 
-Metadata describes a Building Block; it does not make an unsupported type discoverable. Add metadata separately to handlers and other discovered types. When `AddBuildingBlocksUI()` is registered in a web host, `Monica.Framework.UI` exposes a `/building-blocks` workspace with kind distribution, dependencies, alerts, and independent metadata, description, ownership, and requirement coverage. When Minimal APIs are enabled with `EnableMinimalApi = true` or the host default, the typed `/framework/building-blocks`, `/framework/building-blocks/dashboard`, and `/framework/building-blocks/{key}` APIs expose catalog data without leaking reflection objects.
+Metadata describes a Building Block; it does not make an unsupported type discoverable. Add metadata separately to handlers and other discovered types. When `AddBuildingBlocksUI()` is registered in a web host, `Monica.BuildingBlocks.UI` exposes a `/building-blocks` workspace with kind distribution, dependencies, alerts, and independent metadata, description, ownership, and requirement coverage. When Minimal APIs are enabled with `EnableMinimalApi = true` or the host default, the typed `/framework/building-blocks`, `/framework/building-blocks/dashboard`, and `/framework/building-blocks/{key}` APIs expose catalog data without leaking reflection objects.
 
 ## Module diagnostics
 
@@ -147,7 +147,7 @@ The maturity label describes the compatibility promise, not package quality.
 | Tier | Promise | Representative packages |
 |---|---|---|
 | **Stable** | The supported 1.0 application path | Core, BuildingBlocks, WebApi, Configuration, Repository, JobScheduler, OpenTelemetry, UI |
-| **Integrations** | Versioned adapters around external systems | EF Core, Kafka, Redis/StackExchange, SignalR |
+| **Integrations** | Versioned adapters around external systems | EF Core, Kafka, Redis, SignalR |
 | **Labs** | Deliberately fast-moving exploration | AI/RAG/MCP, DataChannel, DevOps and profiling, Office, Experimental |
 
 The retired Dapr adapters and DataChannel bindings are available in the independent [Dapr source archive](https://github.com/Tairitsua/Tairitsua.Monica.Dapr).

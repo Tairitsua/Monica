@@ -144,7 +144,7 @@ UI 任务可按用途选择 [宿主与 Shell 集成](skills/monica-infra-ui)、[
 | 层级 | 承诺 | 代表能力 |
 |---|---|---|
 | **Stable** | 1.0 支持的应用主路径 | Core、BuildingBlocks、WebApi、Configuration、Repository、JobScheduler、OpenTelemetry、UI |
-| **Integrations** | 围绕外部系统的版本化适配器 | EF Core、Kafka、Redis/StackExchange、SignalR |
+| **Integrations** | 围绕外部系统的版本化适配器 | EF Core、Kafka、Redis、SignalR |
 | **Labs** | 保持快速演进的实验能力 | AI/RAG/MCP、DataChannel、DevOps/Profiling、Office、Experimental |
 
 已退役的 Dapr 适配器和 DataChannel 绑定可在独立的 [Dapr 源码归档](https://github.com/Tairitsua/Tairitsua.Monica.Dapr) 查阅。
@@ -181,7 +181,7 @@ using Monica.ApplicationModel.Annotations;
 public sealed record CommandApproveOrder(Guid OrderId) : ICommand;
 ```
 
-元数据用于描述构件，不会使不受支持的类型自动成为构件；处理器等其他构件应各自声明元数据。`Monica.Framework.UI` 的 `/building-blocks` 工作区展示当前宿主的构件状态，包括类型分布、依赖关系、告警，以及彼此独立的元数据、描述、负责人和需求覆盖率。`/framework/building-blocks`、`/framework/building-blocks/dashboard` 与 `/framework/building-blocks/{key}` 提供类型化目录数据，不会把反射对象暴露到 UI 或 API 边界。
+元数据用于描述构件，不会使不受支持的类型自动成为构件；处理器等其他构件应各自声明元数据。`Monica.BuildingBlocks.UI` 的 `/building-blocks` 工作区展示当前宿主的构件状态，包括类型分布、依赖关系、告警，以及彼此独立的元数据、描述、负责人和需求覆盖率。`/framework/building-blocks`、`/framework/building-blocks/dashboard` 与 `/framework/building-blocks/{key}` 提供类型化目录数据，不会把反射对象暴露到 UI 或 API 边界。
 
 构件的详细约定可以在 `monica-application-building-block-development` 和 Monica.Docs 的概念页里继续查看。
 

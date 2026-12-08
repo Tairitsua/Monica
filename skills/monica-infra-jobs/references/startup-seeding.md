@@ -1,6 +1,6 @@
 # Startup seeders
 
-`monica.AddSeeder()` discovers concrete `ISeeder` implementations, validates their dependency graph, registers eligible seeders as transient services, and starts scheduling **after** the Generic Host publishes `ApplicationStarted`. HostedService and HealthCheck dependencies are registered automatically.
+`monica.AddSeeder()` (package `Monica.JobScheduler`, namespace `Monica.JobScheduler.Seeder`) discovers concrete `ISeeder` implementations, validates their dependency graph, registers eligible seeders as transient services, and starts scheduling **after** the Generic Host publishes `ApplicationStarted`. HostedService and HealthCheck dependencies are registered automatically.
 
 ## Declare and order seeders
 
@@ -35,4 +35,4 @@ public sealed class SeederDefaultOrders(ILogger<SeederDefaultOrders> logger) : S
 - **`monica.seeder` readiness check:** ignores unrequested Manual and Disabled seeders. Required failures, cancellations, fail-fast failures, and blocked runs stay `Unhealthy` until an explicit retry succeeds (`Held` is never success); ordinary optional failures report `Degraded`.
 - **Dependent APIs:** check `ISeederState.IsSucceeded(typeof(RequiredInitializer))` to fail cleanly without implicitly starting seeding.
 - **Host diagnostics:** `SeederFacade.GetSnapshotAsync()` returns current-process status, activation reasons, dependency blocks, and cumulative attempt history (seeder state is process-local, not a durable queue).
-- **Operator UI:** `monica.AddSeederUI()` exposes `/seeders` (requires `UseMonica()` / `MapMonica()`, protected by `OperationalPageAccess`). **Run with prerequisites** previews unsatisfied prerequisites before confirmation; `CompletedWithFailures` can reflect retained failures from earlier runs in the same process.
+- **Operator UI:** `monica.AddSeederUI()` (package `Monica.JobScheduler.UI`) exposes `/seeders` (requires `UseMonica()` / `MapMonica()`, protected by `OperationalPageAccess`). **Run with prerequisites** previews unsatisfied prerequisites before confirmation; `CompletedWithFailures` can reflect retained failures from earlier runs in the same process.

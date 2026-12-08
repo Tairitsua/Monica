@@ -6,14 +6,14 @@ Monica splits theming cleanly between C# `MudTheme` definitions and per-theme CS
 
 ### C# theme layer
 
-- Definitions live under `Monica.UI/Theming/Definitions/`, implement `IThemeDefinition`, expose `MonicaThemeKind Kind`, and register in `ThemeCatalog`.
+- Definitions live under `src/UI/Monica.UI/Theming/Definitions/`, implement `IThemeDefinition`, expose `MonicaThemeKind Kind`, and register in `ThemeCatalog`.
 - `ThemeState` (Scoped) owns the active kind, dark-mode flag, and token (`MonicaThemeKind.ToCssToken()`, e.g., `VibeUsageMatrix` → `vibe-usage-matrix`).
 - `ModuleUIOption.DefaultTheme` and `DefaultDarkMode` supply first-visit defaults; persisted browser preferences (`IBrowserStorage` key `theme:data`, stored in `localStorage` as `mo:theme:data`) win afterward.
 - `ThemeProviderHost` applies both `class="mo-theme-{theme-token}-{mode}"` and `data-theme="{theme-token}-{mode}"`.
 
 ### CSS theme layer
 
-- Per-theme stylesheets live under `Monica.UI/wwwroot/css/themes/` and are imported by `Monica.UI/wwwroot/css/mo-theme-main.css`.
+- Per-theme stylesheets live under `src/UI/Monica.UI/wwwroot/css/themes/` and are imported by `src/UI/Monica.UI/wwwroot/css/mo-theme-main.css`.
 - Keep color palettes, typography defaults, shadows, and MudBlazor layout tokens in C# `MudTheme`; use theme CSS for custom surfaces, borders, radii, shared component structures, and light/dark treatments.
 
 ### Markdown and code highlighting
@@ -29,7 +29,7 @@ Keep syntax colors in those palettes and Monica-specific Markdown presentation i
 
 ### Shared typography roles
 
-`Monica.UI/wwwroot/css/mo-fonts.css` defines shared local WOFF2 faces and public font roles: `--mo-font-family-body` resolves from `--mud-typography-default-family`, `--mo-font-family-display` from `--mud-typography-h1-family`, and `--mo-font-family-mono` owns diagnostic/code text. Never duplicate a theme's font list in feature CSS or add per-theme public-role overrides.
+`src/UI/Monica.UI/wwwroot/css/mo-fonts.css` defines shared local WOFF2 faces and public font roles: `--mo-font-family-body` resolves from `--mud-typography-default-family`, `--mo-font-family-display` from `--mud-typography-h1-family`, and `--mo-font-family-mono` owns diagnostic/code text. Never duplicate a theme's font list in feature CSS or add per-theme public-role overrides.
 
 Shared faces keep stable CSS aliases (`MoGroveSerifSC` / `Noto Serif SC` share one variable CJK asset; `MoM3Text` / `MoM3Display` share one Roboto asset) with weight ranges matching actual variation axes. See [offline font requirements](offline-requirements.md) for coverage, provenance, and licensing. During theme switching, inspect the realized font on the element painting visible glyphs (both Latin and CJK, cold and warm loads) rather than trusting ancestor computed families alone.
 
@@ -43,10 +43,10 @@ Shared faces keep stable CSS aliases (`MoGroveSerifSC` / `Noto Serif SC` share o
 
 ## Theme Authoring Workflow
 
-1. Add a `MonicaThemeKind` enum value and an `IThemeDefinition` under `Monica.UI/Theming/Definitions/` returning `Kind`.
+1. Add a `MonicaThemeKind` enum value and an `IThemeDefinition` under `src/UI/Monica.UI/Theming/Definitions/` returning `Kind`.
 2. Register the definition in `ThemeCatalog` and add `Theme:Options:{EnumValue}:Name` and `:Description` localization entries.
 3. Set `MudMarkdownPaletteLight` / `MudMarkdownPaletteDark` `CodeHighlight` presets.
-4. Create `Monica.UI/wwwroot/css/themes/mo-theme-{theme-token}.css` (ordered by tokens → shell → navigation → surfaces → forms → tables → overlays) and import it from `mo-theme-main.css`.
+4. Create `src/UI/Monica.UI/wwwroot/css/themes/mo-theme-{theme-token}.css` (ordered by tokens → shell → navigation → surfaces → forms → tables → overlays) and import it from `mo-theme-main.css`.
 5. Verify theme switching through native Appearance controls (awaiting control `aria-pressed="true"`, settled palette, layout, and transitions) in both modes across multiple pages.
 
 ## CSS Structure Rules

@@ -2,20 +2,18 @@
 
 Use these projects as structural references:
 
-- `Monica.Testing`
+- `src/Testing/Monica.Testing`
   - Host-owned scenario factory and application lifetime
   - Raw Building Block fast-path fixture
   - Result assertions, database helpers, and deterministic boundary doubles
-- `tests/Test.Monica.Core`
-  - Pure module-system and result tests
-- `tests/Test.Monica.JobScheduler`
-  - Module composition, provider, facade, validator, and full-host scenario tests
+- `tests/Test.Monica.Hosting`
+  - Core module-system, result, DI, locker, service-discovery, and state-store tests
+- `tests/Test.Monica.Jobs`
+  - JobScheduler and Seeder module composition, provider, facade, validator, and full-host scenario tests
 - `tests/Test.Monica.UI`
-  - UI foundation tests
-- `tests/Test.Monica.JobScheduler.UI`
-  - bUnit component and page-shell tests
-- `tests/Test.Monica.Generators.AutoController`
-  - Raw Roslyn `GeneratorDriver` coverage for request-owned controller and API-client generation
+  - UI foundation tests (`Foundation/`) and companion bUnit component and page-shell suites (`JobScheduler/`, `SignalR/`, `Repository/`, etc.)
+- `tests/Test.Monica.Analyzers`
+  - Raw Roslyn `GeneratorDriver` coverage for `Monica.Generators` (`AutoController/`) and source-level `Monica.BuildingBlocks.CodeAnalysis` tests
   - Same-compilation binding, diagnostics, incremental determinism, and no-file-write assertions
 
 ## Recommended First Targets

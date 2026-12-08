@@ -20,11 +20,11 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 
 - Identifiers are ordinal and must remain distinct under case-insensitive configuration lookup (`ordering` does not select `ordering.reporting`).
 - `WorkloadOwner` on `ApplicationRole` defaults to the role ID (independent of `AppId`); set it only to preserve a pre-existing durable job owner namespace across renames. Distinct roles cannot share a `WorkloadOwner`.
-- **Shared catalog for selective hosts:** create a catalog project with `<MonicaApplicationCatalog>true</MonicaApplicationCatalog>`, reference Protocol normally, add the AutoController analyzer to annotated cores/roles, and reference implementation projects from the catalog as metadata-only inputs (`ReferenceOutputAssembly="false"`, `Private="false"`, `PrivateAssets="all"`; for source consumption import `Monica.Generators.AutoController/build/Monica.ApplicationCatalog.targets`). Build the solution once after clean checkout so IDE design-time builds see exported metadata.
+- **Shared catalog for selective hosts:** create a catalog project with `<MonicaApplicationCatalog>true</MonicaApplicationCatalog>`, reference Protocol normally, add the `Monica.Generators` analyzer to annotated cores/roles, and reference implementation projects from the catalog as metadata-only inputs (`ReferenceOutputAssembly="false"`, `Private="false"`, `PrivateAssets="all"`; for source consumption import `src/Analyzers/Monica.Generators/build/Monica.ApplicationCatalog.targets`). Build the solution once after clean checkout so IDE design-time builds see exported metadata.
 
 ## Compiled API dependency evidence
 
-Annotated domain and role assemblies export statically resolved calls to published `IApplicationApi` methods into `IApplicationManifest.Dependencies` / `IApplicationModel.Dependencies`. Unused injected APIs, reflection, dynamic dispatch, EventBus edges, and external integrations are excluded. These static edges are independent of active roles, Local/HTTP routing, and traffic—do not interpret them as presumed HTTP calls.
+Annotated domain and role assemblies export statically resolved calls to published `IApplicationApi` (`Monica.Core.Execution.Abstractions`) methods into `IApplicationManifest.Dependencies` / `IApplicationModel.Dependencies`. Unused injected APIs, reflection, dynamic dispatch, EventBus edges, and external integrations are excluded. These static edges are independent of active roles, Local/HTTP routing, and traffic—do not interpret them as presumed HTTP calls.
 
 ## Compose placement and registrations
 

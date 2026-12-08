@@ -32,9 +32,9 @@ Set routing and document overrides in `ExtendSwaggerUIAction`. An enhancer that 
 
 Monica modules can expose optional Minimal API diagnostic routes. The host's `ConfigureModuleSystem(options => options.EnableMinimalApiByDefault = true)` enables them by default, while a module deriving from `MinimalApiModuleOptions<T>` can override that decision; the host default is `false`. Absence of a diagnostic route does not mean its service is absent. Health probes use their own endpoint switches. `MonicaEndpointPort` restricts Monica-owned endpoints to one local port and can add a listener by default; deployments that own the binding can disable `AutoAddMonicaHttpListener`. These settings control whether and where a route is reachable, while [access-control.md](access-control.md) controls caller authentication, permission checks, and CORS.
 
-Sources: `Monica.WebApi/Modules/ModuleSwagger.cs`, `Monica.WebApi/Swagger/Services/Support/SwaggerDocumentCatalog.cs`, `SwaggerGenOptionConfigurator.cs`, `Monica.Core/MonicaModuleSystemOptions.cs`, `Monica.Core/Modularity/Abstractions/MinimalApiModuleOptions.cs`, and `Monica.Core/Modularity/Extensions/MonicaApplicationBuilderExtensions.cs`.
+Sources: `src/Web/Monica.WebApi/Modules/ModuleSwagger.cs`, `src/Web/Monica.WebApi/Swagger/Services/Support/SwaggerDocumentCatalog.cs`, `SwaggerGenOptionConfigurator.cs`, `src/Foundation/Monica.Core/MonicaModuleSystemOptions.cs`, `src/Foundation/Monica.Core/Modularity/Abstractions/MinimalApiModuleOptions.cs`, and `src/Foundation/Monica.Core/Modularity/Extensions/MonicaApplicationBuilderExtensions.cs`.
 
-The native-provider scenarios in `tests/Test.Monica.ApplicationInvocation/SwaggerRoleDocumentTests.cs` cover mixed-role controllers, inherited CRUD ownership, explicit overrides, custom predicate exclusions, remote placement, empty selected-role documents, name collisions and standalone defaults.
+The native-provider scenarios in `tests/Test.Monica.Web/ApplicationInvocation/SwaggerRoleDocumentTests.cs` cover mixed-role controllers, inherited CRUD ownership, explicit overrides, custom predicate exclusions, remote placement, empty selected-role documents, name collisions and standalone defaults.
 
 ## CRUD collection responses
 

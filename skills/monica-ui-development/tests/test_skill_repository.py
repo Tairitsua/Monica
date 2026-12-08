@@ -81,11 +81,13 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         return scripts
 
     def test_repository_defaults_are_shared_across_all_locations(self) -> None:
-        resource = self.repository / "Monica.UI/Localization/Pages/demo.json"
+        resource = self.repository / "src/UI/Monica.UI/Localization/Pages/demo.json"
         resource.parent.mkdir(parents=True)
         resource.write_text('{"title": "\\u2603"}', encoding="utf-8")
-        excluded = self.repository / "Monica.Testing/Localization"
+        excluded = self.repository / "src/Testing/Monica.Testing/Localization"
         excluded.mkdir(parents=True)
+        excluded_ui = self.repository / "src/Testing/Monica.Testing.UI/Localization"
+        excluded_ui.mkdir(parents=True)
         for location in LOCATIONS:
             with self.subTest(location=location):
                 scripts = self.scripts_at(location)
@@ -102,7 +104,7 @@ print(json.dumps([str(generator.REPO_ROOT), str(generator.OUTPUT_JSON), str(vali
                 self.assertEqual(str(self.repository / ".tmp/monica-ui-development/mudblazor-css-variables.json"), cache)
                 self.assertEqual(cache, validator_cache)
                 self.assertEqual(str(self.repository / ".tmp/monica-ui-font-sources/zcool_qingke_huangyou.ttf"), source)
-                self.assertEqual(str(self.repository / "Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2"), target)
+                self.assertEqual(str(self.repository / "src/UI/Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2"), target)
                 self.assertEqual([str(resource.parent.parent)], directories)
         self.assertEqual([], list(self.sandbox.rglob(".tmp")))
 
@@ -203,7 +205,7 @@ print(json.dumps([generator.REPO_ROOT, generator.OUTPUT_JSON, validator.DEFAULT_
         resource = self.sandbox / "explicit-resources"
         resource.mkdir()
         (resource / "demo.json").write_text('{"title": "\\u2603"}', encoding="utf-8")
-        default_resource = self.repository / "Monica.UI/Localization"
+        default_resource = self.repository / "src/UI/Monica.UI/Localization"
         default_resource.mkdir(parents=True)
         (default_resource / "unselected.json").write_text('{"title": "\\u2665"}', encoding="utf-8")
         source = self.sandbox / "external-fonts/input.ttf"

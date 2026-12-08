@@ -113,4 +113,4 @@ Use a simple state bag for evidence and computed properties that need no asynchr
 
 Split independently selectable operational tasks into actual routes when they have different evidence or next actions. Preserve the exact portable identity across routes, including an identity that is currently unavailable; readable CLR labels are separate from selection IDs. Give each route a thin wrapper and let its composing component borrow shared evidence while owning its own admitted work. Browser persistence, localization, and visual hierarchy remain with their owning UI skills.
 
-Source examples: `Monica.Repository.UI/Modules/ModuleRepositoryUI.cs`, `UIRepository/State/RepositoryDashboardState.cs`, `UIRepository/Components/RepositoryWorkbench.razor`, and `Monica.UI/UIModuleSystem/State/ModuleSystemWorkbenchSession.cs`.
+Source examples: `src/Persistence/Monica.Repository.UI/Modules/ModuleRepositoryUI.cs`, `UIRepository/State/RepositoryDashboardState.cs`, `UIRepository/Components/RepositoryWorkbench.razor`, and `src/UI/Monica.UI/UIModuleSystem/State/ModuleSystemWorkbenchSession.cs`.

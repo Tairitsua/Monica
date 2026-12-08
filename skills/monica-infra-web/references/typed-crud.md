@@ -54,4 +54,4 @@ public sealed class CrudServiceStockItem(RepositoryStockItem repository)
 | `DeleteAsync` | `DELETE {resource}/{id}` | `DeleteEntityAsync` stages the repository's removal policy and acknowledges an absent row. |
 | `BulkDeleteAsync` | `POST {resource}/bulk-delete` | `DeleteEntitiesAsync` stages policy-aware removal for the supplied keys. |
 
-Use `id` for the conventional key route token. The [execution transaction](../../monica-infra-persistence/references/transactions.md) owns commit and rollback. See [CRUD collection schemas](api-documentation-and-visibility.md#crud-collection-responses) for Swagger and alternate DTO actions. Relational HTTP examples are in `tests/Test.Monica.WebApi/AutoControllers/ModelQueryCrudIntegrationTests.cs`.
+Use `id` for the conventional key route token. The [execution transaction](../../monica-infra-persistence/references/transactions.md) owns commit and rollback. See [CRUD collection schemas](api-documentation-and-visibility.md#crud-collection-responses) for Swagger and alternate DTO actions. Relational HTTP examples are in `tests/Test.Monica.Web/WebApi/AutoControllers/ModelQueryCrudIntegrationTests.cs`.

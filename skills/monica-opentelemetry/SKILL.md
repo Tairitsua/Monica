@@ -32,7 +32,7 @@ Monica.{Name}/
 For feature-folder modules, place telemetry under the feature:
 
 ```text
-Monica.Repository/
+src/Persistence/Monica.Repository/
 └── Persistence/
     └── Metrics/
 ```

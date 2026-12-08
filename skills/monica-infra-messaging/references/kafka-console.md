@@ -4,7 +4,7 @@ Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.N
 
 ## Configure clusters and storage
 
-Use `Monica.Kafka.Management` and `AddKafkaManagement()` for the management backend without Razor. Its optional `UseEfCoreStore(...)` extension is in `Monica.Kafka.Management.EfCore`. Native EventBus delivery requires only `Monica.EventBus.Kafka` and its runtime dependencies.
+Use `Monica.EventBus.Kafka` and `AddKafkaManagement()` for the management backend without Razor. Its optional `UseEfCoreStore(...)` extension is in `Monica.Kafka.EfCore`. Native EventBus delivery also lives in `Monica.EventBus.Kafka`.
 
 - Call `AddKafkaManagement().AddConfiguredCluster(cluster)` to expose a cluster in the console without selecting it as the EventBus transport, or `AddEventBusKafka().UseKafkaProvider(cluster)` to use it as both runtime transport and startup-owned console cluster.
 - Set `ModuleKafkaManagementOption.ResolveConfiguredClusters` to supply additional dynamic console clusters.

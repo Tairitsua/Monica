@@ -55,7 +55,7 @@ Pass `MermaidNodes` (`IDictionary<string, MoMermaidNode>`) and `MermaidNodeActiv
 `/markdown-docs` uses `MarkdownViewerLocation(group, document, fragment, culture).ToRelativeUri()` for shareable URLs. Relative `.md` links rewrite automatically to the viewer route while keeping document language independent of shell UI culture.
 
 ```csharp
-using Monica.Markdown.UIMarkdown.Models;
+using Monica.Markdown.UI.UIMarkdown.Models;
 
 var href = new MarkdownViewerLocation(
     "handbook", "getting-started.md", "installation", "en-US").ToRelativeUri();

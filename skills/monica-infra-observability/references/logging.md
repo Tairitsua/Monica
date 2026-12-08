@@ -20,7 +20,7 @@ monica.AddLogging(options =>
 
 ## Local log-file workbench (`AddLoggingUI`)
 
-`monica.AddLoggingUI()` exposes `/logging-monitor` (file reader) and `/logging-monitor/files` (directory catalog) under the host's shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`). It reads local files only—it does not subscribe to `ILogger` or external log aggregators.
+`monica.AddLoggingUI()` (package `Monica.Logging.UI`) exposes `/logging-monitor` (file reader) and `/logging-monitor/files` (directory catalog) under the host's shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`). It reads local files only—it does not subscribe to `ILogger` or external log aggregators.
 
 ```csharp
 monica.AddLoggingUI(options =>

@@ -23,7 +23,7 @@ The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRang
 
 `EfRepository` staging and tracked mutations do not check writability; callers must keep read-only work free of these changes. See the [root capability contract](transactions.md#query-contracts-and-failure-propagation).
 
-Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
+Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Persistence/Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
 
 The read adapter owns DTO conversion. For a provider-translated read, apply a typed projection to the repository query. A [typed CRUD service](../../monica-infra-web/references/typed-crud.md) can also convert rows after the filtered, ordered entity window is materialized.
 
@@ -33,7 +33,7 @@ An application creates technical entity identities directly with `Guid.CreateVer
 
 Repository does not provide a Snowflake module, a GUID generator service, a save-time key generator, or `AutoSetNewId`. Applications migrating from those APIs must update their creation boundaries, model, stored identities, references, and serialized contracts together. Removing a generator registration alone is insufficient. Database-generated business counters and ordered store sequences are separate contracts.
 
-`tests/Test.Monica.Repository/Persistence/ApplicationUuidKeyTests.cs` verifies the model convention, empty-key rejection without assignment, and preservation of supplied UUIDs through tracked and native inserts.
+`tests/Test.Monica.Persistence/Repository/Persistence/ApplicationUuidKeyTests.cs` verifies the model convention, empty-key rejection without assignment, and preservation of supplied UUIDs through tracked and native inserts.
 
 ## Configure a default detail graph
 
@@ -48,7 +48,7 @@ The repository implements `IRepositoryDetailsConfigurator<TEntity>`, so native C
 
 `IsShardingTable` defaults to `false`; a provider-specific concrete repository can override it for projected CRUD queries that require different sorting behavior. The native repository does not detect a sharding provider or change transaction ownership.
 
-`tests/Test.Monica.Repository/Persistence/Services/EfRepositoryTests.cs` covers default details, overridden graphs, CRUD query integration, and tracked operation commits.
+`tests/Test.Monica.Persistence/Repository/Persistence/Services/EfRepositoryTests.cs` covers default details, overridden graphs, CRUD query integration, and tracked operation commits.
 
 ## Insert prepared rows through a native provider
 
@@ -78,7 +78,7 @@ Empty input is a no-op after cancellation validation. Duplicate client-assigned 
 
 Generated values are not hydrated into caller-owned rows. Allocate client keys before routing and follow the provider's rules for generated/default columns and value converters. Input collections and rows remain caller-owned and must not be mutated concurrently. The provider extension point must be safe across independent contexts, validate without I/O, and use the supplied connection and transaction without replacing, committing, saving, or attaching them.
 
-`tests/Test.Monica.Repository/Bulk/` verifies operation isolation, audit inputs, tracked/native/Outbox rollback, cancellation, and transactional snapshot revisions through a raw SQLite boundary double. It does not prove a production database's native bulk behavior; each consuming adapter must supply its own real-provider acceptance tests. `Persistence/RepositoryRangeTests.cs` covers ordinary aggregate range semantics.
+`tests/Test.Monica.Persistence/Repository/Bulk/` verifies operation isolation, audit inputs, tracked/native/Outbox rollback, cancellation, and transactional snapshot revisions through a raw SQLite boundary double. It does not prove a production database's native bulk behavior; each consuming adapter must supply its own real-provider acceptance tests. `Persistence/RepositoryRangeTests.cs` covers ordinary aggregate range semantics.
 
 ## Validate other native provider access
 
@@ -98,4 +98,4 @@ or `IBulkWriter` in an active writable root, including when no dataset is regist
 
 To inspect these registrations through `AddRepositoryUI()`, use [Repository diagnostics](repository-diagnostics.md) for the four task routes, exact context identity, provider activity scope, and migration command outcomes.
 
-Repository model and save policy: `Monica.Repository/Persistence/Services/RepositoryDbContext.cs`. Registration: `Monica.Repository/Modules/ModuleRepository.cs` and `ModuleUnitOfWork.cs`. `tests/Test.Monica.Repository/UnitOfWork/UnitOfWorkRepositoryCommitTests.cs` exercises repository commit behavior.
+Repository model and save policy: `src/Persistence/Monica.Repository/Persistence/Services/RepositoryDbContext.cs`. Registration: `src/Persistence/Monica.Repository/Modules/ModuleRepository.cs` and `ModuleUnitOfWork.cs`. `tests/Test.Monica.Persistence/Repository/UnitOfWork/UnitOfWorkRepositoryCommitTests.cs` exercises repository commit behavior.

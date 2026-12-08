@@ -78,4 +78,4 @@ Generated API clients and custom forwarders use `IRemoteCallClient` for the comp
 
 ## Verification
 
-Runtime and serialization contracts live in `tests/Test.Monica.Core/Results/ResultContractTests.cs`. Forbidden conversions and supported syntax are exercised by `tests/Test.Monica.Generators.AutoController/ResultApiCompilationTests.cs`. Verify string payloads, nullable data, Created status, failure reports, metadata copying, HTTP/local forwarding, rollback, and the distinction between an empty successful page and a failure.
+Runtime and serialization contracts live in `tests/Test.Monica.Hosting/Core/Results/ResultContractTests.cs`. Forbidden conversions and supported syntax are exercised by `tests/Test.Monica.Analyzers/AutoController/ResultApiCompilationTests.cs`. Verify string payloads, nullable data, Created status, failure reports, metadata copying, HTTP/local forwarding, rollback, and the distinction between an empty successful page and a failure.

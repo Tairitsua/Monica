@@ -1,12 +1,12 @@
 # Query model fields and data
 
-`Monica.ModelQuery` describes the queryable fields of an existing CLR model and uses those descriptions for filters, wildcard searches and dynamic field selection. Register it independently with `AddModelQuery()` or use the Web API bundle, which includes it through AutoControllers.
+ModelQuery (pure annotations and filter/field-selection contracts in `Monica.ApplicationModel` under `Monica.ApplicationModel.ModelQuery.*`; execution engine in `Monica.WebApi` under `Monica.WebApi.ModelQuery.*`) describes the queryable fields of an existing CLR model and uses those descriptions for filters, wildcard searches and dynamic field selection. Register it independently with `AddModelQuery()` or use the Web API bundle, which includes it through AutoControllers.
 
 ## Register and declare fields
 
 ```csharp
 using Monica.Core.Modularity.Extensions;
-using Monica.ModelQuery.Annotations;
+using Monica.ApplicationModel.ModelQuery.Annotations;
 using Monica.Modules;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,7 +46,7 @@ Inject `IModelQuery<T>` for either source shape. `T` must be a reference type; t
 For an injected `IModelQuery<Order> query` and an existing `IQueryable<Order> orders`:
 
 ```csharp
-using Monica.ModelQuery.Models;
+using Monica.WebApi.ModelQuery.Models;
 
 var filtered = query.ApplyFilter(orders, "total >= \"100\"");
 var matchingNumber = query.ApplySearch(filtered, "SO-%", ["number"]);
@@ -145,4 +145,4 @@ When common module minimal APIs are enabled, `GET /model-query/status` lists thi
 
 Expression logging follows the frozen [application debug policy](../../monica-infra-hosting/references/debug-mode.md) and the host's logger filters. Debug logs can contain original expressions and values; ModelQuery has no separate debug switch.
 
-`Monica.ModelQuery/Modules/ModuleModelQuery.cs` and its public `Abstractions/`, `Annotations/`, and `Models/` own this contract. Behavioral checks live in `tests/Test.Monica.ModelQuery/`. [Typed CRUD services](typed-crud.md) use ModelQuery for entity filters and selected fields.
+`src/Web/Monica.WebApi/Modules/ModuleModelQuery.cs`, `src/Web/Monica.WebApi/ModelQuery/`, and `src/Application/Monica.ApplicationModel/ModelQuery/` own this contract. Behavioral checks live in `tests/Test.Monica.Web/ModelQuery/`. [Typed CRUD services](typed-crud.md) use ModelQuery for entity filters and selected fields.

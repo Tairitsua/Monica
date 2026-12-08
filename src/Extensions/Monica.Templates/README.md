@@ -38,8 +38,8 @@ The release workflow runs the synchronization command with the resolved tag or d
 ## Test a local package
 
 ```bash
-dotnet pack Monica.Templates/Monica.Templates.csproj --configuration Release
-dotnet new install Monica.Templates/bin/Release/Monica.Templates.*.nupkg
+dotnet pack src/Extensions/Monica.Templates/Monica.Templates.csproj --configuration Release
+dotnet new install src/Extensions/Monica.Templates/bin/Release/Monica.Templates.*.nupkg
 ```
 
 ## Package maturity

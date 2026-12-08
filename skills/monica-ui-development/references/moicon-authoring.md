@@ -1,17 +1,17 @@
 # Author MoIcon assets and maintain the catalog
 
-`Monica.UI/Icons/` owns the native `MoIcon` renderer, the generated `MoIcons` catalog, and reviewed SVG originals. Keep the public API in `Monica.UI.Icons` inside the existing `Monica.UI` project. Read the [consumer contract](../../monica-ui-components/references/icons.md) for parameters, accessibility, control integration, and trusted-input requirements; those contracts also apply to framework-authored components.
+`src/UI/Monica.UI/Icons/` owns the native `MoIcon` renderer, the generated `MoIcons` catalog, and reviewed SVG originals. Keep the public API in `Monica.UI.Icons` inside the existing `Monica.UI` project. Read the [consumer contract](../../monica-ui-components/references/icons.md) for parameters, accessibility, control integration, and trusted-input requirements; those contracts also apply to framework-authored components.
 
 ## Source and generated ownership
 
 | Repository path | Responsibility |
 | --- | --- |
-| `Monica.UI/Icons/MoIcon.razor` and `.razor.css` | Native SVG markup, parameters, and root presentation. |
-| `Monica.UI/Icons/MoIcons.g.cs` | Checked-in generated public static string properties; never edit manually. |
-| `Monica.UI/Icons/Assets/catalog.json` | Explicit public Monica names mapped to reviewed SVG sources. |
-| `Monica.UI/Icons/Assets/lucide.lock.json` | Pinned package version, source, and verified integrity. |
-| `Monica.UI/Icons/Assets/Lucide/icons/` and `LICENSE` | Full upstream SVG snapshot and original license notices. |
-| `Monica.UI/Icons/Assets/Monica/` | Monica-authored SVG originals, including the Shell drawings. |
+| `src/UI/Monica.UI/Icons/MoIcon.razor` and `.razor.css` | Native SVG markup, parameters, and root presentation. |
+| `src/UI/Monica.UI/Icons/MoIcons.g.cs` | Checked-in generated public static string properties; never edit manually. |
+| `src/UI/Monica.UI/Icons/Assets/catalog.json` | Explicit public Monica names mapped to reviewed SVG sources. |
+| `src/UI/Monica.UI/Icons/Assets/lucide.lock.json` | Pinned package version, source, and verified integrity. |
+| `src/UI/Monica.UI/Icons/Assets/Lucide/icons/` and `LICENSE` | Full upstream SVG snapshot and original license notices. |
+| `src/UI/Monica.UI/Icons/Assets/Monica/` | Monica-authored SVG originals, including the Shell drawings. |
 | `scripts/mo_icons.py` | Explicit import, offline generation, freshness checking, and gallery generation. |
 | `.ui-design/moicon/index.html` | Generated local visual review page; not an application route. |
 

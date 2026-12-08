@@ -1,6 +1,6 @@
 # Standalone Swagger workbench
 
-`AddSwaggerUI()` composes Monica's Swagger generation and localization, enhancing the standalone Swagger index with Monica themes and optional navigation links without requiring the Blazor shell. Document assignment and endpoint visibility belong to [API documentation and visibility](../../monica-infra-web/references/api-documentation-and-visibility.md).
+`AddSwaggerUI()` (package `Monica.WebApi.UI`) composes Monica's Swagger generation and localization, enhancing the standalone Swagger index with Monica themes and optional navigation links without requiring the Blazor shell. Document assignment and endpoint visibility belong to [API documentation and visibility](../../monica-infra-web/references/api-documentation-and-visibility.md).
 
 ## Register and customize navigation
 

@@ -4,7 +4,7 @@ Application invocation executes a published business operation through its stabl
 
 ## Vocabulary and registration
 
-- `Monica.Invocation` owns API clients (`ApiClient` / `LocalApiClient` / `HttpApiClient`), routing, and delivery adapters (`IApplicationApiInvoker`, `ILocalApiInvoker`). Local means in-process through the application boundary, not loopback HTTP.
+- `Monica.Application` (`Monica.Application.Invocation`) owns API clients (`ApiClient` / `LocalApiClient` / `HttpApiClient`), routing, and delivery adapters (`IApplicationApiInvoker`, `ILocalApiInvoker`). Local means in-process through the application boundary, not loopback HTTP.
 - Use `AddApplicationInvocation()` for unified application-model hosts (composes `ModuleApiClient` automatically). Configure `AddApiClient()` explicitly when registering HTTP providers, customizing call limits, or using standalone adapters.
 - `ConfigHttpClientBuilder` contributions accumulate in declaration order; HTTP factory handlers are pooled, so resolve request-scoped state at send time rather than in handler constructors.
 
@@ -26,7 +26,7 @@ public sealed record QueryGetOrder(Guid Id) : IQuery<OrderDto>;
 ```
 
 - **Naming & intent:** generated methods drop the `Command`/`Query` prefix (`QueryGetOrder` → `GetOrder`). Requests must declare matching intent via `IQuery<T>`/`ICommand<T>` (or custom `IRequest<TResult>` + `IQueryRequest`/`ICommandRequest` implementing `IRemoteResultEnvelope<TSelf>`). Missing or mismatched intent fails generation (`AC1028`).
-- **Analyzer placement:** reference `Monica.Generators.AutoController` in Protocol (generates interfaces) and in each host (generates clients, manifest, and HTTP receivers). Never generate duplicate adapters in both projects.
+- **Analyzer placement:** reference `Monica.Generators` in Protocol (generates interfaces) and in each host (generates clients, manifest, and HTTP receivers). Never generate duplicate adapters in both projects.
 - **Wire prefix:** default path is `api/v1/{Domain}/{Route}`; `[assembly: HttpApiContract("api/v2")]` overrides the shared prefix on the request assembly. `Binding = Auto` uses query binding for `GET`/`DELETE` and body binding otherwise.
 
 ## Application hosts, placement, and authority
@@ -65,4 +65,4 @@ Generated clients default to `ApiTransaction.Shared`; call `api.WithTransaction(
 Hosts without `AddApplicationModel` configure `[assembly: ApplicationApiGenerationConfig(ApiClientTransportKind.Local, ...)]` (plus `[assembly: WebApiGenerationConfig]` when publishing HTTP receivers) and register `AddApiClient().ConfigDomainInfoProvider(provider).UseLocalTransport()` (or `UseHttpTransport()` + `ConfigHttpClientRegisterProvider<TProvider>()`).
 
 - **HTTP limits & discovery:** `IRemoteCallClient` defaults to `CallTimeout = 60 s`, `MaxResponseBodyBytes = 16 MiB`, and adds **no retries**. To resolve logical base URIs via Service Discovery, attach `http.AddMonicaServiceDiscovery()` inside `ConfigHttpClientBuilder(...)` (see [outbound endpoint discovery](../../monica-infra-hosting/references/service-discovery.md#outbound-endpoint-discovery)). Check `IsSuccess` and `Data` separately; see [exception diagnostics](../../monica-infra-hosting/references/exception-diagnostics.md).
-- **Telemetry:** meter `Monica.Invocation` emits `monica.invocation.remote.duration` (seconds) with bounded `outcome` and `transport` tags (gRPC is unsupported).
+- **Telemetry:** meter `Monica.Application.Invocation` emits `monica.invocation.remote.duration` (seconds) with bounded `outcome` and `transport` tags (gRPC is unsupported).

@@ -1,6 +1,6 @@
 # Call-chain tracing
 
-`AddChainTracing()` registers request and operation call-chain tracing; integrations are opt-in. Response disclosure is controlled by the shared [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (`Application:DebugMode`, default `false`).
+`AddChainTracing()` (package `Monica.ChainTracing`, zero external NuGet dependencies) registers request and operation call-chain tracing; integrations are opt-in. Response disclosure is controlled by the shared [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (`Application:DebugMode`, default `false`).
 
 ## Register controller, execution, and EF Core tracing
 
@@ -20,7 +20,7 @@ monica.AddChainTracing(options =>
 
 - **`UseControllerTracing()` + `AttachControllerTraceMetadata()`:** records MVC actions and attaches `metadata.chain` on both normal results and exception responses after async filters unwind (defaults: `MaxChainDepth = 50`, `MaxNodeCount = 1000`).
 - **`UseExecutionTracing()`:** traces execution-pipeline operations with `IsBusinessOperation = true` (including event handlers and jobs). Diagnostic failure status never requests transaction rollback.
-- **`UseEntityFrameworkCoreTracing()`:** attaches host-owned EF Core interceptors automatically across `AddDbContext`, `AddDbContextFactory`, pooled contexts, and Monica repositories. For manual/sharding `DbContextOptionsBuilder` instances outside EF DI, call `optionsBuilder.UseChainTracing(hostServices)` (`Monica.Framework.ChainTracing.Extensions`). Omit on migration/design-time hosts.
+- **`UseEntityFrameworkCoreTracing()` (package `Monica.Repository`):** attaches host-owned EF Core interceptors automatically across `AddDbContext`, `AddDbContextFactory`, pooled contexts, and Monica repositories. For manual/sharding `DbContextOptionsBuilder` instances outside EF DI, call `optionsBuilder.UseChainTracing(hostServices)` (`Monica.Repository.ChainTracing.Extensions`). Omit on migration/design-time hosts.
 - **Parent requirement:** database tracing requires an active controller, execution, or explicit `IChainTracing.BeginScope(...)` parent—unowned background polling (such as outbox scans) is skipped rather than creating root chains.
 
 ## Reading database and remote chain nodes

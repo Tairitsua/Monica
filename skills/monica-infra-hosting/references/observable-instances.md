@@ -23,7 +23,7 @@ var captured = tracker.CaptureSnapshot(cancellationToken);
 
 ## Observable instance workbench
 
-`monica.AddObservableInstanceUI()` exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) under the shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
+`monica.AddObservableInstanceUI()` (package `Monica.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) under the shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 - Current mapped health (`Warning`/`Error`/`Critical` vs `Information`/`Debug`/`Trace`) is distinct from retained exceptions—a recovered tracker can still hold historical exceptions, and an empty ledger does not prove zero lifetime exceptions.
 - The monitor is diagnostic evidence, not a readiness probe. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).

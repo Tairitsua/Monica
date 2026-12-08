@@ -31,7 +31,7 @@ public sealed class JobSchedulerTestApplicationFactory
 {
     protected override void ConfigureMonica(IMonicaBuilder monica)
     {
-        monica.AddJobScheduler(options => options.ProjectName = "Test.Monica.JobScheduler")
+        monica.AddJobScheduler(options => options.ProjectName = "Test.Monica.Jobs")
             .UseSchedulerScope("job-tests")
             .UseInMemoryStore();
     }
@@ -77,9 +77,10 @@ Use production context/session registration. UseTestDatabase supplies a scenario
 
 ## Directory and Naming Rules
 
-- Shared core toolkit: `Monica.Testing/Monica.Testing.csproj`
-- Shared UI toolkit: `Monica.Testing.UI/Monica.Testing.UI.csproj`
-- Runnable framework project: `tests/Test.Monica.{ProjectName}/`
+- Shared core toolkit: `src/Testing/Monica.Testing/Monica.Testing.csproj`
+- Shared UI toolkit: `src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj`
+- Runnable framework suites (`13` projects): `tests/Test.Monica.{Suite}/` (grouped by vertical pillar, with subfolders mirroring production packages)
+- Non-runnable shared fixtures (`7` projects): `tests/Fixtures/`
 - Test class: `{TypeName}Tests`
 - Test method: `Method_WhenCondition_ShouldExpectation`
 - Project factory: `{ProjectName}TestApplicationFactory`
@@ -104,14 +105,14 @@ Mirror source folders such as `Modules/`, `Facades/`, `Services/`, `Providers/`,
 
 ## Adding a Runnable Test Project
 
-1. Create `tests/Test.Monica.{ProjectName}` and mirror the production project name.
+1. Place new tests in the matching vertical suite under `tests/Test.Monica.{Suite}/` (with a package subfolder when a suite covers multiple packages), or create a new suite only when adding a distinct vertical pillar.
 2. Reference `Monica.Testing` and the production project.
-3. Reference `Monica.Testing.UI` and bUnit only for UI tests.
+3. Reference `Monica.Testing.UI` and bUnit only in `tests/Test.Monica.UI/` (UI isolation is enforced by `eng/check-ui-dependencies.py`).
 4. Add a `MonicaTestApplicationFactory<TDiscoveryAnchor>` only when host composition is part of the behavior.
 5. Add direct or raw BuildingBlock tests where the smaller boundary is honest.
 6. Keep scenario-specific seams in the runnable project; promote only genuinely reusable infrastructure to the shared toolkit.
 
-Source-generator tests are the exception to the host and BuildingBlock boundaries above. Keep them in a dedicated `Test.Monica.{GeneratorProject}` project, instantiate the incremental generator directly, and run it against an in-memory `CSharpCompilation`. Assert the updated compilation as well as generated text so same-compilation references are proven. Repeated identical runs must remain deterministic and must not create repository files; reserve solution-build tests for behavior owned by analyzer packaging or MSBuild targets.
+Source-generator tests are the exception to the host and BuildingBlock boundaries above. Keep them in `tests/Test.Monica.Analyzers`, instantiate the incremental generator directly, and run it against an in-memory `CSharpCompilation`. Assert the updated compilation as well as generated text so same-compilation references are proven. Repeated identical runs must remain deterministic and must not create repository files; reserve solution-build tests for behavior owned by analyzer packaging or MSBuild targets.
 
 ## Opt-in native lease tests and measurements
 

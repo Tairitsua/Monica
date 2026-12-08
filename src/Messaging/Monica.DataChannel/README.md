@@ -107,7 +107,7 @@ Registration closes after the setup returns. Duplicate IDs, late registrations, 
 | Default in-process endpoint | `Monica.DataChannel` |
 | Kafka | `Monica.DataChannel.Kafka` |
 | ActiveMQ OpenWire | `Monica.DataChannel.ActiveMQ` |
-| TCP client or listener, UDP | `Monica.DataChannel.Network` |
+| TCP client or listener, UDP | `Monica.DataChannel` |
 | Serial port | `Monica.DataChannel.Serial` |
 
 TCP setups call `AddDataChannel().UseNetworkTransport()` to register the host connection registry.

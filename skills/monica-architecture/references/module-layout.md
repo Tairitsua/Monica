@@ -1,5 +1,7 @@
 # Framework module layout
 
+Framework library projects live under vertical-cohesion `src/<Pillar>/` directories (`Foundation`, `Application`, `Web`, `Hosting`, `Persistence`, `Configuration`, `Jobs`, `Messaging`, `Observability`, `Documents`, `AI`, `DevOps`, `UI`, `Analyzers`, `Testing`, `Extensions`), with each companion `Monica.*.UI` package placed beside its owning runtime capability. All `Module*` registration builders remain in `Monica.Modules`.
+
 Use a layer only when it has a clear responsibility. Root layers work for a cohesive module; feature folders work when a project contains distinct capabilities such as `Chat/` and `RAG/`. Each feature can repeat the relevant layers. Shared types stay at project root, and one feature must not reach into another feature's internal `Services/`.
 
 | Folder | Contract |

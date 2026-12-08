@@ -8,7 +8,7 @@ Capture the exact page URL, response status, redirects, and the process serving 
 
 The shared `AppRouter` and the server's Razor component endpoints need the same page assemblies. A custom Router that knows a library only through its own `AdditionalAssemblies` can navigate to pages that the server has never mapped. Register each product page assembly through `AddUIHost(options => options.AddPageAssembly(...))` in the existing Monica callback; follow [application hosting](../application-hosting.md) for the complete registration. This feeds both routing paths and does not require a menu item or a business UI module.
 
-`AddUI()` supplies foundation services. `AddUIHost()` owns the document, router, route discovery, and server mapping; `AddUIShell()` adds operational navigation on top. Menu visibility is independent of route existence. A navigation link alone does not declare an HTTP endpoint.
+`AddUI()` supplies foundation services. `AddUIHost()` owns the document, router, route discovery, and server mapping; `AddUIShell()` adds operational navigation on top. Both HTTP/SSR endpoint mapping (`SuppressMatchingMetadata`) and interactive navigation (`PageRouteView`) admit routes through `IPageCatalog.IsComponentEnabled(Type)`, so unregistered module pages in an included assembly return 404. Menu visibility is independent of route existence. A navigation link alone does not declare an HTTP endpoint.
 
 ## Check the serving host and custom root
 
@@ -22,4 +22,4 @@ If the direct host route works but the public URL fails, compare the proxy's for
 
 Open the page URL in a new tab, refresh it, and navigate to it from another page. Confirm the expected component renders in all three cases, then perform an interactive action. Repeat through the public path when deployment routing was involved. A working menu click alone does not validate server endpoint discovery.
 
-Source evidence: `Monica.UI/Modules/ModuleUIHost.cs` (`AddPageAssembly`, `ConfigureApplicationBuilder`, `ConfigureEndpoints`), `Monica.UI/Shell/Components/AppRouter.razor`, and `Monica.UI/Shell/Support/PageRegistry.cs`. `tests/Test.Monica.UI/Shell/Support/PageRegistryTests.cs` covers the registry's contribution and sealed-snapshot behavior; browser checks establish direct-navigation and refresh behavior for the consuming host.
+Source evidence: `src/UI/Monica.UI/Modules/ModuleUIHost.cs` (`AddPageAssembly`, `ConfigureApplicationBuilder`, `ConfigureEndpoints`), `src/UI/Monica.UI/Shell/Components/AppRouter.razor`, `src/UI/Monica.UI/Shell/Components/PageRouteView.razor`, and `src/UI/Monica.UI/Shell/Support/PageRegistry.cs`. `tests/Test.Monica.UI/Foundation/Shell/Support/PageRegistryTests.cs` covers the registry's contribution and sealed-snapshot behavior; browser checks establish direct-navigation and refresh behavior for the consuming host.

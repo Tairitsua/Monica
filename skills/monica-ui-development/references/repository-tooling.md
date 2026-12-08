@@ -66,8 +66,8 @@ static quick reference alongside the generated catalog.
 Within a Monica checkout, `subset_ui_font.py` defaults to:
 
 - Input: `.tmp/monica-ui-font-sources/zcool_qingke_huangyou.ttf`.
-- Output: `Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2`.
-- Text: top-level `Monica*/Localization/**/*.json`, excluding `Monica.Testing`.
+- Output: `src/UI/Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2`.
+- Text: `src/*/Monica*/Localization/**/*.json`, excluding `Monica.Testing` and `Monica.Testing.UI`.
 
 Explicit `--localization-dir` values replace repository resource discovery and can
 be repeated. Extra text remains additive. Detached skills require explicit source

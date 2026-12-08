@@ -26,7 +26,7 @@ builder.AddMonica(monica =>
 
 - **Defaults:** `DefaultTheme` is `MonicaThemeKind.Default` (Precision palette), `DefaultDarkMode` is `false`, `DefaultNavigationLayout` is `ShellNavigationLayout.Sidebar`, and `ShowLanguageSwitcher` is `true`.
 - **Browser preference precedence:** host defaults apply only until a user saves a preference in the Appearance dialog (`mo:theme:data` for theme/mode, `mo:shell:preferences` for layout/collapse via `IBrowserStorage`). Changing a host default does not overwrite saved browser choices.
-- **Built-in themes:** includes `Default`, `Grove` (warm stone + serif display), `MudBlazor`, `HermesTeal`, `VibeUsageMatrix`, `MaterialDesign3`, `FluentDesign`, `Fresh`, `MacaronSweetheart`, `InkLandscape`, `ZenInk`, and `ComicBurst`, all supporting light and dark modes with offline bundled fonts (assets live under `Monica.UI/wwwroot/fonts/`; CJK serif themes share a ~10.5 MiB variable Noto Serif SC file loaded on demand).
+- **Built-in themes:** includes `Default`, `Grove` (warm stone + serif display), `MudBlazor`, `HermesTeal`, `VibeUsageMatrix`, `MaterialDesign3`, `FluentDesign`, `Fresh`, `MacaronSweetheart`, `InkLandscape`, `ZenInk`, and `ComicBurst`, all supporting light and dark modes with offline bundled fonts (assets live under `src/UI/Monica.UI/wwwroot/fonts/`; CJK serif themes share a ~10.5 MiB variable Noto Serif SC file loaded on demand).
 - **Markdown code highlighting:** custom `IThemeDefinition` implementations configure code-highlight colors via `MudMarkdownPaletteLight` / `MudMarkdownPaletteDark` (`CodeHighlight`). Set `EnableMarkdown = true` on `AddUI(...)` when rendering `MoMarkdown` (`$monica-ui-components`, `references/markdown.md`).
 
 ## Localization setup
@@ -37,6 +37,6 @@ builder.AddMonica(monica =>
 
 ## Styling boundaries for consumers
 
-- Prefer `--mud-palette-*` and `--mo-color-*` CSS variables (`Monica.UI/wwwroot/css/mo-theme-main.css`) so custom pages stay readable across all built-in themes.
+- Prefer `--mud-palette-*` and `--mo-color-*` CSS variables (`src/UI/Monica.UI/wwwroot/css/mo-theme-main.css`) so custom pages stay readable across all built-in themes.
 - Full-window navigation drawers outside `MudLayout` use `Class="mo-viewport-drawer"`; modal evidence inspectors use `MoSideSheet` (`$monica-ui-components`, `references/visual-components.md#modal-evidence-side-sheets`).
 - For custom theme authoring, CSS isolation, scrollbar contracts, and portal/overflow audits, use `$monica-ui-development` (`references/theme-css-guide.md`) and `$monica-ui-audit` (`references/audit-categories.md#p2--broken-layout-containment-sizing-or-scroll-ownership`).

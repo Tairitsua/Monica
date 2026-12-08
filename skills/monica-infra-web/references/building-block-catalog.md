@@ -1,6 +1,6 @@
 # Inspect the Building Blocks catalog
 
-Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. In a shell host, `AddBuildingBlocksUI()` composes Building Blocks, localization and the shell. The UI reads the facade directly. Set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault` when exposing the optional `/framework/building-blocks` HTTP routes.
+Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. In a shell host, `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and the shell. The UI reads the facade directly. Set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault` when exposing the optional `/framework/building-blocks` HTTP routes.
 
 | Question | Where to look |
 | --- | --- |

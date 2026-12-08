@@ -1,6 +1,6 @@
 # Configuration operator workbench
 
-`monica.AddConfigurationUI()` adds the Configuration management workspaces along with Shell and Localization dependencies. Complete a web host with `app.UseMonica()` and `app.MapMonica()`.
+`monica.AddConfigurationUI()` (package `Monica.Configuration.UI`) adds the Configuration management workspaces along with Shell and Localization dependencies. Complete a web host with `app.UseMonica()` and `app.MapMonica()`.
 
 ## Register the workbench and control access
 

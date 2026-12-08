@@ -19,11 +19,12 @@ DEFAULT_SOURCE_FONT = (
     if REPO_ROOT else None
 )
 DEFAULT_TARGET_FONT = (
-    REPO_ROOT / "Monica.UI" / "wwwroot" / "fonts" / "Komi-ZCOOL-QingKe-HuangYou.woff2"
+    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "fonts" / "Komi-ZCOOL-QingKe-HuangYou.woff2"
     if REPO_ROOT else None
 )
 EXCLUDED_DEFAULT_LOCALIZATION_PROJECTS = {
     "Monica.Testing",
+    "Monica.Testing.UI",
 }
 
 COMMON_UI_TEXT = (
@@ -40,7 +41,7 @@ def discover_default_localization_dirs() -> list[Path]:
         return []
     return [
         path
-        for path in sorted(REPO_ROOT.glob("Monica*/Localization"))
+        for path in sorted(REPO_ROOT.glob("src/*/Monica*/Localization"))
         if path.is_dir() and path.parent.name not in EXCLUDED_DEFAULT_LOCALIZATION_PROJECTS
     ]
 

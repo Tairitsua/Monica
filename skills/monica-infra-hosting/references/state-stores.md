@@ -4,7 +4,7 @@
 
 ## Register default, distributed, and keyed stores
 
-Select a shared distributed default on `AddStateStore()`:
+Select a shared distributed default on `AddStateStore()` (install `Monica.StateStore.Redis` for `UseRedisStateStoreProvider`):
 
 ```csharp
 builder.AddMonica(monica =>

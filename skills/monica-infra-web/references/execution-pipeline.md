@@ -18,6 +18,6 @@ The default order is `ExecutionBehaviorOrder.Application` and the default lifeti
 
 ## Inspect the host snapshot
 
-In a shell host, `AddExecutionPipelineUI()` composes the pipeline, localization and shell modules. Open `/execution-pipeline` to compare observed plans by execution point. The plan drawer lists the behavior chain from outermost to innermost. The behavior drawer shows its reach and registration provenance. Refresh takes a new snapshot. A failed refresh retains the last successful capture marked stale.
+In a shell host, `AddExecutionPipelineUI()` (package `Monica.UI`) composes the pipeline, localization and shell modules. Open `/execution-pipeline` to compare observed plans by execution point. The plan drawer lists the behavior chain from outermost to innermost. The behavior drawer shows its reach and registration provenance. Refresh takes a new snapshot. A failed refresh retains the last successful capture marked stale.
 
 An outlined unit-of-work station means join-only participation with mode `None`. A missing pipeline authorization behavior says nothing about ASP.NET Core middleware or fallback policy. Construction time measures plan materialization. A build still running after one second at capture appears stalled. For transaction defaults and overrides, see [execution transactions](../../monica-infra-persistence/references/transactions.md).

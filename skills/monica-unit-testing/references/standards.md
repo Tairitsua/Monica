@@ -2,9 +2,9 @@
 
 ## Layout
 
-- Keep runnable tests under `tests/`.
-- Put shared test infrastructure in `Monica.Testing/`.
-- Name runnable framework projects `Test.Monica.*` and mirror the source layout inside them.
+- Keep runnable test suites (`13` projects) under `tests/` and non-runnable shared fixtures (`7` projects) under `tests/Fixtures/`.
+- Put shared test infrastructure in `src/Testing/Monica.Testing/` (and UI test helpers in `src/Testing/Monica.Testing.UI/`).
+- Name runnable framework suites `Test.Monica.{Suite}` by vertical pillar and mirror the production packages and source layout in subfolders inside them.
 
 ## Boundary Selection
 
@@ -48,7 +48,7 @@
 
 ## Core Assertions
 
-Use `Monica.Testing.Time.ControllableTimeProvider` for deadline/renewal behavior shared across workers. `WaitForTimerAsync` waits for a scheduled absolute elapsed-time deadline before advancing; `Advance` delivers due timers in order, `AdvanceAfterPause` models delayed timer delivery, and `AdjustWallClock` changes wall time without changing monotonic elapsed time. Await explicit worker/store barriers as well as timers: advancing the clock does not drain asynchronous continuations. See `tests/Test.Monica.Locker/Leases/LeaseCoordinatorTests.cs` for independent renewal, late responses, clock movement, and shutdown cases. Keep provider concurrency claims in native integration tests rather than inferring them from this clock or SQLite.
+Use `Monica.Testing.Time.ControllableTimeProvider` for deadline/renewal behavior shared across workers. `WaitForTimerAsync` waits for a scheduled absolute elapsed-time deadline before advancing; `Advance` delivers due timers in order, `AdvanceAfterPause` models delayed timer delivery, and `AdjustWallClock` changes wall time without changing monotonic elapsed time. Await explicit worker/store barriers as well as timers: advancing the clock does not drain asynchronous continuations. See `tests/Test.Monica.Hosting/Locker/Leases/LeaseCoordinatorTests.cs` for independent renewal, late responses, clock movement, and shutdown cases. Keep provider concurrency claims in native integration tests rather than inferring them from this clock or SQLite.
 
 - Prefer public-surface assertions.
 - Assert `Result` and `Result<T>` status, message, and data explicitly.

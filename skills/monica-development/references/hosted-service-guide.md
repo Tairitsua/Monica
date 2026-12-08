@@ -4,8 +4,8 @@ Use `MoBackgroundService` for long-lived host work that needs Monica state histo
 
 Source locations:
 
-- `Monica.Core/HostedService/Abstractions/MoBackgroundService.cs`
-- `Monica.ServiceDiscovery/Services/Support/CoordinatedLeaderService.cs`
+- `src/Foundation/Monica.Core/HostedService/Abstractions/MoBackgroundService.cs`
+- `src/Hosting/Monica.ServiceDiscovery/Services/Support/CoordinatedLeaderService.cs`
 
 ## `MoBackgroundService`
 
