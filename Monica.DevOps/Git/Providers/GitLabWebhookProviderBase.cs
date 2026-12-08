@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,12 +13,18 @@ namespace Monica.DevOps.Git.Providers;
 /// <summary>
 /// Base class for GitLab webhook providers.
 /// </summary>
+/// <remarks>
+/// The sealed processing method authenticates requests with the configured <see cref="GitLabWebhookOption.Token"/>
+/// before inspecting the event or reading the body. Invalid or missing token configuration fails closed.
+/// </remarks>
 public abstract class GitLabWebhookProviderBase(
     IOptions<ModuleGitOption> options,
     ILogger logger) : GitWebhookProviderBase(logger)
 {
+    private readonly ReadOnlyMemory<byte> _expectedTokenHash = options.Value.GitLabWebhook?.GetTokenHash() ?? default;
+
     /// <summary>
-    /// Gets the configured module options.
+    /// Gets the startup-frozen module options. Derived providers must not mutate them.
     /// </summary>
     protected ModuleGitOption Option { get; } = options.Value;
 
@@ -23,46 +32,73 @@ public abstract class GitLabWebhookProviderBase(
     public override string ProviderKey => "gitlab";
 
     /// <inheritdoc />
-    public override string RouteSegment => Option.GitLabWebhook.RouteSegment;
-
-    /// <inheritdoc />
-    public override async Task<GitWebhookProcessResult> ProcessAsync(HttpRequest request, CancellationToken cancellationToken = default)
+    public sealed override async Task<GitWebhookProcessResult> ProcessAsync(HttpRequest request, CancellationToken cancellationToken = default)
     {
+        if (_expectedTokenHash.IsEmpty || !TryGetSingleHeaderValue(request, "X-Gitlab-Token", out var token)
+            || !ValidateToken(token))
+        {
+            return GitWebhookProcessResult.Rejected(
+                "GitLab webhook token validation failed.", StatusCodes.Status401Unauthorized);
+        }
+
+        if (!TryGetSingleHeaderValue(request, "X-Gitlab-Event", out var eventName) || string.IsNullOrWhiteSpace(eventName))
+        {
+            return GitWebhookProcessResult.Rejected(
+                "GitLab webhook requires a single non-blank event header.", StatusCodes.Status400BadRequest);
+        }
+
+        var body = await ReadRawBodyAsync(request, Option.MaxWebhookPayloadBytes, cancellationToken);
+        if (body.ExceededLimit)
+        {
+            return GitWebhookProcessResult.Rejected(
+                "GitLab webhook payload exceeds the maximum allowed size.", StatusCodes.Status413PayloadTooLarge);
+        }
+
+        if (!Utf8.IsValid(body.Bytes.Span))
+        {
+            return GitWebhookProcessResult.Rejected(
+                "GitLab webhook payload is not valid UTF-8.", StatusCodes.Status400BadRequest, eventName);
+        }
+
+        JsonDocument payload;
         try
         {
-            var eventName = request.Headers["X-Gitlab-Event"].ToString();
-            var token = request.Headers["X-Gitlab-Token"].ToString();
-            var (_, payload) = await ReadPayloadAsync(request, cancellationToken);
-
-            if (!ValidateToken(token))
-            {
-                return GitWebhookProcessResult.Rejected(
-                    "GitLab webhook token validation failed.",
-                    StatusCodes.Status401Unauthorized);
-            }
-
-            return await HandleGitLabEventAsync(eventName, payload, cancellationToken);
+            payload = JsonDocument.Parse(body.Bytes);
         }
         catch (JsonException ex)
         {
             Logger.LogWarning(ex, "Invalid GitLab webhook JSON payload.");
             return GitWebhookProcessResult.Rejected(
                 "GitLab webhook payload is not valid JSON.",
-                StatusCodes.Status400BadRequest);
+                StatusCodes.Status400BadRequest, eventName);
+        }
+
+        using (payload)
+        {
+            if (payload.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return GitWebhookProcessResult.Rejected(
+                    "GitLab webhook payload must be a JSON object.", StatusCodes.Status400BadRequest, eventName);
+            }
+
+            return await HandleGitLabEventAsync(eventName, payload.RootElement, cancellationToken);
         }
     }
 
     /// <summary>
-    /// Handles a validated GitLab webhook event.
+    /// Handles an authenticated GitLab webhook event with a JSON object payload.
     /// </summary>
+    /// <remarks>The document owning <paramref name="payload"/> is disposed when the returned task completes.
+    /// Clone the element if it must be retained beyond that lifetime.</remarks>
     protected abstract Task<GitWebhookProcessResult> HandleGitLabEventAsync(
         string eventName,
-        JsonDocument payload,
+        JsonElement payload,
         CancellationToken cancellationToken);
 
     private bool ValidateToken(string token)
     {
-        return string.IsNullOrWhiteSpace(Option.GitLabWebhook.Token)
-               || string.Equals(Option.GitLabWebhook.Token, token, StringComparison.Ordinal);
+        Span<byte> receivedHash = stackalloc byte[32];
+        SHA256.HashData(Encoding.UTF8.GetBytes(token), receivedHash);
+        return CryptographicOperations.FixedTimeEquals(_expectedTokenHash.Span, receivedHash);
     }
 }

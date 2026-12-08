@@ -36,3 +36,17 @@ builder.AddMonica(monica =>
 
 - `/git-credentials` and `GitFacade.GetRepositoryReferencesAsync()` expose registered credential metadata (ID, auth kind, username, token/password presence) and resolver precedence (descending `Order`, then case-insensitive resolver ID; first non-null resolver wins).
 - Presence is not proof of valid authentication. Built-in redaction strips configured token/password literals and common URL secrets from retained operation errors, but is not an arbitrary-secret scanner—keep credentials out of UI payloads and screenshots.
+
+## Inbound webhooks
+
+Expose `POST /git/webhooks/{provider}` via `EnableMinimalApi` or the host's `EnableMinimalApiByDefault`. Register singleton providers inside `AddMonica`:
+
+- **Built-in push handlers:** `UseGitHubWebhookProvider(options => options.Secret = ...)`, `UseGitLabWebhookProvider(options => options.Token = ...)`. Routes use the finalized option `RouteSegment` (defaults: `github`, `gitlab`).
+- **Derived handlers:** `UseGitHubWebhookProvider<TProvider>(configure)`, `UseGitLabWebhookProvider<TProvider>(configure)`; the bases enforce authentication.
+- **Explicit routes:** `AddWebhookProvider<TProvider>("route")` for any `IGitWebhookProvider`. Routes are case-insensitive, nonempty, ASCII letters/digits/`.`/`_`/`-` only, excluding `.` and `..`. Same-type repeats are idempotent; different types conflict.
+
+Registering any GitHub/GitLab base-family provider requires its non-blank credential, even via an explicit route. GitLab tokens allow printable US-ASCII (0x20–0x7E), including internal spaces but no leading/trailing whitespace. These shared credentials protect the provider, not individual repositories; sync targets only host-registered repositories. Option diagnostics redact both. Other providers own authentication without built-in credentials.
+
+Unknown routes return `404` without reading the body. GitHub checks the single signature header, reads bounded raw bytes and verifies HMAC, then inspects the event and JSON. GitLab checks the single token header, then the event, then reads bounded bytes and parses JSON. Authentication failures return generic `401`; oversized bodies return generic `413` (`MaxWebhookPayloadBytes`, default 1 MiB); invalid authenticated event headers, UTF-8, or JSON return `400`. Ignored events or disabled `Webhook` synchronization return `202` without lookup. Authenticated sync requests return `404` for unmatched repositories, `202` for successful sync, or `500` for failed sync.
+
+Breaking changes: `IGitWebhookProvider.RouteSegment` is removed; unkeyed DI registrations are rejected during composition (ignored if added later). Override the authenticated handlers, not the sealed processing methods; their `JsonElement` replaces `JsonDocument` and expires when the handler task completes. Construct `GitWebhookProcessResult` via `Accepted`, `Rejected`, or `SyncRequested`.
