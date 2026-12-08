@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
@@ -12,6 +13,7 @@ using Monica.UI.Shared.Components.Markdown;
 using Monica.UI.Shell.State;
 using MudBlazor;
 using MudBlazor.Services;
+using Test.Monica.UI.UIModuleSystem;
 using Xunit;
 
 namespace Test.Monica.UI;
@@ -95,13 +97,23 @@ public sealed class MoMarkdownCodeTests
     public async Task FencedCodeAndMermaid_ShouldKeepTheirExistingRenderers()
     {
         await using var context = CreateContext();
+        var controller = new MermaidReaderReference();
+        var module = new ControlledJsReference((identifier, _) =>
+        {
+            identifier.Should().Be("connectReader");
+            return ValueTask.FromResult<object?>(controller);
+        });
+        context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
+            "./_content/Monica.UI/js/mo-markdown-mermaid.js", module));
         var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value,
             "```csharp\nvar path = \"src/Order.cs\";\n```\n\n```mermaid\ngraph TD\nA-->B\n```"));
 
         cut.FindComponents<MudCodeHighlight>().Should().ContainSingle()
             .Which.Instance.Text.Should().Be("var path = \"src/Order.cs\";");
-        cut.FindComponents<MoMarkdownMermaidBlock>().Should().ContainSingle();
-        cut.FindAll(".mo-markdown-code").Should().BeEmpty();
+        var mermaid = cut.FindComponents<MoMarkdownMermaidBlock>().Should().ContainSingle().Which;
+        mermaid.Instance.Definition.ReplaceLineEndings("\n").Trim().Should().Be("graph TD\nA-->B");
+        cut.WaitForAssertion(() => controller.Definition.Should().Be(mermaid.Instance.Definition));
+        cut.FindComponents<MoMarkdownInlineCode>().Should().BeEmpty();
     }
 
     [Fact]
@@ -163,5 +175,25 @@ public sealed class MoMarkdownCodeTests
         context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIOption())));
         context.Services.AddSingleton<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
         return context;
+    }
+
+    private sealed class MermaidReaderReference : IJSObjectReference
+    {
+        internal string? Definition { get; private set; }
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            InvokeAsync<TValue>(identifier, CancellationToken.None, args);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+        {
+            if (identifier == "dispose") return ValueTask.FromResult(default(TValue)!);
+            identifier.Should().Be("render");
+            Definition = (string)args![0]!;
+            // Use the JS wire result, not the private .NET implementation type.
+            return ValueTask.FromResult(JsonSerializer.Deserialize<TValue>(
+                """{"rendered":true,"roles":[]}""", JsonSerializerOptions.Web)!);
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

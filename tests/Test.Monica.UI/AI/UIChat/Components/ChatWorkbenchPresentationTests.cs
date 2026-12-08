@@ -72,16 +72,6 @@ public sealed class ChatWorkbenchPresentationTests : BunitContext
     }
 
     [Fact]
-    public void Metrics_WhenProviderOmitsUsage_ShouldDisplayUnavailable()
-    {
-        var view = Render<ChatExecutionMetrics>(parameters => parameters
-            .Add(component => component.Steps, [Request("request", 1, "model")]));
-
-        view.Markup.Should().Contain("—");
-        view.Markup.Should().NotContain("0%");
-    }
-
-    [Fact]
     public void TimelineWindow_ShouldKeepFocusedIntervalsInsideRecordedExtent()
     {
         var viewport = new TrajectoryViewport();

@@ -125,9 +125,9 @@
     {
         if (_disposed || _state == GraphState.Loading) return;
         _state = GraphState.Loading;
-        var interop = _interop;
+        // Keep ownership visible to DisposeAsync until the browser has stopped using the callback.
+        if (_interop is not null) await _interop.DisposeAsync();
         _interop = null;
-        if (interop is not null) await interop.DisposeAsync();
         if (!_disposed) _submitted = null;
     }
 

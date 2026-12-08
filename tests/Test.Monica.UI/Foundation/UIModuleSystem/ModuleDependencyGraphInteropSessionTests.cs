@@ -1,10 +1,17 @@
-using System.Reflection;
 using AwesomeAssertions;
+using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
+using Monica.Testing.Localization;
+using Monica.UI.Localization;
 using Monica.UI.UIModuleSystem.Components;
+using Monica.UI.UIModuleSystem.State;
 using Monica.UI.UIModuleSystem.Support;
+using MudBlazor.Services;
 using Xunit;
+using TestContext = Xunit.TestContext;
 
 namespace Test.Monica.UI.UIModuleSystem;
 
@@ -17,36 +24,56 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         var cleanupRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handle = new ControlledJsReference(async (identifier, _) =>
         {
+            if (identifier == "update") throw new JSException("Graph update failed");
             identifier.Should().Be("dispose");
             cleanupStarted.TrySetResult();
             await cleanupRelease.Task;
             return null;
         });
-        var module = CreateModule(handle);
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new ModuleDependencyGraphInteropSession(runtime);
-        await session.RenderAsync(default, new { }, "retry-overlap", new object());
+        DotNetObjectReference<ModuleDependencyGraphCanvas>? capturedCallback = null;
+        var module = new ControlledJsReference((identifier, arguments) =>
+        {
+            identifier.Should().Be("createGraph");
+            capturedCallback = Assert.IsType<DotNetObjectReference<ModuleDependencyGraphCanvas>>(arguments![2]);
+            return ValueTask.FromResult<object?>(handle);
+        });
+        await using var context = new BunitContext();
+        context.JSInterop.Mode = JSRuntimeMode.Loose;
+        context.Services.AddMudServices();
+        context.Services.AddSingleton<IStringLocalizer<ModuleSystemResource>, EchoStringLocalizer<ModuleSystemResource>>();
+        context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
+            ModuleDependencyGraphInteropSession.GRAPH_MODULE_PATH, module));
+        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
+        await session.InitializeAsync();
+        var snapshot = session.Snapshot!;
+        var cut = context.Render<ModuleDependencyGraphCanvas>(parameters => parameters
+            .Add(canvas => canvas.Session, session)
+            .Add(canvas => canvas.Nodes, snapshot.Modules));
+        cut.WaitForAssertion(() => module.InvocationIdentifiers.Should().ContainSingle().Which.Should().Be("createGraph"));
+        var canvas = cut.Instance;
+        var callbackReference = Assert.IsType<DotNetObjectReference<ModuleDependencyGraphCanvas>>(capturedCallback);
 
-        var canvas = new ModuleDependencyGraphCanvas();
-        var callbackReference = DotNetObjectReference.Create(canvas);
-        SetField(canvas, "_interop", session);
-        SetField(canvas, "_callbackReference", callbackReference);
-
-        var retry = InvokeRetryAsync(canvas);
-        await cleanupStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
-        var disposal = canvas.DisposeAsync().AsTask();
-        await Task.Yield();
-
-        disposal.IsCompleted.Should().BeFalse();
-        callbackReference.Value.Should().BeSameAs(canvas);
-
-        cleanupRelease.SetResult();
-        await Task.WhenAll(retry, disposal);
+        cut.Render(parameters => parameters.Add(component => component.SearchText, "changed"));
+        var retry = cut.WaitForElement("[role='alert'] button").ClickAsync();
+        Task? disposal = null;
+        try
+        {
+            await cleanupStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await cut.InvokeAsync(() => { disposal = canvas.DisposeAsync().AsTask(); });
+            disposal!.IsCompleted.Should().BeFalse();
+            callbackReference.Value.Should().BeSameAs(canvas);
+        }
+        finally
+        {
+            cleanupRelease.TrySetResult();
+            await Task.WhenAll(retry, disposal ?? Task.CompletedTask);
+        }
 
         Action readReleasedCallback = () => _ = callbackReference.Value;
         readReleasedCallback.Should().Throw<ObjectDisposedException>();
-        handle.InvocationIdentifiers.Should().ContainSingle().Which.Should().Be("dispose");
+        handle.InvocationIdentifiers.Should().Equal("update", "dispose");
         handle.DisposeCalls.Should().Be(1);
+        module.DisposeCalls.Should().Be(1);
 
         Func<Task> disposeAgain = async () => await canvas.DisposeAsync();
         await disposeAgain.Should().NotThrowAsync();
@@ -257,23 +284,6 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         },
         dispose);
 
-    private static Task InvokeRetryAsync(ModuleDependencyGraphCanvas canvas)
-    {
-        var retry = typeof(ModuleDependencyGraphCanvas).GetMethod(
-            "RetryAsync",
-            BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("RetryAsync was not found.");
-
-        return (Task)(retry.Invoke(canvas, null)
-            ?? throw new InvalidOperationException("RetryAsync returned no task."));
-    }
-
-    private static void SetField(object target, string fieldName, object value)
-    {
-        var field = target.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException($"{fieldName} was not found.");
-        field.SetValue(target, value);
-    }
 }
 
 internal sealed class ControlledJsRuntime(

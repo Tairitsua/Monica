@@ -86,9 +86,11 @@ public class RegistrationStateManager(
 
     public async Task<LeaderState?> GetLeaderStateAsync(CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var appId = clientInfo.GetServiceStatus(isHeartbeatInfo: true).AppId;
         var resource = LeaderElectionService.Resource(_option, appId);
         var snapshot = await leases.GetSnapshotAsync(resource, ct);
+        ct.ThrowIfCancellationRequested();
         var leader = snapshot.Leases.SingleOrDefault(row => row.Resource == resource
             && row.ExpiresAtUtc > snapshot.ObservedAtUtc);
         return leader is null ? null : new LeaderState

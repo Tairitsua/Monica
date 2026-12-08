@@ -1,9 +1,11 @@
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Locker.Leases;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Models;
 using Monica.StateStore.Abstractions;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.ServiceDiscovery.UI;
@@ -143,38 +145,34 @@ public sealed class ServiceDiscoveryCancellationContractTests
     public async Task GetLeaderStateAsync_WhenCancellationArrivesAfterRead_ShouldRejectAbsentAndPresentLease(
         bool hasLease)
     {
-        await using var application = await new ServiceDiscoveryTestApplicationFactory().CreateAsync(
-            cancellationToken: TestContext.Current.CancellationToken);
+        var authority = new InMemoryLeaseStore(TimeProvider.System);
+        var resource = ServiceDiscoveryTestApplicationFactory.LeaderResource;
+        var leases = Substitute.For<IExclusiveLeaseStore>();
+        await using var application = await new ServiceDiscoveryTestApplicationFactory(leaseStore: leases)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await ServiceDiscoveryCaptureContractTests.StopLocalRegistrationAsync(application);
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        var store = scope.ServiceProvider.GetRequiredKeyedService<IStateStore>(nameof(ModuleServiceDiscovery));
         if (hasLease)
         {
-            var lease = CreateLease();
-            await store.SaveStateAsync($"leader:{lease.AppId}", lease,
-                scope.CancellationToken, TimeSpan.FromHours(1));
+            (await authority.TryAcquireAsync(resource, "stored-leader", TimeSpan.FromHours(1),
+                scope.CancellationToken)).Should().NotBeNull();
         }
 
         using var cancellation = new CancellationTokenSource();
-        var controlledStore = scope.Resolve<ReadFailureMemoryStore>();
         var completed = false;
-        controlledStore.LeaseReadCompleted = () =>
+        leases.GetSnapshotAsync(resource, cancellation.Token).Returns(async _ =>
         {
+            var snapshot = await authority.GetSnapshotAsync(resource, cancellation.Token);
+            snapshot.Leases.Should().HaveCount(hasLease ? 1 : 0);
             completed = true;
             cancellation.Cancel();
-        };
+            return snapshot;
+        });
 
-        try
-        {
-            Func<Task> read = async () => await scope.Resolve<IRegistrationStateManager>()
-                .GetLeaderStateAsync(cancellation.Token);
-            await read.Should().ThrowAsync<OperationCanceledException>();
-            completed.Should().BeTrue();
-        }
-        finally
-        {
-            controlledStore.LeaseReadCompleted = null;
-        }
+        Func<Task> read = async () => await scope.Resolve<IRegistrationStateManager>()
+            .GetLeaderStateAsync(cancellation.Token);
+        await read.Should().ThrowAsync<OperationCanceledException>();
+        completed.Should().BeTrue();
     }
 
     private static LeaderState CreateLease() => new()

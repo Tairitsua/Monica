@@ -269,7 +269,7 @@ public sealed class EventBusMonitorServiceTests
     }
 
     [Theory]
-    [InlineData("test.monica.eventbus.uieventbus.state.eventbusmonitorservicetests.sampleevent")]
+    [InlineData("test.monica.ui.eventbus.state.eventbusmonitorservicetests.sampleevent")]
     [InlineData("samplehandler")]
     [InlineData("ORDERS.APPROVED")]
     public async Task FilterSubscriptionsAsync_WhenSearchingFullTypeHandlerOrTopic_ShouldUseCaseInsensitiveMappedNames(string search)

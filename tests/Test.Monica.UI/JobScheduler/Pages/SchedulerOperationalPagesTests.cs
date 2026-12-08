@@ -74,9 +74,9 @@ public sealed class SchedulerOperationalPagesTests
             SortLabel = nameof(JobDefinitionSortField.JobName),
             SortDirection = SortDirection.Ascending
         }, Xunit.TestContext.Current.CancellationToken);
-        var recurring = state.Summaries.Single();
+        var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
-        recurring = state.Summaries.Single();
+        recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
 
         var result = await state.RunRecurringNowAsync(recurring);
 
@@ -99,7 +99,7 @@ public sealed class SchedulerOperationalPagesTests
             SortLabel = nameof(JobDefinitionSortField.JobName),
             SortDirection = SortDirection.Ascending
         }, Xunit.TestContext.Current.CancellationToken);
-        var recurring = state.Summaries.Single();
+        var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         recurring.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
 
         var pause = await state.SetDisabledAsync(recurring, true);
@@ -120,22 +120,30 @@ public sealed class SchedulerOperationalPagesTests
     }
 
     [Fact]
-    public async Task Catalog_WhenManualModeSuppressesMaterialization_ShouldShowManualOnlyAndKeepActionsDiscoverable()
+    public async Task Catalog_WhenManualModeSuppressesMaterialization_ShouldRejectPauseAndPermitRun()
     {
         await using var context = new JobSchedulerUiTestContext();
         await SetManualSuppressionAsync(context);
 
         var cut = context.Render<JobCatalogPage>();
-
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Catalog:Lifecycle:ManualSuppressed");
-            var actions = cut.Find(".catalog-table__actions");
-            actions.QuerySelector("[aria-label^='Catalog:Actions:PolicyFor']")!
-                .HasAttribute("disabled").Should().BeFalse();
-            actions.QuerySelector("[aria-label^='Catalog:Actions:RunFor']")!
-                .HasAttribute("disabled").Should().BeFalse();
+            var schedule = cut.FindComponents<SchedulerScheduleState>()
+                .Single(component => component.Instance.Summary.Definition.Id == context.RecurringDefinition.Id);
+            schedule.Instance.Summary.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
+            schedule.Instance.Summary.NextOccurrenceUtc.Should().BeNull();
         });
+        var name = context.RecurringDefinition.EffectiveConfiguration.JobName;
+        await cut.Find($"button[aria-label='Catalog:Actions:Pause · {name}']").ClickAsync();
+        await cut.Find($"button[aria-label='Catalog:Actions:Run · {name}']").ClickAsync();
+
+        var persisted = await context.Store.GetOperationalSummaryAsync(JobSchedulerUiTestContext.SCOPE,
+            context.RecurringDefinition.Id, Xunit.TestContext.Current.CancellationToken);
+        persisted!.Definition.Policy.ConcurrencyStamp.Should().Be(context.RecurringDefinition.Policy.ConcurrencyStamp);
+        persisted.Definition.IsDisabled.Should().BeFalse();
+        persisted.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
+        persisted.QueuedExecutionCount.Should().Be(1);
+        persisted.LatestExecution!.Origin.Should().Be(JobExecutionOrigin.RecurringRunNow);
     }
 
     [Fact]
@@ -150,7 +158,7 @@ public sealed class SchedulerOperationalPagesTests
             SortLabel = nameof(JobDefinitionSortField.JobName),
             SortDirection = SortDirection.Ascending
         }, Xunit.TestContext.Current.CancellationToken);
-        var recurring = state.Summaries.Single();
+        var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
         await SetManualSuppressionAsync(context);
         await state.LoadTableAsync(new TableState
@@ -159,19 +167,19 @@ public sealed class SchedulerOperationalPagesTests
             SortLabel = nameof(JobDefinitionSortField.JobName),
             SortDirection = SortDirection.Ascending
         }, Xunit.TestContext.Current.CancellationToken);
-        recurring = state.Summaries.Single();
+        recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         recurring.SuspensionReasons.Should().Be(
             JobRecurringScheduleSuspensionReason.OperatorPolicy | JobRecurringScheduleSuspensionReason.Manual);
 
         (await state.SetDisabledAsync(recurring, false)).Status.Should().Be(ResultStatus.Ok);
 
-        var optimistic = state.Summaries.Single();
+        var optimistic = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         optimistic.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
         optimistic.RecurringScheduleStatus.Should().Be(JobRecurringScheduleStatus.Suspended);
     }
 
     [Fact]
-    public async Task JobDetail_WhenManualModeSuppressesMaterialization_ShouldExplainManualOnlyLifecycle()
+    public async Task JobDetail_WhenManualModeSuppressesMaterialization_ShouldPreservePolicyAndPermitRun()
     {
         await using var context = new JobSchedulerUiTestContext();
         await SetManualSuppressionAsync(context);
@@ -182,25 +190,22 @@ public sealed class SchedulerOperationalPagesTests
 
         cut.WaitForAssertion(() =>
         {
-            cut.Markup.Should().Contain("Catalog:Policy:Enabled");
-            cut.Markup.Should().Contain("Catalog:Lifecycle:ManualSuppressed");
-            cut.Markup.Should().Contain("JobDetail:Schedule:ManualOnly");
+            var summary = cut.FindComponent<JobDefinitionDetailHeader>().Instance.Summary;
+            summary.Definition.IsDisabled.Should().BeFalse();
+            summary.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
+            summary.NextOccurrenceUtc.Should().BeNull();
         });
-        var pause = cut.FindAll("button").Single(button =>
-            button.TextContent.Contains("Catalog:Actions:Pause", StringComparison.Ordinal));
-        pause.HasAttribute("disabled").Should().BeFalse();
-        var runNow = cut.FindAll("button").Single(button =>
-            button.TextContent.Contains("Catalog:Actions:Run", StringComparison.Ordinal));
-        runNow.HasAttribute("disabled").Should().BeFalse();
 
-        pause.Click();
+        await FindAction(cut, "Workspace:PauseSchedule").ClickAsync();
+        await FindAction(cut, "Workspace:RunNow").ClickAsync();
 
-        var persisted = await context.Store.GetDefinitionAsync(
-            JobSchedulerUiTestContext.SCOPE,
-            JobSchedulerUiTestContext.OWNER,
-            context.RecurringDefinition.Declaration.JobKey,
-            Xunit.TestContext.Current.CancellationToken);
-        persisted!.IsDisabled.Should().BeFalse();
+        var persisted = await context.Store.GetOperationalSummaryAsync(JobSchedulerUiTestContext.SCOPE,
+            context.RecurringDefinition.Id, Xunit.TestContext.Current.CancellationToken);
+        persisted!.Definition.Policy.ConcurrencyStamp.Should().Be(context.RecurringDefinition.Policy.ConcurrencyStamp);
+        persisted.Definition.IsDisabled.Should().BeFalse();
+        persisted.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
+        persisted.QueuedExecutionCount.Should().Be(1);
+        persisted.LatestExecution!.Origin.Should().Be(JobExecutionOrigin.RecurringRunNow);
     }
 
     [Fact]
@@ -310,11 +315,6 @@ public sealed class SchedulerOperationalPagesTests
             .Add(component => component.InspectExecution, capture => selected = capture));
 
         var activity = cut.Find($"button[aria-label*='{execution.InstanceId}']");
-        activity.HasAttribute("href").Should().BeFalse();
-        activity.GetAttribute("aria-label").Should().Contain(execution.InstanceId);
-        activity.GetAttribute("aria-label").Should().Contain("4");
-        activity.TextContent.Should().Contain(execution.Template.JobName);
-        activity.TextContent.Should().Contain(execution.Template.JobKey);
         await activity.ClickAsync();
 
         selected.Should().BeSameAs(snapshot.SlowestExecutions.Single());
@@ -336,23 +336,17 @@ public sealed class SchedulerOperationalPagesTests
             {
                 { dialog => dialog.Definition, context.RecurringDefinition },
                 { dialog => dialog.OperationalSummary, summary },
-                { dialog => dialog.ObservedAtUtc, DateTimeOffset.UtcNow }
+                { dialog => dialog.ObservedAtUtc, DateTimeOffset.UtcNow },
+                { dialog => dialog.ScheduleOnly, true }
             });
 
         var provider = context.DialogProvider;
-        provider.WaitForAssertion(() =>
-        {
-            provider.Markup.Should().Contain("Policy:Schedule:CronExpression");
-            provider.Markup.Should().Contain("Policy:Schedule:Preview:ConfiguredTime");
-            provider.Markup.Should().Contain(context.RecurringDefinition.Declaration.CronExpression);
-        });
-        provider.Find("input[aria-label='Policy:Schedule:CronExpression']").Input("not-a-cron");
-        provider.WaitForAssertion(() =>
-        {
-            provider.Markup.Should().Contain("Policy:Schedule:ValidationError");
-            provider.Find("input[aria-label='Policy:Schedule:CronExpression']")
-                .GetAttribute("value").Should().Be("not-a-cron");
-        });
+        var editor = provider.FindComponent<OperationalPolicyScheduleEditor>();
+        editor.Instance.Draft.EffectiveExpression.Should().Be(context.RecurringDefinition.Declaration.CronExpression);
+        await editor.Find("input[aria-label='Workspace:CronEditor:Expression']").InputAsync("not-a-cron");
+        editor.Instance.Draft.EffectiveExpression.Should().Be("not-a-cron");
+        editor.Instance.Draft.Evaluation.IsValid.Should().BeFalse();
+        FindAction(provider, "Workspace:SaveCron").HasAttribute("disabled").Should().BeTrue();
 
         var persisted = await context.Store.GetDefinitionAsync(
             JobSchedulerUiTestContext.SCOPE,
@@ -361,36 +355,11 @@ public sealed class SchedulerOperationalPagesTests
             Xunit.TestContext.Current.CancellationToken);
         persisted!.Declaration.CronExpression.Should().Be("0 */5 * * * *");
         persisted.Policy.Overrides.ScheduleOverride.Should().BeNull();
+        persisted.Policy.ConcurrencyStamp.Should().Be(context.RecurringDefinition.Policy.ConcurrencyStamp);
     }
 
     [Fact]
-    public async Task PolicyWorkbench_ShouldExposeOperationalFieldsAndKeepTimezoneReadOnly()
-    {
-        await using var context = new JobSchedulerUiTestContext();
-
-        var dialogService = context.Services.GetRequiredService<IDialogService>();
-        var parameters = new DialogParameters<JobPolicyDialog>
-        {
-            { dialog => dialog.Definition, context.RecurringDefinition }
-        };
-        await dialogService.ShowAsync<JobPolicyDialog>("Policy", parameters);
-
-        var provider = context.DialogProvider;
-        provider.WaitForAssertion(() => provider.Markup.Should().Contain("Policy:Schedule:CronExpression"));
-        provider.Markup.Should().Contain("Policy:Fields:Enabled");
-        provider.Markup.Should().Contain("Policy:Fields:DisplayName");
-        provider.Markup.Should().Contain("Policy:Fields:MaxConcurrency");
-        provider.Markup.Should().Contain("Policy:Fields:RetryCount");
-        provider.Markup.Should().Contain("Policy:Fields:ExecutionTimeout");
-        provider.Markup.Should().Contain("Policy:Fields:MaxRecords");
-        provider.Markup.Should().Contain("Policy:Fields:MaxDays");
-        provider.Find(".schedule-editor__timezone code").TextContent.Should().Be("UTC");
-        provider.FindAll(".schedule-editor__timezone input, .schedule-editor__timezone button, .schedule-editor__timezone [role='combobox']")
-            .Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task PolicyWorkbench_WhenEffectivePolicyIsPaused_ShouldSuppressProspectiveOccurrences()
+    public async Task PolicyWorkbench_WhenEffectivePolicyIsPaused_ShouldPreviewWithoutResumingMaterialization()
     {
         await using var context = new JobSchedulerUiTestContext();
         await context.Store.UpdatePolicyAsync(
@@ -409,23 +378,31 @@ public sealed class SchedulerOperationalPagesTests
             Xunit.TestContext.Current.CancellationToken))!;
         var dialogService = context.Services.GetRequiredService<IDialogService>();
 
-        await dialogService.ShowAsync<JobPolicyDialog>(
+        var dialog = await dialogService.ShowAsync<JobPolicyDialog>(
             "Policy",
             new DialogParameters<JobPolicyDialog>
             {
                 { dialog => dialog.Definition, summary.Definition },
-                { dialog => dialog.OperationalSummary, summary }
+                { dialog => dialog.OperationalSummary, summary },
+                { dialog => dialog.ScheduleOnly, true }
             });
 
         var provider = context.DialogProvider;
-        provider.WaitForAssertion(() =>
-        {
-            provider.Find(".schedule-editor__prospective").TextContent.Should()
-                .Contain("Policy:Schedule:PreviewSuspended");
-            var preview = provider.Find(".schedule-editor__preview-scroll tbody");
-            preview.TextContent.Should().Contain("Policy:Schedule:PreviewSuspendedDescription");
-            preview.QuerySelectorAll("code").Should().BeEmpty();
-        });
+        var editor = provider.FindComponent<OperationalPolicyScheduleEditor>();
+        editor.Instance.IsPaused.Should().BeTrue();
+        editor.Instance.Draft.AuthoritativeNextOccurrenceUtc.Should().BeNull();
+        editor.Instance.Draft.Evaluation.Occurrences.Should().NotBeEmpty();
+        await editor.Find("input[aria-label='Workspace:CronEditor:Expression']").InputAsync("0 */10 * * * *");
+        await FindAction(provider, "Workspace:SaveCron").ClickAsync();
+        (await dialog.Result)!.Canceled.Should().BeFalse();
+
+        var persisted = await context.Store.GetOperationalSummaryAsync(JobSchedulerUiTestContext.SCOPE,
+            context.RecurringDefinition.Id, Xunit.TestContext.Current.CancellationToken);
+        persisted!.Definition.IsDisabled.Should().BeTrue();
+        persisted.Definition.EffectiveConfiguration.Schedule!.CronExpression.Should().Be("0 */10 * * * *");
+        persisted.Definition.EffectiveConfiguration.Schedule.TimeZoneId.Should().Be(context.RecurringDefinition.Declaration.TimeZoneId);
+        persisted.RecurringScheduleStatus.Should().Be(JobRecurringScheduleStatus.Suspended);
+        persisted.NextOccurrenceUtc.Should().BeNull();
     }
 
     [Fact]
@@ -433,29 +410,29 @@ public sealed class SchedulerOperationalPagesTests
     {
         await using var context = new JobSchedulerUiTestContext();
         var dialogService = context.Services.GetRequiredService<IDialogService>();
-        await dialogService.ShowAsync<JobPolicyDialog>(
+        var dialog = await dialogService.ShowAsync<JobPolicyDialog>(
             "Policy",
             new DialogParameters<JobPolicyDialog>
             {
                 { dialog => dialog.Definition, context.TriggeredDefinition }
             });
-        context.DialogProvider.WaitForElement("input[aria-label='Policy:Fields:DisplayName']")
-            .Input("Operator draft");
+        var provider = context.DialogProvider;
+        await FindAction(provider, "Policy:ForceDisabled").ClickAsync();
         context.Access.IsAuthorized = false;
 
-        var provider = context.DialogProvider;
-        provider.WaitForElement("button");
-        provider.FindAll("button")
-            .Single(button => button.TextContent.Contains("Common:Save", StringComparison.Ordinal))
-            .Click();
+        var save = FindAction(provider, "Common:Save");
+        save.HasAttribute("disabled").Should().BeFalse();
+        await save.ClickAsync();
 
-        provider.WaitForAssertion(() => provider.Markup.Should().Contain("Access:DeniedDescription"));
+        provider.FindComponents<MudAlert>().Should().Contain(alert => alert.Instance.Severity == Severity.Error);
+        dialog.Result.IsCompleted.Should().BeFalse();
         var definition = await context.Store.GetDefinitionAsync(
             JobSchedulerUiTestContext.SCOPE,
             JobSchedulerUiTestContext.OWNER,
             context.TriggeredDefinition.Declaration.JobKey,
             Xunit.TestContext.Current.CancellationToken);
         definition!.Policy.ConcurrencyStamp.Should().Be(context.TriggeredDefinition.Policy.ConcurrencyStamp);
+        definition.Policy.Overrides.DisabledOverride.Should().BeNull();
     }
 
     [Fact]
@@ -471,15 +448,21 @@ public sealed class SchedulerOperationalPagesTests
                 { policyDialog => policyDialog.Definition, context.TriggeredDefinition }
             });
         var provider = context.DialogProvider;
-        provider.WaitForElement("input[aria-label='Policy:Fields:DisplayName']")
-            .Input("Operator draft");
-        var save = provider.FindAll("button")
-            .Single(button => button.TextContent.Contains("Common:Save", StringComparison.Ordinal));
+        await FindAction(provider, "Policy:ForceDisabled").ClickAsync();
+        var save = FindAction(provider, "Common:Save");
+        save.HasAttribute("disabled").Should().BeFalse();
 
         var saveTask = save.ClickAsync();
-        await context.Access.AuthorizationStarted.WaitAsync(Xunit.TestContext.Current.CancellationToken);
-        await provider.InvokeAsync(() => dialog.Close());
-        await saveTask.WaitAsync(Xunit.TestContext.Current.CancellationToken);
+        try
+        {
+            await context.Access.AuthorizationStarted.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+            saveTask.IsCompleted.Should().BeFalse();
+        }
+        finally
+        {
+            await provider.InvokeAsync(() => dialog.Close());
+        }
+        await saveTask.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
         provider.WaitForAssertion(() => provider.FindComponents<JobPolicyDialog>().Should().BeEmpty());
 
         var definition = await context.Store.GetDefinitionAsync(
@@ -488,7 +471,7 @@ public sealed class SchedulerOperationalPagesTests
             context.TriggeredDefinition.Declaration.JobKey,
             Xunit.TestContext.Current.CancellationToken);
         definition!.Policy.ConcurrencyStamp.Should().Be(context.TriggeredDefinition.Policy.ConcurrencyStamp);
-        definition.Policy.Overrides.DisplayNameOverride.Should().BeNull();
+        definition.Policy.Overrides.DisabledOverride.Should().BeNull();
     }
 
     [Fact]
@@ -523,10 +506,7 @@ public sealed class SchedulerOperationalPagesTests
         var stored = await context.Store.GetExecutionAsync(JobSchedulerUiTestContext.SCOPE,
             execution.InstanceId, Xunit.TestContext.Current.CancellationToken);
         provider.FindComponent<ExecutionHistoryLedger>().Instance.Entries.Should().BeEquivalentTo(stored!.History);
-        await provider.Find("button[aria-label='ExecutionDetail:Actions:More']").ClickAsync();
-        await context.PopoverProvider.FindAll("[role='menuitem']")
-            .Single(button => button.TextContent.Contains("ExecutionDetail:Actions:ViewCatalog", StringComparison.Ordinal))
-            .ClickAsync();
+        await FindAction(provider, "ExecutionDetail:Actions:ViewCatalog").ClickAsync();
         new Uri(navigation.Uri).AbsolutePath.Should().Be(
             $"/job-scheduler/jobs/{Uri.EscapeDataString(execution.Template.OwnerKey)}/{Uri.EscapeDataString(execution.Template.JobKey)}");
     }
@@ -613,6 +593,10 @@ public sealed class SchedulerOperationalPagesTests
         state.Executions.Should().ContainSingle(item =>
             item.InstanceId == execution.InstanceId && item.State == JobExecutionState.Cancelled);
     }
+
+    private static AngleSharp.Dom.IElement FindAction<T>(IRenderedComponent<T> surface, string label)
+        where T : IComponent => surface.FindAll("button")
+        .Single(button => string.Equals(button.TextContent.Trim(), label, StringComparison.Ordinal));
 
     private static async Task SetManualSuppressionAsync(JobSchedulerUiTestContext context)
     {

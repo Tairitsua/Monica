@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.UI.Pages;
+using Monica.UI.UISystemInfo.Components;
 using Monica.UI.UISystemInfo.Models;
 using Monica.UI.UISystemInfo.State;
 using MudBlazor;
@@ -80,14 +81,13 @@ public sealed class UISystemInfoPageTests
         await using var context = CreateContext(factory, new ModuleSystemInfoUIOption());
 
         var cut = context.Render<UISystemInfoPage>();
-        var originalIdentity = cut.Find("#system-info-service-name").TextContent;
+        cut.FindComponent<SystemInfoServiceHero>().Instance.Snapshot.Should().BeSameAs(snapshot);
 
-        cut.FindAll("button")
-            .Single(button => button.TextContent.Contains("Page:Actions:Refresh", StringComparison.Ordinal))
-            .Click();
+        await FindAction(cut, "Page:Actions:Refresh").ClickAsync();
 
-        cut.Find("#system-info-service-name").TextContent.Should().Be(originalIdentity);
-        cut.FindAll(".system-info-load-state").Should().BeEmpty();
+        cut.FindComponent<SystemInfoServiceHero>().Instance.Snapshot.Should().BeSameAs(snapshot);
+        cut.Find("h1").TextContent.Should().Be(snapshot.Application.Name);
+        context.Services.GetRequiredService<ISnackbar>().ShownSnackbars.Should().ContainSingle();
         callCount.Should().Be(2);
     }
 

@@ -28,6 +28,7 @@ internal sealed class SystemInfoUiTestContext : BunitContext
         Services.AddScoped<PageAccessEvaluator>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton(localizer ?? new EchoStringLocalizer<SystemInfoResource>());
+        Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         configureServices?.Invoke(Services);
         PopoverProvider = Render<MudPopoverProvider>();
         DialogProvider = Render<MudDialogProvider>();

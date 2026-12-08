@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
+using Monica.Locker.Leases;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Facades;
@@ -11,6 +12,7 @@ using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.Services;
 using Monica.StateStore.Abstractions;
 using Monica.Testing.Hosting;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.ServiceDiscovery.UI;
@@ -47,8 +49,12 @@ public sealed class ServiceDiscoveryCaptureContractTests
     [Fact]
     public async Task CaptureCurrentInstanceAsync_WhenLeaseReadFails_ShouldDistinguishFailureFromAbsentLease()
     {
-        await using var application = await new ServiceDiscoveryTestApplicationFactory().CreateAsync(
-            cancellationToken: TestContext.Current.CancellationToken);
+        var resource = ServiceDiscoveryTestApplicationFactory.LeaderResource;
+        var leases = Substitute.For<IExclusiveLeaseStore>();
+        leases.GetSnapshotAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(new LeaseSnapshot(DateTimeOffset.UtcNow, []));
+        await using var application = await new ServiceDiscoveryTestApplicationFactory(leaseStore: leases)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
         var facade = scope.Resolve<ServiceDiscoveryFacade>();
         var manager = scope.Resolve<IRegistrationStateManager>();
@@ -57,7 +63,8 @@ public sealed class ServiceDiscoveryCaptureContractTests
         AssertSuccess(absent);
         absent.Data!.ClusterLeaderState.Should().BeNull();
 
-        scope.Resolve<ReadFailureMemoryStore>().FailLeaseRead = true;
+        leases.GetSnapshotAsync(resource, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<LeaseSnapshot>(new IOException(ReadFailureMemoryStore.LeaseFailure)));
         Func<Task> read = async () => await manager.GetLeaderStateAsync(scope.CancellationToken);
         await read.Should().ThrowAsync<IOException>().WithMessage(ReadFailureMemoryStore.LeaseFailure);
         AssertSafeFailure(await facade.CaptureCurrentInstanceAsync(scope.CancellationToken), ReadFailureMemoryStore.LeaseFailure,
@@ -114,25 +121,33 @@ public sealed class ServiceDiscoveryCaptureContractTests
             cancellationToken: TestContext.Current.CancellationToken);
         await StopLocalRegistrationAsync(application);
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
-        var lease = new LeaderState
-        {
-            AppId = ServiceDiscoveryTestApplicationFactory.AppId,
-            InstanceId = "stored-leader",
-            BecomeLeaderTime = new DateTime(2026, 10, 9, 1, 0, 0, DateTimeKind.Utc)
-        };
-        var store = scope.ServiceProvider.GetRequiredKeyedService<IStateStore>(nameof(ModuleServiceDiscovery));
-        await store.SaveStateAsync($"leader:{lease.AppId}", lease, scope.CancellationToken, TimeSpan.FromHours(1));
+        var resource = ServiceDiscoveryTestApplicationFactory.LeaderResource;
+        var store = scope.ServiceProvider.GetRequiredKeyedService<IExclusiveLeaseStore>(nameof(ModuleServiceDiscovery));
+        // Stopping local supervision leaves its grant to expire; explicitly retire it in this test authority.
+        var administration = Assert.IsAssignableFrom<ILeaseAdministration>(store);
+        await administration.RevokeAsync(resource, scope.CancellationToken);
+        var lease = Assert.IsType<LeaseGrant>(await store.TryAcquireAsync(resource, "stored-leader",
+            TimeSpan.FromHours(1), scope.CancellationToken));
 
         var result = await scope.Resolve<ServiceDiscoveryFacade>().CaptureCurrentInstanceAsync(scope.CancellationToken);
         AssertSuccess(result);
         var snapshot = result.Data!;
         snapshot.IsLeaderElectionEnabled.Should().Be(electionEnabled);
         snapshot.CurrentInstance.AppId.Should().Be(ServiceDiscoveryTestApplicationFactory.AppId);
-        lease.InstanceId = "replacement-leader";
-        lease.BecomeLeaderTime = lease.BecomeLeaderTime.AddHours(1);
-        var capturedLease = snapshot.ClusterLeaderState!;
+        var capturedLease = Assert.IsType<LeaderState>(snapshot.ClusterLeaderState);
         capturedLease.InstanceId.Should().Be("stored-leader");
-        capturedLease.BecomeLeaderTime.Should().Be(new DateTime(2026, 10, 9, 1, 0, 0, DateTimeKind.Utc));
+        capturedLease.AppId.Should().Be(ServiceDiscoveryTestApplicationFactory.AppId);
+        capturedLease.BecomeLeaderTime.Should().Be(lease.ConfirmedAtUtc.UtcDateTime);
+        capturedLease.ExpiresAt.Should().Be(lease.ExpiresAtUtc);
+
+        (await store.TryReleaseAsync(lease.Identity, scope.CancellationToken)).Should().BeTrue();
+        (await store.TryAcquireAsync(resource, "replacement-leader", TimeSpan.FromHours(1),
+            scope.CancellationToken)).Should().NotBeNull();
+        var fresh = await scope.Resolve<ServiceDiscoveryFacade>().CaptureCurrentInstanceAsync(scope.CancellationToken);
+        AssertSuccess(fresh);
+        fresh.Data!.ClusterLeaderState!.InstanceId.Should().Be("replacement-leader");
+        capturedLease.InstanceId.Should().Be("stored-leader");
+        capturedLease.BecomeLeaderTime.Should().Be(lease.ConfirmedAtUtc.UtcDateTime);
     }
 
     [Fact]

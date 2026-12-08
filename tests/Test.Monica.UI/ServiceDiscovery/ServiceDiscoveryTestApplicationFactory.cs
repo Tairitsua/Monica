@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Locker.Leases;
 using Monica.Modules;
 using Monica.ServiceDiscovery.Abstractions;
 using Monica.ServiceDiscovery.Models;
@@ -13,10 +14,12 @@ using Monica.Testing.Hosting;
 
 namespace Test.Monica.ServiceDiscovery.UI;
 
-internal sealed class ServiceDiscoveryTestApplicationFactory(ServiceDiscoveryRole role = ServiceDiscoveryRole.Worker)
+internal sealed class ServiceDiscoveryTestApplicationFactory(ServiceDiscoveryRole role = ServiceDiscoveryRole.Worker,
+    IExclusiveLeaseStore? leaseStore = null)
     : MonicaTestApplicationFactory<ModuleServiceDiscovery>
 {
     internal const string AppId = "discovery-contract-host";
+    internal static readonly LeaseResource LeaderResource = new("service-discovery", $"service-discovery:{AppId}");
 
     protected override void ConfigureHost(WebApplicationBuilder builder)
     {
@@ -49,6 +52,8 @@ internal sealed class ServiceDiscoveryTestApplicationFactory(ServiceDiscoveryRol
         services.AddSingleton<ReadFailureMemoryStore>();
         services.Replace(ServiceDescriptor.Singleton<IMemoryStateStore>(provider =>
             provider.GetRequiredService<ReadFailureMemoryStore>()));
+        if (leaseStore is not null)
+            services.AddKeyedSingleton<IExclusiveLeaseStore>(nameof(ModuleServiceDiscovery), leaseStore);
     }
 }
 

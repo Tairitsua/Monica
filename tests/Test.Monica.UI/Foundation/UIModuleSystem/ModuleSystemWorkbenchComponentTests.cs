@@ -91,7 +91,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
         cut.WaitForAssertion(() => cut.FindComponent<ModuleWorkbenchModuleDrawer>()
             .Instance.Session.IsModuleDrawerOpen.Should().BeTrue());
         var session = cut.FindComponent<ModuleWorkbenchModuleDrawer>().Instance.Session;
-        cut.Find("button[aria-label='Aria:CloseModuleDrawer']").Click();
+        await context.DialogProvider.WaitForElement("button[aria-label='Aria:CloseModuleDrawer']").ClickAsync();
 
         cut.WaitForAssertion(() =>
         {
@@ -99,7 +99,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
             new Uri(navigation.Uri).PathAndQuery.Should().Be("/module-system-dashboard/modules");
         });
 
-        var performance = cut.FindAll(".mo-workbench-navigation a")
+        var performance = cut.FindAll("a")
             .Single(link => link.GetAttribute("href")!.EndsWith("/performance", StringComparison.Ordinal));
         new Uri(performance.GetAttribute("href")!).PathAndQuery.Should().Be("/module-system-dashboard/performance");
     }
@@ -238,9 +238,9 @@ public sealed class ModuleSystemWorkbenchComponentTests
             .Add(component => component.Session, session)
             .Add(component => component.Route, CreateRoute(context, $"?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}")));
 
-        cut.Markup.Should().Contain("BetaModule");
-        cut.Markup.Should().Contain("ModuleDrawer:Tabs:Summary");
-        cut.Markup.Should().Contain("ModuleDrawer:Tabs:Configuration");
+        context.DialogProvider.WaitForAssertion(() =>
+            context.DialogProvider.Find("[role='dialog'] h2").TextContent.Should().Be("BetaModule"));
+        session.SelectedModule!.ModuleKey.Should().Be(ModuleSystemWorkbenchTestData.BetaKey);
         session.IsModuleDrawerOpen.Should().BeTrue();
     }
 

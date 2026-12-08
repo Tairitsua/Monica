@@ -6,12 +6,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
+using Monica.Configuration.UI.Components;
 using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
 using Monica.Modules;
 using MudBlazor;
 using NSubstitute;
 using Test.Monica.Configuration.UI.Infrastructure;
+using static Test.Monica.Configuration.UI.Dialogs.SaveMutationGroupDialogTestSupport;
 
 namespace Test.Monica.Configuration.UI.Dialogs;
 
@@ -24,10 +26,10 @@ public sealed class SaveMutationGroupDialogTests
         var applyService = CreateSuccessfulApplyService();
         await using var context = new ConfigurationUiTestContext(
             CreateFacade(impactService, applyService),
-            new ModuleConfigurationUIOption());
+            new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
         var (surface, dialog) = await ShowSaveDialogAsync(context);
 
-        FindButton(surface, "Group:SaveCount").Click();
+        await FindButton(surface, "Group:SaveCount").ClickAsync();
 
         var result = await dialog.Result;
         result.Should().NotBeNull();
@@ -47,13 +49,13 @@ public sealed class SaveMutationGroupDialogTests
             new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = true });
         var (surface, dialog) = await ShowSaveDialogAsync(context);
 
-        FindButton(surface, "Group:SaveCount").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:ReviewAffectedServices").ClickAsync();
         surface.WaitForAssertion(() =>
             FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:ConfirmSave").Should().NotBeNull());
-        FindLastDialogButton(surface, "Common:Actions:Cancel").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:BackToReview").ClickAsync();
 
         surface.WaitForAssertion(() =>
-            surface.Markup.Should().NotContain("Dialogs:SaveGroup:Impact:Actions:ConfirmSave"));
+            surface.FindComponents<ConfigurationAffectedServiceConfirmationDialog>().Should().BeEmpty());
         await applyService.DidNotReceive().ApplyAsync(
             Arg.Any<ConfigurationMutationGroupApplyRequest>(), Arg.Any<CancellationToken>());
         var impactCall = impactService.ReceivedCalls().Single();
@@ -62,7 +64,7 @@ public sealed class SaveMutationGroupDialogTests
         targets.Single().DefinitionKey.Should().Be("Sample.Options");
         targets.Single().LogicalPath.ToCanonicalString().Should().Be("Name");
 
-        await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Cancel").Click());
+        await FindButton(surface, "Common:Actions:Cancel").ClickAsync();
         var result = await dialog.Result;
         result.Should().NotBeNull();
         result!.Canceled.Should().BeTrue();
@@ -78,10 +80,10 @@ public sealed class SaveMutationGroupDialogTests
             new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = true });
         var (surface, dialog) = await ShowSaveDialogAsync(context);
 
-        FindButton(surface, "Group:SaveCount").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:ReviewAffectedServices").ClickAsync();
         surface.WaitForAssertion(() =>
             FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:ConfirmSave").Should().NotBeNull());
-        FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:ConfirmSave").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:ConfirmSave").ClickAsync();
 
         var result = await dialog.Result;
         result.Should().NotBeNull();
@@ -107,17 +109,12 @@ public sealed class SaveMutationGroupDialogTests
             ],
             enableUndo: true);
 
-        var undoButtons = surface.FindAll("button")
-            .Where(button => button.GetAttribute("aria-label")?.Contains(
-                "PendingReview:Actions:UndoDefinition",
-                StringComparison.Ordinal) is true)
-            .ToArray();
-        undoButtons.Should().HaveCount(2);
-        undoButtons[0].Click();
-        surface.WaitForAssertion(() =>
-            FindButton(surface, "Group:SaveCount").TextContent.Should().Contain("[1]"));
+        var review = surface.FindComponent<ConfigurationPendingReviewTabs>();
+        await review.InvokeAsync(() => review.Instance.UndoRequested.InvokeAsync(
+            ConfigurationPendingReviewUndoRequest.ForDefinition("Alpha.Options")));
+        review.Instance.Review.Changes.Should().ContainSingle(change => change.DefinitionKey == "Zulu.Options");
 
-        FindButton(surface, "Group:SaveCount").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:ReviewAffectedServices").ClickAsync();
         surface.WaitForAssertion(() =>
             FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:ConfirmSave").Should().NotBeNull());
 
@@ -127,10 +124,10 @@ public sealed class SaveMutationGroupDialogTests
         targets.Single().DefinitionKey.Should().Be("Zulu.Options");
         targets.Single().LogicalPath.ToCanonicalString().Should().Be("ZuluName");
 
-        FindLastDialogButton(surface, "Common:Actions:Cancel").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:BackToReview").ClickAsync();
         surface.WaitForAssertion(() =>
-            surface.Markup.Should().NotContain("Dialogs:SaveGroup:Impact:Actions:ConfirmSave"));
-        await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Cancel").Click());
+            surface.FindComponents<ConfigurationAffectedServiceConfirmationDialog>().Should().BeEmpty());
+        await FindButton(surface, "Common:Actions:Cancel").ClickAsync();
         (await dialog.Result)!.Canceled.Should().BeTrue();
     }
 
@@ -149,14 +146,15 @@ public sealed class SaveMutationGroupDialogTests
             new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = true });
         var (surface, dialog) = await ShowSaveDialogAsync(context);
 
-        FindButton(surface, "Group:SaveCount").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:ReviewAffectedServices").ClickAsync();
         surface.WaitForAssertion(() =>
             FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:SaveAnyway").Should().NotBeNull());
-        surface.Markup.Should().Contain("publisher metadata failed");
+        surface.FindComponent<ConfigurationAffectedServiceConfirmationDialog>().Instance.AnalysisError
+            .Should().Contain("publisher metadata failed");
         await applyService.DidNotReceive().ApplyAsync(
             Arg.Any<ConfigurationMutationGroupApplyRequest>(), Arg.Any<CancellationToken>());
 
-        FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:SaveAnyway").Click();
+        await FindButton(surface, "Dialogs:SaveGroup:Impact:Actions:SaveAnyway").ClickAsync();
 
         var result = await dialog.Result;
         result.Should().NotBeNull();
@@ -165,7 +163,11 @@ public sealed class SaveMutationGroupDialogTests
             Arg.Any<ConfigurationMutationGroupApplyRequest>(), Arg.Any<CancellationToken>());
     }
 
-    private static IConfigurationDefinitionChangeImpactService CreateSuccessfulImpactService()
+}
+
+internal static class SaveMutationGroupDialogTestSupport
+{
+    internal static IConfigurationDefinitionChangeImpactService CreateSuccessfulImpactService()
     {
         var impactService = Substitute.For<IConfigurationDefinitionChangeImpactService>();
         impactService.GetImpactAsync(
@@ -197,7 +199,7 @@ public sealed class SaveMutationGroupDialogTests
         return impactService;
     }
 
-    private static IConfigurationMutationGroupApplyService CreateSuccessfulApplyService()
+    internal static IConfigurationMutationGroupApplyService CreateSuccessfulApplyService()
     {
         var applyService = Substitute.For<IConfigurationMutationGroupApplyService>();
         applyService.PreviewAsync(
@@ -242,7 +244,7 @@ public sealed class SaveMutationGroupDialogTests
         return applyService;
     }
 
-    private static ConfigurationFacade CreateFacade(
+    internal static ConfigurationFacade CreateFacade(
         IConfigurationDefinitionChangeImpactService impactService,
         IConfigurationMutationGroupApplyService applyService)
     {
@@ -254,7 +256,7 @@ public sealed class SaveMutationGroupDialogTests
         return new ConfigurationFacade(services);
     }
 
-    private static async Task<(IRenderedComponent<MudDialogProvider> Surface, IDialogReference Dialog)>
+    internal static async Task<(IRenderedComponent<MudDialogProvider> Surface, IDialogReference Dialog)>
         ShowSaveDialogAsync(
             ConfigurationUiTestContext context,
             IReadOnlyList<PendingChange>? changes = null,
@@ -277,7 +279,7 @@ public sealed class SaveMutationGroupDialogTests
         return (context.DialogProvider, dialog);
     }
 
-    private static PendingChange CreatePendingChange(
+    internal static PendingChange CreatePendingChange(
         string definitionKey = "Sample.Options",
         string definitionDisplayName = "Sample options",
         string propertyName = "Name")
@@ -301,7 +303,7 @@ public sealed class SaveMutationGroupDialogTests
         };
     }
 
-    private static AngleSharp.Dom.IElement FindButton(
+    internal static AngleSharp.Dom.IElement FindButton(
         IRenderedComponent<MudDialogProvider> surface,
         string text)
     {
@@ -309,13 +311,4 @@ public sealed class SaveMutationGroupDialogTests
             .Single(button => button.TextContent.Contains(text, StringComparison.Ordinal));
     }
 
-    private static AngleSharp.Dom.IElement FindLastDialogButton(
-        IRenderedComponent<MudDialogProvider> surface,
-        string text)
-    {
-        return surface.FindAll(".mud-dialog")
-            .Last()
-            .QuerySelectorAll("button")
-            .Single(button => button.TextContent.Contains(text, StringComparison.Ordinal));
-    }
 }

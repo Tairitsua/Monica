@@ -20,7 +20,7 @@ public sealed class ExecutionDetailDialogLauncherTests
         var reference = Substitute.For<IDialogReference>();
         DialogParameters? capturedParameters = null;
         service.ShowAsync<ExecutionDetailDialog>(
-                Arg.Any<string?>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions?>())
+                Arg.Any<string?>(), Arg.Any<DialogParameters>())
             .Returns(call =>
             {
                 capturedParameters = call.Arg<DialogParameters>();

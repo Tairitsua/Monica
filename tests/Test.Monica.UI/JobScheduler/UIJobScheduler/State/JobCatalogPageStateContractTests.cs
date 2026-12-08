@@ -18,6 +18,10 @@ public sealed class JobCatalogPageStateContractTests
     {
         var boundary = new SchedulerStateTestBoundary();
         await boundary.SeedAsync(TestContext.Current.CancellationToken);
+        await boundary.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(
+            SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner.Trim(),
+            [new JobDeclaration { JobKey = SchedulerStateTestBoundary.Job, JobName = "Other owner", JobType = JobType.Triggered, JobArgsKey = "Test.JobArgs" }]),
+            TestContext.Current.CancellationToken);
         await using var state = boundary.CreateCatalog();
         state.ApplyInitialQuery(null, SchedulerStateTestBoundary.Owner);
         await ObserveAsync(state.InitializeAsync());
@@ -28,7 +32,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.Equal(SchedulerStateTestBoundary.Owner, state.OwnerId);
         Assert.Equal(2, page.TotalItems);
         Assert.All(items, item => Assert.Equal(SchedulerStateTestBoundary.Owner, item.Definition.OwnerKey));
-        Assert.Equal(SchedulerStateTestBoundary.Owner, Assert.Single(boundary.CatalogQueries).OwnerKey);
+        Assert.Contains(state.Catalog, item => item.Definition.OwnerKey == SchedulerStateTestBoundary.Owner.Trim());
     }
 
     [Fact]
@@ -36,15 +40,23 @@ public sealed class JobCatalogPageStateContractTests
     {
         var boundary = new SchedulerStateTestBoundary();
         await boundary.SeedAsync(TestContext.Current.CancellationToken);
+        const string otherOwner = "alternate-owner";
+        await boundary.Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(SchedulerStateTestBoundary.Scope, otherOwner,
+        [
+            new JobDeclaration { JobKey = SchedulerStateTestBoundary.Job, JobName = "Alpha report", JobType = JobType.Triggered, JobArgsKey = "Test.JobArgs" },
+            new JobDeclaration { JobKey = "another-job", JobName = "Alpha review", JobType = JobType.Triggered, JobArgsKey = "Test.JobArgs" }
+        ]), TestContext.Current.CancellationToken);
         var authorize = Signal<bool>();
         boundary.Access.Authorize = _ => boundary.Access.Calls == 1 ? authorize.Task : Task.FromResult(true);
         var state = boundary.CreateCatalog();
         try
         {
             state.SearchText = SchedulerStateTestBoundary.Job;
+            state.CatalogSort = "name";
             var first = state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
             state.SearchText = "another-job";
-            var second = state.LoadTableAsync(Table(JobDefinitionSortField.OwnerKey, SortDirection.Descending), TestContext.Current.CancellationToken);
+            state.CatalogSort = "owner";
+            var second = state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
             Assert.Empty(boundary.CatalogQueries);
             authorize.TrySetResult(true);
             var firstPage = await first.WaitAsync(ObservationTimeout, TestContext.Current.CancellationToken);
@@ -54,12 +66,13 @@ public sealed class JobCatalogPageStateContractTests
             Assert.NotNull(firstItems);
             Assert.NotNull(secondItems);
 
-            Assert.Equal(SchedulerStateTestBoundary.Job, Assert.Single(firstItems).Definition.Declaration.JobKey);
-            Assert.Equal("another-job", Assert.Single(secondItems).Definition.Declaration.JobKey);
-            Assert.Collection(boundary.CatalogQueries,
-                query => { Assert.Equal(SchedulerStateTestBoundary.Job, query.SearchText); Assert.Equal(JobDefinitionSortField.JobName, query.SortField); Assert.False(query.SortDescending); },
-                query => { Assert.Equal("another-job", query.SearchText); Assert.Equal(JobDefinitionSortField.OwnerKey, query.SortField); Assert.True(query.SortDescending); });
-            Assert.Equal("another-job", Assert.Single(state.Summaries).Definition.Declaration.JobKey);
+            Assert.Equal(2, firstPage.TotalItems);
+            Assert.Equal(2, secondPage.TotalItems);
+            Assert.All(firstItems, item => Assert.Equal(SchedulerStateTestBoundary.Job, item.Definition.Declaration.JobKey));
+            Assert.All(secondItems, item => Assert.Equal("another-job", item.Definition.Declaration.JobKey));
+            Assert.Equal([otherOwner, SchedulerStateTestBoundary.Owner], firstItems.Select(item => item.Definition.OwnerKey));
+            Assert.Equal([SchedulerStateTestBoundary.Owner, otherOwner], secondItems.Select(item => item.Definition.OwnerKey));
+            Assert.Equal(secondItems, state.Summaries);
         }
         finally
         {
@@ -246,14 +259,24 @@ public sealed class JobCatalogPageStateContractTests
             var oldRows = oldState.Summaries;
             var acceptedItems = accepted.Items;
             Assert.NotNull(acceptedItems);
+            Assert.Equal(2, accepted.TotalItems);
             var confirmed = acceptedItems.ToArray();
+            Assert.All(confirmed, item =>
+            {
+                Assert.True(item.Definition.IsPresent);
+                Assert.Equal(SchedulerStateTestBoundary.Owner, item.Definition.OwnerKey);
+            });
             boundary.LoadCatalog = (_, _) => pending.Task;
             var oldLoad = oldState.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
             var retirement = oldState.DisposeAsync().AsTask();
             Assert.False(retirement.IsCompleted);
 
             await boundary.Store.SyncOwnerSnapshotAsync(
-                new JobOwnerSnapshot(SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner, []),
+                new JobOwnerSnapshot(SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner, [])
+                {
+                    ExpectedPreviousManifestHash = await boundary.Store.GetOwnerManifestHashAsync(
+                        SchedulerStateTestBoundary.Scope, SchedulerStateTestBoundary.Owner, TestContext.Current.CancellationToken)
+                },
                 TestContext.Current.CancellationToken);
             boundary.LoadCatalog = null;
             replacement.ApplyInitialQuery(false, SchedulerStateTestBoundary.Owner);
@@ -282,10 +305,7 @@ public sealed class JobCatalogPageStateContractTests
             var definition = await boundary.Store.GetDefinitionAsync(SchedulerStateTestBoundary.Scope,
                 selected.Definition.OwnerKey, selected.Definition.Declaration.JobKey, TestContext.Current.CancellationToken);
             Assert.False(definition!.IsDisabled);
-            Assert.Collection(boundary.CatalogQueries,
-                query => { Assert.True(query.IsPresent); Assert.Equal(SchedulerStateTestBoundary.Owner, query.OwnerKey); },
-                query => { Assert.True(query.IsPresent); Assert.Equal(SchedulerStateTestBoundary.Owner, query.OwnerKey); },
-                query => { Assert.False(query.IsPresent); Assert.Equal(SchedulerStateTestBoundary.Owner, query.OwnerKey); });
+            Assert.All(replacement.Summaries, item => Assert.Equal(SchedulerStateTestBoundary.Owner, item.Definition.OwnerKey));
         }
         finally
         {
@@ -374,6 +394,9 @@ public sealed class JobCatalogPageStateContractTests
         await using var state = boundary.CreateCatalog();
         await ObserveAsync(state.InitializeAsync());
         await state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
+        Assert.NotEmpty(state.Summaries);
+        Assert.True(state.HasLoadedFacets);
+        var acceptedReadCount = boundary.CatalogQueries.Count;
         boundary.Access.Authorize = _ => throw new IOException("Access service unavailable.");
 
         Assert.False(await state.ReauthorizeAsync());
@@ -384,7 +407,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.Empty(state.Summaries);
         Assert.Empty(state.OwnerFacets);
         Assert.False(state.HasLoadedFacets);
-        Assert.Single(boundary.CatalogQueries);
+        Assert.Equal(acceptedReadCount, boundary.CatalogQueries.Count);
     }
 
     [Fact]

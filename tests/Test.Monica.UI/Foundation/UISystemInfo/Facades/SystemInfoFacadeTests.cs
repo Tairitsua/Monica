@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.Configuration;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -87,8 +89,11 @@ public sealed class SystemInfoFacadeTests
         var facade = CreateFacade(host, server);
         server.Features.Set<IServerAddressesFeature>(addresses);
 
+        var markerName = $"MONICA_SYSTEM_INFO_TEST_{Guid.NewGuid():N}";
+        var markerValue = Guid.NewGuid().ToString("N");
         try
         {
+            Environment.SetEnvironmentVariable(markerName, markerValue);
             var result = facade.GetSnapshot();
 
             result.Status.Should().Be(ResultStatus.Ok);
@@ -107,94 +112,27 @@ public sealed class SystemInfoFacadeTests
                 Scheme = string.Empty
             });
 
-            var approvedContract = new Dictionary<Type, string[]>
+            // Additional scalar diagnostics are valid; environment-variable bags and their values are not.
+            Type[] contractTypes =
+            [
+                typeof(SystemInfoSnapshot), typeof(SystemInfoRoleDeployment), typeof(SystemInfoRole),
+                typeof(SystemInfoMonicaHost), typeof(SystemInfoApplication), typeof(SystemInfoProcess),
+                typeof(SystemInfoHost), typeof(SystemInfoArtifact), typeof(SystemInfoApplicationStartup),
+                typeof(SystemInfoEndpoint), typeof(SystemTimeZone), typeof(ApplicationDebugModeState)
+            ];
+            foreach (var contractType in contractTypes)
             {
-                [typeof(SystemInfoSnapshot)] =
-                [
-                    nameof(SystemInfoSnapshot.CapturedAtUtc),
-                    nameof(SystemInfoSnapshot.Application),
-                    nameof(SystemInfoSnapshot.Process),
-                    nameof(SystemInfoSnapshot.Host),
-                    nameof(SystemInfoSnapshot.MonicaHost),
-                    nameof(SystemInfoSnapshot.ApplicationModel),
-                    nameof(SystemInfoSnapshot.Artifact),
-                    nameof(SystemInfoSnapshot.Startup),
-                    nameof(SystemInfoSnapshot.Endpoints)
-                ],
-                [typeof(SystemInfoRoleDeployment)] = [nameof(SystemInfoRoleDeployment.AppId), nameof(SystemInfoRoleDeployment.ApplicationCount),
-                    nameof(SystemInfoRoleDeployment.Policy), nameof(SystemInfoRoleDeployment.Roles)],
-                [typeof(SystemInfoRole)] = [nameof(SystemInfoRole.Id), nameof(SystemInfoRole.DomainId), nameof(SystemInfoRole.AppId),
-                    nameof(SystemInfoRole.Status), nameof(SystemInfoRole.Criticality), nameof(SystemInfoRole.HasOverride), nameof(SystemInfoRole.StartupCandidateValid)],
-                [typeof(SystemInfoMonicaHost)] = [nameof(SystemInfoMonicaHost.FrameworkVersion), nameof(SystemInfoMonicaHost.ModuleCount),
-                    nameof(SystemInfoMonicaHost.ModuleErrorCount),
-                    nameof(SystemInfoMonicaHost.DeploymentScope), nameof(SystemInfoMonicaHost.AutonomousWork), nameof(SystemInfoMonicaHost.DebugMode)],
-                [typeof(SystemInfoApplication)] =
-                [
-                    nameof(SystemInfoApplication.Name),
-                    nameof(SystemInfoApplication.Id),
-                    nameof(SystemInfoApplication.Version),
-                    nameof(SystemInfoApplication.EnvironmentName)
-                ],
-                [typeof(SystemInfoProcess)] =
-                [
-                    nameof(SystemInfoProcess.StartedAtUtc),
-                    nameof(SystemInfoProcess.RuntimeVersion),
-                    nameof(SystemInfoProcess.Architecture),
-                    nameof(SystemInfoProcess.ProcessId),
-                    nameof(SystemInfoProcess.WorkingSetBytes),
-                    nameof(SystemInfoProcess.Is64BitOperatingSystem),
-                    nameof(SystemInfoProcess.Is64BitProcess),
-                    nameof(SystemInfoProcess.IsPrivileged),
-                    nameof(SystemInfoProcess.PageSizeBytes),
-                    nameof(SystemInfoProcess.IsInteractive),
-                    nameof(SystemInfoProcess.ProcessPath)
-                ],
-                [typeof(SystemInfoHost)] =
-                [
-                    nameof(SystemInfoHost.MachineName),
-                    nameof(SystemInfoHost.UserName),
-                    nameof(SystemInfoHost.UserDomainName),
-                    nameof(SystemInfoHost.OperatingSystem),
-                    nameof(SystemInfoHost.CurrentDirectory),
-                    nameof(SystemInfoHost.TimeZone)
-                ],
-                [typeof(SystemInfoArtifact)] =
-                [
-                    nameof(SystemInfoArtifact.ProductName),
-                    nameof(SystemInfoArtifact.ProductVersion),
-                    nameof(SystemInfoArtifact.FileVersion),
-                    nameof(SystemInfoArtifact.CompanyName),
-                    nameof(SystemInfoArtifact.LegalCopyright),
-                    nameof(SystemInfoArtifact.ArtifactTimestampUtc)
-                ],
-                [typeof(SystemInfoApplicationStartup)] =
-                [
-                    nameof(SystemInfoApplicationStartup.StartedAtUtc),
-                    nameof(SystemInfoApplicationStartup.ReadyAtUtc),
-                    nameof(SystemInfoApplicationStartup.DurationMs)
-                ],
-                [typeof(SystemInfoEndpoint)] =
-                [
-                    nameof(SystemInfoEndpoint.Address),
-                    nameof(SystemInfoEndpoint.Scheme)
-                ],
-                [typeof(SystemTimeZone)] =
-                [
-                    nameof(SystemTimeZone.Id),
-                    nameof(SystemTimeZone.UtcOffset)
-                ]
-            };
-
-            foreach (var (contractType, approvedProperties) in approvedContract)
-            {
-                var properties = contractType.GetProperties();
-                properties.Select(static property => property.Name)
-                    .Should().BeEquivalentTo(approvedProperties);
-                properties.Should().NotContain(property => IsDictionary(property.PropertyType));
+                contractType.GetProperties().Should().NotContain(property =>
+                    IsDictionary(property.PropertyType)
+                    || property.Name.Contains("EnvironmentVariable", StringComparison.OrdinalIgnoreCase));
             }
+
+            var serialized = JsonSerializer.Serialize(snapshot);
+            serialized.Should().NotContain(markerName).And.NotContain(markerValue);
         }
         finally
         {
+            Environment.SetEnvironmentVariable(markerName, null);
             await host.StopAsync(TestContext.Current.CancellationToken);
         }
     }

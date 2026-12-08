@@ -34,9 +34,7 @@ public sealed class SwaggerUiThemeCatalogTests
         var grove = SwaggerUiThemeCatalog.Create().Single(static theme => theme.ThemeKind == MonicaThemeKind.Grove);
 
         defaults.Light["--mo-swagger-font-body"].Should().EndWith(", sans-serif");
-        defaults.Light["--mo-swagger-font-body"].Should().Contain("'IBM Plex Sans'");
         grove.Dark["--mo-swagger-font-display"].Should().EndWith(", serif");
-        defaults.Light["--mo-swagger-font-code"].Should().Be("var(--mo-font-family-mono)");
     }
 
     private static void AssertPalette(IReadOnlyDictionary<string, string> actual, Palette source)

@@ -13,6 +13,8 @@ namespace Test.Monica.UI.UIModuleSystem;
 
 internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
 {
+    internal IRenderedComponent<MudDialogProvider> DialogProvider { get; }
+
     internal ModuleSystemWorkbenchUiTestContext(
         IStringLocalizer<ModuleSystemResource>? moduleSystemLocalizer = null,
         Action<IServiceCollection>? configureServices = null)
@@ -36,5 +38,6 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Services.AddScoped<PageAccessEvaluator>();
 
         _ = Render<MudPopoverProvider>();
+        DialogProvider = Render<MudDialogProvider>();
     }
 }

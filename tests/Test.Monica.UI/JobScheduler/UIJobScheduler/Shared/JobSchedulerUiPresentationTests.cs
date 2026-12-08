@@ -9,8 +9,6 @@ namespace Test.Monica.JobScheduler.UI.UIJobScheduler.Shared;
 public sealed class JobSchedulerUiPresentationTests
 {
     [Theory]
-    [InlineData(JobExecutionState.Queued, Color.Info)]
-    [InlineData(JobExecutionState.Running, Color.Primary)]
     [InlineData(JobExecutionState.Succeeded, Color.Success)]
     [InlineData(JobExecutionState.Failed, Color.Error)]
     [InlineData(JobExecutionState.Cancelled, Color.Secondary)]

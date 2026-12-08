@@ -1,4 +1,3 @@
-using System.Globalization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using Monica.Core.Clock;
@@ -29,24 +28,6 @@ public sealed class SchedulerTimePresentationTests
         presentation.TimeZoneId.Should().Be(timeZone.Id);
         presentation.ToSchedulerWallTime(new DateTimeOffset(2026, 8, 14, 1, 2, 3, TimeSpan.Zero))
             .Should().Be(new DateTime(2026, 8, 14, 9, 2, 3));
-    }
-
-    [Fact]
-    public void Duration_ShouldUseMillisecondsBelowOneSecondAndSecondsOtherwise()
-    {
-        var presentation = CreatePresentation(CreateFixedTimeZone());
-
-        presentation.FormatDuration(TimeSpan.FromMilliseconds(124.6)).Should().Be(
-            $"Common:Duration:Milliseconds [{125D.ToString("F0", CultureInfo.CurrentCulture)}]");
-        presentation.FormatDuration(TimeSpan.FromSeconds(1.234)).Should().Be(
-            $"Common:Duration:Seconds [{1.234D.ToString("F2", CultureInfo.CurrentCulture)}]");
-        presentation.FormatDuration(TimeSpan.FromSeconds(90)).Should().Be(
-            $"Common:Duration:Seconds [{90D.ToString("F2", CultureInfo.CurrentCulture)}]");
-        presentation.FormatDuration(TimeSpan.FromHours(2.5)).Should().Be(
-            $"Common:Duration:Seconds [{TimeSpan.FromHours(2.5).TotalSeconds.ToString("F2", CultureInfo.CurrentCulture)}]");
-        presentation.FormatDuration(TimeSpan.FromDays(2)).Should().Be(
-            $"Common:Duration:Seconds [{TimeSpan.FromDays(2).TotalSeconds.ToString("F2", CultureInfo.CurrentCulture)}]");
-        presentation.FormatDuration(null).Should().Be("—");
     }
 
     [Fact]

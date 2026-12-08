@@ -1,6 +1,7 @@
 using Xunit;
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.AI.Configuration.Models;
@@ -33,17 +34,21 @@ public sealed class ChatComposerControlsTests : BunitContext
         var model = new LLMModelInfo { ModelName = "long-exact-model-id", DisplayName = "Friendly model", SupportsReasoning = true, DefaultReasoningLevel = "high", ReasoningLevels = [new AIReasoningLevel { Id = "high", DisplayName = "High", ProviderValue = "high" }] };
         var view = Render<ChatModelSelector>(parameters => parameters.Add(component => component.ModelName, model.ModelName).Add(component => component.ProviderId, "provider").Add(component => component.CurrentModel, model));
 
-        view.Find(".mud-menu-button-activator").TextContent.Should().Contain("Friendly model").And.Contain("High");
-        view.Find(".model-selector").GetAttribute("title").Should().Contain("provider / long-exact-model-id");
+        view.FindComponent<MudMenu>().Instance.AriaLabel.Should()
+            .Contain("provider / long-exact-model-id").And.Contain("High");
     }
 
     [Fact]
-    public void Selector_WhenReasoningIsExplicitlyUnsupported_ShouldHideEffortEvenWithStaleLevels()
+    public async Task Selector_WhenReasoningIsExplicitlyUnsupported_ShouldHideEffortEvenWithStaleLevels()
     {
         var model = new LLMModelInfo { ModelName = "fast", SupportsReasoning = false, ReasoningLevels = [new AIReasoningLevel { Id = "high", ProviderValue = "high" }] };
-        var view = Render<ChatModelSelector>(parameters => parameters.Add(component => component.CurrentModel, model));
-        view.Find(".mud-menu-button-activator").TextContent.Should().NotContain(" · ");
-        view.Find(".mud-menu-button-activator").Click();
+        var view = Render<ChatModelSelector>(parameters => parameters
+            .Add(component => component.ProviderId, "provider")
+            .Add(component => component.ModelName, model.ModelName)
+            .Add(component => component.CurrentModel, model));
+        var menu = view.FindComponent<MudMenu>();
+        menu.Instance.AriaLabel.Should().Contain("provider / fast").And.NotContain("high");
+        await menu.InvokeAsync(() => menu.Instance.OpenMenuAsync(new MouseEventArgs(), false));
         _popovers.FindComponents<MudTextField<string>>().Should().ContainSingle();
         _popovers.FindAll("button[aria-pressed]").Should().BeEmpty();
     }
@@ -58,13 +63,12 @@ public sealed class ChatComposerControlsTests : BunitContext
             new() { ProviderId = "second", DisplayName = "Second provider", ProviderType = "OpenAI", SupportedModels = [new LLMModelInfo { ModelName = "beta", DisplayName = "Vision beta" }] }
         };
         var view = Render<ChatModelSelector>(parameters => parameters.Add(component => component.Providers, models).Add(component => component.ProviderId, "first").Add(component => component.ModelName, "alpha").Add(component => component.OnModelChanged, value => selections.Add(value)));
-        view.Find(".mud-menu-button-activator").Click();
+        var menu = view.FindComponent<MudMenu>();
+        await menu.InvokeAsync(() => menu.Instance.OpenMenuAsync(new MouseEventArgs(), false));
         var search = _popovers.FindComponent<MudTextField<string>>();
         await view.InvokeAsync(() => search.Instance.ValueChanged.InvokeAsync("Vision"));
-        _popovers.FindAll(".model-choice").Should().ContainSingle()
-            .Which.TextContent.Should().Contain("Vision beta").And.NotContain("alpha");
         var rows = _popovers.FindComponents<MudMenuItem>().Where(item => item.Instance.OnClick.HasDelegate && !item.Instance.Disabled).ToArray();
-        var choice = rows.Single(item => item.Markup.Contains("Vision beta", StringComparison.Ordinal));
+        var choice = rows.Should().ContainSingle().Which;
         await view.InvokeAsync(() => choice.Instance.OnClick.InvokeAsync());
 
         selections.Should().ContainSingle().Which.Should().Be(("second", "beta"));
