@@ -16,7 +16,7 @@ internal sealed class FileAgentCapabilityStateStore(
 
     /// <inheritdoc />
     public Task<AgentCapabilityState> LoadAsync(CancellationToken ct = default)
-        => files.WithLockAsync(STATE_PATH, ReadAsync, ct);
+        => ReadAsync(ct);
 
     /// <inheritdoc />
     public Task<AgentCapabilityState> UpdateAsync(

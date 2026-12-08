@@ -1,13 +1,12 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.AI;
 using ModelContextProtocol.Server;
 using Monica.AI.Skills.Internal;
-using Monica.AI.Mcp.Models;
 using Monica.Core.Skills;
 using Monica.Core.Skills.Annotations;
-using Monica.Core.Skills.Models;
 using Monica.Core.XmlDocumentation.Abstractions;
 using MonicaMcpServer = Monica.AI.Mcp.Abstractions.McpServer;
 
@@ -18,7 +17,7 @@ internal static class McpServerToolDiscovery
     private const BindingFlags DISCOVERY_FLAGS =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-    internal static IReadOnlyList<McpServerToolDescriptor> Discover(
+    internal static ImmutableArray<McpServerToolDescriptor> Discover(
         MonicaMcpServer server,
         IServiceProvider serviceProvider,
         IXmlDocumentationService? xmlDocs)
@@ -30,16 +29,13 @@ internal static class McpServerToolDiscovery
             server,
             server.GetType(),
             server.Definition.Name,
-            skillName: null,
-            skillMcpEnabledByDefault: false,
-            server.TransportKind,
             server.IsLocalToolEnabled,
             server.SerializerOptions,
             serviceProvider,
             xmlDocs);
     }
 
-    internal static IReadOnlyList<McpServerToolDescriptor> DiscoverSkill(
+    internal static ImmutableArray<McpServerToolDescriptor> DiscoverSkill(
         Skill skill,
         IServiceProvider serviceProvider,
         IXmlDocumentationService? xmlDocs)
@@ -55,22 +51,16 @@ internal static class McpServerToolDiscovery
             skill,
             skill.GetType(),
             definition.Name,
-            skill.Definition.Name,
-            definition.EnabledByDefault,
-            ToMcpTransportKind(definition.TransportKind),
             definition.IsLocalToolEnabled,
             skill.SerializerOptions,
             serviceProvider,
             xmlDocs);
     }
 
-    private static IReadOnlyList<McpServerToolDescriptor> DiscoverCore(
+    private static ImmutableArray<McpServerToolDescriptor> DiscoverCore(
         object targetOwner,
         Type discoveryType,
         string serverName,
-        string? skillName,
-        bool skillMcpEnabledByDefault,
-        McpServerTransportKind transportKind,
         bool isLocalToolEnabled,
         JsonSerializerOptions? serializerOptions,
         IServiceProvider serviceProvider,
@@ -107,32 +97,18 @@ internal static class McpServerToolDiscovery
                 ParameterDescriptionProvider = parameter =>
                     SkillDescriptionResolver.ResolveParameter(parameter, xmlDocs)
             };
-            var metadata = new McpToolMetadata(
-                serverName,
-                transportKind,
-                isLocalToolEnabled,
-                skillName,
-                skillMcpEnabledByDefault);
-
             var sdkTool = McpServerTool.Create(method, target, new McpServerToolCreateOptions
             {
                 Services = serviceProvider,
                 Name = name,
                 Description = description,
                 SerializerOptions = effectiveSerializerOptions,
-                SchemaCreateOptions = schemaCreateOptions,
-                Metadata = [metadata]
+                SchemaCreateOptions = schemaCreateOptions
             });
 
             descriptors.Add(new McpServerToolDescriptor(
-                serverName,
-                skillName,
-                transportKind,
-                isLocalToolEnabled,
                 name,
                 description,
-                method,
-                targetOwner,
                 sdkTool,
                 isLocalToolEnabled
                     ? AIFunctionFactory.Create(method, target, new AIFunctionFactoryOptions
@@ -145,7 +121,7 @@ internal static class McpServerToolDiscovery
                     : null));
         }
 
-        return descriptors;
+        return descriptors.ToImmutableArray();
     }
 
     private static JsonSerializerOptions CreateEffectiveSerializerOptions(JsonSerializerOptions? serializerOptions)
@@ -162,13 +138,4 @@ internal static class McpServerToolDiscovery
         };
     }
 
-    private static McpServerTransportKind ToMcpTransportKind(SkillMcpServerTransportKind transportKind)
-    {
-        return transportKind switch
-        {
-            SkillMcpServerTransportKind.Http => McpServerTransportKind.Http,
-            SkillMcpServerTransportKind.Stdio => McpServerTransportKind.Stdio,
-            _ => throw new ArgumentOutOfRangeException(nameof(transportKind), transportKind, null)
-        };
-    }
 }

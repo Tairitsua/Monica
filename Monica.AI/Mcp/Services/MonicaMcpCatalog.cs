@@ -1,16 +1,8 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using ModelContextProtocol.Server;
 using Monica.AI.AgentCapabilities.Models;
-using Monica.AI.Mcp.Abstractions;
 using Monica.AI.Mcp.Internal;
 using Monica.AI.Mcp.Models;
-using Monica.AI.Services.Support.ModuleCatalog;
-using Monica.Core.Skills;
-using Monica.Core.XmlDocumentation.Abstractions;
-using Monica.Modules;
-using MonicaMcpServer = Monica.AI.Mcp.Abstractions.McpServer;
 
 namespace Monica.AI.Mcp.Services;
 
@@ -24,6 +16,7 @@ namespace Monica.AI.Mcp.Services;
 internal sealed class MonicaMcpCatalog : IAsyncDisposable
 {
     private readonly LocalMcpServerCatalog _localCatalog;
+    private readonly McpHostExposureState _exposureState;
     private readonly ExternalMcpClientPool _externalClientPool;
     private readonly McpAgentToolSource _agentToolSource;
     private readonly McpConnectivityService _connectivityService;
@@ -32,64 +25,21 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
     /// Creates the MCP composition boundary from code-defined servers and external client registrations.
     /// </summary>
     public MonicaMcpCatalog(
-        IEnumerable<MonicaMcpServer> localServers,
-        IEnumerable<Skill> skills,
-        IEnumerable<ExternalMcpClientProfile> codeProfiles,
-        IExternalMcpClientProfileStore profileStore,
+        LocalMcpServerCatalog localCatalog,
+        McpHostExposureState exposureState,
+        ExternalMcpProfileCatalog externalProfileCatalog,
+        McpConnectivityService connectivityService,
         ExternalMcpClientFactory clientFactory,
-        ILoadedModuleCatalog loadedModules,
-        IXmlDocumentationService xmlDocumentationService,
-        IOptions<ModuleMcpOption> options,
-        IServiceProvider serviceProvider,
         ILoggerFactory loggerFactory)
     {
-        ArgumentNullException.ThrowIfNull(loggerFactory);
-        _localCatalog = new LocalMcpServerCatalog(
-            localServers,
-            skills,
-            loadedModules,
-            xmlDocumentationService,
-            options,
-            serviceProvider,
-            loggerFactory.CreateLogger<LocalMcpServerCatalog>());
-        var externalProfileCatalog = new ExternalMcpProfileCatalog(
-            codeProfiles,
-            profileStore);
+        _localCatalog = localCatalog;
+        _exposureState = exposureState;
         _externalClientPool = new ExternalMcpClientPool(
             externalProfileCatalog,
             clientFactory,
             loggerFactory.CreateLogger<ExternalMcpClientPool>());
         _agentToolSource = new McpAgentToolSource(_localCatalog, _externalClientPool);
-        _connectivityService = new McpConnectivityService(
-            _localCatalog,
-            externalProfileCatalog,
-            clientFactory);
-    }
-
-    /// <summary>
-    /// Gets whether any active local MCP server uses HTTP transport.
-    /// </summary>
-    public bool HasHttpServers => _localCatalog.HasHttpServers;
-
-    /// <summary>
-    /// Gets whether any active local MCP server uses stdio transport.
-    /// </summary>
-    public bool HasStdioServers => _localCatalog.HasStdioServers;
-
-    /// <summary>
-    /// Applies HTTP MCP server options for one logical MCP server selected by route.
-    /// </summary>
-    public bool TryConfigureHttpServerOptions(string? serverName, McpServerOptions serverOptions)
-    {
-        return _localCatalog.TryConfigureHttpServerOptions(serverName, serverOptions);
-    }
-
-    /// <summary>
-    /// Applies aggregate stdio MCP server options for all startup-enabled stdio servers.
-    /// </summary>
-    public bool TryConfigureStdioServerOptions(McpServerOptions serverOptions, AgentCapabilityState state)
-    {
-        return _localCatalog.TryConfigureStdioServerOptions(serverOptions, state);
+        _connectivityService = connectivityService;
     }
 
     /// <summary>
@@ -119,7 +69,7 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var entries = _localCatalog.GetEntries(state).ToList();
+        var entries = _localCatalog.GetEntries(state, _exposureState.TryGetSnapshot()).ToList();
         var externalEntries = await _externalClientPool.GetEntriesAsync(cancellationToken);
         entries.AddRange(externalEntries.Select(entry => entry.ToInfo(state)));
         return entries;

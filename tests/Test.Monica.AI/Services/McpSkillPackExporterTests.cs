@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.AI.Mcp.Abstractions;
+using Monica.AI.Mcp.Internal;
 using Monica.AI.Mcp.Models;
 using Monica.AI.Mcp.Services;
 using Monica.Core.Skills.Annotations;
@@ -278,16 +279,24 @@ public sealed class McpSkillPackExporterTests : IDisposable
     {
         var options = Options.Create(new ModuleMcpOption());
         var loggerFactory = NullLoggerFactory.Instance;
-        var catalog = new MonicaMcpCatalog(
+        var localCatalog = new LocalMcpServerCatalog(
             servers,
             [],
-            [],
-            new FileExternalMcpClientProfileStore(options, NullLogger<FileExternalMcpClientProfileStore>.Instance),
-            new ExternalMcpClientFactory(loggerFactory),
             new EmptyLoadedModuleCatalog(),
             new NoXmlDocumentation(),
             options,
             new ServiceCollection().BuildServiceProvider(),
+            NullLogger<LocalMcpServerCatalog>.Instance);
+        var exposureState = new McpHostExposureState();
+        var externalProfiles = new ExternalMcpProfileCatalog([], new FileExternalMcpClientProfileStore(
+            options, NullLogger<FileExternalMcpClientProfileStore>.Instance));
+        var clientFactory = new ExternalMcpClientFactory(loggerFactory);
+        var catalog = new MonicaMcpCatalog(
+            localCatalog,
+            exposureState,
+            externalProfiles,
+            new McpConnectivityService(localCatalog, exposureState, externalProfiles, clientFactory),
+            clientFactory,
             loggerFactory);
         return new McpSkillPackExporter(catalog);
     }

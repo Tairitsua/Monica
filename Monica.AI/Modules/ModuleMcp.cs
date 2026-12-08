@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
+using ModelContextProtocol.Server;
 using Monica.AI.Mcp.Abstractions;
 using Monica.AI.Mcp.Facades;
 using Monica.AI.Mcp.Internal;
@@ -17,6 +20,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Skills;
 using Monica.Core.TypeDiscovery.Models;
+using McpServer = Monica.AI.Mcp.Abstractions.McpServer;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -45,8 +49,7 @@ public static class ModuleMcpBuilderExtensions
 /// </summary>
 public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
 {
-    private bool _hasDiscoveredMcpServers;
-    private bool _hasDiscoveredSkills;
+    private bool _isWebHost;
 
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
@@ -56,6 +59,32 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
     }
 
     /// <inheritdoc />
+    public override void ValidateOptions(ModuleMcpOption options, string? profileName)
+    {
+        if (!Enum.IsDefined(options.HttpAuthorizationMode))
+        {
+            throw new ArgumentException("Unknown HTTP MCP authorization mode.", nameof(options.HttpAuthorizationMode));
+        }
+
+        if (options.McpHttpAuthorizationPolicy is { } policy)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(policy, nameof(options.McpHttpAuthorizationPolicy));
+            if (options.HttpAuthorizationMode == McpHttpAuthorizationMode.AllowAnonymous)
+            {
+                throw new InvalidOperationException("Anonymous HTTP MCP access cannot also require an authorization policy.");
+            }
+
+            options.McpHttpAuthorizationPolicy = policy.Trim();
+            options.HttpAuthorizationMode = McpHttpAuthorizationMode.RequireAuthorization;
+        }
+    }
+
+    /// <inheritdoc />
+    public override void ConfigureBuilder(ModuleBuilderContext<ModuleMcpOption> context)
+    {
+        _isWebHost = context.HostApplicationBuilder is WebApplicationBuilder;
+    }
+
     /// <inheritdoc />
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleMcpOption> discovery)
     {
@@ -63,7 +92,6 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
             TypeQuery.ConcreteClass.AssignableTo<McpServer>(),
             (context, matches) =>
             {
-                _hasDiscoveredMcpServers = matches.Count > 0;
                 foreach (var match in matches)
                 {
                     var mcpType = match.Type;
@@ -74,20 +102,16 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
                             serviceProvider => (McpServer)serviceProvider.GetRequiredService(mcpType)));
                 }
             });
-
-        discovery.Match(
-            TypeQuery.ConcreteClass.AssignableTo<Skill>(),
-            (_, matches) =>
-            {
-                _hasDiscoveredSkills = matches.Count > 0;
-            });
     }
 
     /// <inheritdoc />
-    public override void PostConfigureServices(ModuleContext<ModuleMcpOption> context)
+    public override void ConfigureServices(ModuleContext<ModuleMcpOption> context)
     {
         var services = context.Services;
         services.TryAddSingleton<ILoadedModuleCatalog, ModuleRegistryLoadedModuleCatalog>();
+        services.TryAddSingleton<LocalMcpServerCatalog>();
+        services.TryAddSingleton<ExternalMcpProfileCatalog>();
+        services.TryAddSingleton<McpConnectivityService>();
         services.TryAddSingleton<MonicaMcpCatalog>();
         services.TryAddSingleton<McpSkillPackExporter>();
         services.TryAddEnumerable(
@@ -99,35 +123,52 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
             sp.GetRequiredService<MonicaMcpCatalog>(),
             sp.GetRequiredService<IAgentCapabilityService>(),
             sp.GetRequiredService<McpSkillPackExporter>()));
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IConfigureOptions<ModelContextProtocol.Server.McpServerOptions>, McpServerOptionsConfigurator>());
-
-        var mcpBuilder = services.AddMcpServer();
-        if (_hasDiscoveredMcpServers || _hasDiscoveredSkills)
+        var exposureState = new McpHostExposureState();
+        services.AddSingleton(exposureState);
+        // Discovery and other module registrations must finish before deciding whether this host needs server infrastructure.
+        context.Composition.OnServicesFinalized(finalServices =>
         {
-            mcpBuilder.WithHttpTransport(transportOptions =>
+            if (!finalServices.Any(descriptor => !descriptor.IsKeyedService
+                    && (descriptor.ServiceType == typeof(McpServer) || descriptor.ServiceType == typeof(Skill))))
             {
-                transportOptions.Stateless = Option.McpHttpStateless;
-                transportOptions.ConfigureSessionOptions = (httpContext, serverOptions, _) =>
-                {
-                    var catalog = httpContext.RequestServices.GetRequiredService<MonicaMcpCatalog>();
-                    var serverName = httpContext.Request.RouteValues[ModuleMcpOption.HTTP_SERVER_ROUTE_VALUE]?.ToString();
-                    if (!catalog.TryConfigureHttpServerOptions(serverName, serverOptions))
-                    {
-                        throw new InvalidOperationException(
-                            string.IsNullOrWhiteSpace(serverName)
-                                ? "HTTP MCP server name is required in the endpoint route."
-                                : $"HTTP MCP server '{serverName}' was not found or is not configured for HTTP transport.");
-                    }
+                exposureState.Publish(McpHostExposureSnapshot.Empty);
+                return;
+            }
 
-                    return Task.CompletedTask;
-                };
-            });
-            services.AddHostedService<MonicaStdioMcpHostedService>();
-        context.Composition.AdmitHostedLifecycle(
-            services.Last(descriptor => descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)),
-            typeof(MonicaStdioMcpHostedService));
-        }
+            finalServices.TryAddEnumerable(
+                ServiceDescriptor.Singleton<IConfigureOptions<McpServerOptions>, McpServerOptionsConfigurator>());
+            var mcpBuilder = finalServices.AddMcpServer();
+            if (_isWebHost)
+            {
+                finalServices.TryAddEnumerable(
+                    ServiceDescriptor.Singleton<MatcherPolicy, MonicaMcpEndpointSelectorPolicy>());
+                mcpBuilder.WithHttpTransport(transportOptions =>
+                {
+                    transportOptions.Stateless = Option.McpHttpStateless;
+                    transportOptions.ConfigureSessionOptions = (httpContext, serverOptions, _) =>
+                    {
+                        var serverName = (string)httpContext.Request.RouteValues[ModuleMcpOption.HTTP_SERVER_ROUTE_VALUE]!;
+                        var entry = exposureState.GetRequiredSnapshot().HttpServers[serverName];
+                        McpTransportOptions.Apply(serverOptions, entry.Definition, entry.Definition.Instructions,
+                            entry.Tools.Select(tool => tool.SdkTool));
+                        return Task.CompletedTask;
+                    };
+                });
+            }
+
+            finalServices.AddHostedService<McpHostExposureLifecycle>();
+            context.Composition.AdmitHostedLifecycle(
+                finalServices.Single(descriptor => !descriptor.IsKeyedService
+                    && descriptor.ServiceType == typeof(IHostedService)
+                    && descriptor.ImplementationType == typeof(McpHostExposureLifecycle)),
+                typeof(McpHostExposureLifecycle));
+            finalServices.AddHostedService<MonicaStdioMcpHostedService>();
+            context.Composition.AdmitHostedLifecycle(
+                finalServices.Single(descriptor => !descriptor.IsKeyedService
+                    && descriptor.ServiceType == typeof(IHostedService)
+                    && descriptor.ImplementationType == typeof(MonicaStdioMcpHostedService)),
+                typeof(MonicaStdioMcpHostedService));
+        });
 
         services.TryAddSingleton<IExternalMcpClientProfileStore, FileExternalMcpClientProfileStore>();
         services.TryAddSingleton<ExternalMcpClientFactory>();
@@ -142,8 +183,8 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
     public override void ConfigureEndpoints(WebModuleContext<ModuleMcpOption> context)
     {
         var app = context.ApplicationBuilder;
-        var catalog = app.ApplicationServices.GetRequiredService<MonicaMcpCatalog>();
-        if (!catalog.HasHttpServers)
+        var catalog = app.ApplicationServices.GetRequiredService<LocalMcpServerCatalog>();
+        if (!catalog.HasHttpCandidates)
         {
             return;
         }
@@ -151,12 +192,28 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
         UseEndpoints(context, endpoints =>
         {
             var endpoint = endpoints.MapMcp(Option.CreateHttpEndpointRoutePattern())
-                .WithMonicaEndpoint();
+                .WithMonicaEndpoint()
+                .WithMetadata(new MonicaMcpEndpointMetadata());
 
-            if (!string.IsNullOrWhiteSpace(Option.McpHttpAuthorizationPolicy))
+            switch (Option.HttpAuthorizationMode)
             {
-                endpoint.RequireAuthorization(Option.McpHttpAuthorizationPolicy);
+                case McpHttpAuthorizationMode.RequireAuthorization:
+                    if (Option.McpHttpAuthorizationPolicy is { } policy)
+                    {
+                        endpoint.RequireAuthorization(policy);
+                    }
+                    else
+                    {
+                        endpoint.RequireAuthorization();
+                    }
+
+                    break;
+                case McpHttpAuthorizationMode.AllowAnonymous:
+                    endpoint.AllowAnonymous();
+                    break;
             }
+
+            app.ApplicationServices.GetRequiredService<McpHostExposureState>().MarkHttpEndpointsMapped();
         });
     }
 }
@@ -185,7 +242,9 @@ public sealed class ModuleMcpOption : ModuleOptions<ModuleMcp>
 
     /// <summary>
     /// Enables stateless Streamable HTTP transport for Monica's MCP endpoint. Stateless mode avoids
-    /// server-side MCP session storage and maps only the HTTP POST endpoint.
+    /// server-side MCP session storage and maps only the HTTP POST endpoint. Defaults to <c>true</c>;
+    /// multiple exposed HTTP MCP servers require this mode because MCP SDK 1.2.0 does not isolate
+    /// stateful sessions by server name.
     /// </summary>
     public bool McpHttpStateless { get; set; } = true;
 
@@ -200,18 +259,25 @@ public sealed class ModuleMcpOption : ModuleOptions<ModuleMcp>
     }
 
     /// <summary>
-    /// Optional ASP.NET Core authorization policy required by every Monica-hosted HTTP MCP endpoint.
-    /// Leave this unset only for endpoints that are intentionally anonymous or protected by another host-level boundary.
+    /// Authorization choice for Monica-hosted HTTP MCP endpoints. Defaults to
+    /// <see cref="McpHttpAuthorizationMode.Unconfigured"/>; a host exposing any HTTP MCP server must
+    /// explicitly require authorization or allow anonymous access.
+    /// </summary>
+    public McpHttpAuthorizationMode HttpAuthorizationMode { get; set; }
+
+    /// <summary>
+    /// Optional named ASP.NET Core authorization policy for HTTP MCP endpoints. When a policy is specified
+    /// directly it selects <see cref="McpHttpAuthorizationMode.RequireAuthorization"/> and must be registered by
+    /// the host. When null, that mode requires the host's default policy. Anonymous mode cannot specify a policy.
     /// </summary>
     public string? McpHttpAuthorizationPolicy { get; set; }
 
     /// <summary>
-    /// Exposes unhandled tool failure reasons to MCP clients: every exception escaping a tool is answered as a
-    /// JSON-RPC internal error carrying the exception type and its message chain instead of the SDK's generic
-    /// invocation error. Monica MCP surfaces are local-trust agent tooling, so this defaults to <c>true</c>;
-    /// disable it when a server is exposed beyond a local trust boundary and clients must not see failure text.
+    /// Exposes unhandled tool failure reasons to MCP clients as JSON-RPC internal errors carrying the exception
+    /// type and message chain. Defaults to <c>false</c> to keep internal failures private. Enable only for
+    /// trusted clients. Explicit MCP exceptions still surface according to the SDK's protocol behavior.
     /// </summary>
-    public bool ExposeToolErrorDetail { get; set; } = true;
+    public bool ExposeToolErrorDetail { get; set; }
 
     /// <summary>
     /// Relative or absolute file path used to persist runtime-managed external MCP client profiles.
@@ -289,7 +355,7 @@ public static class ModuleMcpRegistrationExtensions
     /// <param name="module">The MCP module registration.</param>
     /// <param name="endpointPath">ASP.NET Core base route pattern for HTTP MCP endpoints. Defaults to <c>"/mcp"</c>. Monica appends <c>/{serverName}</c>.</param>
     /// <param name="displayUrl">Optional externally reachable base URL shown in management UIs. Monica appends each MCP server name.</param>
-    /// <param name="stateless">Whether Streamable HTTP should use stateless mode.</param>
+    /// <param name="stateless">Whether Streamable HTTP should use stateless mode. Required when exposing more than one HTTP MCP server.</param>
     /// <returns>The current registration.</returns>
     public static ModuleRegistration<ModuleMcp, ModuleMcpOption> ConfigureMcpHttpEndpoint(this ModuleRegistration<ModuleMcp, ModuleMcpOption> module,
         string endpointPath = "/mcp",
@@ -308,7 +374,22 @@ public static class ModuleMcpRegistrationExtensions
     }
 
     /// <summary>
-    /// Requires an ASP.NET Core authorization policy for every Monica-hosted HTTP MCP endpoint.
+    /// Requires the host's default ASP.NET Core authorization policy for every Monica-hosted HTTP MCP endpoint.
+    /// The host must register authorization and configure its authentication and authorization middleware.
+    /// </summary>
+    public static ModuleRegistration<ModuleMcp, ModuleMcpOption> RequireHttpAuthorization(
+        this ModuleRegistration<ModuleMcp, ModuleMcpOption> module)
+    {
+        module.Configure(options =>
+        {
+            options.HttpAuthorizationMode = McpHttpAuthorizationMode.RequireAuthorization;
+            options.McpHttpAuthorizationPolicy = null;
+        });
+        return module;
+    }
+
+    /// <summary>
+    /// Requires a named ASP.NET Core authorization policy for every Monica-hosted HTTP MCP endpoint.
     /// </summary>
     /// <param name="module">The MCP module registration.</param>
     /// <param name="policyName">
@@ -320,7 +401,26 @@ public static class ModuleMcpRegistrationExtensions
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(policyName);
 
-        module.Configure(options => options.McpHttpAuthorizationPolicy = policyName.Trim());
+        module.Configure(options =>
+        {
+            options.HttpAuthorizationMode = McpHttpAuthorizationMode.RequireAuthorization;
+            options.McpHttpAuthorizationPolicy = policyName.Trim();
+        });
+        return module;
+    }
+
+    /// <summary>
+    /// Explicitly allows anonymous access to Monica-hosted HTTP MCP endpoints, bypassing the ASP.NET Core
+    /// fallback authorization policy. Use only when anonymous access is intentional.
+    /// </summary>
+    public static ModuleRegistration<ModuleMcp, ModuleMcpOption> AllowAnonymousHttp(
+        this ModuleRegistration<ModuleMcp, ModuleMcpOption> module)
+    {
+        module.Configure(options =>
+        {
+            options.HttpAuthorizationMode = McpHttpAuthorizationMode.AllowAnonymous;
+            options.McpHttpAuthorizationPolicy = null;
+        });
         return module;
     }
 

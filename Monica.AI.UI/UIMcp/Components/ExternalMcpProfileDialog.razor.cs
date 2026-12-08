@@ -147,6 +147,7 @@ public partial class ExternalMcpProfileDialog
         McpCapabilityMessageCode.Connectivity.ConnectedAndListedTools => L["Capabilities:Mcp:Connectivity:ConnectedAndListedTools", result.ToolCount],
         McpCapabilityMessageCode.Connectivity.LocalHttpDisplayUrlMissing => L["Capabilities:Mcp:Connectivity:LocalHttpDisplayUrlMissing", result.ToolCount],
         McpCapabilityMessageCode.Connectivity.LocalStdioInProcessReady => L["Capabilities:Mcp:Connectivity:LocalStdioInProcessReady", result.ToolCount],
+        McpCapabilityMessageCode.Connectivity.LocalServerNotExposedAtStartup => L["Capabilities:Mcp:Connectivity:LocalServerNotExposedAtStartup"],
         _ => _testedProfile is { } profile ? SafeDiagnostic(result.Message, profile) : L["Error:Generic"]
     };
 

@@ -89,6 +89,8 @@ public sealed class McpFacadeTests
     private sealed class McpTestApplicationFactory(string root, string profilesPath)
         : MonicaTestApplicationFactory<McpFacadeTests>
     {
+        protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies => [typeof(ModuleMcp).Assembly];
+
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAI(options => options.StorageRootPath = root);
