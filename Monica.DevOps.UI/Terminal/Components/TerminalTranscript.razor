@@ -1,0 +1,157 @@
+@using Monica.DevOps.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.DevOps.Terminal.State
+@using Monica.DevOps.Terminal.Support
+@using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shared.Services
+@using Microsoft.JSInterop
+@implements IAsyncDisposable
+@inject IStringLocalizer<TerminalUIResource> L
+@inject MoTimeFormatter UiTime
+@inject IJSRuntime JSRuntime
+
+<div class="tm-transcript @(WrapLines ? null : "is-nowrap") @(ShowTimestamps ? null : "no-time")"
+     @ref="_output" tabindex="0" role="region" aria-label="@L["Labels:Transcript"]">
+    @if (Session.RemovedOutputLines > 0)
+    {
+        <div class="tm-trunc-bar">
+            <span class="tm-trunc-swatch" aria-hidden="true"></span>
+            <b>@L["Output:TruncatedTitle", Session.RemovedOutputLines]</b>
+            <span>@L["Output:TruncatedBody"]</span>
+        </div>
+    }
+    @if (_failure is not null)
+    {
+        <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["States:BrowserDegraded"]">
+            @L["Messages:BrowserFailure", _failure]
+        </MoSemanticCallout>
+    }
+    @if (Session.Output.IsEmpty)
+    {
+        <div class="tm-transcript-state">
+            <MoContentState Class="tm-empty-transcript" Compact="true">
+                <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
+                <h3>@L["States:NoOutput"]</h3>
+                <p>@L["States:EmptyPrompt"]</p>
+                <div class="tm-empty-examples">
+                    @foreach (var example in Examples)
+                    {
+                        <button @key="example" type="button" class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono" disabled="@ReuseDisabled"
+                                @onclick="@(() => Reuse.InvokeAsync(example))">
+                            <MoIcon Icon="@MoIcons.ArrowUpLeft" Size="13px" />@example
+                        </button>
+                    }
+                </div>
+            </MoContentState>
+        </div>
+    }
+    else if (View.Lines.Count == 0)
+    {
+        <div class="tm-transcript-state">
+            <MoContentState Class="tm-empty-transcript" Compact="true">
+                <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.SearchOff" Size="16px" /></span>
+                <h3>@L["States:NoMatch"]</h3>
+                <p>@L["States:NoMatchDescription"]</p>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FilterOff" OnClick="ResetFilters">@L["Actions:ResetFilters"]</MudButton>
+            </MoContentState>
+        </div>
+    }
+    else
+    {
+        var needle = View.Search.Trim();
+        <div class="tm-lines mo-vl-mono">
+            @foreach (var line in View.Lines)
+            {
+                var input = line.Frame.Stream == TerminalOutputStreams.Input;
+                var selected = SelectedTurn is not null && ReferenceEquals(line.Turn?.FirstFrame, SelectedTurn);
+                <div @key="line.Number" data-line="@line.Number"
+                     class="tm-line is-@line.Frame.Stream @(input ? "is-turn-start" : null) @(selected ? "is-turn-highlight" : null)">
+                    <span class="tm-line-no" aria-hidden="true">@line.Number</span>
+                    @if (ShowTimestamps) { <span class="tm-line-time">@UiTime.FormatTime(line.Frame.Timestamp)</span> }
+                    <span class="tm-line-cue" title="@TerminalTranscriptView.StreamLabel(line.Frame.Stream, L)">
+                        <span class="tm-visually-hidden">@TerminalTranscriptView.StreamLabel(line.Frame.Stream, L)</span>
+                        <span aria-hidden="true">@TerminalTranscriptView.Cue(line.Frame.Stream)</span>
+                    </span>
+                    <span class="tm-line-text">@foreach (var part in TerminalTranscriptView.Highlight(line.Text, needle))
+                        {
+                            if (part.Match) { <mark class="tm-mark">@part.Text</mark> }
+                            else { @part.Text }
+                        }</span>
+                    @if (input)
+                    {
+                        <span class="tm-line-actions">
+                            <button type="button" class="tm-line-act" disabled="@ReuseDisabled"
+                                    aria-label="@L["History:Reuse", line.Frame.Text]" title="@L["Actions:Reuse"]"
+                                    @onclick="@(() => Reuse.InvokeAsync(line.Frame.Text))">
+                                <MoIcon Icon="@MoIcons.ArrowUpLeft" Size="13px" />
+                            </button>
+                            <MoCopyButton Value="@line.Frame.Text" Label="@L["Actions:Copy"]" />
+                        </span>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalTranscriptView View { get; set; } = null!;
+    [Parameter] public IReadOnlyList<string> Examples { get; set; } = [];
+    [Parameter] public TerminalOutputLine? SelectedTurn { get; set; }
+    [Parameter] public bool ReuseDisabled { get; set; }
+    [Parameter] public bool ShowTimestamps { get; set; }
+    [Parameter] public bool WrapLines { get; set; }
+    [Parameter] public EventCallback ResetFilters { get; set; }
+    [Parameter] public EventCallback<string> Reuse { get; set; }
+    [Parameter] public EventCallback<(string SessionId, bool Compact, bool Paused)> FollowChanged { get; set; }
+
+    private ElementReference _output;
+    private TerminalScrollInteropSession? _interop;
+    private TerminalTranscriptView? _rendered;
+    private bool _renderedTime, _renderedWrap, _retired;
+    private string? _failure;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_retired) return;
+        _interop ??= new(JSRuntime, StateChangedAsync);
+        if (ReferenceEquals(_rendered, View) && _renderedTime == ShowTimestamps && _renderedWrap == WrapLines) return;
+        (_rendered, _renderedTime, _renderedWrap) = (View, ShowTimestamps, WrapLines);
+        await UpdateAsync();
+    }
+
+    private Task StateChangedAsync(bool compact, bool paused) => InvokeAsync(async () =>
+    {
+        if (!_retired) await FollowChanged.InvokeAsync((Session.Id, compact, paused));
+    });
+
+    internal Task RevealLatestAsync() => UpdateAsync(reveal: true);
+    internal Task JumpToLineAsync(int line) => UpdateAsync(line: line);
+
+    private async Task UpdateAsync(bool reveal = false, int? line = null)
+    {
+        if (_retired || _interop is null) return;
+        try
+        {
+            await _interop.UpdateAsync(_output, reveal, line);
+            if (!_retired && _failure is not null)
+            {
+                _failure = null;
+                StateHasChanged();
+            }
+        }
+        catch (Exception exception)
+        {
+            if (_retired) return;
+            _failure = exception.Message;
+            StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _retired = true;
+        if (_interop is not null) await _interop.DisposeAsync();
+    }
+}

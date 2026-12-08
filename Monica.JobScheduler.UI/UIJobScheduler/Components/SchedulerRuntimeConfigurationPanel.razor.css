@@ -4,26 +4,28 @@
 .runtime-config__heading ::deep .mo-icon { flex:none;width:32px;height:32px;padding:7px;border-radius:8px;color:var(--mud-palette-text-secondary);background:var(--mud-palette-background-gray); }
 .runtime-config h2 { margin:0;font-size:15px;font-weight:600; }
 .runtime-config p { margin:5px 0 0;color:var(--mud-palette-text-secondary);font-size:12.5px;line-height:1.7; }
-.runtime-config__grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 22px;padding:10px 22px 20px; }
-.runtime-config__group { min-width:0; }
-.runtime-config__group + .runtime-config__group { border-left:1px solid var(--mud-palette-divider);padding-left:20px; }
-.runtime-config__group:nth-child(4) { padding-left:0;border-left:0; }
-.runtime-config h3 { display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;margin:0 0 12px; }
+.runtime-config__grid { display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;padding:14px 22px 20px; }
+.runtime-config__group { grid-column:span 2;min-width:0;padding:15px 16px;border-radius:var(--mo-radius-tile);background:var(--mud-palette-background);box-shadow:inset 0 0 0 1px var(--mud-palette-divider); }
+.runtime-config__group:nth-child(4),.runtime-config__group:nth-child(5) { grid-column:span 3; }
+.runtime-config h3 { display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin:0 0 12px; }
+.runtime-config__tile { --tone:var(--mud-palette-text-secondary);display:grid;place-items:center;width:24px;height:24px;flex:none;border-radius:var(--mo-radius-control);background:color-mix(in srgb,var(--tone) 10%,var(--mud-palette-surface));color:color-mix(in srgb,var(--tone) 66%,var(--mud-palette-text-primary)); }
+.runtime-config__tile[data-role="warning"] { --tone:var(--mud-palette-warning); }
+.runtime-config__tile[data-role="info"] { --tone:var(--mud-palette-info); }
+.runtime-config__tile[data-role="primary"] { --tone:var(--mud-palette-primary); }
 .runtime-config dl { margin:0; }
-.runtime-config dl > div { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;border-bottom:1px dotted var(--mud-palette-divider);font-size:11.5px; }
+.runtime-config dl > div { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:7px 0;border-bottom:1px dotted var(--mud-palette-divider);font-size:12px; }
 .runtime-config dt { color:var(--mud-palette-text-secondary); }
-.runtime-config dd { margin:0;text-align:right;font-family:var(--mo-font-family-mono);white-space:nowrap; }
+.runtime-config dd { margin:0;text-align:right;font-family:var(--mo-font-family-body);font-variant-numeric:tabular-nums;font-weight:500;white-space:normal;overflow-wrap:anywhere; }
 .runtime-config__interval { cursor:help; }
 .runtime-config__interval:focus-visible { outline:2px solid var(--mud-palette-primary);outline-offset:3px; }
 .runtime-config .runtime-config__note { display:flex;gap:10px;align-items:start;margin:0;padding:12px 22px;border-top:1px solid var(--mud-palette-divider);font-size:12px;line-height:1.7; }
 .runtime-config__note ::deep .mo-icon { flex:none;color:var(--mud-palette-info);margin-top:2px; }
 @container scheduler (max-width:1050px) {
- .runtime-config__grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:22px; }
- .runtime-config__group:nth-child(3),.runtime-config__group:nth-child(5) { border-left:0;padding-left:0; }
- .runtime-config__group:nth-child(4) { border-left:1px solid var(--mud-palette-divider);padding-left:20px; }
+ .runtime-config__grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:14px; }
+ .runtime-config__group,.runtime-config__group:nth-child(4),.runtime-config__group:nth-child(5) { grid-column:span 1; }
+ .runtime-config__group:nth-child(5) { grid-column:1/-1; }
 }
-@container scheduler (max-width:490px) {
- .runtime-config__grid { grid-template-columns:1fr;padding-inline:18px;gap:20px; }
- .runtime-config__group + .runtime-config__group { padding:18px 0 0;border-left:0;border-top:1px solid var(--mud-palette-divider); }
- .runtime-config dt,.runtime-config dd { font-size:12px; }
+@container scheduler (max-width:620px) {
+ .runtime-config__grid { grid-template-columns:minmax(0,1fr);padding-inline:18px;gap:12px; }
+ .runtime-config__group,.runtime-config__group:nth-child(4),.runtime-config__group:nth-child(5) { grid-column:span 1; }
 }

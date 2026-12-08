@@ -45,7 +45,7 @@ internal sealed partial class RAGSearchService(
                 embeddingOverride.ModelName,
                 ct);
 
-        foreach (var knowledgeBaseId in knowledgeBaseIds.Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var knowledgeBaseId in knowledgeBaseIds.Select(static id => KnowledgeBaseIdPolicy.RequireValid(id)).Distinct(StringComparer.Ordinal))
         {
             var knowledgeBase = await knowledgeBaseStore.GetKnowledgeBaseAsync(knowledgeBaseId, ct);
             if (knowledgeBase is null || string.IsNullOrWhiteSpace(knowledgeBase.EmbeddingProviderId)
@@ -54,7 +54,7 @@ internal sealed partial class RAGSearchService(
                 continue;
             }
 
-            var inventory = await knowledgeBaseStore.GetDocumentInventoryAsync(knowledgeBaseId, ct);
+            var inventory = await knowledgeBaseStore.GetDocumentInventoryAsync(knowledgeBase.Id, ct);
             if (!inventory.Any(static document => document.Status == DocumentStatus.Done && document.ChunkCount > 0))
             {
                 continue;
@@ -86,10 +86,10 @@ internal sealed partial class RAGSearchService(
             var hybridSearch = collection.GetService(typeof(IKeywordHybridSearchable<RAGVectorRecord>))
                                as IKeywordHybridSearchable<RAGVectorRecord>;
             Dictionary<string, double> similarityScores = hybridSearch is null
-                ? new(StringComparer.OrdinalIgnoreCase)
+                ? new(StringComparer.Ordinal)
                 : await GetSimilarityScoresAsync(
                     collection,
-                    knowledgeBaseId,
+                    knowledgeBase.Id,
                     queryVector,
                     effectiveTopK,
                     ct);
@@ -110,7 +110,7 @@ internal sealed partial class RAGSearchService(
                 }
 
                 var logicalKey = RAGVectorCollectionCoordinator.BuildRecordKey(
-                    knowledgeBaseId,
+                    knowledgeBase.Id,
                     record.DocumentPath,
                     record.ChunkIndex);
                 results.Add(new TextSearchResult
@@ -127,7 +127,7 @@ internal sealed partial class RAGSearchService(
                         : similarityScores.TryGetValue(logicalKey, out var similarityScore)
                             ? similarityScore
                             : null,
-                    KnowledgeBaseId = knowledgeBaseId,
+                    KnowledgeBaseId = knowledgeBase.Id,
                     SectionPath = record.SectionPath,
                     DocumentId = record.DocumentPath,
                     ChunkIndex = record.ChunkIndex
@@ -169,7 +169,7 @@ internal sealed partial class RAGSearchService(
         int topK,
         CancellationToken ct)
     {
-        var scores = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var scores = new Dictionary<string, double>(StringComparer.Ordinal);
         var similarityTop = Math.Max(
             topK * HYBRID_SIMILARITY_SEARCH_MULTIPLIER,
             HYBRID_SIMILARITY_SEARCH_MINIMUM);

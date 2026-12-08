@@ -3,3 +3,6 @@
 .history-coverage__content { display:grid;gap:6px;min-width:0; }
 .history-coverage p { display:flex;flex-wrap:wrap;gap:3px 10px;margin:0; }
 .history-coverage b { font-weight:600;color:var(--mud-palette-text-primary); }
+
+.history-coverage.is-embedded { padding:10px 28px; border:0; border-top:1px solid var(--mud-palette-divider); border-radius:0; background:color-mix(in srgb,var(--mud-palette-text-primary) 1.5%,var(--mud-palette-surface)); }
+@container scheduler-page (max-width:720px) { .history-coverage.is-embedded { padding-inline:16px; } }

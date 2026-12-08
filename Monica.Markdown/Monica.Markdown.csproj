@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDescription>Markdown document management module with document groups, hierarchical navigation, YAML front matter parsing, and metadata search.</PackageDescription>
   </PropertyGroup>
@@ -8,9 +8,5 @@
   <ItemGroup>
     <ProjectReference Include="..\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\Monica.EventBus\Monica.EventBus.csproj" />
-    <ProjectReference Include="..\Monica.UI\Monica.UI.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="Localization\**\*.json" />
   </ItemGroup>
 </Project>

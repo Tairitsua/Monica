@@ -1,7 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
     <PackageDescription>OpenTelemetry SDK wiring for Monica framework with OTLP, Prometheus, console exporter, built-in instrumentations, and bounded in-process metric snapshots.</PackageDescription>
   </PropertyGroup>
 

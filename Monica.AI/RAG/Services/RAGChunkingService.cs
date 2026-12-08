@@ -22,14 +22,14 @@ internal sealed class RAGChunkingService(
         string documentPath,
         CancellationToken ct = default)
     {
-        _ = await indexStateCoordinator.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        var state = await indexStateCoordinator.GetDocumentStateAsync(knowledgeBaseId, documentPath, ct);
+        var knowledgeBase = await indexStateCoordinator.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        var state = await indexStateCoordinator.GetDocumentStateAsync(knowledgeBase.Id, documentPath, ct);
         if (state is null)
         {
             return null;
         }
 
-        var content = await sourceStore.GetContentAsync(knowledgeBaseId, documentPath, ct);
+        var content = await sourceStore.GetContentAsync(knowledgeBase.Id, state.DocumentPath, ct);
         if (string.IsNullOrWhiteSpace(content))
         {
             return null;
@@ -83,7 +83,7 @@ internal sealed class RAGChunkingService(
         await Task.WhenAll(registrations, documents);
 
         var extensions = documents.Result
-            .GroupBy(static state => Path.GetExtension(state.DocumentPath).ToLowerInvariant())
+            .GroupBy(static state => KnowledgeDocumentPathPolicy.GetExtension(state.DocumentPath).ToLowerInvariant())
             .OrderBy(static group => group.Key, StringComparer.Ordinal)
             .Select(static group => new ChunkerExtensionInventory(group.Key, group.Count(),
                 group.Count(static state => state.Status == DocumentStatus.Done), group
@@ -205,7 +205,7 @@ internal sealed class RAGChunkingService(
         return states
             .Where(state => state.Status == DocumentStatus.Done
                             && string.Equals(
-                                NormalizeExtension(Path.GetExtension(state.DocumentPath)),
+                                NormalizeExtension(KnowledgeDocumentPathPolicy.GetExtension(state.DocumentPath)),
                                 extension,
                                 StringComparison.OrdinalIgnoreCase))
             .GroupBy(

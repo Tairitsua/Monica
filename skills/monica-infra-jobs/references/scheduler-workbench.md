@@ -1,5 +1,7 @@
 # JobScheduler operator workbench
 
+Reference `Monica.JobScheduler.UI` for the workbench. To display live worker instances, the host also selects `Monica.JobScheduler.ServiceDiscovery.UI` and calls `AddJobSchedulerServiceDiscoveryInsight()`.
+
 `monica.AddJobSchedulerUI()` adds the built-in operational workspace and brings JobScheduler, Shell, and Localization dependencies. The host still requires an explicit scheduler store and scope, plus `app.UseMonica()` and `app.MapMonica()`.
 
 ```csharp

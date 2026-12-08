@@ -1,5 +1,7 @@
 # Git working-copy workspace
 
+The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
+
 Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService; `AddGitUI()` brings Localization and Shell UI and enforces the host's operational access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 ## Register repositories and sync triggers

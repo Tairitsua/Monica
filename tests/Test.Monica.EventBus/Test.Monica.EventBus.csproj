@@ -1,16 +1,13 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>Test.Monica.EventBus</RootNamespace>
     <IsTestProject>true</IsTestProject>
-    <!-- Host-owned EventBus workbench scenarios exercise the real shell endpoint/static-asset pipeline. -->
-    <OutputType>Library</OutputType>
-    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\..\Monica.EventBus\Monica.EventBus.csproj" />
-    <ProjectReference Include="..\..\Monica.Framework.UI\Monica.Framework.UI.csproj" />
     <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
   </ItemGroup>
 

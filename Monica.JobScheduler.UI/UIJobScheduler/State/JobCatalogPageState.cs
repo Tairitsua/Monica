@@ -15,9 +15,10 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 internal sealed class JobCatalogPageStateFactory(
     JobSchedulerFacade facade,
     IJobSchedulerUiAccess access,
-    IStringLocalizer<JobSchedulerResource> localizer)
+    IStringLocalizer<JobSchedulerResource> localizer,
+    SchedulerTimePresentation timePresentation)
 {
-    internal JobCatalogPageState Create(int pageSize) => new(facade, access, localizer, pageSize);
+    internal JobCatalogPageState Create(int pageSize) => new(facade, access, localizer, timePresentation, pageSize);
 }
 
 /// <summary>
@@ -28,6 +29,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     private readonly JobSchedulerFacade _facade;
     private readonly IJobSchedulerUiAccess _access;
     private readonly IStringLocalizer<JobSchedulerResource> _localizer;
+    private readonly SchedulerTimePresentation _timePresentation;
     private readonly SchedulerOperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
@@ -38,11 +40,13 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         JobSchedulerFacade facade,
         IJobSchedulerUiAccess access,
         IStringLocalizer<JobSchedulerResource> localizer,
+        SchedulerTimePresentation timePresentation,
         int pageSize)
     {
         _facade = facade;
         _access = access;
         _localizer = localizer;
+        _timePresentation = timePresentation;
         PageSize = Math.Max(1, pageSize);
         PageSizeOptions = [.. new[] { 10, 20, 50, 100, PageSize }.Distinct().Order()];
     }
@@ -63,15 +67,23 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         : Evidence.GetValueOrDefault(row.Definition.Id)?.NeedsAttention == true || row.LatestExecution?.State == JobExecutionState.Failed ? "attention"
         : Evidence.GetValueOrDefault(row.Definition.Id)?.IsAssessed != true ? "unknown"
         : row.Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy";
-    internal string StandingToneOf(JobOperationalSummary row) => Evidence.GetValueOrDefault(row.Definition.Id)?.Tone ?? "neutral";
+    internal string StandingToneOf(JobOperationalSummary row) => StandingOf(row) == "attention" && row.LatestExecution?.State == JobExecutionState.Failed
+        ? "error" : Evidence.GetValueOrDefault(row.Definition.Id)?.Tone ?? "neutral";
     internal string? StandingDetailOf(JobOperationalSummary row)
     {
         if (!row.Definition.IsPresent || row.Definition.IsDisabled) return null;
         var evidence = Evidence.GetValueOrDefault(row.Definition.Id);
         if (evidence?.FailureStreak > 0) return _localizer[evidence.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", evidence.FailureStreak];
-        if (evidence?.IsOverrun == true) return _localizer["Workspace:OverrunSignal"];
+        if (evidence?.IsOverrun == true && ObservedAtUtc is { } observed)
+        {
+            var elapsed = evidence.Records.Where(record => record.State == JobExecutionState.Running)
+                .Select(record => SchedulerTimePresentation.GetExecutionDuration(record, observed)).Max();
+            if (elapsed is not null) return _localizer["Workspace:RunningFor", _timePresentation.FormatDuration(elapsed)];
+            return _localizer["Workspace:OverrunSignal"];
+        }
         if (evidence?.IsSkipping == true) return _localizer["Workspace:SkipSignal"];
         if (evidence?.IsIntermittent == true) return _localizer["Workspace:Intermittent"];
+        if (row.LatestExecution?.State == JobExecutionState.Failed) return _localizer["Workspace:LatestFailed"];
         return evidence?.IsAssessed != true ? _localizer["Architecture:UnknownReason"].Value : null;
     }
     private bool Matches(JobOperationalSummary row, bool exceptStanding = false) => Matches(row,

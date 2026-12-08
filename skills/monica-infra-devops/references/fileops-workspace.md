@@ -1,5 +1,7 @@
 # FileOps workspace and host policy
 
+The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
+
 FileOps provides bounded emergency filesystem access. The UI reads and mutates through the real FileOps facade. Browser capability marks are observations and each operation checks current host policy. Create explicit allowed directories before registration.
 
 ```csharp

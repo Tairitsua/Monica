@@ -3,9 +3,9 @@ using Monica.DevOps.Git.Models;
 
 namespace Monica.DevOps.Git.Support;
 
-/// <summary>Redacts known credential values and common URL secret fields in ordinary encoded UI text.</summary>
-/// <remarks>This is bounded presentation hygiene, not an arbitrary secret detector. Callers must still avoid
-/// publishing raw credentials/options. Returned strings require normal Razor text encoding, never MarkupString.</remarks>
+/// <summary>Redacts known credential values and common URL secret fields from Git operation details.</summary>
+/// <remarks>Callers must still avoid publishing raw credentials or options.
+/// Display callers must encode the returned text for their output format.</remarks>
 public sealed class GitPresentationPrivacy
 {
     // Non-backtracking matching keeps long ordinary text linear when no URL is present.

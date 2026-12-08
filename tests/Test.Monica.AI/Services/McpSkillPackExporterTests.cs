@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -87,6 +88,122 @@ public sealed class McpSkillPackExporterTests : IDisposable
 
         var badEndpoint = () => exporter.Render("monica-workflow", new Uri("ftp://localhost/mcp"));
         badEndpoint.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void Render_WhenEndpointContainsBashSyntax_ShouldEmbedItAsASingleQuotedLiteral()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var pack = exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp/monica-workflow?label=a'$b"));
+        var script = Content(pack, "scripts/mcp-call.sh");
+
+        pack.EndpointUrl.Should().Be("http://localhost:1/mcp/monica-workflow?label=a'$b");
+        Content(pack, "SKILL.md").Should().Contain("- Endpoint: `http://localhost:1/mcp/monica-workflow?label=a'$b`.");
+        script.Should().Contain("""
+            endpoint="${MONICA_WORKFLOW_MCP_URL:-}"
+            if [ -z "$endpoint" ]; then
+              endpoint='http://localhost:1/mcp/monica-workflow?label=a'\''$b'
+            fi
+            """);
+    }
+
+    [Fact]
+    public void Render_WhenEndpointContainsPowerShellSyntax_ShouldEmbedItAsASingleQuotedLiteral()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var pack = exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp/monica-workflow?label=a'$b"));
+        var script = Content(pack, "scripts/mcp-call.ps1");
+
+        pack.EndpointUrl.Should().Be("http://localhost:1/mcp/monica-workflow?label=a'$b");
+        Content(pack, "SKILL.md").Should().Contain("- Endpoint: `http://localhost:1/mcp/monica-workflow?label=a'$b`.");
+        script.Should().Contain(
+            "$endpoint = if ($env:MONICA_WORKFLOW_MCP_URL) { $env:MONICA_WORKFLOW_MCP_URL } "
+            + "else { 'http://localhost:1/mcp/monica-workflow?label=a''$b' }");
+    }
+
+    [Theory]
+    [InlineData("http://a\u2019b.example:8080/mcp?label=a'$b", "http://xn--ab-n2t.example:8080/mcp?label=a'$b")]
+    [InlineData("https://user:@例え.jp:8443/mcp//v1?q=[1]&k=a'$b#frag", "https://user:@xn--r8jz45g.jp:8443/mcp//v1?q=[1]&k=a'$b#frag")]
+    [InlineData("https://:pass@例え.jp/mcp", "https://:pass@xn--r8jz45g.jp/mcp")]
+    [InlineData("https://user:pass@例え.jp/a%2Fb?query=%E6%97%A5#%E7%89%87", "https://user:pass@xn--r8jz45g.jp/a%2Fb?query=%E6%97%A5#%E7%89%87")]
+    [InlineData("http://例え.jp:80/mcp", "http://xn--r8jz45g.jp/mcp")]
+    [InlineData("https://例え.jp:443/mcp", "https://xn--r8jz45g.jp/mcp")]
+    [InlineData("http://[::1]:5000/mcp", "http://[::1]:5000/mcp")]
+    [InlineData("http://127.0.0.1:5000/mcp", "http://127.0.0.1:5000/mcp")]
+    [InlineData("https://xn--r8jz45g.jp/mcp", "https://xn--r8jz45g.jp/mcp")]
+    public void Render_WhenEndpointHasIdnOrIpHost_ShouldUseSameAsciiEndpointOnEverySurface(string endpoint, string expectedEndpoint)
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var pack = exporter.Render("monica-workflow", new Uri(endpoint));
+
+        pack.EndpointUrl.Should().Be(expectedEndpoint);
+        Ascii.IsValid(pack.EndpointUrl).Should().BeTrue();
+        Content(pack, "SKILL.md").Should().Contain($"- Endpoint: `{expectedEndpoint}`.");
+
+        var expectedBashLiteral = "'" + expectedEndpoint.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+        Content(pack, "scripts/mcp-call.sh").Should().Contain($"  endpoint={expectedBashLiteral}\n");
+
+        var expectedPowerShellLiteral = "'" + expectedEndpoint.Replace("'", "''", StringComparison.Ordinal) + "'";
+        Content(pack, "scripts/mcp-call.ps1").Should().Contain(
+            "$endpoint = if ($env:MONICA_WORKFLOW_MCP_URL) { $env:MONICA_WORKFLOW_MCP_URL } "
+            + $"else {{ {expectedPowerShellLiteral} }}");
+    }
+
+    [Theory]
+    [InlineData('\'')]
+    [InlineData('\u2018')]
+    [InlineData('\u2019')]
+    [InlineData('\u201A')]
+    [InlineData('\u201B')]
+    public void ToPowerShellSingleQuotedLiteral_WhenValueContainsSingleQuote_ShouldDoubleIt(char quote)
+    {
+        McpSkillPackExporter.ToPowerShellSingleQuotedLiteral($"a{quote}$b")
+            .Should().Be($"'a{quote}{quote}$b'");
+    }
+
+    [Fact]
+    public void ToPowerShellSingleQuotedLiteral_WhenValueContainsMixedQuotes_ShouldPreserveOtherCharacters()
+    {
+        McpSkillPackExporter.ToPowerShellSingleQuotedLiteral("'\u2018\u2019\u201A\u201B$`\\")
+            .Should().Be("'''\u2018\u2018\u2019\u2019\u201A\u201A\u201B\u201B$`\\'");
+    }
+
+    [Fact]
+    public void Render_WhenEndpointContainsCurlGlobbingCharacters_ShouldPassUrlAfterAllCurlOptions()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+        var pack = exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp?q=[1]&label={name}"));
+
+        Content(pack, "scripts/mcp-call.sh").Should().Contain("""
+            raw="$(curl -sS --globoff -X POST \
+              -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' \
+              -H 'User-Agent: monica-mcp-skill/1.0' \
+              --data-binary "@$payload_file" \
+              -w '\n%{http_code}' \
+              -- "$endpoint")"
+            """);
+    }
+
+    [Fact]
+    public void Render_WhenEndpointNeedsNoEscaping_ShouldKeepThePlainLiteralInBothScripts()
+    {
+        var exporter = CreateExporter(new TestWorkflowServer());
+
+        var pack = exporter.Render("monica-workflow", new Uri("http://localhost:1/mcp/monica-workflow"));
+
+        Content(pack, "scripts/mcp-call.sh").Should().Contain("""
+            endpoint="${MONICA_WORKFLOW_MCP_URL:-}"
+            if [ -z "$endpoint" ]; then
+              endpoint='http://localhost:1/mcp/monica-workflow'
+            fi
+            """);
+        Content(pack, "scripts/mcp-call.ps1").Should().Contain(
+            "$endpoint = if ($env:MONICA_WORKFLOW_MCP_URL) { $env:MONICA_WORKFLOW_MCP_URL } "
+            + "else { 'http://localhost:1/mcp/monica-workflow' }");
     }
 
     [Fact]

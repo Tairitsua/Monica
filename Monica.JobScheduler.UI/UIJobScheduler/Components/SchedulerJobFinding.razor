@@ -1,8 +1,29 @@
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 <div class="job-finding" data-tone="@Tone">
     <div><p>@L[Streak > 0 ? "Workspace:ConsecutiveFailures" : Summary.ActiveExecutionCount > 0 ? "JobDetail:Header:ActiveExecutions" : "Workspace:RetainedRecords"]</p><div class="job-finding__value">@Value<small>@L[Streak > 0 ? "Workspace:AttemptsUnit" : Summary.ActiveExecutionCount > 0 ? "Workspace:ActiveUnit" : "Workspace:RecordsUnit"]</small></div></div>
-    <p class="job-finding__lede">@if (!Summary.Definition.IsPresent) { @L["Workspace:AbsentFinding"] } else if(Summary.Definition.IsDisabled) { @L["Workspace:JobPausedFinding"] } else if(Streak > 0 && IsStreakLowerBound) { @L["Architecture:AtLeastStreak",Streak] } else if(Streak > 0) { @L["Workspace:StreakFinding",Streak,Summary.Definition.EffectiveConfiguration.RetryCount,Summary.NextOccurrenceUtc is {} next ? TimePresentation.FormatScheduleTimestamp(next) : "—"] } else if (Summary.ActiveExecutionCount == 0 && (IsPartial || Recent.Items.Count == 0)) { @L["Architecture:UnknownNote"] } else { @L[Summary.ActiveExecutionCount > 0 ? "Workspace:JobActiveFinding" : "Workspace:JobFinding", Summary.ActiveExecutionCount > 0 ? Summary.ActiveExecutionCount : Recent.TotalCount] }</p>
+    <p class="job-finding__lede">
+        @if (!Summary.Definition.IsPresent) { @L["Workspace:AbsentFinding"] }
+        else if (Summary.Definition.IsDisabled)
+        {
+            @L[Summary.Definition.Declaration.JobType == JobType.Recurring ? "Workspace:JobPausedFinding" : "Workspace:JobDisabledFinding"]
+        }
+        else if (Streak > 0)
+        {
+            <MoRichFinding Template="@L[IsStreakLowerBound ? "Workspace:StreakLowerBoundFinding" : "Workspace:StreakFinding"].Value"
+                           Values="@([CountMark(Streak, MoVisualRole.Error), CountMark(Summary.Definition.EffectiveConfiguration.RetryCount, MoVisualRole.Neutral), NextMark])" />
+        }
+        else if (Summary.ActiveExecutionCount > 0)
+        {
+            <MoRichFinding Template="@L["Workspace:JobActiveFinding"].Value" Values="@([CountMark(Summary.ActiveExecutionCount, MoVisualRole.Info)])" />
+        }
+        else if (IsPartial || Recent.Items.Count == 0) { @L["Architecture:UnknownNote"] }
+        else
+        {
+            <MoRichFinding Template="@L["Workspace:JobFinding"].Value" Values="@([CountMark(Recent.TotalCount, MoVisualRole.Success)])" />
+        }
+    </p>
 </div>
 @code {
     /// <summary>Gets the accepted operational definition.</summary>
@@ -13,5 +34,8 @@
     private bool IsStreakLowerBound => IsPartial || !Recent.Items.Any(record => record.State is JobExecutionState.Succeeded or JobExecutionState.Cancelled);
     private bool IsPartial => Recent.Items.Count < Recent.TotalCount || Recent.Error is not null;
     private string Tone => Summary.Definition.IsDisabled || !Summary.Definition.IsPresent ? "neutral" : Streak > 0 ? "error" : Summary.ActiveExecutionCount > 0 ? "info" : IsPartial || Recent.Items.Count == 0 ? "neutral" : "success";
+    private RenderFragment CountMark(int value, MoVisualRole role) =>
+        @<MoValueMark Role="@(value == 0 ? MoVisualRole.Neutral : role)">@value.ToString("N0")</MoValueMark>;
+    private RenderFragment NextMark => @<MoValueMark Role="MoVisualRole.Neutral">@(Summary.NextOccurrenceUtc is { } next ? TimePresentation.FormatScheduleTimestamp(next) : L["JobDetail:Schedule:NoNextOccurrence"].Value)</MoValueMark>;
     private int Value => Streak > 0 ? Streak : Summary.ActiveExecutionCount > 0 ? Summary.ActiveExecutionCount : Recent.TotalCount;
 }

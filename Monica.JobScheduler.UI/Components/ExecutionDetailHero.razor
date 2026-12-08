@@ -1,17 +1,40 @@
+@using System.Globalization
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 
+@{ var duration = SchedulerTimePresentation.GetExecutionDuration(Execution, ObservedAtUtc); }
+@if (Execution.SkipReason is not null || duration is not null)
+{
 <section class="execution-detail-hero" data-state="@Execution.State.ToString().ToLowerInvariant()" aria-label="@L["ExecutionDetail:Identity"]">
     @if (Execution.SkipReason is { } skipReason)
     { <div class="execution-detail-hero__skip"><span><MoIcon Icon="@MoIcons.SkipNext" Size="16px" /></span><div><b>@L["ExecutionDetail:SkipReason"]</b><p>@L[$"ExecutionSkipReasons:{skipReason}"]</p></div></div> }
-    @if (SchedulerTimePresentation.GetExecutionDuration(Execution, ObservedAtUtc) is not null)
+    @if (duration is { } run)
     {
         <p class="execution-detail-hero__label">@L[Execution.State == JobExecutionState.Running ? "Workspace:ElapsedDuration" : "ExecutionDetail:Duration"]</p>
         <strong class="execution-detail-hero__duration">@foreach (var part in Duration) { <span>@part.Value <small>@part.Unit</small></span> }</strong>
         <p class="execution-detail-hero__note">@(Execution.State == JobExecutionState.Running ? L["Workspace:RunningDurationNote", TimePresentation.FormatDuration(Execution.Template.MaxExecutionTimeout), TimePresentation.FormatExecutionClock(Execution.LeaseExpiresAtUtc)] : L["Workspace:RecordedDurationNote"])</p>
+        @if (Execution.StartedAtUtc is { } started)
+        {
+            var wait = started > Execution.CreatedAtUtc ? started - Execution.CreatedAtUtc : TimeSpan.Zero;
+            var total = wait + run;
+            if (total > TimeSpan.Zero)
+            {
+                <div class="execution-detail-hero__cycle" title="@L["Workspace:QueueWaitNotice"]">
+                    <div class="execution-detail-hero__cycle-bar" aria-hidden="true">
+                        @if (wait > TimeSpan.Zero) { <span class="is-wait" style="@($"flex-grow:{(wait.TotalMilliseconds/total.TotalMilliseconds).ToString("0.########", CultureInfo.InvariantCulture)}")"></span> }
+                        @if (run > TimeSpan.Zero) { <span class="is-run" style="@($"flex-grow:{(run.TotalMilliseconds/total.TotalMilliseconds).ToString("0.########", CultureInfo.InvariantCulture)}")"></span> }
+                    </div>
+                    <div class="execution-detail-hero__cycle-meta">
+                        <span>@L["Workspace:QueueWait", TimePresentation.FormatPreciseDuration(wait)]</span>
+                        <span>@L["Workspace:RunSpan", TimePresentation.FormatPreciseDuration(run)]</span>
+                    </div>
+                </div>
+            }
+        }
     }
 </section>
+}
 
 @code {
     /// <summary>Gets the immutable durable execution captured by the current inspector owner.</summary>

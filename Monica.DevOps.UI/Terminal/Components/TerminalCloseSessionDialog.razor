@@ -1,0 +1,36 @@
+@using Monica.DevOps.Localization
+@using Monica.DevOps.Terminal.Models
+@using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shared.Components.Visual
+@inject IStringLocalizer<TerminalUIResource> L
+
+<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+    <TitleContent><div class="tm-dialog-title">
+        <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Warning" Size="18px" /></span>
+        <MoDialogHeading Text="@L["Dialogs:CloseTitle", Session.Name]" />
+    </div></TitleContent>
+    <DialogContent>
+        <div class="tm-dialog-stack">
+            <p>@L["Dialogs:CloseDescription"]</p>
+            @if (Session.IsRunning)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["States:Running"]">@L["Dialogs:CloseRunning"]</MoSemanticCallout>
+            }
+            @if (IsLast)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["Dialogs:ReplacementTitle"]">@L["Dialogs:CloseLast"]</MoSemanticCallout>
+            }
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" OnClick="Dialog.Cancel">@L["Dialogs:Cancel"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" DropShadow="false"
+                   OnClick="@(() => Dialog.Close(DialogResult.Ok(Session.Id)))">@L["Dialogs:Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [Parameter, EditorRequired] public TerminalSessionSnapshot Session { get; set; } = null!;
+    [Parameter] public bool IsLast { get; set; }
+}

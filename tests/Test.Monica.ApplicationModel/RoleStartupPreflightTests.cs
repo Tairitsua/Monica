@@ -29,6 +29,8 @@ namespace Test.Monica.ApplicationModel;
 
 public sealed class RoleStartupPreflightTests
 {
+    private sealed record HostRoleRegistration(string RoleId);
+
     private const string WORKER_ROLE = "ordering.worker";
     private const string API_ROLE = "ordering.api";
 
@@ -38,6 +40,7 @@ public sealed class RoleStartupPreflightTests
         await using var app = await new Factory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var roles = app.Services.GetRequiredService<IRoleHealthStateProvider>();
         var snapshot = roles.GetSnapshot();
+        Assert.Equal([API_ROLE], app.Services.GetServices<HostRoleRegistration>().Select(registration => registration.RoleId));
         Assert.Equal(2, snapshot.ApplicationCount);
         Assert.Equal("local-uat", snapshot.DeploymentScope);
         Assert.Equal(RoleHealthStatus.Healthy, snapshot.Roles.Single(role => role.RoleId == API_ROLE).Status);
@@ -349,6 +352,7 @@ public sealed class RoleStartupPreflightTests
             builder.AddApplicationModel(options =>
             {
                 options.ManifestType = typeof(ScenarioManifest);
+                options.ConfigureActiveRole = (roleId, context) => context.Services.AddSingleton(new HostRoleRegistration(roleId));
                 options.Applications = new Dictionary<string, ApplicationPlacement>
                 {
                     ["worker"] = new() { Roles = combined ? [API_ROLE, WORKER_ROLE] : [WORKER_ROLE] },

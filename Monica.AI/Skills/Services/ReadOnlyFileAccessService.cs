@@ -140,6 +140,11 @@ internal sealed class ReadOnlyFileAccessService(
     /// <summary>
     /// Searches file content with ripgrep JSON output.
     /// </summary>
+    /// <remarks>
+    /// The <c>--no-config</c> option ignores the host's <c>RIPGREP_CONFIG_PATH</c> configuration file;
+    /// repository ignore files still apply. The <c>--</c> marker ends option parsing before the pattern and search path.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The pattern is null or whitespace, or a ripgrep argument contains a NUL character.</exception>
     public async Task<ReadOnlyFileSearchResult> SearchFilesAsync(
         string rootName,
         string pattern,
@@ -164,40 +169,7 @@ internal sealed class ReadOnlyFileAccessService(
         var effectiveOffset = Math.Max(0, offset);
         var effectiveMaxResults = Clamp(maxResults, 1, options.MaxResults, options.DefaultResults);
         var maxSearchLineCharacters = Math.Max(1, options.MaxSearchLineCharacters);
-        var args = new List<string>
-        {
-            "--json",
-            "--hidden",
-            "--max-columns",
-            maxSearchLineCharacters.ToString(),
-            "--max-columns-preview",
-            "--glob",
-            "!.git/**",
-            "--glob",
-            "!.hg/**",
-            "--glob",
-            "!.svn/**"
-        };
-
-        if (ignoreCase)
-        {
-            args.Add("-i");
-        }
-
-        if (effectiveContextLines > 0)
-        {
-            args.Add("-C");
-            args.Add(effectiveContextLines.ToString());
-        }
-
-        if (!string.IsNullOrWhiteSpace(glob))
-        {
-            args.Add("--glob");
-            args.Add(glob.Trim());
-        }
-
-        args.Add(pattern);
-        args.Add(searchPath);
+        var args = BuildSearchArguments(pattern, searchPath, glob, ignoreCase, effectiveContextLines, maxSearchLineCharacters);
 
         var output = await RunRipgrepAsync(args, treatExitCodeOneAsSuccess: true, ct).ConfigureAwait(false);
         var parsed = ParseRipgrepSearch(output, root, effectiveOffset, effectiveMaxResults, maxSearchLineCharacters);
@@ -222,6 +194,11 @@ internal sealed class ReadOnlyFileAccessService(
     /// <summary>
     /// Lists files with ripgrep's file discovery mode.
     /// </summary>
+    /// <remarks>
+    /// The <c>--no-config</c> option ignores the host's <c>RIPGREP_CONFIG_PATH</c> configuration file;
+    /// repository ignore files still apply. The <c>--</c> marker ends option parsing before the list path.
+    /// </remarks>
+    /// <exception cref="ArgumentException">A ripgrep argument contains a NUL character.</exception>
     public async Task<ReadOnlyFileListResult> ListFilesAsync(
         string rootName,
         string? directoryPath,
@@ -239,25 +216,7 @@ internal sealed class ReadOnlyFileAccessService(
 
         var effectiveOffset = Math.Max(0, offset);
         var effectiveMaxResults = Clamp(maxResults, 1, options.MaxResults, options.DefaultResults);
-        var args = new List<string>
-        {
-            "--files",
-            "--hidden",
-            "--glob",
-            "!.git/**",
-            "--glob",
-            "!.hg/**",
-            "--glob",
-            "!.svn/**"
-        };
-
-        if (!string.IsNullOrWhiteSpace(glob))
-        {
-            args.Add("--glob");
-            args.Add(glob.Trim());
-        }
-
-        args.Add(listPath);
+        var args = BuildListArguments(listPath, glob);
 
         var output = await RunRipgrepAsync(args, treatExitCodeOneAsSuccess: true, ct).ConfigureAwait(false);
         var entries = output
@@ -290,6 +249,131 @@ internal sealed class ReadOnlyFileAccessService(
             hasMore ? "More files may exist. Increase offset to continue from the next result window." : null);
     }
 
+    /// <summary>
+    /// Builds the ripgrep argument list for one content search.
+    /// </summary>
+    /// <param name="pattern">Model-supplied pattern to search for. A leading <c>-</c> is part of the pattern.</param>
+    /// <param name="searchPath">Absolute directory to search.</param>
+    /// <param name="glob">Optional file glob filter.</param>
+    /// <param name="ignoreCase">Whether matching ignores case.</param>
+    /// <param name="contextLines">Context lines before and after each match. Zero omits the option.</param>
+    /// <param name="maxSearchLineCharacters">Maximum characters ripgrep prints for one matching line.</param>
+    /// <returns>The operation arguments to pass to ripgrep, in order.</returns>
+    /// <remarks>
+    /// The <c>--</c> marker ends option parsing before the unchanged pattern and search path.
+    /// <see cref="BuildProcessStartInfo"/> prepends <c>--no-config</c> to ignore host configuration and rejects NUL characters.
+    /// </remarks>
+    internal static IReadOnlyList<string> BuildSearchArguments(
+        string pattern,
+        string searchPath,
+        string? glob,
+        bool ignoreCase,
+        int contextLines,
+        int maxSearchLineCharacters)
+    {
+        var args = new List<string>
+        {
+            "--json",
+            "--max-columns",
+            maxSearchLineCharacters.ToString(),
+            "--max-columns-preview"
+        };
+
+        if (ignoreCase)
+        {
+            args.Add("-i");
+        }
+
+        if (contextLines > 0)
+        {
+            args.Add("-C");
+            args.Add(contextLines.ToString());
+        }
+
+        AddCommonFileFilterArguments(args, glob);
+        args.Add("--");
+        args.Add(pattern);
+        args.Add(searchPath);
+
+        return args;
+    }
+
+    /// <summary>
+    /// Builds the ripgrep argument list for file discovery.
+    /// </summary>
+    /// <param name="listPath">Absolute directory to list.</param>
+    /// <param name="glob">Optional file glob filter.</param>
+    /// <returns>The operation arguments to pass to ripgrep, in order.</returns>
+    /// <remarks>
+    /// The <c>--</c> marker ends option parsing before the list path.
+    /// <see cref="BuildProcessStartInfo"/> prepends <c>--no-config</c> to ignore host configuration and rejects NUL characters.
+    /// </remarks>
+    internal static IReadOnlyList<string> BuildListArguments(string listPath, string? glob)
+    {
+        var args = new List<string> { "--files" };
+        AddCommonFileFilterArguments(args, glob);
+        args.Add("--");
+        args.Add(listPath);
+        return args;
+    }
+
+    private static void AddCommonFileFilterArguments(List<string> args, string? glob)
+    {
+        args.AddRange([
+            "--hidden",
+            "--glob", "!.git/**",
+            "--glob", "!.hg/**",
+            "--glob", "!.svn/**"
+        ]);
+
+        if (!string.IsNullOrWhiteSpace(glob))
+        {
+            args.Add("--glob");
+            args.Add(glob.Trim());
+        }
+    }
+
+    /// <summary>
+    /// Creates the process start information shared by all ripgrep operations.
+    /// </summary>
+    /// <param name="executablePath">Optional executable path. Null or whitespace uses <c>rg</c> from the host PATH.</param>
+    /// <param name="arguments">Operation arguments, including the <c>--</c> marker before positional operands.</param>
+    /// <returns>Start information with direct process execution and UTF-8 output redirection.</returns>
+    /// <remarks>
+    /// Always prepends <c>--no-config</c> to ignore the host's <c>RIPGREP_CONFIG_PATH</c> configuration file
+    /// without disabling repository ignore files. Preserves the operation's end-of-options marker and operands.
+    /// </remarks>
+    /// <exception cref="ArgumentException">An argument contains a NUL character, which cannot be passed safely to a process.</exception>
+    internal static ProcessStartInfo BuildProcessStartInfo(string? executablePath, IReadOnlyList<string> arguments)
+    {
+        // Reject NUL before process creation because native command lines cannot preserve it inside an argument.
+        if (arguments.Any(static argument => argument.Contains('\0')))
+        {
+            throw new ArgumentException("Ripgrep arguments must not contain NUL characters.", nameof(arguments));
+        }
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = string.IsNullOrWhiteSpace(executablePath)
+                ? "rg"
+                : executablePath,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+
+        startInfo.ArgumentList.Add("--no-config");
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        return startInfo;
+    }
+
     private async Task<string> RunRipgrepAsync(
         IReadOnlyList<string> arguments,
         bool treatExitCodeOneAsSuccess,
@@ -299,24 +383,7 @@ internal sealed class ReadOnlyFileAccessService(
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
 
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = string.IsNullOrWhiteSpace(options.RipgrepExecutablePath)
-                ? "rg"
-                : options.RipgrepExecutablePath,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
+        var startInfo = BuildProcessStartInfo(options.RipgrepExecutablePath, arguments);
         using var process = new Process { StartInfo = startInfo };
         try
         {

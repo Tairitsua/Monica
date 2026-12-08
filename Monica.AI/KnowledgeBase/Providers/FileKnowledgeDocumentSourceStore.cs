@@ -1,19 +1,24 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.Options;
 using Monica.AI.KnowledgeBase.Abstractions;
+using Monica.AI.KnowledgeBase.Models;
+using Monica.AI.Storage.Providers;
 using Monica.Modules;
 using Monica.Tool.Runtime;
 
 namespace Monica.AI.KnowledgeBase.Providers;
 
-/// <summary>
-/// File-backed document source store.
-/// </summary>
+/// <summary>File-backed source store keyed by canonical logical document identity.</summary>
 internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeBaseOption> options)
     : IKnowledgeDocumentSourceStore
 {
-    private readonly string _rootPath =
-        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.UploadedDocumentSourceRootPath);
+    private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
+    private readonly string _rootPath = Path.GetFullPath(
+        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.UploadedDocumentSourceRootPath));
+
+    // On Windows, replacing an open destination can fail even when the reader shares delete access.
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     public async Task SaveContentAsync(
@@ -23,17 +28,10 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
         CancellationToken ct = default)
     {
         var fullPath = GetContentFilePath(knowledgeBaseId, documentPath);
-
         await _lock.WaitAsync(ct);
         try
         {
-            var directory = Path.GetDirectoryName(fullPath);
-            if (directory is not null)
-            {
-                Directory.CreateDirectory(directory);
-            }
-
-            await File.WriteAllTextAsync(fullPath, content, ct);
+            await AtomicFileStorage.WriteUtf8TextAsync(fullPath, content, ct);
         }
         finally
         {
@@ -47,16 +45,17 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
         CancellationToken ct = default)
     {
         var fullPath = GetContentFilePath(knowledgeBaseId, documentPath);
-
         await _lock.WaitAsync(ct);
         try
         {
-            if (!File.Exists(fullPath))
+            await using var stream = AtomicFileStorage.OpenReadOrNull(fullPath);
+            if (stream is null)
             {
                 return null;
             }
 
-            return await File.ReadAllTextAsync(fullPath, ct);
+            using var reader = new StreamReader(stream, StrictUtf8, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+            return await reader.ReadToEndAsync(ct);
         }
         finally
         {
@@ -70,17 +69,13 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
         CancellationToken ct = default)
     {
         var fullPath = GetContentFilePath(knowledgeBaseId, documentPath);
-
         await _lock.WaitAsync(ct);
         try
         {
-            if (!File.Exists(fullPath))
-            {
-                return;
-            }
-
+            ct.ThrowIfCancellationRequested();
             File.Delete(fullPath);
         }
+        catch (DirectoryNotFoundException) { }
         finally
         {
             _lock.Release();
@@ -89,18 +84,14 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
 
     public async Task DeleteKnowledgeBaseAsync(string knowledgeBaseId, CancellationToken ct = default)
     {
-        var kbRoot = Path.Combine(_rootPath, SanitizeSegment(knowledgeBaseId));
-
+        var kbDirectory = GetKnowledgeBaseDirectory(knowledgeBaseId);
         await _lock.WaitAsync(ct);
         try
         {
-            if (!Directory.Exists(kbRoot))
-            {
-                return;
-            }
-
-            Directory.Delete(kbRoot, recursive: true);
+            ct.ThrowIfCancellationRequested();
+            Directory.Delete(kbDirectory, recursive: true);
         }
+        catch (DirectoryNotFoundException) { }
         finally
         {
             _lock.Release();
@@ -109,42 +100,12 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
 
     private string GetContentFilePath(string knowledgeBaseId, string documentPath)
     {
-        var sanitizedKnowledgeBaseId = SanitizeSegment(knowledgeBaseId);
-        var normalizedPath = (documentPath ?? string.Empty).Replace('\\', '/').Trim('/');
-
-        var segments = normalizedPath
-            .Split('/', StringSplitOptions.RemoveEmptyEntries)
-            .Where(segment => segment is not "." and not "..")
-            .Select(SanitizeSegment)
-            .Where(segment => !string.IsNullOrWhiteSpace(segment))
-            .ToList();
-
-        if (segments.Count == 0)
-        {
-            segments.Add("document");
-        }
-
-        var fileName = segments[^1];
-        if (Path.GetExtension(fileName).Length == 0)
-        {
-            segments[^1] = $"{fileName}.txt";
-        }
-
-        var relativePath = Path.Combine(segments.ToArray());
-        return Path.Combine(_rootPath, sanitizedKnowledgeBaseId, relativePath);
+        var kbDirectory = GetKnowledgeBaseDirectory(knowledgeBaseId);
+        var canonicalPath = KnowledgeDocumentPathPolicy.NormalizeRelativePath(documentPath);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(StrictUtf8.GetBytes(canonicalPath)));
+        return Path.Combine(kbDirectory, $"{hash}.txt");
     }
 
-    private static string SanitizeSegment(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return "_";
-        }
-
-        var invalidChars = Path.GetInvalidFileNameChars();
-        var buffer = value.Trim().Select(ch => invalidChars.Contains(ch) ? '_' : ch).ToArray();
-        var sanitized = new string(buffer).Replace(':', '_');
-
-        return string.IsNullOrWhiteSpace(sanitized) ? "_" : sanitized;
-    }
+    private string GetKnowledgeBaseDirectory(string knowledgeBaseId)
+        => Path.Combine(_rootPath, "_v2", $"kb-{KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId)}");
 }

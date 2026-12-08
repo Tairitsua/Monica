@@ -33,47 +33,26 @@ internal sealed class DocumentIndexStateKnowledgeBaseStore(
         var states = await stateStore.GetDocumentStatesAsync(knowledgeBaseId, ct);
         return states
             .OrderBy(state => state.DocumentName, StringComparer.OrdinalIgnoreCase)
-            .Select(state => new DocumentQueueItem
-            {
-                Id = state.DocumentPath,
-                Name = state.DocumentName,
-                Status = state.Status,
-                ChunkCount = state.ChunkCount,
-                ChunkerId = state.ChunkerId,
-                Progress = state.Progress,
-                IndexedAt = state.IndexedAt,
-                ErrorMessage = state.ErrorMessage,
-                KnowledgeBaseId = state.KnowledgeBaseId,
-                SourceKind = state.SourceKind,
-                SourceGroupKey = state.SourceGroupKey
-            })
+            .Select(MapToQueueItem)
             .ToList();
     }
 
     /// <inheritdoc />
-    public async Task<KnowledgeBaseDocumentImportResult> AddPendingDocumentsAsync(
+    public async Task<DocumentQueueItem?> GetDocumentAsync(
+        string knowledgeBaseId,
+        string documentId,
+        CancellationToken ct = default)
+    {
+        var state = await stateStore.GetDocumentStateAsync(knowledgeBaseId, documentId, ct);
+        return state is null ? null : MapToQueueItem(state);
+    }
+
+    /// <inheritdoc />
+    public Task<KnowledgeBaseDocumentImportResult> AddPendingDocumentsAsync(
         string knowledgeBaseId,
         IEnumerable<DocumentIndexState> documents,
         CancellationToken ct = default)
-    {
-        var addedCount = 0;
-        var skippedCount = 0;
-
-        foreach (var document in documents)
-        {
-            var existing = await stateStore.GetDocumentStateAsync(knowledgeBaseId, document.DocumentPath, ct);
-            if (existing is not null)
-            {
-                skippedCount++;
-                continue;
-            }
-
-            await stateStore.UpsertDocumentStateAsync(document, ct);
-            addedCount++;
-        }
-
-        return new KnowledgeBaseDocumentImportResult(addedCount, skippedCount);
-    }
+        => stateStore.AddPendingDocumentStatesAsync(knowledgeBaseId, documents, ct);
 
     /// <inheritdoc />
     public Task DeleteDocumentAsync(string knowledgeBaseId, string documentId, CancellationToken ct = default)
@@ -86,4 +65,20 @@ internal sealed class DocumentIndexStateKnowledgeBaseStore(
         await stateStore.DeleteKnowledgeBaseDocumentStatesAsync(knowledgeBaseId, ct);
         return states.Count;
     }
+
+    private static DocumentQueueItem MapToQueueItem(DocumentIndexState state)
+        => new()
+        {
+            Id = state.DocumentPath,
+            Name = state.DocumentName,
+            Status = state.Status,
+            ChunkCount = state.ChunkCount,
+            ChunkerId = state.ChunkerId,
+            Progress = state.Progress,
+            IndexedAt = state.IndexedAt,
+            ErrorMessage = state.ErrorMessage,
+            KnowledgeBaseId = state.KnowledgeBaseId,
+            SourceKind = state.SourceKind,
+            SourceGroupKey = state.SourceGroupKey
+        };
 }

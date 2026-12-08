@@ -1,5 +1,7 @@
 # Render and publish Markdown documents
 
+For the document catalog use `Monica.Markdown`. Hosts that expose its document browser via `AddMarkdownUI()` reference `Monica.Markdown.UI`.
+
 Use `MoMarkdown` for embedded Markdown and Mermaid diagrams, or register `AddMarkdown()` and `AddMarkdownUI()` for searchable filesystem document libraries at `/markdown-docs`.
 
 ## Register document libraries and Markdown UI

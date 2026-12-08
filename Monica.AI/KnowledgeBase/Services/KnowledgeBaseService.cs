@@ -23,7 +23,7 @@ internal sealed class KnowledgeBaseService(
         string? searchToolDescription = null,
         CancellationToken ct = default)
     {
-        var normalizedId = NormalizeId(id);
+        var normalizedId = KnowledgeBaseIdPolicy.RequireValid(id, nameof(id));
         if (await store.GetKnowledgeBaseAsync(normalizedId, ct) is not null)
         {
             throw new InvalidOperationException($"Knowledge base id '{normalizedId}' already exists.");
@@ -83,7 +83,7 @@ internal sealed class KnowledgeBaseService(
     /// </summary>
     public async Task<Models.KnowledgeBase?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        var knowledgeBase = await store.GetKnowledgeBaseAsync(NormalizeId(id), ct);
+        var knowledgeBase = await store.GetKnowledgeBaseAsync(KnowledgeBaseIdPolicy.RequireValid(id, nameof(id)), ct);
         if (knowledgeBase is not null)
         {
             await RefreshStatisticsAsync(knowledgeBase, ct);
@@ -97,7 +97,7 @@ internal sealed class KnowledgeBaseService(
     /// </summary>
     public async Task<Models.KnowledgeBase> GetRequiredAsync(string id, CancellationToken ct = default)
     {
-        var normalizedId = NormalizeId(id);
+        var normalizedId = KnowledgeBaseIdPolicy.RequireValid(id, nameof(id));
         var knowledgeBase = await store.GetKnowledgeBaseAsync(normalizedId, ct)
                             ?? throw new KeyNotFoundException($"Knowledge base '{normalizedId}' was not found.");
 
@@ -110,16 +110,17 @@ internal sealed class KnowledgeBaseService(
     /// </summary>
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        var normalizedId = NormalizeId(id);
-        _ = await GetRequiredAsync(normalizedId, ct);
+        var normalizedId = KnowledgeBaseIdPolicy.RequireValid(id, nameof(id));
+        var knowledgeBase = await store.GetKnowledgeBaseAsync(normalizedId, ct)
+                            ?? throw new KeyNotFoundException($"Knowledge base '{normalizedId}' was not found.");
         foreach (var handler in lifecycleHandlers)
         {
-            await handler.OnKnowledgeBaseDeletingAsync(normalizedId, ct);
+            await handler.OnKnowledgeBaseDeletingAsync(knowledgeBase.Id, ct);
         }
 
-        await sourceStore.DeleteKnowledgeBaseAsync(normalizedId, ct);
-        await store.DeleteKnowledgeBaseAsync(normalizedId, ct);
-        logger.LogInformation("Deleted knowledge base '{KnowledgeBaseId}'.", normalizedId);
+        await sourceStore.DeleteKnowledgeBaseAsync(knowledgeBase.Id, ct);
+        await store.DeleteKnowledgeBaseAsync(knowledgeBase.Id, ct);
+        logger.LogInformation("Deleted knowledge base '{KnowledgeBaseId}'.", knowledgeBase.Id);
     }
 
     private async Task RefreshStatisticsAsync(Models.KnowledgeBase knowledgeBase, CancellationToken ct)
@@ -149,22 +150,4 @@ internal sealed class KnowledgeBaseService(
 
     private static string? NormalizeOptionalText(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static string NormalizeId(string id)
-    {
-        var normalized = KnowledgeBaseIdPolicy.Normalize(id);
-        if (normalized.Length == 0)
-        {
-            throw new ArgumentException("Knowledge base id cannot be empty.", nameof(id));
-        }
-
-        if (!KnowledgeBaseIdPolicy.IsValid(normalized))
-        {
-            throw new ArgumentException(
-                "Knowledge base id must use lowercase letters, numbers, and hyphens only, with a maximum length of 64 characters.",
-                nameof(id));
-        }
-
-        return normalized;
-    }
 }

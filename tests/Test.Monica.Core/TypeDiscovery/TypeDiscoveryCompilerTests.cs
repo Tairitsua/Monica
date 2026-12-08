@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
@@ -12,6 +13,18 @@ namespace Test.Monica.Core.TypeDiscovery;
 
 public sealed class TypeDiscoveryCompilerTests
 {
+    /// <summary>
+    /// How long the test keeps forcing collections while it waits for the runtime to unload a collectible assembly.
+    /// A real retention never unloads and fails here.
+    /// </summary>
+    private static readonly TimeSpan COLLECTIBLE_UNLOAD_TIMEOUT = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Pause between two forced collections, so work elsewhere in the process that still references the assembly
+    /// can finish in between.
+    /// </summary>
+    private static readonly TimeSpan COLLECTIBLE_UNLOAD_POLL_DELAY = TimeSpan.FromMilliseconds(10);
+
     [Fact]
     public void Compile_WhenInputsRepeatAndQueriesOverlap_ShouldDeduplicateTypesAndReuseShapes()
     {
@@ -95,14 +108,23 @@ public sealed class TypeDiscoveryCompilerTests
     {
         var (retainedShape, collectibleBase) = CompileCollectibleHierarchy();
 
-        for (var attempt = 0; collectibleBase.IsAlive && attempt < 5; attempt++)
+        // A collectible assembly is unloaded by the next round of collections once nothing references it, which here
+        // is normally the first round. Other work in the process can keep it reachable for a while longer: dynamic
+        // assemblies are listed by AppDomain.GetAssemblies(), so a concurrent snapshot of the loaded assemblies holds
+        // them until it goes away. Wait for that within a bounded budget instead of requiring the unload after a fixed
+        // number of back-to-back rounds.
+        var clock = Stopwatch.StartNew();
+        while (collectibleBase.IsAlive && clock.Elapsed < COLLECTIBLE_UNLOAD_TIMEOUT)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
+            Thread.Sleep(COLLECTIBLE_UNLOAD_POLL_DELAY);
         }
 
-        collectibleBase.IsAlive.Should().BeFalse();
+        collectibleBase.IsAlive.Should().BeFalse(
+            "the runtime should unload the collectible assembly within the {0} wait budget",
+            COLLECTIBLE_UNLOAD_TIMEOUT);
         GC.KeepAlive(retainedShape);
     }
 

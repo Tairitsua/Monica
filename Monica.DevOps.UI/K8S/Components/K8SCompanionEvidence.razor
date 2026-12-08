@@ -1,0 +1,89 @@
+@inject IStringLocalizer<K8SUIResource> L
+@inject MoTimeFormatter Time
+@{
+    var evidence = Workspace.Evidence!;
+    var counts = Exposures.ToDictionary(kind => kind, kind => evidence.Services.Count(row => Exposure(row) == kind));
+    var nodePorts = evidence.Services.Count(row => row.Type == "NodePort");
+    var totalPorts = evidence.Services.Sum(row => row.Ports.Count(port => port.NodePort.HasValue));
+    var waves = evidence.Waves;
+    var maxWaveCount = waves.Select(wave => wave.Rows.Length).DefaultIfEmpty(1).Max();
+}
+<div class="k8-companion">
+    <section class="k8-comp-col">
+        <div class="k8-comp-head"><h3>@L["Workspace:ExposureTitle"]</h3><span>@L["Workspace:ExposureSummary", nodePorts, totalPorts]</span></div>
+        @if (evidence.Services.Length > 0)
+        {
+            <div class="k8-exp-bar" aria-hidden="true">
+                @foreach (var (kind, count) in counts.Where(pair => pair.Value > 0))
+                { <span class="k8-exp-seg @ExposureRole(kind).ToCssClass() @(kind == "Headless" ? "is-light" : null)" style="flex-grow:@count"></span> }
+            </div>
+        }
+        <div class="k8-exp-grid" role="group" aria-label="@L["Workspace:ExposureTitle"]">
+            @foreach (var (kind, count) in counts.Where(pair => pair.Key != "Other" || pair.Value > 0))
+            {
+                var pressed = Workspace.Query("exp") == kind && Workspace.Visit.ResourceType == K8SResourceType.Service;
+                <button type="button" class="k8-exp-btn @ExposureRole(kind).ToCssClass() @(count == 0 ? "is-zero" : null)" aria-pressed="@Bool(pressed)"
+                        @onclick="() => SetExposure(kind, pressed)">
+                    <span class="k8-exp-btn-top"><i class="k8-swatch"></i><span class="k8-exp-name">@L[$"Workspace:ExpLabels:{kind}"]</span><b class="mono">@count</b></span>
+                    <small>@L[$"Workspace:ExpHelp:{kind}"]</small>
+                </button>
+            }
+        </div>
+    </section>
+    <section class="k8-comp-col">
+        <div class="k8-comp-head"><h3>@L["Workspace:WavesTitle"]</h3><span>@L["Workspace:WavesDesc"]</span></div>
+        @if (waves.Length == 0)
+        {
+            <p class="k8-muted">@L["Workspace:WavesNone"]</p>
+        }
+        else
+        {
+            <ol class="k8-waves">
+                @foreach (var wave in waves.Take(_showAll ? waves.Length : 3))
+                {
+                    var isActive = Workspace.Query("wave") == wave.Id;
+                    var names = string.Join(", ", wave.Rows.Take(2).Select(row => SplitName(row.Name, row.Namespace).Stem));
+                    <li @key="wave.Id">
+                        <button type="button" class="k8-wave-row @(wave.Rows.Any(NeedsAttention) ? "is-attn" : null)"
+                                aria-pressed="@Bool(isActive)" @onclick='@(() => Workspace.Set(false, ("wave", isActive ? null : wave.Id), ("page", null)))'>
+                            <span class="k8-wave-dot" aria-hidden="true"></span>
+                            <span class="k8-wave-copy">
+                                <strong class="mono">@WaveLabel(wave)</strong>
+                                <small title="@string.Join(", ", wave.Rows.Select(row => row.Name))">@(wave.Rows.Length > 2 ? L["Workspace:WavesOthers", names, wave.Rows.Length].Value : names)</small>
+                            </span>
+                            <span class="k8-wave-bar-wrap" aria-hidden="true"><span class="k8-wave-bar" style="@Width(wave.Rows.Length, maxWaveCount)">
+                                @foreach (var kind in WorkloadKinds)
+                                {
+                                    var count = wave.Rows.Count(row => row.ResourceType == kind);
+                                    if (count > 0) { <i class="@KindRole(kind).ToCssClass()" style="flex-grow:@count"></i> }
+                                }
+                            </span></span>
+                            <span class="k8-wave-cnt mono">@wave.Rows.Length</span>
+                        </button>
+                    </li>
+                }
+            </ol>
+        }
+        @if (waves.Length > 3)
+        {
+            <button type="button" class="k8-inline-link k8-waves-more" @onclick="() => _showAll = !_showAll">
+                @(_showAll ? L["Workspace:WavesLess"] : L["Workspace:WavesMore", waves.Length - 3])
+            </button>
+        }
+    </section>
+</div>
+
+@code {
+    [CascadingParameter] public K8SInventoryWorkbench Workspace { get; set; } = null!;
+    private bool _showAll;
+    private static string Bool(bool value) => value ? "true" : "false";
+    private static string Width(int count, int max) => FormattableString.Invariant($"width:{Math.Max(8, 100d * count / max):F1}%");
+    private string WaveLabel(K8SRolloutWave wave) => wave.Start == wave.End ? Time.Format(wave.End) : Time.FormatRange(wave.Start, wave.End);
+    private void SetExposure(string kind, bool active)
+    {
+        if (Workspace.Visit.ResourceType != K8SResourceType.Service)
+            Workspace.Set(false, ("kind", null), ("exp", kind), ("page", null), ("sel", null));
+        else
+            Workspace.Set(false, ("exp", active ? null : kind), ("page", null));
+    }
+}

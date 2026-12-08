@@ -6,7 +6,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Monica.EventBus.Kafka\Monica.EventBus.Kafka.csproj" />
-    <ProjectReference Include="..\..\Monica.Kafka.UI\Monica.Kafka.UI.csproj" />
     <ProjectReference Include="..\..\Monica.Kafka.Management.EfCore\Monica.Kafka.Management.EfCore.csproj" />
     <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
   </ItemGroup>

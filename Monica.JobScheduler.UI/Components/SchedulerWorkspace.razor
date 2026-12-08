@@ -27,19 +27,26 @@
         </MoPageMasthead>
     </div>
 
-    <MoWorkbenchNavigation Label="@L["Workspace:Navigation:AriaLabel"]">
-        @foreach (var route in ROUTES)
-        {
-            <a href="@route.Url" aria-current="@(IsCurrentRoute(route.Url) ? "page" : null)">
-                <MoIcon Icon="@route.Icon" aria-hidden="true" Size="1.5rem" />
-                <span>@L[route.LabelKey]</span>
-            </a>
-        }
-        @if (Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.StartsWith("/job-scheduler/jobs/", StringComparison.OrdinalIgnoreCase))
-        {
-            <a href="@Navigation.Uri" aria-current="page"><MoIcon Icon="@MoIcons.FileText" Size="1.25rem" /><span>@L["Pages:JobDetail:Title"]</span></a>
-        }
-    </MoWorkbenchNavigation>
+    <div class="scheduler-workspace__nav-bar">
+        <MoWorkbenchNavigation Label="@L["Workspace:Navigation:AriaLabel"]" Compact="true" Joined="true">
+            @foreach (var route in ROUTES)
+            {
+                <a href="@route.Url" aria-current="@(IsCurrentRoute(route.Url) ? "page" : null)">
+                    <MoIcon Icon="@route.Icon" aria-hidden="true" Size="1.5rem" />
+                    <span>@L[route.LabelKey]</span>
+                    @if (BadgeFor(route.Url) is { Count: > 0 } badge)
+                    {
+                        <span class="scheduler-workspace__badge" data-role="@badge.Role" title="@L[badge.LabelKey]">@badge.Count.ToString("N0")</span>
+                    }
+                </a>
+            }
+            @if (IsJobDetailRoute)
+            {
+                <a href="@Navigation.Uri" aria-current="page"><MoIcon Icon="@MoIcons.FileText" Size="1.25rem" /><span>@L["Pages:JobDetail:Title"]</span></a>
+            }
+        </MoWorkbenchNavigation>
+        <span class="scheduler-workspace__nav-note"><MoIcon Icon="@MoIcons.Clock" Size="13px" />@L["Workspace:RetainedScopeNote"]</span>
+    </div>
 
     <div class="scheduler-workspace__content">
         @if (!SchedulerOptions.Value.AutonomousWork)
@@ -89,10 +96,16 @@
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Optionally reports definition-backed owner choices from the existing runtime capture, without a separate read.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> RuntimeOwnersChanged { get; set; }
+
     private readonly object _actionsKey = new();
     private string CurrentIcon => ActivePanelIndex == 0 ? MoIcons.CalendarCheck : ROUTES[Math.Clamp(ActivePanelIndex, 0, ROUTES.Length - 1)].Icon;
     private readonly SchedulerOperationLifetime _lifetime = new();
     private bool? _ready;
+    private int? _runningCount;
+    private int? _pageBadgeCount;
+    private IReadOnlyList<string> _runtimeOwnerKeys = [];
     private DateTimeOffset? _readinessCapture;
     private int _readinessVersion;
 
@@ -106,13 +119,22 @@
             await _lifetime.RunAsync(async token =>
             {
                 var authorized = await Access.IsAuthorizedAsync(token);
-                if (!authorized) { _lifetime.TryApply(() => _ready = null); return; }
+                if (!authorized)
+                {
+                    _lifetime.TryApply(() =>
+                    {
+                        if (version == _readinessVersion) { _ready = null; _runningCount = null; _pageBadgeCount = null; _runtimeOwnerKeys = []; }
+                    });
+                    return;
+                }
                 var result = await Facade.GetRuntimeOverviewAsync(token);
                 _lifetime.TryApply(() =>
                 {
-                    if (version == _readinessVersion)
-                        _ready = result.IsFailure() || result.Data is not { } overview ? null
-                            : overview.LocalPlane.SchedulingReady && overview.LocalPlane.WorkerReady;
+                    if (version != _readinessVersion) return;
+                    var overview = result.IsFailure() ? null : result.Data;
+                    _ready = overview is null ? null : overview.LocalPlane.SchedulingReady && overview.LocalPlane.WorkerReady;
+                    _runningCount = overview?.Owners.Sum(owner => owner.RunningCount);
+                    _runtimeOwnerKeys = overview?.Owners.Select(owner => owner.OwnerKey).ToArray() ?? [];
                 });
             });
             if (!_lifetime.IsRetired) await InvokeAsync(StateHasChanged);
@@ -120,14 +142,67 @@
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
         catch (Exception)
         {
-            if (_lifetime.TryApply(() => _ready = null)) await InvokeAsync(StateHasChanged);
+            if (_lifetime.TryApply(() =>
+                {
+                    if (version == _readinessVersion) { _ready = null; _runningCount = null; _runtimeOwnerKeys = []; }
+                })) await InvokeAsync(StateHasChanged);
         }
+        if (!_lifetime.IsRetired && version == _readinessVersion && RuntimeOwnersChanged.HasDelegate)
+            await RuntimeOwnersChanged.InvokeAsync(_runtimeOwnerKeys);
     }
+
+    // The page access boundary can retire its protected snapshot before another capture is attempted.
+    internal async Task ClearAccessEvidenceAsync()
+    {
+        var changed = false;
+        if (!_lifetime.TryApply(() =>
+            {
+                if (_readinessCapture is null && _pageBadgeCount is null) return;
+                changed = true;
+                ++_readinessVersion;
+                _readinessCapture = null;
+                _ready = null;
+                _runningCount = null;
+                _pageBadgeCount = null;
+                _runtimeOwnerKeys = [];
+            }) || !changed) return;
+
+        if (_lifetime.IsRetired) return;
+        await InvokeAsync(StateHasChanged);
+        if (RuntimeOwnersChanged.HasDelegate) await RuntimeOwnersChanged.InvokeAsync(_runtimeOwnerKeys);
+    }
+
+    // Only the active page can supply a badge from its already accepted evidence.
+    internal Task ReportNavBadgeAsync(int? count) => InvokeAsync(() =>
+    {
+        if (_lifetime.IsRetired || _pageBadgeCount == count) return;
+        _pageBadgeCount = count;
+        StateHasChanged();
+    });
+
+    private (int Count, string Role, string LabelKey)? BadgeFor(string route) => route switch
+    {
+        "/job-scheduler/executions" when _runningCount is { } count => (count, "info", "ExecutionStates:Running"),
+        "/job-scheduler" when ActivePanelIndex == 0 && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
+        "/job-scheduler/cleanup" when ActivePanelIndex == 5 && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
+        _ => null
+    };
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _lifetime.RetireAsync(() => ValueTask.CompletedTask);
 
     [Inject]
     private NavigationManager Navigation { get; set; } = null!;
+
+    private bool IsJobDetailRoute
+    {
+        get
+        {
+            var path = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath;
+            return path.StartsWith("/job-scheduler/jobs/", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("/job-scheduler/catalog/", StringComparison.OrdinalIgnoreCase);
+        }
+    }
 
     private bool IsCurrentRoute(string route) => string.Equals(
         Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.TrimEnd('/'),

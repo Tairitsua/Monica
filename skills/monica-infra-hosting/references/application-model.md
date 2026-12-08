@@ -28,6 +28,8 @@ Annotated domain and role assemblies export statically resolved calls to publish
 
 ## Compose placement and registrations
 
+For host-selected integrations such as optional workbenches, set `ModuleApplicationModelOption.ConfigureActiveRole`. The host receives the exact role ID and an `ApplicationRegistrationContext` once for each locally active role admitted by startup preflight. It can add modules and service descriptors after the roles finish registering, including in manual mode. Keep runtime resources in the owning role.
+
 Supply one complete `Deployment:Applications` map in startup configuration (or code via `ModuleApplicationModelOption.Applications`, never both):
 
 ```json
