@@ -30,6 +30,7 @@ public sealed class ApplicationQueryTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddApplication();
             builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
             builder.AddExecutionPipeline()

@@ -19,8 +19,7 @@ namespace Monica.Configuration.UI.Support;
 internal sealed class ConfigurationJsonDraftService(
     ConfigurationFacade facade,
     IStringLocalizer<ConfigurationUIResource> localizer,
-    ConfigurationPendingChangeCompactor changeCompactor,
-    ConfigurationValueVisibility visibility)
+    ConfigurationPendingChangeCompactor changeCompactor)
 {
     /// <summary>
     /// Analyzes one JSON snapshot against a definition scope.
@@ -40,6 +39,8 @@ internal sealed class ConfigurationJsonDraftService(
                 DefinitionDisplayName = request.Definition.DisplayName,
                 ScopePath = request.ScopeNode.RelativePath,
                 IsJsonValid = false,
+                AnalysisCompleted = false,
+                MatchesBaseline = false,
                 ParseError = localizer["ImportExport:JsonEditor:BaselineUnavailable"].Value
             };
         }
@@ -54,134 +55,56 @@ internal sealed class ConfigurationJsonDraftService(
     /// <param name="definition">The owning definition.</param>
     /// <param name="scopeNode">The scope node.</param>
     /// <param name="effectiveValue">The current effective value.</param>
-    /// <param name="scalarEffectiveValues">Already loaded display-safe scalar values for the scope.</param>
     /// <param name="pendingChanges">Existing pending changes.</param>
-    /// <returns>Redacted editor JSON and its shared original baseline, or an unavailable document.</returns>
+    /// <returns>Editable JSON and its shared original baseline, or an unavailable document.</returns>
     public ConfigurationJsonEditorDocument BuildEditorDocument(
         ConfigurationDefinition definition,
         ConfigurationNodeDefinition scopeNode,
         ConfigurationEffectiveValue effectiveValue,
-        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> scalarEffectiveValues,
         IReadOnlyList<PendingChange> pendingChanges)
     {
         string? baselineJson = null;
-        IReadOnlyList<string> knownRedactions = [];
         try
         {
-            if (!TryBuildEditorBaseline(definition, scopeNode, effectiveValue, scalarEffectiveValues,
-                    out var original, out var scalarRedactions))
-                return new ConfigurationJsonEditorDocument(string.Empty, []);
+            baselineJson = effectiveValue.SnapshotValue?.Json ?? effectiveValue.DisplayValue;
+            if (baselineJson is null)
+            {
+                return new ConfigurationJsonEditorDocument(string.Empty);
+            }
 
-            var baseline = RedactForExport(original, scopeNode, out var baselineRedactions);
-            baselineJson = baseline?.ToJsonString() ?? "null";
-            knownRedactions = scalarRedactions.Concat(baselineRedactions).Distinct(StringComparer.Ordinal).ToArray();
+            var baseline = JsonNode.Parse(baselineJson);
             if (!ConfigurationPendingValueDocumentBuilder.TryApplyKnownPendingChanges(
                     scopeNode, definition.DefinitionKey, baseline, pendingChanges, out var edited))
-                return new ConfigurationJsonEditorDocument(string.Empty, knownRedactions, baselineJson, true);
+            {
+                return new ConfigurationJsonEditorDocument(string.Empty, baselineJson, PendingStateUnavailable: true);
+            }
 
-            var redacted = RedactForExport(edited, scopeNode, out var editedRedactions);
-            var redactedPaths = scalarRedactions.Concat(baselineRedactions).Concat(editedRedactions)
-                .Distinct(StringComparer.Ordinal).ToArray();
-            var json = redacted?.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions) ?? "null";
-            return new ConfigurationJsonEditorDocument(json, redactedPaths, baselineJson);
+            var json = edited?.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions) ?? "null";
+            return new ConfigurationJsonEditorDocument(json, baselineJson);
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
-            return new ConfigurationJsonEditorDocument(string.Empty, knownRedactions, baselineJson, baselineJson is not null);
+            return new ConfigurationJsonEditorDocument(string.Empty, baselineJson, baselineJson is not null);
         }
-    }
-
-    private bool TryBuildEditorBaseline(
-        ConfigurationDefinition definition,
-        ConfigurationNodeDefinition scopeNode,
-        ConfigurationEffectiveValue effectiveValue,
-        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> scalarEffectiveValues,
-        out JsonNode? baseline,
-        out IReadOnlyList<string> redactedPaths)
-    {
-        baseline = null;
-        redactedPaths = [];
-        if (visibility.ShouldMask(scopeNode.IsSensitive)
-            || !string.Equals(effectiveValue.DefinitionKey, definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)
-            || !effectiveValue.LogicalPath.Equals(scopeNode.RelativePath))
-            return false;
-
-        if (effectiveValue.DisplayValue is { } json)
-        {
-            if (string.IsNullOrWhiteSpace(json))
-                return false;
-            baseline = JsonNode.Parse(json);
-            return baseline is null || (scopeNode.NodeKind switch
-            {
-                ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary => baseline is JsonObject,
-                ConfigurationNodeKind.List => baseline is JsonArray,
-                ConfigurationNodeKind.Scalar => baseline is JsonValue,
-                _ => false
-            });
-        }
-
-        // A redacted composite does not prove any collection or nullable object structure.
-        if (scopeNode.NodeKind != ConfigurationNodeKind.Object
-            || scopeNode.RelativePath.Depth != 0
-            || scopeNode.Children.Any(child => child.NodeKind != ConfigurationNodeKind.Scalar))
-            return false;
-
-        var result = new JsonObject();
-        var redactions = new List<string>();
-        foreach (var child in scopeNode.Children)
-        {
-            var path = scopeNode.RelativePath.Append(new PropertySegment(child.Name));
-            if (!scalarEffectiveValues.TryGetValue(path, out var scalar)
-                || !string.Equals(scalar.DefinitionKey, definition.DefinitionKey, StringComparison.OrdinalIgnoreCase)
-                || !scalar.LogicalPath.Equals(path))
-                return false;
-
-            if (visibility.ShouldMask(child.IsSensitive || scalar.IsSensitive))
-            {
-                result[child.Name] = localizer["ImportExport:RedactedValue"].Value;
-                redactions.Add(path.ToCanonicalString());
-                continue;
-            }
-
-            // A missing display value cannot distinguish an actual null from an unavailable value.
-            if (scalar.DisplayValue is not { } displayValue)
-                return false;
-            result[child.Name] = child.ValueKind switch
-            {
-                ConfigurationValueKind.Boolean when bool.TryParse(displayValue, out var boolean) => JsonValue.Create(boolean),
-                ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating =>
-                    JsonNode.Parse(displayValue) is JsonValue number && number.GetValueKind() == JsonValueKind.Number
-                        ? number : throw new JsonException(),
-                ConfigurationValueKind.Boolean => throw new JsonException(),
-                ConfigurationValueKind.Json => JsonNode.Parse(displayValue),
-                ConfigurationValueKind.Enum => JsonValue.Create(ConfigurationScalarValueCodec.NormalizeDisplayValue(child, displayValue)),
-                _ => JsonValue.Create(displayValue)
-            };
-        }
-
-        baseline = result;
-        redactedPaths = redactions;
-        return true;
     }
 
     /// <summary>
-    /// Redacts sensitive values in a concrete JSON document and returns the redacted paths.
+    /// Redacts sensitive values in a concrete JSON document for Monica share-pack export,
+    /// outputting only properties declared in the current schema and omitting sensitive-keyed lists at the collection path.
     /// </summary>
     /// <param name="node">The concrete JSON document.</param>
     /// <param name="schema">The schema for the document.</param>
-    /// <param name="redactedPaths">Canonical paths redacted in the returned document.</param>
-    /// <param name="knownPropertiesOnly">Limits editor disclosure to data described by the current schema.</param>
-    /// <returns>A redacted clone of <paramref name="node"/>.</returns>
+    /// <param name="redactedPaths">Canonical paths redacted or omitted in the returned document.</param>
+    /// <returns>A sanitized clone of <paramref name="node"/>.</returns>
     public JsonNode? RedactForExport(
         JsonNode? node,
         ConfigurationNodeDefinition schema,
-        out IReadOnlyList<string> redactedPaths,
-        bool knownPropertiesOnly = false)
+        out IReadOnlyList<string> redactedPaths)
     {
         var paths = new List<string>();
         var clone = ConfigurationRegexTextCodec.NormalizeJsonNode(schema, node);
-        var redacted = visibility.ShowSensitiveValues ? clone : RedactConcreteNode(clone, schema, schema.RelativePath, paths, knownPropertiesOnly);
-        redactedPaths = paths;
+        var redacted = RedactConcreteNode(clone, schema, schema.RelativePath, paths);
+        redactedPaths = paths.Distinct(StringComparer.Ordinal).ToArray();
         return redacted;
     }
 
@@ -192,7 +115,7 @@ internal sealed class ConfigurationJsonDraftService(
     /// <returns>Canonical sensitive logical paths.</returns>
     public IReadOnlyList<LogicalPath> CollectSensitivePaths(ConfigurationNodeDefinition scopeNode)
     {
-        return visibility.ShowSensitiveValues ? [] : EnumerateSensitivePaths(scopeNode).ToArray();
+        return EnumerateSensitivePaths(scopeNode).ToArray();
     }
 
     private static IEnumerable<LogicalPath> EnumerateSensitivePaths(ConfigurationNodeDefinition node)
@@ -247,15 +170,27 @@ internal sealed class ConfigurationJsonDraftService(
         JsonNode? node,
         ConfigurationNodeDefinition schema,
         LogicalPath path,
-        List<string> redactedPaths,
-        bool knownPropertiesOnly)
+        List<string> redactedPaths)
     {
-        if (node is null)
+        if (schema.IsSensitive || ConfigurationUiSensitivity.IsListItemKeySensitive(schema))
         {
-            return null;
+            redactedPaths.Add(path.ToCanonicalString());
+            return node is null ? null : JsonValue.Create(localizer["ImportExport:RedactedValue"].Value);
         }
 
-        if (schema.IsSensitive)
+        if (node is null)
+            return null;
+
+        // Published documents may outlive their schema. Never export an unclassified subtree under a new shape.
+        var shapeMatches = schema.NodeKind switch
+        {
+            ConfigurationNodeKind.Scalar => node is JsonValue,
+            ConfigurationNodeKind.Object => node is JsonObject,
+            ConfigurationNodeKind.Dictionary => node is JsonObject && schema.DictionaryTemplate is not null,
+            ConfigurationNodeKind.List => node is JsonArray && schema.ListTemplate is not null,
+            _ => false
+        };
+        if (!shapeMatches)
         {
             redactedPaths.Add(path.ToCanonicalString());
             return JsonValue.Create(localizer["ImportExport:RedactedValue"].Value);
@@ -270,15 +205,27 @@ internal sealed class ConfigurationJsonDraftService(
                         string.Equals(candidate.Name, pair.Key, StringComparison.OrdinalIgnoreCase));
                     if (child is null)
                     {
-                        if (knownPropertiesOnly) jsonObject.Remove(pair.Key);
+                        jsonObject.Remove(pair.Key);
                         continue;
                     }
 
-                    var redacted = RedactConcreteNode(pair.Value, child, path.Append(new PropertySegment(child.Name)),
-                        redactedPaths, knownPropertiesOnly);
-                    if (knownPropertiesOnly && !string.Equals(pair.Key, child.Name, StringComparison.Ordinal))
+                    var childPath = path.Append(new PropertySegment(child.Name));
+                    if (child.NodeKind == ConfigurationNodeKind.List
+                        && ConfigurationUiSensitivity.IsListItemKeySensitive(child))
                     {
-                        if (jsonObject.ContainsKey(child.Name)) throw new JsonException("Ambiguous configuration property.");
+                        jsonObject.Remove(pair.Key);
+                        redactedPaths.Add(childPath.ToCanonicalString());
+                        continue;
+                    }
+
+                    var redacted = RedactConcreteNode(pair.Value, child, childPath, redactedPaths);
+                    if (!string.Equals(pair.Key, child.Name, StringComparison.Ordinal))
+                    {
+                        if (jsonObject.ContainsKey(child.Name))
+                        {
+                            throw new JsonException("Ambiguous configuration property.");
+                        }
+
                         jsonObject.Remove(pair.Key);
                         jsonObject.Add(child.Name, redacted);
                     }
@@ -287,6 +234,7 @@ internal sealed class ConfigurationJsonDraftService(
                         jsonObject[pair.Key] = redacted;
                     }
                 }
+
                 break;
             case JsonObject jsonObject when schema.NodeKind == ConfigurationNodeKind.Dictionary && schema.DictionaryTemplate is { } dictionaryTemplate:
                 foreach (var pair in jsonObject.ToArray())
@@ -295,28 +243,27 @@ internal sealed class ConfigurationJsonDraftService(
                         pair.Value,
                         dictionaryTemplate.ValueTemplate,
                         path.Append(new DictionaryKeySegment(pair.Key)),
-                        redactedPaths, knownPropertiesOnly);
+                        redactedPaths);
                     if (!ReferenceEquals(pair.Value, redacted))
                     {
                         jsonObject[pair.Key] = redacted;
                     }
                 }
+
                 break;
             case JsonArray jsonArray when schema.NodeKind == ConfigurationNodeKind.List && schema.ListTemplate is { } listTemplate:
                 for (var index = 0; index < jsonArray.Count; index++)
                 {
                     var current = jsonArray[index];
                     var itemPath = ResolveConcreteListItemPath(path, listTemplate, index, current);
-                    var redacted = RedactConcreteNode(current, listTemplate.ItemTemplate, itemPath, redactedPaths, knownPropertiesOnly);
+                    var redacted = RedactConcreteNode(current, listTemplate.ItemTemplate, itemPath, redactedPaths);
                     if (!ReferenceEquals(current, redacted))
                     {
                         jsonArray[index] = redacted;
                     }
                 }
+
                 break;
-            case not JsonValue when schema.NodeKind == ConfigurationNodeKind.Scalar && schema.ValueKind != ConfigurationValueKind.Json && knownPropertiesOnly:
-            case not null when schema.NodeKind != ConfigurationNodeKind.Scalar && knownPropertiesOnly:
-                throw new JsonException("The configuration value does not match its declared shape.");
         }
 
         return node;
@@ -352,7 +299,16 @@ internal sealed class ConfigurationJsonDraftService(
             return null;
         }
 
-        var value = itemObject[propertyName];
+        JsonNode? value = null;
+        foreach (var property in itemObject)
+        {
+            if (string.Equals(property.Key, propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                value = property.Value;
+                break;
+            }
+        }
+
         if (value is null)
         {
             return null;
@@ -369,27 +325,61 @@ internal sealed class ConfigurationJsonDraftService(
         };
     }
 
-    private sealed class DraftState(
-        ConfigurationJsonDraftRequest request,
-        ConfigurationFacade facade,
-        IStringLocalizer<ConfigurationUIResource> localizer,
-        ConfigurationPendingChangeCompactor changeCompactor,
-        string? editorBaselineJson)
+    private sealed class DraftState
     {
+        private readonly ConfigurationJsonDraftRequest _request;
+        private readonly ConfigurationFacade _facade;
+        private readonly IStringLocalizer<ConfigurationUIResource> _localizer;
+        private readonly ConfigurationPendingChangeCompactor _changeCompactor;
         private readonly List<PendingChange> _changes = [];
         private readonly List<ConfigurationValidationIssue> _issues = [];
         private readonly List<ConfigurationImportDiagnostic> _diagnostics = [];
+        private readonly List<LogicalPath> _skippedPaths = [];
         private readonly HashSet<LogicalPath> _invalidPaths = [];
-        private readonly IReadOnlyList<LogicalPath> _redactedPaths = ParseRedactedPaths(request.RedactedPaths);
-        private readonly JsonNode? _originalNode = editorBaselineJson is null
-            ? ParseOriginal(request.EffectiveValue.DisplayValue, request.ScopeNode)
-            : JsonNode.Parse(editorBaselineJson);
+        private readonly IReadOnlyList<LogicalPath> _redactedPaths;
+        private readonly JsonNode? _originalNode;
+        private readonly bool _originalExists;
         private int _unchangedCount;
         private int _redactedSkipCount;
+        private bool _hasUnrepresentedListOrder;
+
+        public DraftState(
+            ConfigurationJsonDraftRequest request,
+            ConfigurationFacade facade,
+            IStringLocalizer<ConfigurationUIResource> localizer,
+            ConfigurationPendingChangeCompactor changeCompactor,
+            string? editorBaselineJson)
+        {
+            _request = request;
+            _facade = facade;
+            _localizer = localizer;
+            _changeCompactor = changeCompactor;
+            _redactedPaths = ParseRedactedPaths(request.RedactedPaths);
+
+            var baselineJson = editorBaselineJson
+                               ?? request.EditableScope?.Scope.Value.SnapshotValue?.Json
+                               ?? request.EffectiveValue.SnapshotValue?.Json
+                               ?? request.EffectiveValue.DisplayValue;
+            if (baselineJson is not null)
+            {
+                _originalNode = ParseOriginal(baselineJson, request.ScopeNode);
+                _originalExists = true;
+            }
+            else if (request.ScopeNode.RelativePath.Depth == 0)
+            {
+                _originalNode = ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(request.ScopeNode);
+                _originalExists = true;
+            }
+            else
+            {
+                _originalNode = null;
+                _originalExists = false;
+            }
+        }
 
         public ConfigurationJsonDraftResult Analyze()
         {
-            var json = string.IsNullOrWhiteSpace(request.Json) ? "null" : request.Json;
+            var json = string.IsNullOrWhiteSpace(_request.Json) ? "null" : _request.Json;
             JsonDocument document;
             try
             {
@@ -400,8 +390,8 @@ internal sealed class ConfigurationJsonDraftService(
                 return InvalidJsonResult(
                     ex.Message,
                     [
-                        Diagnostic(ConfigurationImportDiagnosticSeverity.Error, request.ScopeNode.RelativePath,
-                            localizer["ImportExport:Diagnostics:InvalidJson", ex.Message])
+                        Diagnostic(ConfigurationImportDiagnosticSeverity.Error, _request.ScopeNode.RelativePath,
+                            _localizer["ImportExport:Diagnostics:InvalidJson", ex.Message])
                     ]);
             }
 
@@ -414,7 +404,7 @@ internal sealed class ConfigurationJsonDraftService(
                         .Select(duplicate => Diagnostic(
                             ConfigurationImportDiagnosticSeverity.Error,
                             duplicate.Path,
-                            localizer["ImportExport:Diagnostics:DuplicateProperty", duplicate.Name, duplicate.Path.ToCanonicalString()]))
+                            _localizer["ImportExport:Diagnostics:DuplicateProperty", duplicate.Name, DisplayLogicalPath(duplicate.Path)]))
                         .ToArray();
                     return InvalidJsonResult(diagnostics[0].Message, diagnostics);
                 }
@@ -430,33 +420,55 @@ internal sealed class ConfigurationJsonDraftService(
                 return InvalidJsonResult(
                     ex.Message,
                     [
-                        Diagnostic(ConfigurationImportDiagnosticSeverity.Error, request.ScopeNode.RelativePath,
-                            localizer["ImportExport:Diagnostics:InvalidJson", ex.Message])
+                        Diagnostic(ConfigurationImportDiagnosticSeverity.Error, _request.ScopeNode.RelativePath,
+                            _localizer["ImportExport:Diagnostics:InvalidJson", ex.Message])
                     ]);
             }
 
-            var normalizedOriginal = NormalizeJsonNode(request.ScopeNode, _originalNode);
-            var normalizedIncoming = NormalizeJsonNode(request.ScopeNode, incoming);
+            var normalizedOriginal = NormalizeJsonNode(_request.ScopeNode, _originalNode);
+            var normalizedIncoming = NormalizeJsonNode(_request.ScopeNode, incoming);
+            var analysisCompleted = false;
 
             if (ValidateCandidate(normalizedIncoming))
             {
-                Visit(request.ScopeNode, request.ScopeNode.RelativePath, normalizedOriginal, normalizedIncoming, valueMissing: false);
+                Visit(
+                    _request.ScopeNode,
+                    _request.ScopeNode.RelativePath,
+                    normalizedOriginal,
+                    _originalExists,
+                    normalizedIncoming,
+                    valueMissing: false);
+                analysisCompleted = true;
             }
 
-            var outputChanges = request.CompactChanges && _issues.Count == 0 && request.RedactedPaths.Count == 0
-                ? changeCompactor.Compact(
-                    request.Definition,
-                    request.ScopeNode,
-                    request.EffectiveValue,
+            var outputChanges = _request.CompactChanges
+                                && _issues.Count == 0
+                                && _request.RedactedPaths.Count == 0
+                                && !_request.SkipSensitiveBySchema
+                ? _changeCompactor.Compact(
+                    _request.Definition,
+                    _request.ScopeNode,
+                    _request.EffectiveValue,
                     _changes,
-                    request.ScalarEffectiveValues)
+                    _request.ScalarEffectiveValues,
+                    _request.EditableScope)
                 : _changes;
+
+            var hasErrorDiagnostics = _diagnostics.Any(static diagnostic =>
+                diagnostic.Severity == ConfigurationImportDiagnosticSeverity.Error);
+            var matchesBaseline = analysisCompleted
+                                  && outputChanges.Count == 0
+                                  && _issues.Count == 0
+                                  && !hasErrorDiagnostics
+                                  && ConfigurationPendingBaselineVerifier.NormalizedJsonOrderedEquals(
+                                      normalizedOriginal,
+                                      normalizedIncoming);
 
             return new ConfigurationJsonDraftResult
             {
-                DefinitionKey = request.Definition.DefinitionKey,
-                DefinitionDisplayName = request.Definition.DisplayName,
-                ScopePath = request.ScopeNode.RelativePath,
+                DefinitionKey = _request.Definition.DefinitionKey,
+                DefinitionDisplayName = _request.Definition.DisplayName,
+                ScopePath = _request.ScopeNode.RelativePath,
                 Changes = outputChanges
                     .OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.Ordinal)
                     .ToArray(),
@@ -465,16 +477,24 @@ internal sealed class ConfigurationJsonDraftService(
                     .ToArray(),
                 Diagnostics = _diagnostics.ToArray(),
                 UnchangedCount = _unchangedCount,
-                RedactedSkipCount = _redactedSkipCount
+                RedactedSkipCount = _redactedSkipCount,
+                IsJsonValid = true,
+                AnalysisCompleted = analysisCompleted,
+                MatchesBaseline = matchesBaseline,
+                HasUnrepresentedListOrder = _hasUnrepresentedListOrder,
+                SkippedPaths = _skippedPaths
+                    .Distinct()
+                    .OrderBy(path => path.ToCanonicalString(), StringComparer.Ordinal)
+                    .ToArray()
             };
         }
 
         private bool ValidateCandidate(JsonNode? normalizedIncoming)
         {
             var candidateJson = normalizedIncoming?.ToJsonString() ?? "null";
-            var result = facade.ValidateCandidateValue(
-                request.Definition,
-                request.ScopeNode.RelativePath,
+            var result = _facade.ValidateCandidateValue(
+                _request.Definition,
+                _request.ScopeNode.RelativePath,
                 candidateJson);
             var error = result;
             var report = result.Data;
@@ -482,8 +502,8 @@ internal sealed class ConfigurationJsonDraftService(
             {
                 AddDiagnostic(
                     ConfigurationImportDiagnosticSeverity.Error,
-                    request.ScopeNode.RelativePath,
-                    error.Message ?? localizer["Validation:Unavailable"].Value);
+                    _request.ScopeNode.RelativePath,
+                    error.Message ?? _localizer["Validation:Unavailable"].Value);
                 return false;
             }
 
@@ -500,7 +520,8 @@ internal sealed class ConfigurationJsonDraftService(
         {
             return ConfigurationValidationPresentation.FromCandidate(issue) with
             {
-                ValidationError = LocalizeCandidateProblem(issue),
+                PathSchemaRoot = _request.Definition.Root,
+                ValidationError = LocalizeCandidateProblem(issue)
             };
         }
 
@@ -516,51 +537,51 @@ internal sealed class ConfigurationJsonDraftService(
             if (issue.IsMissing
                 || issue.Problem.Contains("value is required", StringComparison.OrdinalIgnoreCase))
             {
-                return localizer["State:Editor:Required"];
+                return _localizer["State:Editor:Required"];
             }
 
             if (issue.Problem.StartsWith("Value must be one of:", StringComparison.Ordinal)
                 || string.Equals(issue.Problem, "Value does not match the required pattern.", StringComparison.Ordinal)
                 || string.Equals(issue.Problem, "Dictionary key does not match the required pattern.", StringComparison.Ordinal))
             {
-                return localizer["State:Editor:InvalidPattern"];
+                return _localizer["State:Editor:InvalidPattern"];
             }
 
             if (string.Equals(issue.Problem, "Value is outside the allowed range.", StringComparison.Ordinal))
             {
-                return localizer["State:Editor:OutOfRange"];
+                return _localizer["State:Editor:OutOfRange"];
             }
 
             if (issue.Problem.StartsWith("Value must be at most ", StringComparison.Ordinal)
                 || issue.Problem.StartsWith("value must contain at most ", StringComparison.Ordinal))
             {
-                return localizer["State:Editor:TooLong"];
+                return _localizer["State:Editor:TooLong"];
             }
 
             if (issue.Problem.StartsWith("Value must be at least ", StringComparison.Ordinal)
                 || issue.Problem.StartsWith("value must contain at least ", StringComparison.Ordinal))
             {
-                return localizer["State:Editor:TooShort"];
+                return _localizer["State:Editor:TooShort"];
             }
 
             return issue.Problem switch
             {
                 "Expected a JSON object." or "Expected a JSON object for dictionary configuration." =>
-                    localizer["ImportExport:Diagnostics:ExpectedObject"],
+                    _localizer["ImportExport:Diagnostics:ExpectedObject"],
                 "Expected a JSON array for list configuration." =>
-                    localizer["ImportExport:Diagnostics:ExpectedArray"],
+                    _localizer["ImportExport:Diagnostics:ExpectedArray"],
                 "Expected a boolean value." =>
-                    localizer["ImportExport:Diagnostics:ExpectedBoolean"],
+                    _localizer["ImportExport:Diagnostics:ExpectedBoolean"],
                 "Expected an integer value." =>
-                    localizer["ImportExport:Diagnostics:ExpectedInteger"],
+                    _localizer["ImportExport:Diagnostics:ExpectedInteger"],
                 "Expected a numeric value." or "Expected a floating-point value." =>
-                    localizer["ImportExport:Diagnostics:ExpectedNumber"],
+                    _localizer["ImportExport:Diagnostics:ExpectedNumber"],
                 "Expected a date/time value." =>
-                    localizer["ImportExport:Diagnostics:ExpectedDateTime"],
+                    _localizer["ImportExport:Diagnostics:ExpectedDateTime"],
                 "Expected a valid time span value." =>
-                    localizer["State:Editor:InvalidTimeSpan"],
+                    _localizer["State:Editor:InvalidTimeSpan"],
                 "Expected a scalar value." =>
-                    localizer["ImportExport:Diagnostics:ExpectedScalar"],
+                    _localizer["ImportExport:Diagnostics:ExpectedScalar"],
                 _ => issue.Problem
             };
         }
@@ -571,10 +592,12 @@ internal sealed class ConfigurationJsonDraftService(
         {
             return new ConfigurationJsonDraftResult
             {
-                DefinitionKey = request.Definition.DefinitionKey,
-                DefinitionDisplayName = request.Definition.DisplayName,
-                ScopePath = request.ScopeNode.RelativePath,
+                DefinitionKey = _request.Definition.DefinitionKey,
+                DefinitionDisplayName = _request.Definition.DisplayName,
+                ScopePath = _request.ScopeNode.RelativePath,
                 IsJsonValid = false,
+                AnalysisCompleted = false,
+                MatchesBaseline = false,
                 ParseError = message,
                 Diagnostics = diagnostics
             };
@@ -583,7 +606,7 @@ internal sealed class ConfigurationJsonDraftService(
         private IReadOnlyList<DuplicateJsonProperty> FindDuplicateProperties(JsonElement element)
         {
             var duplicates = new List<DuplicateJsonProperty>();
-            FindDuplicateProperties(request.ScopeNode, request.ScopeNode.RelativePath, element, duplicates);
+            FindDuplicateProperties(_request.ScopeNode, _request.ScopeNode.RelativePath, element, duplicates);
             return duplicates;
         }
 
@@ -710,12 +733,19 @@ internal sealed class ConfigurationJsonDraftService(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming,
             bool valueMissing)
         {
             if (IsRedactedPath(path))
             {
-                _redactedSkipCount++;
+                RecordSkip(path, ResolveRedactedSkipWarning(schema, path));
+                return;
+            }
+
+            if (_request.SkipSensitiveBySchema && ConfigurationUiSensitivity.IsSensitivePath(_request.Definition.Root, path))
+            {
+                RecordSkip(path, ResolveSchemaSkipWarning(schema, path));
                 return;
             }
 
@@ -726,7 +756,7 @@ internal sealed class ConfigurationJsonDraftService(
 
             if (valueMissing)
             {
-                VisitMissing(schema, path, original);
+                VisitMissing(schema, path, original, originalExists);
                 return;
             }
 
@@ -739,55 +769,94 @@ internal sealed class ConfigurationJsonDraftService(
             switch (schema.NodeKind)
             {
                 case ConfigurationNodeKind.Scalar:
-                    VisitScalar(schema, path, original, incoming);
+                    VisitScalar(schema, path, original, originalExists, incoming);
                     break;
                 case ConfigurationNodeKind.Object:
-                    VisitObject(schema, path, original, incoming);
+                    VisitObject(schema, path, original, originalExists, incoming);
                     break;
                 case ConfigurationNodeKind.Dictionary:
-                    VisitDictionary(schema, path, original, incoming);
+                    VisitDictionary(schema, path, original, originalExists, incoming);
                     break;
                 case ConfigurationNodeKind.List:
-                    VisitList(schema, path, original, incoming);
+                    VisitList(schema, path, original, originalExists, incoming);
                     break;
             }
         }
 
-        private void VisitMissing(ConfigurationNodeDefinition schema, LogicalPath path, JsonNode? original)
+        private void VisitMissing(ConfigurationNodeDefinition schema, LogicalPath path, JsonNode? original, bool originalExists)
         {
-            if (original is null)
+            if (!originalExists || original is null)
             {
                 _unchangedCount++;
                 return;
             }
 
-            if (schema.NodeKind == ConfigurationNodeKind.Scalar && schema.ValidationRules.OfType<RequiredRule>().Any())
+            if (HasRedactedPathWithin(path)
+                || (_request.SkipSensitiveBySchema
+                    && (ConfigurationUiSensitivity.IsSensitivePath(_request.Definition.Root, path)
+                        || ConfigurationUiSensitivity.HasSensitiveSubtree(schema))))
             {
-                AddIssue(schema, path, localizer["State:Editor:Required"], null);
+                RecordSkip(path, _localizer["ImportExport:Diagnostics:SkippedSensitiveRemoval", DisplayLogicalPath(path)].Value);
                 return;
             }
 
-            StageRemove(schema, path, original);
+            if (schema.NodeKind == ConfigurationNodeKind.Scalar && schema.ValidationRules.OfType<RequiredRule>().Any())
+            {
+                AddIssue(schema, path, _localizer["State:Editor:Required"], null);
+                return;
+            }
+
+            StageRemove(schema, path, original, originalExists);
         }
 
         private void VisitObject(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming)
         {
+            if (incoming is null)
+            {
+                VisitNullContainer(schema, path, original, originalExists);
+                return;
+            }
+
             if (incoming is not JsonObject incomingObject)
             {
-                AddIssue(schema, path, localizer["ImportExport:Diagnostics:ExpectedObject"], DisplayJson(incoming, schema));
+                AddIssue(schema, path, _localizer["ImportExport:Diagnostics:ExpectedObject"], DisplayJson(incoming, schema));
                 return;
             }
 
             var originalObject = original as JsonObject;
             ReportUnknownProperties(schema, path, incomingObject);
+
+            if (original is null && incomingObject.Count == 0)
+            {
+                StageSet(schema, path, original: null, originalExists: originalExists, incoming: incomingObject);
+                return;
+            }
+
+            var changesBefore = _changes.Count;
+            var issuesBefore = _issues.Count;
+            var skipsBefore = _skippedPaths.Count;
+
             foreach (var child in schema.Children)
             {
                 var childPath = path.Append(new PropertySegment(child.Name));
-                Visit(child, childPath, originalObject?[child.Name], incomingObject[child.Name], !incomingObject.ContainsKey(child.Name));
+                var hasOriginalChild = TryGetObjectValue(originalObject, child.Name, out var originalChild);
+                var hasIncomingChild = TryGetObjectValue(incomingObject, child.Name, out var incomingChild);
+                Visit(child, childPath, originalChild, hasOriginalChild, incomingChild, !hasIncomingChild);
+            }
+
+            if (original is null
+                && _changes.Count == changesBefore
+                && _issues.Count == issuesBefore
+                && _skippedPaths.Count == skipsBefore
+                && !HasInvalidPathWithin(path)
+                && !HasRedactedPathWithin(path))
+            {
+                StageSet(schema, path, original: null, originalExists: originalExists, incoming: incomingObject);
             }
         }
 
@@ -795,18 +864,31 @@ internal sealed class ConfigurationJsonDraftService(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming)
         {
+            if (incoming is null)
+            {
+                VisitNullContainer(schema, path, original, originalExists);
+                return;
+            }
+
             if (incoming is not JsonObject incomingObject)
             {
-                AddIssue(schema, path, localizer["ImportExport:Diagnostics:ExpectedObject"], DisplayJson(incoming, schema));
+                AddIssue(schema, path, _localizer["ImportExport:Diagnostics:ExpectedObject"], DisplayJson(incoming, schema));
                 return;
             }
 
             var valueSchema = schema.DictionaryTemplate?.ValueTemplate;
             if (valueSchema is null)
             {
-                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, localizer["ImportExport:Diagnostics:UnsupportedSchema"]);
+                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, _localizer["ImportExport:Diagnostics:UnsupportedSchema"]);
+                return;
+            }
+
+            if (original is null && incomingObject.Count == 0)
+            {
+                StageSet(schema, path, original: null, originalExists: originalExists, incoming: incomingObject);
                 return;
             }
 
@@ -826,8 +908,8 @@ internal sealed class ConfigurationJsonDraftService(
                 }
 
                 var hasIncoming = TryGetObjectValue(incomingObject, key, out var incomingValue);
-                TryGetObjectValue(originalObject, key, out var originalValue);
-                Visit(valueSchema, itemPath, originalValue, incomingValue, !hasIncoming);
+                var hasOriginal = TryGetObjectValue(originalObject, key, out var originalValue);
+                Visit(valueSchema, itemPath, originalValue, hasOriginal, incomingValue, !hasIncoming);
             }
         }
 
@@ -835,52 +917,97 @@ internal sealed class ConfigurationJsonDraftService(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming)
         {
+            if (incoming is null)
+            {
+                VisitNullContainer(schema, path, original, originalExists);
+                return;
+            }
+
             if (incoming is not JsonArray incomingArray)
             {
-                AddIssue(schema, path, localizer["ImportExport:Diagnostics:ExpectedArray"], DisplayJson(incoming, schema));
+                AddIssue(schema, path, _localizer["ImportExport:Diagnostics:ExpectedArray"], DisplayJson(incoming, schema));
                 return;
             }
 
             if (schema.ListTemplate is not { } listTemplate)
             {
-                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, localizer["ImportExport:Diagnostics:UnsupportedSchema"]);
+                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, _localizer["ImportExport:Diagnostics:UnsupportedSchema"]);
                 return;
             }
 
             if (!listTemplate.SupportsPerItemMutation)
             {
-                if (HasRedactedPathWithin(path))
+                if (HasRedactedPathWithin(path)
+                    || (_request.SkipSensitiveBySchema && ConfigurationUiSensitivity.HasSensitiveSubtree(schema)))
                 {
-                    _redactedSkipCount++;
+                    RecordSkip(path, _localizer["ImportExport:Diagnostics:SkippedSensitiveList", DisplayLogicalPath(path)].Value);
                     return;
                 }
 
-                VisitWholeContainer(schema, path, original, incoming);
+                VisitWholeContainer(schema, path, original, originalExists, incoming);
                 return;
             }
 
-            if (HasRedactedStableIdentity(schema, path))
+            if (HasRedactedStableIdentity(schema, path)
+                || (_request.SkipSensitiveBySchema && ConfigurationUiSensitivity.IsListItemKeySensitive(schema)))
             {
-                _redactedSkipCount++;
+                RecordSkip(path, _localizer["ImportExport:Diagnostics:SkippedSensitiveKeyedList", DisplayLogicalPath(path)].Value);
                 return;
             }
 
-            VisitKeyedList(schema, path, original as JsonArray, incomingArray, listTemplate);
+            VisitKeyedList(schema, path, original as JsonArray, originalExists, incomingArray, listTemplate);
+        }
+
+        private void VisitNullContainer(
+            ConfigurationNodeDefinition schema,
+            LogicalPath path,
+            JsonNode? original,
+            bool originalExists)
+        {
+            if (original is null)
+            {
+                _unchangedCount++;
+                return;
+            }
+
+            if (HasRedactedPathWithin(path)
+                || (_request.SkipSensitiveBySchema
+                    && (ConfigurationUiSensitivity.IsSensitivePath(_request.Definition.Root, path)
+                        || ConfigurationUiSensitivity.HasSensitiveSubtree(schema))))
+            {
+                RecordSkip(path, _localizer["ImportExport:Diagnostics:SkippedSensitiveRemoval", DisplayLogicalPath(path)].Value);
+                return;
+            }
+
+            StageSet(schema, path, original, originalExists, incoming: null);
         }
 
         private void VisitKeyedList(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonArray? originalArray,
+            bool originalExists,
             JsonArray incomingArray,
             ConfigurationListTemplate listTemplate)
         {
+            if (originalArray is null && incomingArray.Count == 0)
+            {
+                StageSet(schema, path, original: null, originalExists: originalExists, incoming: incomingArray);
+                return;
+            }
+
             var itemSchema = listTemplate.ItemTemplate;
             var keyName = listTemplate.ItemKeyPropertyName!;
             var originalItems = BuildKeyedItems(originalArray, keyName, path, reportDiagnostics: false);
             var incomingItems = BuildKeyedItems(incomingArray, keyName, path, reportDiagnostics: true);
+            // Per-item patches do not express changes in the relative order of retained items.
+            if (!originalItems.Keys.Where(incomingItems.ContainsKey).SequenceEqual(
+                    incomingItems.Keys.Where(originalItems.ContainsKey), StringComparer.OrdinalIgnoreCase))
+                _hasUnrepresentedListOrder = true;
+
             var suppressRemovals = HasUnaddressableIncomingItemIssue(path);
             var keys = incomingItems.Keys
                 .Concat(originalItems.Keys)
@@ -892,13 +1019,13 @@ internal sealed class ConfigurationJsonDraftService(
             {
                 var itemPath = path.Append(new ListItemKeySegment(key));
                 var hasIncoming = incomingItems.TryGetValue(key, out var incomingItem);
-                originalItems.TryGetValue(key, out var originalItem);
+                var hasOriginal = originalItems.TryGetValue(key, out var originalItem);
                 if (!hasIncoming && suppressRemovals)
                 {
                     continue;
                 }
 
-                Visit(itemSchema, itemPath, originalItem, incomingItem, !hasIncoming);
+                Visit(itemSchema, itemPath, originalItem, hasOriginal, incomingItem, !hasIncoming);
             }
         }
 
@@ -929,7 +1056,7 @@ internal sealed class ConfigurationJsonDraftService(
                     if (reportDiagnostics)
                     {
                         AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, indexPath,
-                            localizer["ImportExport:Diagnostics:MissingListKey", keyName]);
+                            _localizer["ImportExport:Diagnostics:MissingListKey", keyName]);
                     }
 
                     continue;
@@ -938,7 +1065,9 @@ internal sealed class ConfigurationJsonDraftService(
                 if (!items.TryAdd(key, item) && reportDiagnostics)
                 {
                     AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, indexPath,
-                        localizer["ImportExport:Diagnostics:DuplicateListKey", key]);
+                        _localizer["ImportExport:Diagnostics:DuplicateListKey",
+                                ConfigurationUiSensitivity.ResolveNode(_request.Definition.Root, listPath) is { } listSchema
+                                    && ConfigurationUiSensitivity.IsListItemKeySensitive(listSchema) ? ConfigurationUiSensitivity.MASK_TEXT : key]);
                 }
             }
 
@@ -949,6 +1078,7 @@ internal sealed class ConfigurationJsonDraftService(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming)
         {
             if (HasInvalidPathWithin(path))
@@ -956,25 +1086,26 @@ internal sealed class ConfigurationJsonDraftService(
                 return;
             }
 
-            if (JsonEquivalent(original, incoming))
+            if (originalExists && ConfigurationPendingBaselineVerifier.NormalizedJsonOrderedEquals(original, incoming))
             {
                 _unchangedCount++;
                 return;
             }
 
-            StageSet(schema, path, original, incoming);
+            StageSet(schema, path, original, originalExists, incoming);
         }
 
         private void VisitScalar(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming)
         {
             var conversion = TryConvertScalar(schema, incoming);
             if (!conversion.IsValid)
             {
-                AddIssue(schema, path, conversion.Error ?? localizer["State:Editor:InvalidPattern"], conversion.DisplayValue);
+                AddIssue(schema, path, conversion.Error ?? _localizer["State:Editor:InvalidPattern"], conversion.DisplayValue);
                 return;
             }
 
@@ -986,119 +1117,197 @@ internal sealed class ConfigurationJsonDraftService(
             }
 
             var originalConversion = TryConvertScalar(schema, original);
-            if (originalConversion.IsValid && StoredJsonEquals(originalConversion.StoredValue?.Json, conversion.StoredValue?.Json))
+            if (originalExists
+                && originalConversion.IsValid
+                && StoredJsonEquals(originalConversion.StoredValue?.Json, conversion.StoredValue?.Json))
             {
                 _unchangedCount++;
                 return;
             }
 
-            StageSet(schema, path, original, incoming, conversion);
+            StageSet(schema, path, original, originalExists, incoming, conversion);
         }
 
         private void StageSet(
             ConfigurationNodeDefinition schema,
             LogicalPath path,
             JsonNode? original,
+            bool originalExists,
             JsonNode? incoming,
             ScalarConversion? scalarConversion = null)
         {
-            var source = ResolveTargetSource(path);
-            if (source is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore, IsWritable: false })
+            var ownership = ResolveOwnership(path);
+            if (!TryAuthorizeWrite(schema, path, ownership, scalarConversion?.DisplayValue ?? DisplayJson(incoming, schema)))
             {
-                AddIssue(schema, path,
-                    localizer["ImportExport:Diagnostics:ReadOnlySource", source.DisplayName, source.ReadOnlyReason ?? localizer["Sources:ReadOnly"]],
-                    scalarConversion?.DisplayValue ?? DisplayJson(incoming, schema));
                 return;
             }
 
+            var targetSource = ownership.WritableTargetSource;
+            var effectiveStoreVersion = ResolveEffectiveStoreVersion();
+            var expectedRevision = ConfigurationContainerSourceOwnership.ResolveExpectedSourceRevision(
+                _request.EditableScope,
+                targetSource);
+            var isSensitive = ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(_request.Definition.Root, path);
             var newValue = scalarConversion?.StoredValue ?? ToStoredValue(incoming);
+            var originalValue = originalExists ? ToStoredValue(original) : null;
+
             var change = new PendingChange
             {
-                DefinitionKey = request.Definition.DefinitionKey,
-                DefinitionDisplayName = request.Definition.DisplayName,
+                DefinitionKey = _request.Definition.DefinitionKey,
+                DefinitionDisplayName = _request.Definition.DisplayName,
                 LogicalPath = path,
                 NodeDisplayName = DisplayName(schema),
                 MutationKind = ConfigurationMutationKind.Set,
                 NewValue = newValue ?? ConfigurationStoredValue.Null,
-                OriginalValue = original is null ? null : ToStoredValue(original),
-                OriginalDisplayValue = DisplayJson(original, schema),
+                OriginalValue = originalValue,
+                OriginalDisplayValue = originalExists ? DisplayJson(original, schema) : null,
                 NewDisplayValue = scalarConversion?.DisplayValue ?? DisplayJson(incoming, schema),
-                ExpectedSchemaVersion = request.Definition.SchemaVersion,
-                IsSensitive = schema.IsSensitive,
+                ExpectedSchemaVersion = _request.Definition.SchemaVersion,
+                ExpectedSchemaHash = _request.Definition.SchemaHash,
+                IsSensitive = isSensitive,
                 NodeKind = schema.NodeKind,
                 ValueKind = schema.ValueKind,
                 ReloadBehavior = EffectiveReloadBehaviorFor(schema)
             }.WithTarget(
-                request.Definition,
-                source,
-                request.EffectiveValue.Version);
+                _request.Definition,
+                targetSource,
+                effectiveStoreVersion,
+                expectedRevision);
             _changes.Add(change);
         }
 
-        private void StageRemove(ConfigurationNodeDefinition schema, LogicalPath path, JsonNode? original)
+        private void StageRemove(ConfigurationNodeDefinition schema, LogicalPath path, JsonNode? original, bool originalExists)
         {
-            var source = ResolveTargetSource(path);
-            if (source is { Kind: not ConfigurationSourceKind.MonicaEffectiveStore, IsWritable: false })
+            var ownership = ResolveOwnership(path);
+            if (!TryAuthorizeWrite(schema, path, ownership, invalidDisplayValue: null))
             {
-                AddIssue(schema, path,
-                    localizer["ImportExport:Diagnostics:ReadOnlySource", source.DisplayName, source.ReadOnlyReason ?? localizer["Sources:ReadOnly"]],
-                    null);
                 return;
             }
 
+            var targetSource = ownership.WritableTargetSource;
+            var effectiveStoreVersion = ResolveEffectiveStoreVersion();
+            var expectedRevision = ConfigurationContainerSourceOwnership.ResolveExpectedSourceRevision(
+                _request.EditableScope,
+                targetSource);
+            var isSensitive = ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(_request.Definition.Root, path);
+
             _changes.Add(new PendingChange
             {
-                DefinitionKey = request.Definition.DefinitionKey,
-                DefinitionDisplayName = request.Definition.DisplayName,
+                DefinitionKey = _request.Definition.DefinitionKey,
+                DefinitionDisplayName = _request.Definition.DisplayName,
                 LogicalPath = path,
                 NodeDisplayName = DisplayName(schema),
                 MutationKind = ConfigurationMutationKind.Remove,
                 NewValue = ConfigurationStoredValue.Null,
-                OriginalValue = original is null ? null : ToStoredValue(original),
-                OriginalDisplayValue = DisplayJson(original, schema),
-                NewDisplayValue = localizer["Mutation:Kinds:Remove"],
-                ExpectedSchemaVersion = request.Definition.SchemaVersion,
-                IsSensitive = schema.IsSensitive,
+                OriginalValue = originalExists ? ToStoredValue(original) : null,
+                OriginalDisplayValue = originalExists ? DisplayJson(original, schema) : null,
+                NewDisplayValue = _localizer["Mutation:Kinds:Remove"],
+                ExpectedSchemaVersion = _request.Definition.SchemaVersion,
+                ExpectedSchemaHash = _request.Definition.SchemaHash,
+                IsSensitive = isSensitive,
                 NodeKind = schema.NodeKind,
                 ValueKind = schema.ValueKind,
                 ReloadBehavior = EffectiveReloadBehaviorFor(schema)
             }.WithTarget(
-                request.Definition,
-                source,
-                request.EffectiveValue.Version));
+                _request.Definition,
+                targetSource,
+                effectiveStoreVersion,
+                expectedRevision));
         }
 
-        private ConfigurationSourceDescriptor? ResolveTargetSource(LogicalPath path)
+        private ConfigurationWriteOwnership ResolveOwnership(LogicalPath path)
         {
-            var exact = EffectiveValueFor(path)?.EffectiveSource;
-            if (exact is not null)
-            {
-                return exact;
-            }
-
-            var candidates = request.ScalarEffectiveValues
-                .Where(pair => IsPrefix(path, pair.Key))
-                .Select(pair => pair.Value.EffectiveSource)
-                .Where(static source => source is not null)
-                .DistinctBy(static source => source!.SourceKey, StringComparer.Ordinal)
-                .ToArray();
-            if (candidates.Length == 1)
-            {
-                return candidates[0];
-            }
-
-            var scopeCandidates = request.ScalarEffectiveValues
-                .Where(pair => IsPrefix(request.ScopeNode.RelativePath, pair.Key))
-                .Select(pair => pair.Value.EffectiveSource)
-                .Where(static source => source is not null)
-                .DistinctBy(static source => source!.SourceKey, StringComparer.Ordinal)
-                .ToArray();
-            return scopeCandidates.Length == 1 ? scopeCandidates[0] : null;
+            return _request.EditableScope is not null
+                ? ConfigurationContainerSourceOwnership.Resolve(_request.EditableScope, path)
+                : ConfigurationContainerSourceOwnership.ResolveFromScalarMap(
+                    path,
+                    _request.ScalarEffectiveValues,
+                    _request.EffectiveValue);
         }
 
-        private ConfigurationEffectiveValue? EffectiveValueFor(LogicalPath path)
+        private bool TryAuthorizeWrite(
+            ConfigurationNodeDefinition schema,
+            LogicalPath path,
+            ConfigurationWriteOwnership ownership,
+            string? invalidDisplayValue)
         {
-            return request.ScalarEffectiveValues.GetValueOrDefault(path);
+            if (ownership.Kind == ConfigurationWriteOwnershipKind.ReadOnly && ownership.Source is { } readOnlySource)
+            {
+                AddIssue(
+                    schema,
+                    path,
+                    _localizer["ImportExport:Diagnostics:ReadOnlySource", readOnlySource.DisplayName, readOnlySource.ReadOnlyReason ?? _localizer["Sources:ReadOnly"]],
+                    invalidDisplayValue);
+                return false;
+            }
+
+            if (ownership.Kind == ConfigurationWriteOwnershipKind.Mixed)
+            {
+                AddIssue(
+                    schema,
+                    path,
+                    _localizer["ImportExport:Diagnostics:MixedSources", ownership.DescribeSources()],
+                    invalidDisplayValue);
+                return false;
+            }
+
+            return true;
+        }
+
+        private long? ResolveEffectiveStoreVersion()
+        {
+            return _request.EditableScope is not null
+                ? ConfigurationContainerSourceOwnership.ResolveEffectiveStoreVersion(_request.EditableScope)
+                : ConfigurationContainerSourceOwnership.ResolveEffectiveStoreVersion(_request.EffectiveValue);
+        }
+
+        private void RecordSkip(LogicalPath path, string? warningMessage = null)
+        {
+            _redactedSkipCount++;
+            _skippedPaths.Add(path);
+            if (!string.IsNullOrWhiteSpace(warningMessage))
+            {
+                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, warningMessage);
+            }
+        }
+
+        private string? ResolveRedactedSkipWarning(ConfigurationNodeDefinition schema, LogicalPath path)
+        {
+            if (schema.NodeKind == ConfigurationNodeKind.List && schema.ListTemplate is { } listTemplate)
+            {
+                if (listTemplate.SupportsPerItemMutation && ConfigurationUiSensitivity.IsListItemKeySensitive(schema))
+                {
+                    return _localizer["ImportExport:Diagnostics:SkippedSensitiveKeyedList", DisplayLogicalPath(path)].Value;
+                }
+
+                if (!listTemplate.SupportsPerItemMutation
+                    && (schema.IsSensitive || ConfigurationUiSensitivity.HasSensitiveSubtree(schema)))
+                {
+                    return _localizer["ImportExport:Diagnostics:SkippedSensitiveList", DisplayLogicalPath(path)].Value;
+                }
+            }
+
+            return _request.SkipSensitiveBySchema && ConfigurationUiSensitivity.IsSensitivePath(_request.Definition.Root, path)
+                ? _localizer["ImportExport:Diagnostics:SkippedSensitivePath", DisplayLogicalPath(path)].Value
+                : null;
+        }
+
+        private string ResolveSchemaSkipWarning(ConfigurationNodeDefinition schema, LogicalPath path)
+        {
+            if (schema.NodeKind == ConfigurationNodeKind.List && schema.ListTemplate is { } listTemplate)
+            {
+                if (listTemplate.SupportsPerItemMutation && ConfigurationUiSensitivity.IsListItemKeySensitive(schema))
+                {
+                    return _localizer["ImportExport:Diagnostics:SkippedSensitiveKeyedList", DisplayLogicalPath(path)].Value;
+                }
+
+                if (!listTemplate.SupportsPerItemMutation)
+                {
+                    return _localizer["ImportExport:Diagnostics:SkippedSensitiveList", DisplayLogicalPath(path)].Value;
+                }
+            }
+
+            return _localizer["ImportExport:Diagnostics:SkippedSensitivePath", DisplayLogicalPath(path)].Value;
         }
 
         private bool IsRedactedPath(LogicalPath path)
@@ -1126,12 +1335,68 @@ internal sealed class ConfigurationJsonDraftService(
 
         private bool ShouldIgnoreCandidateIssue(LogicalPath path)
         {
-            return IsRedactedPath(path) || IsWithinRedactedStableIdentityList(path);
+            return IsRedactedPath(path)
+                   || IsWithinRedactedStableIdentityList(path)
+                   || IsSkippedByTargetSchema(path);
+        }
+
+        private bool IsSkippedByTargetSchema(LogicalPath path)
+        {
+            if (!_request.SkipSensitiveBySchema)
+            {
+                return false;
+            }
+
+            var currentSchema = _request.Definition.Root;
+            if (IsNodeSkippedByTargetSchema(currentSchema))
+            {
+                return true;
+            }
+
+            foreach (var segment in path.Segments)
+            {
+                var childSchema = ResolveChildSchema(currentSchema, segment);
+                if (childSchema is null)
+                {
+                    return false;
+                }
+
+                currentSchema = childSchema;
+                if (IsNodeSkippedByTargetSchema(currentSchema))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsNodeSkippedByTargetSchema(ConfigurationNodeDefinition schema)
+        {
+            if (schema.IsSensitive)
+            {
+                return true;
+            }
+
+            if (schema.NodeKind == ConfigurationNodeKind.List && schema.ListTemplate is { } listTemplate)
+            {
+                if (!listTemplate.SupportsPerItemMutation && ConfigurationUiSensitivity.HasSensitiveSubtree(schema))
+                {
+                    return true;
+                }
+
+                if (listTemplate.SupportsPerItemMutation && ConfigurationUiSensitivity.IsListItemKeySensitive(schema))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool IsWithinRedactedStableIdentityList(LogicalPath path)
         {
-            var currentSchema = request.Definition.Root;
+            var currentSchema = _request.Definition.Root;
             var currentPath = LogicalPath.Root;
             if (HasRedactedStableIdentity(currentSchema, currentPath))
             {
@@ -1159,16 +1424,13 @@ internal sealed class ConfigurationJsonDraftService(
 
         private bool HasRedactedStableIdentity(ConfigurationNodeDefinition schema, LogicalPath path)
         {
-            if (schema.ListTemplate is not { SupportsPerItemMutation: true } listTemplate
+            if (schema.ListTemplate is not { SupportsPerItemMutation: true }
                 || !HasRedactedPathWithin(path))
             {
                 return false;
             }
 
-            var itemSchema = listTemplate.ItemTemplate;
-            var keySchema = itemSchema.Children.FirstOrDefault(child =>
-                string.Equals(child.Name, listTemplate.ItemKeyPropertyName, StringComparison.OrdinalIgnoreCase));
-            return schema.IsSensitive || itemSchema.IsSensitive || keySchema?.IsSensitive is true;
+            return ConfigurationUiSensitivity.IsListItemKeySensitive(schema);
         }
 
         private static bool CanPreserveDescendants(ConfigurationNodeDefinition schema, JsonNode? original)
@@ -1185,14 +1447,7 @@ internal sealed class ConfigurationJsonDraftService(
             ConfigurationNodeDefinition parent,
             ConfigurationPathSegment segment)
         {
-            return segment switch
-            {
-                PropertySegment property => parent.Children.FirstOrDefault(child =>
-                    string.Equals(child.Name, property.Name, StringComparison.OrdinalIgnoreCase)),
-                DictionaryKeySegment => parent.DictionaryTemplate?.ValueTemplate,
-                ListItemKeySegment or ListIndexSegment => parent.ListTemplate?.ItemTemplate,
-                _ => null
-            };
+            return ConfigurationUiSensitivity.ResolveChild(parent, segment);
         }
 
         private void ReportUnknownProperties(ConfigurationNodeDefinition schema, LogicalPath path, JsonObject incomingObject)
@@ -1201,7 +1456,7 @@ internal sealed class ConfigurationJsonDraftService(
             foreach (var propertyName in incomingObject.Select(pair => pair.Key).Where(propertyName => !known.Contains(propertyName)))
             {
                 AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path.Append(new PropertySegment(propertyName)),
-                    localizer["ImportExport:Diagnostics:UnknownPath", path.Append(new PropertySegment(propertyName)).ToCanonicalString()]);
+                    _localizer["ImportExport:Diagnostics:UnknownPath", DisplayLogicalPath(path.Append(new PropertySegment(propertyName)))]);
             }
         }
 
@@ -1215,13 +1470,13 @@ internal sealed class ConfigurationJsonDraftService(
 
             if (template.DisallowColonInKey && key.Contains(':', StringComparison.Ordinal))
             {
-                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, localizer["Dialogs:ComplexEditor:Errors:ColonNotAllowed"]);
+                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, _localizer["Dialogs:ComplexEditor:Errors:ColonNotAllowed"]);
                 return false;
             }
 
             if (!string.IsNullOrWhiteSpace(template.KeyRegexPattern) && !Regex.IsMatch(key, template.KeyRegexPattern))
             {
-                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, localizer["State:Editor:InvalidPattern"]);
+                AddDiagnostic(ConfigurationImportDiagnosticSeverity.Warning, path, _localizer["State:Editor:InvalidPattern"]);
                 return false;
             }
 
@@ -1268,7 +1523,7 @@ internal sealed class ConfigurationJsonDraftService(
                 return ScalarConversion.Valid(ConfigurationStoredValue.FromJson(parsed ? "true" : "false"), parsed ? "true" : "false");
             }
 
-            return ScalarConversion.Invalid(localizer["ImportExport:Diagnostics:ExpectedBoolean"], element.GetRawText());
+            return ScalarConversion.Invalid(_localizer["ImportExport:Diagnostics:ExpectedBoolean"], element.GetRawText());
         }
 
         private ScalarConversion ConvertInteger(JsonElement element)
@@ -1288,7 +1543,7 @@ internal sealed class ConfigurationJsonDraftService(
                     parsed.ToString(CultureInfo.InvariantCulture));
             }
 
-            return ScalarConversion.Invalid(localizer["ImportExport:Diagnostics:ExpectedInteger"], element.GetRawText());
+            return ScalarConversion.Invalid(_localizer["ImportExport:Diagnostics:ExpectedInteger"], element.GetRawText());
         }
 
         private ScalarConversion ConvertDecimal(JsonElement element)
@@ -1308,7 +1563,7 @@ internal sealed class ConfigurationJsonDraftService(
                     parsed.ToString(CultureInfo.InvariantCulture));
             }
 
-            return ScalarConversion.Invalid(localizer["ImportExport:Diagnostics:ExpectedNumber"], element.GetRawText());
+            return ScalarConversion.Invalid(_localizer["ImportExport:Diagnostics:ExpectedNumber"], element.GetRawText());
         }
 
         private ScalarConversion ConvertDateTime(JsonElement element)
@@ -1321,7 +1576,7 @@ internal sealed class ConfigurationJsonDraftService(
                 return ScalarConversion.Valid(ConfigurationStoredValue.FromJson(JsonSerializer.Serialize(display)), display);
             }
 
-            return ScalarConversion.Invalid(localizer["ImportExport:Diagnostics:ExpectedDateTime"], text ?? element.GetRawText());
+            return ScalarConversion.Invalid(_localizer["ImportExport:Diagnostics:ExpectedDateTime"], text ?? element.GetRawText());
         }
 
         private ScalarConversion ConvertTimeSpan(JsonElement element)
@@ -1335,7 +1590,7 @@ internal sealed class ConfigurationJsonDraftService(
                     display);
             }
 
-            return ScalarConversion.Invalid(localizer["State:Editor:InvalidTimeSpan"], text ?? element.GetRawText());
+            return ScalarConversion.Invalid(_localizer["State:Editor:InvalidTimeSpan"], text ?? element.GetRawText());
         }
 
         private ScalarConversion ConvertEnum(ConfigurationNodeDefinition schema, JsonElement element)
@@ -1343,20 +1598,20 @@ internal sealed class ConfigurationJsonDraftService(
             var text = ReadStringLike(element);
             if (text is null)
             {
-                return ScalarConversion.Invalid(localizer["ImportExport:Diagnostics:ExpectedScalar"], element.GetRawText());
+                return ScalarConversion.Invalid(_localizer["ImportExport:Diagnostics:ExpectedScalar"], element.GetRawText());
             }
 
-            var result = ConfigurationScalarValueCodec.ConvertDisplayValue(schema, text, localizer);
+            var result = ConfigurationScalarValueCodec.ConvertDisplayValue(schema, text, _localizer);
             return result is { IsValid: true, StoredValue: not null }
                 ? ScalarConversion.Valid(result.StoredValue, result.DisplayValue)
-                : ScalarConversion.Invalid(result.ValidationError ?? localizer["State:Editor:InvalidPattern"], text);
+                : ScalarConversion.Invalid(result.ValidationError ?? _localizer["State:Editor:InvalidPattern"], text);
         }
 
         private ScalarConversion ConvertStringLike(JsonElement element)
         {
             var text = ReadStringLike(element);
             return text is null
-                ? ScalarConversion.Invalid(localizer["ImportExport:Diagnostics:ExpectedScalar"], element.GetRawText())
+                ? ScalarConversion.Invalid(_localizer["ImportExport:Diagnostics:ExpectedScalar"], element.GetRawText())
                 : ScalarConversion.Valid(ConfigurationStoredValue.FromJson(JsonSerializer.Serialize(text)), text);
         }
 
@@ -1454,7 +1709,7 @@ internal sealed class ConfigurationJsonDraftService(
         {
             if (schema.ValidationRules.OfType<RequiredRule>().Any() && string.IsNullOrWhiteSpace(value))
             {
-                return localizer["State:Editor:Required"];
+                return _localizer["State:Editor:Required"];
             }
 
             foreach (var rule in schema.ValidationRules)
@@ -1463,20 +1718,20 @@ internal sealed class ConfigurationJsonDraftService(
                 {
                     case AllowedValuesRule allowedValuesRule when !string.IsNullOrWhiteSpace(value)
                                                                   && !allowedValuesRule.Values.Contains(value, StringComparer.OrdinalIgnoreCase):
-                        return rule.ErrorMessage ?? localizer["State:Editor:InvalidPattern"];
+                        return rule.ErrorMessage ?? _localizer["State:Editor:InvalidPattern"];
                     case RegexRule regexRule when !string.IsNullOrWhiteSpace(value) && !Regex.IsMatch(value, regexRule.Pattern):
-                        return rule.ErrorMessage ?? localizer["State:Editor:InvalidPattern"];
+                        return rule.ErrorMessage ?? _localizer["State:Editor:InvalidPattern"];
                     case RangeRule rangeRule when decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var decimalValue):
                         if (rangeRule.Min is not null && decimalValue < rangeRule.Min || rangeRule.Max is not null && decimalValue > rangeRule.Max)
                         {
-                            return rule.ErrorMessage ?? localizer["State:Editor:OutOfRange"];
+                            return rule.ErrorMessage ?? _localizer["State:Editor:OutOfRange"];
                         }
 
                         break;
                     case MaxLengthRule maxLengthRule when value.Length > maxLengthRule.Max:
-                        return rule.ErrorMessage ?? localizer["State:Editor:TooLong"];
+                        return rule.ErrorMessage ?? _localizer["State:Editor:TooLong"];
                     case MinLengthRule minLengthRule when value.Length < minLengthRule.Min:
-                        return rule.ErrorMessage ?? localizer["State:Editor:TooShort"];
+                        return rule.ErrorMessage ?? _localizer["State:Editor:TooShort"];
                 }
             }
 
@@ -1485,18 +1740,22 @@ internal sealed class ConfigurationJsonDraftService(
 
         private void AddIssue(ConfigurationNodeDefinition schema, LogicalPath path, string error, string? invalidDisplayValue)
         {
+            var isSensitive = ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(_request.Definition.Root, path);
             _issues.Add(new ConfigurationValidationIssue
             {
-                DefinitionKey = request.Definition.DefinitionKey,
-                DefinitionDisplayName = request.Definition.DisplayName,
+                DefinitionKey = _request.Definition.DefinitionKey,
+                DefinitionDisplayName = _request.Definition.DisplayName,
                 LogicalPath = path,
+                PathSchemaRoot = _request.Definition.Root,
                 NodeDisplayName = DisplayName(schema),
-                InvalidDisplayValue = schema.IsSensitive ? localizer["State:Value:Sensitive"] : invalidDisplayValue,
+                InvalidDisplayValue = isSensitive ? _localizer["State:Value:Sensitive"] : invalidDisplayValue,
                 ValidationError = error,
-                IsSensitive = schema.IsSensitive,
+                IsSensitive = isSensitive,
                 ValidationRules = schema.ValidationRules
             });
         }
+
+        private string DisplayLogicalPath(LogicalPath path) => ConfigurationUiSensitivity.DisplayPath(path, _request.Definition.Root);
 
         private void AddDiagnostic(ConfigurationImportDiagnosticSeverity severity, LogicalPath path, string message)
         {
@@ -1508,7 +1767,7 @@ internal sealed class ConfigurationJsonDraftService(
             return new ConfigurationImportDiagnostic
             {
                 Severity = severity,
-                DefinitionKey = request.Definition.DefinitionKey,
+                DefinitionKey = _request.Definition.DefinitionKey,
                 LogicalPath = path,
                 Message = message
             };
@@ -1518,7 +1777,7 @@ internal sealed class ConfigurationJsonDraftService(
         {
             if (schema.RelativePath.Depth == 0)
             {
-                return localizer["State:Tree:Root"];
+                return _localizer["State:Tree:Root"];
             }
 
             return string.IsNullOrWhiteSpace(schema.DisplayName) ? schema.Name : schema.DisplayName!;
@@ -1526,10 +1785,10 @@ internal sealed class ConfigurationJsonDraftService(
 
         private string DisplayJson(JsonNode? node, ConfigurationNodeDefinition schema)
         {
-            return ConfigurationJsonDisplayFormatter.Format(node, schema, localizer["State:Value:Sensitive"]);
+            return ConfigurationJsonDisplayFormatter.Format(node, schema, _localizer["State:Value:Sensitive"]);
         }
 
-        private ConfigurationStoredValue? ToStoredValue(JsonNode? node)
+        private static ConfigurationStoredValue ToStoredValue(JsonNode? node)
         {
             return node is null
                 ? ConfigurationStoredValue.Null
@@ -1538,14 +1797,16 @@ internal sealed class ConfigurationJsonDraftService(
 
         private ConfigurationReloadBehavior EffectiveReloadBehaviorFor(ConfigurationNodeDefinition schema)
         {
-            return schema.ResolveEffectiveReloadBehavior(request.Definition);
+            return schema.ResolveEffectiveReloadBehavior(_request.Definition);
         }
 
         private static JsonNode? ParseOriginal(string? json, ConfigurationNodeDefinition schema)
         {
             if (string.IsNullOrWhiteSpace(json))
             {
-                return ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(schema);
+                return schema.RelativePath.Depth == 0
+                    ? ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(schema)
+                    : null;
             }
 
             try
@@ -1556,30 +1817,6 @@ internal sealed class ConfigurationJsonDraftService(
             {
                 return JsonValue.Create(json);
             }
-        }
-
-        private static string? ReadObjectScalar(JsonNode? item, string propertyName)
-        {
-            if (item is not JsonObject itemObject)
-            {
-                return null;
-            }
-
-            var value = itemObject[propertyName];
-            if (value is null)
-            {
-                return null;
-            }
-
-            using var document = JsonDocument.Parse(value.ToJsonString());
-            return document.RootElement.ValueKind switch
-            {
-                JsonValueKind.String => document.RootElement.GetString(),
-                JsonValueKind.Number => document.RootElement.GetRawText(),
-                JsonValueKind.True => "true",
-                JsonValueKind.False => "false",
-                _ => null
-            };
         }
 
         private static bool TryGetObjectValue(JsonObject? jsonObject, string propertyName, out JsonNode? value)
@@ -1602,17 +1839,7 @@ internal sealed class ConfigurationJsonDraftService(
 
         private static bool StoredJsonEquals(string? left, string? right)
         {
-            if (left is null || right is null)
-            {
-                return left is null && right is null;
-            }
-
-            return JsonEquivalent(JsonNode.Parse(left), JsonNode.Parse(right));
-        }
-
-        private static bool JsonEquivalent(JsonNode? left, JsonNode? right)
-        {
-            return string.Equals(left?.ToJsonString() ?? "null", right?.ToJsonString() ?? "null", StringComparison.Ordinal);
+            return ConfigurationPendingBaselineVerifier.StoredJsonOrderedEquals(left, right);
         }
 
         private static IReadOnlyList<LogicalPath> ParseRedactedPaths(IEnumerable<string> canonicalPaths)
@@ -1710,15 +1937,13 @@ internal sealed class ConfigurationJsonDraftService(
 }
 
 /// <summary>
-/// JSON editor document plus metadata about redacted paths.
+/// Verified JSON editor document and original baseline captured from an editable scope snapshot.
 /// </summary>
-/// <param name="Json">The editor JSON text.</param>
-/// <param name="RedactedPaths">The canonical paths that were redacted in the editor JSON.</param>
-/// <param name="BaselineJson">The verified redacted original JSON, or null when its state cannot be established.</param>
+/// <param name="Json">The editable JSON text.</param>
+/// <param name="BaselineJson">The verified original JSON, or null when its state cannot be established.</param>
 /// <param name="PendingStateUnavailable">Whether existing staged changes require an unknown effective shape.</param>
 internal sealed record ConfigurationJsonEditorDocument(
     string Json,
-    IReadOnlyList<string> RedactedPaths,
     string? BaselineJson = null,
     bool PendingStateUnavailable = false)
 {

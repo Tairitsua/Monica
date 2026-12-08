@@ -32,6 +32,7 @@ public class MutationRangeValues : IValidatableObject
     public bool StageC { get; set; }
     [ConfigurationKeyName("note-text")]
     public string? Note { get; set; }
+    public List<MutationRangeEntry>? Entries { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
@@ -42,6 +43,13 @@ public class MutationRangeValues : IValidatableObject
         if (Note == "blocked")
             yield return new ValidationResult("The note is blocked.", [nameof(Note)]);
     }
+}
+
+public sealed class MutationRangeEntry
+{
+    [OptionSetting(IsListItemKey = true)]
+    public string Id { get; set; } = string.Empty;
+    public string? Value { get; set; }
 }
 
 internal sealed class ConfigurationMutationObjectValidationFixture : IAsyncDisposable

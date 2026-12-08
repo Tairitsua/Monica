@@ -28,7 +28,7 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
         };
         comparison = targetSide ? comparison with { Target = side } : comparison with { Origin = side };
         var pair = Display(comparison, UnifiedVersionPrivacyTestData.Definition());
-        Assert.True(ConfigurationUnifiedVersionValuePrivacy.HasSchemaDrift(comparison, Assert.Single(comparison.Changes), UnifiedVersionPrivacyTestData.Definition()));
+        Assert.True(ConfigurationUiSensitivity.HasUnifiedVersionSchemaDrift(comparison, Assert.Single(comparison.Changes), UnifiedVersionPrivacyTestData.Definition()));
         Assert.Contains("before-marker", pair.OriginText);
         Assert.Contains("after-marker", pair.TargetText);
         Assert.False(pair.HasHiddenChanges);
@@ -45,7 +45,7 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
                 Changes = [change with { TargetJson = null, ChangeKind = ConfigurationUnifiedVersionDefinitionChangeKind.Removed }] }
             : comparison with { Origin = comparison.Origin with { Definitions = [] },
                 Changes = [change with { OriginJson = null, ChangeKind = ConfigurationUnifiedVersionDefinitionChangeKind.Added }] };
-        Assert.False(ConfigurationUnifiedVersionValuePrivacy.HasSchemaDrift(comparison, Assert.Single(comparison.Changes),
+        Assert.False(ConfigurationUiSensitivity.HasUnifiedVersionSchemaDrift(comparison, Assert.Single(comparison.Changes),
             UnifiedVersionPrivacyTestData.Definition()));
         var pair = Display(comparison, UnifiedVersionPrivacyTestData.Definition());
         Assert.Equal("null", removed ? pair.TargetText : pair.OriginText);
@@ -53,14 +53,21 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
     }
 
     [Fact]
-    public void Comparison_WhenDefinitionMissing_ShouldRedactBothValues()
+    public void Comparison_WhenDefinitionMissing_ShouldFoldAsDriftedByDefaultAndExpandOnDemand()
     {
-        foreach (var definition in new ConfigurationDefinition?[] { null })
-        {
-            var pair = Display(UnifiedVersionPrivacyTestData.Comparison(), definition);
-            Assert.DoesNotContain("before-marker", pair.OriginText);
-            Assert.DoesNotContain("after-marker", pair.TargetText);
-        }
+        var pair = Display(UnifiedVersionPrivacyTestData.Comparison(), null);
+        Assert.DoesNotContain("before-marker", pair.OriginText);
+        Assert.DoesNotContain("after-marker", pair.TargetText);
+        Assert.True(pair.HasDriftedFields);
+        Assert.False(pair.HasSensitiveFields);
+
+        var change = Assert.Single(UnifiedVersionPrivacyTestData.Comparison().Changes);
+        var expanded = ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
+            change.OriginJson, change.TargetJson, null,
+            "sensitive", "hidden", "hidden before change", "hidden after change",
+            revealSensitive: false, revealDrifted: true);
+        Assert.Contains("before-marker", expanded.OriginText);
+        Assert.Contains("after-marker", expanded.TargetText);
     }
 
     [Fact]
@@ -86,13 +93,14 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
             "{\"Branch\":{\"Value\":\"after-marker\"}}"), definition);
         Assert.DoesNotContain("before-marker", pair.OriginText);
         Assert.DoesNotContain("after-marker", pair.TargetText);
-        Assert.True(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(definition,
-            LogicalPath.FromProperties("Branch", "Value").ToCanonicalString(), false));
+        Assert.True(pair.HasSensitiveFields);
+        Assert.True(ConfigurationUiSensitivity.ClassifyPath(definition,
+            LogicalPath.FromProperties("Branch", "Value").ToCanonicalString()).IsSensitive);
     }
 
     [Theory]
     [InlineData("object")] [InlineData("dictionary")] [InlineData("list")]
-    public void Path_WhenSubtreeOrTemplateSensitive_ShouldHideAggregatePath(string kind)
+    public void Path_WhenSubtreeOrTemplateSensitive_ShouldClassifyAggregatePathSensitive(string kind)
     {
         var value = UnifiedVersionPrivacyTestData.Node("Value") with { IsSensitive = true };
         var branch = UnifiedVersionPrivacyTestData.Node("Branch");
@@ -105,21 +113,30 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
         };
         var definition = UnifiedVersionPrivacyTestData.Definition() with { Root = UnifiedVersionPrivacyTestData.Node("Root") with
             { NodeKind = ConfigurationNodeKind.Object, Children = [branch] } };
-        Assert.True(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(definition, "Branch", false));
+        var classification = ConfigurationUiSensitivity.ClassifyPath(definition, "Branch");
+        Assert.True(classification.IsSensitive);
+        Assert.False(classification.IsSchemaRemovedField);
     }
 
     [Theory]
     [InlineData("unknown")] [InlineData("Branch[unterminated")]
-    public void Path_WhenUnresolvedOrMalformed_ShouldHideIt(string path) =>
-        Assert.True(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(UnifiedVersionPrivacyTestData.Definition(), path, false));
+    public void Path_WhenUnresolvedOrMalformed_ShouldClassifyAsSchemaRemoved(string path)
+    {
+        var classification = ConfigurationUiSensitivity.ClassifyPath(UnifiedVersionPrivacyTestData.Definition(), path);
+        Assert.False(classification.IsSensitive);
+        Assert.True(classification.IsSchemaRemovedField);
+    }
 
     [Fact]
     public void Path_WhenProvenPublicScalar_ShouldPreserveVisiblePath()
     {
         var definition = UnifiedVersionPrivacyTestData.Definition();
-        Assert.False(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(definition, "Value", false));
-        Assert.False(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(definition, "Value", true));
-        Assert.True(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(null, "Value", false));
+        var visible = ConfigurationUiSensitivity.ClassifyPath(definition, "Value");
+        Assert.False(visible.IsSensitive);
+        Assert.False(visible.IsSchemaRemovedField);
+        var missingDef = ConfigurationUiSensitivity.ClassifyPath(null, "Value");
+        Assert.False(missingDef.IsSensitive);
+        Assert.True(missingDef.IsSchemaRemovedField);
     }
 
     [Theory]
@@ -127,7 +144,7 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
     [InlineData("current-blank")] [InlineData("current-drift")]
     [InlineData("current-version")] [InlineData("missing-version")]
     [InlineData("definition-blank")] [InlineData("missing-definition")]
-    public void Rollback_WhenSchemaAuthorityUnproven_ShouldRequireRedaction(string failure)
+    public void Rollback_WhenSchemaAuthorityUnproven_ShouldDetectSchemaDrift(string failure)
     {
         ConfigurationDefinition? definition = UnifiedVersionPrivacyTestData.Definition();
         var target = new ConfigurationUnifiedVersionApplyTarget { DefinitionKey = definition.DefinitionKey, DisplayName = "Review",
@@ -144,7 +161,7 @@ public sealed class ConfigurationUnifiedVersionValuePrivacyTests
         };
         if (failure == "definition-blank") definition = definition with { SchemaHash = " " };
         if (failure == "missing-definition") definition = null;
-        Assert.True(ConfigurationUnifiedVersionValuePrivacy.HasSchemaDrift(target, definition));
+        Assert.True(ConfigurationUiSensitivity.HasUnifiedVersionSchemaDrift(target, definition));
     }
 
     private static ConfigurationUnifiedVersionJsonDisplayPair Display(ConfigurationUnifiedVersionComparison comparison,

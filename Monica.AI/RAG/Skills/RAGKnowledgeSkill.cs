@@ -21,9 +21,11 @@ namespace Monica.AI.RAG.Skills;
 /// Provides semantic retrieval over selected RAG-enabled knowledge bases.
 /// Literal document browse, search, tree, and content tools belong to KnowledgeBaseLookupSkill.
 /// </summary>
+/// <remarks>
+/// The search service and the knowledge-base store are resolved when the tool runs so the constructor stays
+/// satisfiable without the RAG module, as required by <see cref="RequiredModules"/>.
+/// </remarks>
 internal sealed class RAGKnowledgeSkill(
-    RAGSearchService searchService,
-    IKnowledgeBaseStore knowledgeBaseStore,
     IOptions<ModuleRAGOption> options,
     ILogger<RAGKnowledgeSkill> logger)
     : Skill<RAGKnowledgeSkill>
@@ -115,7 +117,7 @@ internal sealed class RAGKnowledgeSkill(
             1,
             MAX_TOOL_RESULT_COUNT);
         logger.LogInformation("Executing semantic knowledge search for query '{Query}'.", normalizedQuery);
-        var results = await searchService.SearchAsync(
+        var results = await services.GetRequiredService<RAGSearchService>().SearchAsync(
             normalizedQuery,
             knowledgeBases.Select(static knowledgeBase => knowledgeBase.Id),
             effectiveTopK,
@@ -180,6 +182,7 @@ internal sealed class RAGKnowledgeSkill(
         }
 
         var knowledgeBases = new List<KnowledgeBaseModel>();
+        var knowledgeBaseStore = services.GetRequiredService<IKnowledgeBaseStore>();
         foreach (var knowledgeBaseId in selectedIds.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var knowledgeBase = await knowledgeBaseStore.GetKnowledgeBaseAsync(knowledgeBaseId, ct);

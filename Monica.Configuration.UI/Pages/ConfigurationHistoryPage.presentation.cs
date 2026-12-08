@@ -33,17 +33,20 @@ public partial class ConfigurationHistoryPage
         }
     }
 
+    private readonly HashSet<string> _expandedRemovedRows = new(StringComparer.Ordinal);
+
     private void ToggleExpanded(string id)
     {
         if (!ExpandedHistory.Add(id)) ExpandedHistory.Remove(id);
     }
 
-    private string AuditValue(ConfigurationValueHistory row, ConfigurationStoredValue? value)
+    private void ToggleRemovedRow(string historyId)
     {
-        if (value is null) return "—";
-        return ConfigurationHistoryValuePrivacy.IsSensitive(row, _definitionDetails, Visibility.ShowSensitiveValues)
-            ? L["State:Value:Sensitive"].Value : value.Json;
+        if (!_expandedRemovedRows.Remove(historyId)) _expandedRemovedRows.Add(historyId);
     }
+
+    private HistoryRowSensitivity ClassifyHistoryRow(ConfigurationValueHistory row) =>
+        ConfigurationUiSensitivity.ClassifyHistoryRow(row, _definitionDetails);
 
     private static string HistoryTargetClass(IReadOnlyList<ConfigurationValueHistory> rows) =>
         rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
@@ -57,7 +60,8 @@ public partial class ConfigurationHistoryPage
         _ => "configuration-history-badge configuration-history-badge--rollback"
     };
 
-    private string DisplayPath(LogicalPath path) => path.Depth == 0 ? L["History:Workbench:Root"].Value : path.ToCanonicalString();
+    private string DisplayPath(LogicalPath path, string? definitionKey) => path.Depth == 0 ? L["History:Workbench:Root"].Value
+        : ConfigurationUiSensitivity.DisplayPath(path, definitionKey is null ? null : ResolveDefinition(definitionKey)?.Root);
 
     private string AuditOperator(string? name, string? id) => !string.IsNullOrWhiteSpace(name)
         ? name : !string.IsNullOrWhiteSpace(id) ? id : L["History:Workbench:UnknownOperator"].Value;
@@ -71,7 +75,7 @@ public partial class ConfigurationHistoryPage
                 ConfigurationMutationTargetKind.ExternalConfigurationSource => TARGET_FILTER_EXTERNAL,
                 _ => TARGET_FILTER_ALL
             })])
-            .Concat(_loadedHistoryRequest.LogicalPath is null ? [] : new[] { DisplayPath(_loadedHistoryRequest.LogicalPath) }));
+            .Concat(_loadedHistoryRequest.LogicalPath is null ? [] : new[] { DisplayPath(_loadedHistoryRequest.LogicalPath, _loadedHistoryRequest.DefinitionKey) }));
 
     private string GroupQuerySummary => _loadedGroupRequest is null
         ? L["History:Workbench:QueryPending"].Value

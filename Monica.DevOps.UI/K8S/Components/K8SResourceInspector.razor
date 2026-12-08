@@ -1,0 +1,274 @@
+@inject IStringLocalizer<K8SUIResource> L
+@inject K8SFacade Facade
+@inject MoTimeFormatter Time
+
+<MoSideSheet Open="@Open" DismissRequested="Workspace.ClearInspector" Width="580px" Class="k8-resource-sheet"
+             CloseLabel="@L["Workspace:InspClose"]" FocusHeadingOnOpen="true" Compact="true" InsetHeader="true" Dismissible="@(!OperationPending)"
+             TabPanels="@Panels" ActiveTabIndex="@ActiveTab" ActiveTabIndexChanged="ChangeTab">
+    <TitleContent>
+        <div class="k8-sheet-title">
+            @if (PodName.Length > 0 && Resource is not null)
+            {
+                <MudIconButton Icon="@MoIcons.ArrowLeft" Size="Size.Small" aria-label="@L["Workspace:InspBack"]" OnClick="Back" />
+            }
+            <div class="k8-sheet-id">
+                <span class="k8-sheet-kind @(PodName.Length > 0 ? MoVisualRole.Info.ToCssClass() : KindRole(Resource?.ResourceType ?? K8SResourceType.Service).ToCssClass())">
+                    <i class="k8-sheet-dot" aria-hidden="true"></i>@(PodName.Length > 0 ? L["Workspace:InspPodLabel"].Value : Resource?.Kind ?? L["Workspace:InspResourceFallback"].Value)
+                </span>
+                <K8SEvidenceHeading Text="@(PodName.Length > 0 ? PodName : Resource?.Name ?? ResourceId)" />
+                @if (Workspace.Evidence is { } evidence)
+                {
+                    <div class="k8-sheet-prov">
+                        <span>@L["Workspace:NsLabel"] <b class="mono">@evidence.Capture.Namespace</b></span>
+                        <span>@L["Workspace:Captured"] <b class="mono">@Time.Format(evidence.Capture.FetchedAtUtc)</b></span>
+                    </div>
+                }
+            </div>
+        </div>
+    </TitleContent>
+    <ChildContent>
+        @if (Workspace.Visit.IsBusy && Workspace.Evidence is null)
+        { <K8SFilteredEmpty Loading="true" Title="@L["Workspace:Refreshing"]" /> }
+        else if (Open)
+        { <K8SFilteredEmpty Title="@L["Workspace:InspNotFoundTitle"]" Description="@L["Workspace:InspNotFoundBody", PodName.Length > 0 ? PodName : ResourceId]" Icon="@MoIcons.Search" /> }
+    </ChildContent>
+    <FooterContent>
+        @if (PodName.Length == 0 && Resource is { } row)
+        {
+            <div class="k8-sheet-foot">
+                @if (FooterNote(row) is { } note) { <p class="k8-sheet-foot-note">@note</p> }
+                <div class="k8-sheet-foot-acts">
+                    @ActionButton(row, K8SInventoryOperation.Restart, MoVisualRole.Warning, MoIcons.Restart, L["Workspace:ActRestart"], false)
+                    @ActionButton(row, K8SInventoryOperation.ScaleDown, MoVisualRole.Error, MoIcons.ArrowDown, L["Workspace:ActScaleDown"], row.ResourceType == K8SResourceType.DaemonSet)
+                    @ActionButton(row, K8SInventoryOperation.ScaleUp, MoVisualRole.Primary, MoIcons.ArrowUp, RestoreLabel(row), row.ResourceType == K8SResourceType.DaemonSet)
+                    <button type="button" class="k8-sheet-button is-plain k8-foot-close" disabled="@OperationPending" @onclick="Workspace.ClearInspector">
+                        @L["Workspace:RevCancel"]
+                    </button>
+                </div>
+            </div>
+        }
+    </FooterContent>
+</MoSideSheet>
+
+@code {
+    private RenderFragment? Panels => PodName.Length > 0 ? Pod is { } pod ? PodPanels(pod) : null :
+        Resource is { } resource ? ResourcePanels(resource) : null;
+
+    private RenderFragment PodPanels(K8SPodSummary pod) => @<text>
+        <MudTabPanel Text="@L["Workspace:InspPodTabs:Summary"]">
+            <div class="k8-sheet-sec-stack">
+                @if (pod.HasIssue)
+                {
+                    <MoSemanticCallout Compact="true" Title="@(pod.Reason.Length > 0 ? pod.Reason : L["Workspace:PodColIssue"].Value)"
+                                       Severity="@(PodHealth(pod) == K8SPodHealth.Error ? MoVisualRole.Error : MoVisualRole.Warning)" Icon="@MoIcons.Warning">
+                        @(pod.Message.Length > 0 ? pod.Message : L["Workspace:InspPodAttention"].Value)
+                    </MoSemanticCallout>
+                }
+                <K8SFactGrid TwoColumns="true" Items="@PodFacts(pod)" />
+                <section class="k8-insp-sec">
+                    <dl class="k8-sheet-kv">
+                        @KeyValue(L["Workspace:InspPodLabel"], pod.Name, pod.Name)
+                        @KeyValue(L["Workspace:NsLabel"], pod.Namespace)
+                        <div>
+                            <dt>@L["Workspace:InspResolvedWorkload"]</dt>
+                            <dd class="mono">
+                                @if (pod.WorkloadName.Length > 0)
+                                {
+                                    <button type="button" class="k8-sheet-record-link" @onclick="() => SelectResource(pod.WorkloadDisplayName)">@pod.WorkloadDisplayName</button>
+                                }
+                                else { <text>—</text> }
+                            </dd>
+                        </div>
+                        @KeyValue(L["Workspace:InspReportedOwner"], pod.OwnerName.Length > 0 ? $"{pod.OwnerKind}/{pod.OwnerName}" : "—")
+                        @KeyValue(L["Workspace:PodColPlacement"], $"{NodeLabel(pod)} · {Missing(pod.PodIp)}")
+                        @KeyValue(L["Workspace:PodColStarted"], Time.Format(pod.StartTimeUtc))
+                        @KeyValue(L["Workspace:PodColIssue"], Missing(pod.IssueSummary))
+                    </dl>
+                </section>
+                @if (pod.WorkloadName.Length > 0)
+                {
+                    <div>
+                        <button type="button" class="k8-sheet-button is-outline" @onclick="() => SelectResource(pod.WorkloadDisplayName)">
+                            <MoIcon Icon="@MoIcons.ExternalLink" Size="14px" />@L["Workspace:InspOpenWorkload"] (@pod.WorkloadDisplayName)
+                        </button>
+                    </div>
+                }
+            </div>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Workspace:InspPodTabs:Describe"]">@Describe(L["Workspace:InspPodTabs:Describe"])</MudTabPanel>
+    </text>;
+
+    private RenderFragment ResourcePanels(K8SResourceSummary row) => @<text>
+        <MudTabPanel Text="@L["Workspace:InspTabs:Summary"]">@ResourceSummary(row)</MudTabPanel>
+        <MudTabPanel>
+            <TabContent>
+                <span>@L["Workspace:InspectPods", row.RelatedPods.Count]</span>
+                @if (row.RelatedPods.Count(pod => pod.HasIssue) is > 0 and var issues)
+                { <span class="k8-sheet-badge @MoVisualRole.Warning.ToCssClass()">@issues</span> }
+            </TabContent>
+            <ChildContent>@ResourcePods(row)</ChildContent>
+        </MudTabPanel>
+        <MudTabPanel Text="@L["Workspace:InspTabs:Describe"]">@Describe(L["Workspace:InspDescribeTitle"])</MudTabPanel>
+    </text>;
+
+    private RenderFragment ResourceSummary(K8SResourceSummary row) => @<div class="k8-sheet-sec-stack">
+        @{
+            var affected = row.RelatedWorkloads.Where(workload => workload.DesiredReplicas > workload.ReadyReplicas).ToArray();
+        }
+        @if (affected.Length > 0)
+        {
+            var severity = affected.Any(workload => workload.ReadyReplicas == 0) ? MoVisualRole.Error : MoVisualRole.Warning;
+            <MoSemanticCallout Compact="true" Title="@L["Workspace:InspSummaryAttentionTitle"]" Severity="@severity" Icon="@MoIcons.Warning">
+                @L["Workspace:InspSummaryAttentionBody", string.Join(", ", affected.Select(workload => $"{workload.Name} ({workload.ReadyReplicas}/{workload.DesiredReplicas})"))]
+                <div class="k8-callout-act">
+                    <button class="k8-sheet-button @severity.ToCssClass()" type="button" @onclick="() => ChangeTab(1)"><MoIcon Icon="@MoIcons.Layers" Size="14px" />@L["Workspace:InspViewPods"]</button>
+                </div>
+            </MoSemanticCallout>
+        }
+        <K8SFactGrid Items="@ResourceFacts(row)" TwoColumns="true" />
+        @if (IsService(row))
+        {
+            <section class="k8-insp-sec">
+                <h3>@L["Workspace:InspPorts"] <span class="k8-sheet-count">@row.Ports.Count</span></h3>
+                @if (row.Ports.Count == 0)
+                { <p class="k8-sheet-muted">@L["Workspace:InspNoPorts"]</p> }
+                else
+                {
+                    <div class="k8-port-wrap">
+                        <table class="k8-mini-table">
+                            <thead><tr>
+                                <th scope="col">@L["Workspace:InspPortCols:Name"]</th><th scope="col">@L["Workspace:InspPortCols:Protocol"]</th>
+                                <th scope="col">@L["Workspace:InspPortCols:Port"]</th><th scope="col">@L["Workspace:InspPortCols:Target"]</th>
+                                <th scope="col">@L["Workspace:InspPortCols:NodePort"]</th>
+                            </tr></thead>
+                            <tbody>
+                                @foreach (var port in row.Ports)
+                                {
+                                    <tr><td>@Missing(port.Name)</td><td>@port.Protocol</td><td>@port.Port</td><td>@port.TargetPort</td>
+                                        <td>@if (port.NodePort is { } number) { <MoValueMark Role="MoVisualRole.Info">@number</MoValueMark> } else { <text>—</text> }</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+            <section class="k8-insp-sec">
+                <h3>@L["Workspace:InspRelatedWorkloads"] <small>@L["Workspace:InspResolvedBySelector"]</small></h3>
+                @if (row.RelatedWorkloads.Count == 0) { <p class="k8-sheet-muted">@L["Workspace:InspNoWorkloads"]</p> }
+                <div class="k8-rel-chips">
+                    @foreach (var workload in row.RelatedWorkloads)
+                    {
+                        var kind = ResourceKinds.First(item => item.ToString() == workload.Kind);
+                        @Relation(workload.DisplayName, KindRole(kind), workload.Name, $"{kind} · {workload.ReadyReplicas}/{workload.DesiredReplicas}",
+                            workload.ReadyReplicas < workload.DesiredReplicas)
+                    }
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="k8-insp-sec">
+                <h3>@L["Workspace:InspImages"] <span class="k8-sheet-count">@row.Images.Count</span></h3>
+                @if (row.Images.Count == 0) { <p class="k8-sheet-muted">@L["Workspace:InspNoImages"]</p> }
+                <ul class="k8-img-list">
+                    @foreach (var image in row.Images)
+                    {
+                        <li class="k8-img-item"><div class="k8-img-copy"><K8SImageName Image="@image" /></div>
+                            <MoCopyButton Value="@image" Label="@L["Workspace:CopyImage"]" /></li>
+                    }
+                </ul>
+            </section>
+            <section class="k8-insp-sec">
+                <h3>@L["Workspace:InspRelatedServices"] <span class="k8-sheet-count">@row.RelatedServices.Count</span></h3>
+                @if (row.RelatedServices.Count == 0)
+                { <MoSemanticCallout Title="@L["Workspace:LegendOrphan"]" Severity="MoVisualRole.Neutral" Icon="@MoIcons.Unlink">@L["Workspace:InspNoServices"]</MoSemanticCallout> }
+                <div class="k8-rel-chips">
+                    @foreach (var service in row.RelatedServices)
+                    {
+                        @Relation($"Service/{service.Name}", MoVisualRole.Info, service.Name,
+                            $"{service.Type} · {(service.ClusterIp == "None" ? L["Workspace:ExpLabels:Headless"].Value : Missing(service.ClusterIp))}")
+                    }
+                </div>
+            </section>
+        }
+        <section class="k8-insp-sec">
+            <h3>@L["Workspace:InspSelector"] <span class="k8-sheet-count">@row.Selector.Count</span></h3>
+            @if (row.Selector.Count == 0)
+            { <p class="k8-sheet-muted">@L["Workspace:InspNoSelector"]</p> }
+            else
+            {
+                <dl class="k8-sheet-kv">
+                    @foreach (var label in row.Selector.OrderBy(label => label.Key, StringComparer.Ordinal))
+                    {
+                        @KeyValue(label.Key, label.Value, $"{label.Key}={label.Value}")
+                    }
+                </dl>
+            }
+        </section>
+    </div>;
+
+    private RenderFragment ResourcePods(K8SResourceSummary row) => @<div class="k8-sheet-sec-stack">
+        <MoSemanticCallout Title="@L["Workspace:PhaseReadiness"]" Severity="MoVisualRole.Info">@L["Workspace:InspPodNote"]</MoSemanticCallout>
+        @if (row.RelatedPods.Count == 0)
+        { <K8SFilteredEmpty Title="@L["Workspace:PodsEmptyTitle"]" Description="@L["Workspace:InspNoPods"]" Icon="@MoIcons.Layers" /> }
+        else
+        {
+            <div class="k8-pod-cards">
+                @foreach (var pod in row.RelatedPods)
+                {
+                    <article class="k8-pod-card @(pod.HasIssue ? "is-alert" : null)" @key="pod.Name">
+                        <div class="k8-pod-card-top">
+                            <i class="k8-sheet-dot @PodRole(PodHealth(pod)).ToCssClass()" aria-hidden="true"></i><h4 class="mono">@pod.Name</h4>
+                            <span class="k8-sheet-badge @(pod.IsReady ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Warning.ToCssClass())">
+                                @L[pod.IsReady ? "Workspace:PodReadyLabel" : "Workspace:PodNotReadyLabel"] @pod.ReadyDisplay
+                            </span>
+                        </div>
+                        <div class="k8-pod-card-meta">
+                            <span class="k8-sheet-badge is-outline @PhaseRole(pod).ToCssClass()">@pod.PhaseDisplay</span>
+                            <span class="mono @(pod.RestartCount > 0 ? MoVisualRole.Info.ToCssClass() : null)">@L["Workspace:PodColRestarts"] · @pod.RestartCount</span>
+                            <span class="mono">@NodeLabel(pod) · @Missing(pod.PodIp)</span><time>@Time.Format(pod.StartTimeUtc)</time>
+                        </div>
+                        @if (pod.IssueSummary.Length > 0) { <p class="k8-pod-issue">@pod.IssueSummary</p> }
+                        <div class="k8-pod-card-foot"><span class="mono k8-sheet-muted">@pod.WorkloadDisplayName</span>
+                            <button type="button" class="k8-sheet-button is-plain" @onclick="() => DrillDown(pod.Name)">
+                                @L["Workspace:InspDescribePod"] <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+                            </button>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </div>;
+
+    private RenderFragment Describe(string title) => @<div class="k8-sheet-sec-stack">
+        <div class="k8-describe-head"><h3>@title</h3>
+            @if (_description is { Length: > 0 })
+            { <MoCopyButton Value="@_description" Label="@L["Workspace:InspCopyDescribe"]">@L["Workspace:InspCopyDescribe"]</MoCopyButton> }
+        </div>
+        @if (_describeBusy)
+        { <K8SFilteredEmpty Loading="true" Title="@L["Workspace:DescribeLoading"]" /> }
+        else if (_describeError is not null)
+        { <MoSemanticCallout Title="@L["Workspace:DescribeFailed"]" Severity="MoVisualRole.Error">@_describeError
+            <div class="k8-callout-act"><button type="button" class="k8-sheet-button" @onclick="RetryDescribeAsync">@L["Workspace:RefreshAll"]</button></div>
+          </MoSemanticCallout> }
+        else if (_description is { Length: > 0 }) { <pre class="k8-describe-pre">@_description</pre> }
+        else { <p class="k8-sheet-muted">@L["Workspace:NoDescribe"]</p> }
+    </div>;
+
+    private RenderFragment KeyValue(string label, string value, string? copy = null) => @<div>
+        <dt class="mono">@label</dt><dd class="mono">@value</dd>
+        @if (copy is not null) { <MoCopyButton Value="@copy" Label="@L["Workspace:CopyLabel", label]" /> }
+    </div>;
+
+    private RenderFragment Relation(string identity, MoVisualRole role, string label, string suffix, bool deficit = false) =>
+        @<button type="button" class="k8-rel-chip @role.ToCssClass()" @onclick="() => SelectResource(identity)">
+            <i class="k8-sheet-dot"></i><span class="mono">@label</span><small class="@(deficit ? "is-deficit" : null)">@suffix</small><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
+        </button>;
+
+    private RenderFragment ActionButton(K8SResourceSummary row, K8SInventoryOperation operation, MoVisualRole role, string icon, string label, bool unsupported) =>
+        @<button type="button" class="k8-sheet-button @role.ToCssClass()" disabled="@((!Workspace.CanUse(row) && _launch != operation) || unsupported)"
+                 aria-disabled="@(_launch == operation ? "true" : null)" @onclick="() => RunOperationAsync(row, operation)">
+            <MoIcon Icon="@icon" Size="14px" />@label
+        </button>;
+}

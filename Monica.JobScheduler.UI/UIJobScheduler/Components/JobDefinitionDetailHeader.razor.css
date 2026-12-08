@@ -1,5 +1,5 @@
-.job-detail-header{padding:24px 28px 20px;border-bottom:1px solid var(--mud-palette-lines-default)}
-.job-detail-header__main{display:flex;justify-content:space-between;gap:24px}
+.job-detail-header{padding:24px 28px 20px;background:var(--mud-palette-surface);border-bottom:1px solid var(--mud-palette-lines-default)}
+.job-detail-header__main{display:flex;align-items:flex-start;justify-content:space-between;gap:24px}
 .job-detail-header__identity{min-width:0}
 .job-detail-header__eyebrow{margin:0;font-size:12px;font-weight:500;letter-spacing:.01em;color:var(--mud-palette-text-secondary)}
 .job-detail-header h2{margin:6px 0 0;font-size:25px;line-height:1.35;font-weight:650;letter-spacing:-.03em;overflow-wrap:anywhere}
@@ -12,11 +12,12 @@
 .job-detail-header__status[data-tone=info]{--tone:var(--mud-palette-info)}
 .job-detail-header__status[data-tone=primary]{--tone:var(--mud-palette-primary)}
 .job-detail-header__status ::deep .mo-icon{width:12px;height:12px}
-.job-detail-header__actions{display:flex;align-items:start;justify-content:end;flex-wrap:wrap;gap:8px;max-width:380px}
-.job-detail-header__actions ::deep .mud-button-root{min-height:32px;padding:5px 10px;font-size:12px;font-weight:500;text-transform:none;border-radius:7px;box-shadow:none}
+.job-detail-header__operations{flex:none;max-width:100%}
+.job-detail-header__actions{display:flex;align-items:center;justify-content:end;flex-wrap:nowrap;gap:8px}
+.job-detail-header__actions ::deep .mud-button-root{min-height:32px;padding:5px 10px;font-size:12px;font-weight:500;text-transform:none;border-radius:7px;box-shadow:none;white-space:nowrap}
 .job-detail-header__actions ::deep .mud-button-icon-start>*{width:14px;height:14px}
 @container scheduler-page (max-width:1050px){.job-detail-header__main{flex-direction:column;gap:16px}
-.job-detail-header__actions{justify-content:start;max-width:none}
+.job-detail-header__actions{justify-content:start;flex-wrap:wrap}
 }
 @container scheduler-page (max-width:620px){.job-detail-header{padding:18px 16px}
 .job-detail-header h2{font-size:22px}

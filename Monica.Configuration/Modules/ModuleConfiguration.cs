@@ -165,6 +165,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         services.TryAddSingleton<ConfigurationEffectiveStateReader>();
         services.TryAddSingleton<IConfigurationStoreStateTracker, ConfigurationStoreStateTracker>();
         // Store capabilities are resolved on use so Startup-only hosts remain valid with service validation enabled.
+        services.TryAddSingleton(provider => ActivatorUtilities.CreateInstance<ConfigurationEditableScopeReader>(provider));
         services.TryAddSingleton<IConfigurationHistoryService>(provider => ActivatorUtilities.CreateInstance<ConfigurationHistoryService>(provider));
         services.TryAddSingleton<IConfigurationDefinitionChangeImpactService>(provider =>
             ActivatorUtilities.CreateInstance<ConfigurationDefinitionChangeImpactService>(provider));

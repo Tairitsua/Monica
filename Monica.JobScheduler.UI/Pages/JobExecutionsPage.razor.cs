@@ -10,6 +10,8 @@ public partial class JobExecutionsPage
     /// <summary>Gets the route for the execution ledger.</summary>
     public const string PAGE_URL = "/job-scheduler/executions";
 
+    private IReadOnlyList<string> _runtimeOwners = [];
+
     [Inject]
     private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
 

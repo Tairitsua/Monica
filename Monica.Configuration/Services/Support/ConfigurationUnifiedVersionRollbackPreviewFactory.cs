@@ -137,7 +137,7 @@ internal sealed class ConfigurationUnifiedVersionRollbackPreviewFactory(
             CurrentSchemaVersion = definition.SchemaVersion
         };
         var valuesEqual = ConfigurationJsonSemanticComparer.Equals(currentJson, document.Json);
-        var schemaDrift = !string.Equals(definition.SchemaHash, document.SchemaHash, StringComparison.Ordinal);
+        var schemaDrift = definition.SchemaVersion != document.SchemaVersion || !string.Equals(definition.SchemaHash, document.SchemaHash, StringComparison.Ordinal);
         ConfigurationCompleteValidationResult validation;
         try
         {
@@ -253,21 +253,14 @@ internal sealed class ConfigurationUnifiedVersionRollbackPreviewFactory(
         ConfigurationDefinition definition,
         ConfigurationValueValidationIssue issue)
     {
-        // Schema drift alone must not hide the incompatibility reason: values captured by an older schema
-        // drift almost by definition, and hiding every reason made skipped definitions undiagnosable
-        // (a missing required property surfaced only as an opaque "hard incompatible"). Withhold details
-        // only when the current schema proves the path sensitive — or cannot resolve the path at all,
-        // in which case its sensitivity is unknown.
-        var isSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, issue.LogicalPath);
+        var isSensitive = issue.IsSensitive || ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, issue.LogicalPath);
         return new ConfigurationUnifiedVersionValidationIssue
         {
-            LogicalPath = isSensitive ? string.Empty : issue.LogicalPath.ToCanonicalString(),
-            Message = isSensitive
-                ? "Validation details are hidden because the affected historical path may contain sensitive metadata."
-                : issue.Message,
-            ValidationRules = isSensitive ? [] : issue.ValidationRules,
+            LogicalPath = issue.LogicalPath.ToCanonicalString(),
+            Message = issue.Message,
+            ValidationRules = issue.ValidationRules,
             IsSensitive = isSensitive,
-            DetailsHidden = isSensitive
+            DetailsHidden = false
         };
     }
 

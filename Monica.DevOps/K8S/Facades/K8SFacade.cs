@@ -43,7 +43,8 @@ public class K8SFacade(
             "Failed to list K8S namespaces.");
     }
 
-    internal Task<Result<K8SNamespaceDiscovery>> DiscoverNamespaceScopeAsync(CancellationToken cancellationToken) =>
+    /// <summary>Discovers namespaces and returns the scope and connection used for the same read.</summary>
+    public Task<Result<K8SNamespaceDiscovery>> DiscoverNamespaceScopeAsync(CancellationToken cancellationToken) =>
         ExecuteAsync(
             () => clusterService.DiscoverNamespaceScopeAsync(cancellationToken),
             ex => localizer["ServiceMessages:ListNamespacesFailed", messageLocalizer.TranslateExceptionMessage(ex)].Value,

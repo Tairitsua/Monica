@@ -60,12 +60,16 @@ public sealed class ConfigurationHistoryValuePrivacyTests
         var root = Node("Root") with { Children = [Node("Value")] };
         var row = Row(LogicalPath.FromProperties("Value")) with { SchemaVersion = schemaVersion, SchemaHash = schemaHash };
 
-        Assert.False(ConfigurationHistoryValuePrivacy.IsSensitive(row, Definitions(Definition(root))));
+        Assert.False(IsHiddenByDefault(row, Definitions(Definition(root))));
     }
 
     [Fact]
-    public void IsSensitive_WhenDefinitionIsMissing_ShouldRedactLegacyAndUnavailableMetadata()
+    public void IsSensitive_WhenDefinitionIsMissing_ShouldFoldAsSchemaRemovedByDefault()
     {
+        var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(Row(LogicalPath.FromProperties("Value")), (ConfigurationDefinition?)null);
+        Assert.False(classification.IsSensitive);
+        Assert.True(classification.IsSchemaRemovedField);
+        Assert.True(classification.HasSchemaDrift);
         AssertRedacted(Row(LogicalPath.FromProperties("Value")), null);
     }
 
@@ -125,8 +129,8 @@ public sealed class ConfigurationHistoryValuePrivacyTests
         var definitions = Definitions(Definition(root));
         var current = new Dictionary<string, ConfigurationStoredValue?> { [row.HistoryId] = ConfigurationStoredValue.FromJson("\"current-marker\"") };
 
-        Assert.False(ConfigurationHistoryValuePrivacy.IsSensitive(row, definitions));
-        bool Sensitive(ConfigurationValueHistory history) => ConfigurationHistoryValuePrivacy.IsSensitive(history, definitions);
+        Assert.False(IsHiddenByDefault(row, definitions));
+        bool Sensitive(ConfigurationValueHistory history) => IsHiddenByDefault(history, definitions);
         var origin = ConfigurationHistoryDiffSnapshotBuilder.BuildOriginSnapshot([row], false, current, Sensitive, key => key, _ => "target", Redacted);
         var target = ConfigurationHistoryDiffSnapshotBuilder.BuildTargetSnapshot([row], false, Sensitive, key => key, _ => "target", Redacted);
         var rollbackOrigin = ConfigurationHistoryDiffSnapshotBuilder.BuildOriginSnapshot([row], true, current, Sensitive, key => key, _ => "target", Redacted);
@@ -163,7 +167,7 @@ public sealed class ConfigurationHistoryValuePrivacyTests
         };
         var definitions = Definitions(definition);
         for (var index = 0; index < rows.Length; index++)
-            Assert.False(ConfigurationHistoryValuePrivacy.IsSensitive(rows[index], definitions));
+            Assert.False(IsHiddenByDefault(rows[index], definitions));
 
         var snapshots = ComparisonSnapshots([rows[2], rows[0], rows[1]], definition);
         Assert.Contains("before-marker-0", snapshots[0]);
@@ -262,7 +266,7 @@ public sealed class ConfigurationHistoryValuePrivacyTests
     private static string[] ComparisonSnapshots(IReadOnlyList<ConfigurationValueHistory> rows, ConfigurationDefinition definition)
     {
         var definitions = Definitions(definition);
-        bool Sensitive(ConfigurationValueHistory history) => ConfigurationHistoryValuePrivacy.IsSensitive(history, definitions);
+        bool Sensitive(ConfigurationValueHistory history) => IsHiddenByDefault(history, definitions);
         var current = rows.ToDictionary(row => row.HistoryId,
             row => (ConfigurationStoredValue?)ConfigurationStoredValue.FromJson($"\"current-{row.HistoryId}\""));
         return
@@ -285,8 +289,8 @@ public sealed class ConfigurationHistoryValuePrivacyTests
     private static void AssertRedacted(ConfigurationValueHistory row, ConfigurationDefinition? definition)
     {
         var definitions = Definitions(definition);
-        Assert.True(ConfigurationHistoryValuePrivacy.IsSensitive(row, definitions));
-        bool Sensitive(ConfigurationValueHistory history) => ConfigurationHistoryValuePrivacy.IsSensitive(history, definitions);
+        Assert.True(IsHiddenByDefault(row, definitions));
+        bool Sensitive(ConfigurationValueHistory history) => IsHiddenByDefault(history, definitions);
         var current = new Dictionary<string, ConfigurationStoredValue?> { [row.HistoryId] = ConfigurationStoredValue.FromJson("\"current-marker\"") };
         var snapshots = new[]
         {
@@ -302,6 +306,14 @@ public sealed class ConfigurationHistoryValuePrivacyTests
             Assert.DoesNotContain("after-marker", snapshot);
             Assert.DoesNotContain("current-marker", snapshot);
         }
+    }
+
+    private static bool IsHiddenByDefault(
+        ConfigurationValueHistory row,
+        IReadOnlyDictionary<string, ConfigurationDefinition> definitions)
+    {
+        var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(row, definitions);
+        return classification.IsSensitive || classification.IsSchemaRemovedField;
     }
 
     private static Dictionary<string, ConfigurationDefinition> Definitions(ConfigurationDefinition? definition) => definition is null

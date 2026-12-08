@@ -1,4 +1,3 @@
-@inject ConfigurationValueVisibility Visibility
 @using Monica.UI.Shared.Components.Json
 @using Monica.UI.Shared.Components.Dialogs
 @implements IAsyncDisposable
@@ -13,7 +12,6 @@
                     @if (_fileView is { Source: var source })
                     {
                         <ConfigurationBadge Role="@(source.IsWritable ? MoVisualRole.Success : MoVisualRole.Neutral)">@L[source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</ConfigurationBadge>
-                        @if (_fileView.HasRedactions) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["Sources:File:Redacted"]</ConfigurationBadge> }
                     }
                 </div>
             </Identity>
@@ -23,19 +21,34 @@
         <div class="configuration-source-file" aria-busy="@(_loading ? "true" : "false")">
             @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Info" /> }
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert> }
-            @if (_fileView is not null)
+            @if (_fileView is not null && _definitionsReady && !_loading && _error is null)
             {
+                var blockCopy = _hasSensitiveContent && !_revealSensitive;
                 <dl class="configuration-source-file-facts">
                     <div><dt>@L["Sources:File:SourceKey"]</dt><dd><code>@_fileView.Source.SourceKey</code><MoCopyButton Value="@_fileView.Source.SourceKey" Label="@L["Console:Sources:CopyKey"]" /></dd></div>
                     <div><dt>@L["Sources:File:ProviderType"]</dt><dd><code>@_fileView.Source.ProviderType</code></dd></div>
                     @if (_fileView.Source.PhysicalPath is not null) { <div class="configuration-source-file-fact-wide"><dt>@L["Sources:File:PhysicalPath"]</dt><dd><code>@_fileView.Source.PhysicalPath</code></dd></div> }
                     @if (_fileView.Source.SourcePath is not null) { <div class="configuration-source-file-fact-wide"><dt>@L["Sources:File:DeclaredPath"]</dt><dd><code>@_fileView.Source.SourcePath</code></dd></div> }
                 </dl>
-                @if (!Visibility.ShowSensitiveValues)
-                {
-                    <p class="configuration-source-file-redaction">@L["Sources:File:RedactionHelp"]</p>
-                }
-                <section class="configuration-source-file-content"><header><h4>@L["Sources:File:Content"]</h4></header><MoJson Value="@_fileView.Content" AllowPlainText="true" FormatOnDisplay="false" /></section>
+                <section class="configuration-source-file-content">
+                    <header class="d-flex align-center justify-space-between">
+                        <h4>@L["Sources:File:Content"]</h4>
+                        @if (_hasSensitiveContent)
+                        {
+                            <MudButton Size="Size.Small"
+                                       Variant="Variant.Outlined"
+                                       StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                                       aria-pressed="@(_revealSensitive ? "true" : "false")"
+                                       aria-label="@EyeLabel"
+                                       OnClick="ToggleRevealSensitive">
+                                @EyeLabel
+                            </MudButton>
+                        }
+                    </header>
+                    <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
+                        <MoJson Value="@_formattedContent" AllowPlainText="true" FormatOnDisplay="false" />
+                    </div>
+                </section>
             }
             else
             {

@@ -3,7 +3,7 @@ namespace Monica.Configuration.Models;
 /// <summary>Describes current deployment inputs without replacing the validated value used by this process.</summary>
 public sealed record ConfigurationStartupCandidate
 {
-    /// <summary>Gets the candidate value, masked using the same disclosure policy as the running value.</summary>
+    /// <summary>Gets the original candidate display value.</summary>
     public string? DisplayValue { get; init; }
 
     /// <summary>Gets the current winning provider for a scalar candidate, or null for a composite value.</summary>

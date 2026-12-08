@@ -21,13 +21,15 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
     /// <param name="effectiveValue">The current effective value for the edited scope.</param>
     /// <param name="changes">Detailed pending changes produced by the editor or import parser.</param>
     /// <param name="scalarEffectiveValues">Known scalar effective values used to verify source ownership.</param>
+    /// <param name="editableScope">Paired editable scope snapshot used to verify exact write-source ownership.</param>
     /// <returns>Compacted changes when safe; otherwise the original detailed changes.</returns>
     public IReadOnlyList<PendingChange> Compact(
         ConfigurationDefinition definition,
         ConfigurationNodeDefinition scopeNode,
         ConfigurationEffectiveValue effectiveValue,
         IReadOnlyList<PendingChange> changes,
-        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue>? scalarEffectiveValues = null)
+        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue>? scalarEffectiveValues = null,
+        ConfigurationEditableScopeSnapshot? editableScope = null)
     {
         var scopedChanges = changes
             .Where(change => ConfigurationPendingValueDocumentBuilder.IsInScope(
@@ -42,7 +44,13 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
             return scopedChanges;
         }
 
-        var compacted = CompactScopes(definition, scopeNode, effectiveValue, scopedChanges, scalarEffectiveValues ?? EmptyScalarValues());
+        var compacted = CompactScopes(
+            definition,
+            scopeNode,
+            effectiveValue,
+            scopedChanges,
+            scalarEffectiveValues ?? EmptyScalarValues(),
+            editableScope);
         return compacted.Count == 0
             ? []
             : compacted
@@ -55,7 +63,8 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
         ConfigurationNodeDefinition editScope,
         ConfigurationEffectiveValue effectiveValue,
         IReadOnlyList<PendingChange> scopedChanges,
-        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> scalarEffectiveValues)
+        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> scalarEffectiveValues,
+        ConfigurationEditableScopeSnapshot? editableScope)
     {
         var covered = new HashSet<string>(StringComparer.Ordinal);
         var compacted = new List<PendingChange>();
@@ -75,7 +84,7 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
             }
 
             var signature = PendingChangeTargetSignature.TryCreate(candidateChanges);
-            if (signature is null || !TargetOwnsScope(signature, candidate.Path, scalarEffectiveValues))
+            if (signature is null || !TargetOwnsScope(signature, candidate.Path, scalarEffectiveValues, editableScope))
             {
                 continue;
             }
@@ -91,7 +100,8 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
                 candidateSchema,
                 effectiveValue,
                 candidate.Path,
-                candidateChanges);
+                candidateChanges,
+                editableScope);
             if (compactedChange is null)
             {
                 foreach (var change in candidateChanges)
@@ -119,47 +129,60 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
         ConfigurationNodeDefinition scopeSchema,
         ConfigurationEffectiveValue effectiveValue,
         LogicalPath scopePath,
-        IReadOnlyList<PendingChange> changes)
+        IReadOnlyList<PendingChange> changes,
+        ConfigurationEditableScopeSnapshot? editableScope)
     {
         if (changes is [var onlyChange]
             && onlyChange.LogicalPath.Equals(scopePath)
-            && (onlyChange.MutationKind == ConfigurationMutationKind.Remove || onlyChange.OriginalValue is null))
+            && (onlyChange.MutationKind == ConfigurationMutationKind.Remove || onlyChange.OriginalValue is null || string.Equals(onlyChange.OriginalValue.Json, "null", StringComparison.Ordinal)))
         {
             return onlyChange;
         }
 
-        var original = ReadOriginalScopeJson(editScope, scopeSchema, effectiveValue.DisplayValue, scopePath);
+        var scopeJson = editableScope?.Scope.Value.SnapshotValue?.Json ?? effectiveValue.SnapshotValue?.Json ?? effectiveValue.DisplayValue;
+        var original = ReadOriginalScopeJson(editScope, scopeSchema, scopeJson, scopePath);
         var updated = ConfigurationPendingValueDocumentBuilder.ApplyPendingChanges(
             scopeSchema,
             definition.DefinitionKey,
             scopePath,
-            CloneNode(original) ?? ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(scopeSchema),
+            CloneNode(original),
             changes);
 
-        if (JsonNode.DeepEquals(original, updated))
+        if (ConfigurationPendingBaselineVerifier.NormalizedJsonOrderedEquals(original, updated))
         {
             return null;
         }
 
         var representative = changes[0];
-        var normalizedOriginal = ConfigurationRegexTextCodec.NormalizeJsonNode(scopeSchema, original) ?? original;
+        var normalizedOriginal = original is null
+            ? null
+            : ConfigurationRegexTextCodec.NormalizeJsonNode(scopeSchema, original) ?? original;
         var normalizedUpdated = ConfigurationRegexTextCodec.NormalizeJsonNode(scopeSchema, updated) ?? updated;
-        var storedValue = ConfigurationStoredValue.FromJson(normalizedUpdated.ToJsonString());
+        var storedValue = ConfigurationStoredValue.FromJson(normalizedUpdated?.ToJsonString() ?? "null");
+        var effectiveStoreVersion = editableScope is not null
+            ? ConfigurationContainerSourceOwnership.ResolveEffectiveStoreVersion(editableScope)
+            : ConfigurationContainerSourceOwnership.ResolveEffectiveStoreVersion(effectiveValue);
+        var isSensitive = ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(definition.Root, scopePath);
         return representative with
         {
             LogicalPath = scopePath,
+            PresentationPath = ConfigurationUiSensitivity.MaskPath(scopePath, definition.Root),
             NodeDisplayName = DisplayName(definition, scopeSchema, scopePath),
             MutationKind = ConfigurationMutationKind.Set,
             NewValue = storedValue,
-            OriginalValue = ConfigurationStoredValue.FromJson(normalizedOriginal.ToJsonString()),
+            OriginalValue = normalizedOriginal is null
+                ? ConfigurationStoredValue.Null
+                : ConfigurationStoredValue.FromJson(normalizedOriginal.ToJsonString()),
             OriginalDisplayValue = DisplayJson(normalizedOriginal, scopeSchema),
             NewDisplayValue = DisplayJson(normalizedUpdated, scopeSchema),
-            IsSensitive = scopeSchema.IsSensitive,
+            ExpectedSchemaVersion = definition.SchemaVersion,
+            ExpectedSchemaHash = definition.SchemaHash,
+            IsSensitive = isSensitive,
             NodeKind = scopeSchema.NodeKind,
             ValueKind = scopeSchema.ValueKind,
             ReloadBehavior = EffectiveReloadBehaviorFor(definition, scopeSchema),
             ExpectedValueVersion = representative.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore
-                ? effectiveValue.Version
+                ? effectiveStoreVersion
                 : null,
             SourceConfigurationPath = representative.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource
                 ? ProjectPath(definition, scopePath)
@@ -167,7 +190,7 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
         };
     }
 
-    private static JsonNode ReadOriginalScopeJson(
+    private static JsonNode? ReadOriginalScopeJson(
         ConfigurationNodeDefinition editScope,
         ConfigurationNodeDefinition scopeSchema,
         string? effectiveJson,
@@ -186,25 +209,27 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
             current = GetExistingChild(current, currentSchema, segment);
             if (current is null)
             {
-                return ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(scopeSchema);
+                return null;
             }
 
             currentSchema = ResolveChildSchema(currentSchema, segment) ?? scopeSchema;
         }
 
-        return CloneNode(current) ?? ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(scopeSchema);
+        return CloneNode(current);
     }
 
-    private static JsonNode ParseEffectiveJson(ConfigurationNodeDefinition editScope, string? effectiveJson)
+    private static JsonNode? ParseEffectiveJson(ConfigurationNodeDefinition editScope, string? effectiveJson)
     {
         if (string.IsNullOrWhiteSpace(effectiveJson))
         {
-            return ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(editScope);
+            return editScope.RelativePath.Depth == 0
+                ? ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(editScope)
+                : null;
         }
 
         try
         {
-            return JsonNode.Parse(effectiveJson) ?? ConfigurationPendingValueDocumentBuilder.CreateDefaultJsonFor(editScope);
+            return JsonNode.Parse(effectiveJson);
         }
         catch (JsonException)
         {
@@ -331,8 +356,35 @@ internal sealed class ConfigurationPendingChangeCompactor(IStringLocalizer<Confi
     private static bool TargetOwnsScope(
         PendingChangeTargetSignature signature,
         LogicalPath scopePath,
-        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> scalarEffectiveValues)
+        IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> scalarEffectiveValues,
+        ConfigurationEditableScopeSnapshot? editableScope)
     {
+        if (editableScope is not null)
+        {
+            var ownership = ConfigurationContainerSourceOwnership.Resolve(editableScope, scopePath);
+            if (!ownership.CanWrite || !signature.Matches(ownership.WritableTargetSource))
+            {
+                return false;
+            }
+
+            var concreteEntries = editableScope.Values
+                .Where(entry => IsPrefix(scopePath, entry.Value.LogicalPath)
+                                && !entry.Value.LogicalPath.Equals(scopePath))
+                .ToArray();
+            if (concreteEntries.Length > 0)
+            {
+                return concreteEntries.All(entry =>
+                {
+                    var effectiveSource = entry.SourceChain.Values.FirstOrDefault(value => value.IsEffective)?.Source
+                                          ?? entry.SourceChain.AncestorBarrierSource
+                                          ?? entry.Value.EffectiveSource;
+                    return signature.Matches(effectiveSource);
+                });
+            }
+
+            return true;
+        }
+
         var knownValues = scalarEffectiveValues
             .Where(pair => IsPrefix(scopePath, pair.Key))
             .ToArray();

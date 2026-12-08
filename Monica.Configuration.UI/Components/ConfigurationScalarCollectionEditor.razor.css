@@ -140,3 +140,40 @@ button.configuration-scalar-chip-value { cursor: pointer; }
     .configuration-scalar-dictionary-add-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .configuration-scalar-dictionary-add-row ::deep button { grid-column: 1 / -1; justify-self: start; }
 }
+
+.configuration-scalar-eye-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 5px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    cursor: pointer;
+}
+
+.configuration-scalar-eye-btn:hover {
+    color: var(--mud-palette-text-primary);
+    background: var(--mud-palette-action-default-hover);
+}
+
+.configuration-scalar-eye-btn[aria-pressed="true"] {
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary);
+}
+
+.configuration-scalar-masked-value {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-secondary);
+    font-family: var(--mo-font-family-mono);
+    letter-spacing: 0.08em;
+    user-select: none;
+}

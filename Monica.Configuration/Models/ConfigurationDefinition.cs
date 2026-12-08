@@ -90,4 +90,35 @@ public sealed record ConfigurationDefinition
     /// Gets where this definition was resolved from for the current process.
     /// </summary>
     public ConfigurationDefinitionOrigin Origin { get; init; } = ConfigurationDefinitionOrigin.LocalScan;
+
+    /// <summary>
+    /// Determines whether a flattened Microsoft configuration path is sensitive according to this definition,
+    /// including sensitivity inherited from a declared ancestor. Path segments are matched case-insensitively.
+    /// </summary>
+    public bool IsSensitiveConfigurationPath(string configurationPath)
+    {
+        var sectionSegments = SectionPath.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var pathSegments = configurationPath.Split(':', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (pathSegments.Length < sectionSegments.Length
+            || !pathSegments.Take(sectionSegments.Length).SequenceEqual(sectionSegments, StringComparer.OrdinalIgnoreCase))
+            return false;
+
+        var current = Root;
+        if (current.IsSensitive) return true;
+        for (var index = sectionSegments.Length; index < pathSegments.Length; index++)
+        {
+            current = current.NodeKind switch
+            {
+                ConfigurationNodeKind.Object => current.Children.FirstOrDefault(child =>
+                    string.Equals(child.Name, pathSegments[index], StringComparison.OrdinalIgnoreCase)),
+                ConfigurationNodeKind.Dictionary => current.DictionaryTemplate?.ValueTemplate,
+                ConfigurationNodeKind.List => current.ListTemplate?.ItemTemplate,
+                _ => null
+            };
+            if (current is null) return false;
+            if (current.IsSensitive) return true;
+        }
+
+        return false;
+    }
 }

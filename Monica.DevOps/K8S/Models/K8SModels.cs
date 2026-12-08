@@ -111,9 +111,11 @@ public class K8SRuntimeConfig
     /// Gets the first configured SSH address from the explicit override, masters, and then workers.
     /// Returns an empty string when no address is configured.
     /// </summary>
-    public string ResolvedExecutionNode => ExecutionTarget.Address;
+    public string ResolvedExecutionNode => ResolveExecutionTarget().Address;
 
-    internal (string Address, K8SExecutionNodeSource Source) ExecutionTarget =>
+    /// <summary>Resolves the SSH address and its source, checking the explicit override, master nodes, and then worker nodes.</summary>
+    /// <returns>The trimmed address and its source, or an empty address with <see cref="K8SExecutionNodeSource.Missing"/>.</returns>
+    public (string Address, K8SExecutionNodeSource Source) ResolveExecutionTarget() =>
         !string.IsNullOrWhiteSpace(ExecutionNode) ? (ExecutionNode.Trim(), K8SExecutionNodeSource.Explicit) :
         MasterNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } master ? (master.Trim(), K8SExecutionNodeSource.Master) :
         WorkerNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } worker ? (worker.Trim(), K8SExecutionNodeSource.Worker) :
@@ -243,10 +245,32 @@ public class K8SRuntimeConfig
     }
 }
 
-internal enum K8SExecutionNodeSource { Explicit, Master, Worker, Missing }
+/// <summary>Identifies how the configured Kubernetes SSH address was selected.</summary>
+public enum K8SExecutionNodeSource
+{
+    /// <summary>The explicitly configured execution node.</summary>
+    Explicit,
 
-internal sealed record K8SNamespaceDiscovery(IReadOnlyList<K8SNamespaceInfo> InScope,
-    IReadOnlySet<string> Observed, string Node, string UserName);
+    /// <summary>The first configured master node.</summary>
+    Master,
+
+    /// <summary>The first configured worker node.</summary>
+    Worker,
+
+    /// <summary>No execution address is configured.</summary>
+    Missing
+}
+
+/// <summary>Captures visible and observed namespaces from one Kubernetes connection.</summary>
+/// <param name="InScope">Namespaces admitted by the configuration scope, including configured namespaces absent from discovery.</param>
+/// <param name="Observed">The namespace names returned by the provider.</param>
+/// <param name="Node">The SSH address used for discovery.</param>
+/// <param name="UserName">The SSH account used for discovery.</param>
+public sealed record K8SNamespaceDiscovery(
+    IReadOnlyList<K8SNamespaceInfo> InScope,
+    IReadOnlySet<string> Observed,
+    string Node,
+    string UserName);
 
 public class K8SNamespaceInfo
 {
@@ -596,6 +620,9 @@ public class K8SNamespaceInventoryResult
 
     /// <summary>Gets when every constituent read completed successfully.</summary>
     public DateTimeOffset FetchedAtUtc { get; init; }
+
+    /// <summary>Checks whether this inventory was collected for the supplied SSH address and user.</summary>
+    public bool MatchesExecutionTarget(string node, string userName) => ExecutionNode == node && ExecutionUserName == userName;
 
     /// <summary>Projects one kind without performing another cluster read or changing capture time.</summary>
     public K8SResourceListResult ForResourceType(K8SResourceType resourceType) => new()

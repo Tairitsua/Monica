@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Visual
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
@@ -11,11 +12,32 @@
         <ol class="execution-history__timeline">@for (var index = 0; index < ordered.Length; index++)
         {
             var entry = ordered[index];
+            var expandable = entry.Message.Length > 180 || entry.Message.Contains('\n');
+            var isError = !string.IsNullOrWhiteSpace(entry.Message)
+                && (entry.LogLevel >= LogLevel.Error || entry.NewState == JobExecutionState.Failed);
             @if (index > 0) { <li class="execution-history__gap" aria-hidden="true">+@TimePresentation.FormatPreciseDuration(entry.TimestampUtc - ordered[index - 1].TimestampUtc)</li> }
             <li class="execution-history__entry" data-state="@entry.NewState?.ToString().ToLowerInvariant()">
                 <i class="execution-history__node" aria-hidden="true"></i>
                 <div class="execution-history__body"><strong>@L[$"ExecutionHistoryKinds:{entry.Kind}"]@(" ") @if (entry.NewState is { } state) { <span>· @L[$"ExecutionStates:{state}"]</span> }</strong>
-                    @if (entry.Message.Length > 180 || entry.Message.Contains('\n'))
+                    @if (isError)
+                    {
+                        <div class="execution-history__log-box">
+                            @if (expandable)
+                            {
+                                <details class="execution-history__message"><summary>@entry.Message.Split('\n',2)[0]</summary><pre>@entry.Message</pre><small>@L[$"LogLevels:{entry.LogLevel}"]</small></details>
+                            }
+                            else
+                            {
+                                <code>@entry.Message</code>
+                            }
+                            <MoCopyButton Value="@entry.Message" Label="@L["Workspace:CopyError"]" />
+                        </div>
+                        @if (!string.IsNullOrEmpty(entry.WorkerInstanceId))
+                        {
+                            <p><span class="execution-history__worker" title="@entry.WorkerInstanceId">@JobSchedulerUiPresentation.ShortIdentity(entry.WorkerInstanceId)</span></p>
+                        }
+                    }
+                    else if (expandable)
                     {
                         <details class="execution-history__message"><summary>@entry.Message.Split('\n')[0]</summary><pre>@entry.Message</pre><small>@L[$"LogLevels:{entry.LogLevel}"]</small></details>
                     }

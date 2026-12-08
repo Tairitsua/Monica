@@ -22,6 +22,8 @@ public sealed record ConfigurationValidationIssue
     /// </summary>
     public required LogicalPath LogicalPath { get; init; }
 
+    internal ConfigurationNodeDefinition? PathSchemaRoot { get; init; }
+
     /// <summary>
     /// Gets every member location associated with the diagnostic, including sibling and object-level locations.
     /// </summary>

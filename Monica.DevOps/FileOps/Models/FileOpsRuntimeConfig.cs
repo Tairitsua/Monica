@@ -69,7 +69,9 @@ public class FileOpsRuntimeConfig
         return this;
     }
 
-    internal FileOpsPolicyNormalization NormalizeWithEvidence()
+    /// <summary>Normalizes this instance for the current host and reports applied defaults and discarded read-only paths.</summary>
+    /// <remarks>Call this on a clone to preview normalization while keeping the original configuration.</remarks>
+    public FileOpsPolicyNormalization NormalizeWithEvidence()
     {
         AllowedRoots = NormalizePaths(AllowedRoots);
         var usedDefaultRoots = AllowedRoots.Count == 0;
@@ -151,7 +153,8 @@ public class FileOpsRuntimeConfig
             .ToList();
     }
 
-    internal static string NormalizePath(string? value)
+    /// <summary>Gets a full path using the current host's path rules, or an empty string for blank or invalid input.</summary>
+    public static string NormalizePath(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -168,7 +171,8 @@ public class FileOpsRuntimeConfig
         }
     }
 
-    internal static string NormalizeExtension(string? value)
+    /// <summary>Gets a lowercase extension with a leading dot, or an empty string for blank input.</summary>
+    public static string NormalizeExtension(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -184,7 +188,8 @@ public class FileOpsRuntimeConfig
         return normalized.ToLowerInvariant();
     }
 
-    internal static bool IsWithinRoot(string path, string rootPath)
+    /// <summary>Checks whether the normalized path equals or lexically descends from the normalized root on this host.</summary>
+    public static bool IsWithinRoot(string path, string rootPath)
     {
         var comparison = GetPathComparison();
         var normalizedPath = Path.TrimEndingDirectorySeparator(path);
@@ -209,4 +214,11 @@ public class FileOpsRuntimeConfig
     }
 }
 
-internal sealed record FileOpsPolicyNormalization(bool UsedDefaultRoots, bool UsedDefaultStartup, IReadOnlyList<string> DiscardedReadOnlyPaths);
+/// <summary>Describes the policy adjustments applied by FileOps normalization.</summary>
+/// <param name="UsedDefaultRoots">Whether host-default roots replaced the supplied roots.</param>
+/// <param name="UsedDefaultStartup">Whether the first allowed root replaced the supplied startup path.</param>
+/// <param name="DiscardedReadOnlyPaths">The normalized read-only paths outside the allowed roots.</param>
+public sealed record FileOpsPolicyNormalization(
+    bool UsedDefaultRoots,
+    bool UsedDefaultStartup,
+    IReadOnlyList<string> DiscardedReadOnlyPaths);

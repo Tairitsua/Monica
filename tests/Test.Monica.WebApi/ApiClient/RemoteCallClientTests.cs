@@ -400,6 +400,7 @@ public sealed class RemoteCallClientTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddJsonSerialization(options => options.DefaultIgnoreCondition = ignoreCondition);
             builder.ConfigureApplication(options => options.DebugMode = exposeDiagnostics);
             builder.AddResultEnvelope()

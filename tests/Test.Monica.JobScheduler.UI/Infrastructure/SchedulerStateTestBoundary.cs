@@ -74,7 +74,8 @@ internal sealed class SchedulerStateTestBoundary
             new JobSchedulerRuntimeState(), NullLogger<JobSchedulerFacade>.Instance);
     }
 
-    internal JobCatalogPageState CreateCatalog() => new(_facade, Access, _localizer, 20);
+    internal JobCatalogPageState CreateCatalog() => new(_facade, Access, _localizer,
+        new SchedulerTimePresentation(Options.Create(_options), _localizer, SchedulerTimePresentationTests.CreateUiTimeFormatter()), 20);
     internal JobDefinitionDetailPageState CreateDetail(JobId? id = null) => new(_facade, Access, TimeProvider.System,
         new SchedulerTimePresentation(Options.Create(_options), _localizer, SchedulerTimePresentationTests.CreateUiTimeFormatter()), _localizer, id ?? new JobId(Owner, Job));
 

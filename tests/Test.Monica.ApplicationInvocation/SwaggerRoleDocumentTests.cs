@@ -196,6 +196,7 @@ public sealed class SwaggerRoleDocumentTests
                         ["remote"] = new() { Roles = colocated ? [] : ["ordering.invocation"] }
                     };
                 });
+                builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
                 builder.AddApplication();
             }
             if (receivers) builder.AddAutoControllers(configureCrud: options => options.RoutePath = "api/v1/{domain}");

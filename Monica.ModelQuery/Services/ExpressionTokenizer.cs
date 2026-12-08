@@ -139,11 +139,13 @@ internal partial class ExpressionTokenizer<TModel>(
 
     public NormalizedFilter GenFinalExpression(TokenizerContext context)
     {
-        var supplementObjects = new List<object>(); // Additional parameter values injected into generated Dynamic LINQ expressions.
+        // Additional parameter values injected into generated Dynamic LINQ expressions. The generator appends to
+        // this list for every token, so the parameter indexes it emits match the final parameter order.
+        var supplementObjects = new List<object>();
         foreach (var (index, token) in context.Tokens.WithIndex())
         {
             var fieldInfo = token.FieldInfo!;
-            token.TokenExpression = fieldInfo.BlendNavigationParam(gen.GenerateTokenExpression(token, index, context.Tokens.Count, out var supplementParamObjects));
+            token.TokenExpression = fieldInfo.BlendNavigationParam(gen.GenerateTokenExpression(token, index, context.Tokens.Count, supplementObjects));
             if (token.Features.HasTheFlag(EFieldConditionFeatures.Not))
             {
                 token.TokenExpression = $"!({token.TokenExpression})";
@@ -153,8 +155,6 @@ internal partial class ExpressionTokenizer<TModel>(
             {
                 token.TokenExpression = $"({token.TokenExpression})";
             }
-            supplementObjects.AddRange(supplementParamObjects);
-
         }
 
         var parameters = context.Tokens.Select(p => p.ConvertedValue).ToList();

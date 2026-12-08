@@ -1,3 +1,4 @@
+using Monica.JobScheduler.UI.Components;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Monica.JobScheduler.Models;
@@ -22,6 +23,8 @@ public partial class JobDefinitionCleanupContent
     [Parameter] public string? InspectOwner { get; set; }
     /// <summary>Gets the route-owned evidence key.</summary>
     [Parameter] public string? InspectJob { get; set; }
+
+    [CascadingParameter] private SchedulerWorkspace? Workspace { get; set; }
 
     private JobDefinitionCleanupPageState? _state;
     private JobDefinitionCleanupQuery? _loadedQuery;
@@ -66,7 +69,19 @@ public partial class JobDefinitionCleanupContent
         if (id is { } exact) await _state.InspectAsync(exact);
     }
 
-    private Task ChangedAsync() => _disposed ? Task.CompletedTask : InvokeAsync(StateHasChanged);
+    private Task ChangedAsync() => _disposed ? Task.CompletedTask : InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        StateHasChanged();
+        // Filtered or stale counts cannot speak for the entire retained scope.
+        if (Workspace is { } workspace)
+        {
+            var ready = _state is { IsAuthorized: true, IsStale: false, Snapshot: { } snapshot }
+                && Owner is null && string.IsNullOrWhiteSpace(Search)
+                ? (int?)snapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.Ready) : null;
+            await workspace.ReportNavBadgeAsync(ready);
+        }
+    });
     private async Task RefreshAsync()
     {
         if (_state is null || _disposed) return;

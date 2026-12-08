@@ -12,3 +12,7 @@
 .configuration-validation-issue-actions ::deep .mud-button-root { min-height: 26px; padding: 2px 7px; font-size: 11.5px; }
 .configuration-validation-issue-actions ::deep .mud-icon-button { padding: 4px; }
 .configuration-validation-reason-label { font-weight: 600; }
+.cfg-issue-sensitive-row { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-issue-eye-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--mud-palette-divider); border-radius: 5px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); cursor: pointer; }
+.cfg-issue-eye-btn:hover { color: var(--mud-palette-text-primary); background: var(--mud-palette-action-default-hover); }
+.cfg-issue-eye-btn[aria-pressed="true"] { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }

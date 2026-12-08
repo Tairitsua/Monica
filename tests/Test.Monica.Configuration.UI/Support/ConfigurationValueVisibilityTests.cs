@@ -1,26 +1,18 @@
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.Options;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Localization;
 using Monica.Configuration.UI.Support;
-using Monica.Modules;
 using Monica.Testing.Localization;
 
 namespace Test.Monica.Configuration.UI.Support;
 
 public sealed class ConfigurationValueVisibilityTests
 {
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void BuildEditorDocument_WhenHostSelectsDisclosure_ShouldKeepEditorBaselineAndExportConsistent(bool showSensitiveValues)
+    [Fact]
+    public void EditorUsesOriginalValueWhileExportAndPreviewMaskSensitiveFields()
     {
-        var visibility = new ConfigurationValueVisibility(Options.Create(new ModuleConfigurationUIOption
-        {
-            ShowSensitiveValues = showSensitiveValues
-        }));
         var localizer = new EchoStringLocalizer<ConfigurationUIResource>();
-        var drafts = new ConfigurationJsonDraftService(null!, localizer, new(localizer), visibility);
+        var drafts = new ConfigurationJsonDraftService(null!, localizer, new(localizer));
         var schema = UnifiedVersionPrivacyTestData.Node("Root") with
         {
             NodeKind = ConfigurationNodeKind.Object,
@@ -40,19 +32,17 @@ public sealed class ConfigurationValueVisibilityTests
             IsSensitive = true
         };
 
-        var editor = drafts.BuildEditorDocument(definition, schema, value,
-            new Dictionary<LogicalPath, ConfigurationEffectiveValue>(), []);
+        var editor = drafts.BuildEditorDocument(definition, schema, value, []);
         var exported = drafts.RedactForExport(JsonNode.Parse(json), schema, out var redactedPaths);
-        var preview = ConfigurationJsonDisplayFormatter.Format(json, schema, "redacted", visibility.ShowSensitiveValues);
+        var preview = ConfigurationJsonDisplayFormatter.Format(json, schema, "redacted");
 
         Assert.True(editor.CanAnalyze);
         Assert.Contains("ordinary-value", editor.Json);
-        Assert.Equal(showSensitiveValues, editor.Json.Contains("synthetic-secret", StringComparison.Ordinal));
-        Assert.Equal(showSensitiveValues, editor.BaselineJson!.Contains("synthetic-secret", StringComparison.Ordinal));
-        Assert.Equal(showSensitiveValues, exported!.ToJsonString().Contains("synthetic-secret", StringComparison.Ordinal));
-        Assert.Equal(showSensitiveValues, preview.Contains("synthetic-secret", StringComparison.Ordinal));
-        Assert.Equal(showSensitiveValues, redactedPaths.Count == 0);
-        Assert.Equal(showSensitiveValues, editor.RedactedPaths.Count == 0);
+        Assert.True(editor.Json.Contains("synthetic-secret", StringComparison.Ordinal));
+        Assert.True(editor.BaselineJson!.Contains("synthetic-secret", StringComparison.Ordinal));
+        Assert.False(exported!.ToJsonString().Contains("synthetic-secret", StringComparison.Ordinal));
+        Assert.False(preview.Contains("synthetic-secret", StringComparison.Ordinal));
+        Assert.NotEmpty(redactedPaths);
         Assert.True(schema.Children[1].IsSensitive);
         Assert.Equal(json, value.DisplayValue);
     }
@@ -78,15 +68,26 @@ public sealed class ConfigurationValueVisibilityTests
             NewValue = ConfigurationStoredValue.FromJson("\"synthetic-after\"")
         };
 
-        Assert.True(ConfigurationHistoryValuePrivacy.IsSensitive(row, definitions));
-        Assert.False(ConfigurationHistoryValuePrivacy.IsSensitive(row, definitions, showSensitiveValues: true));
+        var classification = ConfigurationUiSensitivity.ClassifyHistoryRow(row, definitions);
+        if (definitionAvailable)
+        {
+            Assert.True(classification.IsSensitive);
+            Assert.False(classification.IsSchemaRemovedField);
+        }
+        else
+        {
+            Assert.False(classification.IsSensitive);
+            Assert.True(classification.IsSchemaRemovedField);
+            Assert.True(classification.HasSchemaDrift);
+        }
+
         var pair = ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
             row.OldValue.Json, row.NewValue.Json, definitionAvailable ? definition : null,
-            "sensitive", "hidden", "before", "after", showSensitiveValues: true);
+            "sensitive", "hidden", "before", "after", revealSensitive: true, revealDrifted: true);
 
         Assert.Contains("synthetic-before", pair.OriginText);
         Assert.Contains("synthetic-after", pair.TargetText);
         Assert.False(pair.HasHiddenChanges);
-        Assert.False(ConfigurationUnifiedVersionValuePrivacy.ShouldHidePath(null, "Unknown.Path", showSensitiveValues: true));
+        Assert.True(ConfigurationUiSensitivity.ClassifyPath(null, "Unknown.Path").IsSchemaRemovedField);
     }
 }

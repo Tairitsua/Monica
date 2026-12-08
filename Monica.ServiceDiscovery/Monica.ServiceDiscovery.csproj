@@ -1,16 +1,15 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
     <PackageDescription>Service registration, leader election, Microsoft endpoint discovery and operational diagnostics for Monica.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\Monica.StateStore\Monica.StateStore.csproj" />
     <ProjectReference Include="..\Monica.Locker\Monica.Locker.csproj" />
-    <ProjectReference Include="..\Monica.UI\Monica.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

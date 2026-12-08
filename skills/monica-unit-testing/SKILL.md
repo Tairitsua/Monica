@@ -18,7 +18,7 @@ Use `Monica.Testing` as the shared toolkit and keep runnable framework tests und
    - Roslyn source-generator semantics: build an in-memory `CSharpCompilation` and run the generator through `GeneratorDriver`.
 3. Put reusable assertions, host helpers, and deterministic boundary doubles in `Monica.Testing`; keep scenario-specific data and doubles in the runnable test project.
 4. Prefer public-surface coverage: module registrations, facades, public models and abstractions, stable providers, and observable side effects.
-5. Use the repository test runner or the relevant test project. Keep processes that share build outputs sequential.
+5. Use the repository test runner or the relevant test project. Keep processes that share build outputs sequential. Runtime tests must restore without UI dependencies. Put workbench state and registration scenarios with their UI project.
 
 ## Host-Owned Scenarios
 

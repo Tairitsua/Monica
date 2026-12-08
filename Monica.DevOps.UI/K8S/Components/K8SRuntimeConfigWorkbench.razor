@@ -1,0 +1,353 @@
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@implements IAsyncDisposable
+@inject IStringLocalizer<K8SUIResource> L
+@inject K8SFacade Facade
+@inject K8SNavigationState Context
+@inject IOptions<ModuleK8SOption> Options
+@inject NavigationManager Navigation
+@inject MoTimeFormatter Time
+
+<K8SFamilyHeader Route="@UIK8SRuntimeConfigPage.PAGE_URL" Title="@L["Workbench:Config:Title"]" Icon="@MoIcons.Sliders"
+                 CaptureTime="@_evidence?.Capture.FetchedAtUtc" PodTotal="@_evidence?.Pods.Length" PodAttention="@(_evidence?.PodAttention ?? 0)"
+                 StatusKey="@CaptureStatus.Key" StatusRole="@CaptureStatus.Role" Busy="@_visit.IsBusy" Retained="@Context.CaptureStale">
+    <Actions>@SaveButton()</Actions>
+    <ChildContent>
+        <MoSemanticCallout Compact="true" Title="@L["Workspace:CfgLifetimeTitle"]" Severity="MoVisualRole.Info">@L["Workspace:CfgLifetimeBody"]</MoSemanticCallout>
+        @if (_visit.Failure is { } failure)
+        {
+            <MoSemanticCallout Compact="true" Title="@L[_visit.ReloadFailed || _visit.Draft is null ? "Workspace:CfgReloadFailedTitle" : "Workspace:CfgSaveFailed"]" Severity="MoVisualRole.Error">
+                @failure
+                @if (_visit.ReloadFailed) { <p>@L["Workspace:CfgReloadFailedBody"]</p> }
+            </MoSemanticCallout>
+        }
+        @if (_visit.Saved && !_visit.IsDirty)
+        {
+            <MoSemanticCallout Compact="true" Title="@L["Workspace:CfgSave"]" Severity="MoVisualRole.Success">
+                @L[_visit.AllowsAllNamespaces ? "Workspace:CfgSavedUnrestricted" : "Workspace:CfgSaved"]
+            </MoSemanticCallout>
+        }
+        @if (_visit.Draft is { } draft)
+        {
+            var normalized = _visit.BuildDraft();
+            var target = normalized.ResolveExecutionTarget();
+            var impact = _evidence is null ? null : new K8SGuardrailImpact(_evidence, normalized, Context.Execution);
+            var unrestricted = normalized.NamespaceScope.Count == 0 && normalized.SensitiveOperationNameRestrictions.Count == 0;
+            var sameEndpoint = Context.DiscoveryNode == target.Address && Context.DiscoveryUser == normalized.UserName;
+            var observed = sameEndpoint ? Context.ObservedNamespaces : null;
+            var sameCaptureEndpoint = _evidence?.Capture.MatchesExecutionTarget(target.Address, normalized.UserName) == true;
+            var missing = observed is null ? 0 : normalized.NamespaceScope.Count(ns => !observed.Contains(ns));
+            var dirty = _visit.ChangedFields;
+
+            <section class="k8-sig k8-cfg-sig" aria-label="@L["Workspace:CfgImpactLabel"]">
+                <K8SDecision Label="@L["Workspace:CfgImpactLabel"]" Badge="@(dirty.Count > 0 ? L["Workspace:CfgDraftBadge"].Value : null)"
+                             Role="@(unrestricted || target.Address.Length == 0 ? MoVisualRole.Warning : MoVisualRole.Primary)"
+                             DisplayClass="@(unrestricted ? "k8-display-word" : null)"
+                             Value="@(unrestricted ? L["Workspace:CfgImpactUnrestricted"].Value : (impact?.AllowedServices.Length ?? normalized.SensitiveOperationNameRestrictions.Count).ToString())"
+                             Unit="@ImpactUnit(unrestricted, impact)">
+                    <Reasons>
+                        @if (impact is not null)
+                        {
+                            var serviceCount = impact.AllowedServices.Length;
+                            var workloadCount = impact.AllowedWorkloads.Length;
+                            <K8SReason Role="MoVisualRole.Success" Label="@L["Workspace:CfgReasonServiceOps"]" Zero="@(serviceCount == 0)"
+                                       Value="@L["Workspace:CfgServiceOpsVal", serviceCount, _evidence!.Services.Length, impact.ServiceBackedCount]" />
+                            <K8SReason Role="MoVisualRole.Primary" Label="@L["Workspace:CfgReasonDirectOps"]" Zero="@(workloadCount == 0)"
+                                       Value="@L["Workspace:CfgDirectOpsVal", workloadCount, _evidence!.Workloads.Length]" />
+                            <K8SReason Role="MoVisualRole.Neutral" Label="@L["Workspace:CfgReasonBlocked"]"
+                                       Value="@L["Workspace:CfgBlockedVal", _evidence!.Services.Length - serviceCount, _evidence.Workloads.Length - workloadCount]" />
+                        }
+                    </Reasons>
+                    <ChildContent>
+                        @MoRichFinding.Compose(L["Workspace:CfgExecutionFinding", "{0}", "{1}", K8SFamilyHeader.SourceName(L, target.Source)],
+                            Mark(MoVisualRole.Info, L["Workspace:CfgFactProviderVal"]), @<code class="mono">@normalized.UserName@@@(target.Address.Length == 0 ? L["Workspace:CfgUnsetNode"].Value : target.Address)</code>)
+                        @if (impact is null)
+                        {
+                            @L["Workspace:CfgPreviewNoCapture"]
+                        }
+                        else if (!impact.InScope)
+                        {
+                            @L["Workspace:DraftExcludesNamespace", _evidence!.Capture.Namespace]
+                        }
+                        else
+                        {
+                            @MoRichFinding.Compose(L["Workspace:CfgImpactFinding", _evidence!.Capture.Namespace, "{0}", "{1}", "{2}"],
+                                Mark(MoVisualRole.Success, $"{impact.AllowedServices.Length}/{_evidence.Services.Length}"),
+                                Mark(MoVisualRole.Neutral, impact.ServiceBackedCount.ToString()),
+                                Mark(MoVisualRole.Primary, $"{impact.AllowedWorkloads.Length}/{_evidence.Workloads.Length}"))
+                            @if (impact.ServiceDelta != 0)
+                            {
+                                <MoValueMark Role="MoVisualRole.Primary">@L["Workspace:CfgServiceDelta", impact.ServiceDelta.ToString("+0;-0;0", CultureInfo.InvariantCulture)]</MoValueMark>
+                            }
+                        }
+                        @if (missing > 0)
+                        { <MoValueMark Role="MoVisualRole.Warning">@L["Workspace:MissingCount", missing]</MoValueMark> }
+                    </ChildContent>
+                </K8SDecision>
+                <K8SFactGrid Items="@ExecutionFacts(normalized, target, observed, missing)" />
+                @if (impact is not null && _evidence is { } evidence && (evidence.Services.Length > 0 || evidence.Workloads.Length > 0))
+                {
+                    var direct = PreviewPath == "workloads";
+                    var candidates = direct ? evidence.Workloads : evidence.Services;
+                    var allowed = direct ? impact.AllowedWorkloads : impact.AllowedServices;
+                    var protectedRows = candidates.Except(allowed).ToArray();
+                    var previewRole = normalized.SensitiveOperationNameRestrictions.Count == 0 ? MoVisualRole.Warning : direct ? MoVisualRole.Primary : MoVisualRole.Success;
+                    <div class="k8-cfg-preview">
+                        <div class="k8-cfg-preview-head">
+                            <div>
+                                <h3>@L["Workspace:CfgPreviewTitle", evidence.Capture.Namespace]</h3>
+                                <p class="k8-cfg-preview-note">
+                                    @L[direct ? "Workspace:CfgPreviewWorkloads" : "Workspace:CfgPreviewServicesNote", allowed.Length, direct ? allowed.Count(IsOrphan) : impact.ServiceBackedCount]
+                                </p>
+                                @if (Context.CaptureStale || !sameCaptureEndpoint)
+                                { <p class="k8-cfg-preview-note">@L["Workspace:CfgCaptureProvenance", Time.Format(evidence.Capture.FetchedAtUtc)]</p> }
+                            </div>
+                            <div class="k8-segments" role="group" aria-label="@L["Workspace:CfgPreviewModeLabel"]">
+                                <button type="button" aria-pressed="@(!direct ? "true" : "false")" @onclick="() => SelectPath(false)">@L["Workspace:CfgPreviewTabServices"]</button>
+                                <button type="button" aria-pressed="@(direct ? "true" : "false")" @onclick="() => SelectPath(true)">@L["Workspace:CfgPreviewTabWorkloads"]</button>
+                            </div>
+                        </div>
+                        <div class="k8-exp-bar" aria-hidden="true">
+                            @if (allowed.Length > 0) { <span class="k8-exp-seg @previewRole.ToCssClass()" style="flex-grow:@allowed.Length"></span> }
+                            @if (protectedRows.Length > 0) { <span class="k8-exp-seg is-light @MoVisualRole.Neutral.ToCssClass()" style="flex-grow:@protectedRows.Length"></span> }
+                        </div>
+                        <div class="k8-cfg-preview-cols">
+                            @ImpactRows(allowed, direct ? L["Workspace:CfgPreviewDirectMatched"] : L["Workspace:CfgPreviewMatched"],
+                                direct ? MoVisualRole.Primary : MoVisualRole.Success, direct, evidence.Capture.Namespace)
+                            @ImpactRows(protectedRows, direct ? L["Workspace:CfgPreviewDirectBlocked"] : L["Workspace:CfgPreviewBlocked"],
+                                MoVisualRole.Neutral, false, evidence.Capture.Namespace)
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="k8-surface k8-cfg-editor" aria-label="@L["Workbench:Config:Title"]">
+                <div class="k8-cfg-grid">
+                    <div class="k8-cfg-group">
+                        @GroupHeading(MoIcons.Terminal, MoVisualRole.Primary, L["Workspace:CfgSecExecution"], L["Workspace:CfgSecExecutionDesc"])
+                        <div class="k8-field">
+                            <label for="k8-exec-node">@L["Workspace:CfgFieldExecNode"]</label>
+                            <input id="k8-exec-node" type="text" class="k8-input mono" spellcheck="false" autocomplete="off"
+                                   aria-describedby="k8-node-help" aria-invalid="@(target.Address.Length == 0 ? "true" : null)"
+                                   @bind="draft.ExecutionNode" @bind:event="oninput" disabled="@_visit.IsBusy" />
+                            <p id="k8-node-help" class="k8-field-help">@L["Workspace:CfgFieldExecFallback"]</p>
+                            @if (target.Address.Length == 0) { <p class="k8-field-err">@L["Workspace:CfgErrExecRequired"]</p> }
+                        </div>
+                        <div class="k8-field-row">
+                            <div class="k8-field">
+                                <label for="k8-ssh-user">@L["Workspace:CfgFieldUser"]</label>
+                                <input id="k8-ssh-user" class="k8-input mono" spellcheck="false" autocomplete="off" aria-describedby="k8-user-help"
+                                       @bind="draft.UserName" @bind:event="oninput" disabled="@_visit.IsBusy" />
+                                <p id="k8-user-help" class="k8-field-help">@L["Workspace:CfgFieldUserHelp"]</p>
+                            </div>
+                            <div class="k8-field">
+                                <label for="k8-ssh-pass">@L["Workspace:CfgFieldPass"]</label>
+                                <div class="k8-pass-wrap">
+                                    <input id="k8-ssh-pass" type="@(_visit.ShowPassword ? "text" : "password")" class="k8-input mono" spellcheck="false"
+                                           autocomplete="new-password" aria-describedby="k8-pass-help"
+                                           aria-invalid="@(string.IsNullOrWhiteSpace(draft.Password) ? "true" : null)"
+                                           @bind="draft.Password" @bind:event="oninput" disabled="@_visit.IsBusy" />
+                                    <button type="button" class="k8-icon-button k8-pass-btn" aria-label="@L[_visit.ShowPassword ? "Workspace:CfgHidePass" : "Workspace:CfgShowPass"]"
+                                            aria-pressed="@(_visit.ShowPassword ? "true" : "false")" @onclick="() => _visit.ShowPassword = !_visit.ShowPassword">
+                                        <MoIcon Icon="@(_visit.ShowPassword ? MoIcons.EyeOff : MoIcons.Eye)" Size="15px" />
+                                    </button>
+                                </div>
+                                <p id="k8-pass-help" class="k8-field-help">@L["Workspace:CfgFieldPassHelp"]</p>
+                                @if (string.IsNullOrWhiteSpace(draft.Password)) { <p class="k8-field-err">@L["Workspace:CfgErrPassRequired"]</p> }
+                            </div>
+                        </div>
+                        <details class="k8-cfg-addr">
+                            <summary>@L["Workspace:CfgAddressesTitle"] <span class="k8-count">@(normalized.MasterNodes.Count + normalized.WorkerNodes.Count)</span></summary>
+                            <div class="k8-cfg-addr-body">
+                                <p class="k8-field-help">@L["Workspace:CfgAddressesNote"]</p>
+                                @TextField("k8-masters", L["Workspace:CfgFieldMasters"], _visit.MasterAddresses, value => _visit.MasterAddresses = value, L["Workspace:CfgMultiHelper"], 3)
+                                @TextField("k8-workers", L["Workspace:CfgFieldWorkers"], _visit.WorkerAddresses, value => _visit.WorkerAddresses = value, L["Workspace:CfgMultiHelper"], 3)
+                            </div>
+                        </details>
+                    </div>
+                    <div class="k8-cfg-group k8-cfg-group--scope">
+                        @GroupHeading(MoIcons.Shield, MoVisualRole.Info, L["Workspace:CfgSecGuardrails"], L["Workspace:CfgSecGuardrailsDesc"])
+                        <div class="k8-field-scope">
+                            @TextField("k8-ns-scope", L["Workspace:CfgFieldNsScope"], _visit.NamespaceScope, value => _visit.NamespaceScope = value, L["Workspace:CfgFieldNsHelp"], 4)
+                            @if (normalized.NamespaceScope.Count == 0)
+                            {
+                                <MoSemanticCallout Compact="true" Title="@L["Workspace:CfgAllNsWarnTitle"]" Severity="MoVisualRole.Warning">@L["Workspace:CfgAllNsWarnBody"]</MoSemanticCallout>
+                            }
+                            else
+                            {
+                                <div class="k8-parsed-chips">
+                                    @foreach (var item in normalized.NamespaceScope)
+                                    {
+                                        var status = observed?.Contains(item);
+                                        <span class="k8-badge mono @(status is null ? MoVisualRole.Neutral.ToCssClass() : status.Value ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Warning.ToCssClass())">
+                                            @item · @L[status is null ? "Workspace:CfgNsUnknown" : status.Value ? "Workspace:CfgNsStatusExists" : "Workspace:CfgNsStatusMissing"]
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="k8-field-scope">
+                            @TextField("k8-kw-scope", L["Workspace:CfgFieldKeywords"], _visit.NameKeywords, value => _visit.NameKeywords = value, L["Workspace:CfgFieldKeywordsHelp"], 4)
+                            @if (normalized.SensitiveOperationNameRestrictions.Count == 0)
+                            {
+                                <MoSemanticCallout Compact="true" Title="@L["Workspace:CfgAllKwWarnTitle"]" Severity="MoVisualRole.Warning" Icon="@MoIcons.Shield">
+                                    @L["Workspace:CfgAllKwWarnBody"]
+                                </MoSemanticCallout>
+                            }
+                            else
+                            {
+                                <div class="k8-parsed-chips">
+                                    @foreach (var keyword in normalized.SensitiveOperationNameRestrictions)
+                                    { <span class="k8-badge mono @MoVisualRole.Primary.ToCssClass()">@keyword</span> }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <footer class="k8-cfg-foot">
+                    <div class="k8-draft-state @(dirty.Count > 0 ? "is-dirty " + MoVisualRole.Warning.ToCssClass() : MoVisualRole.Success.ToCssClass())">
+                        <i class="k8-dot" aria-hidden="true"></i>
+                        <span>@(dirty.Count == 0 ? L["Workspace:CfgDiffClean"] : L["Workspace:CfgDiff", dirty.Count, string.Join(", ", dirty.Select(FieldName))])</span>
+                    </div>
+                    <div class="k8-cfg-foot-acts">
+                        <MudButton StartIcon="@MoIcons.Undo" Class="k8-button" Variant="Variant.Outlined" Size="Size.Small"
+                                   Disabled="@_visit.IsBusy" OnClick="LoadAsync">@L["Workspace:CfgDiscard"]</MudButton>
+                        @SaveButton()
+                    </div>
+                </footer>
+            </section>
+        }
+        else
+        {
+            <div class="k8-surface">
+                <K8SFilteredEmpty Loading="@_visit.IsBusy" Title="@L[_visit.IsBusy ? "Workspace:CfgLoading" : "Workspace:CfgReloadFailedTitle"]"
+                                  Description="@_visit.Failure" ActionLabel="@L["Workspace:CfgDiscard"]" Action="@(_visit.IsBusy ? default : EventCallback.Factory.Create(this, LoadAsync))" />
+            </div>
+        }
+    </ChildContent>
+</K8SFamilyHeader>
+
+@code {
+    [Parameter] public string? NamespaceHint { get; set; }
+    [Parameter] public string? KindHint { get; set; }
+    [Parameter] public string? SearchHint { get; set; }
+    [Parameter] public string? PreviewPath { get; set; }
+
+    private K8SRuntimeConfigVisitController _visit = null!;
+    private K8SNamespaceEvidence? _evidence;
+    private bool _disposed;
+    private bool CanSave => !_visit.IsBusy && _visit.IsDirty && _visit.Draft is not null &&
+        _visit.BuildDraft() is { ResolvedExecutionNode.Length: > 0 } draft && !string.IsNullOrWhiteSpace(draft.Password);
+
+    private (string Key, MoVisualRole Role) CaptureStatus => _evidence is null
+        ? ("Workspace:NoCapture", MoVisualRole.Neutral)
+        : Context.CaptureStale ? ("Workspace:StatusStale", MoVisualRole.Warning) : ("Workspace:StatusLive", MoVisualRole.Success);
+
+    protected override Task OnInitializedAsync()
+    {
+        if (Context.Evidence is { } retained) _evidence = new(retained);
+        if (!string.IsNullOrEmpty(NamespaceHint)) Context.Namespace = NamespaceHint;
+        _visit = new(Facade, () => _disposed ? Task.CompletedTask : InvokeAsync(StateHasChanged));
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        await _visit.LoadAsync();
+        if (!_disposed && _visit.Failure is null && _visit.Draft is not null) UpdateContext();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanSave) return;
+        await _visit.SaveAsync();
+        if (!_disposed && _visit.Saved) UpdateContext();
+    }
+
+    private void UpdateContext()
+    {
+        var next = K8SWorkspaceContext.From(_visit.BuildDraft());
+        if (Context.Execution is { } previous && (previous.Node != next.Node || previous.UserName != next.UserName) && Context.Evidence is not null)
+            Context.CaptureStale = true;
+        Context.Execution = next;
+    }
+
+    private void SelectPath(bool direct)
+    {
+        var uri = Navigation.GetUriWithQueryParameter("path", direct ? "workloads" : null);
+        if (uri != Navigation.Uri) Navigation.NavigateTo(uri, replace: true);
+    }
+
+    private string ImpactUnit(bool unrestricted, K8SGuardrailImpact? impact) => unrestricted
+        ? L["Workspace:CfgImpactUnrestrictedUnit"] : impact is not null
+            ? L["Workspace:CfgImpactUnit", _evidence!.Services.Length, _evidence.Capture.Namespace] : L["Workspace:CfgFactKeywords"];
+
+    private IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> ExecutionFacts(K8SRuntimeConfig draft,
+        (string Address, K8SExecutionNodeSource Source) target, IReadOnlySet<string>? observed, int missing) =>
+    [
+        (L["Workspace:CfgFactExec"], target.Address.Length > 0 ? target.Address : "—",
+            target.Source == K8SExecutionNodeSource.Explicit ? MoVisualRole.Info : target.Source == K8SExecutionNodeSource.Missing ? MoVisualRole.Error : MoVisualRole.Warning,
+            $"{draft.UserName} · {K8SFamilyHeader.SourceName(L, target.Source)}"),
+        (L["Workspace:CfgFactProvider"], L["Workspace:CfgFactProviderVal"], MoVisualRole.Neutral,
+            L["Workspace:CfgFactProviderSub", Options.Value.SshPort, Options.Value.CommandTimeoutSeconds, Options.Value.KubectlCommand]),
+        (L["Workspace:CfgFactNsScope"], draft.NamespaceScope.Count == 0 ? L["Workspace:CfgAllAllowed"] : L["Workspace:CfgCountConfigured", draft.NamespaceScope.Count],
+            draft.NamespaceScope.Count == 0 || missing > 0 ? MoVisualRole.Warning : observed is null ? MoVisualRole.Neutral : MoVisualRole.Success,
+            missing > 0 ? L["Workspace:MissingCount", missing] : draft.NamespaceScope.Count == 0
+                ? L["Workspace:CfgAllNsWarnTitle"] : string.Join(", ", draft.NamespaceScope)),
+        (L["Workspace:CfgFactKeywords"], draft.SensitiveOperationNameRestrictions.Count == 0 ? L["Workspace:CfgAllNames"] : L["Workspace:CfgCountConfigured", draft.SensitiveOperationNameRestrictions.Count],
+            draft.SensitiveOperationNameRestrictions.Count == 0 ? MoVisualRole.Warning : MoVisualRole.Primary,
+            draft.SensitiveOperationNameRestrictions.Count == 0 ? L["Workspace:CfgAllKwWarnTitle"] : string.Join(", ", draft.SensitiveOperationNameRestrictions))
+    ];
+
+    private string FieldName(K8SRuntimeConfigField field) => L[$"Workspace:ChangedField:{field}"];
+    private static RenderFragment Mark(MoVisualRole role, string text) => @<MoValueMark Role="@role">@text</MoValueMark>;
+    private RenderFragment SaveButton() => @<MudButton Class="k8-button" Color="Color.Primary" Variant="Variant.Filled"
+        StartIcon="@MoIcons.Save" Size="Size.Small" Disabled="@(!CanSave)" OnClick="SaveAsync">@L["Workspace:CfgSave"]</MudButton>;
+
+    private static RenderFragment GroupHeading(string icon, MoVisualRole role, string title, string description) => @<div class="k8-cfg-ghead">
+        <span class="k8-empty-icon @role.ToCssClass()"><MoIcon Icon="@icon" Size="18px" /></span>
+        <div><h2>@title</h2><p>@description</p></div>
+    </div>;
+
+    private RenderFragment TextField(string id, string label, string text, Action<string> update, string help, int rows) => @<div class="k8-field">
+        <label for="@id">@label</label>
+        <textarea id="@id" rows="@rows" class="k8-textarea mono" spellcheck="false" aria-describedby="@(id + "-help")"
+                  disabled="@_visit.IsBusy" @oninput="e => update(e.Value?.ToString() ?? string.Empty)" value="@text"></textarea>
+        <p class="k8-field-help" id="@(id + "-help")">@help</p>
+    </div>;
+
+    private RenderFragment ImpactRows(K8SResourceSummary[] rows, string caption, MoVisualRole role, bool tagOrphans, string ns) => @<div>
+        <span class="k8-cfg-plabel @role.ToCssClass()"><i class="k8-swatch" aria-hidden="true"></i>@caption (@rows.Length)</span>
+        <div class="k8-cfg-pchips">
+            @if (rows.Length == 0) { <span class="k8-muted">—</span> }
+            @foreach (var row in rows.Take(10))
+            {
+                <span class="k8-cfg-ptag mono @role.ToCssClass()">
+                    <K8SResourceName Name="@row.Name" Namespace="@ns" Compact="true" />
+                    @if (tagOrphans && IsOrphan(row)) { <small class="k8-cfg-ptag-note"> · @L["Workspace:BadgeOrphan"]</small> }
+                </span>
+            }
+        </div>
+        @if (rows.Length > 10)
+        {
+            <details class="k8-cfg-impact-more">
+                <summary>@L["Workspace:CfgShowRemaining", rows.Length - 10]</summary>
+                <div class="k8-cfg-pchips">
+                    @foreach (var row in rows.Skip(10))
+                    {
+                        <span class="k8-cfg-ptag mono @role.ToCssClass()">
+                            <K8SResourceName Name="@row.Name" Namespace="@ns" Compact="true" />
+                            @if (tagOrphans && IsOrphan(row)) { <small class="k8-cfg-ptag-note"> · @L["Workspace:BadgeOrphan"]</small> }
+                        </span>
+                    }
+                </div>
+            </details>
+        }
+    </div>;
+
+    public ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        return _visit.DisposeAsync();
+    }
+}

@@ -1,4 +1,3 @@
-using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.State;
 using Monica.Core.Results;
@@ -7,9 +6,20 @@ namespace Monica.Configuration.UI.Support;
 
 internal static class ConfigurationReviewCommands
 {
-    internal static async Task<Result<IReadOnlyList<ConfigurationMutationCommand>>> BuildCommandsAsync(ConfigurationFacade facade, IReadOnlyList<PendingChange> changes, string missingSourceText)
+    /// <summary>
+    /// Builds mutation commands strictly from the frozen concurrency tokens captured on each staged change.
+    /// </summary>
+    internal static Result<IReadOnlyList<ConfigurationMutationCommand>> BuildCommands(
+        IReadOnlyList<PendingChange> changes,
+        string missingSourceText,
+        string missingRevisionText,
+        string driftedBaselineText)
     {
-        var revisions = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        if (changes.Any(static change => change.IsBaselineDrifted))
+        {
+            return Result.Failure<IReadOnlyList<ConfigurationMutationCommand>>(driftedBaselineText);
+        }
+
         var commands = new List<ConfigurationMutationCommand>(changes.Count);
         foreach (var change in changes)
         {
@@ -21,22 +31,15 @@ internal static class ConfigurationReviewCommands
                     return Result.Failure<IReadOnlyList<ConfigurationMutationCommand>>(missingSourceText);
                 }
 
-                if (!revisions.TryGetValue(change.SourceKey, out var revision))
+                if (string.IsNullOrWhiteSpace(change.ExpectedSourceRevision))
                 {
-                    var revisionResult = await facade.GetSourceRevisionAsync(change.SourceKey);
-                    revision = revisionResult.Data;
-                    if (revisionResult.IsFailure())
-                    {
-                        return Result.FromFailure<IReadOnlyList<ConfigurationMutationCommand>>(revisionResult);
-                    }
-
-                    revisions[change.SourceKey] = revision;
+                    return Result.Failure<IReadOnlyList<ConfigurationMutationCommand>>(missingRevisionText);
                 }
 
                 target = new ConfigurationExternalSourceMutationTarget
                 {
                     SourceKey = change.SourceKey,
-                    ExpectedRevision = revision
+                    ExpectedRevision = change.ExpectedSourceRevision
                 };
             }
             else
@@ -55,6 +58,7 @@ internal static class ConfigurationReviewCommands
                 MutationKind = change.MutationKind,
                 Value = change.NewValue,
                 ExpectedSchemaVersion = change.ExpectedSchemaVersion,
+                ExpectedSchemaHash = change.ExpectedSchemaHash,
                 Target = target
             });
         }

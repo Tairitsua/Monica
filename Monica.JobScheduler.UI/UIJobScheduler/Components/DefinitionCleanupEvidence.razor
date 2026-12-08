@@ -107,6 +107,6 @@
         { SchedulerScopeKey = string.Empty, OwnerKey = id.OwnerKey, JobKey = id.JobKey });
     private RenderFragment Check(string label, bool passed, bool decision) => @<li class="@((passed ? MoVisualRole.Success : MoVisualRole.Warning).ToCssClass())">
         <span class="cleanup-role-tile"><MoIcon Icon="@(passed ? MoIcons.Check : MoIcons.Hourglass)" Size="16px" /></span>
-        <span>@label</span><span class="cleanup-status">@L[passed ? "Cleanup:Passed" : decision ? "Cleanup:NeedsDecision" : "Cleanup:Protected"]</span>
+        <span>@label</span><span class="cleanup-status cleanup-status--pill">@L[passed ? "Cleanup:Passed" : decision ? "Cleanup:NeedsDecision" : "Cleanup:Protected"]</span>
     </li>;
 }

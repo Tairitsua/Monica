@@ -251,7 +251,7 @@ public sealed record ConfigurationUnifiedVersionApplyMutation
     public ConfigurationMutationKind MutationKind { get; init; }
 
     /// <summary>
-    /// Gets the current JSON observed for this path when it is safe to expose in the plan. This is normally the
+    /// Gets the current JSON observed for this path. This is normally the
     /// effective value and can be the durable source value for a runtime/source mismatch.
     /// </summary>
     public string? CurrentJson { get; init; }
@@ -366,14 +366,12 @@ public sealed record ConfigurationUnifiedVersionValidationIssue
     public IReadOnlyList<ConfigurationValidationRule> ValidationRules { get; init; } = [];
 
     /// <summary>
-    /// Gets whether the incompatible value sits under a schema node marked sensitive, which is why its
-    /// path and developer detail are withheld.
+    /// Gets whether the location or the failing rule is sensitive for presentation.
     /// </summary>
     public bool IsSensitive { get; init; }
 
     /// <summary>
-    /// Gets whether the path and developer detail were withheld because the affected path is sensitive,
-    /// or because the current schema can no longer resolve it so its sensitivity is unknown.
+    /// Gets whether the producer withheld details. Workbench previews provide the original path, reason and rules.
     /// </summary>
     public bool DetailsHidden { get; init; }
 }

@@ -532,12 +532,13 @@ public partial class ConfigurationHistoryPage
 
         var lines = new List<string>
         {
-            L["History:PathTooltip:LogicalPath", row.DisplayPath.ToCanonicalString()]
+            L["History:PathTooltip:LogicalPath", ConfigurationUiSensitivity.DisplayPath(row.DisplayPath, definition?.Root)]
         };
 
         if (!string.IsNullOrWhiteSpace(configurationPath))
         {
-            lines.Add(L["History:PathTooltip:ConfigurationPath", configurationPath]);
+            lines.Add(L["History:PathTooltip:ConfigurationPath",
+                ConfigurationUiSensitivity.DisplayProjectedPath(configurationPath, row.DisplayPath, definition?.Root) ?? string.Empty]);
         }
 
         if (node is not null)

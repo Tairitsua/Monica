@@ -29,6 +29,9 @@ public sealed record ConfigurationSourceChain
     /// </summary>
     public required string ConfigurationPath { get; init; }
 
+    /// <summary>The provider whose explicit null or empty ancestor blocks this path when it has no winning value.</summary>
+    public ConfigurationSourceDescriptor? AncestorBarrierSource { get; init; }
+
     /// <summary>
     /// Gets the source values ordered from highest priority to lowest priority.
     /// </summary>
@@ -49,7 +52,7 @@ public sealed record ConfigurationSourceValue
     public required ConfigurationSourceDescriptor Source { get; init; }
 
     /// <summary>
-    /// Gets the source value. Sensitive values are null unless the read explicitly requests disclosure.
+    /// Gets the source value.
     /// </summary>
     public string? DisplayValue { get; init; }
 
@@ -59,7 +62,7 @@ public sealed record ConfigurationSourceValue
     public bool IsEffective { get; init; }
 
     /// <summary>
-    /// Gets whether the schema marks this value as sensitive, even when disclosure was requested.
+    /// Gets whether the schema marks this value as sensitive.
     /// </summary>
     public bool IsSensitive { get; init; }
 }
@@ -157,12 +160,12 @@ public sealed record ConfigurationSourceInventoryItem
     public string? NodeLabel { get; init; }
 
     /// <summary>
-    /// Gets the source value. Sensitive values are null unless the read explicitly requests disclosure.
+    /// Gets the source value.
     /// </summary>
     public string? DisplayValue { get; init; }
 
     /// <summary>
-    /// Gets whether the schema marks this value as sensitive, even when disclosure was requested.
+    /// Gets whether the schema marks this value as sensitive.
     /// </summary>
     public bool IsSensitive { get; init; }
 
@@ -179,7 +182,7 @@ public sealed record ConfigurationSourceInventoryItem
 }
 
 /// <summary>
-/// Describes a normalized configuration file payload with sensitive values masked by default.
+/// Describes a normalized configuration file payload.
 /// </summary>
 public sealed record ConfigurationSourceFileView
 {
@@ -189,14 +192,10 @@ public sealed record ConfigurationSourceFileView
     public required ConfigurationSourceDescriptor Source { get; init; }
 
     /// <summary>
-    /// Gets normalized JSON content. Known sensitive paths are redacted unless disclosure was requested.
+    /// Gets normalized JSON content.
     /// </summary>
     public required string Content { get; init; }
 
-    /// <summary>
-    /// Gets whether sensitive managed values were redacted.
-    /// </summary>
-    public bool HasRedactions { get; init; }
 }
 
 /// <summary>

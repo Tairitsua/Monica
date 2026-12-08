@@ -40,6 +40,8 @@ public partial class ConfigurationDefinitionQuickView
     private bool _fieldHistoryOnly;
     private int _activeTab = LiveTab;
     private long _focusGeneration;
+    private readonly HashSet<string> _revealedCodeIssues = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _expandedRemovedHistory = new(StringComparer.Ordinal);
 
     /// <summary>Gets or sets the stable definition key inspected in this sheet.</summary>
     [Parameter, EditorRequired] public string DefinitionKey { get; set; } = string.Empty;
@@ -116,10 +118,10 @@ public partial class ConfigurationDefinitionQuickView
         await _lifetime.RunAsync(async token =>
         {
             var nested = FocusedValue is null
-                ? Facade.GetEffectiveValueAsync(DefinitionKey, path, Visibility.ShowSensitiveValues)
+                ? Facade.GetEffectiveValueAsync(DefinitionKey, path)
                 : null;
             var chain = state.Definition.Origin == ConfigurationDefinitionOrigin.LocalScan
-                ? Facade.GetSourceChainAsync(DefinitionKey, path, Visibility.ShowSensitiveValues)
+                ? Facade.GetSourceChainAsync(DefinitionKey, path)
                 : null;
 
             var valueResult = nested is null ? null : await nested;
@@ -136,7 +138,7 @@ public partial class ConfigurationDefinitionQuickView
 
     private async Task LoadDefinitionAsync(CancellationToken token)
     {
-        var state = Facade.GetDefinitionStateAsync(DefinitionKey, Visibility.ShowSensitiveValues);
+        var state = Facade.GetDefinitionStateAsync(DefinitionKey);
         var history = Facade.QueryHistoryPageAsync(new() { DefinitionKey = DefinitionKey, PageSize = HistoryPageSize });
         await Task.WhenAll(state, history);
         token.ThrowIfCancellationRequested();
@@ -264,13 +266,16 @@ public partial class ConfigurationDefinitionQuickView
         return path;
     }
 
-    private static string FieldName(ConfigurationEffectiveValue value, ConfigurationNodeDefinition? node) =>
-        value.LogicalPath.Segments.LastOrDefault() switch
+    private string FieldName(ConfigurationEffectiveValue value, ConfigurationNodeDefinition? node)
+    {
+        var path = ConfigurationUiSensitivity.MaskPath(value.LogicalPath, _state?.Definition.Root);
+        return path.Segments.LastOrDefault() switch
         {
             DictionaryKeySegment key => key.Key,
-            ListItemKeySegment or ListIndexSegment => value.LogicalPath.ToCanonicalString(),
-            _ => node?.DisplayName ?? node?.Name ?? value.LogicalPath.ToCanonicalString()
+            ListItemKeySegment or ListIndexSegment => path.ToCanonicalString(),
+            _ => node?.DisplayName ?? node?.Name ?? path.ToCanonicalString()
         };
+    }
 
     private static string ShortType(string name)
     {
@@ -319,23 +324,71 @@ public partial class ConfigurationDefinitionQuickView
 
     private PendingChange? FindDraft(ConfigurationEffectiveValue value) => Drafts.Get(DefinitionKey, value.LogicalPath);
 
-    private string DraftValue(ConfigurationEffectiveValue value, PendingChange draft) =>
-        Visibility.ShouldMask(value.IsSensitive || draft.IsSensitive)
-            ? L["State:Value:Sensitive"].Value : draft.NewDisplayValue ?? draft.NewValue.Json;
+    private static bool IsValueSensitive(ConfigurationDefinition definition, ConfigurationEffectiveValue value) =>
+        value.IsSensitive || ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(definition.Root, value.LogicalPath);
 
-    private string AuditValue(ConfigurationValueHistory record, ConfigurationStoredValue? value)
+    private bool IsContributionSensitive(ConfigurationSourceValue contribution)
     {
-        if (value is null) return "—";
-        return ConfigurationHistoryValuePrivacy.IsSensitive(record, _auditDefinitions, Visibility.ShowSensitiveValues)
-            ? L["State:Value:Sensitive"].Value : value.Json;
+        if (!ConfigurationUiSensitivity.HasNonEmptyDisplayValue(contribution.DisplayValue))
+        {
+            return false;
+        }
+
+        return contribution.IsSensitive
+               || (_state is { Definition: var definition }
+                   && _focusedPath is not null
+                   && ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(definition.Root, _focusedPath));
     }
 
-    private string Display(ConfigurationEffectiveValue value)
+    private static bool IsSensitiveRuntimeCodeIssue(ConfigurationDefinition definition, ConfigurationRuntimeValidationIssue issue) =>
+        issue.Kind == ConfigurationValidationIssueKind.Code
+        && (issue.IsSensitive || ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(definition.Root, issue.LogicalPath));
+
+    private void ToggleCodeIssue(string key)
     {
-        if (Visibility.ShouldMask(value.IsSensitive)) return L["State:Value:Sensitive"];
-        if (value.SnapshotValue?.Json is not { Length: > 0 } json) return value.DisplayValue ?? L["Value:States:Empty"];
+        if (!_revealedCodeIssues.Remove(key)) _revealedCodeIssues.Add(key);
+    }
+
+    private void ToggleRemovedHistory(string historyId)
+    {
+        if (!_expandedRemovedHistory.Remove(historyId)) _expandedRemovedHistory.Add(historyId);
+    }
+
+    private string? RawDraftValue(PendingChange draft)
+    {
+        if (draft.MutationKind == ConfigurationMutationKind.Remove)
+        {
+            return L["Mutation:Kinds:Remove"].Value;
+        }
+
+        if (draft.IsSensitive)
+        {
+            return UnwrapJsonScalar(draft.NewValue.Json);
+        }
+
+        return draft.NewDisplayValue ?? draft.NewValue.Json;
+    }
+
+    private string? RawCandidateDisplay(ConfigurationEffectiveValue value)
+    {
+        return value.StartupCandidate?.DisplayValue;
+    }
+
+    private string? RawDisplay(ConfigurationDefinition definition, ConfigurationEffectiveValue value)
+    {
+        if (value.SnapshotValue?.Json is not { Length: > 0 } json)
+        {
+            return value.DisplayValue;
+        }
+
+        if (json is "null") return null;
         if (json is "true" or "false") return json;
-        if (json[0] is not ('{' or '[')) return value.DisplayValue ?? json;
+        if (json[0] is not ('{' or '[')) return value.DisplayValue ?? UnwrapJsonScalar(json);
+
+        if (IsValueSensitive(definition, value))
+        {
+            return json;
+        }
 
         using var document = JsonDocument.Parse(json);
         if (document.RootElement.ValueKind == JsonValueKind.Object)
@@ -346,9 +399,30 @@ public partial class ConfigurationDefinitionQuickView
                 return L["Console:QuickView:Collection", entries.Length, string.Join(", ", entries.Select(entry => entry.Name))];
             return string.Join(", ", entries.Select(entry => $"{entry.Name}={entry.Value}"));
         }
+
         if (document.RootElement.EnumerateArray().Any(item => item.ValueKind is JsonValueKind.Object or JsonValueKind.Array))
             return L["Console:QuickView:ListCount", document.RootElement.GetArrayLength()];
         return $"[{string.Join(", ", document.RootElement.EnumerateArray())}]";
+    }
+
+    private static string? UnwrapJsonScalar(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return document.RootElement.ValueKind switch
+            {
+                JsonValueKind.Null => null,
+                JsonValueKind.String => document.RootElement.GetString(),
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                _ => json
+            };
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
     }
 
     private void Dismiss()

@@ -29,6 +29,12 @@ public abstract class Skill
     /// <summary>
     /// Module strategy types that must be loaded for this skill to be available.
     /// </summary>
+    /// <remarks>
+    /// The skill system constructs every discovered skill first and evaluates this property afterwards, so a skill
+    /// that is skipped here has already been constructed. A constructor must therefore not require services that
+    /// only the listed modules register; a tool that needs them resolves them from the
+    /// <see cref="System.IServiceProvider"/> supplied when the tool is invoked.
+    /// </remarks>
     public virtual IReadOnlySet<Type> RequiredModules => FrozenSet<Type>.Empty;
 
     /// <summary>

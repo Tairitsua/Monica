@@ -436,6 +436,34 @@ public sealed class JobExecutionsPageStateTests
         Assert.Equal(TimeSpan.FromHours(hours), before.AddTicks(1) - after);
     }
 
+    [Fact]
+    public async Task LoadTableAsync_WhenOwnerScopeChanges_ShouldPreserveExactOwnerAndOnlyReportAcceptedPageEvidence()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var boundary = new ExecutionStateTestBoundary();
+        await boundary.SeedAsync(token);
+        await boundary.EnqueueAsync(ExecutionStateTestBoundary.ExactInstance, token);
+        await boundary.ClaimAsync(token);
+        boundary.Clock.Now = boundary.Clock.Now.AddSeconds(15);
+        await boundary.EnqueueAsync("queued-record", token);
+        await using var state = boundary.CreatePage();
+
+        state.ApplyInitialQuery(null, null, ownerKey: ExecutionStateTestBoundary.Owner);
+        await state.LoadTableAsync(Table(), token);
+
+        Assert.Equal(ExecutionStateTestBoundary.Owner, state.LoadedQuery?.OwnerKey);
+        Assert.Equal(ExecutionStateTestBoundary.Owner, Assert.Single(state.ObservedOwnerKeys));
+        Assert.Equal(TimeSpan.FromSeconds(15), state.MaximumPageDuration);
+
+        state.ApplyInitialQuery(null, null, ownerKey: "another-owner");
+        await state.LoadTableAsync(Table(), token);
+
+        Assert.Equal("another-owner", state.LoadedQuery?.OwnerKey);
+        Assert.Empty(state.ObservedOwnerKeys);
+        Assert.Null(state.MaximumPageDuration);
+        Assert.True(state.HasLoadedSnapshot);
+    }
+
     private static TableState Table(JobExecutionSortField sort = JobExecutionSortField.CreatedAtUtc, bool descending = true) => new()
     {
         PageSize = 10, SortLabel = sort.ToString(), SortDirection = descending ? SortDirection.Descending : SortDirection.Ascending

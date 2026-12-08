@@ -19,7 +19,7 @@ public sealed class ConfigurationStartupSourceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task InspectStartup_WhenDeploymentChanges_ShouldPreserveFrozenProvenanceAndMaskNestedSecrets(bool environmentFile)
+    public async Task InspectStartup_WhenDeploymentChanges_ShouldPreserveFrozenProvenanceAndReadNestedSecrets(bool environmentFile)
     {
         var directory = Path.Combine(Path.GetTempPath(), $"monica-startup-sources-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -58,7 +58,7 @@ public sealed class ConfigurationStartupSourceTests
                 deploymentSource.Kind.Should().Be(ConfigurationSourceKind.JsonFile);
                 deploymentSource.IsWritable.Should().BeFalse();
                 var file = await inspector.GetSourceFileViewAsync(deploymentSource.SourceKey, TestContext.Current.CancellationToken);
-                file.Content.Should().Contain("original").And.NotContain("dictionary-secret").And.NotContain("list-secret");
+                file.Content.Should().Contain("original").And.Contain("dictionary-secret").And.Contain("list-secret");
                 var originalFile = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
                 var writer = new ConfigurationJsonFileSourceWriter();
                 var write = () => writer.WriteAsync(deploymentSource, "UnrelatedManaged:Enabled", ConfigurationMutationKind.Set,
@@ -76,8 +76,8 @@ public sealed class ConfigurationStartupSourceTests
             var credential = LogicalPath.FromProperties("Credentials").Append(new DictionaryKeySegment("main"))
                 .Append(new PropertySegment("Token"));
             var item = LogicalPath.FromProperties("Items").Append(new ListIndexSegment(0)).Append(new PropertySegment("Token"));
-            var masked = inspector.GetSourceChains(definition, [LogicalPath.Root, credential, item]);
-            var disclosed = inspector.GetSourceChain(definition, credential, includeSensitive: true);
+            var chains = inspector.GetSourceChains(definition, [LogicalPath.Root, credential, item]);
+            var disclosed = inspector.GetSourceChain(definition, credential);
 
             name.Kind.Should().Be(ConfigurationKind.Startup);
             name.StartupActualValue!.DisplayValue.Should().Be("original");
@@ -88,18 +88,10 @@ public sealed class ConfigurationStartupSourceTests
             actualSource.PhysicalPath.Should().Be(path);
             actualSource.IsWritable.Should().BeFalse();
             actualSource.Optional.Should().BeFalse();
-            foreach (var chain in masked)
-            {
-                chain.StartupActualValue!.IsSensitive.Should().BeTrue();
-                chain.StartupActualValue.DisplayValue.Should().BeNull();
-                chain.StartupActualValue.StartupCandidate!.DisplayValue.Should().BeNull();
-                foreach (var value in chain.StartupValues.Concat(chain.Values))
-                {
-                    if (value.DisplayValue is null) continue;
-                    value.DisplayValue.Should().NotContain("dictionary-secret");
-                    value.DisplayValue.Should().NotContain("list-secret");
-                }
-            }
+            chains[0].StartupActualValue!.IsSensitive.Should().BeFalse();
+            chains[0].StartupActualValue!.SnapshotValue!.Json.Should().Contain("dictionary-secret");
+            chains[1].StartupActualValue!.IsSensitive.Should().BeTrue();
+            chains[2].StartupActualValue!.DisplayValue.Should().Be("list-secret");
             disclosed.StartupActualValue!.DisplayValue.Should().Be("dictionary-secret");
             disclosed.StartupActualValue.StartupCandidate!.DisplayValue.Should().Be("changed-dictionary-secret");
             reader.Get<StartupSourceOptions>().Name.Should().Be("original");

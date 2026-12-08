@@ -26,8 +26,11 @@ public sealed class AuthorizationRegistrationTests
 
     private sealed class PermissionFactory : MonicaTestApplicationFactory<AuthorizationRegistrationTests>
     {
-        protected override void ConfigureMonica(IMonicaBuilder builder) =>
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddAuthorization<Permission>("permissions");
+        }
     }
 
     public enum Permission

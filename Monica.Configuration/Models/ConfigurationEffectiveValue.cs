@@ -30,11 +30,11 @@ public sealed record ConfigurationEffectiveValue
     public string? ConfigurationPath { get; init; }
 
     /// <summary>
-    /// Gets the effective display value. Sensitive values are omitted unless the read explicitly requests disclosure.
+    /// Gets the effective display value. Workbench callers control disclosure.
     /// </summary>
     public string? DisplayValue { get; init; }
 
-    /// <summary>Typed effective snapshot for JSON comparison. Missing and undisclosed values return null.
+    /// <summary>Typed effective snapshot for JSON comparison. Missing values return null.
     /// A present JSON null retains its stored representation.</summary>
     public ConfigurationStoredValue? SnapshotValue { get; init; }
 

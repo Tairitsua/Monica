@@ -20,10 +20,8 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
 {
     private readonly string _rootDirectory = Path.Combine(Path.GetTempPath(), $"monica-source-inspector-tests-{Guid.NewGuid():N}");
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ReadSources_WhenSensitiveDisclosureIsSelected_ShouldUseItForChainsInventoriesAndFiles(bool includeSensitive)
+    [Fact]
+    public async Task ReadSources_ReturnsOriginalValuesInChainsInventoriesAndFiles()
     {
         Directory.CreateDirectory(_rootDirectory);
         await File.WriteAllTextAsync(Path.Combine(_rootDirectory, "disclosure.json"),
@@ -35,26 +33,24 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
         var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(DisclosureOptions));
         var inspector = CreateInspector(configuration, definition);
 
-        var chain = inspector.GetSourceChain(definition, LogicalPath.FromProperties("Password"), includeSensitive);
-        var root = inspector.GetSourceChain(definition, LogicalPath.Root, includeSensitive);
-        var inventory = (await inspector.GetSourceInventoriesAsync(TestContext.Current.CancellationToken, includeSensitive)).Single();
+        var chain = inspector.GetSourceChain(definition, LogicalPath.FromProperties("Password"));
+        var root = inspector.GetSourceChain(definition, LogicalPath.Root);
+        var inventory = (await inspector.GetSourceInventoriesAsync(TestContext.Current.CancellationToken)).Single();
         var file = await inspector.GetSourceFileViewAsync(inspector.GetSources().Single().SourceKey,
-            TestContext.Current.CancellationToken, includeSensitive);
+            TestContext.Current.CancellationToken);
 
         chain.Values.Single().IsSensitive.Should().BeTrue();
-        chain.Values.Single().DisplayValue.Should().Be(includeSensitive ? "synthetic-secret" : null);
+        chain.Values.Single().DisplayValue.Should().Be("synthetic-secret");
         inventory.Items.Single(item => item.ConfigurationPath == "Disclosure:Password").DisplayValue
-            .Should().Be(includeSensitive ? "synthetic-secret" : null);
+            .Should().Be("synthetic-secret");
         inventory.Items.Single(item => item.ConfigurationPath == "Disclosure:ConsumerOriginator").DisplayValue
             .Should().Be("ordinary-value");
-        file.HasRedactions.Should().Be(!includeSensitive);
         foreach (var json in new[] { root.Values.Single().DisplayValue!, file.Content })
         {
             json.Should().Contain("ordinary-value");
             foreach (var marker in new[] { "synthetic-secret", "nested-secret", "list-secret" })
             {
-                if (includeSensitive) json.Should().Contain(marker);
-                else json.Should().NotContain(marker);
+                json.Should().Contain(marker);
             }
         }
     }

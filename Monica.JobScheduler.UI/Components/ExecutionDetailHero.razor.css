@@ -1,4 +1,8 @@
-.execution-detail-hero { display: grid; gap: 8px; min-width: 0; }
+.execution-detail-hero { --execution-tone: var(--mud-palette-text-secondary); display: grid; gap: 8px; min-width: 0; padding: 16px 18px; border-radius: var(--mo-radius-tile, 10px); background: var(--mud-palette-background); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); }
+.execution-detail-hero[data-state="running"] { --execution-tone: var(--mud-palette-info); }
+.execution-detail-hero[data-state="succeeded"] { --execution-tone: var(--mud-palette-success); }
+.execution-detail-hero[data-state="failed"] { --execution-tone: var(--mud-palette-error); }
+.execution-detail-hero[data-state="skipped"] { --execution-tone: var(--mud-palette-warning); }
 .execution-detail-hero__label, .execution-detail-hero__note { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12.5px; line-height: 1.65; }
 .execution-detail-hero__duration { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 10px; min-width: 0; font: 400 clamp(30px,8vw,42px)/1.1 var(--mo-font-family-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .execution-detail-hero__duration > span { display: inline-flex; align-items: baseline; gap: 6px; }
@@ -7,3 +11,10 @@
 .execution-detail-hero__skip > span { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 6px; background: color-mix(in srgb,var(--mud-palette-warning) 10%,transparent); color: color-mix(in srgb,var(--mud-palette-warning) 78%,var(--mud-palette-text-primary)); }
 .execution-detail-hero__skip b { font-size: 13px; font-weight: 600; }
 .execution-detail-hero__skip p { margin: 3px 0 0; line-height: 1.65; color: var(--mud-palette-text-secondary); }
+
+.execution-detail-hero__cycle { margin-top: 4px; padding-top: 10px; border-top: 1px solid color-mix(in srgb,var(--mud-palette-divider) 80%,transparent); }
+.execution-detail-hero__cycle-bar { display: flex; gap: 2px; height: 6px; border-radius: 3px; overflow: hidden; background: var(--mud-palette-background-gray); }
+.execution-detail-hero__cycle-bar span { flex-basis: 0; border-radius: 2px; }
+.execution-detail-hero__cycle-bar .is-wait { background: var(--mud-palette-lines-inputs); }
+.execution-detail-hero__cycle-bar .is-run { background: var(--execution-tone); }
+.execution-detail-hero__cycle-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; margin-top: 7px; color: var(--mud-palette-text-secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; }

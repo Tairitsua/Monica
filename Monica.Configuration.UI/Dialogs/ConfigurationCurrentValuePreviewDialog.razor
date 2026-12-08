@@ -1,4 +1,3 @@
-@inject ConfigurationValueVisibility Visibility
 @using Monica.UI.Shared.Components.Json
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
@@ -12,23 +11,43 @@
                         <MudText Typo="Typo.subtitle2">@Definition.DisplayName</MudText>
                         <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Mutation:DefinitionKey"]: @Definition.DefinitionKey</MudText>
                     </MudStack>
-                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@VersionText</MudChip>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                        @if (DisplayPair.HasSensitiveFields)
+                        {
+                            <MudButton Size="Size.Small"
+                                       Variant="Variant.Outlined"
+                                       StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                                       aria-pressed="@(_revealSensitive ? "true" : "false")"
+                                       aria-label="@EyeLabel"
+                                       OnClick="ToggleRevealSensitive">
+                                @EyeLabel
+                            </MudButton>
+                        }
+                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@VersionText</MudChip>
+                    </MudStack>
                 </MudStack>
                 <div class="configuration-current-value-path">
                     <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Mutation:LogicalPath"]</MudText>
-                    <code>@Node.RelativePath.ToCanonicalString()</code>
+                    <code>@ConfigurationUiSensitivity.DisplayPath(Node.RelativePath, Definition.Root)</code>
                 </div>
             </MudPaper>
 
+            @{
+                var blockCopy = DisplayPair.HasSensitiveFields && !_revealSensitive;
+            }
             @if (ScopedPendingChanges.Count == 0)
             {
-                <div class="configuration-current-value-json">
+                <div class="configuration-current-value-json"
+                     oncopy="@(blockCopy ? "return false" : null)"
+                     oncut="@(blockCopy ? "return false" : null)">
                     <MoJson Value="@DisplayPair.TargetText" />
                 </div>
             }
             else
             {
-                <div class="configuration-current-value-diff">
+                <div class="configuration-current-value-diff"
+                     oncopy="@(blockCopy ? "return false" : null)"
+                     oncut="@(blockCopy ? "return false" : null)">
                     <MudPaper Outlined="true" Class="pa-3">
                         <MudStack Spacing="2">
                             <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
@@ -36,9 +55,11 @@
                                 <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@ScopedPendingChanges.Count</MudChip>
                             </MudStack>
                             <ConfigurationJsonDiff OriginText="@DisplayPair.OriginText"
-                                        NewText="@DisplayPair.TargetText"
-                                        Options="@DiffOptions"
-                                        ViewMode="EDiffViewMode.Split" OriginalLabel="@L["Console:Diff:Current"]" UpdatedLabel="@L["Console:Diff:Staged"]" />
+                                                   NewText="@DisplayPair.TargetText"
+                                                   Options="@DiffOptions"
+                                                   ViewMode="EDiffViewMode.Split"
+                                                   OriginalLabel="@L["Console:Diff:Current"]"
+                                                   UpdatedLabel="@L["Console:Diff:Staged"]" />
                         </MudStack>
                     </MudPaper>
                 </div>
@@ -66,12 +87,17 @@
     [Parameter] public IReadOnlyList<PendingChange> PendingChanges { get; set; } = [];
     [Parameter] public bool AllowJsonEdit { get; set; }
 
+    private bool _revealSensitive;
+    private string? _lastScopeKey;
+
     private readonly DiffHighlightOptions DiffOptions = new()
     {
         Mode = EDiffHighlightMode.Line,
         ContextLines = 4,
         MaxCharacterDiffLength = 8000
     };
+
+    private string EyeLabel => L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
 
     private string VersionText => EffectiveValue?.Version is { } version
         ? $"v{version}"
@@ -86,10 +112,38 @@
 
     protected override void OnParametersSet()
     {
+        var scopeKey = $"{Definition.DefinitionKey}|{Node.RelativePath.ToCanonicalString()}";
+        if (!string.Equals(_lastScopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            _revealSensitive = false;
+            _lastScopeKey = scopeKey;
+        }
+
+        RebuildDisplayPair();
+    }
+
+    private void ToggleRevealSensitive()
+    {
+        _revealSensitive = !_revealSensitive;
+        RebuildDisplayPair();
+    }
+
+    private void RebuildDisplayPair()
+    {
+        var rawJson = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
         string Document(IReadOnlyList<PendingChange> changes) => ConfigurationPendingValueDocumentBuilder.Build(
-            Node, Definition.DefinitionKey, EffectiveValue?.DisplayValue, changes).ToJsonString();
-        var schema = ConfigurationHistoryValuePrivacy.ResolveDisclosureSchema(Definition.Root, Node.RelativePath);
-        DisplayPair = ConfigurationJsonDisplayFormatter.Compare(Document([]), Document(ScopedPendingChanges), schema, L, Visibility.ShowSensitiveValues);
+            Node, Definition.DefinitionKey, rawJson, changes)?.ToJsonString() ?? "null";
+        var schema = ConfigurationUiSensitivity.ResolveNode(Definition.Root, Node.RelativePath) ?? Node;
+        var isAncestorSensitive = !schema.IsSensitive
+                                  && ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath);
+        DisplayPair = ConfigurationJsonDisplayFormatter.Compare(
+            Document([]),
+            Document(ScopedPendingChanges),
+            schema,
+            L,
+            revealSensitive: _revealSensitive,
+            revealDrifted: false,
+            isAncestorSensitive: isAncestorSensitive);
     }
 
     private void Close()

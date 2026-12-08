@@ -88,4 +88,4 @@ const cronDirectory = join(repository, 'Monica.JobScheduler.UI/wwwroot/lib/crons
 await copyBrowserScript('cronstrue', 'dist/cronstrue-i18n.min.js', join(cronDirectory, 'cronstrue-i18n.min.js'));
 await writeNotices(join(cronDirectory, 'cronstrue.LICENSE.txt'), [join(packages, 'cronstrue')]);
 await copyBrowserScript('@microsoft/signalr', 'dist/browser/signalr.min.js',
-    join(repository, 'Monica.SignalR/wwwroot/UISignalR/signalr.min.js'));
+    join(repository, 'Monica.SignalR.UI/wwwroot/UISignalR/signalr.min.js'));

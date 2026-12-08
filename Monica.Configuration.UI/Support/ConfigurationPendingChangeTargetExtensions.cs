@@ -16,14 +16,20 @@ internal static class ConfigurationPendingChangeTargetExtensions
         this PendingChange change,
         ConfigurationDefinition definition,
         ConfigurationSourceDescriptor? source,
-        long? effectiveStoreVersion)
+        long? effectiveStoreVersion,
+        string? expectedSourceRevision = null)
     {
+        change = change with { PresentationPath = ConfigurationUiSensitivity.MaskPath(change.LogicalPath, definition.Root) };
         if (source is not { Kind: not ConfigurationSourceKind.MonicaEffectiveStore })
         {
             return change with
             {
                 TargetKind = ConfigurationMutationTargetKind.MonicaEffectiveStore,
+                ExpectedSchemaVersion = definition.SchemaVersion,
+                ExpectedSchemaHash = definition.SchemaHash,
                 ExpectedValueVersion = effectiveStoreVersion,
+                ExpectedSourceRevision = null,
+                IsBaselineDrifted = false,
                 SourceKey = null,
                 SourceDisplayName = null,
                 SourceProviderType = null,
@@ -35,7 +41,11 @@ internal static class ConfigurationPendingChangeTargetExtensions
         return change with
         {
             TargetKind = ConfigurationMutationTargetKind.ExternalConfigurationSource,
+            ExpectedSchemaVersion = definition.SchemaVersion,
+            ExpectedSchemaHash = definition.SchemaHash,
             ExpectedValueVersion = null,
+            ExpectedSourceRevision = expectedSourceRevision,
+            IsBaselineDrifted = false,
             SourceKey = source.SourceKey,
             SourceDisplayName = source.DisplayName,
             SourceProviderType = source.ProviderType,

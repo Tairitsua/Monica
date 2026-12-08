@@ -105,3 +105,7 @@
 @container page (max-width: 980px) {
     .cfg-docked-review { position: static; max-height: none; }
 }
+.cfg-dock-sensitive-issue { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cfg-dock-eye-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid var(--mud-palette-divider); border-radius: 5px; background: var(--mud-palette-surface); color: var(--mud-palette-text-secondary); cursor: pointer; }
+.cfg-dock-eye-btn:hover { color: var(--mud-palette-text-primary); background: var(--mud-palette-action-default-hover); }
+.cfg-dock-eye-btn[aria-pressed="true"] { border-color: var(--mud-palette-primary); color: var(--mud-palette-primary); }

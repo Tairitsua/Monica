@@ -38,12 +38,14 @@
         "Monica.Locker.UI",
         "Monica.Logging",
         "Monica.Markdown",
+        "Monica.Markdown.UI",
         "Monica.ModelQuery",
         "Monica.OpenTelemetry",
         "Monica.OpenTelemetry.UI",
         "Monica.Repository",
         "Monica.Repository.UI",
         "Monica.ServiceDiscovery",
+        "Monica.ServiceDiscovery.UI",
         "Monica.StateStore",
         "Monica.StateStore.UI",
         "Monica.Templates",
@@ -51,7 +53,7 @@
         "Monica.Testing.UI",
         "Monica.Tool",
         "Monica.UI",
-        "Monica.Utilities",
+        "Monica.Utilities.UI",
         "Monica.WebApi"
       ]
     },
@@ -65,13 +67,14 @@
         "Monica.Configuration.EventBus",
         "Monica.EventBus.Kafka",
         "Monica.JobScheduler.EfCore",
-        "Monica.JobScheduler.ServiceDiscovery",
+        "Monica.JobScheduler.ServiceDiscovery.UI",
         "Monica.Kafka",
         "Monica.Kafka.Management",
         "Monica.Kafka.Management.EfCore",
         "Monica.Kafka.UI",
         "Monica.Locker.Redis",
         "Monica.SignalR",
+        "Monica.SignalR.UI",
         "Monica.StateStore.StackExchange"
       ]
     },
@@ -89,8 +92,10 @@
         "Monica.DataChannel.Serial",
         "Monica.DataChannel.UI",
         "Monica.DevOps",
+        "Monica.DevOps.UI",
         "Monica.Office",
-        "Monica.Profiling"
+        "Monica.Profiling",
+        "Monica.Profiling.UI"
       ]
     }
   ],

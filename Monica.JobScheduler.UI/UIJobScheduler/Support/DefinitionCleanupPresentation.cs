@@ -20,9 +20,6 @@ internal static class DefinitionCleanupPresentation
         localizer[item.ManifestHash is null ? "Cleanup:Unknown"
             : item.Definition?.IsPresent == false ? "Cleanup:Unpublished" : "Cleanup:States:Published"];
 
-    internal static MoVisualRole DeclarationRole(JobDefinitionCleanupItem item) => item.ManifestHash is null
-        ? MoVisualRole.Neutral : item.Definition?.IsPresent == false ? MoVisualRole.Success
-        : item.State == JobDefinitionCleanupState.OwnerUnconfirmed ? MoVisualRole.Neutral : MoVisualRole.Primary;
     internal static readonly JobDefinitionCleanupState[] States = [JobDefinitionCleanupState.Ready,
         JobDefinitionCleanupState.Queued, JobDefinitionCleanupState.Running, JobDefinitionCleanupState.OwnerUnconfirmed];
 

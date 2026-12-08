@@ -82,6 +82,10 @@
                     }
                 </section>
                 <section class="configuration-save-group-preview" aria-label="@L["Workbench:ChangeReview"]">
+                    @if (HasDriftedDrafts)
+                    {
+                        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["Dialogs:SaveGroup:DriftedBaseline"]</MoSemanticCallout>
+                    }
                     @if (_previewing)
                     {
                         <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Validation:PreviewPending"]</p></div>
@@ -203,7 +207,10 @@
     private int BlockingCount => _review.ValidationIssues.Count + PreviewIssues.Count + (_validationPreview?.Problems.Count ?? 0);
     private MoVisualRole HeadingRole => BlockingCount > 0 || _error is not null ? MoVisualRole.Error : MoVisualRole.Primary;
 
+    private bool HasDriftedDrafts => _review.Changes.Any(static change => change.IsBaselineDrifted);
+
     private bool CanSave => !_disposed && !_saving && !_previewing && !_loadingImpact
+        && !HasDriftedDrafts
         && _review.Changes.Count > 0 && _review.ValidationIssues.Count == 0
         && !string.IsNullOrWhiteSpace(_label) && _previewRequest is not null
         && _validationPreview?.CanApply == true;
@@ -377,7 +384,11 @@
         _previewing = true;
         try
         {
-            var commandResult = await ConfigurationReviewCommands.BuildCommandsAsync(Facade, _review.Changes, L["Dialogs:SaveGroup:MissingSourceTarget"]);
+            var commandResult = ConfigurationReviewCommands.BuildCommands(
+                _review.Changes,
+                L["Dialogs:SaveGroup:MissingSourceTarget"],
+                L["Dialogs:SaveGroup:MissingSourceRevision"],
+                L["Dialogs:SaveGroup:DriftedBaseline"]);
             if (_disposed || generation != _previewGeneration)
             {
                 return;

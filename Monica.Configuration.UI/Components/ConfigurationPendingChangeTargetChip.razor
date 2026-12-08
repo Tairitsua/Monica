@@ -21,6 +21,8 @@ else
 
     private string ExternalTooltip => L["History:Targets:ExternalTooltip",
         Change.SourceDisplayName ?? L["History:Targets:External"],
-        Change.SourceConfigurationPath ?? Change.LogicalPath.ToCanonicalString(),
+        ConfigurationUiSensitivity.DisplayProjectedPath(Change.SourceConfigurationPath, Change.LogicalPath,
+            Change.PresentationPath ?? ConfigurationUiSensitivity.MaskPath(Change.LogicalPath))
+            ?? (Change.PresentationPath ?? ConfigurationUiSensitivity.MaskPath(Change.LogicalPath)).ToCanonicalString(),
         Change.SourcePhysicalPath ?? Change.SourceProviderType ?? L["Common:States:Empty"]];
 }

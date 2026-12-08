@@ -1,5 +1,4 @@
 @using Microsoft.AspNetCore.Components.Web
-@inject ConfigurationValueVisibility Visibility
 @using System.Text.Json.Nodes
 @using System.Text.RegularExpressions
 @using Monica.Configuration.UI.Localization
@@ -50,11 +49,15 @@
                                 }
                                 @if (Disabled || item.IsDeleted)
                                 {
-                                    <span class="configuration-scalar-chip-value">@DisplayListItem(item)</span>
+                                    <span class="configuration-scalar-chip-value"
+                                          oncopy="@(IsItemMasked(item.Value) ? "return false" : null)"
+                                          oncut="@(IsItemMasked(item.Value) ? "return false" : null)">@DisplayListItem(item)</span>
                                 }
                                 else
                                 {
                                     <button type="button" class="configuration-scalar-chip-value" @ref="_listButtons[itemId]"
+                                            oncopy="@(IsItemMasked(item.Value) ? "return false" : null)"
+                                            oncut="@(IsItemMasked(item.Value) ? "return false" : null)"
                                             title="@L["State:Collections:EditItemPlaceholder"]" @onclick="() => BeginEditListItem(itemId)">@DisplayListItem(item)</button>
                                 }
                                 @if (!Disabled)
@@ -122,19 +125,26 @@
                                           Disabled="@(Disabled || item.IsDeleted)" />
                             @if (DictionaryValueChoices.Count > 0)
                             {
-                                <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                                           Value="@item.Value"
-                                           ValueChanged="@((string? value) => OnDictionaryValueChanged(itemId, value))"
-                                           Variant="Variant.Outlined"
-                                           Margin="Margin.Dense"
-                                           Dense="true"
-                                           Error="@(!string.IsNullOrWhiteSpace(item.ValueError))"
-                                           Disabled="@(Disabled || item.IsDeleted)">
-                                    @foreach (var value in DictionaryValueChoices)
-                                    {
-                                        <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
-                                    }
-                                </MudSelect>
+                                @if (IsItemMasked(item.Value))
+                                {
+                                    <span class="configuration-scalar-masked-value" oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</span>
+                                }
+                                else
+                                {
+                                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
+                                               Value="@item.Value"
+                                               ValueChanged="@((string? value) => OnDictionaryValueChanged(itemId, value))"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Dense="true"
+                                               Error="@(!string.IsNullOrWhiteSpace(item.ValueError))"
+                                               Disabled="@(Disabled || item.IsDeleted)">
+                                        @foreach (var value in DictionaryValueChoices)
+                                        {
+                                            <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                }
                             }
                             else
                             {
@@ -144,6 +154,9 @@
                                               Variant="Variant.Outlined"
                                               Margin="Margin.Dense"
                                               Immediate="true"
+                                              InputType="@(IsMasked ? InputType.Password : InputType.Text)"
+                                              oncopy="@(IsMasked ? "return false" : null)"
+                                              oncut="@(IsMasked ? "return false" : null)"
                                               Placeholder="@L["State:Collections:Value"]"
                                               Error="@(!string.IsNullOrWhiteSpace(item.ValueError))"
                                               Disabled="@(Disabled || item.IsDeleted)" />
@@ -157,9 +170,20 @@
                                                Disabled="@Disabled"
                                                OnClick="@(() => ToggleDictionaryItemDeletedAsync(itemId))" />
                             </MudTooltip>
-                            @if (GetDictionaryItemChangeState(item) == CollectionItemChangeState.Modified && !Visibility.ShouldMask(DictionaryValueNode.IsSensitive) && item.OriginalStoredJson is { } original)
+                            @if (GetDictionaryItemChangeState(item) == CollectionItemChangeState.Modified && item.OriginalStoredJson is { } original)
                             {
-                                <p class="configuration-scalar-dictionary-original">@L["State:Collections:OriginalItem"] <del>@FormatDictionaryOriginal(original)</del></p>
+                                var formattedOriginal = FormatDictionaryOriginal(original);
+                                <p class="configuration-scalar-dictionary-original">
+                                    @L["State:Collections:OriginalItem"]
+                                    @if (IsItemMasked(formattedOriginal))
+                                    {
+                                        <del oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</del>
+                                    }
+                                    else
+                                    {
+                                        <del>@formattedOriginal</del>
+                                    }
+                                </p>
                             }
                         </div>
                         @if (!item.IsDeleted && (!string.IsNullOrWhiteSpace(item.KeyError) || !string.IsNullOrWhiteSpace(item.ValueError)))
@@ -206,6 +230,9 @@
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense"
                                   Immediate="true"
+                                  InputType="@(IsMasked ? InputType.Password : InputType.Text)"
+                                  oncopy="@(IsMasked ? "return false" : null)"
+                                  oncut="@(IsMasked ? "return false" : null)"
                                   Placeholder="@L["State:Collections:Value"]"
                                   Error="@(!string.IsNullOrWhiteSpace(_newDictionaryValueError))"
                                   Disabled="@Disabled" />
@@ -248,6 +275,9 @@
     [Parameter] public PendingChange? PendingChange { get; set; }
     [Parameter] public IReadOnlyList<PendingChange> ScopedPendingChanges { get; set; } = [];
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool IsSensitive { get; set; }
+    [Parameter] public string? ResetScopeKey { get; set; }
+    [Parameter] public int RevealResetVersion { get; set; }
     [Parameter] public ConfigurationValidationIssue? ValidationIssue { get; set; }
     [Parameter] public EventCallback<ConfigurationScalarCollectionEditResult> ValueChanged { get; set; }
 
@@ -339,6 +369,9 @@
     private string? _newDictionaryKeyError;
     private string? _newDictionaryValueError;
     private string? _lastNodePath;
+    private string? _lastResetScopeKey;
+    private int _lastRevealResetVersion;
+    private bool _showSensitive;
     private string? _lastEffectiveJson;
     private string? _lastPendingChangeKey;
     private string? _lastScopedPendingChangeKey;
@@ -349,6 +382,24 @@
     private ConfigurationNodeDefinition ListItemNode => Node.ListTemplate?.ItemTemplate ?? Node;
 
     private ConfigurationNodeDefinition DictionaryValueNode => Node.DictionaryTemplate?.ValueTemplate ?? Node;
+
+    private bool EffectiveIsSensitive => IsSensitive
+        || Node.IsSensitive
+        || ListItemNode.IsSensitive
+        || DictionaryValueNode.IsSensitive
+        || EffectiveValue?.IsSensitive == true;
+
+    private bool IsMasked => EffectiveIsSensitive && !_showSensitive;
+
+    private bool HasNonEmptyCollectionValue => Node.IsScalarList()
+        ? _listItems.Any(static item => !item.IsDeleted && ConfigurationUiSensitivity.HasNonEmptyText(item.Value))
+        : _dictionaryItems.Any(static item => !item.IsDeleted && ConfigurationUiSensitivity.HasNonEmptyText(item.Value));
+
+    private bool IsItemMasked(string? value) => IsMasked && ConfigurationUiSensitivity.HasNonEmptyText(value);
+
+    private string EyeLabel => L[_showSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
+
+    private void ToggleSensitiveVisibility() => _showSensitive = !_showSensitive;
 
     private IReadOnlyList<string> ListChoices => ChoicesFor(ListItemNode);
 
@@ -391,17 +442,27 @@
     protected override void OnParametersSet()
     {
         var nodePath = Node.RelativePath.ToCanonicalString();
-        var effectiveJson = EffectiveValue?.DisplayValue;
+        var effectiveJson = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
         var pendingChangeKey = BuildPendingChangeKey(PendingChange);
         var scopedPendingChangeKey = BuildScopedPendingChangeKey();
         var validationIssueKey = BuildValidationIssueKey();
         var pathChanged = !string.Equals(_lastNodePath, nodePath, StringComparison.Ordinal);
+        var scopeResetChanged = !string.Equals(_lastResetScopeKey, ResetScopeKey, StringComparison.Ordinal);
+        var revealEpochChanged = _lastRevealResetVersion != RevealResetVersion;
+        if (pathChanged || scopeResetChanged || revealEpochChanged)
+        {
+            _showSensitive = false;
+            _lastResetScopeKey = ResetScopeKey;
+            _lastRevealResetVersion = RevealResetVersion;
+        }
+
         var effectiveChanged = !string.Equals(_lastEffectiveJson, effectiveJson, StringComparison.Ordinal);
         var pendingChanged = !string.Equals(_lastPendingChangeKey, pendingChangeKey, StringComparison.Ordinal);
         var scopedPendingChanged = !string.Equals(_lastScopedPendingChangeKey, scopedPendingChangeKey, StringComparison.Ordinal);
         var issueChanged = !string.Equals(_lastValidationIssueKey, validationIssueKey, StringComparison.Ordinal);
 
         if (pathChanged
+            || effectiveChanged
             || pendingChanged && !IsLocalPendingChange(pendingChangeKey)
             || scopedPendingChanged && ScopedPendingChangesForDisplay.Count > 0
             || !_hasLocalState && (pendingChanged || scopedPendingChanged || issueChanged)
@@ -410,7 +471,7 @@
             && ValidationIssue is null
             && (pendingChanged || scopedPendingChanged || issueChanged || effectiveChanged))
         {
-            SyncFromParameters();
+            SyncFromParameters(discardInvalidInput: !pathChanged && effectiveChanged);
         }
 
         _lastNodePath = nodePath;
@@ -425,20 +486,21 @@
         _lastValidationIssueKey = validationIssueKey;
     }
 
-    private void SyncFromParameters()
+    private void SyncFromParameters(bool discardInvalidInput = false)
     {
+        var baselineJson = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
         var json = PendingChange?.NewValue.Json
-                   ?? (Visibility.ShouldMask(ValidationIssue?.IsSensitive is true) ? null : ValidationIssue?.InvalidDisplayValue)
+                   ?? (discardInvalidInput || ValidationIssue?.IsSensitive is true ? null : ValidationIssue?.InvalidDisplayValue)
                    ?? BuildScopedPendingJson()
-                   ?? EffectiveValue?.DisplayValue;
+                   ?? baselineJson;
 
         if (Node.IsScalarList())
         {
-            SyncList(json);
+            SyncList(json, baselineJson);
         }
         else if (Node.IsScalarDictionary())
         {
-            SyncDictionary(json);
+            SyncDictionary(json, baselineJson);
         }
 
         _editingListItemId = null;
@@ -451,11 +513,11 @@
         _hasLocalState = PendingChange is not null || ScopedPendingChangesForDisplay.Count > 0 || ValidationIssue is not null;
     }
 
-    private void SyncList(string? json)
+    private void SyncList(string? json, string? baselineJson)
     {
         _listItems.Clear();
         _nextItemId = 1;
-        var snapshots = ConfigurationScalarCollectionDiff.BuildListItems(json, EffectiveValue?.DisplayValue, ListItemNode, L);
+        var snapshots = ConfigurationScalarCollectionDiff.BuildListItems(json, baselineJson, ListItemNode, L);
         foreach (var snapshot in snapshots)
         {
             _listItems.Add(new ScalarListItem(_nextItemId++, snapshot.DisplayValue)
@@ -466,11 +528,11 @@
         }
     }
 
-    private void SyncDictionary(string? json)
+    private void SyncDictionary(string? json, string? baselineJson)
     {
         _dictionaryItems.Clear();
         _nextItemId = 1;
-        var snapshots = ConfigurationScalarCollectionDiff.BuildDictionaryItems(json, EffectiveValue?.DisplayValue, DictionaryValueNode, L);
+        var snapshots = ConfigurationScalarCollectionDiff.BuildDictionaryItems(json, baselineJson, DictionaryValueNode, L);
         foreach (var snapshot in snapshots)
         {
             _dictionaryItems.Add(new ScalarDictionaryItem(_nextItemId++, snapshot.Key, snapshot.DisplayValue)
@@ -524,9 +586,9 @@
         var node = ConfigurationPendingValueDocumentBuilder.Build(
             Node,
             definitionKey,
-            EffectiveValue?.DisplayValue,
+            EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue,
             ScopedPendingChangesForDisplay);
-        return node.ToJsonString();
+        return node?.ToJsonString() ?? "null";
     }
 
     private static JsonNode? ParseJson(string? json)
@@ -576,6 +638,9 @@
         {
             <MudTextField T="string" @ref="_listTextField" Value="@_listDraftValue" ValueChanged="OnListDraftChanged"
                           Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Placeholder="@ListDraftPlaceholder"
+                          InputType="@(IsMasked ? InputType.Password : InputType.Text)"
+                          oncopy="@(IsMasked ? "return false" : null)"
+                          oncut="@(IsMasked ? "return false" : null)"
                           aria-label="@ListDraftPlaceholder" Error="@(!string.IsNullOrWhiteSpace(_listDraftError))" Disabled="@Disabled"
                           OnKeyDown="OnListDraftKeyDownAsync" />
         }
@@ -586,13 +651,24 @@
             var counts = states.GroupBy(state => state).ToDictionary(group => group.Key, group => group.Count());
         }
         <span>@L["State:Collections:ItemCount", counts.Where(entry => entry.Key != CollectionItemChangeState.Deleted).Sum(entry => entry.Value)]</span>
-        <div>
+        <div class="configuration-scalar-count-meta">
             @foreach (var state in new[] { CollectionItemChangeState.Added, CollectionItemChangeState.Modified, CollectionItemChangeState.Deleted })
             {
                 if (counts.TryGetValue(state, out var count))
                 {
                     <span class="@ChangeStateClass(state)" title="@ChangeName(state)">@ChangeSign(state)@count</span>
                 }
+            }
+            @if (EffectiveIsSensitive && (HasNonEmptyCollectionValue || _showSensitive || !Disabled))
+            {
+                <button type="button"
+                        class="configuration-scalar-eye-btn"
+                        aria-pressed="@(_showSensitive ? "true" : "false")"
+                        aria-label="@EyeLabel"
+                        title="@EyeLabel"
+                        @onclick="ToggleSensitiveVisibility">
+                    <MoIcon Icon="@(_showSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
+                </button>
             }
         </div>
     </div>;
@@ -617,9 +693,12 @@
 
     private string DisplayListItem(ScalarListItem item)
     {
-        return string.IsNullOrEmpty(item.Value)
-            ? L["Common:States:Empty"].Value
-            : item.Value;
+        if (string.IsNullOrEmpty(item.Value))
+        {
+            return L["Common:States:Empty"].Value;
+        }
+
+        return IsMasked ? ConfigurationUiSensitivity.MASK_TEXT : item.Value;
     }
 
     private Task OnListDraftChanged(string? value)
@@ -731,6 +810,7 @@
             CancelListEdit();
         }
 
+        _showSensitive = false;
         await EmitListAsync();
     }
 
@@ -757,6 +837,7 @@
         var item = _listItems[index];
         _listItems.RemoveAt(index);
         _listItems.Insert(targetIndex, item);
+        _showSensitive = false;
         await EmitListAsync();
     }
 
@@ -865,6 +946,7 @@
             item.IsDeleted = true;
         }
 
+        _showSensitive = false;
         await EmitDictionaryAsync();
     }
 
@@ -929,7 +1011,7 @@
 
     private async Task EmitValidAsync(JsonNode value)
     {
-        var displayValue = ConfigurationJsonDisplayFormatter.Format(value, Node, L["State:Value:Sensitive"], Visibility.ShowSensitiveValues);
+        var displayValue = ConfigurationJsonDisplayFormatter.Format(value, Node, L["State:Value:Sensitive"]);
         var storedValue = ConfigurationStoredValue.FromJson(value.ToJsonString());
         _lastLocalPendingChangeKey = BuildLocalPendingChangeKey(storedValue, displayValue);
         await ValueChanged.InvokeAsync(new ConfigurationScalarCollectionEditResult

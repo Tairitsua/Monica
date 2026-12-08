@@ -13,3 +13,10 @@
 .execution-evidence__identity summary { cursor: pointer; }
 .execution-evidence__identity[open] summary { margin-bottom: 8px; }
 @container execution-inspector (max-width:350px) { .execution-evidence__facts > div { grid-template-columns: 90px minmax(0,1fr); gap: 8px; } .execution-evidence__facts dd { font-size: 11px; } }
+
+.execution-evidence__policy-strip { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; border-radius: var(--mo-radius-tile); background: var(--mud-palette-background); box-shadow: inset 0 0 0 1px var(--mud-palette-divider); }
+.execution-evidence__policy-strip > div { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; min-width: 0; }
+.execution-evidence__policy-strip > div + div { border-left: 1px solid var(--mud-palette-divider); }
+.execution-evidence__policy-strip dt { color: var(--mud-palette-text-secondary); font-size: 11.5px; overflow-wrap: anywhere; }
+.execution-evidence__policy-strip dd { margin: 0; color: var(--mud-palette-text-primary); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@container execution-inspector (max-width:350px) { .execution-evidence__policy-strip > div { padding: 9px 8px; } }

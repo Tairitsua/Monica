@@ -1,152 +1,175 @@
-@inject ConfigurationValueVisibility Visibility
 @using System.Globalization
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="@EditorClass">
-    @if (Node.ValueKind == ConfigurationValueKind.Boolean)
-    {
-        <div class="cfg-bool-segment" role="group" aria-label="@EditorLabel">
-            <button type="button" aria-pressed="@(_boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(true)">true</button>
-            <button type="button" aria-pressed="@(_boolValue ? "false" : "true")" disabled="@Disabled" @onclick="() => OnBoolChanged(false)">false</button>
-        </div>
-    }
-    else if (IsNumeric)
-    {
-        <MudNumericField @key="EditorInstanceKey"
-                         T="decimal?"
-                         HideSpinButtons="true"
-                         Value="@_decimalValue"
-                         ValueChanged="OnDecimalChanged"
-                         aria-label="@EditorLabel"
-                         Variant="Variant.Outlined"
-                         Margin="Margin.Dense"
-                         Immediate="true"
-                         Error="@HasError"
-                         Disabled="@Disabled" />
-    }
-    else if (Node.ValueKind == ConfigurationValueKind.DateTime)
-    {
-        <MudDatePicker AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @key="EditorInstanceKey"
-                       Date="@_dateValue"
-                       DateChanged="OnDateChanged"
+    <div class="@(EffectiveIsSensitive ? "cfg-scalar-sensitive-row" : null)">
+        @if (IsNonStringMasked)
+        {
+            <div class="cfg-scalar-masked-box" oncopy="return false" oncut="return false">
+                <span>@ConfigurationUiSensitivity.MASK_TEXT</span>
+            </div>
+        }
+        else if (Node.ValueKind == ConfigurationValueKind.Boolean)
+        {
+            <div class="cfg-bool-segment" role="group" aria-label="@EditorLabel">
+                <button type="button" aria-pressed="@(_boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(true)">true</button>
+                <button type="button" aria-pressed="@(_boolValue ? "false" : "true")" disabled="@Disabled" @onclick="() => OnBoolChanged(false)">false</button>
+            </div>
+        }
+        else if (IsNumeric)
+        {
+            <MudNumericField @key="EditorInstanceKey"
+                             T="decimal?"
+                             HideSpinButtons="true"
+                             Value="@_decimalValue"
+                             ValueChanged="OnDecimalChanged"
+                             aria-label="@EditorLabel"
+                             Variant="Variant.Outlined"
+                             Margin="Margin.Dense"
+                             Immediate="true"
+                             Error="@HasError"
+                             Disabled="@Disabled" />
+        }
+        else if (Node.ValueKind == ConfigurationValueKind.DateTime)
+        {
+            <MudDatePicker AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @key="EditorInstanceKey"
+                           Date="@_dateValue"
+                           DateChanged="OnDateChanged"
+                           aria-label="@EditorLabel"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Editable="true"
+                           Error="@HasError"
+                           Disabled="@Disabled" />
+        }
+        else if (Node.ValueKind == ConfigurationValueKind.TimeSpan)
+        {
+            <div class="configuration-time-span-editor">
+                <div class="configuration-time-span-input">
+                    <MudTextField @key="EditorInstanceKey"
+                                  T="string"
+                                  aria-label="@EditorLabel"
+                                  @bind-Value:get="@_textValue"
+                                  @bind-Value:set="OnTimeTextChanged"
+                                  OnBlur="OnTimeTextBlurred"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Immediate="true"
+                                  Placeholder="@L["State:Editor:TimeSpanPlaceholder"]"
+                                  Error="@HasError"
+                                  Adornment="Adornment.End"
+                                  AdornmentIcon="@MoIcons.Clock"
+                                  OnAdornmentClick="OpenTimePicker"
+                                  Disabled="@Disabled" />
+                    <MudPopover Open="@_timePickerOpen"
+                                AnchorOrigin="Origin.BottomRight"
+                                TransformOrigin="Origin.TopRight"
+                                Class="configuration-time-picker-popover">
+                        <MudStack Spacing="2" Class="configuration-time-picker-menu">
+                            <MudTimePicker AdornmentIcon="@MoIcons.Clock" PickerVariant="PickerVariant.Static"
+                                           Time="@_pickerDraftTime"
+                                           TimeChanged="OnTimePickerDraftChanged"
+                                           TimeFormat="HH:mm"
+                                           AmPm="false" />
+                            <MudStack Row="true" Justify="Justify.FlexEnd">
+                                <MudButton Size="Size.Small"
+                                           Color="Color.Primary"
+                                           Variant="Variant.Filled"
+                                           OnClick="ApplyTimePickerDraft">
+                                    @L["Common:Actions:Apply"]
+                                </MudButton>
+                            </MudStack>
+                        </MudStack>
+                    </MudPopover>
+                    <MudOverlay Visible="@_timePickerOpen"
+                                AutoClose="true"
+                                OnClosed="CloseTimePicker"
+                                LockScroll="false"
+                                Modal="false" />
+                    @if (HasError)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error" Class="configuration-time-span-error">
+                            @ActiveError
+                        </MudText>
+                    }
+                </div>
+            </div>
+        }
+        else if (EnumValues.Count > 0)
+        {
+            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" @key="EditorInstanceKey"
+                       T="string"
                        aria-label="@EditorLabel"
+                       Value="@_textValue"
+                       ValueChanged="OnTextChanged"
                        Variant="Variant.Outlined"
                        Margin="Margin.Dense"
-                       Editable="true"
                        Error="@HasError"
-                       Disabled="@Disabled" />
-    }
-    else if (Node.ValueKind == ConfigurationValueKind.TimeSpan)
-    {
-        <div class="configuration-time-span-editor">
-            <div class="configuration-time-span-input">
-                <MudTextField @key="EditorInstanceKey"
-                              T="string"
-                              aria-label="@EditorLabel"
-                              @bind-Value:get="@_textValue"
-                              @bind-Value:set="OnTimeTextChanged"
-                              OnBlur="OnTimeTextBlurred"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Immediate="true"
-                              Placeholder="@L["State:Editor:TimeSpanPlaceholder"]"
-                              Error="@HasError"
-                              Adornment="Adornment.End"
-                              AdornmentIcon="@MoIcons.Clock"
-                              OnAdornmentClick="OpenTimePicker"
-                              Disabled="@Disabled" />
-                <MudPopover Open="@_timePickerOpen"
-                            AnchorOrigin="Origin.BottomRight"
-                            TransformOrigin="Origin.TopRight"
-                            Class="configuration-time-picker-popover">
-                    <MudStack Spacing="2" Class="configuration-time-picker-menu">
-                        <MudTimePicker AdornmentIcon="@MoIcons.Clock" PickerVariant="PickerVariant.Static"
-                                       Time="@_pickerDraftTime"
-                                       TimeChanged="OnTimePickerDraftChanged"
-                                       TimeFormat="HH:mm"
-                                       AmPm="false" />
-                        <MudStack Row="true" Justify="Justify.FlexEnd">
-                            <MudButton Size="Size.Small"
-                                       Color="Color.Primary"
-                                       Variant="Variant.Filled"
-                                       OnClick="ApplyTimePickerDraft">
-                                @L["Common:Actions:Apply"]
-                            </MudButton>
-                        </MudStack>
-                    </MudStack>
-                </MudPopover>
-                <MudOverlay Visible="@_timePickerOpen"
-                            AutoClose="true"
-                            OnClosed="CloseTimePicker"
-                            LockScroll="false"
-                            Modal="false" />
-                @if (HasError)
+                       Disabled="@Disabled">
+                @foreach (var value in EnumValues)
                 {
-                    <MudText Typo="Typo.caption" Color="Color.Error" Class="configuration-time-span-error">
-                        @ActiveError
-                    </MudText>
+                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
                 }
-            </div>
+            </MudSelect>
+        }
+        else
+        {
+            <MudTextField @key="EditorInstanceKey"
+                          T="string"
+                          aria-label="@EditorLabel"
+                          Value="@_textValue"
+                          ValueChanged="OnTextChanged"
+                          Variant="Variant.Outlined"
+                          Margin="Margin.Dense"
+                          Immediate="true"
+                          InputType="@TextInputType"
+                          Error="@HasError"
+                          oncopy="@(IsMasked ? "return false" : null)"
+                          oncut="@(IsMasked ? "return false" : null)"
+                          Disabled="@Disabled" />
+        }
+
+        @if (ShowEyeToggle)
+        {
+            <button type="button"
+                    class="cfg-scalar-eye-btn"
+                    aria-pressed="@(_showSensitive ? "true" : "false")"
+                    aria-label="@EyeLabel"
+                    title="@EyeLabel"
+                    @onclick="ToggleSensitiveVisibility">
+                <MoIcon Icon="@(_showSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="16px" />
+            </button>
+        }
+    </div>
+
+    @if (!IsNonStringMasked && IsStringLike && Node.IsRegexPatternText && CanShowRegexPreview && !string.IsNullOrEmpty(_textValue))
+    {
+        <ConfigurationRegexTester @key="Node.RelativePath" Pattern="@_textValue" AllowCopy="@(!IsMasked)" />
+    }
+    @if (IsStringLike && !string.IsNullOrWhiteSpace(Node.EditorHint))
+    {
+        <div class="configuration-editor-hint">
+            <MudTooltip Text="@L["State:Editor:EditorHintTooltip", Node.EditorHint]">
+                <span class="configuration-editor-hint-badge">
+                    <MoIcon Icon="@MoIcons.ToggleLeft" Size="1.25rem" />
+                    <span>@Node.EditorHint</span>
+                </span>
+            </MudTooltip>
         </div>
-    }
-    else if (EnumValues.Count > 0)
-    {
-        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" @key="EditorInstanceKey"
-                   T="string"
-                   aria-label="@EditorLabel"
-                   Value="@_textValue"
-                   ValueChanged="OnTextChanged"
-                   Variant="Variant.Outlined"
-                   Margin="Margin.Dense"
-                   Error="@HasError"
-                   Disabled="@Disabled">
-            @foreach (var value in EnumValues)
-            {
-                <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
-            }
-        </MudSelect>
-    }
-    else
-    {
-        <MudTextField @key="EditorInstanceKey"
-                      T="string"
-                      aria-label="@EditorLabel"
-                      Value="@_textValue"
-                      ValueChanged="OnTextChanged"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense"
-                      Immediate="true"
-                      InputType="@TextInputType"
-                      Placeholder="@Placeholder"
-                      Error="@HasError"
-                      Adornment="@(Visibility.ShouldMask(Node.IsSensitive) ? Adornment.End : Adornment.None)"
-                      AdornmentIcon="@SensitiveAdornmentIcon"
-                      OnAdornmentClick="ToggleSensitiveVisibility"
-                      oncopy="@(Visibility.ShouldMask(Node.IsSensitive) ? "return false" : null)"
-                      oncut="@(Visibility.ShouldMask(Node.IsSensitive) ? "return false" : null)"
-                      Disabled="@Disabled" />
-        @if (Node.IsRegexPatternText && CanShowRegexPreview && !string.IsNullOrEmpty(_textValue))
-        {
-            <ConfigurationRegexTester @key="Node.RelativePath" Pattern="@_textValue" AllowCopy="@(!Node.IsSensitive)" />
-        }
-        @if (!string.IsNullOrWhiteSpace(Node.EditorHint))
-        {
-            <div class="configuration-editor-hint">
-                <MudTooltip Text="@L["State:Editor:EditorHintTooltip", Node.EditorHint]">
-                    <span class="configuration-editor-hint-badge">
-                        <MoIcon Icon="@MoIcons.ToggleLeft" Size="1.25rem" />
-                        <span>@Node.EditorHint</span>
-                    </span>
-                </MudTooltip>
-            </div>
-        }
     }
     @if (IsModified && (OriginalText ?? PendingChange?.OriginalDisplayValue) is { } original)
     {
         <div class="cfg-original">
             <span>@L["Console:State:Original"]</span>
-            <del>@FormatOriginal(original)</del>
+            @if (IsMasked && ConfigurationUiSensitivity.HasNonEmptyText(original))
+            {
+                <del oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</del>
+            }
+            else
+            {
+                <del>@FormatOriginal(original)</del>
+            }
         </div>
     }
 </div>
@@ -158,6 +181,9 @@
     [Parameter] public bool IsModified { get; set; }
     [Parameter] public PendingChange? PendingChange { get; set; }
     [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool IsSensitive { get; set; }
+    [Parameter] public string? ResetScopeKey { get; set; }
+    [Parameter] public int RevealResetVersion { get; set; }
     [Parameter] public ConfigurationValidationIssue? ValidationIssue { get; set; }
     [Parameter] public EventCallback<ConfigurationScalarEditResult> ValueChanged { get; set; }
 
@@ -171,6 +197,8 @@
     private bool _showSensitive;
     private string? _error;
     private string? _lastNodePath;
+    private string? _lastResetScopeKey;
+    private int _lastRevealResetVersion;
     private string? _lastEffectiveDisplayValue;
     private string? _lastPendingChangeKey;
     private string? _lastLocalPendingChangeKey;
@@ -180,20 +208,50 @@
     private bool _preserveCurrentValueOnValidationClear;
     private int _editorResetVersion;
 
+    private bool EffectiveIsSensitive => IsSensitive
+        || Node.IsSensitive
+        || EffectiveValue?.IsSensitive == true
+        || PendingChange?.IsSensitive == true;
+
+    private bool IsMasked => EffectiveIsSensitive && !_showSensitive;
+
     private bool IsNumeric => Node.ValueKind is ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating;
+
+    private bool IsStringLike => Node.ValueKind != ConfigurationValueKind.Boolean
+        && !IsNumeric
+        && Node.ValueKind != ConfigurationValueKind.DateTime
+        && Node.ValueKind != ConfigurationValueKind.TimeSpan
+        && EnumValues.Count == 0;
+
+    private bool HasCurrentValue => Node.ValueKind switch
+    {
+        ConfigurationValueKind.Boolean => true,
+        ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating => _decimalValue is not null,
+        ConfigurationValueKind.DateTime => _dateValue is not null,
+        ConfigurationValueKind.TimeSpan => _timeValue is not null || !string.IsNullOrEmpty(_textValue),
+        _ => !string.IsNullOrEmpty(_textValue)
+    };
+
+    private bool IsNonStringMasked => IsMasked && !IsStringLike && HasCurrentValue;
+
+    private bool ShowEyeToggle => EffectiveIsSensitive && (HasCurrentValue || _showSensitive || (!Disabled && IsStringLike));
+
+    private string EyeLabel => L[_showSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
 
     private string EditorLabel => string.IsNullOrWhiteSpace(Node.DisplayName) ? Node.Name : Node.DisplayName;
 
     private IReadOnlyList<string> EnumValues =>
         ConfigurationScalarValueCodec.GetAllowedValues(Node);
 
-    private InputType TextInputType => Visibility.ShouldMask(Node.IsSensitive) && !_showSensitive ? InputType.Password : InputType.Text;
+    private InputType TextInputType => IsMasked && HasCurrentValue ? InputType.Password
+        : IsMasked && !Disabled ? InputType.Password
+        : InputType.Text;
 
     private string? ActiveError => _error ?? ValidationIssue?.ValidationError;
 
     private bool HasError => !string.IsNullOrWhiteSpace(ActiveError);
 
-    private bool CanShowRegexPreview => !Visibility.ShouldMask(Node.IsSensitive) || _showSensitive;
+    private bool CanShowRegexPreview => !IsMasked;
 
     private string EditorClass => string.Join(' ', new[]
     {
@@ -204,22 +262,12 @@
 
     private string FormatOriginal(string value)
     {
-        if (Visibility.ShouldMask(Node.IsSensitive || PendingChange?.IsSensitive == true))
-            return L["State:Value:Hidden"];
         if (Node.ValueKind == ConfigurationValueKind.Boolean && bool.TryParse(value, out var boolean))
             return boolean ? "true" : "false";
         return value.Length == 0 ? "—" : value;
     }
 
     private string EditorInstanceKey => $"{Node.RelativePath.ToCanonicalString()}:{Node.ValueKind}:{_editorResetVersion}";
-
-    private string? SensitiveAdornmentIcon => Node.IsSensitive
-        ? _showSensitive ? MoIcons.EyeOff : MoIcons.Eye
-        : null;
-
-    private string? Placeholder => Visibility.ShouldMask(Node.IsSensitive) && string.IsNullOrWhiteSpace(_textValue)
-        ? L["State:Editor:SensitivePlaceholder"].Value
-        : null;
 
     protected override void OnParametersSet()
     {
@@ -229,6 +277,15 @@
         var validationIssueKey = BuildValidationIssueKey();
 
         var pathChanged = !string.Equals(_lastNodePath, nodePath, StringComparison.Ordinal);
+        var scopeResetChanged = !string.Equals(_lastResetScopeKey, ResetScopeKey, StringComparison.Ordinal);
+        var revealEpochChanged = _lastRevealResetVersion != RevealResetVersion;
+        if (pathChanged || scopeResetChanged || revealEpochChanged)
+        {
+            _showSensitive = false;
+            _lastResetScopeKey = ResetScopeKey;
+            _lastRevealResetVersion = RevealResetVersion;
+        }
+
         var displayChanged = !string.Equals(_lastEffectiveDisplayValue, displayValue, StringComparison.Ordinal);
         var pendingChanged = !string.Equals(_lastPendingChangeKey, pendingChangeKey, StringComparison.Ordinal);
         var validationIssueChanged = !string.Equals(_lastValidationIssueKey, validationIssueKey, StringComparison.Ordinal);
@@ -248,6 +305,10 @@
             {
                 SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: true);
             }
+        }
+        else if (displayChanged && PendingChange is null && !pendingChanged)
+        {
+            SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: true);
         }
         else if (PendingChange is not null && pendingChanged && !IsLocalPendingChange(pendingChangeKey))
         {
@@ -323,7 +384,9 @@
 
     private void SyncFromValidationIssue(ConfigurationValidationIssue issue)
     {
-        var displayValue = Visibility.ShouldMask(issue.IsSensitive) ? string.Empty : issue.InvalidDisplayValue ?? string.Empty;
+        var displayValue = issue.IsSensitive
+            ? (_hasInvalidLocalEdit ? _textValue : EffectiveValue?.DisplayValue ?? string.Empty)
+            : issue.InvalidDisplayValue ?? string.Empty;
         SyncScalarFields(displayValue);
         _error = issue.ValidationError;
         _hasInvalidLocalEdit = true;
@@ -350,6 +413,11 @@
 
     private async Task OnTextChanged(string value)
     {
+        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && !string.IsNullOrEmpty(value))
+        {
+            _showSensitive = true;
+        }
+
         _textValue = value;
         await EmitAsync(value);
     }
@@ -362,12 +430,22 @@
 
     private async Task OnDecimalChanged(decimal? value)
     {
+        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && value is not null)
+        {
+            _showSensitive = true;
+        }
+
         _decimalValue = value;
         await EmitAsync(value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, rawJson: value?.ToString(CultureInfo.InvariantCulture) ?? "null");
     }
 
     private async Task OnDateChanged(DateTime? value)
     {
+        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && value is not null)
+        {
+            _showSensitive = true;
+        }
+
         _dateValue = value;
         var text = value?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty;
         await EmitAsync(text);
@@ -378,6 +456,11 @@
         if (Disabled)
         {
             return;
+        }
+
+        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive)
+        {
+            _showSensitive = true;
         }
 
         _pickerDraftTime = _timeValue;
@@ -416,6 +499,11 @@
     private async Task OnTimeTextChanged(string? value)
     {
         value ??= string.Empty;
+        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && !string.IsNullOrEmpty(value))
+        {
+            _showSensitive = true;
+        }
+
         _textValue = value;
         if (!Validate(value))
         {
@@ -494,5 +582,4 @@
     {
         _showSensitive = !_showSensitive;
     }
-
 }

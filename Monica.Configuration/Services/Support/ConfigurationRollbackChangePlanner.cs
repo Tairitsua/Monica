@@ -51,14 +51,6 @@ internal static class ConfigurationRollbackChangePlanner
             return;
         }
 
-        // Sensitive containers are one mutation boundary. Descending would expose secret dictionary keys,
-        // list shape, or child paths through the rollback plan even when scalar values are redacted.
-        if (schema.IsSensitive)
-        {
-            AddChange(schema, path, current, currentExists, target, targetExists, changes);
-            return;
-        }
-
         if (!currentExists || !targetExists)
         {
             AddChange(schema, path, current, currentExists, target, targetExists, changes);
@@ -147,12 +139,6 @@ internal static class ConfigurationRollbackChangePlanner
         JsonElement value,
         ICollection<ConfigurationRollbackLeafValue> leaves)
     {
-        if (schema.IsSensitive)
-        {
-            leaves.Add(new ConfigurationRollbackLeafValue(path, schema, value.GetRawText()));
-            return;
-        }
-
         if (schema.NodeKind == ConfigurationNodeKind.Object && value.ValueKind == JsonValueKind.Object)
         {
             foreach (var child in schema.Children)
@@ -176,23 +162,6 @@ internal static class ConfigurationRollbackChangePlanner
                     dictionary.ValueTemplate,
                     path.Append(new DictionaryKeySegment(property.Name)),
                     property.Value,
-                    leaves);
-            }
-
-            return;
-        }
-
-        if (schema.NodeKind == ConfigurationNodeKind.List
-            && schema.ListTemplate is { } list
-            && value.ValueKind == JsonValueKind.Array)
-        {
-            var index = 0;
-            foreach (var item in value.EnumerateArray())
-            {
-                EnumerateLeaves(
-                    list.ItemTemplate,
-                    path.Append(new ListIndexSegment(index++)),
-                    item,
                     leaves);
             }
 

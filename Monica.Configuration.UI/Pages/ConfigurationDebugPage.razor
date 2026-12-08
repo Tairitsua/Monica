@@ -1,5 +1,4 @@
 @inject NavigationManager Navigation
-@inject ConfigurationValueVisibility Visibility
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
@@ -15,10 +14,10 @@
     @if ((_state?.Read.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
     <ConfigurationSignature Label="@L["Console:Debug:ScopeLabel"]" Value="@(_hasLoadedDebugView ? _lines.Count.ToString() : "—")" Unit="@L["Console:Debug:PostureUnit"]">
         <Finding>@if (_hasLoadedDebugView) {
-            @MoRichFinding.Compose(L[Visibility.ShowSensitiveValues ? "Console:Debug:VisibleFinding" : "Console:Debug:MaskedFinding"],
+            @MoRichFinding.Compose(L["Console:Debug:MaskedFinding"],
                 ConfigurationSignature.Mark(L["Console:Debug:FindingLines", _lines.Count], MoVisualRole.Neutral),
                 ConfigurationSignature.Mark(L["Console:Debug:FindingProviders", ProviderGroups.Count], MoVisualRole.Info),
-                ConfigurationSignature.Mark(Visibility.ShowSensitiveValues ? L["Console:Debug:PlaintextFinding"] : L["Console:Debug:CredentialLines", SensitiveLineCount], MoVisualRole.Warning))
+                ConfigurationSignature.Mark(L["Console:Debug:CredentialLines", SensitiveLineCount], MoVisualRole.Warning))
             @if (_debugModeState is not null)
             {
                 @MoRichFinding.Compose(L["Console:Debug:PolicyFinding"], ConfigurationSignature.Mark(L[PolicyKey], PolicyRole))
@@ -64,15 +63,15 @@
         </header>
         @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Info" /> }
         @if (!string.IsNullOrWhiteSpace(_loadError)) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_loadError</MudAlert> }
-        @if (!Visibility.ShowSensitiveValues && _hasLoadedDebugView && SensitiveLineCount > 0)
+        @if (_hasLoadedDebugView && SensitiveLineCount > 0)
         {
             <div class="cfg-debug-masking" role="note"><span class="cfg-debug-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Lock" Size="18px" /></span><p>@L["Debug:SensitiveNotice", SensitiveLineCount]</p></div>
         }
         <div class="configuration-debug-filter">
             <ConfigurationSearchBox Value="@Search" ValueChanged="SetSearch"
-                                    Label="@L[Visibility.ShowSensitiveValues ? "Debug:Workbench:FullVisibilitySearchLabel" : "Debug:Workbench:SearchLabel"]"
+                                    Label="@L["Debug:Workbench:SearchLabel"]"
                                     Placeholder="@L["Debug:SearchPlaceholder"]" />
-            <small>@(Visibility.ShowSensitiveValues ? L["Debug:Workbench:FullVisibilitySearchHelp"] : L["Debug:Workbench:SearchHelp"])</small>
+            <small>@(L["Debug:Workbench:SearchHelp"])</small>
         </div>
         @if (_loading && !_hasLoadedDebugView) { <div class="configuration-debug-empty"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["Common:States:Loading"]</p></div> }
         else if (_hasLoadedDebugView && _lines.Count == 0) { <div class="configuration-debug-empty"><MoIcon Icon="@MoIcons.Braces" Size="1.5rem" /><p>@L["Debug:Empty"]</p></div> }
@@ -82,11 +81,11 @@
             <div class="configuration-debug-lines">
                 @foreach (var line in FilteredLines)
                 {
-                    var isRevealed = Visibility.ShowSensitiveValues || _revealedLines.Contains(line.Index);
+                    var isRevealed = _revealedLines.Contains(line.Index);
                     <div class="debug-line @(IsMatch(line) && !string.IsNullOrWhiteSpace(Search) ? "debug-line-match" : null) @(line.IsSensitive ? "debug-line-sensitive" : null)" data-revealed="@(isRevealed ? "true" : "false")" @key="line.Index">
-                        <span class="debug-line-number" aria-hidden="true">@(line.Index + 1)</span><span class="debug-line-content">@if (line.DefinitionKey is { } definition) { <a href="@Navigation.Inspect(definition, line.Key)"><code>@line.Key</code></a> } else { <code>@line.Key</code> }<code>@(line.GetDisplayText(isRevealed)[line.Key.Length..])</code></span>
+                        <span class="debug-line-number" aria-hidden="true">@(line.Index + 1)</span><span class="debug-line-content">@if (line.DefinitionKey is { } definition) { <a href="@Navigation.Inspect(definition, line.Key)"><code>@line.Key</code></a> } else { <code>@line.Key</code> }<code oncopy="@(line.IsSensitive && !isRevealed ? "return false" : null)" oncut="@(line.IsSensitive && !isRevealed ? "return false" : null)">@(line.GetDisplayText(isRevealed)[line.Key.Length..])</code></span>
                         @if (line.Source is { } source) { <small class="cfg-debug-provider">@source.DisplayName</small> }
-                        @if (Visibility.ShouldMask(line.IsSensitive))
+                        @if (line.IsSensitive)
                         {
                             <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])">
                                 <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)"
