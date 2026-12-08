@@ -12,6 +12,7 @@ using Monica.DevOps.Git.Facades;
 using Monica.DevOps.Git.Models;
 using Monica.DevOps.Git.Providers;
 using Monica.DevOps.Git.Services;
+using Monica.DevOps.Git.Services.Support;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -45,26 +46,22 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
         module.Require<ModuleHostedService>();
     }
 
-    /// <summary>
-    /// Requires the secret of each enabled built-in webhook provider so that its requests can be authenticated.
-    /// </summary>
     /// <inheritdoc />
     public override void ValidateOptions(ModuleGitOption options, string? profileName)
     {
-        if (options.GitHubWebhook.IsEnabled && string.IsNullOrWhiteSpace(options.GitHubWebhook.Secret))
+        if (options.MaxWebhookPayloadBytes <= 0)
         {
-            throw new InvalidOperationException(
-                $"{nameof(ModuleGitOption.GitHubWebhook)}.{nameof(GitHubWebhookOption.Secret)} must be configured with " +
-                $"non-blank text because the built-in GitHub webhook provider is enabled. " +
-                $"Set it through {nameof(ModuleGitRegistrationExtensions.UseGitHubWebhookProvider)}(options => options.Secret = ...).");
+            throw new InvalidOperationException($"{nameof(ModuleGitOption.MaxWebhookPayloadBytes)} must be greater than zero.");
         }
 
-        if (options.GitLabWebhook.IsEnabled && string.IsNullOrWhiteSpace(options.GitLabWebhook.Token))
+        if (options.GitHubWebhook is null)
         {
-            throw new InvalidOperationException(
-                $"{nameof(ModuleGitOption.GitLabWebhook)}.{nameof(GitLabWebhookOption.Token)} must be configured with " +
-                $"non-blank text because the built-in GitLab webhook provider is enabled. " +
-                $"Set it through {nameof(ModuleGitRegistrationExtensions.UseGitLabWebhookProvider)}(options => options.Token = ...).");
+            throw new InvalidOperationException($"{nameof(ModuleGitOption.GitHubWebhook)} must not be null.");
+        }
+
+        if (options.GitLabWebhook is null)
+        {
+            throw new InvalidOperationException($"{nameof(ModuleGitOption.GitLabWebhook)} must not be null.");
         }
     }
 
@@ -78,6 +75,12 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IGitCredentialResolver, GitOptionsCredentialResolver>());
         services.AddScoped<GitFacade>();
 
+        var state = context.Composition.GetOrAdd(static () => new GitWebhookRegistrationState());
+        var options = context.Options;
+        context.Composition.OnServicesFinalized(
+            services => services.AddSingleton(state.Complete(options)),
+            GitWebhookRegistrationState.ValidateServices);
+
         if (Option.IsSyncTriggerEnabled(GitSyncTrigger.Startup))
         {
             services.AddHostedService<GitStartupSyncHostedService>();
@@ -87,7 +90,6 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
     /// <inheritdoc />
     public override void ConfigureEndpoints(WebModuleContext<ModuleGitOption> context)
     {
-        var app = context.ApplicationBuilder;
         UseEndpoints(context, endpoints =>
         {
             var tagName = Option.GetApiGroupName();
@@ -201,70 +203,80 @@ public static class ModuleGitRegistrationExtensions
     }
 
     /// <summary>
-    /// Enables the built-in GitHub webhook provider.
+    /// Registers the built-in GitHub webhook provider on the finalized GitHub route.
     /// </summary>
     /// <remarks>
-    /// The provider authenticates requests with <see cref="GitHubWebhookOption.Secret"/>. Composition fails while it
-    /// is blank.
+    /// Requires a non-blank <see cref="GitHubWebhookOption.Secret"/>. The default route segment is "github".
     /// </remarks>
-    public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitHubWebhookProvider(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitHubWebhookOption>? configure = null)
+    public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitHubWebhookProvider(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitHubWebhookOption>? configure = null) =>
+        module.UseGitHubWebhookProvider<GitHubWebhookProvider>(configure);
+
+    /// <summary>
+    /// Registers a derived GitHub webhook provider on the finalized GitHub route.
+    /// </summary>
+    /// <remarks>
+    /// Authentication is enforced by the base class and requires a non-blank <see cref="GitHubWebhookOption.Secret"/>.
+    /// </remarks>
+    public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitHubWebhookProvider<TProvider>(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitHubWebhookOption>? configure = null)
+        where TProvider : GitHubWebhookProviderBase
     {
-        module.Configure(options =>
+        if (configure is not null)
         {
-            options.GitHubWebhook.IsEnabled = true;
-            configure?.Invoke(options.GitHubWebhook);
-        });
+            module.Configure(options => configure(options.GitHubWebhook));
+        }
 
-        module.ConfigureServices(context =>
-        {
-            context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IGitWebhookProvider, GitHubWebhookProvider>());
-        });
-
-        return module;
+        return module.ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, context.Options.GitHubWebhook.RouteSegment));
     }
 
     /// <summary>
-    /// Enables the built-in GitLab webhook provider.
+    /// Registers the built-in GitLab webhook provider on the finalized GitLab route.
     /// </summary>
     /// <remarks>
-    /// The provider authenticates requests with <see cref="GitLabWebhookOption.Token"/>. Composition fails while it
-    /// is blank.
+    /// Requires a valid <see cref="GitLabWebhookOption.Token"/>. The default route segment is "gitlab".
     /// </remarks>
-    public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitLabWebhookProvider(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitLabWebhookOption>? configure = null)
+    public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitLabWebhookProvider(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitLabWebhookOption>? configure = null) =>
+        module.UseGitLabWebhookProvider<GitLabWebhookProvider>(configure);
+
+    /// <summary>
+    /// Registers a derived GitLab webhook provider on the finalized GitLab route.
+    /// </summary>
+    /// <remarks>
+    /// Authentication is enforced by the base class and requires a valid <see cref="GitLabWebhookOption.Token"/>.
+    /// </remarks>
+    public static ModuleRegistration<ModuleGit, ModuleGitOption> UseGitLabWebhookProvider<TProvider>(this ModuleRegistration<ModuleGit, ModuleGitOption> module, Action<GitLabWebhookOption>? configure = null)
+        where TProvider : GitLabWebhookProviderBase
     {
-        module.Configure(options =>
+        if (configure is not null)
         {
-            options.GitLabWebhook.IsEnabled = true;
-            configure?.Invoke(options.GitLabWebhook);
-        });
+            module.Configure(options => configure(options.GitLabWebhook));
+        }
 
-        module.ConfigureServices(context =>
-        {
-            context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IGitWebhookProvider, GitLabWebhookProvider>());
-        });
-
-        return module;
+        return module.ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, context.Options.GitLabWebhook.RouteSegment));
     }
 
     /// <summary>
-    /// Registers a custom webhook provider.
+    /// Registers a webhook provider singleton on an explicit route segment.
     /// </summary>
     /// <remarks>
     /// The provider owns the authentication of its requests. A provider derived from
-    /// <see cref="GitHubWebhookProviderBase"/> or <see cref="GitLabWebhookProviderBase"/> authenticates with the
-    /// matching built-in secret and rejects every request while it is blank.
+    /// <see cref="GitHubWebhookProviderBase"/> or <see cref="GitLabWebhookProviderBase"/> requires the matching
+    /// provider-level credential at composition. The route is case-insensitive and must contain only ASCII letters,
+    /// digits, '.', '_' or '-'; it must not be empty, '.' or '..'. Repeating the same route and provider type
+    /// is idempotent; registering a different provider type on that route fails composition.
     /// </remarks>
-    public static ModuleRegistration<ModuleGit, ModuleGitOption> AddWebhookProvider<TProvider>(this ModuleRegistration<ModuleGit, ModuleGitOption> module, string? registrationKey = null)
+    public static ModuleRegistration<ModuleGit, ModuleGitOption> AddWebhookProvider<TProvider>(this ModuleRegistration<ModuleGit, ModuleGitOption> module, string routeSegment)
         where TProvider : class, IGitWebhookProvider
     {
-        module.ConfigureServices(context =>
-        {
-            context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IGitWebhookProvider, TProvider>());
-        });
-
-        return module;
+        return module.ConfigureServices(context => RegisterWebhookProvider<TProvider>(context, routeSegment));
     }
 
+    private static void RegisterWebhookProvider<TProvider>(ModuleContext<ModuleGitOption> context, string routeSegment)
+        where TProvider : class, IGitWebhookProvider
+    {
+        var providerType = typeof(TProvider);
+        context.Composition.GetOrAdd(static () => new GitWebhookRegistrationState()).Add(routeSegment, providerType);
+        context.Services.TryAddKeyedSingleton<IGitWebhookProvider, TProvider>(new GitWebhookProviderServiceKey(providerType));
+    }
 }
 
 /// <summary>
@@ -291,6 +303,12 @@ public class ModuleGitOption : MinimalApiModuleOptions<ModuleGit>
     /// Gets the configured credential registrations.
     /// </summary>
     public List<GitCredentialRegistration> CredentialRegistrations { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the maximum raw request body size for built-in webhook provider bases, in bytes.
+    /// Defaults to 1 MiB and must be greater than zero.
+    /// </summary>
+    public int MaxWebhookPayloadBytes { get; set; } = 1024 * 1024;
 
     /// <summary>
     /// Gets or sets the GitHub webhook provider configuration.

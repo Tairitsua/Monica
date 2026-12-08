@@ -18,27 +18,27 @@ public class GitHubWebhookProvider(
     /// <inheritdoc />
     protected override Task<GitWebhookProcessResult> HandleGitHubEventAsync(
         string eventName,
-        JsonDocument payload,
+        JsonElement payload,
         CancellationToken cancellationToken)
     {
         if (!string.Equals(eventName, "push", StringComparison.OrdinalIgnoreCase))
         {
             return Task.FromResult(GitWebhookProcessResult.Accepted(
-                $"GitHub event '{eventName}' is ignored by the default provider."));
+                $"GitHub event '{eventName}' is ignored by the default provider.", eventName));
         }
 
-        var remoteUrl = GetNestedString(payload.RootElement, "repository", "clone_url")
-                        ?? GetNestedString(payload.RootElement, "repository", "html_url")
-                        ?? GetNestedString(payload.RootElement, "repository", "ssh_url");
+        var remoteUrl = GetNestedString(payload, "repository", "clone_url")
+                        ?? GetNestedString(payload, "repository", "html_url")
+                        ?? GetNestedString(payload, "repository", "ssh_url");
 
         if (string.IsNullOrWhiteSpace(remoteUrl))
         {
             return Task.FromResult(GitWebhookProcessResult.Rejected(
                 "GitHub push payload does not contain a repository URL.",
-                StatusCodes.Status400BadRequest));
+                StatusCodes.Status400BadRequest, eventName));
         }
 
-        var branch = NormalizeBranch(GetNestedString(payload.RootElement, "ref"));
+        var branch = NormalizeBranch(GetNestedString(payload, "ref"));
         return Task.FromResult(GitWebhookProcessResult.SyncRequested(
             remoteUrl,
             branch,

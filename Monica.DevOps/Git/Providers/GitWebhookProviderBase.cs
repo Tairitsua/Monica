@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
@@ -20,22 +22,68 @@ public abstract class GitWebhookProviderBase(ILogger logger) : IGitWebhookProvid
     public abstract string ProviderKey { get; }
 
     /// <inheritdoc />
-    public abstract string RouteSegment { get; }
-
-    /// <inheritdoc />
     public abstract Task<GitWebhookProcessResult> ProcessAsync(HttpRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Reads and parses the request body as JSON.
+    /// Reads a single non-empty header value without joining multiple values.
     /// </summary>
-    protected static async Task<(string RawBody, JsonDocument Json)> ReadPayloadAsync(
+    protected static bool TryGetSingleHeaderValue(
+        HttpRequest request, string headerName, [NotNullWhen(true)] out string? value)
+    {
+        value = null;
+        if (!request.Headers.TryGetValue(headerName, out var values) || values.Count != 1)
+        {
+            return false;
+        }
+
+        value = values[0];
+        return !string.IsNullOrEmpty(value);
+    }
+
+    /// <summary>
+    /// Reads the exact request body bytes up to a positive size limit, without closing the request stream.
+    /// </summary>
+    /// <remarks>
+    /// An oversized declared length is rejected without reading the body. Streaming reads stop as soon as
+    /// the limit is exceeded. The returned memory is independent of the rented read buffer.
+    /// </remarks>
+    protected static async Task<GitWebhookRawBodyResult> ReadRawBodyAsync(
         HttpRequest request,
+        int maxBytes,
         CancellationToken cancellationToken)
     {
-        using var reader = new StreamReader(request.Body);
-        var rawBody = await reader.ReadToEndAsync(cancellationToken);
-        var json = JsonDocument.Parse(rawBody);
-        return (rawBody, json);
+        var contentLength = request.ContentLength;
+        if (contentLength > maxBytes)
+        {
+            return GitWebhookRawBodyResult.TooLarge;
+        }
+
+        const int BUFFER_SIZE = 64 * 1024;
+        using var body = new MemoryStream((int)Math.Min(contentLength ?? 0, Math.Min(maxBytes, BUFFER_SIZE)));
+        var buffer = ArrayPool<byte>.Shared.Rent(Math.Min(maxBytes, BUFFER_SIZE));
+        try
+        {
+            while (true)
+            {
+                var readLimit = (int)Math.Min(buffer.Length, (long)maxBytes - body.Length + 1);
+                var bytesRead = await request.Body.ReadAsync(buffer.AsMemory(0, readLimit), cancellationToken);
+                if (bytesRead == 0)
+                {
+                    return new GitWebhookRawBodyResult(body.GetBuffer().AsMemory(0, (int)body.Length));
+                }
+
+                if (body.Length + bytesRead > maxBytes)
+                {
+                    return GitWebhookRawBodyResult.TooLarge;
+                }
+
+                body.Write(buffer, 0, bytesRead);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>
@@ -46,7 +94,7 @@ public abstract class GitWebhookProviderBase(ILogger logger) : IGitWebhookProvid
         var current = element;
         foreach (var segment in path)
         {
-            if (!current.TryGetProperty(segment, out current))
+            if (current.ValueKind != JsonValueKind.Object || !current.TryGetProperty(segment, out current))
             {
                 return null;
             }

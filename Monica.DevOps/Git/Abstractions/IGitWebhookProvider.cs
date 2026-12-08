@@ -6,6 +6,10 @@ namespace Monica.DevOps.Git.Abstractions;
 /// <summary>
 /// Processes inbound webhook requests and normalizes them into Git update signals.
 /// </summary>
+/// <remarks>
+/// Providers are registered as singletons on explicit routes owned by the Git module.
+/// A provider owns request authentication and must authenticate before requesting synchronization.
+/// </remarks>
 public interface IGitWebhookProvider
 {
     /// <summary>
@@ -14,12 +18,8 @@ public interface IGitWebhookProvider
     string ProviderKey { get; }
 
     /// <summary>
-    /// Gets the route segment handled by this provider.
+    /// Authenticates and processes the request without disposing its body stream.
     /// </summary>
-    string RouteSegment { get; }
-
-    /// <summary>
-    /// Processes the request.
-    /// </summary>
+    /// <exception cref="OperationCanceledException">Processing was canceled.</exception>
     Task<GitWebhookProcessResult> ProcessAsync(HttpRequest request, CancellationToken cancellationToken = default);
 }

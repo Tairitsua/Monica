@@ -18,7 +18,7 @@ internal sealed class DerivedGitHubWebhookProvider(
 {
     protected override Task<GitWebhookProcessResult> HandleGitHubEventAsync(
         string eventName,
-        JsonDocument payload,
+        JsonElement payload,
         CancellationToken cancellationToken) =>
         Task.FromResult(GitWebhookProcessResult.SyncRequested(
             GitWebhookTestRequests.RemoteUrl,
@@ -36,7 +36,7 @@ internal sealed class DerivedGitLabWebhookProvider(
 {
     protected override Task<GitWebhookProcessResult> HandleGitLabEventAsync(
         string eventName,
-        JsonDocument payload,
+        JsonElement payload,
         CancellationToken cancellationToken) =>
         Task.FromResult(GitWebhookProcessResult.SyncRequested(
             GitWebhookTestRequests.RemoteUrl,
@@ -50,17 +50,23 @@ internal sealed class DerivedGitLabWebhookProvider(
 /// </summary>
 internal sealed class RecordingWebhookProvider : IGitWebhookProvider
 {
-    public const string ROUTE_SEGMENT = "custom";
-
     public int Calls { get; private set; }
 
     public string ProviderKey => "custom";
-
-    public string RouteSegment => ROUTE_SEGMENT;
 
     public Task<GitWebhookProcessResult> ProcessAsync(HttpRequest request, CancellationToken cancellationToken = default)
     {
         Calls++;
         return Task.FromResult(GitWebhookProcessResult.Accepted("Custom provider received the request."));
     }
+}
+
+internal sealed class UnexpectedWebhookProvider : IGitWebhookProvider
+{
+    public UnexpectedWebhookProvider() => throw new InvalidOperationException("This provider must not be instantiated.");
+
+    public string ProviderKey => "unexpected";
+
+    public Task<GitWebhookProcessResult> ProcessAsync(HttpRequest request, CancellationToken cancellationToken = default) =>
+        throw new InvalidOperationException("This provider must not process requests.");
 }

@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Models;
+using Monica.DevOps.Git.Services.Support;
 using Monica.Modules;
 
 namespace Monica.DevOps.Git.Services;
@@ -9,15 +11,13 @@ namespace Monica.DevOps.Git.Services;
 /// <summary>
 /// Handles webhook routing and synchronization orchestration.
 /// </summary>
-public sealed class GitWebhookEndpointService(
-    IEnumerable<IGitWebhookProvider> webhookProviders,
+internal sealed class GitWebhookEndpointService(
+    GitWebhookRouteTable routes,
+    IServiceProvider serviceProvider,
     IGitRepositoryService repositoryService,
     IOptions<ModuleGitOption> options)
 {
     private readonly ModuleGitOption _option = options.Value;
-    private readonly Dictionary<string, IGitWebhookProvider> _providers = webhookProviders
-        .GroupBy(x => x.RouteSegment, StringComparer.OrdinalIgnoreCase)
-        .ToDictionary(x => x.Key, x => x.Last(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Processes a webhook request.
@@ -27,12 +27,44 @@ public sealed class GitWebhookEndpointService(
         HttpRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!_providers.TryGetValue(routeSegment, out var provider))
+        if (!routes.Routes.TryGetValue(routeSegment, out var route))
         {
             return Results.Json(new
             {
-                message = $"Webhook provider '{routeSegment}' is not registered."
+                message = "Webhook provider is not registered."
             }, statusCode: StatusCodes.Status404NotFound);
+        }
+
+        var provider = serviceProvider.GetRequiredKeyedService<IGitWebhookProvider>(route.ServiceKey);
+        var providerResult = await provider.ProcessAsync(request, cancellationToken);
+        if (!providerResult.ShouldSync)
+        {
+            if (providerResult.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                return Results.Json(new
+                {
+                    message = "Webhook authentication failed.",
+                    shouldSync = false
+                }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            if (providerResult.StatusCode == StatusCodes.Status413PayloadTooLarge)
+            {
+                return Results.Json(new
+                {
+                    message = "Webhook payload exceeds the maximum allowed size.",
+                    shouldSync = false
+                }, statusCode: StatusCodes.Status413PayloadTooLarge);
+            }
+
+            return Results.Json(new
+            {
+                message = providerResult.Message,
+                provider = provider.ProviderKey,
+                route = route.RouteSegment,
+                eventName = providerResult.EventName,
+                shouldSync = false
+            }, statusCode: providerResult.StatusCode);
         }
 
         if (!_option.IsSyncTriggerEnabled(GitSyncTrigger.Webhook))
@@ -41,32 +73,20 @@ public sealed class GitWebhookEndpointService(
             {
                 message = "Git webhook synchronization is disabled by module configuration.",
                 provider = provider.ProviderKey,
-                route = provider.RouteSegment,
+                route = route.RouteSegment,
+                eventName = providerResult.EventName,
                 shouldSync = false
             }, statusCode: StatusCodes.Status202Accepted);
         }
 
-        var providerResult = await provider.ProcessAsync(request, cancellationToken);
-        if (!providerResult.ShouldSync || string.IsNullOrWhiteSpace(providerResult.RepositoryUrl))
-        {
-            return Results.Json(new
-            {
-                message = providerResult.Message,
-                provider = provider.ProviderKey,
-                route = provider.RouteSegment,
-                eventName = providerResult.EventName,
-                shouldSync = false
-            }, statusCode: providerResult.StatusCode);
-        }
-
-        var repository = await repositoryService.FindRepositoryByRemoteUrlAsync(providerResult.RepositoryUrl, cancellationToken);
+        var repository = await repositoryService.FindRepositoryByRemoteUrlAsync(providerResult.RepositoryUrl!, cancellationToken);
         if (repository is null)
         {
             return Results.Json(new
             {
-                message = $"No configured repository matches remote URL '{providerResult.RepositoryUrl}'.",
+                message = "No configured repository matches the webhook payload.",
                 provider = provider.ProviderKey,
-                route = provider.RouteSegment,
+                route = route.RouteSegment,
                 eventName = providerResult.EventName,
                 shouldSync = false
             }, statusCode: StatusCodes.Status404NotFound);
@@ -77,7 +97,7 @@ public sealed class GitWebhookEndpointService(
         {
             message = syncResult.Message,
             provider = provider.ProviderKey,
-            route = provider.RouteSegment,
+            route = route.RouteSegment,
             eventName = providerResult.EventName,
             repositoryId = repository.Id,
             syncResult.Trigger,

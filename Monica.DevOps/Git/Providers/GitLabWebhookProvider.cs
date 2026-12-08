@@ -18,28 +18,28 @@ public class GitLabWebhookProvider(
     /// <inheritdoc />
     protected override Task<GitWebhookProcessResult> HandleGitLabEventAsync(
         string eventName,
-        JsonDocument payload,
+        JsonElement payload,
         CancellationToken cancellationToken)
     {
         if (!string.Equals(eventName, "Push Hook", StringComparison.OrdinalIgnoreCase))
         {
             return Task.FromResult(GitWebhookProcessResult.Accepted(
-                $"GitLab event '{eventName}' is ignored by the default provider."));
+                $"GitLab event '{eventName}' is ignored by the default provider.", eventName));
         }
 
-        var remoteUrl = GetNestedString(payload.RootElement, "project", "git_http_url")
-                        ?? GetNestedString(payload.RootElement, "project", "web_url")
-                        ?? GetNestedString(payload.RootElement, "project", "git_ssh_url")
-                        ?? GetNestedString(payload.RootElement, "repository", "homepage");
+        var remoteUrl = GetNestedString(payload, "project", "git_http_url")
+                        ?? GetNestedString(payload, "project", "web_url")
+                        ?? GetNestedString(payload, "project", "git_ssh_url")
+                        ?? GetNestedString(payload, "repository", "homepage");
 
         if (string.IsNullOrWhiteSpace(remoteUrl))
         {
             return Task.FromResult(GitWebhookProcessResult.Rejected(
                 "GitLab push payload does not contain a repository URL.",
-                StatusCodes.Status400BadRequest));
+                StatusCodes.Status400BadRequest, eventName));
         }
 
-        var branch = NormalizeBranch(GetNestedString(payload.RootElement, "ref"));
+        var branch = NormalizeBranch(GetNestedString(payload, "ref"));
         return Task.FromResult(GitWebhookProcessResult.SyncRequested(
             remoteUrl,
             branch,

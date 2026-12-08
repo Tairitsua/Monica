@@ -39,10 +39,14 @@ builder.AddMonica(monica =>
 
 ## Inbound webhooks
 
-`POST /git/webhooks/{provider}` hands each request to the registered provider whose `RouteSegment` matches. The route is optional: set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault`, and keep the `Webhook` sync trigger enabled for requests to be processed.
+Expose `POST /git/webhooks/{provider}` via `EnableMinimalApi` or the host's `EnableMinimalApiByDefault`. Register singleton providers inside `AddMonica`:
 
-- **Built-in providers:** `UseGitHubWebhookProvider(options => options.Secret = ...)` and `UseGitLabWebhookProvider(options => options.Token = ...)` handle push events. Each secret is required: `AddMonica` fails composition while it is blank. GitHub verifies the `X-Hub-Signature-256` HMAC of the raw body and GitLab compares the `X-Gitlab-Token` header in constant time; a request that fails validation returns `401`.
-- **Derived providers:** a provider derived from `GitHubWebhookProviderBase` or `GitLabWebhookProviderBase` authenticates with the same secret and returns `401` for every request while it is blank.
-- **Custom providers:** `AddWebhookProvider<TProvider>()` registers a provider that implements `IGitWebhookProvider` and owns its own request authentication.
+- **Built-in push handlers:** `UseGitHubWebhookProvider(options => options.Secret = ...)`, `UseGitLabWebhookProvider(options => options.Token = ...)`. Routes use the finalized option `RouteSegment` (defaults: `github`, `gitlab`).
+- **Derived handlers:** `UseGitHubWebhookProvider<TProvider>(configure)`, `UseGitLabWebhookProvider<TProvider>(configure)`; the bases enforce authentication.
+- **Explicit routes:** `AddWebhookProvider<TProvider>("route")` for any `IGitWebhookProvider`. Routes are case-insensitive, nonempty, ASCII letters/digits/`.`/`_`/`-` only, excluding `.` and `..`. Same-type repeats are idempotent; different types conflict.
 
-An authenticated push that matches a registered repository synchronizes it with the `Webhook` trigger; one with no matching repository returns `404`.
+Registering any GitHub/GitLab base-family provider requires its non-blank credential, even via an explicit route. GitLab tokens allow printable US-ASCII (0x20–0x7E), including internal spaces but no leading/trailing whitespace. These shared credentials protect the provider, not individual repositories; sync targets only host-registered repositories. Option diagnostics redact both. Other providers own authentication without built-in credentials.
+
+Unknown routes return `404` without reading the body. GitHub checks the single signature header, reads bounded raw bytes and verifies HMAC, then inspects the event and JSON. GitLab checks the single token header, then the event, then reads bounded bytes and parses JSON. Authentication failures return generic `401`; oversized bodies return generic `413` (`MaxWebhookPayloadBytes`, default 1 MiB); invalid authenticated event headers, UTF-8, or JSON return `400`. Ignored events or disabled `Webhook` synchronization return `202` without lookup. Authenticated sync requests return `404` for unmatched repositories, `202` for successful sync, or `500` for failed sync.
+
+Breaking changes: `IGitWebhookProvider.RouteSegment` is removed; unkeyed DI registrations are rejected during composition (ignored if added later). Override the authenticated handlers, not the sealed processing methods; their `JsonElement` replaces `JsonDocument` and expires when the handler task completes. Construct `GitWebhookProcessResult` via `Accepted`, `Rejected`, or `SyncRequested`.
