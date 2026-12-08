@@ -96,6 +96,10 @@
                     </div>
 
                     <p class="form-help">@L["Capabilities:Mcp:Dialog:HeadersHelp"]</p>
+                    @if (HasDuplicateHeaderNames)
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true">@L["Capabilities:Mcp:Dialog:DuplicateHeaderName"]</MudAlert>
+                    }
                     @if (_headers.Count == 0)
                     {
                         <MudText Typo="Typo.body2">

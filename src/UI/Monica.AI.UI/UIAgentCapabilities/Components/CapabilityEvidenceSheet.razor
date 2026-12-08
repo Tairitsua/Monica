@@ -11,15 +11,22 @@
 
 @if (Entry is not { } entry)
 {
-    <AIWorkspaceRecordSheet Title="@InspectKey" Kind="@L["Workspace:RecordMissing"]" Icon="@MoIcons.SearchOff" Role="MoVisualRole.Warning" Dismissed="Dismissed">
-        <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Warning" Title="@L["Workspace:RecordMissing"]">@L["Workspace:CapabilityRecordMissing"]</MoSemanticCallout>
+    <AIWorkspaceRecordSheet Title="@InspectKey" Kind="@L[SnapshotError is null ? "Workspace:RecordMissing" : "Workspace:InspectRecord"]" Icon="@MoIcons.SearchOff" Role="MoVisualRole.Warning" Dismissed="Dismissed">
+        @if (SnapshotError is null)
+        {
+            <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Warning" Title="@L["Workspace:RecordMissing"]">@L["Workspace:CapabilityRecordMissing"]</MoSemanticCallout>
+        }
+        else
+        {
+            @SnapshotNotice
+        }
     </AIWorkspaceRecordSheet>
 }
 else
 {
     <AIWorkspaceRecordSheet Title="@entry.Title" Kind="@L[entry.Kind == AgentCapabilityKind.Skill ? "Workspace:SkillEvidenceTitle" : "Workspace:McpEvidenceTitle"]"
                             Icon="@(entry.Kind == AgentCapabilityKind.Skill ? MoIcons.Puzzle : MoIcons.Workflow)" Role="@AgentCapabilityPresentation.Role(entry)"
-                            Dismissed="Dismissed" Tab="@Tab" TabChanged="TabChanged">
+                            Dismissed="Dismissed" Tab="@Tab" TabChanged="TabChanged" HeaderContent="SnapshotNotice">
         <Subtitle>
             <span class="mo-vl-status mo-vl-status--pill @AgentCapabilityPresentation.Role(entry).ToCssClass()">
                 <span class="mo-vl-status-dot" aria-hidden="true"></span>@L[AgentCapabilityPresentation.StatusKey(entry)]
@@ -251,7 +258,13 @@ else
     [Parameter] public RenderFragment? Commands { get; set; }
     [Parameter] public McpConnectivityTestResult? ProbeResult { get; set; }
     [Parameter] public string? ProbeError { get; set; }
+    [Parameter] public string? SnapshotError { get; set; }
+    [Parameter] public DateTimeOffset? RetainedAt { get; set; }
+    [Parameter] public EventCallback RetrySnapshot { get; set; }
 
+    private RenderFragment? SnapshotNotice => SnapshotError is { } diagnostic
+        ? @<AIWorkspaceSnapshotNotice Diagnostic="@diagnostic" RetainedAt="@RetainedAt" Busy="@Busy" Retry="RetrySnapshot" />
+        : null;
     private string ToggleText(bool value) => L[value ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"];
     private RenderFragment EntrySwitch(AgentCapabilityEntryInfo entry) => @<AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
         ValueChanged="OnEntryChanged" Disabled="@Busy" Label="@L["Capabilities:Administration:EntryEnabled"]" AccessibleName="@L["Capabilities:Administration:EntryEnabled"]" />;

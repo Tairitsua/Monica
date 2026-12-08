@@ -17,21 +17,17 @@ internal sealed class ExternalMcpClientFactory(ILoggerFactory loggerFactory)
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        profile.Validate();
         var normalized = profile.Normalize(profile.Origin);
-        normalized.Validate();
 
         var options = new HttpClientTransportOptions
         {
             Name = normalized.Name,
             Endpoint = new Uri(normalized.Endpoint),
             TransportMode = normalized.TransportMode,
-            AdditionalHeaders = normalized.Headers
+            AdditionalHeaders = normalized.Headers,
+            ConnectionTimeout = TimeSpan.FromSeconds(normalized.ConnectionTimeoutSeconds)
         };
-
-        if (normalized.ConnectionTimeoutSeconds > 0)
-        {
-            options.ConnectionTimeout = TimeSpan.FromSeconds(normalized.ConnectionTimeoutSeconds);
-        }
 
         var transport = new HttpClientTransport(options, loggerFactory);
         try

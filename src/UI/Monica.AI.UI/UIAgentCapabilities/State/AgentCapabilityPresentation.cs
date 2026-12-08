@@ -75,6 +75,7 @@ internal static class AgentCapabilityPresentation
         McpCapabilityMessageCode.Connectivity.ConnectedAndListedTools => localizer["Capabilities:Mcp:Connectivity:ConnectedAndListedTools", result.ToolCount],
         McpCapabilityMessageCode.Connectivity.LocalHttpDisplayUrlMissing => localizer["Capabilities:Mcp:Connectivity:LocalHttpDisplayUrlMissing", result.ToolCount],
         McpCapabilityMessageCode.Connectivity.LocalStdioInProcessReady => localizer["Capabilities:Mcp:Connectivity:LocalStdioInProcessReady", result.ToolCount],
+        McpCapabilityMessageCode.Connectivity.LocalServerNotExposedAtStartup => localizer["Capabilities:Mcp:Connectivity:LocalServerNotExposedAtStartup"],
         _ => result.Message
     };
 

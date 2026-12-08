@@ -1,18 +1,63 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Monica.AI.Mcp.Internal;
 using Monica.Modules;
+using Test.Monica.AI.Chat.Providers;
 
 namespace Test.Monica.AI.Mcp;
 
 public sealed class McpToolErrorDetailTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CallToolAsync_WhenUnexpectedOrExplicitFailureOccurs_ShouldRespectErrorDetailChoice(bool exposeDetail)
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        var factory = new McpTestApplicationFactory(files, [new TestMcpServer("errors")],
+            configureMcp: mcp =>
+            {
+                mcp.AllowAnonymousHttp();
+                if (exposeDetail)
+                    mcp.Configure(options => options.ExposeToolErrorDetail = true);
+            });
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        using var http = McpTestApplicationFactory.CreateHttpClient(application);
+        await using var transport = McpTestApplicationFactory.CreateTransport(http, "errors");
+        await using var client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+
+        if (exposeDetail)
+        {
+            var privateError = await Assert.ThrowsAsync<McpProtocolException>(
+                () => client.CallToolAsync("private-error", cancellationToken: ct).AsTask());
+            privateError.Message.Should().Contain("private failure detail");
+        }
+        else
+        {
+            var privateError = await client.CallToolAsync("private-error", cancellationToken: ct);
+            privateError.IsError.Should().BeTrue();
+            privateError.Content.OfType<TextContentBlock>().Should().ContainSingle().Which.Text
+                .Should().NotContain("private failure detail").And.NotContain("InvalidOperationException");
+        }
+
+        var explicitError = await client.CallToolAsync("explicit-error", cancellationToken: ct);
+        explicitError.IsError.Should().BeTrue();
+        explicitError.Content.OfType<TextContentBlock>().Should().ContainSingle().Which.Text
+            .Should().Contain("explicit tool failure");
+        var protocolError = await Assert.ThrowsAsync<McpProtocolException>(
+            () => client.CallToolAsync("protocol-error", cancellationToken: ct).AsTask());
+        protocolError.Message.Should().Contain("explicit protocol failure");
+        protocolError.ErrorCode.Should().Be(McpErrorCode.InvalidParams);
+    }
+
     [Fact]
-    public void ModuleMcpOption_ShouldExposeToolErrorDetailByDefault()
-        => new ModuleMcpOption().ExposeToolErrorDetail.Should().BeTrue();
+    public void ModuleMcpOption_ShouldHideToolErrorDetailByDefault()
+        => new ModuleMcpOption().ExposeToolErrorDetail.Should().BeFalse();
 
     [Fact]
     public void ConfigureToolErrorDetail_ShouldInstallTheFilterWhenEnabled()
@@ -20,7 +65,8 @@ public sealed class McpToolErrorDetailTests
         var options = new McpServerOptions();
         var filtersBefore = options.Filters.Request.CallToolFilters.Count;
 
-        McpServerOptionsConfigurator.ConfigureToolErrorDetail(options, new ModuleMcpOption());
+        McpServerOptionsConfigurator.ConfigureToolErrorDetail(
+            options, new ModuleMcpOption { ExposeToolErrorDetail = true });
 
         options.Filters.Request.CallToolFilters.Count.Should().Be(filtersBefore + 1);
     }
@@ -33,7 +79,7 @@ public sealed class McpToolErrorDetailTests
 
         McpServerOptionsConfigurator.ConfigureToolErrorDetail(
             options,
-            new ModuleMcpOption { ExposeToolErrorDetail = false });
+            new ModuleMcpOption());
 
         options.Filters.Request.CallToolFilters.Count.Should().Be(filtersBefore);
     }
@@ -100,6 +146,11 @@ public sealed class McpToolErrorDetailTests
         var wrappedProtocol = McpServerOptionsConfigurator.WrapToolErrorDetail((_, _) => throw protocol);
         (await ((Func<Task>)(() => wrappedProtocol(null!, CancellationToken.None).AsTask()))
             .Should().ThrowAsync<McpProtocolException>()).Which.Should().Be(protocol);
+
+        var expected = new McpException("explicit tool error");
+        var wrappedExpected = McpServerOptionsConfigurator.WrapToolErrorDetail((_, _) => throw expected);
+        (await ((Func<Task>)(() => wrappedExpected(null!, CancellationToken.None).AsTask()))
+            .Should().ThrowAsync<McpException>()).Which.Should().BeSameAs(expected);
 
         var wrappedCancellation = McpServerOptionsConfigurator.WrapToolErrorDetail(
             (_, _) => throw new OperationCanceledException());

@@ -8,7 +8,8 @@ namespace Monica.AI.AgentCapabilities.Abstractions;
 public interface IAgentCapabilityService
 {
     /// <summary>
-    /// Gets a unified management snapshot from all registered capability sources.
+    /// Gets a unified management snapshot using current enablement state and cached source discovery.
+    /// Fails if any registered source cannot provide its snapshot.
     /// </summary>
     Task<AgentCapabilityManagementInfo> GetManagementInfoAsync(CancellationToken ct = default);
 
@@ -20,40 +21,41 @@ public interface IAgentCapabilityService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Changes the global runtime switch for a capability catalog and returns the refreshed snapshot.
+    /// Persists the global runtime switch without reading or invalidating capability sources.
     /// </summary>
-    Task<AgentCapabilityManagementInfo> SetCatalogEnabledAsync(
+    Task SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Changes the runtime switch for one capability entry and returns the refreshed snapshot.
+    /// Persists the runtime switch for one entry without reading or invalidating capability sources.
     /// </summary>
-    Task<AgentCapabilityManagementInfo> SetEntryEnabledAsync(
+    Task SetEntryEnabledAsync(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Changes whether a skill is exposed as an MCP server and returns the refreshed snapshot.
+    /// Persists whether a skill should be exposed as an MCP server on the next host startup.
     /// </summary>
-    Task<AgentCapabilityManagementInfo> SetSkillMcpServerEnabledAsync(
+    Task SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Removes one persisted entry override and returns the refreshed snapshot.
+    /// Removes one persisted entry override without reading or invalidating capability sources.
     /// </summary>
-    Task<AgentCapabilityManagementInfo> RemoveEntryOverrideAsync(
+    Task RemoveEntryOverrideAsync(
         AgentCapabilityKind kind,
         string name,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Increments the capability revision and returns the refreshed snapshot.
+    /// Explicitly invalidates source caches and rebuilds the snapshot without writing enablement state
+    /// or incrementing its revision.
     /// </summary>
     Task<AgentCapabilityManagementInfo> RefreshAsync(CancellationToken ct = default);
 }

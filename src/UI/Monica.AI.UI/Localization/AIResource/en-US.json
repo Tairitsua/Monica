@@ -413,6 +413,7 @@
         "NoHeaders": "No headers configured.",
         "HeaderName": "Header",
         "HeaderValue": "Value",
+        "DuplicateHeaderName": "Header names must be unique.",
         "DiscoveredTools": "Discovered {0} tool(s)",
         "DraftChanged": "This connection draft has changed. Test again to check the current values.",
         "RemoveHeader": "Remove header",
@@ -444,7 +445,8 @@
         "ConnectedToEndpoint": "Connected successfully. Discovered {0} tool(s).",
         "ConnectedAndListedTools": "Connected and listed tools. Discovered {0} tool(s).",
         "LocalHttpDisplayUrlMissing": "Local HTTP MCP server is discovered, but no absolute display URL is configured for a network probe. {0} tool(s) are registered in-process.",
-        "LocalStdioInProcessReady": "Local stdio MCP server is discovered. In-process readiness was checked because the web UI cannot connect back to its own stdio transport. {0} tool(s) are registered."
+        "LocalStdioInProcessReady": "Local stdio MCP server is discovered. In-process readiness was checked because the web UI cannot connect back to its own stdio transport. {0} tool(s) are registered.",
+        "LocalServerNotExposedAtStartup": "This local MCP server was not exposed at host startup."
       },
       "DisabledReason": {
         "SkillMcpExposureDisabled": "This skill-backed MCP server is disabled by the persisted Skill MCP exposure setting. Restart the host after changing this setting.",
@@ -472,6 +474,8 @@
       "CatalogEmpty": "No entries registered in this catalog.",
       "ClearFilters": "Clear filters",
       "Retry": "Retry",
+      "SavedRefreshFailed": "Changes were saved, but the capability snapshot could not be refreshed. Retry the refresh.",
+      "DeletedOverrideCleanupFailed": "The profile was deleted, but its separate capability override could not be removed.",
       "Loading": "Loading capabilities",
       "Unavailable": "Capability catalog unavailable",
       "CatalogGate": "Catalog gate",

@@ -51,8 +51,7 @@ internal sealed class KnowledgeBaseLookupSkill : Skill<KnowledgeBaseLookupSkill>
         Title = "Knowledge Base Lookup",
         Instructions =
             "Use fuzzy or regex lookup to locate exact knowledge-base source documents before reading content. " +
-            "When semantic RAG search is also available, combine literal lookup results with RAG retrieval.",
-        EnabledByDefault = true
+            "When semantic RAG search is also available, combine literal lookup results with RAG retrieval."
     };
 
     /// <summary>

@@ -26,24 +26,30 @@ internal sealed class AgentCapabilityAdministrationState(
     internal CapabilityProbeOutcome? Probe(string entry) =>
         Management is { } management ? probes.Mcp.GetValueOrDefault((management.Revision, entry)) : null;
 
-    internal async Task<bool> RefreshAsync()
+    /// <summary>Reads current enablement and reuses cached discovery.</summary>
+    internal Task<bool> LoadAsync(CancellationToken ct = default) =>
+        RunOperationAsync(token => ReadManagementAsync(capabilities.GetManagementInfoAsync, token), false, ct);
+
+    /// <summary>Explicitly retires cached discovery and circuit probe evidence before reading.</summary>
+    internal Task<bool> ReloadAsync(CancellationToken ct = default) => RunOperationAsync(token =>
     {
-        var result = await ApplyManagementAsync(token => capabilities.GetManagementInfoAsync(token));
-        _lifetime.TryApply(() => IsStale = result is not null && Management is not null);
-        return result is null;
-    }
+        probes.Mcp.Clear();
+        return ReadManagementAsync(capabilities.RefreshAsync, token);
+    }, false, ct);
 
-    internal Task<string?> SetCatalogEnabledAsync(AgentCapabilityKind kind, bool enabled) =>
-        ApplyManagementAsync(token => capabilities.SetCatalogEnabledAsync(kind, enabled, token));
+    internal Task<CapabilityMutationOutcome> SetCatalogEnabledAsync(AgentCapabilityKind kind, bool enabled) =>
+        MutateAsync(token => capabilities.SetCatalogEnabledAsync(kind, enabled, token), probes.Mcp.Clear);
 
-    internal Task<string?> SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => OwnsEntry(entry)
-        ? ApplyManagementAsync(token => capabilities.SetEntryEnabledAsync(entry.Kind, entry.Name, enabled, token))
-        : Task.FromResult<string?>(GenericError);
+    internal Task<CapabilityMutationOutcome> SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => OwnsEntry(entry)
+        ? MutateAsync(token => capabilities.SetEntryEnabledAsync(entry.Kind, entry.Name, enabled, token),
+            () => EvictMcpProbe(entry.Kind == AgentCapabilityKind.Mcp ? entry.Name : entry.SkillMcpServerName))
+        : Task.FromResult(WriteFailed);
 
-    internal Task<string?> SetSkillMcpServerEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) =>
+    internal Task<CapabilityMutationOutcome> SetSkillMcpServerEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) =>
         OwnsEntry(entry) && entry.Kind == AgentCapabilityKind.Skill && entry.CanExposeAsMcpServer
-            ? ApplyManagementAsync(token => capabilities.SetSkillMcpServerEnabledAsync(entry.Name, enabled, token))
-            : Task.FromResult<string?>(GenericError);
+            ? MutateAsync(token => capabilities.SetSkillMcpServerEnabledAsync(entry.Name, enabled, token),
+                () => EvictMcpProbe(entry.SkillMcpServerName))
+            : Task.FromResult(WriteFailed);
 
     /// <summary>Captures a profile's exact values so an old editor cannot replace refreshed profile settings.</summary>
     internal ExternalMcpProfileEditCapture CaptureExternalProfile(AgentCapabilityEntryInfo? entry) => new(
@@ -51,36 +57,38 @@ internal sealed class AgentCapabilityAdministrationState(
             ? profile with { Headers = new(profile.Headers, StringComparer.OrdinalIgnoreCase) } : null);
 
     /// <summary>Saves a submitted profile; dialog callers should use the captured-origin overload when editing.</summary>
-    internal Task<string?> SaveExternalProfileAsync(ExternalMcpClientProfile profile, CancellationToken ct = default) =>
-        ApplyManagementAsync(token => mcp.SaveExternalProfileAsync(profile, token), ct, profile.Headers);
+    internal Task<CapabilityMutationOutcome> SaveExternalProfileAsync(ExternalMcpClientProfile profile, CancellationToken ct = default) =>
+        MutateAsync(async token => (await mcp.SaveExternalProfileAsync(profile, token)).WithoutData(),
+            () => EvictMcpProbe(profile.Name), ct, profile.Headers);
 
-    internal Task<string?> SaveExternalProfileAsync(
+    internal Task<CapabilityMutationOutcome> SaveExternalProfileAsync(
         ExternalMcpProfileEditCapture capture, ExternalMcpClientProfile profile, CancellationToken ct = default)
     {
-        if (!ReferenceEquals(capture.Owner, this) || IsRetired) return Task.FromResult<string?>(GenericError);
+        if (!ReferenceEquals(capture.Owner, this) || IsRetired) return Task.FromResult(WriteFailed);
         var existing = Management?.McpEntries.FirstOrDefault(entry => SameKey(entry.Name, profile.Name));
         if (capture.Profile is null)
         {
-            if (existing is not null) return Task.FromResult<string?>(GenericError);
+            if (existing is not null) return Task.FromResult(WriteFailed);
         }
         else if (!SameKey(capture.Name, profile.Name) || existing is not { IsUserManaged: true, McpExternalProfile: { } current }
                  || !SameProfile(capture.Profile, current))
         {
-            return Task.FromResult<string?>(GenericError);
+            return Task.FromResult(WriteFailed);
         }
         return SaveExternalProfileAsync(profile, ct);
     }
 
-    internal Task<string?> DeleteExternalProfileAsync(AgentCapabilityEntryInfo entry) =>
+    internal Task<CapabilityMutationOutcome> DeleteExternalProfileAsync(AgentCapabilityEntryInfo entry) =>
         OwnsEntry(entry) && entry.IsUserManaged
-            ? ApplyManagementAsync(token => mcp.DeleteExternalProfileAsync(entry.Name, token), headers: entry.McpExternalProfile?.Headers)
-            : Task.FromResult<string?>(GenericError);
+            ? MutateAsync(token => mcp.DeleteExternalProfileAsync(entry.Name, token),
+                () => EvictMcpProbe(entry.Name), headers: entry.McpExternalProfile?.Headers)
+            : Task.FromResult(WriteFailed);
 
     internal Task<string?> TestMcpAsync(AgentCapabilityEntryInfo entry)
     {
         if (!OwnsEntry(entry) || entry.Kind != AgentCapabilityKind.Mcp) return Task.FromResult<string?>(GenericError);
         var revision = Management!.Revision;
-        return RunOperationAsync(async token =>
+        return RunOperationAsync<string?>(async token =>
         {
             var result = await mcp.TestConnectivityAsync(entry.Name, token);
             token.ThrowIfCancellationRequested();
@@ -91,63 +99,125 @@ internal sealed class AgentCapabilityAdministrationState(
                 : sanitized.Success ? null : sanitized.Message;
             _lifetime.TryApply(() => probes.Mcp[(revision, entry.Key)] = new(entry.Key, entry.Name, revision, sanitized, error));
             return null;
-        });
+        }, GenericError);
     }
 
-    private Task<string?> ApplyManagementAsync(
-        Func<CancellationToken, Task<Result<AgentCapabilityManagementInfo>>> producer,
+    private Task<CapabilityMutationOutcome> MutateAsync(
+        Func<CancellationToken, Task<Result>> command,
+        Action evictProbes,
         CancellationToken ct = default, IReadOnlyDictionary<string, string>? headers = null) =>
         RunOperationAsync(async token =>
         {
+            var result = await command(token);
+            if (result.IsFailure())
+            {
+                var error = Redact(result.Message ?? GenericError, headers);
+                _lifetime.TryApply(() => Error = error);
+                return new CapabilityMutationOutcome(CapabilityMutationStatus.WriteFailed, Error: error);
+            }
+
+            // The command committed. Cancellation or a failed readback must not turn it into a write failure.
+            evictProbes();
+            var cleanupWarning = string.IsNullOrWhiteSpace(result.Message)
+                ? null : localizer["Capabilities:Administration:DeletedOverrideCleanupFailed"].Value;
+            var refreshed = await ReadManagementAsync(capabilities.GetManagementInfoAsync, token,
+                persisted: true, headers: headers, cleanupWarning: cleanupWarning);
+            if (!refreshed)
+                return new CapabilityMutationOutcome(CapabilityMutationStatus.PersistedButRefreshFailed,
+                    Warning: localizer["Capabilities:Administration:SavedRefreshFailed"].Value);
+
+            return cleanupWarning is null
+                ? new CapabilityMutationOutcome(CapabilityMutationStatus.Saved)
+                : new CapabilityMutationOutcome(CapabilityMutationStatus.PersistedButOverrideCleanupFailed, Warning: cleanupWarning);
+        }, WriteFailed, ct);
+
+    private async Task<bool> ReadManagementAsync(
+        Func<CancellationToken, Task<Result<AgentCapabilityManagementInfo>>> producer,
+        CancellationToken token, bool persisted = false, IReadOnlyDictionary<string, string>? headers = null,
+        string? cleanupWarning = null)
+    {
+        try
+        {
             var result = await producer(token);
             token.ThrowIfCancellationRequested();
-            var error = result.WithoutData();
-            var management = result.Data;
-            if (result.IsFailure() || management is null) return Redact(error.Message ?? GenericError, headers);
-            _lifetime.TryApply(() =>
+            if (result.IsFailure() || result.Data is not { } management)
+                return RetainSnapshot(result.Message ?? GenericError);
+
+            return _lifetime.TryApply(() =>
             {
                 Management = management;
                 CapturedAt = DateTimeOffset.UtcNow;
                 IsStale = false;
+                Error = null;
             });
-            return _lifetime.IsRetired ? GenericError : null;
-        }, ct);
+        }
+        catch (Exception)
+        {
+            return RetainSnapshot(GenericError);
+        }
 
-    private async Task<string?> RunOperationAsync(Func<CancellationToken, Task<string?>> work, CancellationToken ct = default)
+        bool RetainSnapshot(string diagnostic)
+        {
+            var values = (Management?.McpEntries ?? []).SelectMany(entry => entry.McpExternalProfile?.Headers.Values.AsEnumerable() ?? [])
+                .Concat(headers?.Values ?? []);
+            var error = RedactValues(diagnostic, values);
+            _lifetime.TryApply(() =>
+            {
+                IsStale = persisted || Management is not null;
+                Error = cleanupWarning is null ? error : $"{cleanupWarning} {error}";
+            });
+            return false;
+        }
+    }
+
+    private async Task<T> RunOperationAsync<T>(Func<CancellationToken, Task<T>> work, T failure, CancellationToken ct = default)
     {
         var admitted = false;
         _lifetime.TryApply(() =>
         {
             if (IsBusy) return;
             IsBusy = true;
-            Error = null;
+            if (!IsStale) Error = null;
             admitted = true;
         });
-        if (!admitted) return GenericError;
+        if (!admitted) return failure;
         try
         {
             return await _lifetime.RunAsync(async lifetimeToken =>
             {
                 using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, ct);
-                var diagnostic = await work(cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
-                _lifetime.TryApply(() => Error = diagnostic);
-                return diagnostic;
+                return await work(cancellation.Token);
             });
         }
-        catch (OperationCanceledException) when (_lifetime.Token.IsCancellationRequested || ct.IsCancellationRequested) { return GenericError; }
-        catch (Exception) { _lifetime.TryApply(() => Error = GenericError); return GenericError; }
+        catch (OperationCanceledException) when (_lifetime.Token.IsCancellationRequested || ct.IsCancellationRequested) { return failure; }
+        catch (Exception) { _lifetime.TryApply(() => Error = GenericError); return failure; }
         finally { _lifetime.TryApply(() => IsBusy = false); }
     }
 
     private bool OwnsEntry(AgentCapabilityEntryInfo entry) => !IsRetired
         && Management?.Entries.Any(item => ReferenceEquals(item, entry)) == true;
     private string GenericError => localizer["Error:Generic"].Value;
-    private static bool SameKey(string? left, string? right) => left is not null && right is not null
-        && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-    private static string Redact(string diagnostic, IReadOnlyDictionary<string, string>? headers)
+    private CapabilityMutationOutcome WriteFailed => new(CapabilityMutationStatus.WriteFailed, Error: GenericError);
+
+    private void EvictMcpProbe(string? name)
     {
-        foreach (var value in (headers?.Values ?? []).Where(static value => !string.IsNullOrEmpty(value)).OrderByDescending(static value => value.Length))
+        if (name is null) return;
+        var entryKey = AgentCapabilityKey.Create(AgentCapabilityKind.Mcp, name);
+        foreach (var key in probes.Mcp.Keys.Where(key => SameKey(key.Entry, entryKey)))
+            probes.Mcp.TryRemove(key, out _);
+    }
+
+    private static bool SameKey(string? left, string? right) => left is not null && right is not null
+        && string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+    private static string Redact(string diagnostic, IReadOnlyDictionary<string, string>? headers) =>
+        RedactValues(diagnostic, headers?.Values ?? []);
+
+    private static string RedactValues(string diagnostic, IEnumerable<string> values)
+    {
+        foreach (var value in values.Where(static value => !string.IsNullOrEmpty(value))
+                     .SelectMany(static value => new[] { value, value.Trim() })
+                     .Where(static value => !string.IsNullOrEmpty(value)).Distinct().OrderByDescending(static value => value.Length))
             diagnostic = diagnostic.Replace(value, "[redacted]", StringComparison.Ordinal);
         return diagnostic;
     }
@@ -160,6 +230,20 @@ internal sealed class AgentCapabilityAdministrationState(
             right.Headers.TryGetValue(header.Key, out var value) && value == header.Value);
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+}
+
+/// <summary>Distinguishes a failed command from a committed command with incomplete follow-up.</summary>
+internal enum CapabilityMutationStatus
+{
+    WriteFailed,
+    Saved,
+    PersistedButRefreshFailed,
+    PersistedButOverrideCleanupFailed
+}
+
+internal sealed record CapabilityMutationOutcome(CapabilityMutationStatus Status, string? Error = null, string? Warning = null)
+{
+    internal bool Persisted => Status != CapabilityMutationStatus.WriteFailed;
 }
 
 /// <summary>Profile draft origin used for comparison after an editor awaits user input.</summary>

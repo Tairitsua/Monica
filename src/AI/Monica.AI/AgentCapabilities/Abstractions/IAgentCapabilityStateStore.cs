@@ -8,7 +8,7 @@ namespace Monica.AI.AgentCapabilities.Abstractions;
 public interface IAgentCapabilityStateStore
 {
     /// <summary>
-    /// Loads the current persisted state. Missing or empty state stores return defaults.
+    /// Loads the current persisted state. Missing state returns defaults; invalid or unreadable state fails.
     /// </summary>
     Task<AgentCapabilityState> LoadAsync(CancellationToken ct = default);
 
