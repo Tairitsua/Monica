@@ -3,17 +3,19 @@
 @using Monica.UI.Shell.Support
 
 @inject IStringLocalizer<SharedResource> L
+@inject IPageCatalog PageCatalog
 @inject PageAccessEvaluator PageAccess
 @inject IJSRuntime JSRuntime
 
 @implements IAsyncDisposable
 
-@if (_accessState == RouteAccessState.Allowed)
+@if (_accessState is RouteAccessState.Allowed or RouteAccessState.NotFound)
 {
-    <CascadingValue Value="@RouteData">
-        <RouteView RouteData="@RouteData" DefaultLayout="@DefaultLayout" />
+    var renderedRoute = _accessState == RouteAccessState.NotFound ? NOT_FOUND_ROUTE : RouteData;
+    <CascadingValue Value="@renderedRoute">
+        <RouteView RouteData="@renderedRoute" DefaultLayout="@DefaultLayout" />
     </CascadingValue>
-    <FocusOnNavigate RouteData="@RouteData" Selector="h1" />
+    <FocusOnNavigate RouteData="@renderedRoute" Selector="h1" />
 }
 else
 {
@@ -48,6 +50,7 @@ else
 }
 
 @code {
+    private static readonly RouteData NOT_FOUND_ROUTE = new(typeof(NotFoundPage), new Dictionary<string, object?>());
     private CancellationTokenSource? _evaluationCancellation;
     private long _evaluationVersion;
     private int _disposed;
@@ -86,6 +89,12 @@ else
 
         try
         {
+            if (!PageCatalog.IsComponentEnabled(pageType))
+            {
+                _accessState = RouteAccessState.NotFound;
+                return;
+            }
+
             var isAuthorized = await PageAccess.IsRouteAuthorizedAsync(
                 pageType,
                 evaluationCancellation.Token);
@@ -209,6 +218,7 @@ else
     {
         Checking,
         Allowed,
-        Denied
+        Denied,
+        NotFound
     }
 }

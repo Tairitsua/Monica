@@ -17,14 +17,13 @@ public sealed class PageAccessEvaluator(IPageCatalog pageCatalog, IServiceProvid
     /// <param name="pageComponentType">The component type selected for the current route.</param>
     /// <param name="cancellationToken">Cancels the current access evaluation.</param>
     /// <returns>
-    /// <see langword="true"/> when the component is not registered with the Monica page catalog, when every matching
-    /// registration is public, or when every distinct registered policy allows access; otherwise
-    /// <see langword="false"/>.
+    /// <see langword="true"/> when the component is enabled by the page catalog and every distinct registered policy
+    /// allows access (or no policy is registered); otherwise <see langword="false"/>.
     /// </returns>
     /// <remarks>
-    /// Unregistered components remain available because the shell also owns framework routes such as error and
-    /// not-found pages. When one component intentionally owns multiple registered aliases, every distinct policy is
-    /// enforced so an unprotected alias cannot bypass a protected registration.
+    /// Only shell system pages and explicitly selected host product assemblies are enabled without registration.
+    /// When one component intentionally owns multiple registered aliases, every distinct policy is enforced so an
+    /// unprotected alias cannot bypass a protected registration.
     /// </remarks>
     public async Task<bool> IsRouteAuthorizedAsync(
         Type pageComponentType,
@@ -32,6 +31,11 @@ public sealed class PageAccessEvaluator(IPageCatalog pageCatalog, IServiceProvid
     {
         ArgumentNullException.ThrowIfNull(pageComponentType);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (!pageCatalog.IsComponentEnabled(pageComponentType))
+        {
+            return false;
+        }
 
         var protectedRegistrations = pageCatalog.GetRegisteredPages()
             .Where(page => page.ComponentType == pageComponentType && page.AccessPolicyType is not null)

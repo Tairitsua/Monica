@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Localization.Abstractions;
+using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Xunit;
@@ -329,6 +330,46 @@ public sealed class PageRegistryTests
             .WithMessage("*sealed*application startup*");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IsComponentEnabled_WhenModuleAssemblyIsDiscovered_ShouldAdmitOnlyRegisteredTypes(bool addToNav)
+    {
+        var registry = new PageRegistry();
+        registry.RegisterPage<TestPage>("first", "First page", addToNav: addToNav);
+        registry.Seal();
+
+        Assert.Equal(typeof(TestPage).Assembly, Assert.Single(registry.GetAdditionalAssemblies()));
+        registry.IsComponentEnabled(typeof(TestPage)).Should().BeTrue();
+        registry.IsComponentEnabled(typeof(SecondTestPage)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsComponentEnabled_WhenHostAssemblyIsExplicitlyAdded_ShouldAdmitProductPagesWithoutRegistration()
+    {
+        var registry = new PageRegistry();
+        registry.AddHostPageAssembly(typeof(TestPage).Assembly);
+        registry.Seal();
+
+        registry.GetRegisteredPages().Should().BeEmpty();
+        registry.IsComponentEnabled(typeof(TestPage)).Should().BeTrue();
+        registry.IsComponentEnabled(typeof(SecondTestPage)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsComponentEnabled_WhenShellHasNoRegisteredPages_ShouldAdmitOnlySystemPages()
+    {
+        var registry = new PageRegistry();
+        registry.AddHostPageAssembly(typeof(ErrorPage).Assembly);
+        registry.Seal();
+
+        registry.GetAdditionalAssemblies().Should().BeEmpty();
+        registry.IsComponentEnabled(typeof(ErrorPage)).Should().BeTrue();
+        registry.IsComponentEnabled(typeof(NotFoundPage)).Should().BeTrue();
+        registry.IsComponentEnabled(typeof(UISystemInfoPage)).Should().BeFalse();
+        registry.IsComponentEnabled(typeof(ModuleSystemPage)).Should().BeFalse();
+    }
+
     [Fact]
     public void GetNavigationCategories_ShouldUseExplicitCultureIndependentOrder()
     {
@@ -409,9 +450,11 @@ public sealed class PageRegistryTests
         IPageCatalog catalog = registry;
 
         var readBeforeSeal = catalog.GetNavItems;
+        var checkBeforeSeal = () => catalog.IsComponentEnabled(typeof(ErrorPage));
 
         readBeforeSeal.Should().Throw<InvalidOperationException>()
             .WithMessage("*not available*startup registration*");
+        checkBeforeSeal.Should().Throw<InvalidOperationException>();
         contributor.RegisterPage<TestPage>("first", "First page");
         registry.Seal();
         catalog.GetRegisteredPages().Should().ContainSingle();

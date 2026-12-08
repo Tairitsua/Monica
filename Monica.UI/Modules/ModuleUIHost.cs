@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
@@ -27,15 +28,13 @@ public static class ModuleUIHostBuilderExtensions
         public ModuleRegistration<ModuleUIHost, ModuleUIHostOption> AddUIHost(Action<ModuleUIHostOption>? configure = null)
             => builder.AddModule<ModuleUIHost, ModuleUIHostOption>(configure);
 
-        /// <summary>Uses a host-owned document root. It must render UIProviders once around its interactive router.</summary>
+        /// <summary>Uses a host-owned document root and includes its assembly as a host product page assembly.</summary>
+        /// <remarks>Use AppRouter or PageRouteView for module page admission and access checks. Render UIProviders once around the interactive router.</remarks>
         public ModuleRegistration<ModuleUIHost, ModuleUIHostOption> AddUIHost<TRoot>(Action<ModuleUIHostOption>? configure = null)
             where TRoot : IComponent
             => builder.AddUIHost(options =>
             {
-                options.MapRoot = (app, assemblies) => app.MapRazorComponents<TRoot>()
-                    .AddInteractiveServerRenderMode()
-                    .AddAdditionalAssemblies(assemblies.Where(assembly => assembly != typeof(TRoot).Assembly).ToArray())
-                    .WithMonicaEndpoint(MonicaEndpointKind.Ui);
+                options.MapRoot = ModuleUIHost.MapRoot<TRoot>;
                 options.AddPageAssembly(typeof(TRoot).Assembly);
                 configure?.Invoke(options);
             });
@@ -98,7 +97,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         var registry = context.ApplicationBuilder.ApplicationServices.GetRequiredService<PageRegistry>();
         foreach (var assembly in Option.PageAssemblies)
         {
-            registry.AddAssembly(assembly);
+            registry.AddHostPageAssembly(assembly);
         }
 
         context.RequireWebApplication().MapStaticAssets().WithMonicaEndpoint(MonicaEndpointKind.StaticAsset);
@@ -116,7 +115,29 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
             app.MapGet(from, () => Results.LocalRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
         }
 
-        Option.MapRoot(app, registry.GetAdditionalAssemblies());
+        Option.MapRoot(app, registry);
+    }
+
+    internal static void MapRoot<TRoot>(WebApplication app, PageRegistry registry) where TRoot : IComponent
+    {
+        var assemblies = registry.GetAdditionalAssemblies()
+            .Append(typeof(AppShell).Assembly)
+            .Where(static assembly => assembly != typeof(TRoot).Assembly)
+            .ToArray();
+
+        var endpoints = app.MapRazorComponents<TRoot>()
+            .AddInteractiveServerRenderMode()
+            .AddAdditionalAssemblies(assemblies)
+            .WithMonicaEndpoint(MonicaEndpointKind.Ui);
+
+        endpoints.Add(endpoint =>
+        {
+            if (endpoint.Metadata.OfType<ComponentTypeMetadata>().LastOrDefault() is { } component
+                && !registry.IsComponentEnabled(component.Type))
+            {
+                endpoint.Metadata.Add(new SuppressMatchingMetadata());
+            }
+        });
     }
 
     /// <inheritdoc />
@@ -129,15 +150,14 @@ public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
     internal HashSet<Assembly> PageAssemblies { get; } = [];
     internal Dictionary<string, string> RouteRedirects { get; } = new(StringComparer.OrdinalIgnoreCase);
     internal Type? CatalogPageLayout { get; set; }
-    internal Action<WebApplication, Assembly[]> MapRoot { get; set; } = (app, assemblies) =>
-        app.MapRazorComponents<AppShell>().AddInteractiveServerRenderMode().AddAdditionalAssemblies(assemblies)
-            .WithMonicaEndpoint(MonicaEndpointKind.Ui);
+    internal Action<WebApplication, PageRegistry> MapRoot { get; set; } = ModuleUIHost.MapRoot<AppShell>;
 
     /// <summary>Default layout for product pages. Defaults to a layout that renders only its body.</summary>
     /// <remarks>Native @layout declarations take precedence. Shell-registered destinations use the Shell layout.</remarks>
     public Type DefaultLayout { get; set; } = typeof(BodyLayout);
 
-    /// <summary>Discovers routes for both navigation and direct HTTP refresh, without creating menu entries.</summary>
+    /// <summary>Enables routes from a host product page assembly for navigation and HTTP refresh, without requiring menu registration.</summary>
+    /// <remarks>Use only for host product assemblies. Module pages must be registered individually; Monica.UI is discovered automatically.</remarks>
     public void AddPageAssembly(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

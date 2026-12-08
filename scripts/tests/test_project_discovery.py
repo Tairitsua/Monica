@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+from unittest import mock
+
+
+REPOSITORY = Path(__file__).resolve().parents[2]
+
+
+def load_script(name: str, relative_path: str):
+    spec = importlib.util.spec_from_file_location(name, REPOSITORY / relative_path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+tiers = load_script("validate_package_tiers", "eng/validate-package-tiers.py")
+ui_dependencies = load_script("check_ui_dependencies", "eng/check-ui-dependencies.py")
+module_naming = load_script("normalize_module_naming", "scripts/normalize_module_naming.py")
+
+
+class ProjectDiscoveryTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def project(self, relative_path: str, *, sdk="Microsoft.NET.Sdk", packages=(), libraries=()) -> str:
+        path = self.root / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        package_references = "".join(f'<PackageReference Include="{name}" />' for name in packages)
+        path.write_text(f'<Project Sdk="{sdk}"><ItemGroup>{package_references}</ItemGroup></Project>', encoding="utf-8")
+        if libraries is not None:
+            assets = path.parent / "obj" / "project.assets.json"
+            assets.parent.mkdir(exist_ok=True)
+            assets.write_text(json.dumps({"libraries": {name: {} for name in libraries}}), encoding="utf-8")
+        return relative_path
+
+    def solution(self, *projects: str) -> None:
+        entries = "".join(f'<Project Path="{path}" />' for path in projects)
+        (self.root / "Monica.slnx").write_text(f"<Solution>{entries}</Solution>", encoding="utf-8")
+
+    def check_discovery_failure(self, message: str) -> None:
+        output = StringIO()
+        with mock.patch.object(tiers, "ROOT", self.root), redirect_stderr(output):
+            with self.assertRaises(SystemExit) as error:
+                tiers.discover_library_projects()
+        self.assertEqual(1, error.exception.code)
+        self.assertIn(message, output.getvalue())
+
+    def check_ui_dependencies(self) -> tuple[int, str]:
+        output = StringIO()
+        with mock.patch.object(ui_dependencies, "ROOT", self.root), redirect_stdout(output):
+            result = ui_dependencies.main()
+        return result, output.getvalue()
+
+    def test_package_discovery_accepts_mixed_layout_and_excludes_non_framework_paths(self) -> None:
+        included = [
+            self.project("Monica.Root/Monica.Root.csproj"),
+            self.project("src/Runtime/Monica.Core/Monica.Core.csproj"),
+            self.project("src/UI/Monica.Workbench.UI/Monica.Workbench.UI.csproj"),
+        ]
+        excluded = [
+            self.project(f"src/{name}/Monica.Excluded/Monica.Excluded.csproj")
+            for name in ("bin", "obj", "tests", "examples", "benchmarks", "Monica.Docs")
+        ]
+        self.solution(*included, *excluded)
+
+        with mock.patch.object(tiers, "ROOT", self.root):
+            discovered = tiers.discover_library_projects()
+        self.assertEqual(sorted(included), [path.relative_to(self.root).as_posix() for path in discovered])
+
+    def test_package_discovery_rejects_projects_missing_from_solution(self) -> None:
+        self.project("src/Runtime/Monica.Orphan/Monica.Orphan.csproj")
+        self.solution()
+        self.check_discovery_failure("missing from Monica.slnx")
+
+    def test_package_discovery_rejects_solution_libraries_missing_from_discovery(self) -> None:
+        root = self.project("Monica.Root/Monica.Root.csproj")
+        undiscovered = self.project("src/Runtime/UnexpectedDirectory/Monica.Missing.csproj")
+        self.solution(root, undiscovered)
+        self.check_discovery_failure("solution library projects missing from discovery")
+
+    def test_package_discovery_rejects_empty_tree(self) -> None:
+        self.solution()
+        self.check_discovery_failure("no framework library projects were discovered")
+
+    def test_ui_dependency_check_covers_root_src_and_runtime_tests(self) -> None:
+        self.solution(
+            self.project("Monica.Root/Monica.Root.csproj"),
+            self.project("src/Runtime/Monica.Core/Monica.Core.csproj"),
+            self.project("src/Testing/Monica.Testing/Monica.Testing.csproj"),
+            self.project("tests/Test.Monica.Core/Test.Monica.Core.csproj"),
+            self.project("Monica.Root.UI/Monica.Root.UI.csproj", libraries=None),
+            self.project("src/UI/Monica.Workbench.UI/Monica.Workbench.UI.csproj", libraries=None),
+            self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj", libraries=None),
+            self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj", libraries=None),
+            self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj", libraries=None),
+        )
+
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(0, result, output)
+        self.assertIn("4 restored projects", output)
+
+    def test_ui_dependency_check_rejects_ui_names_sdk_and_dependencies_outside_ui(self) -> None:
+        self.solution(
+            self.project("src/Runtime/Monica.Misplaced.UI/Monica.Misplaced.UI.csproj"),
+            self.project("src/Runtime/Monica.Razor/Monica.Razor.csproj", sdk="Microsoft.NET.Sdk.Razor"),
+            self.project("src/Runtime/Monica.Direct/Monica.Direct.csproj", packages=("Monica.UI",)),
+            self.project("src/Runtime/Monica.Transitive/Monica.Transitive.csproj", libraries=("Monica.UI/1.0",)),
+            self.project("tests/Test.Monica.Core/Test.Monica.Core.csproj", libraries=("MudBlazor/1.0",)),
+        )
+
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(1, result)
+        self.assertIn("Monica.Misplaced.UI.csproj: UI projects must be placed under src/UI", output)
+        self.assertIn("Monica.Razor.csproj: UI projects must be placed under src/UI", output)
+        self.assertIn("Monica.Direct.csproj: UI package references outside src/UI: Monica.UI", output)
+        self.assertIn("Monica.Transitive.csproj: Monica.UI/1.0", output)
+        self.assertIn("Test.Monica.Core.csproj: MudBlazor/1.0", output)
+
+    def test_ui_dependency_check_rejects_zero_checked_projects(self) -> None:
+        self.solution(self.project("src/UI/Monica.UI/Monica.UI.csproj", libraries=None))
+
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(1, result)
+        self.assertIn("No restored runtime or non-UI test projects were checked", output)
+
+    def test_module_naming_discovers_root_and_src_project_directories(self) -> None:
+        paths = ["Monica.Root", "Monica.Root/Legacy", "src/Runtime/Monica.Core", "src/UI/Monica.UI"]
+        for relative_path in (*paths, "src/Runtime/obj/Monica.Generated"):
+            (self.root / relative_path / "Modules").mkdir(parents=True)
+
+        actual = module_naming.find_monica_projects(self.root)
+        self.assertEqual(set(paths), {path.relative_to(self.root).as_posix() for path in actual})
+
+
+if __name__ == "__main__":
+    unittest.main()

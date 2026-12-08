@@ -15,13 +15,25 @@ namespace Monica.UI.Shell.Support;
 public interface IPageCatalog
 {
     /// <summary>
-    /// Gets assemblies containing registered pages that the Blazor router must discover.
+    /// Gets module and host product page assemblies that the Blazor router must discover in addition to Monica.UI.
     /// </summary>
     /// <returns>A new array in deterministic assembly-name order.</returns>
     /// <exception cref="InvalidOperationException">
     /// Thrown when called before the UI shell seals startup registrations during endpoint configuration.
     /// </exception>
     Assembly[] GetAdditionalAssemblies();
+
+    /// <summary>
+    /// Determines whether the exact component type is enabled for routing in this host, independently of access policies.
+    /// </summary>
+    /// <remarks>
+    /// Shell system pages and routes from explicitly selected host product assemblies are enabled without registration.
+    /// Module pages, including optional pages in Monica.UI, require a component registration even when hidden from navigation.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Thrown when called before the UI shell seals startup registrations during endpoint configuration.
+    /// </exception>
+    bool IsComponentEnabled(Type pageComponentType);
 
     /// <summary>
     /// Gets all registered pages in deterministic route order.

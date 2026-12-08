@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Monica.Core.Localization.Abstractions;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
+using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
 using Monica.UI.Shell.Models;
 
@@ -13,23 +14,22 @@ namespace Monica.UI.Shell.Support;
 /// </summary>
 internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
 {
-    private readonly HashSet<Assembly> _assemblies = [];
+    private readonly HashSet<Assembly> _hostPageAssemblies = [];
     private readonly Dictionary<NavigationCategoryId, NavigationCategoryDefinition> _categories = [];
     private readonly Dictionary<string, Type> _components = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<Assembly> _excludedAssemblies = [typeof(AppRouter).Assembly];
     private readonly List<NavigationItem> _navItems = [];
     private readonly List<PageDefinition> _pages = [];
     private readonly object _sync = new();
     private Snapshot? _snapshot;
 
-    internal void AddAssembly(Assembly assembly)
+    internal void AddHostPageAssembly(Assembly assembly)
     {
         lock (_sync)
         {
             EnsureMutable();
-            if (!_excludedAssemblies.Contains(assembly))
+            if (assembly != typeof(AppRouter).Assembly)
             {
-                _assemblies.Add(assembly);
+                _hostPageAssemblies.Add(assembly);
             }
         }
     }
@@ -192,6 +192,16 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         return GetSnapshot().Assemblies.ToArray();
     }
 
+    /// <inheritdoc />
+    public bool IsComponentEnabled(Type pageComponentType)
+    {
+        var snapshot = GetSnapshot();
+        return pageComponentType == typeof(ErrorPage)
+               || pageComponentType == typeof(NotFoundPage)
+               || snapshot.HostPageAssemblies.Contains(pageComponentType.Assembly)
+               || snapshot.RegisteredComponents.Contains(pageComponentType);
+    }
+
     internal void Seal()
     {
         lock (_sync)
@@ -218,7 +228,13 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
             ValidateCategoryHierarchy();
 
             _snapshot = new Snapshot(
-                _assemblies.OrderBy(static assembly => assembly.FullName, StringComparer.Ordinal).ToArray(),
+                _hostPageAssemblies.Concat(_components.Values.Select(static component => component.Assembly))
+                    .Where(static assembly => assembly != typeof(AppRouter).Assembly)
+                    .Distinct()
+                    .OrderBy(static assembly => assembly.FullName, StringComparer.Ordinal)
+                    .ToArray(),
+                _hostPageAssemblies.ToHashSet(),
+                _components.Values.ToHashSet(),
                 _pages
                     .OrderBy(static page => page.Route, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(static page => page.ComponentType.FullName, StringComparer.Ordinal)
@@ -373,11 +389,6 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                     categoryId ?? BuiltInNavigationCategoryIds.Uncategorized,
                     navOrder));
             }
-
-            if (!_excludedAssemblies.Contains(page.ComponentType.Assembly))
-            {
-                _assemblies.Add(page.ComponentType.Assembly);
-            }
         }
     }
 
@@ -401,6 +412,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
 
     private sealed record Snapshot(
         IReadOnlyList<Assembly> Assemblies,
+        IReadOnlySet<Assembly> HostPageAssemblies,
+        IReadOnlySet<Type> RegisteredComponents,
         IReadOnlyList<PageDefinition> Pages,
         IReadOnlyList<NavigationItem> NavigationItems,
         IReadOnlyList<NavigationCategoryDefinition> Categories);

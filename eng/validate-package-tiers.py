@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = ROOT / "eng" / "package-tiers.json"
+EXCLUDED_PROJECT_DIRECTORIES = {"bin", "obj", "tests", "examples", "benchmarks", "monica.docs"}
 VALID_TIER_IDS = ("stable", "integrations", "labs")
 EXPECTED_DEPENDENCY_POLICY = {
     "stable": ["stable"],
@@ -64,6 +65,42 @@ def read_project_references(project_path: Path) -> list[Path]:
     return references
 
 
+def is_library_project(path: Path) -> bool:
+    return path.suffix == ".csproj" and not any(
+        part.casefold() in EXCLUDED_PROJECT_DIRECTORIES for part in path.parts[:-1]
+    )
+
+
+def discover_library_projects() -> list[Path]:
+    discovered = {
+        path.relative_to(ROOT)
+        for pattern in ("Monica.*/*.csproj", "src/**/Monica.*/*.csproj")
+        for path in ROOT.glob(pattern)
+        if path.is_file() and is_library_project(path.relative_to(ROOT))
+    }
+    if not discovered:
+        fail("no framework library projects were discovered")
+
+    solution_projects = {
+        Path(item.attrib["Path"].replace("\\", "/"))
+        for item in ET.parse(ROOT / "Monica.slnx").iter("Project")
+    }
+    solution_libraries = {path for path in solution_projects if is_library_project(path)}
+
+    missing_from_discovery = solution_libraries - discovered
+    missing_from_solution = discovered - solution_libraries
+    if missing_from_discovery:
+        fail("solution library projects missing from discovery: " + ", ".join(
+            path.as_posix() for path in sorted(missing_from_discovery)
+        ))
+    if missing_from_solution:
+        fail("discovered library projects missing from Monica.slnx: " + ", ".join(
+            path.as_posix() for path in sorted(missing_from_solution)
+        ))
+
+    return [ROOT / path for path in sorted(discovered)]
+
+
 def main() -> None:
     args = parse_args()
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
@@ -104,7 +141,7 @@ def main() -> None:
     if any(tier not in VALID_TIER_IDS for tier in unpublished_to_tier.values()):
         fail("every unpublished project must use a known tier")
 
-    project_paths = sorted(ROOT.glob("Monica.*/*.csproj"))
+    project_paths = discover_library_projects()
     project_packages: dict[str, tuple[str, Path]] = {}
     non_packable_projects: set[str] = set()
     for project_path in project_paths:

@@ -79,7 +79,7 @@ public interface INavigationRegistryBuilder
         where TResource : class, ILocalizationResource;
 
     /// <summary>
-    /// Registers a page with literal display text.
+    /// Enables a module page for routing and registers its literal display text.
     /// </summary>
     /// <typeparam name="TPage">The page component type.</typeparam>
     /// <param name="route">The route handled by the component.</param>
@@ -94,6 +94,7 @@ public interface INavigationRegistryBuilder
     /// </param>
     /// <param name="description">An optional nonblank explanation of the page's purpose. The default is null.</param>
     /// <remarks>
+    /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
     /// Routes are trimmed and compared without regard to case. When <paramref name="addToNav"/> is
     /// <see langword="true"/>, <paramref name="categoryId"/> must identify a built-in or registered category before
     /// startup registration is sealed; otherwise endpoint configuration fails.
@@ -118,7 +119,7 @@ public interface INavigationRegistryBuilder
         where TPage : ComponentBase;
 
     /// <summary>
-    /// Registers a page localized through a module-owned resource marker type.
+    /// Enables a module page for routing and registers its display text through a module-owned resource marker type.
     /// </summary>
     /// <typeparam name="TPage">The page component type.</typeparam>
     /// <typeparam name="TResource">The localization resource marker owned by the contributing module.</typeparam>
@@ -134,6 +135,7 @@ public interface INavigationRegistryBuilder
     /// </param>
     /// <param name="descriptionKey">An optional nonblank page description key in <typeparamref name="TResource"/>. The default is null.</param>
     /// <remarks>
+    /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
     /// The contributing module must add <typeparamref name="TResource"/> to the Localization module's resource catalog.
     /// Text is resolved from the current
     /// host's <see cref="ILocalizationCatalog"/> when the navigation UI is rendered. Routes are trimmed and compared

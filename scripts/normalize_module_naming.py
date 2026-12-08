@@ -37,10 +37,12 @@ class ParsedFile:
 
 def find_monica_projects(root: Path) -> list[Path]:
     """Find all Monica.* project directories."""
-    projects = []
-    for item in root.iterdir():
-        if item.is_dir() and item.name.startswith('Monica.'):
-            projects.append(item)
+    projects = [
+        item
+        for pattern in ('Monica.*', 'src/**/Monica.*')
+        for item in root.glob(pattern)
+        if item.is_dir() and not {'bin', 'obj', 'tests', 'examples', 'benchmarks', 'Monica.Docs'}.intersection(item.relative_to(root).parts)
+    ]
     # Also check for nested projects (like ServiceInvocation inside RegisterCentre)
     for project in list(projects):
         for subdir in project.iterdir():

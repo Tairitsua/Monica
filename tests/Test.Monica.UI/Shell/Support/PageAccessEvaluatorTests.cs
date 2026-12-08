@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.UI.Pages;
 using Monica.UI.Shell.Support;
 using Xunit;
 
@@ -93,7 +94,7 @@ public sealed class PageAccessEvaluatorTests
     }
 
     [Fact]
-    public async Task IsRouteAuthorizedAsync_WhenComponentIsUnregisteredOrPublic_ShouldAllowAccess()
+    public async Task IsRouteAuthorizedAsync_WhenModuleComponentIsUnregistered_ShouldDenyAccess()
     {
         var registry = new PageRegistry();
         registry.RegisterPage<TestPage>("open", "Open");
@@ -104,11 +105,27 @@ public sealed class PageAccessEvaluatorTests
         (await evaluator.IsRouteAuthorizedAsync(
                 typeof(UnregisteredPage),
                 TestContext.Current.CancellationToken))
-            .Should().BeTrue();
+            .Should().BeFalse();
         (await evaluator.IsRouteAuthorizedAsync(
                 typeof(TestPage),
                 TestContext.Current.CancellationToken))
             .Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task IsRouteAuthorizedAsync_WhenSystemOrHostProductComponentIsUnregistered_ShouldAllowAccess()
+    {
+        var registry = new PageRegistry();
+        registry.AddHostPageAssembly(typeof(UnregisteredPage).Assembly);
+        registry.Seal();
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var evaluator = new PageAccessEvaluator(registry, services);
+        var token = TestContext.Current.CancellationToken;
+
+        (await evaluator.IsRouteAuthorizedAsync(typeof(UnregisteredPage), token)).Should().BeTrue();
+        (await evaluator.IsRouteAuthorizedAsync(typeof(ErrorPage), token)).Should().BeTrue();
+        (await evaluator.IsRouteAuthorizedAsync(typeof(NotFoundPage), token)).Should().BeTrue();
+        (await evaluator.IsRouteAuthorizedAsync(typeof(UISystemInfoPage), token)).Should().BeFalse();
     }
 
     [Fact]
@@ -117,10 +134,12 @@ public sealed class PageAccessEvaluatorTests
         var registry = new PageRegistry();
         registry.RegisterPage<TestPage>("public-alias", "Public alias");
         registry.RegisterPage<TestPage>("allowed-alias", "Allowed alias", accessPolicyType: typeof(AllowPolicy));
+        registry.RegisterPage<TestPage>("allowed-alias-2", "Second allowed alias", accessPolicyType: typeof(AllowPolicy));
         registry.RegisterPage<TestPage>("denied-alias", "Denied alias", accessPolicyType: typeof(DenyPolicy));
         registry.Seal();
+        var allowPolicy = new AllowPolicy();
         await using var services = new ServiceCollection()
-            .AddSingleton(new AllowPolicy())
+            .AddSingleton(allowPolicy)
             .AddSingleton(new DenyPolicy())
             .BuildServiceProvider();
         var evaluator = new PageAccessEvaluator(registry, services);
@@ -130,6 +149,7 @@ public sealed class PageAccessEvaluatorTests
             TestContext.Current.CancellationToken);
 
         authorized.Should().BeFalse();
+        allowPolicy.Evaluations.Should().Be(1);
     }
 
     private static PageRegistry CreateProtectedRegistry<TPolicy>()
@@ -147,9 +167,12 @@ public sealed class PageAccessEvaluatorTests
 
     private sealed class AllowPolicy : IPageAccessPolicy
     {
+        public int Evaluations { get; private set; }
+
         public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            Evaluations++;
             return Task.FromResult(true);
         }
     }
