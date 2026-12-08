@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Execution;
@@ -187,6 +189,38 @@ public sealed class SharedTransactionTests
     }
 
     [Fact]
+    public async Task FlushAsync_WhenReadOnlyRootHasSeveralParticipants_ShouldRejectBeforeAnyContextWrites()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var observer = new CommandObserver();
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(token);
+        using var host = CreateHost(connection, connection, withOutbox: true, observer: observer);
+        await using (var setup = host.Services.CreateAsyncScope())
+            await setup.ServiceProvider.GetRequiredService<TestRepositoryDbContext>().Database.EnsureCreatedAsync(token);
+        observer.Commands = 0;
+        await using (var scope = host.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            var manager = services.GetRequiredService<IUnitOfWorkManager>();
+            await manager.RunAsync(async () =>
+            {
+                services.GetRequiredService<TestRepositoryDbContext>().HardDeleteRows.Add(new HardDeleteRow { Title = "no projection" });
+                services.GetRequiredService<SecondDbContext>().HardDeleteRows.Add(new HardDeleteRow { Title = "with projection" });
+                var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => manager.Current!.FlushAsync(token));
+                Assert.Contains("read-only root", rejected.Message);
+                Assert.Equal(0, observer.Commands);
+                Assert.Null(manager.Current!.FirstFailure);
+            }, new UnitOfWorkScopeOptions([typeof(TestRepositoryDbContext), typeof(SecondDbContext)], IsReadOnly: true), token);
+        }
+        Assert.Equal(0, observer.Commands);
+        await using var verify = host.Services.CreateAsyncScope();
+        var db = verify.ServiceProvider.GetRequiredService<TestRepositoryDbContext>();
+        Assert.Empty(await db.HardDeleteRows.ToListAsync(token));
+        Assert.Empty(await db.Set<OutboxMessage>().ToListAsync(token));
+    }
+
+    [Fact]
     public async Task ReceivedHandler_WhenSelectingSharedContexts_ShouldCommitInboxBusinessAndOutgoingRowsTogether()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -312,7 +346,7 @@ public sealed class SharedTransactionTests
         bool withOutbox = false,
         bool withInbox = false,
         DbContextProviderType firstParticipation = DbContextProviderType.UnitOfWork,
-        SaveTransactionObserver? observer = null)
+        IInterceptor? observer = null)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonica(monica =>
@@ -358,6 +392,25 @@ public sealed class SharedTransactionTests
             first.Add(new HardDeleteRow { Title = "first" });
             second.Add(new HardDeleteRow { Title = "second" });
             return Task.CompletedTask;
+        }
+    }
+
+    private sealed class CommandObserver : DbCommandInterceptor
+    {
+        public int Commands { get; set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Commands++;
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            Commands++;
+            return ValueTask.FromResult(result);
         }
     }
 }

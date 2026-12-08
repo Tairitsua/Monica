@@ -1,4 +1,5 @@
 using Monica.Core.Execution;
+using Monica.Core.Mediator;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 
@@ -19,12 +20,14 @@ public sealed class UnitOfWorkExecutionBehavior<TInput, TResult>(IUnitOfWorkMana
         ExecutionContext<TInput> context,
         ExecutionDelegate<TResult> next)
     {
+        context.Features.TryGet<UnitOfWorkScopeOptions>(out var options);
+        if (options?.IsReadOnly == true && typeof(ICommandRequest).IsAssignableFrom(context.Descriptor.InputType))
+            throw new InvalidOperationException("A Command cannot declare read-only UnitOfWorkScopeOptions. Use writable options or a Query.");
         // None does not open a transaction, but nested entries still validate participation and failures.
         if (context.Descriptor.TransactionMode == ExecutionTransactionMode.None && unitOfWorkManager.Current is null)
             return await next();
         using var execution = (services?.GetService(typeof(ExecutionScopeContext)) as ExecutionScopeContext)
             ?.Enter(services!, context.Descriptor, context.InvocationId);
-        context.Features.TryGet<UnitOfWorkScopeOptions>(out var options);
         if (options is null)
         {
             var selected = context.Descriptor.TransactionDbContextTypes;

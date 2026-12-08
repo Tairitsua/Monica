@@ -1,8 +1,17 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.Execution;
+using Monica.EventBus.Abstractions;
+using Monica.Modules;
+using Monica.Repository.Bulk.Abstractions;
+using Monica.Repository.Outbox.Models;
 using Monica.Repository.Snapshots.Abstractions;
 using Monica.Repository.Snapshots.Models;
 using Monica.Repository.Snapshots.Services;
+using Monica.Repository.UnitOfWork.Abstractions;
+using Monica.Repository.UnitOfWork.Models;
 using Monica.Repository.UnitOfWork.Services;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -134,6 +143,89 @@ public sealed class RepositorySnapshotTests
         var read = await ReadAsync(app);
         Assert.Equal(2, read.Version.Revision);
         Assert.Equal("bulk", Assert.Single(read.Value.Names));
+    }
+
+    [Fact]
+    public async Task SaveChanges_WhenReadOnlyRootHasNoOutbox_ShouldRejectEvenEmptyOrSuppressedSavesWithoutFaultingReads()
+    {
+        await using var app = await new SnapshotScenarioFactory().CreateAsync(cancellationToken: Token);
+        await InitializeAsync(app);
+        var baseline = await ReadAsync(app);
+        await app.ExecuteAsync(async scope =>
+        {
+            var db = scope.Resolve<SnapshotTestDbContext>();
+            var operation = scope.Resolve<IUnitOfWorkManager>().Current!;
+            var saves = 0;
+            db.SavingChanges += (_, _) => saves++;
+            Assert.Null(db.Model.FindEntityType(typeof(OutboxMessage)));
+            Assert.Contains("read-only root", Assert.Throws<InvalidOperationException>(() => db.SaveChanges()).Message);
+            Assert.Contains("read-only root", (await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync(Token))).Message);
+            Assert.Equal(baseline.Version, (await scope.Resolve<IRepositorySnapshot<Catalog>>().ReadFreshAsync(Token)).Version);
+
+            using var suppressed = scope.Resolve<EntityEventPublicationScope>().Suspend();
+            db.Rows.Add(new MaterialRow { Name = "uncommitted" });
+            Assert.Contains("read-only root", Assert.Throws<InvalidOperationException>(() => db.SaveChanges()).Message);
+            Assert.Contains("read-only root", (await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync(Token))).Message);
+            Assert.Contains("read-only root", (await Assert.ThrowsAsync<InvalidOperationException>(() => db.ExecuteSnapshotWriteAsync<int>(
+                [typeof(MaterialRow)], _ => throw new ApplicationException("The delegate must not run."), Token))).Message);
+            Assert.Empty(await db.Rows.AsNoTracking().ToListAsync(Token));
+            Assert.Equal(0, saves);
+            Assert.Null(operation.FirstFailure);
+        }, new UnitOfWorkScopeOptions(IsReadOnly: true), Token);
+        Assert.Equal(baseline.Version, (await ReadAsync(app)).Version);
+        await app.VerifyAsync<SnapshotTestDbContext>(async (db, ct) => Assert.Empty(await db.Rows.ToListAsync(ct)), Token);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Finalize_WhenVersionUpdateRuns_ShouldAllowParticipantAccessAndAbortButClosePublicWrites(bool abort)
+    {
+        var observer = new FinalizationObserver();
+        await using var app = await new SnapshotScenarioFactory(interceptor: observer, configureRepository: repository =>
+            repository.AddOutbox<SnapshotTestDbContext>(options => options.EnableWorker = false)).CreateAsync(cancellationToken: Token);
+        await InitializeAsync(app);
+        var baseline = await ReadAsync(app);
+        var callbacks = 0;
+        ExecutionTransactionFailure? firstFailure = null;
+        Task Execute() => app.ExecuteAsync(scope =>
+        {
+            var db = scope.Resolve<SnapshotTestDbContext>();
+            var manager = scope.Resolve<IUnitOfWorkManager>();
+            var operation = manager.Current!;
+            observer.Finalizing = async () =>
+            {
+                callbacks++;
+                Assert.Same(operation, manager.Current);
+                db.ValidateDatabaseAccess();
+                Assert.Contains("Finalizing", Assert.Throws<InvalidOperationException>(() => scope.Resolve<IDomainEventQueue>().Enqueue(new MaterialRow())).Message);
+                Assert.Contains("Finalizing", (await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync(Token))).Message);
+                Assert.Contains("Finalizing", (await Assert.ThrowsAsync<InvalidOperationException>(() => operation.FlushAsync(Token))).Message);
+                Assert.Contains("Finalizing", (await Assert.ThrowsAsync<InvalidOperationException>(() => manager.RunAsync(
+                    () => throw new ApplicationException("Nested work must not run."), new UnitOfWorkScopeOptions(IsReadOnly: true), Token))).Message);
+                Assert.Contains("Finalizing", (await Assert.ThrowsAsync<InvalidOperationException>(() => db.ExecuteSnapshotWriteAsync(
+                    [typeof(MaterialRow)], _ => Task.FromResult(0), Token))).Message);
+                Assert.Contains("Finalizing", (await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IBulkWriter>()
+                    .Insert(db, new[] { new MaterialRow() }).ExecuteAsync(Token))).Message);
+                Assert.Contains("Finalizing", (await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<ITransactionalEventSink>()
+                    .StageAsync(() => throw new ApplicationException("Preparation must not run."), Token).AsTask())).Message);
+                Assert.Null(operation.FirstFailure);
+                if (abort) firstFailure = Assert.Throws<TransactionRollbackOnlyException>(() => operation.Abort()).FirstFailure;
+            };
+            db.Rows.Add(new MaterialRow { Name = "finalized" });
+            return Task.CompletedTask;
+        }, cancellationToken: Token);
+        if (abort)
+        {
+            var rejected = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(Execute);
+            Assert.Same(firstFailure, rejected.FirstFailure);
+        }
+        else await Execute();
+        Assert.Equal(1, callbacks);
+        observer.Finalizing = null;
+        var read = await ReadAsync(app);
+        Assert.Equal(baseline.Version.Revision + (abort ? 0 : 1), read.Version.Revision);
+        Assert.Equal(abort ? 0 : 1, read.Value.Names.Length);
     }
 
     [Fact]
@@ -368,5 +460,18 @@ public sealed class RepositorySnapshotTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync(Token));
         }
         Assert.Empty((await ReadAsync(app)).Value.Names);
+    }
+
+    private sealed class FinalizationObserver : DbCommandInterceptor
+    {
+        public Func<Task>? Finalizing { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.CommandSource == CommandSource.ExecuteUpdate && Finalizing is not null)
+                await Finalizing();
+            return result;
+        }
     }
 }

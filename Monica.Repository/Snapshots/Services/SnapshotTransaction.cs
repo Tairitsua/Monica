@@ -19,10 +19,8 @@ internal sealed class SnapshotTransaction(IServiceProvider services)
         var affected = registration.Datasets.Where(dataset => types.Any(dataset.DependsOn)).ToArray();
         if (affected.Length == 0) return;
         if (_finalized) throw new InvalidOperationException("Business writes cannot follow snapshot version finalization.");
-        var manager = services.GetRequiredService<UnitOfWorkManager>();
-        manager.ValidateSave(context);
-        if (!manager.IsActive || context.Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Snapshot dataset writes require a Monica-owned UnitOfWork transaction.");
+        services.GetRequiredService<UnitOfWorkManager>()
+            .EnsureWritableTransaction("record snapshot dataset changes", context, allowDuringFlushing: true);
         foreach (var dataset in affected) _affected.TryAdd((registration.SourceId, dataset.Key), context);
     }
 

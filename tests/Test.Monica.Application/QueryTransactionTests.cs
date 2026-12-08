@@ -1,16 +1,20 @@
 using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Monica.Application.Abstractions;
 using Monica.Core.Execution;
+using Monica.Core.Mediator;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.Invocation.Models;
+using Monica.Repository.Bulk.Abstractions;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
+using Monica.Testing.Doubles;
 using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
 using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 using Xunit;
@@ -139,6 +143,81 @@ public sealed class QueryTransactionTests
         Assert.Equal(0, result.Data.Rows);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Empty(await db.Entries.ToListAsync(ct)), token);
     }
+
+    [Theory]
+    [InlineData(ConsistencyAction.Save)]
+    [InlineData(ConsistencyAction.SaveAsync)]
+    [InlineData(ConsistencyAction.Flush)]
+    [InlineData(ConsistencyAction.DomainEvent)]
+    [InlineData(ConsistencyAction.Publish)]
+    [InlineData(ConsistencyAction.BulkPublish)]
+    [InlineData(ConsistencyAction.LocalPublish)]
+    [InlineData(ConsistencyAction.NativeWrite)]
+    [InlineData(ConsistencyAction.BulkInsert)]
+    [InlineData(ConsistencyAction.SharedCommand)]
+    public async Task Query_WhenConsistencyRootAttemptsManagedWrite_ShouldRejectBeforeEffects(ConsistencyAction action)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        // A nontransactional caller preserves the actual exception rather than projecting a presentation result.
+        using var caller = scope.Resolve<ExecutionScopeContext>().Enter(scope.ServiceProvider);
+        var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<ITestingQueryApi>()
+            .ConsistentRead(new QueryConsistentRead(action), token));
+        Assert.Contains("read-only root", rejected.Message);
+        Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
+        await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
+        {
+            Assert.Empty(await db.Entries.ToListAsync(ct));
+            Assert.Empty(await db.Set<OutboxMessage>().ToListAsync(ct));
+        }, token);
+    }
+
+    [Fact]
+    public async Task Query_WhenConsistencyRootCallsIndependentCommand_ShouldCommitChild()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new TransactionFactory(sharedConnection: false).CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var result = await scope.Resolve<ITestingQueryApi>().ConsistentRead(new(ConsistencyAction.IndependentCommand), token);
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.True(result.Data!.HasTransaction);
+        Assert.Equal(0, result.Data.Rows);
+        Assert.Equal(1, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
+        await app.VerifyAsync<TransactionSecondaryContext>(async (db, ct) => Assert.Single(await db.Entries.ToListAsync(ct)), token);
+    }
+
+    [Fact]
+    public async Task Query_WhenConsistencyRootPublishesOrdinaryEvents_ShouldPreserveImmediatePublication()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var result = await scope.Resolve<ITestingQueryApi>().ConsistentRead(new(ConsistencyAction.OrdinaryEvents), token);
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.True(result.Data!.HasTransaction);
+        Assert.Equal(2, app.Services.GetRequiredService<RecordingEventBus>().Recorded<OrdinaryQueryNotice>().Count);
+        await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Empty(await db.Set<OutboxMessage>().ToListAsync(ct)), token);
+    }
+
+    [Fact]
+    public async Task Command_WhenFeatureDeclaresReadOnly_ShouldRejectBeforeHandler()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var handler = scope.Resolve<IRequestHandler<CommandTransactionChild, Result<TransactionReceipt>>>();
+        var descriptor = ExecutionDescriptor.ForInterface<CommandTransactionChild, Result<TransactionReceipt>>(
+            MediatorExecutionPoints.Request, handler.GetType(), typeof(IRequestHandler<CommandTransactionChild, Result<TransactionReceipt>>),
+            isBusinessOperation: true, transactionMode: ExecutionTransactionMode.Automatic);
+        var features = new ExecutionFeatureCollection();
+        features.Set(new UnitOfWorkScopeOptions(IsReadOnly: true));
+        var request = new CommandTransactionChild();
+        var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IExecutionPipeline>()
+            .ExecuteAsync(descriptor, request, handler, () => handler.Handle(request, token), token, features));
+        Assert.Contains("Command cannot declare read-only", rejected.Message);
+        Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
+    }
 }
 
 public sealed class QueryHandlerReadTransaction(TransactionPrimaryContext db)
@@ -181,11 +260,62 @@ internal sealed class ConsistencyQueryFactory : TransactionFactory
     }
 }
 
-public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db)
+public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db, IUnitOfWorkManager manager,
+    IDomainEventQueue events, IDistributedEventBus distributed, ILocalEventBus local, IBulkWriter bulk, ITestingCommandApi commands)
     : ApplicationRequestHandler<QueryConsistentRead, Result<QueryTransactionReceipt>>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)],
         IsolationLevel = IsolationLevel.Serializable)]
     public override async Task<Result<QueryTransactionReceipt>> Handle(QueryConsistentRead request, CancellationToken cancellationToken)
-        => Result.Success(new QueryTransactionReceipt(db.Database.CurrentTransaction is not null, await db.Entries.CountAsync(cancellationToken)));
+    {
+        Assert.True(manager.Current!.IsReadOnly);
+        switch (request.Action)
+        {
+            case ConsistencyAction.Save:
+                db.Entries.Add(new OperationEntry { Name = "rejected" });
+                db.SaveChanges();
+                break;
+            case ConsistencyAction.SaveAsync:
+                db.Entries.Add(new OperationEntry { Name = "rejected" });
+                await db.SaveChangesAsync(cancellationToken);
+                break;
+            case ConsistencyAction.Flush:
+                db.Entries.Add(new OperationEntry { Name = "rejected" });
+                await manager.Current!.FlushAsync(cancellationToken);
+                break;
+            case ConsistencyAction.DomainEvent:
+                events.Enqueue(new OrdinaryQueryNotice());
+                break;
+            case ConsistencyAction.Publish:
+                await distributed.PublishAsync(new TransactionCompleted(), cancellationToken: cancellationToken);
+                break;
+            case ConsistencyAction.BulkPublish:
+                await distributed.BulkPublishAsync(new[] { new TransactionCompleted(), new TransactionCompleted() }, cancellationToken: cancellationToken);
+                break;
+            case ConsistencyAction.LocalPublish:
+                await local.PublishAsync(new TransactionCompleted(), cancellationToken: cancellationToken);
+                break;
+            case ConsistencyAction.NativeWrite:
+                await db.ExecuteSnapshotWriteAsync([typeof(OperationEntry)], ct => db.Entries.ExecuteDeleteAsync(ct), cancellationToken);
+                break;
+            case ConsistencyAction.BulkInsert:
+                await bulk.Insert(db, new[] { new OperationEntry { Name = "rejected" } }).ExecuteAsync(cancellationToken);
+                break;
+            case ConsistencyAction.SharedCommand:
+                await commands.TransactionChild(new(), cancellationToken);
+                break;
+            case ConsistencyAction.IndependentCommand:
+                var child = await commands.WithTransaction(ApiTransaction.Independent).TransactionChild(new(), cancellationToken);
+                Assert.Equal(ResultStatus.Ok, child.Status);
+                Assert.True(manager.Current!.IsReadOnly);
+                break;
+            case ConsistencyAction.OrdinaryEvents:
+                await local.PublishAsync(new OrdinaryQueryNotice(), cancellationToken: cancellationToken);
+                await distributed.PublishAsync(new OrdinaryQueryNotice(), cancellationToken: cancellationToken);
+                break;
+        }
+        return Result.Success(new QueryTransactionReceipt(db.Database.CurrentTransaction is not null, await db.Entries.CountAsync(cancellationToken)));
+    }
 }
+
+public sealed record OrdinaryQueryNotice;

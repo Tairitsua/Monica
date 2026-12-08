@@ -27,7 +27,7 @@ await localEventBus.PublishAsync(new OrderApproved(orderId), cancellationToken: 
 - **Discovery & scope:** automatic discovery registers only concrete handler types (including closed generic descriptors registered in DI) present in the container (`DisableAutoDiscovery` disables scanning). Each delivery activates handlers in a fresh asynchronously disposed DI scope and defaults to an automatic UnitOfWork when registered (put `[ExecutionTransaction]` on `HandleEventAsync`; see [transactions](../../monica-infra-persistence/references/transactions.md)).
 - **Message identity:** envelopes allocate UUIDv7 (`D` format) once; Outbox/receive retries preserve it.
 - **Distributed providers:** inject `IDistributedEventBus` and register a transport via `UseDistributedEventBus<TProvider>()`, `AddEventBusKafka().UseKafkaProvider(cluster)`, or `UseNoOpDistributedEventBus()`. `AddConfiguredCluster(cluster)` only exposes a cluster to the Kafka console without selecting the transport. `AddKeyedEventBus(key, useDistributed: true)` requires the default distributed provider.
-- **Database-coupled delivery:** mark the event `[Outbox]` and follow [transactional events](../../monica-infra-persistence/references/transactional-events.md) for staging, retries, and `[Inbox]` deduplication.
+- **Database-coupled delivery:** mark the event `[Outbox]` and follow [transactional events](../../monica-infra-persistence/references/transactional-events.md) for writable-root staging, retries, and `[Inbox]` deduplication. Read-only roots permit ordinary immediate publication, not Outbox publication.
 
 ## Native Kafka setup and consumer ownership
 

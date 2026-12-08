@@ -10,6 +10,10 @@ Register the primary repository context and its UnitOfWork [transaction boundary
 | In-process EventBus reactions | `ILocalEventBus` + local handler (`EntityChangedLocalEventHandler<TEntity>` for entity CRUD projections) | Independent handler scope; being local does **not** make it before-commit. |
 | Durable cross-process notifications after commit | `[Outbox]` EventBus event + distributed handler (+ `[Inbox]` for receive deduplication) | Staged in the primary context transaction; delivered at-least-once after commit. |
 
+Both transactional kinds and Inbox processing require a writable [root operation](transactions.md#query-contracts-and-failure-propagation). Ordinary non-`[Outbox]` publishes retain their normal semantics.
+
+Queue and publish before the final flush, including during domain-event draining. Abort stops subsequent handlers/events and prevents staging from an aborted preparation. Publish before saving: public Outbox staging also rejects while its owner is saving, even during an early explicit save. Registered entity-event projections remain the supported capture path during saves.
+
 For application event and handler templates, follow `$monica-application-building-block-development` (`references/12-entity-request-event-template.md` and `references/14-event-handler-template.md`).
 
 ## Enable Outbox on the primary context

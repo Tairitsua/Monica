@@ -5,6 +5,8 @@ using Monica.Repository.Bulk.Abstractions;
 using Monica.Repository.Snapshots.Abstractions;
 using Monica.Repository.Snapshots.Models;
 using Monica.Repository.Snapshots.Services;
+using Monica.Repository.UnitOfWork.Abstractions;
+using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
 using Test.Monica.Repository.Snapshots;
 using Xunit;
@@ -13,6 +15,53 @@ namespace Test.Monica.Repository.Bulk;
 
 public sealed class BulkSnapshotTests
 {
+    [Fact]
+    public async Task Execute_WhenReadOnlyRoot_ShouldRejectNonEmptyBeforeTrackingValidationButPreserveEmptyNoOp()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new SnapshotScenarioFactory(configureRepository: repository =>
+            repository.UseBulkInsert<SnapshotTestDbContext, SqliteNativeInsertProvider>()).CreateAsync(cancellationToken: token);
+        await app.Services.GetRequiredService<RepositorySnapshotAdministration<SnapshotTestDbContext>>().InitializeAsync(token);
+        var baseline = await ReadAsync(app, token);
+        await app.ExecuteAsync(async scope =>
+        {
+            var db = scope.Resolve<SnapshotTestDbContext>();
+            var writer = scope.Resolve<IBulkWriter>();
+            var detections = 0;
+            db.ChangeTracker.DetectingAllChanges += (_, _) => detections++;
+            writer.Insert(db, Array.Empty<MaterialRow>()).Execute(token);
+            await writer.Insert(db, Array.Empty<MaterialRow>()).ExecuteAsync(token);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => writer.Insert(db, Array.Empty<MaterialRow>())
+                .ExecuteAsync(new CancellationToken(true)));
+            Assert.Contains("read-only root", Assert.Throws<InvalidOperationException>(() => writer.Insert(db,
+                new[] { new MaterialRow { Name = "non-empty" } }).Execute(token)).Message);
+            Assert.Contains("read-only root", (await Assert.ThrowsAsync<InvalidOperationException>(() => writer.Insert(db,
+                new MaterialRow[] { null! }).ExecuteAsync(token))).Message);
+            Assert.Equal(0, detections);
+            Assert.Empty(scope.Resolve<SqliteNativeInsertProvider>().InsertedTypes);
+            Assert.Null(scope.Resolve<IUnitOfWorkManager>().Current!.FirstFailure);
+        }, new UnitOfWorkScopeOptions(IsReadOnly: true), token);
+        Assert.Equal(baseline.Version, (await ReadAsync(app, token)).Version);
+    }
+
+    [Fact]
+    public async Task Execute_WhenRowsAreInvalidAndRejectionIsHandled_ShouldNotCaptureSnapshotChanges()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new SnapshotScenarioFactory(configureRepository: repository =>
+            repository.UseBulkInsert<SnapshotTestDbContext, SqliteNativeInsertProvider>()).CreateAsync(cancellationToken: token);
+        await app.Services.GetRequiredService<RepositorySnapshotAdministration<SnapshotTestDbContext>>().InitializeAsync(token);
+        var baseline = await ReadAsync(app, token);
+        await app.ExecuteAsync(async scope =>
+        {
+            var db = scope.Resolve<SnapshotTestDbContext>();
+            await Assert.ThrowsAsync<ArgumentException>(() => scope.Resolve<IBulkWriter>().Insert(db,
+                new MaterialRow[] { null! }).ExecuteAsync(token));
+            Assert.False(db.HasUncommittedSnapshotChanges("material"));
+        }, cancellationToken: token);
+        Assert.Equal(baseline.Version, (await ReadAsync(app, token)).Version);
+    }
+
     [Fact]
     public async Task Execute_WhenSeveralNativeWritesShareTransaction_ShouldAdvanceOnceAndRollBackLaterFailure()
     {

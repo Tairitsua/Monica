@@ -12,7 +12,14 @@ public interface IUnitOfWork
     /// <summary>Gets the operation identity.</summary>
     Guid Id { get; }
 
-    /// <summary>Flushes staged changes without committing. Throws after failure or completion.</summary>
+    /// <summary>Gets the immutable root operation's read-only capability, including for nested participants.</summary>
+    /// <remarks>A read-only root permits reads but rejects Monica-managed writes and transactional events.</remarks>
+    bool IsReadOnly { get; }
+
+    /// <summary>Flushes staged changes without committing, only during an active writable operation.</summary>
+    /// <remarks>Not available in read-only roots or during the owner's final flush, finalization, or after completion.</remarks>
+    /// <exception cref="TransactionRollbackOnlyException">The operation must roll back.</exception>
+    /// <exception cref="InvalidOperationException">Writes are not permitted in the current operation or phase.</exception>
     Task<int> FlushAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Gets the first failure that required rollback, or null while the transaction is healthy.</summary>

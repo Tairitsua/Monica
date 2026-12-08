@@ -39,9 +39,14 @@ public sealed record QueryOverride : IQuery<string>;
 
 /// <summary>Reads through an explicitly selected consistency transaction.</summary>
 [ApiEndpoint(ApiHttpMethod.Post, "transactions/ConsistentRead")]
-public sealed record QueryConsistentRead : IQuery<QueryTransactionReceipt>;
+public sealed record QueryConsistentRead(ConsistencyAction Action = ConsistencyAction.Read) : IQuery<QueryTransactionReceipt>;
 
 public enum QueryFault { None, Exception, Cancellation, CaughtSql }
+public enum ConsistencyAction
+{
+    Read, Save, SaveAsync, Flush, DomainEvent, Publish, BulkPublish, LocalPublish, NativeWrite,
+    BulkInsert, SharedCommand, IndependentCommand, OrdinaryEvents
+}
 public sealed record QueryTransactionReceipt(bool HasTransaction, int Rows);
 
 public sealed record TransactionReceipt(Guid ScopeId, Guid ChildScopeId, Guid GrandchildScopeId, string? User);

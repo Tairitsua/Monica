@@ -33,7 +33,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Monica.Tool.Extensions;
 using Monica.Repository.Snapshots.Models;
 using Monica.Repository.Snapshots.Services;
-using Monica.Repository.Bulk.Abstractions;
+using Monica.Repository.Bulk.Services;
 
 namespace Monica.Repository.Persistence.Services;
 
@@ -73,6 +73,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     bool IRepositoryModelFeatures.ExcludeSnapshotsFromMigrations => CachedServiceProvider.GetService<SnapshotTableRegistration<TDbContext>>()?.ExcludeFromMigrations == true;
     bool IOutboxStoreContext.HasOutbox => OutboxOptions is not null;
     bool IOutboxStoreContext.HasPendingOutboxMessages => _pendingMessages.Count != 0;
+    bool IOutboxStoreContext.IsSaving => _saving;
     bool IInboxStoreContext.HasInbox => CachedServiceProvider.GetService<InboxRegistration<TDbContext>>() is not null;
     object IRepositoryModelFeatures.ModelCacheKey => ModelCacheKey;
 
@@ -306,7 +307,8 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
     /// <summary>
     /// Saves through fixed persistence policies. Outbox snapshots and business rows share the managed UnitOfWork transaction.
-    /// No transport is invoked. A failed save faults this context; retry in a fresh scope.
+    /// No transport is invoked. A read-only root rejects even an empty save before policies or database I/O.
+    /// A failure inside the save pipeline faults this context; retry in a fresh scope.
     /// </summary>
     /// <remarks>
     /// SaveChanges(false) is deliberately unsupported: accepting business changes between two internal flushes
@@ -335,19 +337,11 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         _pendingMessages.Add(captured);
     }
 
-    private bool ValidateSave()
+    private void ValidateContextState(bool managedTransaction, bool allowSaving = false)
     {
-        CachedServiceProvider.GetService<UnitOfWorkManager>()?.ThrowIfRollbackOnly("access the database");
         if (_saveFailure is not null) throw new InvalidOperationException("This context's save failed. Dispose it and retry in a fresh scope.", _saveFailure);
-        if (_saving) throw new InvalidOperationException("Recursive or concurrent saves are not supported.");
-        if (this is IRepositoryContextAdapter { TransactionOwner: { } owner }
-            && owner.Database.CurrentTransaction is { } transaction
-            && (!ReferenceEquals(Database.GetDbConnection(), owner.Database.GetDbConnection())
-                || Database.ProviderName != owner.Database.ProviderName
-                || Database.CurrentTransaction is not { } physicalTransaction
-                || !ReferenceEquals(physicalTransaction.GetDbTransaction(), transaction.GetDbTransaction())))
-            throw new NotSupportedException("A physical context must share its logical owner's connection and transaction.");
-        return CachedServiceProvider.GetService<UnitOfWorkManager>()?.ValidateSave(this) == true;
+        if (_saving && !allowSaving) throw new InvalidOperationException("Recursive or concurrent saves are not supported.");
+        if (!managedTransaction) UnitOfWorkManager.GetValidatedTransactionOwner(this);
     }
 
     /// <summary>
@@ -363,13 +357,13 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     /// <exception cref="NotSupportedException">A physical adapter does not share its owner's connection and transaction.</exception>
     public void ValidateDatabaseAccess()
     {
-        // Save validates its transaction before executing internal commands. Outside it, native EF access
-        // must obey the same operation lifetime and participant selection as tracked saves.
-        if (!_saving) ValidateSave();
+        // Commands within a save still obey the operation lifetime and participant selection.
+        var managedTransaction = CachedServiceProvider.GetService<UnitOfWorkManager>()?.ValidateParticipantAccess(this) == true;
+        ValidateContextState(managedTransaction, allowSaving: true);
     }
 
     /// <summary>Executes a controlled set-based/native write and declares its complete snapshot dependency effects before I/O.</summary>
-    /// <remarks>Call from a named repository method inside a managed UnitOfWork. Declarations are conservative even if no row changes.
+    /// <remarks>Call from a named repository method inside an active writable managed UnitOfWork. Declarations are conservative even if no row changes.
     /// This does not synthesize per-entity audit, synchronization or domain events skipped by bulk SQL. The delegate must use this context's transaction.</remarks>
     public async Task<TResult> ExecuteSnapshotWriteAsync<TResult>(IReadOnlyCollection<Type> affectedEntityTypes,
         Func<CancellationToken, Task<TResult>> write, CancellationToken cancellationToken = default)
@@ -380,16 +374,23 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         return await write(cancellationToken);
     }
 
-    void IRepositoryContextLifetime.PrepareNativeWrite(IReadOnlyCollection<Type> affectedEntityTypes)
-        => PrepareNativeWrite(affectedEntityTypes);
+    void IRepositoryContextLifetime.ValidateNativeWriteAccess(bool allowDuringFlushing)
+        => ValidateNativeWriteAccess(allowDuringFlushing);
 
-    private void PrepareNativeWrite(IReadOnlyCollection<Type> affectedEntityTypes)
+    void IRepositoryContextLifetime.PrepareNativeWrite(IReadOnlyCollection<Type> affectedEntityTypes, bool allowDuringFlushing)
+        => PrepareNativeWrite(affectedEntityTypes, allowDuringFlushing);
+
+    private void ValidateNativeWriteAccess(bool allowDuringFlushing)
     {
+        CachedServiceProvider.GetRequiredService<UnitOfWorkManager>()
+            .EnsureWritableTransaction("execute a native write", this, allowDuringFlushing);
+        ValidateContextState(managedTransaction: true, allowSaving: true);
+    }
+
+    private void PrepareNativeWrite(IReadOnlyCollection<Type> affectedEntityTypes, bool allowDuringFlushing = false)
+    {
+        ValidateNativeWriteAccess(allowDuringFlushing);
         if (affectedEntityTypes.Count == 0) throw new ArgumentException("Declare at least one affected entity type.", nameof(affectedEntityTypes));
-        ValidateDatabaseAccess();
-        var manager = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>();
-        if (!manager.IsActive || Database.CurrentTransaction is null)
-            throw new InvalidOperationException("Native writes require an active managed transaction.");
         if (affectedEntityTypes.Any(type => !Model.GetEntityTypes().Any(entity => type.IsAssignableFrom(entity.ClrType))))
             throw new ArgumentException("Every affected entity type must be mapped by this context.", nameof(affectedEntityTypes));
         CaptureSnapshotChanges(affectedEntityTypes);
@@ -415,9 +416,10 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
     private async Task<int> SaveCoreAsync(bool useAsync, bool acceptAll, CancellationToken token)
     {
-        if (!acceptAll) throw new NotSupportedException("RepositoryDbContext requires acceptAllChangesOnSuccess=true. Retry failures in a fresh scope.");
-        var managedTransaction = ValidateSave();
         var unitOfWork = CachedServiceProvider.GetService<UnitOfWorkManager>();
+        var managedTransaction = unitOfWork?.ValidateManagedSave(this) == true;
+        ValidateContextState(managedTransaction);
+        if (!acceptAll) throw new NotSupportedException("RepositoryDbContext requires acceptAllChangesOnSuccess=true. Retry failures in a fresh scope.");
         _saving = true;
         var autoDetect = ChangeTracker.AutoDetectChangesEnabled;
         var autoSavepoints = Database.AutoSavepointsEnabled;
@@ -443,7 +445,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                         entityEvents.AsyncEntityTypes.Contains(change.Entry.Metadata.ClrType)))
                     throw new NotSupportedException("An enabled asynchronous entity-event projection requires SaveChangesAsync.");
                 if (projectedChanges.Length != 0)
-                    CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner();
+                    CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner(allowDuringFlushing: true);
             }
             if (outbox is not null && !Database.IsRelational())
                 throw new NotSupportedException("Transactional outbox requires a relational provider.");
@@ -457,9 +459,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
                 outbox.ValidateWriter?.Invoke(this);
                 if (outbox.Options.UseBulkInsert)
                 {
-                    var insert = CachedServiceProvider.GetRequiredService<IBulkWriter>().Insert(this, _pendingMessages);
-                    if (useAsync) await insert.ExecuteAsync(token);
-                    else insert.Execute(token);
+                    await BulkWriter.ExecuteAsync(this, _pendingMessages, audit: false, useAsync, token, allowDuringFlushing: true);
                 }
                 else Set<OutboxMessage>().AddRange(_pendingMessages);
             }
@@ -496,7 +496,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         if (projections is null || changes.Count == 0) return;
         if (!changes.Any(change => projections.ContainsKey(change.Entry.Metadata.ClrType)
                 && switches.All(x => x.CanPublish(change.Entry.Entity)))) return;
-        var owner = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner();
+        var owner = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner(allowDuringFlushing: true);
         var factory = CachedServiceProvider.GetRequiredService<IEventMessageFactory>();
         foreach (var change in changes)
         {
@@ -519,7 +519,7 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         if (projections is null || changes.Count == 0) return;
         if (!changes.Any(change => projections.ContainsKey(change.Entry.Metadata.ClrType)
                 && switches.All(x => x.CanPublish(change.Entry.Entity)))) return;
-        var owner = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner();
+        var owner = CachedServiceProvider.GetRequiredService<UnitOfWorkManager>().RequireOutboxOwner(allowDuringFlushing: true);
         var factory = CachedServiceProvider.GetRequiredService<IEventMessageFactory>();
         foreach (var change in changes)
         {

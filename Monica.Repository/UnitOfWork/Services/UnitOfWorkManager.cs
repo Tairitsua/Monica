@@ -24,26 +24,29 @@ public sealed class UnitOfWorkManager(
     IOptions<ModuleUnitOfWorkOption> configuration) : IUnitOfWorkManager, IUnitOfWork, IExecutionTransaction
 {
     private const string ROLLBACK_EXCEPTION_DATA_KEY = "Monica.Repository.UnitOfWork.RollbackException";
+    private enum OperationPhase { NotStarted, Starting, Active, Flushing, Finalizing, Terminal }
+
     private readonly List<DbContext> _contexts = [];
     private IDbContextTransaction? _transaction;
-    private bool _active;
-    private bool _terminal;
+    private OperationPhase _phase;
     private UnitOfWorkScopeOptions _options = new();
     internal IReadOnlyList<DbContext> ParticipatingContexts => _contexts;
 
     /// <inheritdoc />
-    public IUnitOfWork? Current => _active ? this : null;
+    public IUnitOfWork? Current => _phase is OperationPhase.Active or OperationPhase.Flushing or OperationPhase.Finalizing ? this : null;
     /// <inheritdoc />
     public Guid Id { get; } = Guid.NewGuid();
+    /// <inheritdoc />
+    public bool IsReadOnly => _options.IsReadOnly;
 
     /// <inheritdoc />
     public bool IsOperationActive
     {
-        get { EnsureUsable(); return _active; }
+        get { EnsureUsable(); return _phase is not OperationPhase.NotStarted and not OperationPhase.Starting; }
     }
 
     /// <inheritdoc />
-    public bool IsActive => _active && _transaction is not null;
+    public bool IsActive => Current is not null && _transaction is not null;
 
     /// <inheritdoc />
     public ExecutionTransactionFailure? FirstFailure { get; private set; }
@@ -58,9 +61,12 @@ public sealed class UnitOfWorkManager(
         ArgumentNullException.ThrowIfNull(work);
         EnsureUsable();
         using var scope = services.GetRequiredService<ExecutionScopeContext>().Enter(services);
-        if (_active)
+        if (_phase != OperationPhase.NotStarted)
         {
             ThrowIfRollbackOnly("execute nested work");
+            if (_phase != OperationPhase.Active)
+                throw new InvalidOperationException($"Cannot execute nested work during operation phase '{_phase}'.");
+            if (_options.IsReadOnly && options?.IsReadOnly != true) EnsureWritableOperation("execute nested writable work");
             if (options is not null) await JoinAsync(options, cancellationToken);
             var nestedResult = await work();
             cancellationToken.ThrowIfCancellationRequested();
@@ -72,19 +78,25 @@ public sealed class UnitOfWorkManager(
         Exception? failure = null;
         try
         {
+            _phase = OperationPhase.Starting;
             await BeginAsync(options ?? new(), cancellationToken);
-            _active = true;
+            _phase = OperationPhase.Active;
             var result = await work();
             cancellationToken.ThrowIfCancellationRequested();
             ThrowIfRollbackOnly("commit");
             if (!_options.IsReadOnly)
             {
                 await domainEvents.DrainAsync(configuration.Value.MaximumDomainEvents, cancellationToken);
-                await FlushAsync(cancellationToken);
+                ThrowIfRollbackOnly("flush changes");
+                _phase = OperationPhase.Flushing;
+                await FlushCoreAsync(cancellationToken);
+                _phase = OperationPhase.Finalizing;
                 if (services.GetService<SnapshotTransaction>() is { } snapshots)
                     await snapshots.FinalizeAsync(cancellationToken);
             }
             ThrowIfRollbackOnly("commit");
+            // No operation callback may change rollback eligibility once physical commit begins.
+            _phase = OperationPhase.Terminal;
             if (_transaction is not null) await _transaction.CommitAsync(cancellationToken);
             return result;
         }
@@ -98,9 +110,8 @@ public sealed class UnitOfWorkManager(
         }
         finally
         {
-            _active = false;
-            _terminal = true;
-            domainEvents.Close();
+            _phase = OperationPhase.Terminal;
+            domainEvents.Clear();
             if (_transaction is not null)
             {
                 try { await _transaction.DisposeAsync(); }
@@ -117,9 +128,12 @@ public sealed class UnitOfWorkManager(
     /// <inheritdoc />
     public async Task<int> FlushAsync(CancellationToken cancellationToken = default)
     {
-        EnsureUsable();
-        ThrowIfRollbackOnly("flush changes");
-        if (!_active) throw new InvalidOperationException("An active, healthy operation is required to flush.");
+        EnsureWritableOperation("flush changes");
+        return await FlushCoreAsync(cancellationToken);
+    }
+
+    private async Task<int> FlushCoreAsync(CancellationToken cancellationToken)
+    {
         var affected = 0;
         foreach (var context in _contexts) affected += await context.SaveChangesAsync(cancellationToken);
         // A later participant can stage a projection on the primary after its first save.
@@ -133,7 +147,7 @@ public sealed class UnitOfWorkManager(
     public void Abort(ExecutionTransactionFailure? failure = null)
     {
         EnsureUsable();
-        if (!_active) throw new InvalidOperationException("An active operation is required to abort.");
+        if (Current is null) throw new InvalidOperationException("An active operation is required to abort.");
         RecordFailure(failure ?? new("Explicit", "The caller explicitly requested rollback."));
         throw new TransactionRollbackOnlyException(Id, "continue execution", FirstFailure!);
     }
@@ -169,43 +183,68 @@ public sealed class UnitOfWorkManager(
         if (FirstFailure is { } failure) throw new TransactionRollbackOnlyException(Id, action, failure);
     }
 
-    internal IOutboxStoreContext RequireOutboxOwner()
+    internal void EnsureWritableOperation(string action, bool allowDuringFlushing = false)
     {
-        EnsureUsable();
-        ThrowIfRollbackOnly("publish an Outbox message");
-        if (!_active || _transaction is null || _contexts.Count == 0)
-            throw new InvalidOperationException("Durable publishing requires an active, healthy local transaction.");
+        ThrowIfRollbackOnly(action);
+        if (_phase is OperationPhase.NotStarted or OperationPhase.Starting)
+            throw new InvalidOperationException($"Cannot {action}: an active operation is required.");
+        if (_options.IsReadOnly)
+            throw new InvalidOperationException(
+                $"Cannot {action}: operation '{Id}' is a read-only root. " +
+                "Use a Command or writable UnitOfWorkScopeOptions, remove the write, or call through WithTransaction(ApiTransaction.Independent).");
+        if (_phase != OperationPhase.Active && !(allowDuringFlushing && _phase == OperationPhase.Flushing))
+            throw new InvalidOperationException($"Cannot {action} during operation phase '{_phase}'.");
+    }
+
+    internal void EnsureWritableTransaction(string action, DbContext? context = null, bool allowDuringFlushing = false)
+    {
+        EnsureWritableOperation(action, allowDuringFlushing);
+        if (_transaction is null || _contexts.Count == 0)
+            throw new InvalidOperationException($"Cannot {action}: an active managed transaction is required.");
+        if (context is not null) ValidateParticipantAccessCore(context);
+    }
+
+    internal IOutboxStoreContext RequireOutboxOwner(bool allowDuringFlushing = false)
+    {
+        EnsureWritableTransaction("stage an Outbox message", allowDuringFlushing: allowDuringFlushing);
         var primary = _contexts[0];
         if (primary is not IOutboxStoreContext owner || !owner.HasOutbox)
             throw new InvalidOperationException("The primary transaction context must enable AddOutbox.");
-        var current = primary.Database.CurrentTransaction;
-        if (current is null || !ReferenceEquals(current.GetDbTransaction(), _transaction.GetDbTransaction()))
-            throw new InvalidOperationException("The outbox owner is not enlisted in the operation's physical transaction.");
+        ValidateParticipantAccessCore(primary);
+        if (!allowDuringFlushing && owner.IsSaving)
+            throw new InvalidOperationException("Cannot stage an Outbox message while the primary transaction context is saving. Publish before saving or use an entity-event projection.");
         return owner;
     }
 
     internal DbContext RequireInboxOwner()
     {
-        EnsureUsable();
-        ThrowIfRollbackOnly("handle an Inbox message");
-        if (!_active || _transaction is null || _contexts.Count == 0)
-            throw new InvalidOperationException("Inbox handling requires an active, healthy local transaction.");
+        EnsureWritableTransaction("handle an Inbox message");
         var primary = _contexts[0];
         if (primary is not IInboxStoreContext { HasInbox: true })
             throw new InvalidOperationException("The primary transaction context must enable AddInbox.");
-        var current = primary.Database.CurrentTransaction;
-        if (current is null || !ReferenceEquals(current.GetDbTransaction(), _transaction.GetDbTransaction()))
-            throw new InvalidOperationException("The inbox owner is not enlisted in the operation's physical transaction.");
+        ValidateParticipantAccessCore(primary);
         return primary;
     }
 
     /// <summary>Validates participant access and reports whether the physical transaction is owned by this operation.</summary>
-    internal bool ValidateSave(DbContext context)
+    internal bool ValidateParticipantAccess(DbContext context)
     {
-        EnsureUsable();
         ThrowIfRollbackOnly("access the database");
-        var owner = context is IRepositoryContextAdapter { TransactionOwner: { } transactionOwner } ? transactionOwner : context;
+        return ValidateParticipantAccessCore(context);
+    }
+
+    internal bool ValidateManagedSave(DbContext context)
+    {
+        ThrowIfRollbackOnly("save changes");
+        if (_phase == OperationPhase.NotStarted) return false;
+        EnsureWritableOperation("save changes", allowDuringFlushing: true);
+        return ValidateParticipantAccessCore(context);
+    }
+
+    private bool ValidateParticipantAccessCore(DbContext context)
+    {
         if (_transaction is null) return false;
+        var owner = GetValidatedTransactionOwner(context);
         if (!_contexts.Contains(owner)
             || context.Database.ProviderName != _contexts[0].Database.ProviderName
             || !ReferenceEquals(context.Database.GetDbConnection(), _contexts[0].Database.GetDbConnection())
@@ -219,9 +258,21 @@ public sealed class UnitOfWorkManager(
         return true;
     }
 
+    internal static DbContext GetValidatedTransactionOwner(DbContext context)
+    {
+        if (context is not IRepositoryContextAdapter { TransactionOwner: { } owner }) return context;
+        if (owner.Database.CurrentTransaction is { } transaction
+            && (!ReferenceEquals(context.Database.GetDbConnection(), owner.Database.GetDbConnection())
+                || context.Database.ProviderName != owner.Database.ProviderName
+                || context.Database.CurrentTransaction is not { } physicalTransaction
+                || !ReferenceEquals(physicalTransaction.GetDbTransaction(), transaction.GetDbTransaction())))
+            throw new NotSupportedException("A physical context must share its logical owner's connection and transaction.");
+        return owner;
+    }
+
     private void EnsureUsable()
     {
-        if (_terminal) throw new InvalidOperationException("This operation scope has ended. Resolve a fresh scope for the next operation.");
+        if (_phase == OperationPhase.Terminal) throw new InvalidOperationException("This operation scope has ended. Resolve a fresh scope for the next operation.");
     }
 
     private async Task BeginAsync(UnitOfWorkScopeOptions options, CancellationToken token)

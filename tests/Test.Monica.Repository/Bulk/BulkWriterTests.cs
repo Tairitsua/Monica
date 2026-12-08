@@ -153,6 +153,23 @@ public sealed class BulkWriterTests
     }
 
     [Fact]
+    public async Task FinalFlush_WhenOutboxUsesNativeInsert_ShouldPersistMessagesThroughInternalSavePipeline()
+    {
+        await using var app = await Factory(nativeOutbox: true).CreateAsync(cancellationToken: Token);
+        await app.ExecuteAsync(async scope =>
+        {
+            scope.Resolve<TestRepositoryDbContext>().GeneratedRows.Add(new GeneratedKeyRow { Title = "projected" });
+            await scope.Resolve<IDistributedEventBus>().PublishAsync(new IntegrationNotice("explicit"), cancellationToken: Token);
+        }, cancellationToken: Token);
+        Assert.Equal([typeof(OutboxMessage)], app.Services.GetRequiredService<SqliteNativeInsertProvider>().InsertedTypes);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+        {
+            Assert.Single(await db.GeneratedRows.ToListAsync(ct));
+            Assert.Equal(2, await db.Set<OutboxMessage>().CountAsync(ct));
+        }, Token);
+    }
+
+    [Fact]
     public async Task Execute_WhenLaterWorkFailsAfterFlush_ShouldRollBackTrackedNativeAndOutboxRows()
     {
         await using var app = await Factory(nativeOutbox: true).CreateAsync(cancellationToken: Token);

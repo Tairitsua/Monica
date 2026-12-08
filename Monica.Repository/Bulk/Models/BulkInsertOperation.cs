@@ -5,7 +5,7 @@ namespace Monica.Repository.Bulk.Models;
 
 /// <summary>Immutable configuration for one native insert; context and input rows are borrowed.</summary>
 /// <remarks>
-/// Execution requires a registered native provider and an active managed transaction. Empty input is a no-op
+/// Non-empty execution requires a registered native provider and an active writable managed transaction. Empty input is a no-op
 /// after cancellation validation. No operation commits, tracks input rows, or automatically generates entity events.
 /// </remarks>
 public sealed class BulkInsertOperation<TRow> where TRow : class

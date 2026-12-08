@@ -213,6 +213,7 @@ public sealed class RepositorySaveTransactionTests
             observer.Saved = _ =>
             {
                 firstFailure = Assert.Throws<TransactionRollbackOnlyException>(() => operation.Abort(failure)).FirstFailure;
+                Assert.Same(firstFailure, Assert.Throws<TransactionRollbackOnlyException>(db.ValidateDatabaseAccess).FirstFailure);
             };
             if (!empty)
             {

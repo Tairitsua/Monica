@@ -21,6 +21,8 @@ builder.AddMonica(monica =>
 
 The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRange`; `IRepository<TEntity,TKey>` additionally loads a tracked aggregate by key. Range staging retains normal graph tracking, audit, deletion policies, and enabled entity projections; it does not select a native database bulk API. Domain-specific repositories add purposeful tracked queries. The repository interface deliberately has no `Save` method; [transactions](transactions.md) owns the commit. Registration supplies a local database boundary, not a distributed transaction or an EventBus transport. Add [transactional events](transactional-events.md) when outbox, inbox, or entity projections must join the commit.
 
+`EfRepository` staging and tracked mutations do not check writability; callers must keep read-only work free of these changes. See the [root capability contract](transactions.md#query-contracts-and-failure-propagation).
+
 Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
 
 The read adapter owns DTO conversion. For a provider-translated read, apply a typed projection to the repository query. A [typed CRUD service](../../monica-infra-web/references/typed-crud.md) can also convert rows after the filtered, ordered entity window is materialized.
@@ -60,7 +62,7 @@ monica.AddRepository()
     .UseBulkInsert<OrdersDbContext, ApplicationBulkInsertProvider>();
 ```
 
-Inside a named operation with an active managed UnitOfWork, resolve `IBulkWriter` and pass the actual participating physical context and prepared rows:
+Inside a named operation with an active writable managed UnitOfWork, resolve `IBulkWriter` and pass the actual participating physical context and prepared rows:
 
 ```csharp
 await bulkWriter.Insert(context, rows)
@@ -70,7 +72,7 @@ await bulkWriter.Insert(context, rows)
 
 Omit `WithAuditProperties()` when rows already contain their final fields. It returns a new immutable operation configuration and applies the context scope's existing `IAuditPropertySetter.SetCreationProperties` conventions before provider validation and I/O: missing creation time and creator identity are filled, supplied values follow the setter's preservation rules, and the Clock deployment timezone is honored. It does not enable entity events, audit logs, synchronization fields, optimistic concurrency, or soft deletion. The writer never attaches input rows or traverses navigation graphs. `Execute` is the synchronous counterpart.
 
-Every nonempty insert requires a live managed transaction. The writer borrows the supplied context and transaction, reports its row type to snapshot version tracking, and never saves or commits for the caller. Provider selection uses the context's owning scope and registered generic context type, including physical adapters. A logical sharding coordinator is rejected: select a physical route whose connection and transaction match its owner, then execute sequentially. Additional effects from triggers require the named operation's complete snapshot dependency declaration; the writer cannot infer them.
+Every nonempty insert requires an active writable managed transaction, validated before row validation or change detection. The writer borrows the supplied context and transaction, reports its row type to snapshot version tracking after row validation, and never saves or commits for the caller. Provider selection uses the context's owning scope and registered generic context type, including physical adapters. A logical sharding coordinator is rejected: select a physical route whose connection and transaction match its owner, then execute sequentially. Additional effects from triggers require the named operation's complete snapshot dependency declaration; the writer cannot infer them.
 
 Empty input is a no-op after cancellation validation. Duplicate client-assigned primary keys, pending mutations of the same mapped type, and conflicts with tracked keys are rejected. The provider rejects unsupported database/mapping shapes before I/O. No failure falls back to EF staging. Audit and provider exceptions propagate without implicitly requesting rollback. A caller that catches one owns the decision to recover or explicitly abort; native writes completed before the exception remain eligible for commit. See [business outcomes and explicit abort](transactions.md#business-outcomes-and-explicit-abort).
 
@@ -88,7 +90,9 @@ does not access the database, start or commit a transaction, or apply save polic
 adapter still supplies provider prerequisites and propagates failures. A consumer that catches a provider
 error must deliberately recover valid state or call `IUnitOfWorkManager.Current!.Abort(...)`; catching
 alone does not request rollback or repair a damaged physical transaction. The shared `IBulkWriter`
-already performs access validation for its insert operations.
+already performs writable-access validation for its insert operations. `ValidateDatabaseAccess()` is not a
+write authorization check and does not classify SQL; for controlled native writes use `ExecuteSnapshotWriteAsync`
+or `IBulkWriter` in an active writable root, including when no dataset is registered.
 
 ## Inspect repository registrations
 
