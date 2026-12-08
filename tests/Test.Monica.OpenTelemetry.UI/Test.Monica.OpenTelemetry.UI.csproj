@@ -5,8 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Test.Monica.OpenTelemetry/Support/OpenTelemetryTestApplicationFactory.cs" Link="Support/OpenTelemetryTestApplicationFactory.cs" />
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AwesomeAssertions" />

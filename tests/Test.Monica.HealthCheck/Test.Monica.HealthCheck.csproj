@@ -10,7 +10,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<ProjectReference Include="..\..\Monica.HealthCheck\Monica.HealthCheck.csproj" />
+		<ProjectReference Include="..\..\src\Observability\Monica.HealthCheck\Monica.HealthCheck.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../../../Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="../../../Monica.Repository/Monica.Repository.csproj" />
+    <ProjectReference Include="../../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />
   </ItemGroup>
 </Project>

@@ -79,76 +79,104 @@
     <Project Path="tests/Test.Monica.UI/Test.Monica.UI.csproj" />
   </Folder>
  
-  <Project Path="Monica.AI.UI/Monica.AI.UI.csproj" />
-  <Project Path="Monica.AI/Monica.AI.csproj" />
-  <Project Path="Monica.Application.UI/Monica.Application.UI.csproj" />
-  <Project Path="Monica.Application/Monica.Application.csproj" />
-  <Project Path="Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
-  <Project Path="Monica.Authority/Monica.Authority.csproj" />
-  <Project Path="Monica.ModelQuery/Monica.ModelQuery.csproj" />
-  <Project Path="Monica.BlobStorage/Monica.BlobStorage.csproj" />
-  <Project Path="Monica.BlobStorage.Minio/Monica.BlobStorage.Minio.csproj" />
-  <Project Path="Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
-  <Project Path="Monica.Configuration.EventBus/Monica.Configuration.EventBus.csproj" />
-  <Project Path="Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
-  <Project Path="Monica.Configuration/Monica.Configuration.csproj" />
-  <Project Path="Monica.Core/Monica.Core.csproj" />
-  <Project Path="Monica.DataChannel/Monica.DataChannel.csproj" />
-  <Project Path="Monica.DataChannel.Kafka/Monica.DataChannel.Kafka.csproj" />
-  <Project Path="Monica.DataChannel.Network/Monica.DataChannel.Network.csproj" />
-  <Project Path="Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
-  <Project Path="Monica.DataChannel.ActiveMQ/Monica.DataChannel.ActiveMQ.csproj" />
-  <Project Path="Monica.DataChannel.UI/Monica.DataChannel.UI.csproj" />
-  <Project Path="Monica.DevOps/Monica.DevOps.csproj" />
-  <Project Path="Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
-  <Project Path="Monica.DependencyInjection/Monica.DependencyInjection.csproj" />
-  <Project Path="Monica.Experimental/Monica.Experimental.csproj" />
-  <Project Path="Monica.WebApi/Monica.WebApi.csproj" />
-  <Project Path="Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
-  <Project Path="Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
-  <Project Path="Monica.Kafka.Management/Monica.Kafka.Management.csproj" />
-  <Project Path="Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
-  <Project Path="Monica.Kafka.UI/Monica.Kafka.UI.csproj" />
-  <Project Path="Monica.Kafka/Monica.Kafka.csproj" />
-  <Project Path="Monica.EventBus/Monica.EventBus.csproj" />
-  <Project Path="Monica.Framework.Generators/Monica.Framework.Generators.csproj" />
-  <Project Path="Monica.Framework.UI/Monica.Framework.UI.csproj" />
-  <Project Path="Monica.Framework/Monica.Framework.csproj" />
-  <Project Path="Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" />
-  <Project Path="Monica.HealthCheck.UI/Monica.HealthCheck.UI.csproj" />
-  <Project Path="Monica.HealthCheck/Monica.HealthCheck.csproj" />
-  <Project Path="Monica.JobScheduler.EfCore/Monica.JobScheduler.EfCore.csproj" />
-  <Project Path="Monica.JobScheduler.ServiceDiscovery.UI/Monica.JobScheduler.ServiceDiscovery.UI.csproj" />
-  <Project Path="Monica.JobScheduler.UI/Monica.JobScheduler.UI.csproj" />
-  <Project Path="Monica.JobScheduler/Monica.JobScheduler.csproj" />
-  <Project Path="Monica.Locker.EfCore/Monica.Locker.EfCore.csproj" />
-  <Project Path="Monica.Locker.Redis/Monica.Locker.Redis.csproj" />
-  <Project Path="Monica.Locker.UI/Monica.Locker.UI.csproj" />
-  <Project Path="Monica.Locker/Monica.Locker.csproj" />
-  <Project Path="Monica.Logging/Monica.Logging.csproj" />
-  <Project Path="Monica.Markdown/Monica.Markdown.csproj" />
-  <Project Path="Monica.Markdown.UI/Monica.Markdown.UI.csproj" />
-  <Project Path="Monica.Office/Monica.Office.csproj" />
-  <Project Path="Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />
-  <Project Path="Monica.OpenTelemetry/Monica.OpenTelemetry.csproj" />
-  <Project Path="Monica.Profiling/Monica.Profiling.csproj" />
-  <Project Path="Monica.Profiling.UI/Monica.Profiling.UI.csproj" />
-  <Project Path="Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
-  <Project Path="Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
-  <Project Path="Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
-  <Project Path="Monica.ServiceDiscovery.UI/Monica.ServiceDiscovery.UI.csproj" />
-  <Project Path="Monica.Repository.UI/Monica.Repository.UI.csproj" />
-  <Project Path="Monica.Repository/Monica.Repository.csproj" />
-  <Project Path="Monica.Invocation/Monica.Invocation.csproj" />
-  <Project Path="Monica.SignalR/Monica.SignalR.csproj" />
-  <Project Path="Monica.SignalR.UI/Monica.SignalR.UI.csproj" />
-  <Project Path="Monica.StateStore.StackExchange/Monica.StateStore.StackExchange.csproj" />
-  <Project Path="Monica.StateStore.UI/Monica.StateStore.UI.csproj" />
-  <Project Path="Monica.StateStore/Monica.StateStore.csproj" />
-  <Project Path="Monica.Templates/Monica.Templates.csproj" />
-  <Project Path="Monica.Tool/Monica.Tool.csproj" />
-  <Project Path="Monica.Testing/Monica.Testing.csproj" />
-  <Project Path="Monica.Testing.UI/Monica.Testing.UI.csproj" />
-  <Project Path="Monica.UI/Monica.UI.csproj" />
-  <Project Path="Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
+  <Folder Name="/src/Foundation/">
+    <Project Path="src/Foundation/Monica.Tool/Monica.Tool.csproj" />
+    <Project Path="src/Foundation/Monica.Core/Monica.Core.csproj" />
+    <Project Path="src/Foundation/Monica.DependencyInjection/Monica.DependencyInjection.csproj" />
+  </Folder>
+  <Folder Name="/src/Hosting/">
+    <Project Path="src/Hosting/Monica.StateStore/Monica.StateStore.csproj" />
+    <Project Path="src/Hosting/Monica.StateStore.StackExchange/Monica.StateStore.StackExchange.csproj" />
+    <Project Path="src/Hosting/Monica.Locker/Monica.Locker.csproj" />
+    <Project Path="src/Hosting/Monica.Locker.Redis/Monica.Locker.Redis.csproj" />
+    <Project Path="src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
+    <Project Path="src/Hosting/Monica.Framework/Monica.Framework.csproj" />
+  </Folder>
+  <Folder Name="/src/Web/">
+    <Project Path="src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <Project Path="src/Web/Monica.Application/Monica.Application.csproj" />
+    <Project Path="src/Web/Monica.Invocation/Monica.Invocation.csproj" />
+    <Project Path="src/Web/Monica.Authority/Monica.Authority.csproj" />
+    <Project Path="src/Web/Monica.WebApi/Monica.WebApi.csproj" />
+    <Project Path="src/Web/Monica.ModelQuery/Monica.ModelQuery.csproj" />
+    <Project Path="src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Persistence/">
+    <Project Path="src/Persistence/Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
+    <Project Path="src/Persistence/Monica.Locker.EfCore/Monica.Locker.EfCore.csproj" />
+    <Project Path="src/Persistence/Monica.Repository/Monica.Repository.csproj" />
+    <Project Path="src/Persistence/Monica.BlobStorage/Monica.BlobStorage.csproj" />
+    <Project Path="src/Persistence/Monica.BlobStorage.Minio/Monica.BlobStorage.Minio.csproj" />
+  </Folder>
+  <Folder Name="/src/Configuration/">
+    <Project Path="src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <Project Path="src/Configuration/Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
+    <Project Path="src/Configuration/Monica.Configuration.EventBus/Monica.Configuration.EventBus.csproj" />
+  </Folder>
+  <Folder Name="/src/Jobs/">
+    <Project Path="src/Jobs/Monica.JobScheduler/Monica.JobScheduler.csproj" />
+    <Project Path="src/Jobs/Monica.JobScheduler.EfCore/Monica.JobScheduler.EfCore.csproj" />
+  </Folder>
+  <Folder Name="/src/Messaging/">
+    <Project Path="src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
+    <Project Path="src/Messaging/Monica.Kafka/Monica.Kafka.csproj" />
+    <Project Path="src/Messaging/Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
+    <Project Path="src/Messaging/Monica.Kafka.Management/Monica.Kafka.Management.csproj" />
+    <Project Path="src/Messaging/Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
+    <Project Path="src/Messaging/Monica.SignalR/Monica.SignalR.csproj" />
+    <Project Path="src/Messaging/Monica.DataChannel/Monica.DataChannel.csproj" />
+    <Project Path="src/Messaging/Monica.DataChannel.Kafka/Monica.DataChannel.Kafka.csproj" />
+    <Project Path="src/Messaging/Monica.DataChannel.Network/Monica.DataChannel.Network.csproj" />
+    <Project Path="src/Messaging/Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
+    <Project Path="src/Messaging/Monica.DataChannel.ActiveMQ/Monica.DataChannel.ActiveMQ.csproj" />
+  </Folder>
+  <Folder Name="/src/Observability/">
+    <Project Path="src/Observability/Monica.Logging/Monica.Logging.csproj" />
+    <Project Path="src/Observability/Monica.HealthCheck/Monica.HealthCheck.csproj" />
+    <Project Path="src/Observability/Monica.OpenTelemetry/Monica.OpenTelemetry.csproj" />
+    <Project Path="src/Observability/Monica.Profiling/Monica.Profiling.csproj" />
+  </Folder>
+  <Folder Name="/src/AI/">
+    <Project Path="src/AI/Monica.Markdown/Monica.Markdown.csproj" />
+    <Project Path="src/AI/Monica.AI/Monica.AI.csproj" />
+  </Folder>
+  <Folder Name="/src/DevOps/">
+    <Project Path="src/DevOps/Monica.DevOps/Monica.DevOps.csproj" />
+  </Folder>
+  <Folder Name="/src/Extensions/">
+    <Project Path="src/Extensions/Monica.Office/Monica.Office.csproj" />
+    <Project Path="src/Extensions/Monica.Templates/Monica.Templates.csproj" />
+    <Project Path="src/Extensions/Monica.Experimental/Monica.Experimental.csproj" />
+  </Folder>
+  <Folder Name="/src/Analyzers/">
+    <Project Path="src/Analyzers/Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" />
+    <Project Path="src/Analyzers/Monica.Framework.Generators/Monica.Framework.Generators.csproj" />
+    <Project Path="src/Analyzers/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
+  </Folder>
+  <Folder Name="/src/Testing/">
+    <Project Path="src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <Project Path="src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj" />
+  </Folder>
+  <Folder Name="/src/UI/">
+    <Project Path="src/UI/Monica.UI/Monica.UI.csproj" />
+    <Project Path="src/UI/Monica.Application.UI/Monica.Application.UI.csproj" />
+    <Project Path="src/UI/Monica.Framework.UI/Monica.Framework.UI.csproj" />
+    <Project Path="src/UI/Monica.StateStore.UI/Monica.StateStore.UI.csproj" />
+    <Project Path="src/UI/Monica.Locker.UI/Monica.Locker.UI.csproj" />
+    <Project Path="src/UI/Monica.ServiceDiscovery.UI/Monica.ServiceDiscovery.UI.csproj" />
+    <Project Path="src/UI/Monica.Repository.UI/Monica.Repository.UI.csproj" />
+    <Project Path="src/UI/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
+    <Project Path="src/UI/Monica.JobScheduler.UI/Monica.JobScheduler.UI.csproj" />
+    <Project Path="src/UI/Monica.JobScheduler.ServiceDiscovery.UI/Monica.JobScheduler.ServiceDiscovery.UI.csproj" />
+    <Project Path="src/UI/Monica.Kafka.UI/Monica.Kafka.UI.csproj" />
+    <Project Path="src/UI/Monica.SignalR.UI/Monica.SignalR.UI.csproj" />
+    <Project Path="src/UI/Monica.DataChannel.UI/Monica.DataChannel.UI.csproj" />
+    <Project Path="src/UI/Monica.HealthCheck.UI/Monica.HealthCheck.UI.csproj" />
+    <Project Path="src/UI/Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />
+    <Project Path="src/UI/Monica.Profiling.UI/Monica.Profiling.UI.csproj" />
+    <Project Path="src/UI/Monica.AI.UI/Monica.AI.UI.csproj" />
+    <Project Path="src/UI/Monica.Markdown.UI/Monica.Markdown.UI.csproj" />
+    <Project Path="src/UI/Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
+    <Project Path="src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
+  </Folder>
 </Solution>

@@ -5,10 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Configuration.UI\Monica.Configuration.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.Configuration\Monica.Configuration.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing.UI\Monica.Testing.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.Configuration.UI\Monica.Configuration.UI.csproj" />
+    <ProjectReference Include="..\..\src\Configuration\Monica.Configuration\Monica.Configuration.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing.UI\Monica.Testing.UI.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

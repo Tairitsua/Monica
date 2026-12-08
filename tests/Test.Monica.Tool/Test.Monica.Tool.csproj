@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Tool\Monica.Tool.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\Monica.Tool\Monica.Tool.csproj" />
   </ItemGroup>
 
   <ItemGroup>

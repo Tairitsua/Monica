@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<PackageDescription>Background job scheduling system for Monica framework with support for recurring jobs, triggered jobs, and cron expressions using Cronos.</PackageDescription>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Cronos" Version="0.11.1" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
+		<ProjectReference Include="..\..\Observability\Monica.HealthCheck\Monica.HealthCheck.csproj" />
+	</ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Hosting\Monica.Locker\Monica.Locker.csproj" />
+  </ItemGroup>
+</Project>

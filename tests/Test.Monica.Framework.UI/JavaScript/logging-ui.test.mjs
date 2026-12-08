@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-const source = await readFile(new URL('../../../Monica.Framework.UI/wwwroot/js/logging-ui.js', import.meta.url), 'utf8');
+const source = await readFile(new URL('../../../src/UI/Monica.Framework.UI/wwwroot/js/logging-ui.js', import.meta.url), 'utf8');
 const { downloadFile } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 // These tests own browser boundaries only; they do not emulate browser download policy.

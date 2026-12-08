@@ -7,7 +7,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/Monica.Reference.Api.csproj" />
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <None Include="../../examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/appsettings.json"
           Link="reference-appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

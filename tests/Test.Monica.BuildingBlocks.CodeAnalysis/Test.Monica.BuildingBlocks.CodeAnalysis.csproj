@@ -5,8 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.BuildingBlocks.CodeAnalysis\Monica.BuildingBlocks.CodeAnalysis.csproj" />
-    <ProjectReference Include="..\..\Monica.BuildingBlocks\Monica.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\..\src\Analyzers\Monica.BuildingBlocks.CodeAnalysis\Monica.BuildingBlocks.CodeAnalysis.csproj" />
+    <ProjectReference Include="..\..\src\Web\Monica.BuildingBlocks\Monica.BuildingBlocks.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>SignalR integration for Monica framework with Swagger documentation support, enabling real-time bidirectional communication between server and clients.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SignalRSwaggerGen" Version="4.9.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Web\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="..\..\Web\Monica.Authority\Monica.Authority.csproj" />
+    <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
+  </ItemGroup>
+</Project>

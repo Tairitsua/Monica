@@ -24,8 +24,8 @@ from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS_PATH = Path("Monica.UI/Icons/Assets")
-CATALOG_PATH = Path("Monica.UI/Icons/MoIcons.g.cs")
+ASSETS_PATH = Path("src/UI/Monica.UI/Icons/Assets")
+CATALOG_PATH = Path("src/UI/Monica.UI/Icons/MoIcons.g.cs")
 GALLERY_PATH = Path(".ui-design/moicon/index.html")
 SVG_NS = "http://www.w3.org/2000/svg"
 GROUP = ('<g fill="none" stroke="currentColor" stroke-linecap="round" '
@@ -301,7 +301,7 @@ def render_catalog(catalog: dict[str, tuple[str, str]], version: str) -> str:
 
 def theme_palette_css(root: Path) -> str:
     """Snapshot the actual Default theme palette for a standalone, offline gallery."""
-    path = root / "Monica.UI/Theming/Definitions/DefaultTheme.cs"
+    path = root / "src/UI/Monica.UI/Theming/Definitions/DefaultTheme.cs"
     text = path.read_text(encoding="utf-8")
     blocks = []
     for mode in ("Light", "Dark"):
@@ -332,9 +332,9 @@ def render_gallery(catalog: dict[str, tuple[str, str]], version: str, palette_cs
 <html lang="en" data-theme="default-light">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MoIcon · Monica icon catalog</title>
-<link rel="icon" href="../../Monica.UI/wwwroot/favicon.ico">
-<link rel="stylesheet" href="../../Monica.UI/wwwroot/css/mo-fonts.css">
-<link rel="stylesheet" href="../../Monica.UI/wwwroot/css/themes/mo-theme-default.css">
+<link rel="icon" href="../../src/UI/Monica.UI/wwwroot/favicon.ico">
+<link rel="stylesheet" href="../../src/UI/Monica.UI/wwwroot/css/mo-fonts.css">
+<link rel="stylesheet" href="../../src/UI/Monica.UI/wwwroot/css/themes/mo-theme-default.css">
 <style>
 ''' + palette_css + '''
 * { box-sizing: border-box; }

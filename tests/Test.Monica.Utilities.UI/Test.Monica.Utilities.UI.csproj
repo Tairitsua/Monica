@@ -6,8 +6,8 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
-    <ProjectReference Include="..\..\Monica.Utilities.UI\Monica.Utilities.UI.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.Utilities.UI\Monica.Utilities.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

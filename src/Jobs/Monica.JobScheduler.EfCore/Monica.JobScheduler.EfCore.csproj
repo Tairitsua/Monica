@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <PackageDescription>Relational correctness store for Monica JobScheduler catalogs, policies, durable execution, leases, and history.</PackageDescription>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\Monica.JobScheduler\Monica.JobScheduler.csproj" />
+        <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
+        <ProjectReference Include="..\..\Persistence\Monica.Locker.EfCore\Monica.Locker.EfCore.csproj" />
+    </ItemGroup>
+
+</Project>

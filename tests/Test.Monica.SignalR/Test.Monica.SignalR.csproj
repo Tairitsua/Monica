@@ -5,8 +5,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
-    <ProjectReference Include="..\..\Monica.SignalR\Monica.SignalR.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Messaging\Monica.SignalR\Monica.SignalR.csproj" />
     <ProjectReference Include="..\Fixtures\ApplicationModel.Role\ApplicationModel.Role.csproj" />
   </ItemGroup>
 

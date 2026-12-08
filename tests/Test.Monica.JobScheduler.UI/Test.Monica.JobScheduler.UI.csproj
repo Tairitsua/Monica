@@ -5,11 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing.UI\Monica.Testing.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.JobScheduler.ServiceDiscovery.UI\Monica.JobScheduler.ServiceDiscovery.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.JobScheduler.UI\Monica.JobScheduler.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.JobScheduler\Monica.JobScheduler.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing.UI\Monica.Testing.UI.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.JobScheduler.ServiceDiscovery.UI\Monica.JobScheduler.ServiceDiscovery.UI.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.JobScheduler.UI\Monica.JobScheduler.UI.csproj" />
+    <ProjectReference Include="..\..\src\Jobs\Monica.JobScheduler\Monica.JobScheduler.csproj" />
   </ItemGroup>
 
   <ItemGroup>

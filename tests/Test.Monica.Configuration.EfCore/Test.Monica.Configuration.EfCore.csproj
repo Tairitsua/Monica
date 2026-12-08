@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Configuration.EfCore\Monica.Configuration.EfCore.csproj" />
+    <ProjectReference Include="..\..\src\Configuration\Monica.Configuration.EfCore\Monica.Configuration.EfCore.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -3,8 +3,8 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Monica.Configuration/Monica.Configuration.csproj" />
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationModel.Role/ApplicationModel.Role.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationInvocation.Role/ApplicationInvocation.Role.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

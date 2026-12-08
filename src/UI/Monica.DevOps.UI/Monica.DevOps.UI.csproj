@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>Monica.DevOps</RootNamespace>
+    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
+    <PackageDescription>Blazor workbenches for Monica Git, Kubernetes, FileOps, and local terminal sessions.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\DevOps\Monica.DevOps\Monica.DevOps.csproj" />
+    <ProjectReference Include="..\Monica.UI\Monica.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="FileOpsModule" Pattern="FileOps/**/*.razor.js" Expression="#[.{fingerprint}]" />
+  </ItemGroup>
+
+</Project>

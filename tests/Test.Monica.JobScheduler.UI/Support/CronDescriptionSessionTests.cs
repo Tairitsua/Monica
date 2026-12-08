@@ -47,6 +47,8 @@ public sealed class CronDescriptionSessionTests
     public void JavascriptModule_ShouldDescribeCronosDayFieldsWithLogicalAndSemantics()
     {
         var source = File.ReadAllText(FindRepositoryFile(
+            "src",
+            "UI",
             "Monica.JobScheduler.UI",
             "wwwroot",
             "js",

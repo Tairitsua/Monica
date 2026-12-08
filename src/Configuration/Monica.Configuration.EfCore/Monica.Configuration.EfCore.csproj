@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>EF Core persistence provider for Monica.Configuration effective values, metadata, and history.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Monica.Configuration\Monica.Configuration.csproj" />
+    <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
+  </ItemGroup>
+</Project>

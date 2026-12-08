@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>Kafka cluster administration, lag, message inspection and management API.</PackageDescription>
+    <RootNamespace>Monica.Kafka.Management</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />
+    <ProjectReference Include="../Monica.Kafka/Monica.Kafka.csproj" />
+    <EmbeddedResource Include="Localization/**/*.json" />
+  </ItemGroup>
+</Project>

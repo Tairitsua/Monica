@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>Schema-first dynamic configuration module for Monica with effective-value stores, audited runtime mutation, and Microsoft.Extensions.Configuration projection.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
+  </ItemGroup>
+</Project>

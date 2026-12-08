@@ -3,11 +3,11 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
-    <ProjectReference Include="../../Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
-    <ProjectReference Include="../../Monica.JobScheduler.EfCore/Monica.JobScheduler.EfCore.csproj" />
-    <ProjectReference Include="../../Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Persistence/Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
+    <ProjectReference Include="../../src/Jobs/Monica.JobScheduler.EfCore/Monica.JobScheduler.EfCore.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="DotNetCore.EntityFrameworkCore.GaussDB" />

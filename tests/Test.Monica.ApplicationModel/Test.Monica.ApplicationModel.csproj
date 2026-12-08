@@ -4,9 +4,9 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Fixtures/ApplicationModel.Role/ApplicationModel.Role.csproj" />
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../Monica.Configuration/Monica.Configuration.csproj" />
-    <ProjectReference Include="../../Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />

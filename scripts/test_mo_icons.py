@@ -62,7 +62,7 @@ class IconPipelineTests(unittest.TestCase):
         import_fixture(self.assets)
         self.catalog = {name: "Lucide/icons/check.svg" for name in ("Search", "Save", "Copy", "Delete", "Refresh")}
         self.write_catalog(self.catalog)
-        theme = self.root / "Monica.UI/Theming/Definitions/DefaultTheme.cs"
+        theme = self.root / "src/UI/Monica.UI/Theming/Definitions/DefaultTheme.cs"
         theme.parent.mkdir(parents=True)
         theme.write_text('''class DefaultTheme {
     private static Palette CreateLightPalette() => new()

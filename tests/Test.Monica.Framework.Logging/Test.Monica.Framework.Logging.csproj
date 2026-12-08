@@ -4,8 +4,8 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../Monica.Logging/Monica.Logging.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Observability/Monica.Logging/Monica.Logging.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="AwesomeAssertions" />

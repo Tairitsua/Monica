@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { createDotNetCallbackGate } = await import("../../../Monica.UI/wwwroot/js/module-dependency-graph.js");
+const { createDotNetCallbackGate } = await import("../../../src/UI/Monica.UI/wwwroot/js/module-dependency-graph.js");
 
 function deferred() {
     let resolve;

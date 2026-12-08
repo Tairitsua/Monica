@@ -10,9 +10,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Testing.UI\Monica.Testing.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
-    <ProjectReference Include="..\..\Monica.UI\Monica.UI.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing.UI\Monica.Testing.UI.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.UI\Monica.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

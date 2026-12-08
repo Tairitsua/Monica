@@ -7,9 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Framework.UI\Monica.Framework.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.ServiceDiscovery.UI\Monica.ServiceDiscovery.UI.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing.UI\Monica.Testing.UI.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.Framework.UI\Monica.Framework.UI.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.ServiceDiscovery.UI\Monica.ServiceDiscovery.UI.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing.UI\Monica.Testing.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

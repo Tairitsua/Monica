@@ -5,9 +5,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.DataChannel\Monica.DataChannel.csproj" />
-    <ProjectReference Include="..\..\Monica.Experimental\Monica.Experimental.csproj" />
-    <ProjectReference Include="..\..\Monica.Framework\Monica.Framework.csproj" />
+    <ProjectReference Include="..\..\src\Messaging\Monica.DataChannel\Monica.DataChannel.csproj" />
+    <ProjectReference Include="..\..\src\Extensions\Monica.Experimental\Monica.Experimental.csproj" />
+    <ProjectReference Include="..\..\src\Hosting\Monica.Framework\Monica.Framework.csproj" />
   </ItemGroup>
 
 </Project>

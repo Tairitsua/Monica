@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <PackageDescription>Experimental Monica features under active development and not intended for NuGet publishing.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Hosting\Monica.Framework\Monica.Framework.csproj" />
+    <ProjectReference Include="..\..\Foundation\Monica.Tool\Monica.Tool.csproj" />
+  </ItemGroup>
+
+</Project>

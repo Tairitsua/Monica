@@ -5,9 +5,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.EventBus.Kafka\Monica.EventBus.Kafka.csproj" />
-    <ProjectReference Include="..\..\Monica.Kafka.Management.EfCore\Monica.Kafka.Management.EfCore.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Messaging\Monica.EventBus.Kafka\Monica.EventBus.Kafka.csproj" />
+    <ProjectReference Include="..\..\src\Messaging\Monica.Kafka.Management.EfCore\Monica.Kafka.Management.EfCore.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -11,6 +11,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.Core\Monica.Core.csproj" />
+    <ProjectReference Include="..\..\src\Foundation\Monica.Core\Monica.Core.csproj" />
   </ItemGroup>
 </Project>

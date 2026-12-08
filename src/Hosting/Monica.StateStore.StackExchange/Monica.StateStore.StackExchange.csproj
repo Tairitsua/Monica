@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>Redis-based state store implementation for Monica framework using StackExchange.Redis, providing high-performance distributed caching and state management.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="StackExchange.Redis" Version="2.10.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
+    <ProjectReference Include="..\Monica.StateStore\Monica.StateStore.csproj" />
+  </ItemGroup>
+
+</Project>

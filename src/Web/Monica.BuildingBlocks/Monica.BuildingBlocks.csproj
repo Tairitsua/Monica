@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageDescription>Host-scoped project architecture discovery and diagnostics for Monica applications, including building-block metadata, dependency analysis, and runtime inspection endpoints.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="..\..\Configuration\Monica.Configuration\Monica.Configuration.csproj" />
+    <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
+    <ProjectReference Include="..\..\Messaging\Monica.EventBus\Monica.EventBus.csproj" />
+    <ProjectReference Include="..\..\Hosting\Monica.Framework\Monica.Framework.csproj" />
+    <ProjectReference Include="..\..\Jobs\Monica.JobScheduler\Monica.JobScheduler.csproj" />
+    <ProjectReference Include="..\..\Observability\Monica.Logging\Monica.Logging.csproj" />
+    <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
+    <ProjectReference Include="..\Monica.WebApi\Monica.WebApi.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <RootNamespace>Monica.Profiling</RootNamespace>
+    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
+    <PackageDescription>Blazor workbenches for Monica execution timing and on-demand memory diagnostics.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Observability\Monica.Profiling\Monica.Profiling.csproj" />
+    <ProjectReference Include="..\Monica.UI\Monica.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="MemoryAnalysisKeyboard" Pattern="js/memory-analysis.js" Expression="#[.{fingerprint}]" />
+  </ItemGroup>
+
+</Project>

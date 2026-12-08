@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Monica.SignalR.UI\Monica.SignalR.UI.csproj" />
+    <ProjectReference Include="..\..\src\UI\Monica.SignalR.UI\Monica.SignalR.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

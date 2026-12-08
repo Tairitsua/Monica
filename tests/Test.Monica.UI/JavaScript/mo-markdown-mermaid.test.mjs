@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
-const renderer = new URL('../../../Monica.UI/wwwroot/js/mo-markdown-mermaid.js', import.meta.url);
+const renderer = new URL('../../../src/UI/Monica.UI/wwwroot/js/mo-markdown-mermaid.js', import.meta.url);
 const mockSource = 'export default new Proxy({}, { get: (_, key) => globalThis.window.mermaid[key] });';
 const hook = registerHooks({
     resolve(specifier, context, nextResolve) {

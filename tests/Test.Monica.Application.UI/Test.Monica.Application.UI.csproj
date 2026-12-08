@@ -3,9 +3,9 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Monica.Application.UI/Monica.Application.UI.csproj" />
-    <ProjectReference Include="../../Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/UI/Monica.Application.UI/Monica.Application.UI.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Analyzers/Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />

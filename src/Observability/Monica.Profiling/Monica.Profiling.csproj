@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<PackageDescription>Execution timing and on-demand memory diagnostics for the Monica framework.</PackageDescription>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj"/>
+		<ProjectReference Include="..\..\Foundation\Monica.Tool\Monica.Tool.csproj"/>
+	</ItemGroup>
+
+</Project>

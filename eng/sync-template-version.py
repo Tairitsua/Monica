@@ -14,11 +14,11 @@ from typing import Any, NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORY_BUILD_PROPS = ROOT / "Directory.Build.props"
-TEMPLATE_PROJECT = ROOT / "Monica.Templates" / "templates" / "monica-api" / "MonicaStarter.csproj"
-TEMPLATE_README = ROOT / "Monica.Templates" / "README.md"
+TEMPLATE_PROJECT = ROOT / "src" / "Extensions" / "Monica.Templates" / "templates" / "monica-api" / "MonicaStarter.csproj"
+TEMPLATE_README = ROOT / "src" / "Extensions" / "Monica.Templates" / "README.md"
 TEMPLATE_CONFIGURATION = (
     ROOT
-    / "Monica.Templates"
+    / "src" / "Extensions" / "Monica.Templates"
     / "templates"
     / "monica-api"
     / ".template.config"

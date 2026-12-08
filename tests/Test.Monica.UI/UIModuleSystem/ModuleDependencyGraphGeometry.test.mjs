@@ -5,7 +5,7 @@ const {
     computeDepthFlowLayout,
     computeOrbitalRingsLayout,
     computeOrbEdgePath
-} = await import("../../../Monica.UI/wwwroot/js/module-dependency-graph.js");
+} = await import("../../../src/UI/Monica.UI/wwwroot/js/module-dependency-graph.js");
 
 const nodes = [
     { id: "root", typeName: "Root", dependencyDepth: 0, directDependentCount: 2 },

@@ -25,12 +25,12 @@ EXCLUDED_DIR_NAMES = {
     "obj",
 }
 THEME_DEFINITION_DIRS = {
-    REPO_ROOT / "Monica.UI" / "wwwroot" / "css" / "themes",
-    REPO_ROOT / "Monica.UI" / "wwwroot" / "css" / "markdown",
+    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "themes",
+    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "markdown",
     # Guide is a standalone wizard with its own two-mode theme and no Monica.UI dependency.
 }
 THEME_DEFINITION_FILES = {
-    REPO_ROOT / "Monica.UI" / "wwwroot" / "css" / "mo-theme-main.css",
+    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "mo-theme-main.css",
 }
 ALLOWED_SEMANTIC_TOKENS = {
     "--mo-color-scrollbar-thumb",

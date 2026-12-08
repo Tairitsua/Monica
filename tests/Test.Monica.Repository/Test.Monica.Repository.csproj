@@ -6,9 +6,9 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\..\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="..\..\Monica.Repository\Monica.Repository.csproj" />
-    <ProjectReference Include="..\..\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Web\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="..\..\src\Persistence\Monica.Repository\Monica.Repository.csproj" />
+    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>

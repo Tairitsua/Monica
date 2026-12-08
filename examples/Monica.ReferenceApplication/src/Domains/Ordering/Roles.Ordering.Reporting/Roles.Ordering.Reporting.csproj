@@ -4,8 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Domains.Ordering/Domains.Ordering.csproj" />
-    <ProjectReference Include="../../../../../../Monica.Application/Monica.Application.csproj" />
-    <ProjectReference Include="../../../../../../Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="../../../../../../Monica.JobScheduler/Monica.JobScheduler.csproj" />
+    <ProjectReference Include="../../../../../../src/Web/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../../../../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../../../../../src/Jobs/Monica.JobScheduler/Monica.JobScheduler.csproj" />
   </ItemGroup>
 </Project>
