@@ -57,8 +57,7 @@ internal sealed class RAGKnowledgeSkill(
         "Retrieve grounded semantic results and citations from selected RAG-enabled knowledge bases.")
     {
         Title = "RAG Knowledge",
-        Instructions = "Run semantic retrieval and cite the returned sources. Use knowledge-base-lookup for literal source navigation.",
-        EnabledByDefault = true
+        Instructions = "Run semantic retrieval and cite the returned sources. Use knowledge-base-lookup for literal source navigation."
     };
 
     /// <summary>

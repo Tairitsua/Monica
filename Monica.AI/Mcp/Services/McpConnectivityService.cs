@@ -8,6 +8,7 @@ namespace Monica.AI.Mcp.Services;
 
 internal sealed class McpConnectivityService(
     LocalMcpServerCatalog localCatalog,
+    McpHostExposureState exposureState,
     ExternalMcpProfileCatalog externalProfileCatalog,
     ExternalMcpClientFactory clientFactory)
 {
@@ -37,12 +38,24 @@ internal sealed class McpConnectivityService(
         return TestExternalCoreAsync(profile.Normalize(profile.Origin), cancellationToken);
     }
 
-    private static async Task<McpConnectivityTestResult> TestLocalAsync(
+    private async Task<McpConnectivityTestResult> TestLocalAsync(
         LocalMcpServerEntry entry,
         CancellationToken cancellationToken)
     {
         var startedAt = Stopwatch.GetTimestamp();
         var testedAt = DateTimeOffset.UtcNow;
+        if (exposureState.TryGetSnapshot()?.IsServerExposed(entry.Definition.Name) != true)
+        {
+            return CreateResult(
+                entry.Definition.Name,
+                entry.SourceKind,
+                false,
+                McpCapabilityMessageCode.Connectivity.LocalServerNotExposedAtStartup,
+                startedAt,
+                testedAt,
+                []);
+        }
+
         if (entry.TransportKind == McpServerTransportKind.Http
             && Uri.TryCreate(entry.HttpDisplayUrl, UriKind.Absolute, out var endpoint))
         {

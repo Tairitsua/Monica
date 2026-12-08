@@ -31,7 +31,7 @@ public sealed class AgentCapabilityState
     public Dictionary<string, bool> McpEntries { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Per-skill MCP exposure overrides keyed by skill name. Missing entries use the skill author's default.
+    /// Per-skill MCP exposure settings keyed by skill name. Missing entries default to disabled.
     /// </summary>
     public Dictionary<string, bool> SkillMcpServers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -113,15 +113,12 @@ public sealed class AgentCapabilityState
     }
 
     /// <summary>
-    /// Gets whether a skill should be exposed as an MCP server after applying runtime overrides.
+    /// Gets whether a skill is explicitly enabled for MCP server exposure. Defaults to disabled.
     /// </summary>
     /// <param name="skillName">Skill name from the skill definition.</param>
-    /// <param name="enabledByDefault">Author-defined exposure default used when no runtime override exists.</param>
-    public bool IsSkillMcpServerEnabled(string skillName, bool enabledByDefault)
+    public bool IsSkillMcpServerEnabled(string skillName)
     {
-        return SkillMcpServers.TryGetValue(skillName, out var isEnabled)
-            ? isEnabled
-            : enabledByDefault;
+        return SkillMcpServers.TryGetValue(skillName, out var isEnabled) && isEnabled;
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
+using Monica.AI.Mcp.Internal;
 
 namespace Monica.AI.Mcp.Services;
 
@@ -9,8 +10,8 @@ namespace Monica.AI.Mcp.Services;
 /// Runs Monica's MCP server over stdio only when active MCP catalog entries require stdio transport.
 /// </summary>
 internal sealed class MonicaStdioMcpHostedService(
-    MonicaMcpCatalog catalog,
-    IOptions<McpServerOptions> serverOptions,
+    McpHostExposureState exposureState,
+    IOptionsFactory<McpServerOptions> optionsFactory,
     ILoggerFactory loggerFactory,
     IServiceProvider serviceProvider,
     IHostApplicationLifetime? lifetime = null) : BackgroundService
@@ -18,12 +19,15 @@ internal sealed class MonicaStdioMcpHostedService(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var options = serverOptions.Value;
-        if (!catalog.HasStdioServers || options.ToolCollection is not { IsEmpty: false })
+        var snapshot = exposureState.GetRequiredSnapshot();
+        if (!snapshot.HasExposedStdioServers)
         {
             return;
         }
 
+        var options = optionsFactory.Create(Options.DefaultName);
+        McpTransportOptions.Apply(options, snapshot.StdioImplementation!,
+            snapshot.StdioInstructions, snapshot.StdioTools);
         await using var transport = new StdioServerTransport(options, loggerFactory);
         await using var server = McpServer.Create(transport, options, loggerFactory, serviceProvider);
 

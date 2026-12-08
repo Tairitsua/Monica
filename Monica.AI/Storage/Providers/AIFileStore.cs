@@ -33,27 +33,25 @@ internal sealed class AIFileStore(IOptions<ModuleAIOption> options)
 
     public T? Read<T>(string relativePath)
     {
-        var path = GetPath(relativePath);
-        if (!File.Exists(path))
+        using var stream = AtomicFileStorage.OpenReadOrNull(GetPath(relativePath));
+        if (stream is null)
         {
             return default;
         }
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         return JsonSerializer.Deserialize<T>(stream, JSON_OPTIONS)
                ?? throw new InvalidDataException($"AI storage file '{relativePath}' contains no document.");
     }
 
     public async Task<T?> ReadAsync<T>(string relativePath, CancellationToken ct = default)
     {
-        var path = GetPath(relativePath);
-        if (!File.Exists(path))
+        ct.ThrowIfCancellationRequested();
+        await using var stream = AtomicFileStorage.OpenReadOrNull(GetPath(relativePath));
+        if (stream is null)
         {
             return default;
         }
 
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-            FileShare.Read | FileShare.Delete, 65536, FileOptions.Asynchronous | FileOptions.SequentialScan);
         return await JsonSerializer.DeserializeAsync<T>(stream, JSON_OPTIONS, ct)
                ?? throw new InvalidDataException($"AI storage file '{relativePath}' contains no document.");
     }

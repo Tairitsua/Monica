@@ -29,6 +29,11 @@ public static class McpCapabilityMessageCode
         /// A local stdio MCP server is available in-process.
         /// </summary>
         public const string LocalStdioInProcessReady = nameof(LocalStdioInProcessReady);
+
+        /// <summary>
+        /// The local server was not exposed by the host's startup snapshot.
+        /// </summary>
+        public const string LocalServerNotExposedAtStartup = nameof(LocalServerNotExposedAtStartup);
     }
 
     /// <summary>

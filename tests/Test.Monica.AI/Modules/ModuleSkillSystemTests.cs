@@ -12,6 +12,7 @@ using Monica.AI.KnowledgeBase.Facades;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.KnowledgeBase.Skills;
 using Monica.AI.Mcp.Services;
+using Monica.AI.Mcp.Internal;
 using Monica.AI.RAG.Facades;
 using Monica.AI.RAG.Skills;
 using Monica.AI.Services.Support;
@@ -89,13 +90,15 @@ public sealed class ModuleSkillSystemTests
             new SkillModuleSelection(KnowledgeBase: true, Rag: false, Mcp: true));
 
         var catalog = application.Services.GetRequiredService<MonicaMcpCatalog>();
-        catalog.HasHttpServers.Should().BeTrue();
+        application.Services.GetRequiredService<McpHostExposureState>()
+            .GetRequiredSnapshot().HasExposedHttpServers.Should().BeFalse();
         catalog.FindLocalServer(KNOWLEDGE_BASE_LOOKUP_SKILL).Should().NotBeNull();
         catalog.FindLocalServer(RAG_KNOWLEDGE_SKILL).Should().BeNull();
 
         var info = await application.Services.GetRequiredService<IAgentCapabilityService>().GetManagementInfoAsync(ct);
         var mcpEntry = info.McpEntries.Should().ContainSingle().Which;
         mcpEntry.Name.Should().Be(KNOWLEDGE_BASE_LOOKUP_SKILL);
+        mcpEntry.McpHostExposureActive.Should().BeFalse();
         // The injected service provider is not an MCP tool argument either.
         mcpEntry.Tools.Should().ContainSingle(tool => tool.Name == LIST_KNOWLEDGE_BASES_TOOL).Which.Parameters
             .Should().BeEmpty();
@@ -239,7 +242,8 @@ public sealed class ModuleSkillSystemTests
             if (selection.Mcp)
             {
                 builder.AddMcp(options =>
-                    options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "external-profiles.json"));
+                    options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "external-profiles.json"))
+                    .AllowAnonymousHttp();
             }
         }
 

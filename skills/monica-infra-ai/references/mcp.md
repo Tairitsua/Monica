@@ -22,16 +22,21 @@ public sealed class OperationsMcpServer : McpServer<OperationsMcpServer>
     public string Ping() => "pong";
 }
 
+// Configure authentication separately.
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("McpClients", policy => policy.RequireAuthenticatedUser()));
+
 builder.AddMonica(monica =>
 {
-    monica.AddMcp(options => options.ExposeToolErrorDetail = false)
-        .RequireHttpAuthorization("McpClients");
+    monica.AddMcp().RequireHttpAuthorization("McpClients");
 });
 ```
 
-- **HTTP mapping:** maps stateless Streamable HTTP at `/mcp/{serverName}` (customize via `ConfigureMcpHttpEndpoint(...)`; requires Web host `UseMonica()` / `MapMonica()`). `RequireHttpAuthorization(policyName)` protects the endpoint; `ExposeToolErrorDetail` defaults to `true`—disable it when exception details must stay internal.
-- **Manual mode (`Application:AutonomousWork = false`):** both HTTP and stdio transports stay admitted as explicit input transports without starting background workloads.
-- **Skill-backed MCP servers:** `Skill<TSelf>` can declare `McpServerDefinition` with an independent persisted exposure toggle (`McpHostExposureActive` reflects startup capture; changing exposure requires host restart).
+- **Hosting:** independent servers default on; client-only hosts have no local transports. Web hosts map `/mcp/{serverName}` (`ConfigureMcpHttpEndpoint(...)`). Multi-server HTTP requires default stateless mode (SDK 1.2.0 stateful sessions are not partitioned by server name).
+- **Authorization:** exposed HTTP requires `RequireHttpAuthorization()` (ASP.NET Core default policy), `RequireHttpAuthorization(policyName)` (registered named policy), or `AllowAnonymousHttp()` (bypasses `FallbackPolicy`; warns with server names). Missing choice/policy fails startup. Install authentication/authorization middleware between `UseMonica()` and `MapMonica()` unless Monica's auth modules install it.
+- **Skill exposure:** explicit persisted opt-in (`EnabledByDefault` removed). Changes require restart; `McpHostExposureActive` reports actual exposure. Async startup fails for corrupt/unreadable Skill MCP state. Manual mode (`Application:AutonomousWork = false`) retains capture and HTTP/stdio input.
+- **Routing:** unknown/unexposed names never reach the MCP handshake; normal requests return 404 unless another endpoint, fallback policy, or middleware handles them.
+- **Error details:** `ExposeToolErrorDetail` defaults to `false`; explicit MCP exceptions still surface. Opt in only for trusted clients.
 
 ## Connect external HTTP MCP clients
 
@@ -50,7 +55,7 @@ builder.AddMonica(monica =>
 ```
 
 - **Runtime profiles & headers:** `McpFacade.SaveExternalProfileAsync` / `DeleteExternalProfileAsync` persist user-defined external profiles in `ModuleMcpOption.ExternalMcpClientProfileStoreFilePath` (default `monica_data/ai/external_mcp_clients.json`, independent of `ModuleAIOption.StorageRootPath`) and cannot overwrite code-defined or local entries. External profile headers are stored as connection config (not write-only like provider API keys); treat Copy MCP configuration output as credential-bearing.
-- **Connectivity checks:** `McpFacade.TestConnectivityAsync(name)` and `TestExternalProfileAsync(profile)` probe HTTP servers and list tools (stdio and local HTTP without an absolute display URL report in-process readiness only).
+- **Connectivity checks:** `McpFacade.TestConnectivityAsync(name)` and `TestExternalProfileAsync(profile)` probe HTTP servers and list tools (stdio and local HTTP without an absolute display URL report in-process readiness only). Unexposed local entries report failure.
 - **Skill-pack export:** `McpFacade.ExportSkillPack(serverName, endpointUrl, targetRoot)` exports a local/skill-backed HTTP server to a target directory on the host filesystem without overwriting existing directories (external clients and stdio servers cannot be exported).
 
 ## Troubleshooting

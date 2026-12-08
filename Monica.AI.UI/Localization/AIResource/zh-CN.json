@@ -444,7 +444,8 @@
         "ConnectedToEndpoint": "连接成功，发现 {0} 个工具。",
         "ConnectedAndListedTools": "连接成功并已列出工具，发现 {0} 个工具。",
         "LocalHttpDisplayUrlMissing": "已发现本地 HTTP MCP Server，但未配置可用于网络探测的绝对显示 URL。当前进程内注册了 {0} 个工具。",
-        "LocalStdioInProcessReady": "已发现本地 stdio MCP Server。由于 Web UI 无法反连自身的 stdio 传输，已完成进程内就绪检查。当前注册了 {0} 个工具。"
+        "LocalStdioInProcessReady": "已发现本地 stdio MCP Server。由于 Web UI 无法反连自身的 stdio 传输，已完成进程内就绪检查。当前注册了 {0} 个工具。",
+        "LocalServerNotExposedAtStartup": "此本地 MCP Server 未在宿主启动时启用对外暴露。"
       },
       "DisabledReason": {
         "SkillMcpExposureDisabled": "该 Skill 转 MCP Server 已被持久化的 Skill MCP 暴露设置禁用。修改后需要重启宿主才会生效。",

@@ -57,8 +57,8 @@ public abstract class Skill
     /// <remarks>
     /// Return <see langword="null" /> for normal in-process skills. When a definition is provided, Monica can
     /// adapt the skill's <c>SkillToolAttribute</c> methods into MCP tools and list the skill-backed MCP server in
-    /// capability management UIs. Runtime changes to this exposure are persisted, but the MCP endpoint is usually
-    /// materialized at startup, so enabling or disabling exposure may require restarting the host.
+    /// capability management UIs. Exposure is disabled by default; explicit changes are persisted and take
+    /// effect on the next host startup.
     /// </remarks>
     public virtual SkillMcpServerDefinition? McpServerDefinition => null;
 

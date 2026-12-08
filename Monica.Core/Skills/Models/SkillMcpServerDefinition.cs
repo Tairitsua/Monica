@@ -21,8 +21,8 @@ public enum SkillMcpServerTransportKind
 /// </summary>
 /// <remarks>
 /// Skill authors return this definition from <see cref="Skill.McpServerDefinition" /> when the same
-/// skill tools should also be available to external MCP clients. Runtime state can enable or disable the
-/// exposure per skill; because MCP endpoints are built during startup, changes normally require a host restart.
+/// skill tools may also be available to external MCP clients. Exposure is disabled until explicitly enabled
+/// in persisted runtime state, and changes to exposure take effect on the next host startup.
 /// </remarks>
 public sealed record SkillMcpServerDefinition
 {
@@ -76,11 +76,6 @@ public sealed record SkillMcpServerDefinition
     /// Transport used when the skill is exposed as an MCP server.
     /// </summary>
     public SkillMcpServerTransportKind TransportKind { get; init; } = SkillMcpServerTransportKind.Http;
-
-    /// <summary>
-    /// Whether new installations should expose this skill as an MCP server before a runtime override exists.
-    /// </summary>
-    public bool EnabledByDefault { get; init; }
 
     /// <summary>
     /// Whether the generated MCP tools should also be exposed through Monica's local AI agent MCP-tool path.

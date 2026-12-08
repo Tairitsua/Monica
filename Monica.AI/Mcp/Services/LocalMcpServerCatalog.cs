@@ -1,7 +1,7 @@
+using System.Collections.Frozen;
+using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ModelContextProtocol.Protocol;
-using ModelContextProtocol.Server;
 using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Mcp.Internal;
 using Monica.AI.Mcp.Models;
@@ -16,9 +16,8 @@ namespace Monica.AI.Mcp.Services;
 internal sealed class LocalMcpServerCatalog
 {
     private readonly Lazy<IReadOnlyList<LocalMcpServerEntry>> _entries;
-    private AgentCapabilityState? _startupExposure;
 
-    internal LocalMcpServerCatalog(
+    public LocalMcpServerCatalog(
         IEnumerable<MonicaMcpServer> localServers,
         IEnumerable<Skill> skills,
         ILoadedModuleCatalog loadedModules,
@@ -37,55 +36,35 @@ internal sealed class LocalMcpServerCatalog
             logger));
     }
 
-    internal bool HasHttpServers => _entries.Value.Any(entry => entry.TransportKind == McpServerTransportKind.Http);
+    internal bool HasLocalOrSkillCandidates => Entries.Count > 0;
 
-    internal bool HasStdioServers => _entries.Value.Any(entry => entry.TransportKind == McpServerTransportKind.Stdio);
+    internal bool HasSkillMcpServers => Entries.Any(entry => entry.SkillName is not null);
+
+    internal bool HasHttpCandidates => Entries.Any(entry => entry.TransportKind == McpServerTransportKind.Http);
 
     internal IReadOnlyList<LocalMcpServerEntry> Entries => _entries.Value;
 
-    internal bool TryConfigureHttpServerOptions(string? serverName, McpServerOptions serverOptions)
+    internal McpHostExposureSnapshot BuildExposureSnapshot(AgentCapabilityState? state, bool httpEndpointsMapped)
     {
-        ArgumentNullException.ThrowIfNull(serverOptions);
-        if (string.IsNullOrWhiteSpace(serverName))
+        var enabled = Entries.Where(entry => entry.IsStartupEnabled(state)).ToList();
+        var httpServers = httpEndpointsMapped
+            ? enabled.Where(entry => entry.TransportKind == McpServerTransportKind.Http)
+                .ToFrozenDictionary(entry => entry.Definition.Name, StringComparer.OrdinalIgnoreCase)
+            : McpHostExposureSnapshot.Empty.HttpServers;
+        var stdioServers = enabled.Where(entry => entry.TransportKind == McpServerTransportKind.Stdio)
+            .ToImmutableArray();
+        if (httpServers.Count == 0 && stdioServers.IsEmpty)
         {
-            return false;
+            return McpHostExposureSnapshot.Empty;
         }
 
-        var normalizedName = serverName.Trim();
-        var entry = Entries.FirstOrDefault(candidate =>
-            candidate.TransportKind == McpServerTransportKind.Http
-            && string.Equals(candidate.Definition.Name, normalizedName, StringComparison.OrdinalIgnoreCase));
-        if (entry is null)
-        {
-            return false;
-        }
-
-        ConfigureServerOptions(serverOptions, entry);
-        return true;
-    }
-
-    internal bool TryConfigureStdioServerOptions(McpServerOptions serverOptions, AgentCapabilityState state)
-    {
-        ArgumentNullException.ThrowIfNull(serverOptions);
-        ArgumentNullException.ThrowIfNull(state);
-
-        // The same startup snapshot also gates skill tools exposed over HTTP.
-        Interlocked.CompareExchange(ref _startupExposure, state, null);
-        var entries = Entries
-            .Where(entry => entry.TransportKind == McpServerTransportKind.Stdio && entry.IsStartupEnabled(state))
-            .ToList();
-        if (entries.Count == 0)
-        {
-            return false;
-        }
-
-        ValidateUniqueToolNames(entries, "stdio MCP server");
-        ConfigureServerOptions(
-            serverOptions,
-            CreateAggregateStdioImplementation(entries),
-            CreateAggregateInstructions(entries),
-            entries.SelectMany(entry => entry.Tools).Select(tool => tool.SdkTool));
-        return true;
+        ValidateUniqueToolNames(stdioServers, "stdio MCP server");
+        return new McpHostExposureSnapshot(
+            httpServers,
+            stdioServers,
+            stdioServers.IsEmpty ? null : CreateAggregateStdioImplementation(stdioServers),
+            CreateAggregateInstructions(stdioServers),
+            stdioServers.SelectMany(entry => entry.Tools).Select(tool => tool.SdkTool).ToImmutableArray());
     }
 
     internal IReadOnlyList<Microsoft.Extensions.AI.AITool> GetAgentTools(AgentCapabilityState state)
@@ -101,11 +80,12 @@ internal sealed class LocalMcpServerCatalog
             .ToList();
     }
 
-    internal IReadOnlyList<McpCatalogEntryInfo> GetEntries(AgentCapabilityState state)
+    internal IReadOnlyList<McpCatalogEntryInfo> GetEntries(
+        AgentCapabilityState state,
+        McpHostExposureSnapshot? exposure)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var startup = Volatile.Read(ref _startupExposure);
-        return Entries.Select(entry => entry.ToInfo(state, startup is null ? null : entry.IsStartupEnabled(startup))).ToList();
+        return Entries.Select(entry => entry.ToInfo(state, exposure?.IsServerExposed(entry.Definition.Name))).ToList();
     }
 
     internal LocalMcpServerEntry? Find(string name)
@@ -150,7 +130,7 @@ internal sealed class LocalMcpServerCatalog
             options.McpHttpEndpointPath,
             options.McpHttpDisplayUrl,
             McpServerToolDiscovery.DiscoverSkill(skill, serviceProvider, xmlDocumentationService))));
-        return entries;
+        return entries.ToImmutableArray();
     }
 
     private static bool IsActive(
@@ -280,52 +260,13 @@ internal sealed class LocalMcpServerCatalog
             + string.Join("; ", details) + ".");
     }
 
-    private static void ConfigureServerOptions(McpServerOptions options, LocalMcpServerEntry entry)
-    {
-        ConfigureServerOptions(
-            options,
-            CreateImplementation(entry),
-            entry.Definition.Instructions,
-            entry.Tools.Select(tool => tool.SdkTool));
-    }
-
-    private static void ConfigureServerOptions(
-        McpServerOptions options,
-        Implementation implementation,
-        string? instructions,
-        IEnumerable<McpServerTool> tools)
-    {
-        options.ServerInfo = implementation;
-        options.ServerInstructions = string.IsNullOrWhiteSpace(instructions) ? null : instructions;
-        options.ToolCollection = new McpServerPrimitiveCollection<McpServerTool>();
-        foreach (var tool in tools)
-        {
-            options.ToolCollection.Add(tool);
-        }
-    }
-
-    private static Implementation CreateImplementation(LocalMcpServerEntry entry)
-    {
-        return new Implementation
-        {
-            Name = entry.Definition.Name,
-            Title = string.IsNullOrWhiteSpace(entry.Definition.Title) ? null : entry.Definition.Title,
-            Version = entry.Definition.Version,
-            Description = entry.Definition.Description,
-            WebsiteUrl = entry.Definition.WebsiteUrl
-        };
-    }
-
-    private static Implementation CreateAggregateStdioImplementation(IReadOnlyList<LocalMcpServerEntry> entries)
+    private static McpServerDefinition CreateAggregateStdioImplementation(IReadOnlyList<LocalMcpServerEntry> entries)
     {
         return entries.Count == 1
-            ? CreateImplementation(entries[0])
-            : new Implementation
+            ? entries[0].Definition
+            : new McpServerDefinition("monica-mcp-stdio", "Aggregated stdio MCP tools exposed by Monica.")
             {
-                Name = "monica-mcp-stdio",
-                Title = "Monica MCP Stdio",
-                Version = "1.0.0",
-                Description = "Aggregated stdio MCP tools exposed by Monica."
+                Title = "Monica MCP Stdio"
             };
     }
 

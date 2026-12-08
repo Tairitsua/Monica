@@ -1,35 +1,22 @@
 using System.Text;
 using Microsoft.Extensions.Options;
-using Monica.AI.AgentCapabilities.Abstractions;
-using Monica.AI.AgentCapabilities.Models;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using Monica.AI.Mcp.Services;
 using Monica.Modules;
 
 namespace Monica.AI.Mcp.Internal;
 
 /// <summary>
-/// Configures the shared Monica <see cref="McpServerOptions"/>: stdio server registration, skill-gated tool
-/// visibility, and — unless <see cref="ModuleMcpOption.ExposeToolErrorDetail"/> is disabled — failure reasons
-/// carried to tool callers.
+/// Configures opt-in tool failure detail for the SDK options used by Monica's transports.
 /// </summary>
 internal sealed class McpServerOptionsConfigurator(
-    MonicaMcpCatalog catalog,
-    IAgentCapabilityStateStore stateStore,
     IOptions<ModuleMcpOption> mcpOptions) : IConfigureOptions<McpServerOptions>
 {
-    private const int MaxErrorDetailLength = 2000;
-
-    private readonly Lazy<AgentCapabilityState> _state = new(() =>
-        stateStore.LoadAsync().GetAwaiter().GetResult());
+    private const int MAX_ERROR_DETAIL_LENGTH = 2000;
 
     public void Configure(McpServerOptions options)
     {
-        catalog.TryConfigureStdioServerOptions(options, _state.Value);
-        options.Filters.Request.ListToolsFilters.Add(FilterListTools);
-        options.Filters.Request.CallToolFilters.Add(FilterCallTool);
         ConfigureToolErrorDetail(options, mcpOptions.Value);
     }
 
@@ -59,7 +46,7 @@ internal sealed class McpServerOptionsConfigurator(
             {
                 throw;
             }
-            catch (Exception exception) when (exception is not McpProtocolException)
+            catch (Exception exception) when (exception is not McpException)
             {
                 throw new McpProtocolException(ComposeErrorDetail(exception), McpErrorCode.InternalError);
             }
@@ -77,75 +64,14 @@ internal sealed class McpServerOptionsConfigurator(
             }
 
             detail.Append(" -> ").Append(inner.Message);
-            if (detail.Length >= MaxErrorDetailLength)
+            if (detail.Length >= MAX_ERROR_DETAIL_LENGTH)
             {
                 break;
             }
         }
 
-        return detail.Length <= MaxErrorDetailLength
+        return detail.Length <= MAX_ERROR_DETAIL_LENGTH
             ? detail.ToString()
-            : detail.ToString(0, MaxErrorDetailLength) + "…";
-    }
-
-    private McpRequestHandler<ListToolsRequestParams, ListToolsResult> FilterListTools(
-        McpRequestHandler<ListToolsRequestParams, ListToolsResult> next)
-    {
-        return async (context, cancellationToken) =>
-        {
-            var result = await next(context, cancellationToken);
-
-            for (var i = result.Tools.Count - 1; i >= 0; i--)
-            {
-                var tool = result.Tools[i];
-                if (tool.Name is null || !IsToolStartupEnabled(context, tool.Name))
-                {
-                    result.Tools.RemoveAt(i);
-                }
-            }
-
-            return result;
-        };
-    }
-
-    private McpRequestHandler<CallToolRequestParams, CallToolResult> FilterCallTool(
-        McpRequestHandler<CallToolRequestParams, CallToolResult> next)
-    {
-        return async (context, cancellationToken) =>
-        {
-            if (!IsToolStartupEnabled(context, context.Params.Name))
-            {
-                throw new McpProtocolException(
-                    $"Tool '{context.Params.Name}' is not available on this MCP server.",
-                    McpErrorCode.InvalidParams);
-            }
-
-            return await next(context, cancellationToken);
-        };
-    }
-
-    private bool IsToolStartupEnabled(McpServerTool tool)
-    {
-        var metadata = tool.Metadata.OfType<McpToolMetadata>().FirstOrDefault();
-        return metadata?.SkillName is null
-               || _state.Value.IsSkillMcpServerEnabled(
-                   metadata.SkillName,
-                   metadata.SkillMcpEnabledByDefault);
-    }
-
-    private bool IsToolStartupEnabled<TParams>(
-        RequestContext<TParams> context,
-        string toolName)
-    {
-        if (context.Server.ServerOptions.ToolCollection?.TryGetPrimitive(toolName, out var primitive) != true)
-        {
-            return true;
-        }
-
-        var metadata = primitive!.Metadata.OfType<McpToolMetadata>().FirstOrDefault();
-        return metadata?.SkillName is null
-               || _state.Value.IsSkillMcpServerEnabled(
-                   metadata.SkillName,
-                   metadata.SkillMcpEnabledByDefault);
+            : detail.ToString(0, MAX_ERROR_DETAIL_LENGTH) + "…";
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.AgentCapabilities.Services;
 using Monica.AI.Mcp.Models;
@@ -11,24 +12,22 @@ namespace Monica.AI.Mcp.Internal;
 internal sealed record LocalMcpServerEntry(
     McpServerDefinition Definition,
     string? SkillName,
-    bool SkillMcpEnabledByDefault,
     McpCatalogSourceKind SourceKind,
     McpServerTransportKind TransportKind,
     bool IsLocalToolEnabled,
     string HttpEndpointPath,
     string? HttpDisplayUrl,
-    IReadOnlyList<McpServerToolDescriptor> Tools)
+    ImmutableArray<McpServerToolDescriptor> Tools)
 {
     internal static LocalMcpServerEntry FromServer(
         MonicaMcpServer server,
         string httpEndpointPath,
         string? httpDisplayUrl,
-        IReadOnlyList<McpServerToolDescriptor> tools)
+        ImmutableArray<McpServerToolDescriptor> tools)
     {
         return new LocalMcpServerEntry(
             server.Definition,
             null,
-            false,
             McpCatalogSourceKind.LocalServer,
             server.TransportKind,
             server.IsLocalToolEnabled,
@@ -41,7 +40,7 @@ internal sealed record LocalMcpServerEntry(
         Skill skill,
         string httpEndpointPath,
         string? httpDisplayUrl,
-        IReadOnlyList<McpServerToolDescriptor> tools)
+        ImmutableArray<McpServerToolDescriptor> tools)
     {
         var skillDefinition = skill.McpServerDefinition
                               ?? throw new InvalidOperationException(
@@ -57,7 +56,6 @@ internal sealed record LocalMcpServerEntry(
                 WebsiteUrl = skillDefinition.WebsiteUrl
             },
             skill.Definition.Name,
-            skillDefinition.EnabledByDefault,
             McpCatalogSourceKind.SkillServer,
             transportKind,
             skillDefinition.IsLocalToolEnabled,
@@ -103,10 +101,10 @@ internal sealed record LocalMcpServerEntry(
         };
     }
 
-    internal bool IsStartupEnabled(AgentCapabilityState state)
+    internal bool IsStartupEnabled(AgentCapabilityState? state)
     {
         return SkillName is null
-               || state.IsSkillMcpServerEnabled(SkillName, SkillMcpEnabledByDefault);
+               || state?.IsSkillMcpServerEnabled(SkillName) == true;
     }
 
     private static string ResolveHttpEndpointPath(
