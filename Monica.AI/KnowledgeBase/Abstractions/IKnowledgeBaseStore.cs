@@ -35,7 +35,13 @@ public interface IKnowledgeBaseStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Adds pending document inventory rows and skips existing rows.
+    /// Gets one inventory item by document ID, resolving case-insensitive aliases to its stored canonical identity.
+    /// Returns null when the document does not exist.
+    /// </summary>
+    Task<DocumentQueueItem?> GetDocumentAsync(string knowledgeBaseId, string documentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Atomically adds pending document inventory rows and skips existing rows.
     /// </summary>
     Task<KnowledgeBaseDocumentImportResult> AddPendingDocumentsAsync(
         string knowledgeBaseId,

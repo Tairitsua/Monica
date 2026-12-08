@@ -35,19 +35,21 @@ internal sealed class RAGDocumentIndexingService(
             throw new InvalidOperationException("Cannot index an empty document.");
         }
 
+        var canonicalDocPath = KnowledgeDocumentPathPolicy.NormalizeRelativePath(documentPath);
         var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        var existingState = await indexStates.GetDocumentStateAsync(knowledgeBaseId, documentPath, ct);
-        var documentName = RAGIndexStateCoordinator.ResolveDocumentName(documentTitle, documentPath);
+        var existingState = await indexStates.GetDocumentStateAsync(knowledgeBase.Id, canonicalDocPath, ct);
+        var resolvedDocPath = existingState?.DocumentPath ?? canonicalDocPath;
+        var documentName = RAGIndexStateCoordinator.ResolveDocumentName(documentTitle, resolvedDocPath);
         var resolvedSourceKind = RAGIndexStateCoordinator.NormalizeSourceKind(sourceKind ?? existingState?.SourceKind);
         var resolvedSourceGroupKey = sourceGroupKey ?? existingState?.SourceGroupKey;
         var activeState = existingState ?? new DocumentIndexState
         {
-            KnowledgeBaseId = knowledgeBaseId,
-            DocumentPath = documentPath,
+            KnowledgeBaseId = knowledgeBase.Id,
+            DocumentPath = resolvedDocPath,
             DocumentName = documentName
         };
 
-        using var activity = indexingActivity.Begin(knowledgeBaseId, documentPath);
+        using var activity = indexingActivity.Begin(knowledgeBase.Id, resolvedDocPath);
         try
         {
             await indexStates.SetIndexingStateAsync(
@@ -56,17 +58,16 @@ internal sealed class RAGDocumentIndexingService(
                 resolvedSourceKind,
                 resolvedSourceGroupKey,
                 ct);
-            var chunker = await chunkers.ResolveChunkerAsync(documentPath, ct);
-            var chunks = chunker.ChunkDocument(content, documentPath, documentName);
+            var chunker = await chunkers.ResolveChunkerAsync(resolvedDocPath, ct);
+            var chunks = chunker.ChunkDocument(content, resolvedDocPath, documentName);
             if (chunks.Count == 0)
             {
                 throw new InvalidOperationException(
-                    $"Chunker '{chunker.ChunkerId}' produced no chunks for '{documentPath}'.");
+                    $"Chunker '{chunker.ChunkerId}' produced no chunks for '{resolvedDocPath}'.");
             }
 
             var binding = await embeddingBindings.ResolveAsync(knowledgeBase, ct);
             using var generator = embeddingBindings.GetEmbeddingGenerator(binding);
-            var collection = await vectorCollections.GetOrCreateCollectionAsync(knowledgeBase, binding, ct);
             var vectors = new List<float[]>(chunks.Count);
             await ReportProgressAsync(progressCallback, new IndexingProgress(0, chunks.Count, documentName), ct);
 
@@ -89,24 +90,30 @@ internal sealed class RAGDocumentIndexingService(
                     ct);
             }
 
+            if (existingState?.SourceKind != KnowledgeDocumentSourceKinds.Uploaded
+                || await sourceStore.GetContentAsync(knowledgeBase.Id, resolvedDocPath, ct) is null)
+            {
+                await sourceStore.SaveContentAsync(knowledgeBase.Id, resolvedDocPath, content, ct);
+            }
+
+            var collection = await vectorCollections.GetOrCreateCollectionAsync(knowledgeBase, binding, ct);
             _ = await vectorCollections.RemoveIndexedDocumentDataAsync(knowledgeBase, existingState, ct);
             var records = chunks.Select((chunk, index) => RAGVectorRecord.Create(
-                    knowledgeBaseId,
-                    documentPath,
+                    knowledgeBase.Id,
+                    resolvedDocPath,
                     documentName,
                     chunk,
                     chunker.ChunkerId,
                     vectors[index]))
                 .ToList();
             await collection.UpsertAsync(records, ct);
-            await sourceStore.SaveContentAsync(knowledgeBaseId, documentPath, content, ct);
             await indexStates.SetDoneStateAsync(activeState, chunks.Count, chunker.ChunkerId, ct);
             await indexStates.RefreshKnowledgeBaseStatsAsync(knowledgeBase, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             var translatedMessage = RAGFailureTranslator.DescribeDocumentIndexing(ex);
-            await TryMarkFailedAsync(knowledgeBaseId, documentPath, translatedMessage, ct);
+            await TryMarkFailedAsync(knowledgeBase.Id, resolvedDocPath, translatedMessage, ct);
             if (!string.Equals(translatedMessage, ex.Message, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(translatedMessage, ex);
@@ -122,8 +129,8 @@ internal sealed class RAGDocumentIndexingService(
         string documentPath,
         CancellationToken ct = default)
     {
-        _ = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        var state = await indexStates.GetDocumentStateRequiredAsync(knowledgeBaseId, documentPath, ct);
+        var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        var state = await indexStates.GetDocumentStateRequiredAsync(knowledgeBase.Id, documentPath, ct);
         await indexStates.SetPendingStateAsync(state, resetChunkMetadata: false, ct);
     }
 
@@ -135,8 +142,8 @@ internal sealed class RAGDocumentIndexingService(
         int chunkCount,
         CancellationToken ct = default)
     {
-        _ = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        var state = await indexStates.GetDocumentStateRequiredAsync(knowledgeBaseId, documentPath, ct);
+        var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        var state = await indexStates.GetDocumentStateRequiredAsync(knowledgeBase.Id, documentPath, ct);
         await indexStates.SetIndexingProgressAsync(state, progress, chunkCount, ct);
     }
 
@@ -147,8 +154,8 @@ internal sealed class RAGDocumentIndexingService(
         string errorMessage,
         CancellationToken ct = default)
     {
-        _ = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        await indexStates.MarkDocumentFailedAsync(knowledgeBaseId, documentPath, errorMessage, ct);
+        var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        await indexStates.MarkDocumentFailedAsync(knowledgeBase.Id, documentPath, errorMessage, ct);
     }
 
     private async Task TryMarkFailedAsync(

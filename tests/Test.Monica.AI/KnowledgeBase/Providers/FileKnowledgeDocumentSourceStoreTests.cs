@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using Monica.AI.KnowledgeBase.Providers;
@@ -7,20 +9,15 @@ namespace Test.Monica.AI.KnowledgeBase.Providers;
 
 public sealed class FileKnowledgeDocumentSourceStoreTests : IDisposable
 {
-    private const string KNOWLEDGE_BASE_ID = "kb";
+    private const string KNOWLEDGE_BASE_ID = "con";
     private const string CONTENT = "# Recorded\n\nUploaded source content.";
-    private const string OUTSIDE_CONTENT = "# Outside\n\nThis file belongs to a directory outside the knowledge base.";
-
-    // The two intermediate levels keep a two-segment climb inside the owned directory, where assertions observe it.
-    private readonly string _owned = Path.Combine(
-        Path.GetTempPath(), "Test.Monica.AI", "knowledge-sources", Guid.NewGuid().ToString("N"));
-
+    private readonly string _owned = Directory.CreateTempSubdirectory("monica-kb-source-").FullName;
     private readonly string _root;
     private readonly FileKnowledgeDocumentSourceStore _store;
 
     public FileKnowledgeDocumentSourceStoreTests()
     {
-        _root = Path.Combine(_owned, "a", "b", "document_sources");
+        _root = Path.Combine(_owned, "document_sources");
         _store = new FileKnowledgeDocumentSourceStore(Options.Create(new ModuleKnowledgeBaseOption
         {
             UploadedDocumentSourceRootPath = _root
@@ -28,207 +25,183 @@ public sealed class FileKnowledgeDocumentSourceStoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData(".")]
     [InlineData("..")]
-    [InlineData(".. ")]
-    [InlineData("..\\")]
-    [InlineData(".. /note.md")]
-    [InlineData("..\\note.md")]
-    [InlineData(".. /.. /note.md")]
-    [InlineData("..\\../note.md")]
+    [InlineData("guides/../note.md")]
+    [InlineData("guides/./note.md")]
+    [InlineData("guides//note.md")]
+    [InlineData("guides /note.md")]
+    [InlineData("guides/ note.md")]
+    [InlineData("guides\\note.md")]
     [InlineData("/note.md")]
-    [InlineData("C:\\note.md")]
-    public async Task SaveContentAsync_WhenDocumentPathClimbsOut_ShouldKeepEveryFileInsideTheKnowledgeBaseDirectory(
-        string documentPath)
+    [InlineData("note.md/")]
+    [InlineData("C:note.md")]
+    [InlineData(" note.md")]
+    [InlineData("note.md\t")]
+    [InlineData("a\0b.md")]
+    public async Task SourceOperations_WhenDocumentPathIsInvalid_ShouldRejectWithoutChangingFiles(string documentPath)
     {
-        var sentinels = PlaceOutsideSentinels();
+        var marker = Path.Combine(_owned, "marker.txt");
+        File.WriteAllText(marker, CONTENT);
+        var ct = TestContext.Current.CancellationToken;
 
-        await SaveIgnoringRejectionAsync(documentPath);
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.SaveContentAsync(KNOWLEDGE_BASE_ID, documentPath, CONTENT, ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.GetContentAsync(KNOWLEDGE_BASE_ID, documentPath, ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.DeleteContentAsync(KNOWLEDGE_BASE_ID, documentPath, ct));
 
-        ListOwnedFiles().Should().OnlyContain(path => IsInsideKnowledgeBase(path) || sentinels.Contains(path));
-        sentinels.Should().OnlyContain(path => File.ReadAllText(path) == OUTSIDE_CONTENT);
+        Directory.Exists(_root).Should().BeFalse();
+        Directory.GetFiles(_owned, "*", SearchOption.AllDirectories).Should().Equal(marker);
+        File.ReadAllText(marker).Should().Be(CONTENT);
     }
 
     [Theory]
-    [InlineData(".. /sentinel.md")]
-    [InlineData("..\\sentinel.md")]
-    [InlineData(".. /.. /sentinel.md")]
-    public async Task GetContentAsync_WhenDocumentPathClimbsOut_ShouldNotReturnOutsideContent(string documentPath)
-    {
-        PlaceOutsideSentinels();
-
-        string? content = null;
-        try
-        {
-            content = await _store.GetContentAsync(KNOWLEDGE_BASE_ID, documentPath, TestContext.Current.CancellationToken);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Rejecting the path is an acceptable outcome; reading outside the directory is not.
-        }
-
-        (content == OUTSIDE_CONTENT).Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData(".. /sentinel.md")]
-    [InlineData("..\\sentinel.md")]
-    [InlineData(".. /.. /sentinel.md")]
-    public async Task DeleteContentAsync_WhenDocumentPathClimbsOut_ShouldKeepOutsideFiles(string documentPath)
-    {
-        var sentinels = PlaceOutsideSentinels();
-
-        try
-        {
-            await _store.DeleteContentAsync(KNOWLEDGE_BASE_ID, documentPath, TestContext.Current.CancellationToken);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Rejecting the path is an acceptable outcome; deleting outside the directory is not.
-        }
-
-        sentinels.Should().OnlyContain(path => File.Exists(path));
-    }
-
-    [Theory]
-    [InlineData("..")]
-    [InlineData(".. ")]
+    [InlineData("")]
     [InlineData(".")]
-    [InlineData(" . ")]
-    public async Task SaveContentAsync_WhenKnowledgeBaseIdDoesNotOwnASubdirectory_ShouldRejectWithoutWritingFiles(
-        string knowledgeBaseId)
-    {
-        var act = () => _store.SaveContentAsync(knowledgeBaseId, "note.md", CONTENT, TestContext.Current.CancellationToken);
-
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(act);
-        ListOwnedFiles().Should().BeEmpty();
-    }
-
-    [Theory]
     [InlineData("..")]
-    [InlineData(".")]
-    public async Task DeleteKnowledgeBaseAsync_WhenKnowledgeBaseIdDoesNotOwnASubdirectory_ShouldRejectAndKeepOtherDirectories(
-        string knowledgeBaseId)
+    [InlineData("a/b")]
+    [InlineData("a\\b")]
+    [InlineData("a:b")]
+    [InlineData("two words")]
+    public async Task SourceOperations_WhenKnowledgeBaseIdIsInvalid_ShouldRejectWithoutChangingFiles(string knowledgeBaseId)
     {
-        var guards = new[]
+        var marker = Path.Combine(_owned, "marker.txt");
+        File.WriteAllText(marker, CONTENT);
+        var ct = TestContext.Current.CancellationToken;
+
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.SaveContentAsync(knowledgeBaseId, "note.md", CONTENT, ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.GetContentAsync(knowledgeBaseId, "note.md", ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.DeleteContentAsync(knowledgeBaseId, "note.md", ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _store.DeleteKnowledgeBaseAsync(knowledgeBaseId, ct));
+
+        Directory.Exists(_root).Should().BeFalse();
+        Directory.GetFiles(_owned, "*", SearchOption.AllDirectories).Should().Equal(marker);
+        File.ReadAllText(marker).Should().Be(CONTENT);
+    }
+
+    [Fact]
+    public async Task SaveContentAsync_WhenDocumentPathHasUnpairedSurrogate_ShouldRejectWithoutWriting()
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "\ud800.md", CONTENT, TestContext.Current.CancellationToken));
+
+        Directory.Exists(_root).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SaveContentAsync_WhenLogicalNamesSharePhysicalFileSystemConstraints_ShouldKeepDistinctV2Files()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var longSegment = new string('\u77e5', 300);
+        string[] paths =
+        [
+            "report", "report.txt", "doc:1.md", "doc_1.md", "guides", "guides/intro.md", "CON.md",
+            "\u017f.md", "S.md", "Case.MD", "case.md",
+            "\u77e5\u8bc6 \u5e93#1(\u7ec8\u7a3f).md", $"{longSegment}/{longSegment}/a.md", $"{longSegment}/{longSegment}/b.md"
+        ];
+
+        foreach (var path in paths)
         {
-            PlaceOutsideFile(Path.Combine(_owned, "a", "b", "guard.md")),
-            PlaceOutsideFile(Path.Combine(_root, "other", "note.md"))
-        };
-
-        var act = () => _store.DeleteKnowledgeBaseAsync(knowledgeBaseId, TestContext.Current.CancellationToken);
-
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(act);
-        guards.Should().OnlyContain(path => File.Exists(path));
-    }
-
-    [Fact]
-    public async Task SaveContentAsync_WhenFileNameUsesCjkSpacesAndSymbols_ShouldRoundTripInsideTheKnowledgeBaseDirectory()
-    {
-        const string fileName = "知识 库#1(终稿).md";
-        var expected = Path.Combine(_root, KNOWLEDGE_BASE_ID, fileName);
-
-        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, $"  {fileName}  ", CONTENT, TestContext.Current.CancellationToken);
-
-        File.Exists(expected).Should().BeTrue();
-        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, fileName, TestContext.Current.CancellationToken))
-            .Should().Be(CONTENT);
-
-        await _store.DeleteContentAsync(KNOWLEDGE_BASE_ID, fileName, TestContext.Current.CancellationToken);
-        File.Exists(expected).Should().BeFalse();
-    }
-
-    [Theory]
-    [InlineData("guides/start/overview.md")]
-    [InlineData("guides\\start\\overview.md")]
-    public async Task SaveContentAsync_WhenDocumentPathHasSubdirectories_ShouldKeepRelativeLayout(string documentPath)
-    {
-        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, documentPath, CONTENT, TestContext.Current.CancellationToken);
-
-        File.Exists(Path.Combine(_root, KNOWLEDGE_BASE_ID, "guides", "start", "overview.md")).Should().BeTrue();
-        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, documentPath, TestContext.Current.CancellationToken))
-            .Should().Be(CONTENT);
-    }
-
-    [Theory]
-    [InlineData("a/../note.md")]
-    [InlineData("a/.. /note.md")]
-    [InlineData("a/./note.md")]
-    [InlineData("a//note.md")]
-    public async Task SaveContentAsync_WhenDocumentPathContainsDotSegments_ShouldDropThem(string documentPath)
-    {
-        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, documentPath, CONTENT, TestContext.Current.CancellationToken);
-
-        ListOwnedFiles().Should().ContainSingle()
-            .Which.Should().Be(Path.GetFullPath(Path.Combine(_root, KNOWLEDGE_BASE_ID, "a", "note.md")));
-    }
-
-    [Fact]
-    public async Task SaveContentAsync_WhenFileNameHasNoExtension_ShouldAppendTxtExtension()
-    {
-        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "report", CONTENT, TestContext.Current.CancellationToken);
-
-        File.Exists(Path.Combine(_root, KNOWLEDGE_BASE_ID, "report.txt")).Should().BeTrue();
-        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "report", TestContext.Current.CancellationToken))
-            .Should().Be(CONTENT);
-    }
-
-    [Fact]
-    public async Task DeleteKnowledgeBaseAsync_WhenKnowledgeBaseDirectoryExists_ShouldRemoveOnlyThatDirectory()
-    {
-        await _store.SaveContentAsync("first", "note.md", CONTENT, TestContext.Current.CancellationToken);
-        await _store.SaveContentAsync("second", "note.md", CONTENT, TestContext.Current.CancellationToken);
-
-        await _store.DeleteKnowledgeBaseAsync("first", TestContext.Current.CancellationToken);
-
-        Directory.Exists(Path.Combine(_root, "first")).Should().BeFalse();
-        Directory.Exists(Path.Combine(_root, "second")).Should().BeTrue();
-    }
-
-    private string[] PlaceOutsideSentinels()
-    =>
-    [
-        PlaceOutsideFile(Path.Combine(_root, "sentinel.md")),
-        PlaceOutsideFile(Path.Combine(_owned, "a", "b", "sentinel.md"))
-    ];
-
-    private static string PlaceOutsideFile(string path)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, OUTSIDE_CONTENT);
-        return Path.GetFullPath(path);
-    }
-
-    private async Task SaveIgnoringRejectionAsync(string documentPath)
-    {
-        try
-        {
-            await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, documentPath, CONTENT, TestContext.Current.CancellationToken);
+            await _store.SaveContentAsync(" CON ", path, $"{CONTENT}\n{path}", ct);
         }
-        catch (UnauthorizedAccessException)
+
+        foreach (var path in paths)
         {
-            // Rejecting the path is an acceptable outcome; writing outside the directory is not.
+            var expected = $"{CONTENT}\n{path}";
+            (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, path, ct)).Should().Be(expected);
+            var physicalPath = GetExpectedPath(KNOWLEDGE_BASE_ID, path);
+            File.ReadAllBytes(physicalPath).Should().Equal(Encoding.UTF8.GetBytes(expected));
         }
+
+        Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Should()
+            .BeEquivalentTo(paths.Select(path => GetExpectedPath(KNOWLEDGE_BASE_ID, path)));
     }
 
-    private bool IsInsideKnowledgeBase(string fullPath)
-        => fullPath.StartsWith(
-            Path.Combine(_root, KNOWLEDGE_BASE_ID) + Path.DirectorySeparatorChar,
-            StringComparison.OrdinalIgnoreCase);
-
-    private List<string> ListOwnedFiles()
-        => Directory.Exists(_owned)
-            ? Directory.EnumerateFiles(_owned, "*", SearchOption.AllDirectories)
-                .Select(Path.GetFullPath)
-                .ToList()
-            : [];
-
-    public void Dispose()
+    [Fact]
+    public async Task SaveContentAsync_WhenReplacingExistingContent_ShouldPublishNewTextWithoutTemporaryFiles()
     {
-        var parent = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "Test.Monica.AI", "knowledge-sources"));
-        var target = Path.GetFullPath(_owned);
-        var relative = Path.GetRelativePath(parent, target);
-        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) || relative == ".")
-            throw new InvalidOperationException("The test directory escaped its owned temporary root.");
-        if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+        var ct = TestContext.Current.CancellationToken;
+        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", CONTENT, ct);
+        const string replacement = "\ufeffRevised\u77e5\u8bc6";
+
+        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", replacement, ct);
+
+        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "note.md", ct)).Should().Be(replacement);
+        Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Should().Equal(GetExpectedPath(KNOWLEDGE_BASE_ID, "note.md"));
     }
+
+    [Fact]
+    public async Task SaveContentAsync_WhenSourceReadIsInFlight_ShouldReplaceAfterTheReadCompletes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var original = new string('a', 2 * 1024 * 1024);
+        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", original, ct);
+
+        var read = _store.GetContentAsync(KNOWLEDGE_BASE_ID, "note.md", ct);
+        var write = _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", CONTENT, ct);
+        await Task.WhenAll(read, write);
+
+        Assert.Equal(original, await read);
+        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "note.md", ct)).Should().Be(CONTENT);
+        Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Should().Equal(GetExpectedPath(KNOWLEDGE_BASE_ID, "note.md"));
+    }
+
+    [Fact]
+    public async Task SaveContentAsync_WhenCancelled_ShouldPreserveExistingContent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", CONTENT, ct);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", "Replacement", cancellation.Token));
+
+        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "note.md", ct)).Should().Be(CONTENT);
+        Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Should().Equal(GetExpectedPath(KNOWLEDGE_BASE_ID, "note.md"));
+    }
+
+    [Fact]
+    public async Task SaveContentAsync_WhenPublicationFails_ShouldRemoveTemporaryFile()
+    {
+        var destination = GetExpectedPath(KNOWLEDGE_BASE_ID, "note.md");
+        Directory.CreateDirectory(destination);
+
+        var failure = await Record.ExceptionAsync(() =>
+            _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "note.md", CONTENT, TestContext.Current.CancellationToken));
+
+        (failure is IOException or UnauthorizedAccessException).Should().BeTrue();
+        Directory.Exists(destination).Should().BeTrue();
+        Directory.GetFiles(_root, "*", SearchOption.AllDirectories).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteOperations_WhenRepeated_ShouldBeIdempotentAndRetainOtherIdentities()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "absent.md", ct)).Should().BeNull();
+        await _store.DeleteContentAsync(KNOWLEDGE_BASE_ID, "absent.md", ct);
+        await _store.DeleteKnowledgeBaseAsync(KNOWLEDGE_BASE_ID, ct);
+        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "report", CONTENT, ct);
+        await _store.SaveContentAsync(KNOWLEDGE_BASE_ID, "report.txt", "Another document", ct);
+        await _store.SaveContentAsync("second", "report", CONTENT, ct);
+
+        await _store.DeleteContentAsync(KNOWLEDGE_BASE_ID, "report", ct);
+        await _store.DeleteContentAsync(KNOWLEDGE_BASE_ID, "report", ct);
+        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "report", ct)).Should().BeNull();
+        (await _store.GetContentAsync(KNOWLEDGE_BASE_ID, "report.txt", ct)).Should().Be("Another document");
+
+        await _store.DeleteKnowledgeBaseAsync(" CON ", ct);
+        await _store.DeleteKnowledgeBaseAsync(KNOWLEDGE_BASE_ID, ct);
+        Directory.Exists(Path.Combine(_root, "_v2", $"kb-{KNOWLEDGE_BASE_ID}")).Should().BeFalse();
+        (await _store.GetContentAsync("second", "report", ct)).Should().Be(CONTENT);
+    }
+
+    private string GetExpectedPath(string kbId, string path)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path))).ToLowerInvariant();
+        return Path.Combine(_root, "_v2", $"kb-{kbId}", $"{hash}.txt");
+    }
+
+    public void Dispose() => Directory.Delete(_owned, recursive: true);
 }

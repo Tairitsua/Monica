@@ -1,7 +1,6 @@
 using Monica.AI.KnowledgeBase.Abstractions;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.Markdown.Abstractions;
-using Monica.Markdown.Models;
 
 namespace Monica.AI.KnowledgeBase.Services;
 
@@ -21,7 +20,7 @@ internal sealed class KnowledgeDocumentService(
         string knowledgeBaseId,
         CancellationToken ct = default)
     {
-        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId), ct);
         return await store.GetDocumentInventoryAsync(knowledgeBase.Id, ct);
     }
 
@@ -34,12 +33,10 @@ internal sealed class KnowledgeDocumentService(
         IEnumerable<string> documentIds,
         CancellationToken ct = default)
     {
-        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        var canonicalKbId = KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId);
         var normalizedGroupKey = NormalizeRequiredText(sourceGroupKey, nameof(sourceGroupKey));
         var selectedIds = documentIds
-            .Where(static id => !string.IsNullOrWhiteSpace(id))
-            .Select(static id => id.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(static id => KnowledgeDocumentPathPolicy.NormalizeRelativePath(id, nameof(documentIds)))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         if (selectedIds.Count == 0)
@@ -47,15 +44,17 @@ internal sealed class KnowledgeDocumentService(
             throw new ArgumentException("At least one document must be selected.", nameof(documentIds));
         }
 
-        var states = (await markdownCatalog.GetDocumentsAsync(normalizedGroupKey))
-            .Where(document => selectedIds.Contains(document.RelativePath))
-            .Select(document => CreatePendingDocumentState(
-                knowledgeBase.Id,
-                document.RelativePath,
-                document.Title,
-                KnowledgeDocumentSourceKinds.Markdown,
-                normalizedGroupKey))
-            .ToList();
+        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(canonicalKbId, ct);
+        var states = new List<DocumentIndexState>();
+        foreach (var document in await markdownCatalog.GetDocumentsAsync(normalizedGroupKey))
+        {
+            var canonicalPath = KnowledgeDocumentPathPolicy.NormalizeRelativePath(document.RelativePath);
+            if (selectedIds.Contains(canonicalPath))
+            {
+                states.Add(CreatePendingDocumentState(knowledgeBase.Id, canonicalPath, document.Title,
+                    KnowledgeDocumentSourceKinds.Markdown, normalizedGroupKey));
+            }
+        }
 
         var result = await store.AddPendingDocumentsAsync(knowledgeBase.Id, states, ct);
         await RefreshStatisticsAsync(knowledgeBase, ct);
@@ -71,41 +70,41 @@ internal sealed class KnowledgeDocumentService(
         string content,
         CancellationToken ct = default)
     {
-        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        var normalizedFileName = NormalizeRequiredText(fileName, nameof(fileName));
-        if (Path.IsPathRooted(normalizedFileName)
-            || normalizedFileName.Contains('/')
-            || normalizedFileName.Contains('\\')
-            || normalizedFileName is "." or "..")
-        {
-            // Reject before any inventory row exists; a file name is a name, never a location.
-            throw new ArgumentException(
-                "Uploaded document file name must be a plain file name: rooted paths, directory separators, and the names '.' and '..' are not supported.",
-                nameof(fileName));
-        }
-
+        var canonicalKbId = KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId);
+        var canonicalFileName = KnowledgeDocumentPathPolicy.NormalizeUploadedFileName(fileName);
         if (string.IsNullOrWhiteSpace(content))
         {
             throw new ArgumentException("Uploaded document content cannot be empty.", nameof(content));
         }
 
-        var result = await store.AddPendingDocumentsAsync(
-            knowledgeBase.Id,
-            [CreatePendingDocumentState(
-                knowledgeBase.Id,
-                normalizedFileName,
-                normalizedFileName,
-                KnowledgeDocumentSourceKinds.Uploaded,
-                sourceGroupKey: null)],
-            ct);
+        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(canonicalKbId, ct);
+        if (await store.GetDocumentAsync(knowledgeBase.Id, canonicalFileName, ct) is not null)
+        {
+            throw DuplicateDocument(knowledgeBase.Id, canonicalFileName);
+        }
+
+        await sourceStore.SaveContentAsync(knowledgeBase.Id, canonicalFileName, content, ct);
+
+        KnowledgeBaseDocumentImportResult result;
+        try
+        {
+            result = await store.AddPendingDocumentsAsync(knowledgeBase.Id,
+                [CreatePendingDocumentState(knowledgeBase.Id, canonicalFileName, canonicalFileName,
+                    KnowledgeDocumentSourceKinds.Uploaded, sourceGroupKey: null)], ct);
+        }
+        catch
+        {
+            // Compensate for the unpublished inventory row without masking its failure or cancellation.
+            try { await sourceStore.DeleteContentAsync(knowledgeBase.Id, canonicalFileName, CancellationToken.None); }
+            catch { }
+            throw;
+        }
 
         if (result.AddedCount == 0)
         {
-            throw new InvalidOperationException(
-                $"Document '{normalizedFileName}' already exists in knowledge base '{knowledgeBase.Id}'.");
+            throw DuplicateDocument(knowledgeBase.Id, canonicalFileName);
         }
 
-        await sourceStore.SaveContentAsync(knowledgeBase.Id, normalizedFileName, content, ct);
         await RefreshStatisticsAsync(knowledgeBase, ct);
     }
 
@@ -117,20 +116,21 @@ internal sealed class KnowledgeDocumentService(
         string documentId,
         CancellationToken ct = default)
     {
-        var inventory = await GetInventoryAsync(knowledgeBaseId, ct);
-        var document = inventory.FirstOrDefault(item =>
-            string.Equals(item.Id, documentId, StringComparison.OrdinalIgnoreCase));
+        var canonicalKbId = KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId);
+        var canonicalPath = KnowledgeDocumentPathPolicy.NormalizeRelativePath(documentId, nameof(documentId));
+        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(canonicalKbId, ct);
+        var document = await store.GetDocumentAsync(knowledgeBase.Id, canonicalPath, ct);
         if (document is null)
         {
             return null;
         }
 
-        var content = await GetContentAsync(knowledgeBaseId, document, ct);
+        var content = await GetContentAsync(knowledgeBase.Id, document, ct);
         return content is null
             ? null
             : new KnowledgeBaseDocumentPreview
             {
-                KnowledgeBaseId = knowledgeBaseId,
+                KnowledgeBaseId = knowledgeBase.Id,
                 DocumentId = document.Id,
                 DocumentName = document.Name,
                 Content = content,
@@ -184,14 +184,22 @@ internal sealed class KnowledgeDocumentService(
         string documentId,
         CancellationToken ct = default)
     {
-        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        foreach (var handler in lifecycleHandlers)
+        var canonicalKbId = KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId);
+        var canonicalPath = KnowledgeDocumentPathPolicy.NormalizeRelativePath(documentId, nameof(documentId));
+        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(canonicalKbId, ct);
+        var existing = await store.GetDocumentAsync(knowledgeBase.Id, canonicalPath, ct);
+        if (existing is null)
         {
-            await handler.OnDocumentRemovingAsync(knowledgeBase.Id, documentId, ct);
+            return;
         }
 
-        await store.DeleteDocumentAsync(knowledgeBase.Id, documentId, ct);
-        await sourceStore.DeleteContentAsync(knowledgeBase.Id, documentId, ct);
+        foreach (var handler in lifecycleHandlers)
+        {
+            await handler.OnDocumentRemovingAsync(knowledgeBase.Id, existing.Id, ct);
+        }
+
+        await sourceStore.DeleteContentAsync(knowledgeBase.Id, existing.Id, ct);
+        await store.DeleteDocumentAsync(knowledgeBase.Id, existing.Id, ct);
         await RefreshStatisticsAsync(knowledgeBase, ct);
     }
 
@@ -200,14 +208,14 @@ internal sealed class KnowledgeDocumentService(
     /// </summary>
     public async Task<int> ClearAsync(string knowledgeBaseId, CancellationToken ct = default)
     {
-        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
+        var knowledgeBase = await GetKnowledgeBaseRequiredAsync(KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId), ct);
         foreach (var handler in lifecycleHandlers)
         {
             await handler.OnDocumentsClearingAsync(knowledgeBase.Id, ct);
         }
 
-        var removedCount = await store.DeleteDocumentsAsync(knowledgeBase.Id, ct);
         await sourceStore.DeleteKnowledgeBaseAsync(knowledgeBase.Id, ct);
+        var removedCount = await store.DeleteDocumentsAsync(knowledgeBase.Id, ct);
         knowledgeBase.DocumentCount = 0;
         knowledgeBase.ChunkCount = 0;
         await store.UpsertKnowledgeBaseAsync(knowledgeBase, ct);
@@ -218,9 +226,8 @@ internal sealed class KnowledgeDocumentService(
         string knowledgeBaseId,
         CancellationToken ct)
     {
-        var normalizedId = KnowledgeBaseIdPolicy.Normalize(knowledgeBaseId);
-        return await store.GetKnowledgeBaseAsync(normalizedId, ct)
-               ?? throw new KeyNotFoundException($"Knowledge base '{normalizedId}' was not found.");
+        return await store.GetKnowledgeBaseAsync(knowledgeBaseId, ct)
+               ?? throw new KeyNotFoundException($"Knowledge base '{knowledgeBaseId}' was not found.");
     }
 
     private async Task RefreshStatisticsAsync(Models.KnowledgeBase knowledgeBase, CancellationToken ct)
@@ -239,20 +246,23 @@ internal sealed class KnowledgeDocumentService(
         string? sourceGroupKey)
     {
         var resolvedName = string.IsNullOrWhiteSpace(documentName)
-            ? Path.GetFileName(documentPath)
+            ? KnowledgeDocumentPathPolicy.GetFileName(documentPath)
             : documentName.Trim();
 
         return new DocumentIndexState
         {
             KnowledgeBaseId = knowledgeBaseId,
             DocumentPath = documentPath,
-            DocumentName = string.IsNullOrWhiteSpace(resolvedName) ? documentPath : resolvedName,
+            DocumentName = resolvedName,
             Status = DocumentStatus.Pending,
             SourceKind = sourceKind,
             SourceGroupKey = sourceGroupKey,
             UpdatedAt = DateTimeOffset.UtcNow
         };
     }
+
+    private static InvalidOperationException DuplicateDocument(string knowledgeBaseId, string documentPath)
+        => new($"Document '{documentPath}' already exists in knowledge base '{knowledgeBaseId}'.");
 
     private static string NormalizeRequiredText(string value, string parameterName)
     {

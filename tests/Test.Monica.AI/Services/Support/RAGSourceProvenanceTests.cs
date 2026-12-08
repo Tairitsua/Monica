@@ -1,11 +1,13 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.VectorData;
 using Monica.AI.KnowledgeBase.Abstractions;
 using Monica.AI.KnowledgeBase.Facades;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Facades;
 using Monica.AI.RAG.Models;
+using Monica.AI.RAG.Services;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Markdown.Abstractions;
@@ -50,6 +52,259 @@ public sealed class RAGSourceProvenanceTests
 
         result.IsSuccess().Should().BeTrue();
         result.Message.Should().Be("No active indexing task found. Cancellation treated as no-op.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexAsync_WhenCallerUsesCaseAliases_ShouldUseRecordedSourceAndVectorIdentity(bool direct)
+    {
+        using var files = new FileChatStorageFixture();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog());
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        const string canonicalPath = "CaseStudy.md";
+        const string aliasPath = "CASESTUDY.MD";
+        const string aliasKb = " SOURCE ";
+        var documents = scope.Resolve<KnowledgeDocumentFacade>();
+        (await documents.UploadDocumentAsync(aliasKb, canonicalPath, UPLOADED_CONTENT)).Status.Should().Be(ResultStatus.Ok);
+        (await documents.UploadDocumentAsync(aliasKb, aliasPath, "Replacement")).IsFailure().Should().BeTrue();
+
+        var preview = await documents.GetDocumentPreviewAsync(aliasKb, aliasPath);
+        preview.Status.Should().Be(ResultStatus.Ok);
+        preview.Message.Should().BeNull();
+        preview.Data.Should().BeEquivalentTo(new
+        {
+            KnowledgeBaseId = "source", DocumentId = canonicalPath, Content = UPLOADED_CONTENT
+        });
+
+        var query = scope.Resolve<IKnowledgeDocumentQueryService>();
+        var content = await query.GetDocumentContentAsync(aliasKb, aliasPath, ct: scope.CancellationToken);
+        content.Should().BeEquivalentTo(new
+        {
+            KnowledgeBaseId = "source", DocumentId = canonicalPath, Content = UPLOADED_CONTENT
+        });
+        var matches = await query.SearchDocumentsAsync(aliasKb, "belongs", ct: scope.CancellationToken);
+        matches.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            KnowledgeBaseId = "source", DocumentId = canonicalPath, ContentAvailable = true
+        });
+
+        var indexing = scope.Resolve<RAGIndexingFacade>();
+        if (direct)
+        {
+            await scope.Resolve<RAGDocumentIndexingService>().IndexAsync(
+                aliasKb, aliasPath, canonicalPath, UPLOADED_CONTENT, ct: scope.CancellationToken);
+        }
+        else
+        {
+            (await indexing.IndexDocumentAsync(aliasKb, aliasPath, ct: scope.CancellationToken)).Status.Should().Be(ResultStatus.Ok);
+        }
+
+        var chunkView = await indexing.GetDocumentChunksAsync(aliasKb, aliasPath);
+        chunkView.Status.Should().Be(ResultStatus.Ok);
+        chunkView.Message.Should().BeNull();
+        chunkView.Data.Should().BeEquivalentTo(new { DocumentPath = canonicalPath, OriginalText = UPLOADED_CONTENT });
+        var validation = await scope.Resolve<RAGVectorStoreFacade>().ValidateAsync(aliasKb);
+        validation.Status.Should().Be(ResultStatus.Ok);
+        validation.Message.Should().BeNull();
+        validation.Data.Should().BeEquivalentTo(new { KnowledgeBaseId = "source", WasValidated = true, HasValidVectors = true });
+        var search = await scope.Resolve<RAGSearchFacade>().SearchAsync("uploaded source", [aliasKb], topK: 1, ct: scope.CancellationToken);
+        search.Status.Should().Be(ResultStatus.Ok);
+        search.Message.Should().BeNull();
+        search.Data.Should().ContainSingle().Which.Should().BeEquivalentTo(new
+        {
+            KnowledgeBaseId = "source", DocumentId = canonicalPath, Text = UPLOADED_CONTENT
+        });
+
+        var sources = scope.Resolve<IKnowledgeDocumentSourceStore>();
+        (await sources.GetContentAsync("source", canonicalPath, scope.CancellationToken)).Should().Be(UPLOADED_CONTENT);
+        (await sources.GetContentAsync("source", aliasPath, scope.CancellationToken)).Should().BeNull();
+        var collection = await GetVectorCollectionAsync(scope);
+        var key = RAGVectorRecord.BuildStorageKey("source", canonicalPath, 0);
+        (await collection.GetAsync(key, cancellationToken: scope.CancellationToken)).Should().NotBeNull();
+
+        (await documents.RemoveDocumentAsync(aliasKb, aliasPath)).Status.Should().Be(ResultStatus.Ok);
+        (await sources.GetContentAsync("source", canonicalPath, scope.CancellationToken)).Should().BeNull();
+        (await collection.GetAsync(key, cancellationToken: scope.CancellationToken)).Should().BeNull();
+        (await scope.Resolve<IKnowledgeBaseStore>().GetDocumentAsync("source", canonicalPath, scope.CancellationToken)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexAsync_WhenMarkdownSnapshotSaveFails_ShouldNotWriteOrRemoveVectors(bool alreadyIndexed)
+    {
+        using var files = new FileChatStorageFixture();
+        var sources = Substitute.For<IKnowledgeDocumentSourceStore>();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog(),
+            seams => seams.With<IKnowledgeDocumentSourceStore>(sources));
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        var imported = await scope.Resolve<KnowledgeDocumentFacade>().ImportMarkdownDocumentsAsync("source", "second", [DOCUMENT_ID]);
+        imported.Status.Should().Be(ResultStatus.Ok);
+
+        var indexing = scope.Resolve<RAGDocumentIndexingService>();
+        if (alreadyIndexed)
+        {
+            await indexing.IndexAsync("source", DOCUMENT_ID, "Markdown", FIRST_CONTENT, ct: scope.CancellationToken);
+        }
+
+        var collection = await GetVectorCollectionAsync(scope);
+        var ct = scope.CancellationToken;
+        sources.SaveContentAsync("source", DOCUMENT_ID, SECOND_CONTENT, ct)
+            .Returns(Task.FromException(new IOException("Source snapshot write failed.")));
+
+        await Assert.ThrowsAsync<IOException>(() =>
+            indexing.IndexAsync("SOURCE", DOCUMENT_ID.ToUpperInvariant(), "Markdown", SECOND_CONTENT, ct: ct));
+
+        var records = new List<RAGVectorRecord>();
+        await foreach (var record in collection.GetAsync(record => record.DocumentPath == DOCUMENT_ID, top: 10, cancellationToken: ct))
+        {
+            records.Add(record);
+        }
+
+        if (alreadyIndexed)
+        {
+            records.Should().ContainSingle().Which.Content.Should().Be(FIRST_CONTENT);
+        }
+        else
+        {
+            records.Should().BeEmpty();
+        }
+
+        var state = await scope.Resolve<IDocumentIndexStateStore>().GetDocumentStateAsync("source", DOCUMENT_ID, ct);
+        state!.Status.Should().Be(DocumentStatus.Error);
+    }
+
+    [Fact]
+    public async Task IndexAsync_WhenUploadedSourceAlreadyExists_ShouldNotWriteItAgain()
+    {
+        using var files = new FileChatStorageFixture();
+        var sources = Substitute.For<IKnowledgeDocumentSourceStore>();
+        sources.GetContentAsync("source", DOCUMENT_ID, Arg.Any<CancellationToken>()).Returns(UPLOADED_CONTENT);
+        await using var application = await CreateApplicationAsync(files, CreateCatalog(),
+            seams => seams.With<IKnowledgeDocumentSourceStore>(sources));
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        await SeedDocumentAsync(scope, KnowledgeDocumentSourceKinds.Uploaded, null);
+
+        await IndexAsync(scope, batch: false);
+
+        await sources.DidNotReceive().SaveContentAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task MarkDocumentFailedAsync_WhenDocumentWasRemoved_ShouldNotRestoreIt()
+    {
+        using var files = new FileChatStorageFixture();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog());
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        await SeedDocumentAsync(scope, KnowledgeDocumentSourceKinds.Uploaded, null);
+        var states = scope.Resolve<IDocumentIndexStateStore>();
+        await states.DeleteDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken);
+
+        await scope.Resolve<RAGIndexStateCoordinator>().MarkDocumentFailedAsync("source", DOCUMENT_ID,
+            "Late indexing failure.", scope.CancellationToken);
+
+        (await states.GetDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ClearPendingQueueAsync_WhenSourceDeletionFails_ShouldRetainInventoryForRetry()
+    {
+        using var files = new FileChatStorageFixture();
+        var sources = Substitute.For<IKnowledgeDocumentSourceStore>();
+        sources.DeleteContentAsync("source", DOCUMENT_ID, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new IOException("Source deletion failed.")));
+        await using var application = await CreateApplicationAsync(files, CreateCatalog(),
+            seams => seams.With<IKnowledgeDocumentSourceStore>(sources));
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        await SeedDocumentAsync(scope, KnowledgeDocumentSourceKinds.Uploaded, null);
+        var states = scope.Resolve<IDocumentIndexStateStore>();
+        var indexing = scope.Resolve<RAGIndexingFacade>();
+
+        (await indexing.ClearPendingQueueAsync(" SOURCE ")).IsFailure().Should().BeTrue();
+        (await states.GetDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken)).Should().NotBeNull();
+
+        sources.DeleteContentAsync("source", DOCUMENT_ID, Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        var cleared = await indexing.ClearPendingQueueAsync(" SOURCE ");
+        cleared.Status.Should().Be(ResultStatus.Ok);
+        cleared.Message.Should().BeNull();
+        cleared.Data.Should().Be(1);
+        (await states.GetDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoveDocumentAsync_WhenVectorBackendFails_ShouldRetainSourceAndInventory(bool failResolution)
+    {
+        using var files = new FileChatStorageFixture();
+        var vectors = Substitute.For<VectorStore>();
+        var failure = new InvalidOperationException("Vector backend failed.");
+        if (failResolution)
+        {
+            vectors.GetCollection<Guid, RAGVectorRecord>("monica_rag_source", Arg.Any<VectorStoreCollectionDefinition>())
+                .Returns(_ => throw failure);
+        }
+        else
+        {
+            var collection = Substitute.For<VectorStoreCollection<Guid, RAGVectorRecord>>();
+            vectors.GetCollection<Guid, RAGVectorRecord>("monica_rag_source", Arg.Any<VectorStoreCollectionDefinition>())
+                .Returns(collection);
+            collection.CollectionExistsAsync(Arg.Any<CancellationToken>()).Returns(true);
+            collection.DeleteAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<CancellationToken>())
+                .Returns(Task.FromException(failure));
+        }
+        var sources = Substitute.For<IKnowledgeDocumentSourceStore>();
+        await using var application = await CreateApplicationAsync(files, CreateCatalog(), seams =>
+        {
+            seams.With<VectorStore>(vectors);
+            seams.With<IKnowledgeDocumentSourceStore>(sources);
+        });
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope);
+        await SeedIndexedDocumentAsync(scope);
+
+        var result = await scope.Resolve<KnowledgeDocumentFacade>().RemoveDocumentAsync("SOURCE", DOCUMENT_ID);
+
+        result.IsFailure().Should().BeTrue();
+        result.Message.Should().Contain("Vector backend failed.");
+        await sources.DidNotReceive().DeleteContentAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        (await scope.Resolve<IDocumentIndexStateStore>().GetDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken))
+            .Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoveDocumentAsync_WhenVectorCollectionIsMissingOrBindingUnconfigured_ShouldNotCreateIt(bool bound)
+    {
+        using var files = new FileChatStorageFixture();
+        var vectors = Substitute.For<VectorStore>();
+        var collection = Substitute.For<VectorStoreCollection<Guid, RAGVectorRecord>>();
+        vectors.GetCollection<Guid, RAGVectorRecord>("monica_rag_source", Arg.Any<VectorStoreCollectionDefinition>())
+            .Returns(collection);
+        collection.CollectionExistsAsync(Arg.Any<CancellationToken>()).Returns(false);
+        await using var application = await CreateApplicationAsync(files, CreateCatalog(),
+            seams => seams.With<VectorStore>(vectors));
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        await CreateKnowledgeBaseAsync(scope, bound);
+        await SeedIndexedDocumentAsync(scope);
+
+        var result = await scope.Resolve<KnowledgeDocumentFacade>().RemoveDocumentAsync("SOURCE", DOCUMENT_ID);
+
+        result.Status.Should().Be(ResultStatus.Ok);
+        await collection.DidNotReceive().EnsureCollectionExistsAsync(Arg.Any<CancellationToken>());
+        if (!bound)
+        {
+            _ = vectors.DidNotReceive().GetCollection<Guid, RAGVectorRecord>(Arg.Any<string>(), Arg.Any<VectorStoreCollectionDefinition>());
+        }
+        (await scope.Resolve<IDocumentIndexStateStore>().GetDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken))
+            .Should().BeNull();
     }
 
     [Theory]
@@ -365,19 +620,27 @@ public sealed class RAGSourceProvenanceTests
             });
     }
 
-    private static Task<MonicaTestApplication> CreateApplicationAsync(FileChatStorageFixture files, IMarkdownDocumentCatalog catalog)
+    private static Task<MonicaTestApplication> CreateApplicationAsync(FileChatStorageFixture files, IMarkdownDocumentCatalog catalog,
+        Action<ISeamReplacementBuilder>? configureSeams = null)
         => new SourceTestApplicationFactory(files.Options.Value.StorageRootPath).CreateAsync(
-            seams => seams.With<IMarkdownDocumentCatalog>(catalog), TestContext.Current.CancellationToken);
+            seams =>
+            {
+                seams.With<IMarkdownDocumentCatalog>(catalog);
+                configureSeams?.Invoke(seams);
+            }, TestContext.Current.CancellationToken);
 
-    private static async Task CreateKnowledgeBaseAsync(MonicaTestScope scope)
+    private static async Task CreateKnowledgeBaseAsync(MonicaTestScope scope, bool bind = true)
     {
         var created = await scope.Resolve<KnowledgeBaseFacade>().CreateAsync("source", "Source provenance");
         created.Status.Should().Be(ResultStatus.Ok);
         created.Message.Should().BeNull();
         created.Data.Should().NotBeNull();
         created.Data!.Id.Should().Be("source");
-        var bound = await scope.Resolve<EmbeddingModelFacade>().SetKnowledgeBaseEmbeddingModelAsync("source", "Fake", "Fake-Embeddings-384d");
-        bound.Status.Should().Be(ResultStatus.Ok);
+        if (bind)
+        {
+            var bound = await scope.Resolve<EmbeddingModelFacade>().SetKnowledgeBaseEmbeddingModelAsync("source", "Fake", "Fake-Embeddings-384d");
+            bound.Status.Should().Be(ResultStatus.Ok);
+        }
     }
 
     private static Task SeedDocumentAsync(MonicaTestScope scope, string sourceKind, string? group)
@@ -386,6 +649,20 @@ public sealed class RAGSourceProvenanceTests
             KnowledgeBaseId = "source", DocumentPath = DOCUMENT_ID, DocumentName = "Recorded source",
             SourceKind = sourceKind, SourceGroupKey = group
         }, scope.CancellationToken);
+
+    private static Task SeedIndexedDocumentAsync(MonicaTestScope scope)
+        => scope.Resolve<IDocumentIndexStateStore>().UpsertDocumentStateAsync(new DocumentIndexState
+        {
+            KnowledgeBaseId = "source", DocumentPath = DOCUMENT_ID, DocumentName = DOCUMENT_ID,
+            SourceKind = KnowledgeDocumentSourceKinds.Uploaded, Status = DocumentStatus.Done, ChunkCount = 1
+        }, scope.CancellationToken);
+
+    private static async Task<VectorStoreCollection<Guid, RAGVectorRecord>> GetVectorCollectionAsync(MonicaTestScope scope)
+    {
+        var kb = (await scope.Resolve<IDocumentIndexStateStore>().GetKnowledgeBaseAsync("source", scope.CancellationToken))!;
+        var binding = await scope.Resolve<RAGEmbeddingBindingResolver>().ResolveAsync(kb, scope.CancellationToken);
+        return await scope.Resolve<RAGVectorCollectionCoordinator>().GetOrCreateCollectionAsync(kb, binding, scope.CancellationToken);
+    }
 
     private static async Task IndexAsync(MonicaTestScope scope, bool batch)
     {
