@@ -48,61 +48,44 @@ internal sealed class AgentCapabilityService(
             .ToList();
     }
 
-    public Task<AgentCapabilityManagementInfo> SetCatalogEnabledAsync(
+    public Task SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
         CancellationToken ct = default)
     {
-        return UpdateAsync(state => state.SetCatalogEnabled(kind, isEnabled), kind, ct);
+        return stateStore.UpdateAsync(state => state.SetCatalogEnabled(kind, isEnabled), ct);
     }
 
-    public Task<AgentCapabilityManagementInfo> SetEntryEnabledAsync(
+    public Task SetEntryEnabledAsync(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
         CancellationToken ct = default)
     {
-        return UpdateAsync(state => state.SetEntryEnabled(kind, name, isEnabled), kind, ct);
+        return stateStore.UpdateAsync(state => state.SetEntryEnabled(kind, name, isEnabled), ct);
     }
 
-    public Task<AgentCapabilityManagementInfo> SetSkillMcpServerEnabledAsync(
+    public Task SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
         CancellationToken ct = default)
     {
-        return UpdateAsync(
-            state => state.SetSkillMcpServerEnabled(skillName, isEnabled),
-            AgentCapabilityKind.Mcp,
-            ct);
+        return stateStore.UpdateAsync(state => state.SetSkillMcpServerEnabled(skillName, isEnabled), ct);
     }
 
-    public Task<AgentCapabilityManagementInfo> RemoveEntryOverrideAsync(
+    public Task RemoveEntryOverrideAsync(
         AgentCapabilityKind kind,
         string name,
         CancellationToken ct = default)
     {
-        return UpdateAsync(state => state.RemoveEntryOverride(kind, name), kind, ct);
+        return stateStore.UpdateAsync(state => state.RemoveEntryOverride(kind, name), ct);
     }
 
-    public Task<AgentCapabilityManagementInfo> RefreshAsync(CancellationToken ct = default)
+    public async Task<AgentCapabilityManagementInfo> RefreshAsync(CancellationToken ct = default)
     {
-        return UpdateAsync(_ => true, null, ct);
-    }
-
-    private async Task<AgentCapabilityManagementInfo> UpdateAsync(
-        Func<AgentCapabilityState, bool> update,
-        AgentCapabilityKind? invalidatedKind,
-        CancellationToken ct)
-    {
-        var changed = false;
-        await stateStore.UpdateAsync(state => changed = update(state), ct);
-        if (changed)
+        foreach (var source in _sources)
         {
-            foreach (var source in _sources.Where(source =>
-                         invalidatedKind is null || source.Kind == invalidatedKind))
-            {
-                await source.InvalidateAsync(ct);
-            }
+            await source.InvalidateAsync(ct);
         }
 
         return await GetManagementInfoAsync(ct);

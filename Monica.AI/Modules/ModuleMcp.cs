@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Server;
@@ -122,7 +123,8 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
             sp.GetRequiredService<IExternalMcpClientProfileStore>(),
             sp.GetRequiredService<MonicaMcpCatalog>(),
             sp.GetRequiredService<IAgentCapabilityService>(),
-            sp.GetRequiredService<McpSkillPackExporter>()));
+            sp.GetRequiredService<McpSkillPackExporter>(),
+            sp.GetRequiredService<ILogger<McpFacade>>()));
         var exposureState = new McpHostExposureState();
         services.AddSingleton(exposureState);
         // Discovery and other module registrations must finish before deciding whether this host needs server infrastructure.
@@ -280,8 +282,9 @@ public sealed class ModuleMcpOption : ModuleOptions<ModuleMcp>
     public bool ExposeToolErrorDetail { get; set; }
 
     /// <summary>
-    /// Relative or absolute file path used to persist runtime-managed external MCP client profiles.
-    /// Defaults to <c>monica_data/ai/external_mcp_clients.json</c>.
+    /// Relative or absolute file path used to persist runtime-managed external MCP client profiles,
+    /// independent of the AI storage root. Defaults to <c>monica_data/ai/external_mcp_clients.json</c>.
+    /// Structurally invalid files fail reads and writes; manual edits require explicit cache reload.
     /// </summary>
     public string ExternalMcpClientProfileStoreFilePath { get; set; } = "monica_data/ai/external_mcp_clients.json";
 
@@ -292,8 +295,8 @@ public sealed class ModuleMcpOption : ModuleOptions<ModuleMcp>
     public void AddMcpClient(ExternalMcpClientProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        profile.Validate();
         var normalized = profile.Normalize(ExternalMcpClientProfileOrigin.Code);
-        normalized.Validate();
         ExternalMcpClientProfiles.Add(normalized);
     }
 
@@ -455,7 +458,7 @@ public static class ModuleMcpRegistrationExtensions
             ConnectionTimeoutSeconds = connectionTimeoutSeconds,
             IsAgentToolEnabled = isAgentToolEnabled,
             Origin = ExternalMcpClientProfileOrigin.Code
-        }.Normalize(ExternalMcpClientProfileOrigin.Code);
+        };
 
         module.Configure(options => options.AddMcpClient(profile));
         return module;

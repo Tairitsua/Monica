@@ -67,9 +67,7 @@ public sealed class McpFacadeTests
         var deleted = await scope.Resolve<McpFacade>().DeleteExternalProfileAsync(profile.Name, ct);
 
         deleted.Status.Should().Be(ResultStatus.Ok);
-        deleted.Message.Should().BeNull();
-        deleted.Data.Should().NotBeNull();
-        deleted.Data!.McpEntries.Should().NotContain(entry => entry.Name == profile.Name);
+        deleted.Message.Should().BeEmpty();
         (await profileStore.LoadAsync(ct)).Should().NotContain(entry => entry.Name == profile.Name);
         var afterState = await stateStore.LoadAsync(ct);
         afterState.McpEntries.Should().NotContainKey(profile.Name);

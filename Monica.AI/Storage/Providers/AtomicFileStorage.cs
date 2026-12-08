@@ -34,6 +34,41 @@ internal static class AtomicFileStorage
         CancellationToken ct)
         => WriteAsync(fullPath, stream => JsonSerializer.SerializeAsync(stream, value, options, ct), flushToDisk, ct);
 
+    /// <summary>Coordinates read-modify-write operations across processes using a persistent lock file.</summary>
+    public static async Task<T> WithLockAsync<T>(
+        string lockFilePath,
+        Func<CancellationToken, Task<T>> action,
+        CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(Path.GetDirectoryName(lockFilePath)!);
+        var deadline = Environment.TickCount64 + 30000;
+        FileStream lease;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                lease = new FileStream(lockFilePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                break;
+            }
+            catch (IOException ex) when (Environment.TickCount64 < deadline && IsSharingViolation(ex))
+            {
+                await Task.Delay(25, ct);
+            }
+        }
+
+        // Releasing the handle, not deleting the lock file, preserves one lock identity across writers.
+        await using (lease)
+        {
+            return await action(ct);
+        }
+    }
+
+    private static bool IsSharingViolation(IOException exception)
+        // Linux EAGAIN, Windows sharing/lock violations, and macOS EWOULDBLOCK.
+        => (exception.HResult & 0xFFFF) is 11 or 32 or 33 or 35;
+
     private static async Task WriteAsync(string fullPath, Func<FileStream, Task> write, bool flushToDisk,
         CancellationToken ct)
     {

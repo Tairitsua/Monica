@@ -196,7 +196,8 @@ public sealed class McpHostTests
 
             foreach (var name in expectedServers)
             {
-                var updated = await capabilityService.SetSkillMcpServerEnabledAsync(name, true, ct);
+                await capabilityService.SetSkillMcpServerEnabledAsync(name, true, ct);
+                var updated = await capabilityService.GetManagementInfoAsync(ct);
                 updated.Skills.Single(skill => skill.Name == name).IsMcpServerExposureEnabled.Should().BeTrue();
                 updated.McpEntries.Single(entry => entry.Name == name).McpHostExposureActive.Should().BeFalse();
                 await AssertNotExposedAsync(http, name, ct);

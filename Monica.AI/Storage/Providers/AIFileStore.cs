@@ -56,64 +56,12 @@ internal sealed class AIFileStore(IOptions<ModuleAIOption> options)
                ?? throw new InvalidDataException($"AI storage file '{relativePath}' contains no document.");
     }
 
-    public async Task WriteAsync<T>(string relativePath, T value, CancellationToken ct = default)
-    {
-        var path = GetPath(relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            await using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write,
-                             FileShare.None, 65536, FileOptions.Asynchronous | FileOptions.WriteThrough))
-            {
-                await JsonSerializer.SerializeAsync(stream, value, JSON_OPTIONS, ct);
-                await stream.FlushAsync(ct);
-                stream.Flush(flushToDisk: true);
-            }
+    public Task WriteAsync<T>(string relativePath, T value, CancellationToken ct = default)
+        => AtomicFileStorage.WriteJsonAsync(GetPath(relativePath), value, JSON_OPTIONS, flushToDisk: true, ct);
 
-            ct.ThrowIfCancellationRequested();
-            // Renaming within one directory publishes a complete document to concurrent readers.
-            File.Move(temporaryPath, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporaryPath))
-            {
-                File.Delete(temporaryPath);
-            }
-        }
-    }
-
-    public async Task<T> WithLockAsync<T>(
+    public Task<T> WithLockAsync<T>(
         string relativePath,
         Func<CancellationToken, Task<T>> action,
         CancellationToken ct = default)
-    {
-        var path = GetPath(relativePath + ".lock");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var deadline = Environment.TickCount64 + 30000;
-        FileStream lease;
-        while (true)
-        {
-            ct.ThrowIfCancellationRequested();
-            try
-            {
-                lease = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-                break;
-            }
-            catch (IOException ex) when (Environment.TickCount64 < deadline && IsSharingViolation(ex))
-            {
-                // The lock file is kept in place so another process cannot acquire a different inode.
-                await Task.Delay(25, ct);
-            }
-        }
-
-        await using (lease)
-        {
-            return await action(ct);
-        }
-    }
-
-    private static bool IsSharingViolation(IOException exception)
-        => (exception.HResult & 0xFFFF) is 11 or 32 or 33;
+        => AtomicFileStorage.WithLockAsync(GetPath(relativePath + ".lock"), action, ct);
 }

@@ -19,7 +19,8 @@ public partial class ExternalMcpProfileDialog
     /// <summary>Optional localized save action label.</summary>
     [Parameter] public string? SubmitText { get; set; }
     /// <summary>
-    /// Optional persistence callback. A null diagnostic closes with the normalized profile; an error retains the draft.
+    /// Optional persistence callback. A null diagnostic means the write committed and closes the dialog,
+    /// even if the caller's subsequent snapshot read failed. A write error retains the draft.
     /// Without a callback, the dialog returns the draft for the caller to persist. Cancellation cannot undo a completed write.
     /// </summary>
     [Parameter] public Func<ExternalMcpClientProfile, CancellationToken, Task<string?>>? OnSave { get; set; }
@@ -44,9 +45,13 @@ public partial class ExternalMcpProfileDialog
     private bool CanSubmit => !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(Description)
         && !string.IsNullOrWhiteSpace(Endpoint) && EndpointValidationMessage is null
         && ConnectionTimeoutSeconds is >= 1 and <= 300
-        && _headers.All(static header => !string.IsNullOrWhiteSpace(header.Name));
+        && _headers.All(static header => !string.IsNullOrWhiteSpace(header.Name))
+        && !HasDuplicateHeaderNames;
 
-    private bool TestResultMatches => _testedProfile is { } tested && ProfilesMatch(tested, CreateProfile());
+    private bool HasDuplicateHeaderNames => _headers.Select(static header => header.Name?.Trim() ?? string.Empty)
+        .Distinct(StringComparer.OrdinalIgnoreCase).Count() != _headers.Count;
+
+    private bool TestResultMatches => CanSubmit && _testedProfile is { } tested && ProfilesMatch(tested, CreateProfile());
 
     protected override void OnParametersSet()
     {
@@ -112,9 +117,7 @@ public partial class ExternalMcpProfileDialog
     {
         Name = Name, Description = Description, Endpoint = Endpoint, TransportMode = TransportMode,
         ConnectionTimeoutSeconds = ConnectionTimeoutSeconds, IsAgentToolEnabled = IsAgentToolEnabled,
-        Headers = _headers.Where(static header => !string.IsNullOrWhiteSpace(header.Name))
-            .GroupBy(static header => header.Name.Trim(), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(static group => group.Key, static group => group.Last().Value?.Trim() ?? string.Empty,
+        Headers = _headers.ToDictionary(static header => header.Name.Trim(), static header => header.Value?.Trim() ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
         Origin = ExternalMcpClientProfileOrigin.User
     }.Normalize(ExternalMcpClientProfileOrigin.User);

@@ -1,7 +1,7 @@
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 <MoSideSheet Open="true" Width="@Width" Class="aiw-record-sheet" Compact="true" InsetHeader="true" WrapTabs="true" FocusHeadingOnOpen="true" DismissRequested="Dismissed"
-             ActiveTabIndex="Tab" ActiveTabIndexChanged="TabChanged" TabPanels="TabPanels">
+             ActiveTabIndex="Tab" ActiveTabIndexChanged="TabChanged" TabPanels="TabPanels" HeaderContent="HeaderContent">
     <TitleContent>
         <div class="aiw-sheet-identity">
             @if (!string.IsNullOrWhiteSpace(Icon))
@@ -26,6 +26,8 @@
     [Parameter] public string? Icon { get; set; }
     [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
     [Parameter] public RenderFragment? Subtitle { get; set; }
+    /// <summary>Optional evidence notice displayed above all record tabs.</summary>
+    [Parameter] public RenderFragment? HeaderContent { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? TabPanels { get; set; }
     [Parameter] public int Tab { get; set; }

@@ -288,7 +288,7 @@ public sealed class McpSkillPackExporterTests : IDisposable
             new ServiceCollection().BuildServiceProvider(),
             NullLogger<LocalMcpServerCatalog>.Instance);
         var exposureState = new McpHostExposureState();
-        var externalProfiles = new ExternalMcpProfileCatalog([], new FileExternalMcpClientProfileStore(
+        var externalProfiles = new ExternalMcpProfileCatalog(localCatalog, [], new FileExternalMcpClientProfileStore(
             options, NullLogger<FileExternalMcpClientProfileStore>.Instance));
         var clientFactory = new ExternalMcpClientFactory(loggerFactory);
         var catalog = new MonicaMcpCatalog(

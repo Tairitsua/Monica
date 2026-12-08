@@ -29,25 +29,25 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_cachedEntries is not null)
+        if (_cachedEntries is { } cached)
         {
-            return _cachedEntries;
+            return cached;
         }
 
         await _gate.WaitAsync(cancellationToken);
         try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_cachedEntries is not null)
+            if (_cachedEntries is { } existing)
             {
-                return _cachedEntries;
+                return existing;
             }
 
             var profiles = await _profileCatalog.GetProfilesAsync(cancellationToken);
             var discovered = await DiscoverAsync(profiles, cancellationToken);
-            _cachedEntries = discovered.Entries;
             _cachedClients = discovered.Clients;
-            return _cachedEntries;
+            _cachedEntries = discovered.Entries;
+            return discovered.Entries;
         }
         finally
         {
@@ -61,7 +61,6 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
             _cachedEntries = null;
             clients = _cachedClients;
             _cachedClients = [];
@@ -122,11 +121,11 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
                     client = null;
                     entries.Add(new ExternalMcpClientEntry(profile, tools.ToList(), null));
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
                     if (client is not null)
                     {
-                        await client.DisposeAsync();
+                        await DisposeClientAsync(client);
                     }
 
                     throw;
@@ -135,7 +134,7 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
                 {
                     if (client is not null)
                     {
-                        await client.DisposeAsync();
+                        await DisposeClientAsync(client);
                     }
 
                     _logger.LogWarning(
@@ -155,11 +154,24 @@ internal sealed class ExternalMcpClientPool : IAsyncDisposable
         }
     }
 
-    private static async Task DisposeClientsAsync(IEnumerable<McpClient> clients)
+    private async Task DisposeClientsAsync(IEnumerable<McpClient> clients)
     {
         foreach (var client in clients)
         {
+            await DisposeClientAsync(client);
+        }
+    }
+
+    private async Task DisposeClientAsync(McpClient client)
+    {
+        try
+        {
             await client.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            // The retired client cannot make a committed profile write or another row's discovery fail.
+            _logger.LogWarning(ex, "Failed to dispose a retired external MCP client.");
         }
     }
 
