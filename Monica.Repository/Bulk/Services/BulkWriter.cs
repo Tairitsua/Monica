@@ -19,21 +19,21 @@ internal sealed class BulkWriter : IBulkWriter
     }
 
     internal static async Task ExecuteAsync<TRow>(DbContext context, IReadOnlyCollection<TRow> input,
-        bool audit, bool useAsync, CancellationToken token) where TRow : class
+        bool audit, bool useAsync, CancellationToken token, bool allowDuringFlushing = false) where TRow : class
     {
         token.ThrowIfCancellationRequested();
         if (input.Count == 0) return;
         if (context is not IRepositoryContextLifetime lifetime)
             throw new NotSupportedException("Native inserts require a Monica RepositoryDbContext.");
+        lifetime.ValidateNativeWriteAccess(allowDuringFlushing);
         if (context is IRepositoryContextAdapter { CoordinatesSave: true })
             throw new NotSupportedException("Select a physical shard context before executing a native insert.");
 
-        lifetime.ValidateDatabaseAccess();
         var provider = lifetime.Services.GetKeyedService<IBulkInsertProvider>(lifetime.RegistrationType)
             ?? throw new InvalidOperationException($"Register a native insert provider for '{lifetime.RegistrationType}'.");
         var rows = input.ToArray();
         ValidateRows(context, rows);
-        lifetime.PrepareNativeWrite([typeof(TRow)]);
+        lifetime.PrepareNativeWrite([typeof(TRow)], allowDuringFlushing);
         if (audit)
         {
             var setter = lifetime.Services.GetRequiredService<IAuditPropertySetter>();

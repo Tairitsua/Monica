@@ -9,19 +9,75 @@ using Monica.EventBus.Models;
 using Monica.EventBus.Services.Support;
 using Monica.Repository.Inbox.Annotations;
 using Monica.Repository.Inbox.Models;
+using Monica.Repository.Inbox.Services;
 using Monica.Testing.Hosting;
 using Test.Monica.Repository.Hosting;
 using Test.Monica.Repository.Persistence;
 using Xunit;
 using Monica.Core.Execution;
 using Monica.EventBus;
+using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
+using Monica.Repository.UnitOfWork.Services;
 
 namespace Test.Monica.Repository.UnitOfWork;
 
 public sealed class InboxExecutionTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Inbox_WhenRootIsReadOnly_ShouldRejectBeforeReceiptAndHandler(bool abort)
+    {
+        await using var app = await new RepositoryScenarioFactory(inbox: true).CreateAsync(cancellationToken: Token);
+        var message = await PrepareAsync(app);
+        await using var scope = app.CreateScope(Token);
+        var manager = scope.Resolve<UnitOfWorkManager>();
+        var handler = scope.Resolve<FirstInboxHandler>();
+        var descriptor = ExecutionDescriptor.ForMethod<InboxNotice, ExecutionUnit>(EventBusExecutionPoints.DistributedHandler,
+            typeof(FirstInboxHandler), typeof(FirstInboxHandler).GetMethod(nameof(FirstInboxHandler.HandleEventAsync)),
+            true, ExecutionTransactionMode.Automatic);
+        var options = new UnitOfWorkScopeOptions(IsReadOnly: true);
+        var features = new ExecutionFeatureCollection();
+        features.Set(options);
+        features.Set(new EventDeliveryExecutionFeature(message.Metadata));
+        var notice = new InboxNotice("rejected");
+        var calls = 0;
+        async Task<ExecutionUnit> HandleAsync()
+        {
+            calls++;
+            await handler.HandleEventAsync(notice, Token);
+            return ExecutionUnit.Value;
+        }
+        async Task WorkAsync()
+        {
+            if (!abort)
+            {
+                var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IExecutionPipeline>()
+                    .ExecuteAsync(descriptor, notice, handler, HandleAsync, Token, features));
+                Assert.Contains("read-only root", rejected.Message);
+                Assert.Null(manager.FirstFailure);
+                return;
+            }
+            var first = Assert.Throws<TransactionRollbackOnlyException>(() => manager.Abort()).FirstFailure;
+            // Exercise Inbox ownership itself, not the earlier nested-operation rollback gate.
+            var behavior = new InboxExecutionBehavior<InboxNotice, ExecutionUnit>(manager,
+                scope.Resolve<IEventDeliveryContext>(), scope.Resolve<TimeProvider>());
+            var context = new ExecutionContext<InboxNotice>(descriptor, notice, handler, Token, features);
+            var rejectedAfterAbort = await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => behavior.ExecuteAsync(context, HandleAsync));
+            Assert.Same(first, rejectedAfterAbort.FirstFailure);
+        }
+        if (abort) await Assert.ThrowsAsync<TransactionRollbackOnlyException>(() => manager.RunAsync(WorkAsync, options, Token));
+        else await manager.RunAsync(WorkAsync, options, Token);
+        Assert.Equal(0, calls);
+        await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
+        {
+            Assert.Empty(await db.Set<InboxReceipt>().ToListAsync(ct));
+            Assert.Empty(await db.HardDeleteRows.ToListAsync(ct));
+        }, Token);
+    }
 
     [Fact]
     public async Task ForwardedIdentity_ShouldKeepReceiptAtomicAcrossFreshApplicationScopes()

@@ -8,7 +8,8 @@ internal interface IRepositoryContextLifetime
     Type RegistrationType { get; }
     IServiceProvider Services { get; }
     void ValidateDatabaseAccess();
-    void PrepareNativeWrite(IReadOnlyCollection<Type> affectedEntityTypes);
+    void ValidateNativeWriteAccess(bool allowDuringFlushing = false);
+    void PrepareNativeWrite(IReadOnlyCollection<Type> affectedEntityTypes, bool allowDuringFlushing = false);
 }
 
 /// <summary>

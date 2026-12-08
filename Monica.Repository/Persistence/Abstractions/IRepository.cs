@@ -6,6 +6,7 @@ namespace Monica.Repository.Persistence.Abstractions;
 /// <summary>
 /// Minimal aggregate staging contract. Domain-specific repositories add purposeful tracked loading methods.
 /// The operation boundary owns persistence; this interface intentionally exposes no query language or save method.
+/// Staging and tracked mutations do not check the operation's writability. Callers must keep read-only work free of such changes.
 /// </summary>
 public interface IRepository<TEntity> : ITransientDependency where TEntity : class, IEntity
 {

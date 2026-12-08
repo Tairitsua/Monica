@@ -94,6 +94,7 @@ var result = await inventoryApi
 | --- | --- | --- |
 | No active unit of work (e.g., inside a JobScheduler job) | Resolves a fresh scope at the local target so sequential commands commit separately | Executes an independent root |
 | Active transaction + compatible local target | Joins the physical transaction; outermost owner commits | Resolves a fresh scope/contexts and commits independently |
+| Read-only root + writable child | Rejects before the child executes | Child owns a writable transaction and commits independently |
 | Active transaction + different connection or remote target | Rejects before execution/HTTP (never falls back to Independent) | Executes and commits independently |
 | Child explicitly aborts | Throws immediately; shared operation cannot commit | Child rolls back; parent may handle failure and continue |
 | Child succeeds, parent later rolls back | Rolls back both | Committed child changes remain |
@@ -104,7 +105,13 @@ var result = await inventoryApi
 
 Declare application requests with `IQuery<TData>` / `IQuery` or `ICommand<TData>` / `ICommand` (or custom `IRequest<TResult>` with `IQueryRequest` / `ICommandRequest`; never both). Generated endpoints require intent matching the Query/Command prefix.
 
-Ordinary queries default to `None` (no root transaction), but a local Shared query joins an active caller transaction so it can read uncommitted flushed writes. A query that explicitly requests a consistency transaction is a **read-only root**: it saves nothing automatically and never publishes. Queueing a domain event, publishing a durable event, or saving changes that raise entity-change projections throws `InvalidOperationException` before anything is written, so declare a write transaction or drop the publication. The root's declaration decides: a nested read-only query inside a writable root publishes normally. Read-only remains a contract rather than SQL write detection; an explicit save that raises no projection still writes. Queries keep the same [explicit-abort contract](#business-outcomes-and-explicit-abort).
+Ordinary queries default to `None` (no root transaction); Shared queries join an active caller to read flushed, uncommitted data. A Query with an explicit consistency transaction or a manual root with `UnitOfWorkScopeOptions(IsReadOnly: true)` establishes an immutable **read-only root**; a Command cannot declare this feature. `IUnitOfWork.IsReadOnly` reports the root capability. Nested read-only participants inherit it, including writability inside a writable root. Nested writable `RunAsync` (including null options) and Shared commands cannot join a read-only root.
+
+- Allows database and snapshot reads, ordinary non-`[Outbox]` events, and `Independent` calls. A healthy read-only root commits without draining or flushing.
+- Rejects `SaveChanges` / `SaveChangesAsync` (even when empty), `FlushAsync`, `ExecuteSnapshotWriteAsync`, non-empty `IBulkWriter`, domain events, Outbox publication and Inbox handling with `InvalidOperationException` before effects. Use a Command, writable options or an independent transaction, or remove the write. A caught rejection neither faults the context nor requests rollback.
+- Caller responsibility: no raw `ExecuteSqlRaw` / `ExecuteUpdateAsync` writes or in-memory staging/tracked mutations in read-only work. Monica does not classify SQL or guard every staging call. Queries without a managed transaction also depend on caller discipline.
+
+Queries keep the same [explicit-abort contract](#business-outcomes-and-explicit-abort).
 
 ## Overrides and explicit participants
 
@@ -122,7 +129,7 @@ public Task<Result> Handle(ApproveOrder request, CancellationToken cancellationT
 - Nested calls cannot upgrade an active transaction's `IsolationLevel`; set required isolation on the root or use `Independent`.
 - The first entry in `DbContextTypes` owns the physical transaction and Inbox/Outbox rows; additional contexts must share the same `DbConnection`.
 
-For code outside an execution adapter, resolve `IUnitOfWorkManager` and repositories from the same DI scope and call `unitOfWork.RunAsync(..., options, cancellationToken)`. Managers are single-use; retry in a fresh DI scope. `Current.FlushAsync()` and `SaveChangesAsync()` flush inside the active transaction without committing.
+For code outside an execution adapter, resolve `IUnitOfWorkManager` and repositories from the same DI scope and call `unitOfWork.RunAsync(..., options, cancellationToken)`. Managers are single-use; retry in a fresh DI scope. During active writable work, `Current.FlushAsync()` and `SaveChangesAsync()` flush without committing.
 
 ## First-failure diagnostics
 
@@ -132,6 +139,7 @@ For code outside an execution adapter, resolve `IUnitOfWorkManager` and reposito
 
 UnitOfWork is the sole transaction owner for transactional Outbox capture. Inside a verified managed physical transaction, `RepositoryDbContext` disables EF automatic savepoints during save (restoring the setting afterward) and faults the context on any failed save so incomplete business/Outbox capture cannot be silently reused even if caught.
 
-- Persistence policies, EF save callbacks, and entity-event projections must throw or call `Abort(...)` on failure; saves recheck abort state after each flush.
-- Empty saves still execute policies/callbacks without issuing write commands when nothing is staged.
+- Once domain events drain, final flushing is reserved for the save pipeline: public flushes, nested work, transactional events and native business writes reject. Snapshot finalization permits participant access and `Abort(...)`, not managed writes. The scope is terminal before physical commit; commit callbacks cannot abort or start Shared work. Startup callbacks cannot save or reenter the operation; unmanaged saves before startup remain supported.
+- Persistence policies, EF save callbacks, and entity-event projections must throw or call `Abort(...)` on failure; saves recheck abort after each flush. Rejections prioritize terminal state, then rollback-only, then writability and phase.
+- Empty writable or unmanaged saves still execute policies/callbacks without issuing write commands when nothing is staged. Read-only saves are rejected before policies/callbacks, regardless of whether projections are enabled.
 - Durable Outbox publishing and entity-event projections require a managed UnitOfWork; a manually started EF transaction alone does not enable them. See [transactional events](transactional-events.md).

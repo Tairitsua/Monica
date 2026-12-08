@@ -10,8 +10,10 @@ internal sealed class TransactionalEventSink(UnitOfWorkManager unitOfWork) : ITr
     {
         ArgumentNullException.ThrowIfNull(prepare);
         cancellationToken.ThrowIfCancellationRequested();
-        var owner = unitOfWork.RequireOutboxOwner();
-        var messages = prepare() ?? throw new InvalidOperationException("Durable event preparation returned no message collection.");
+        var owner = unitOfWork.RequireOutboxOwner(allowDuringFlushing: false);
+        var messages = prepare();
+        unitOfWork.ThrowIfRollbackOnly("stage an Outbox message");
+        if (messages is null) throw new InvalidOperationException("Durable event preparation returned no message collection.");
         foreach (var message in messages)
         {
             cancellationToken.ThrowIfCancellationRequested();
