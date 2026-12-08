@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../ApplicationModel.Role/ApplicationModel.Role.csproj" />
+    <ProjectReference Include="../../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+  </ItemGroup>
+</Project>

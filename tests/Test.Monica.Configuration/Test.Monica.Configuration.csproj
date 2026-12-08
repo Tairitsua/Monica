@@ -5,8 +5,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Configuration\Monica.Configuration\Monica.Configuration.csproj" />
-    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration.EfCore/Monica.Configuration.EfCore.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration.EventBus/Monica.Configuration.EventBus.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,12 +19,18 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>compile; runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="NSubstitute.Analyzers.CSharp">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

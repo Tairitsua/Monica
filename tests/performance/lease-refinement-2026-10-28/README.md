@@ -54,7 +54,7 @@ The serial single-host case regresses in these measurements. The new path perfor
 
 The opt-in scenario created one isolated Docker topology with three Redis processes and three Sentinels, killed the actual primary process, and observed a different promoted primary. The same Sentinel-managed client recovered a coordinator term and confirmed renewal after promotion in 8.08 seconds from failure injection. The initial term was retired: `true`.
 
-A subsequent holder received a fresh term. Renew/release using prior term identities were rejected, retired cancellation tokens stayed canceled, no temporary leases remained and the owned container was removed. This is one recovery observation, not a latency SLA or a proof of global exclusivity under asynchronous Redis replication. No application/UAT Redis was faulted. [Raw evidence](sentinel.json); [reproduction guide](../../Test.Monica.Locker.Redis/SENTINEL.md).
+A subsequent holder received a fresh term. Renew/release using prior term identities were rejected, retired cancellation tokens stayed canceled, no temporary leases remained and the owned container was removed. This is one recovery observation, not a latency SLA or a proof of global exclusivity under asynchronous Redis replication. No application/UAT Redis was faulted. [Raw evidence](sentinel.json); [reproduction guide](../../Test.Monica.Hosting/Locker.Redis/SENTINEL.md).
 
 ## Code-size accounting
 
@@ -83,7 +83,7 @@ Production C# has 435 added and 210 removed lines. Test C# adds a net 1,230 line
 Use explicit test-server connections as described in [native database testing](../../README.md). The fixture creates and removes only its uniquely named temporary databases. Set `MONICA_OUTBOX_DELIVERY_PERF_OUTPUT` to an existing absolute directory and run:
 
 ```powershell
-dotnet test tests/Test.Monica.JobScheduler/Test.Monica.JobScheduler.csproj -c Release --no-build --filter "FullyQualifiedName~ExternalOutboxLeaseTests.Delivery_"
+dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter "FullyQualifiedName~ExternalOutboxLeaseTests.Delivery_"
 ```
 
 The reusable tests do not read application configuration or retrieve credentials. Credential selection for this run was kept in a local, uncommitted runner and verified the existing authorized target before setting the test environment variable.

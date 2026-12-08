@@ -115,16 +115,16 @@ Source-generator tests are the exception to the host and BuildingBlock boundarie
 
 ## Opt-in native lease tests and measurements
 
-`Test.Monica.JobScheduler/Stores/External` contains native protocol and shared lease integration scenarios tagged `Category=ExternalDatabase`. They skip unless the explicit `MONICA_JOBSCHEDULER_TEST_POSTGRES` or `MONICA_JOBSCHEDULER_TEST_VASTBASE` connection setting is present. Use a dedicated test server with database create/drop privileges: the fixture creates uniquely named `monica_jobs_test_*` databases, caps the shared application pool at three connections, and removes only its own database. It never reads application connection configuration. The Vastbase fixture requires the actual supported G100 Build15 server; PostgreSQL is not a substitute for that validation.
+`Test.Monica.Jobs/Stores/External` contains native protocol and shared lease integration scenarios tagged `Category=ExternalDatabase`. They skip unless the explicit `MONICA_JOBSCHEDULER_TEST_POSTGRES` or `MONICA_JOBSCHEDULER_TEST_VASTBASE` connection setting is present. Use a dedicated test server with database create/drop privileges: the fixture creates uniquely named `monica_jobs_test_*` databases, caps the shared application pool at three connections, and removes only its own database. It never reads application connection configuration. The Vastbase fixture requires the actual supported G100 Build15 server; PostgreSQL is not a substitute for that validation.
 
 ```powershell
 # Set the test connection through your environment before running these commands.
-dotnet test tests/Test.Monica.JobScheduler/Test.Monica.JobScheduler.csproj -c Release --no-build --filter 'Category=ExternalDatabase'
+dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'Category=ExternalDatabase'
 
 # Optional PostgreSQL measurements; use existing absolute output directories.
 $env:MONICA_LEASE_PERF_OUTPUT = Join-Path $PWD 'coordinator-measurements.json'
 $env:MONICA_OUTBOX_PERF_OUTPUT = Join-Path $PWD 'outbox-measurements.json'
-dotnet test tests/Test.Monica.JobScheduler/Test.Monica.JobScheduler.csproj -c Release --no-build --filter 'FullyQualifiedName~ExternalCoordinatorPerformanceTests|FullyQualifiedName~Maintenance_WhenManyHostsShareTheTable'
+dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'FullyQualifiedName~ExternalCoordinatorPerformanceTests|FullyQualifiedName~Maintenance_WhenManyHostsShareTheTable'
 # Set MONICA_LEASE_PERF_UNRELATED_ROWS=10000 for the larger shared-table scenario.
 ```
 
@@ -147,17 +147,17 @@ pwsh.exe -File 'D:\Code\MoLibrary\scripts\run-tests.ps1' -NoBuild --collect:"XPl
 
 ### Redis leases and maintenance authority comparison
 
-For an owned Docker topology that kills a Redis primary and verifies Sentinel-managed lease recovery, see the [isolated Sentinel failover check](Test.Monica.Locker.Redis/SENTINEL.md). It is separately enabled with `MONICA_LEASE_TEST_SENTINEL=1` and does not use `MONICA_LEASE_TEST_REDIS`.
+For an owned Docker topology that kills a Redis primary and verifies Sentinel-managed lease recovery, see the [isolated Sentinel failover check](Test.Monica.Hosting/Locker.Redis/SENTINEL.md). It is separately enabled with `MONICA_LEASE_TEST_SENTINEL=1` and does not use `MONICA_LEASE_TEST_REDIS`.
 
 Set `MONICA_LEASE_TEST_REDIS` to a disposable Redis endpoint (for example `127.0.0.1:<owned-port>`). The Redis contract suite uses unique key namespaces; normal grants expire or are conditionally released. The discovery suite also composes two real hosts against that authority. Do not point native mutation/revocation tests at an application Redis instance.
 
 ```powershell
-dotnet test tests/Test.Monica.Locker.Redis/Test.Monica.Locker.Redis.csproj -c Release --no-build
-dotnet test tests/Test.Monica.ServiceDiscovery/Test.Monica.ServiceDiscovery.csproj -c Release --no-build
+dotnet test tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj -c Release --no-build --filter 'FullyQualifiedName~Test.Monica.Locker.Redis'
+dotnet test tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj -c Release --no-build --filter 'FullyQualifiedName~Test.Monica.ServiceDiscovery'
 
 $env:MONICA_REDIS_LEASE_PERF_OUTPUT = 'C:/test-results/coordinator.json'
 $env:MONICA_ADVISORY_OUTBOX_PERF_OUTPUT = 'C:/test-results/outbox.json'
-dotnet test tests/Test.Monica.JobScheduler/Test.Monica.JobScheduler.csproj -c Release --no-build --filter 'FullyQualifiedName~NativeAuthorities_ShouldRecord|FullyQualifiedName~MaintenanceAuthorities_ShouldCompare'
+dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'FullyQualifiedName~NativeAuthorities_ShouldRecord|FullyQualifiedName~MaintenanceAuthorities_ShouldCompare'
 ```
 
 The comparison also requires `MONICA_JOBSCHEDULER_TEST_POSTGRES` as above. Coordinator scenarios use 1/4/16 independent stores and Redis connections, 100 operations per replica, and both three-connection and sixteen-connection PostgreSQL pools. The latter writes a `.pool16.json` sibling. SQL interceptors and the Redis client profiler count actual commands. These paths use the same shared lease protocol, without a StateStore serialization adapter.

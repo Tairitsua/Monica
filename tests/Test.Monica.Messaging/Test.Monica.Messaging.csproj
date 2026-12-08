@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Test.Monica.Messaging</RootNamespace>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.ActiveMQ/Monica.DataChannel.ActiveMQ.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Kafka/Monica.DataChannel.Kafka.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Network/Monica.DataChannel.Network.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel/Monica.DataChannel.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.SignalR/Monica.SignalR.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../Fixtures/ApplicationModel.Role/ApplicationModel.Role.csproj" />
+    <ProjectReference Include="../Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.collector">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>

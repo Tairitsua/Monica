@@ -67,10 +67,10 @@ $env:MONICA_JOBSCHEDULER_TEST_POSTGRES = '<PostgreSQL admin connection string>'
 $env:MONICA_LEASE_TEST_REDIS = '<Redis endpoint>'
 $env:MONICA_REDIS_LEASE_PERF_OUTPUT = '<absolute-existing-directory>/redis-coordinator.json'
 $env:MONICA_ADVISORY_OUTBOX_PERF_OUTPUT = '<absolute-existing-directory>/redis-outbox.json'
-dotnet test tests/Test.Monica.JobScheduler/Test.Monica.JobScheduler.csproj -c Release --no-build --filter 'FullyQualifiedName~ExternalLeaseProviderPerformanceTests|FullyQualifiedName~MaintenanceAuthorities_ShouldCompareColdElectionAndCachedCleanupWithRealServerClocks'
+dotnet test tests/Test.Monica.Jobs/Test.Monica.Jobs.csproj -c Release --no-build --filter 'FullyQualifiedName~ExternalLeaseProviderPerformanceTests|FullyQualifiedName~MaintenanceAuthorities_ShouldCompareColdElectionAndCachedCleanupWithRealServerClocks'
 ```
 
-The pool-16 case writes `redis-coordinator.pool16.json` alongside the requested coordinator output. Implementation: [coordinator workload](../../Test.Monica.JobScheduler/Stores/External/ExternalLeaseProviderPerformanceTests.cs), [Outbox workloads](../../Test.Monica.JobScheduler/Stores/External/ExternalOutboxLeaseTests.cs).
+The pool-16 case writes `redis-coordinator.pool16.json` alongside the requested coordinator output. Implementation: [coordinator workload](../../Test.Monica.Jobs/Stores/External/ExternalLeaseProviderPerformanceTests.cs), [Outbox workloads](../../Test.Monica.Jobs/Stores/External/ExternalOutboxLeaseTests.cs).
 
 Raw files are copied byte-for-byte from successful test outputs, preserving all timestamps, samples, and command counts:
 

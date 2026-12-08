@@ -21,12 +21,21 @@ namespace Monica.Testing.Hosting;
 public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
 {
     /// <summary>
-    /// Gets the production assemblies Monica should scan for this scenario.
+    /// Gets the assemblies Monica should scan for this scenario.
     /// </summary>
     /// <remarks>
     /// Override this collection when one application scenario spans multiple production assemblies.
     /// </remarks>
     protected virtual IEnumerable<Assembly> TypeDiscoveryAssemblies => [typeof(TDiscoveryAnchor).Assembly];
+
+    /// <summary>
+    /// Optionally restricts discoverable types from the concrete factory's test assembly.
+    /// </summary>
+    /// <remarks>
+    /// Select only the scenario's types when several suites share a test assembly. Other configured assemblies
+    /// remain fully discoverable. The default of <see langword="null"/> retains assembly-wide discovery.
+    /// </remarks>
+    protected virtual Func<Type, bool>? FilterDiscoveredType => null;
 
     /// <summary>
     /// Configures host-level services before Monica composes its module graph.
@@ -86,6 +95,8 @@ public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
                 options.Add(discoveryAssemblies);
             });
             ConfigureMonica(monica);
+            if (FilterDiscoveredType is { } includeType)
+                TestTypeDiscovery.Restrict(builder, GetType().Assembly, includeType);
         });
 
         ConfigureServices(builder.Services);

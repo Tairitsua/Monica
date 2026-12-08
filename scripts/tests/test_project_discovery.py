@@ -99,12 +99,13 @@ class ProjectDiscoveryTests(unittest.TestCase):
             self.project("Monica.Root/Monica.Root.csproj"),
             self.project("src/Runtime/Monica.Core/Monica.Core.csproj"),
             self.project("src/Testing/Monica.Testing/Monica.Testing.csproj"),
-            self.project("tests/Test.Monica.Core/Test.Monica.Core.csproj"),
+            self.project("tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj"),
             self.project("Monica.Root.UI/Monica.Root.UI.csproj", libraries=None),
             self.project("src/UI/Monica.Workbench.UI/Monica.Workbench.UI.csproj", libraries=None),
             self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj", libraries=None),
             self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj", libraries=None),
             self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj", libraries=None),
+            self.project("tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj", libraries=None),
         )
 
         result, output = self.check_ui_dependencies()
@@ -117,7 +118,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
             self.project("src/Runtime/Monica.Razor/Monica.Razor.csproj", sdk="Microsoft.NET.Sdk.Razor"),
             self.project("src/Runtime/Monica.Direct/Monica.Direct.csproj", packages=("Monica.UI",)),
             self.project("src/Runtime/Monica.Transitive/Monica.Transitive.csproj", libraries=("Monica.UI/1.0",)),
-            self.project("tests/Test.Monica.Core/Test.Monica.Core.csproj", libraries=("MudBlazor/1.0",)),
+            self.project("tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj", libraries=("MudBlazor/1.0",)),
         )
 
         result, output = self.check_ui_dependencies()
@@ -126,7 +127,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
         self.assertIn("Monica.Razor.csproj: UI projects must be placed under src/UI", output)
         self.assertIn("Monica.Direct.csproj: UI package references outside src/UI: Monica.UI", output)
         self.assertIn("Monica.Transitive.csproj: Monica.UI/1.0", output)
-        self.assertIn("Test.Monica.Core.csproj: MudBlazor/1.0", output)
+        self.assertIn("Test.Monica.Hosting.csproj: MudBlazor/1.0", output)
 
     def test_ui_dependency_check_rejects_zero_checked_projects(self) -> None:
         self.solution(self.project("src/UI/Monica.UI/Monica.UI.csproj", libraries=None))

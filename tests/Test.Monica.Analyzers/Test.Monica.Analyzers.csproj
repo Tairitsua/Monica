@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Test.Monica.Analyzers</RootNamespace>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Analyzers/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
+    <ProjectReference Include="../../src/Analyzers/Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" />
+    <ProjectReference Include="../../src/Foundation/Monica.Core/Monica.Core.csproj" />
+    <ProjectReference Include="../../src/Foundation/Monica.DependencyInjection/Monica.DependencyInjection.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/12-entity-request-event-template.md" LogicalName="BuildingBlockTemplates.Events.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/14-event-handler-template.md" LogicalName="BuildingBlockTemplates.Handlers.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/17-connected-use-case-example.md" LogicalName="BuildingBlockTemplates.ConnectedUseCase.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.collector">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+</Project>

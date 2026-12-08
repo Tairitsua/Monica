@@ -10,20 +10,53 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Testing\Monica.Testing.UI\Monica.Testing.UI.csproj" />
-    <ProjectReference Include="..\..\src\Testing\Monica.Testing\Monica.Testing.csproj" />
-    <ProjectReference Include="..\..\src\UI\Monica.UI\Monica.UI.csproj" />
+    <ProjectReference Include="../../src/AI/Monica.AI/Monica.AI.csproj" />
+    <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <ProjectReference Include="../../src/Jobs/Monica.JobScheduler/Monica.JobScheduler.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.AI.UI/Monica.AI.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Application.UI/Monica.Application.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Framework.UI/Monica.Framework.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.HealthCheck.UI/Monica.HealthCheck.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.JobScheduler.ServiceDiscovery.UI/Monica.JobScheduler.ServiceDiscovery.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.JobScheduler.UI/Monica.JobScheduler.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Kafka.UI/Monica.Kafka.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Markdown.UI/Monica.Markdown.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.OpenTelemetry.UI/Monica.OpenTelemetry.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Profiling.UI/Monica.Profiling.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Repository.UI/Monica.Repository.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.ServiceDiscovery.UI/Monica.ServiceDiscovery.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.SignalR.UI/Monica.SignalR.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
+    <ProjectReference Include="../Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AwesomeAssertions" />
+    <Compile Include="../Test.Monica.Observability/OpenTelemetry/Support/OpenTelemetryTestApplicationFactory.cs" Link="OpenTelemetry/Support/OpenTelemetryTestApplicationFactory.cs" />
+    <Compile Include="../Test.Monica.DevOps/FileOps/Support/FileOpsFilesystemFixture.cs" Link="DevOps/FileOps/Support/FileOpsFilesystemFixture.cs" />
+    <Compile Include="../Test.Monica.DevOps/K8S/Support/K8SStateFixture.cs" Link="DevOps/K8S/Support/K8SStateFixture.cs" />
+    <Compile Include="../Test.Monica.DevOps/Terminal/Support/ControlledTerminalProcess.cs" Link="DevOps/Terminal/Support/ControlledTerminalProcess.cs" />
+    <Compile Include="../Test.Monica.DevOps/Terminal/Support/TerminalRuntimeFixture.cs" Link="DevOps/Terminal/Support/TerminalRuntimeFixture.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="AngleSharp" />
+    <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="bunit" />
     <PackageReference Include="coverlet.collector">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="NSubstitute.Analyzers.CSharp">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

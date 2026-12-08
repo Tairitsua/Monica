@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("Test.Monica.HealthCheck.UI")]
+[assembly: InternalsVisibleTo("Test.Monica.UI")]
