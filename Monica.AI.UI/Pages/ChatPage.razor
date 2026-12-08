@@ -97,6 +97,7 @@
             var entry = CapabilityEvidence;
             <CapabilityEvidenceSheet InspectKey="@InspectInUrl" Entry="@entry" Related="@RelatedCapability(entry)" RelatedSelected="InspectReference"
                 JumpHref="@(entry is null ? null : AgentCapabilityManagePage.CapabilityLink(entry))" Busy="@_capabilityState.IsBusy"
+                SnapshotError="@_capabilityState.Error" RetainedAt="@(_capabilityState.IsStale ? _capabilityState.CapturedAt : null)" RetrySnapshot="ReloadCapabilityEvidenceAsync"
                 ExposurePending="@(entry is not null && _capabilityState.Management is { } management && AgentCapabilityPresentation.IsExposurePending(entry, management.McpEntries))"
                 ProbeResult="@(entry is null ? null : _capabilityState.Probe(entry.Key)?.Result)" ProbeError="@(entry is null ? null : _capabilityState.Probe(entry.Key)?.Error)"
                 OnEntryChanged="@(entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetChatEntryAsync(entry, value)) : default)"

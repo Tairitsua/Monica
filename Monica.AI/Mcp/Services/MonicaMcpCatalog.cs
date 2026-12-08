@@ -17,6 +17,7 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
 {
     private readonly LocalMcpServerCatalog _localCatalog;
     private readonly McpHostExposureState _exposureState;
+    private readonly ExternalMcpProfileCatalog _externalProfileCatalog;
     private readonly ExternalMcpClientPool _externalClientPool;
     private readonly McpAgentToolSource _agentToolSource;
     private readonly McpConnectivityService _connectivityService;
@@ -34,6 +35,7 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
     {
         _localCatalog = localCatalog;
         _exposureState = exposureState;
+        _externalProfileCatalog = externalProfileCatalog;
         _externalClientPool = new ExternalMcpClientPool(
             externalProfileCatalog,
             clientFactory,
@@ -50,6 +52,9 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
     {
         return _localCatalog.Find(name);
     }
+
+    /// <summary>Checks reserved MCP names without reading stores, discovering tools or making network calls.</summary>
+    internal bool HasProtectedEntryName(string name) => _externalProfileCatalog.HasProtectedEntryName(name);
 
     /// <summary>
     /// Gets local and external MCP tools enabled for Monica agents.
@@ -112,6 +117,13 @@ internal sealed class MonicaMcpCatalog : IAsyncDisposable
     public Task InvalidateExternalEntriesAsync(CancellationToken cancellationToken = default)
     {
         return _externalClientPool.InvalidateAsync(cancellationToken);
+    }
+
+    /// <summary>Retires the cached external snapshot and discovers the currently persisted profiles.</summary>
+    internal async Task ReloadExternalEntriesAsync(CancellationToken cancellationToken = default)
+    {
+        await _externalClientPool.InvalidateAsync(cancellationToken);
+        await _externalClientPool.GetEntriesAsync(cancellationToken);
     }
 
     /// <inheritdoc />

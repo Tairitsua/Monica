@@ -25,7 +25,6 @@ public sealed record McpCatalogEntryInfo
         IReadOnlyList<McpCatalogToolInfo> tools)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(description);
         ArgumentNullException.ThrowIfNull(tools);
 
         Name = name;
@@ -50,7 +49,7 @@ public sealed record McpCatalogEntryInfo
     public string Name { get; }
 
     /// <summary>
-    /// Entry description shown to management UIs.
+    /// Entry description shown to management UIs. May be blank for an invalid persisted external profile.
     /// </summary>
     public string Description { get; }
 

@@ -11,11 +11,19 @@ namespace Monica.AI.Facades;
 public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityService)
 {
     /// <summary>
-    /// Gets the current management view for all registered capability sources.
+    /// Gets the current management view for all registered capability sources using cached discovery.
     /// </summary>
     public Task<Result<AgentCapabilityManagementInfo>> GetManagementInfoAsync(CancellationToken ct = default)
     {
         return ExecuteAsync(() => capabilityService.GetManagementInfoAsync(ct));
+    }
+
+    /// <summary>
+    /// Explicitly invalidates discovery caches and rebuilds the management view without writing enablement state.
+    /// </summary>
+    public Task<Result<AgentCapabilityManagementInfo>> RefreshAsync(CancellationToken ct = default)
+    {
+        return ExecuteAsync(() => capabilityService.RefreshAsync(ct));
     }
 
     /// <summary>
@@ -29,9 +37,9 @@ public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityServ
     }
 
     /// <summary>
-    /// Sets the global runtime switch for a capability catalog.
+    /// Persists the global runtime switch for a capability catalog; does not rebuild management or invalidate discovery.
     /// </summary>
-    public Task<Result<AgentCapabilityManagementInfo>> SetCatalogEnabledAsync(
+    public Task<Result> SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
         CancellationToken ct = default)
@@ -40,9 +48,9 @@ public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityServ
     }
 
     /// <summary>
-    /// Sets the runtime switch for one capability entry.
+    /// Persists the runtime switch for one capability entry without rebuilding management.
     /// </summary>
-    public Task<Result<AgentCapabilityManagementInfo>> SetEntryEnabledAsync(
+    public Task<Result> SetEntryEnabledAsync(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
@@ -52,14 +60,31 @@ public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityServ
     }
 
     /// <summary>
-    /// Sets whether a skill should be exposed as an MCP server on the next host startup.
+    /// Persists whether a skill should be exposed as an MCP server on the next host startup without rebuilding management.
     /// </summary>
-    public Task<Result<AgentCapabilityManagementInfo>> SetSkillMcpServerEnabledAsync(
+    public Task<Result> SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
         CancellationToken ct = default)
     {
         return ExecuteAsync(() => capabilityService.SetSkillMcpServerEnabledAsync(skillName, isEnabled, ct));
+    }
+
+    private static async Task<Result> ExecuteAsync(Func<Task> operation)
+    {
+        try
+        {
+            await operation();
+            return Result.Success();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Result.Failure(ex.GetMessageRecursively());
+        }
     }
 
     private static async Task<Result<T>> ExecuteAsync<T>(Func<Task<T>> operation)

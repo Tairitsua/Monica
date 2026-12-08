@@ -35,7 +35,7 @@ internal sealed class McpConnectivityService(
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        return TestExternalCoreAsync(profile.Normalize(profile.Origin), cancellationToken);
+        return TestExternalCoreAsync(profile, cancellationToken);
     }
 
     private async Task<McpConnectivityTestResult> TestLocalAsync(

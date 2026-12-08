@@ -27,11 +27,11 @@ public interface IAgentCapabilitySource
         CancellationToken ct = default);
 
     /// <summary>
-    /// Invalidates runtime resources derived from capability state after a persisted state change.
+    /// Invalidates cached discovery and runtime resources in preparation for an explicit refresh.
     /// </summary>
     /// <remarks>
-    /// Stateless sources can use the default no-op implementation. Sources that cache live clients,
-    /// tools, or other state-dependent resources must release them before returning.
+    /// Stateless sources can use the default no-op implementation. Enablement is applied to each
+    /// snapshot independently of discovery and does not trigger invalidation on a state write.
     /// </remarks>
     Task InvalidateAsync(CancellationToken ct = default)
     {

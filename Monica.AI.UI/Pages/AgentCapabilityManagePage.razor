@@ -14,7 +14,7 @@
     <AIAdministrationHeader Title="@PageTitleText" Description="@PageSubtitleText" Current="@ActiveRoute"
                             CapabilitySnapshot="@_state.Management" CapturedAt="@_state.CapturedAt">
         <Actions>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="RefreshAsync">@L["Capabilities:Refresh"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="ReloadAsync">@L["Capabilities:Refresh"]</MudButton>
             @if (!IsSkill)
             {
                 <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
@@ -26,7 +26,7 @@
     @if (_state.Error is { } error)
     {
         <AIWorkspaceSnapshotNotice Diagnostic="@error" RetainedAt="@(_state.IsStale ? _state.CapturedAt : null)"
-                                   Busy="@Busy" Retry="RefreshAsync" />
+                                   Busy="@Busy" Retry="ReloadAsync" />
     }
     @if (_state.Management is { } emptyManagement && Entries.Count == 0)
     {
@@ -113,6 +113,7 @@
         <CapabilityEvidenceSheet InspectKey="@Inspect" Entry="@entry" Related="@related" RelatedSelected="InspectRelated"
                                  JumpHref="@(entry is not null && entry.Kind != CatalogKind ? CapabilityLink(entry) : null)"
                                  Dismissed="DismissInspection" Tab="@InspectorTab" TabChanged="SetInspectorTab" Busy="@Busy"
+                                 SnapshotError="@_state.Error" RetainedAt="@(_state.IsStale ? _state.CapturedAt : null)" RetrySnapshot="ReloadAsync"
                                  OnEntryChanged="@(entry is not null && (entry.Kind == AgentCapabilityKind.Skill || entry.IsBuiltInEnabled) ? EventCallback.Factory.Create<bool>(this, value => SetEntryEnabledAsync(entry, value)) : default)"
                                  OnExposureChanged="@(entry?.CanExposeAsMcpServer == true ? EventCallback.Factory.Create<bool>(this, value => SetSkillMcpServerEnabledAsync(entry, value)) : default)"
                                  ExposurePending="@(entry is not null && IsExposurePending(entry, inspectedManagement.McpEntries))"

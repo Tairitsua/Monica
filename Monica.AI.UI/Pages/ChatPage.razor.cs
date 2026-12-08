@@ -16,6 +16,7 @@ using Monica.UI.Shell.Support;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.State;
 using Monica.AI.UI.UIChat.Support;
+using MudBlazor;
 
 namespace Monica.AI.UI.Pages;
 
@@ -32,6 +33,7 @@ public partial class ChatPage : IAsyncDisposable
     [Inject] private AIConfigurationFacade Configuration { get; set; } = null!;
     [Inject] private AgentCapabilityFacade Capabilities { get; set; } = null!;
     [Inject] private McpFacade Mcp { get; set; } = null!;
+    [Inject] private ISnackbar Snackbar { get; set; } = null!;
     [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
     [SupplyParameterFromQuery(Name = "q")] private string? SessionFilter { get; set; }
     [SupplyParameterFromQuery(Name = "session")] private string? SessionInUrl { get; set; }
@@ -53,7 +55,7 @@ public partial class ChatPage : IAsyncDisposable
     private string? _lastInspectUrl;
     private bool _loadingEvidence;
     private bool _canManageProviders;
-    private Task<bool>? _capabilityRefresh;
+    private Task<bool>? _capabilityLoad;
     private long _readinessVersion;
     private bool IsTrajectory => ViewInUrl == "trajectory";
     private bool IsModelEvidence => InspectInUrl?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
@@ -191,11 +193,10 @@ public partial class ChatPage : IAsyncDisposable
                     else _inspectionError = result.Message ?? L["Error:Generic"].Value;
                 });
             }
-            else if (_capabilityState.Management is null)
+            else
             {
-                if (_capabilityRefresh is not { IsCompleted: false }) _capabilityRefresh = _capabilityState.RefreshAsync();
-                await _capabilityRefresh;
-                if (!_disposed && marker == InspectInUrl) _inspectionError = _capabilityState.Error;
+                if (_capabilityLoad is not { IsCompleted: false }) _capabilityLoad = _capabilityState.LoadAsync();
+                await _capabilityLoad;
             }
         }
         catch (OperationCanceledException) when (_disposed) { }
@@ -226,9 +227,32 @@ public partial class ChatPage : IAsyncDisposable
 
     private Task SetChatEntryAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetEntryEnabledAsync(entry, enabled));
     private Task SetChatExposureAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunCapabilityCommandAsync(() => _capabilityState.SetSkillMcpServerEnabledAsync(entry, enabled));
-    private async Task RunCapabilityCommandAsync(Func<Task<string?>> change)
+    private async Task RunCapabilityCommandAsync(Func<Task<CapabilityMutationOutcome>> change)
     {
-        if (_disposed || _capabilityState.IsBusy || await change() is not null) return;
+        if (_disposed || _capabilityState.IsBusy) return;
+        var outcome = await change();
+        if (_disposed) return;
+        if (!outcome.Persisted)
+        {
+            Snackbar.Add(outcome.Error ?? L["Error:Generic"].Value, Severity.Error);
+            return;
+        }
+
+        Snackbar.Add(outcome.Warning ?? L["Common:Success"].Value,
+            outcome.Warning is null ? Severity.Success : Severity.Warning);
+        if (outcome.Status != CapabilityMutationStatus.PersistedButRefreshFailed)
+            await UpdateCapabilityCandidatesAsync();
+    }
+
+    private async Task ReloadCapabilityEvidenceAsync()
+    {
+        if (!_disposed && !_capabilityState.IsBusy && await _capabilityState.ReloadAsync())
+            await UpdateCapabilityCandidatesAsync();
+    }
+
+    private async Task UpdateCapabilityCandidatesAsync()
+    {
+        if (_disposed) return;
         await PageState.RefreshCapabilityCandidatesAsync();
         if (!_disposed) _readinessVersion++;
     }

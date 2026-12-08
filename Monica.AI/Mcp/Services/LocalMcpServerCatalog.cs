@@ -16,6 +16,7 @@ namespace Monica.AI.Mcp.Services;
 internal sealed class LocalMcpServerCatalog
 {
     private readonly Lazy<IReadOnlyList<LocalMcpServerEntry>> _entries;
+    private readonly FrozenSet<string> _protectedNames;
 
     public LocalMcpServerCatalog(
         IEnumerable<MonicaMcpServer> localServers,
@@ -26,9 +27,14 @@ internal sealed class LocalMcpServerCatalog
         IServiceProvider serviceProvider,
         ILogger<LocalMcpServerCatalog> logger)
     {
+        var serverDefinitions = localServers.ToList();
+        var skillDefinitions = skills.ToList();
+        _protectedNames = serverDefinitions.Select(server => server.Definition.Name)
+            .Concat(skillDefinitions.Select(skill => skill.McpServerDefinition?.Name).OfType<string>())
+            .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
         _entries = new Lazy<IReadOnlyList<LocalMcpServerEntry>>(() => BuildEntries(
-            localServers.ToList(),
-            skills.ToList(),
+            serverDefinitions,
+            skillDefinitions,
             loadedModules.GetLoadedModuleTypes(),
             options.Value,
             serviceProvider,
@@ -43,6 +49,9 @@ internal sealed class LocalMcpServerCatalog
     internal bool HasHttpCandidates => Entries.Any(entry => entry.TransportKind == McpServerTransportKind.Http);
 
     internal IReadOnlyList<LocalMcpServerEntry> Entries => _entries.Value;
+
+    // Names are reserved by their definitions even when the corresponding server is not exposed.
+    internal bool HasProtectedEntryName(string name) => _protectedNames.Contains(name);
 
     internal McpHostExposureSnapshot BuildExposureSnapshot(AgentCapabilityState? state, bool httpEndpointsMapped)
     {

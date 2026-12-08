@@ -25,7 +25,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
 
     /// <summary>
     /// Gets or sets the catalog shown by this page. The default is skills.
-    /// The value is captured before the initial refresh; route owners create a new page
+    /// The value is captured before the initial load; route owners create a new page
     /// for each catalog so its work is canceled and drained when that route retires.
     /// </summary>
     [Parameter] public AgentCapabilityKind CatalogKind { get; set; } = AgentCapabilityKind.Skill;
@@ -70,10 +70,10 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     {
         _state = new(CapabilityFacade, McpFacade, L, Observations);
         _dialogs = new(DialogService, action => InvokeAsync(action));
-        return RefreshAsync();
+        return _state.LoadAsync();
     }
 
-    private Task RefreshAsync() => _state.RefreshAsync();
+    private Task ReloadAsync() => _state.ReloadAsync();
     private void OnSearch(ChangeEventArgs args) => NavigationManager.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
     private void DismissInspection() => NavigationManager.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);
     private void SetInspectorTab(int tab) => NavigationManager.NavigateTo(Route(("tab", tab switch
@@ -106,12 +106,17 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private Task SetEntryEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunMutationAsync(() => _state.SetEntryEnabledAsync(entry, enabled));
     private Task SetSkillMcpServerEnabledAsync(AgentCapabilityEntryInfo entry, bool enabled) => RunMutationAsync(() => _state.SetSkillMcpServerEnabledAsync(entry, enabled));
 
-    private async Task RunMutationAsync(Func<Task<string?>> mutate)
+    private async Task RunMutationAsync(Func<Task<CapabilityMutationOutcome>> mutate)
     {
         if (Busy || _ui.IsRetired) return;
-        var diagnostic = await mutate();
-        if (_ui.IsRetired || diagnostic is not null) return;
-        Snackbar.Add(L["Common:Success"], Severity.Success);
+        ShowMutationOutcome(await mutate());
+    }
+
+    private void ShowMutationOutcome(CapabilityMutationOutcome outcome)
+    {
+        if (_ui.IsRetired || !outcome.Persisted) return;
+        Snackbar.Add(outcome.Warning ?? L["Common:Success"].Value,
+            outcome.Warning is null ? Severity.Success : Severity.Warning);
     }
 
     private Task ShowAddMcpProfileDialogAsync() => ShowMcpProfileDialogAsync(null);
@@ -122,6 +127,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     {
         if (Busy || _ui.IsRetired) return;
         var capture = _state.CaptureExternalProfile(entry);
+        CapabilityMutationOutcome? saveOutcome = null;
         var parameters = new DialogParameters
         {
             [nameof(ExternalMcpProfileDialog.Profile)] = capture.Profile,
@@ -131,15 +137,15 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
             {
                 var save = _state.SaveExternalProfileAsync(capture, profile, token);
                 if (!_ui.IsRetired) await InvokeAsync(StateHasChanged);
-                var diagnostic = await save;
+                saveOutcome = await save;
                 if (!_ui.IsRetired) await InvokeAsync(StateHasChanged);
-                return diagnostic;
+                return saveOutcome.Error;
             })
         };
-        var result = await _dialogs.ShowAsync<ExternalMcpProfileDialog>(
+        await _dialogs.ShowAsync<ExternalMcpProfileDialog>(
             L[entry is null ? "Capabilities:Mcp:Dialog:AddTitle" : "Capabilities:Mcp:Dialog:EditTitle"], parameters);
-        if (_ui.IsRetired || result is not { Canceled: false }) return;
-        Snackbar.Add(L["Common:Success"], Severity.Success);
+        if (saveOutcome is { Persisted: true })
+            ShowMutationOutcome(saveOutcome);
     }
 
     private async Task DeleteMcpProfileAsync(AgentCapabilityEntryInfo entry)

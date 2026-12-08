@@ -28,7 +28,7 @@ public sealed record ExternalMcpClientProfile
     public HttpTransportMode TransportMode { get; init; } = HttpTransportMode.AutoDetect;
 
     /// <summary>
-    /// Timeout in seconds for establishing the MCP HTTP connection. Values less than one use the SDK default.
+    /// Timeout in seconds for establishing the MCP HTTP connection. Defaults to 30; must be at least one.
     /// </summary>
     public int ConnectionTimeoutSeconds { get; init; } = 30;
 
@@ -53,23 +53,26 @@ public sealed record ExternalMcpClientProfile
     public ExternalMcpClientProfileOrigin Origin { get; init; } = ExternalMcpClientProfileOrigin.User;
 
     /// <summary>
-    /// Returns a normalized copy suitable for persistence or runtime use.
+    /// Returns a normalized copy of a valid profile with the specified origin. Invalid values are not repaired.
     /// </summary>
     public ExternalMcpClientProfile Normalize(ExternalMcpClientProfileOrigin origin)
     {
         return this with
         {
-            Name = (Name ?? string.Empty).Trim(),
-            Description = (Description ?? string.Empty).Trim(),
-            Endpoint = (Endpoint ?? string.Empty).Trim(),
-            ConnectionTimeoutSeconds = Math.Max(1, ConnectionTimeoutSeconds),
-            Headers = NormalizeHeaders(Headers),
+            Name = Name.Trim(),
+            Description = Description.Trim(),
+            Endpoint = Endpoint.Trim(),
+            Headers = Headers.ToDictionary(
+                static header => header.Key.Trim(),
+                static header => header.Value.Trim(),
+                StringComparer.OrdinalIgnoreCase),
             Origin = origin
         };
     }
 
     /// <summary>
-    /// Throws when the profile cannot be used to create an MCP HTTP client.
+    /// Throws <see cref="ArgumentException"/> when the profile cannot be used to create an MCP HTTP client.
+    /// Call before normalizing externally supplied values.
     /// </summary>
     public void Validate()
     {
@@ -83,11 +86,29 @@ public sealed record ExternalMcpClientProfile
             throw new ArgumentException("External MCP endpoint must be an absolute HTTP or HTTPS URL.", nameof(Endpoint));
         }
 
+        if (!Enum.IsDefined(TransportMode))
+        {
+            throw new ArgumentException("External MCP transport mode must be defined.", nameof(TransportMode));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(ConnectionTimeoutSeconds, 1);
+        if (!Enum.IsDefined(Origin))
+        {
+            throw new ArgumentException("External MCP profile origin must be defined.", nameof(Origin));
+        }
+
+        ArgumentNullException.ThrowIfNull(Headers);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var header in Headers)
         {
             if (string.IsNullOrWhiteSpace(header.Key))
             {
                 throw new ArgumentException("External MCP header names cannot be empty.", nameof(Headers));
+            }
+
+            if (!names.Add(header.Key.Trim()))
+            {
+                throw new ArgumentException("External MCP header names must be unique.", nameof(Headers));
             }
 
             if (header.Value is null)
@@ -97,15 +118,14 @@ public sealed record ExternalMcpClientProfile
         }
     }
 
-    private static Dictionary<string, string> NormalizeHeaders(IDictionary<string, string>? headers)
+    internal ExternalMcpClientProfile NormalizeForPersistence()
     {
-        return (headers ?? new Dictionary<string, string>())
-            .Where(static header => !string.IsNullOrWhiteSpace(header.Key))
-            .Select(static header => new KeyValuePair<string, string>(header.Key.Trim(), header.Value?.Trim() ?? string.Empty))
-            .GroupBy(static header => header.Key, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                static group => group.Key,
-                static group => group.Last().Value,
-                StringComparer.OrdinalIgnoreCase);
+        if (Origin != ExternalMcpClientProfileOrigin.User)
+        {
+            throw new ArgumentException("Only user-managed external MCP profiles can be persisted.", nameof(Origin));
+        }
+
+        Validate();
+        return Normalize(ExternalMcpClientProfileOrigin.User);
     }
 }
