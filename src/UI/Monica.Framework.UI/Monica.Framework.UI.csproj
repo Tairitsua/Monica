@@ -11,10 +11,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\Foundation\Monica.DependencyInjection\Monica.DependencyInjection.csproj" />
-    <ProjectReference Include="..\..\Hosting\Monica.Framework\Monica.Framework.csproj" />
-    <ProjectReference Include="..\Monica.JobScheduler.UI\Monica.JobScheduler.UI.csproj" />
-    <ProjectReference Include="..\Monica.StateStore.UI\Monica.StateStore.UI.csproj" />
+    <ProjectReference Include="..\..\Jobs\Monica.JobScheduler\Monica.JobScheduler.csproj" />
+    <ProjectReference Include="..\..\Jobs\Monica.JobScheduler.UI\Monica.JobScheduler.UI.csproj" />
+    <ProjectReference Include="..\..\Hosting\Monica.StateStore.UI\Monica.StateStore.UI.csproj" />
     <ProjectReference Include="..\Monica.UI\Monica.UI.csproj" />
     <ProjectReference Include="..\..\Observability\Monica.Logging\Monica.Logging.csproj" />
     <ProjectReference Include="..\..\Web\Monica.BuildingBlocks\Monica.BuildingBlocks.csproj" />

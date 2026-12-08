@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <PackageDescription>EF Core persistence for Kafka management clusters and metrics.</PackageDescription>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="../Monica.Kafka.Management/Monica.Kafka.Management.csproj" />
-    <ProjectReference Include="../../Persistence/Monica.Repository/Monica.Repository.csproj" />
-  </ItemGroup>
-</Project>

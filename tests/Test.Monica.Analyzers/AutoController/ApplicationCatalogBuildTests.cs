@@ -82,7 +82,7 @@ public sealed class ApplicationCatalogBuildTests
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var target = Path.Combine(directory.FullName, "src", "Analyzers", "Monica.Generators.AutoController", "build", "Monica.ApplicationCatalog.targets");
+            var target = Path.Combine(directory.FullName, "src", "Analyzers", "Monica.Generators", "build", "Monica.ApplicationCatalog.targets");
             if (File.Exists(target)) return target;
         }
         throw new FileNotFoundException("The catalog build integration must be tested from its repository checkout.");

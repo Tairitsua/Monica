@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -5,10 +6,12 @@ using AwesomeAssertions;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Models;
+using Monica.Kafka.Management.Localization;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Xunit;
@@ -21,6 +24,30 @@ namespace Test.Monica.EventBus.Kafka.Modules;
 public sealed class ModuleEventBusKafkaTests
 {
     private const string EXTERNAL_CLUSTER_ID = "externally-managed/上海?revision=2026#inspection%25";
+
+    [Theory]
+    [InlineData("en-US", "Gets Kafka EventBus integration state")]
+    [InlineData("zh-CN", "获取 Kafka EventBus 集成状态")]
+    public async Task AddKafkaManagement_WhenLocalized_ShouldLoadEmbeddedResourceFromEventBusKafka(
+        string cultureName, string expected)
+    {
+        await using var application = await new KafkaApiTestApplicationFactory()
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var originalCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
+            var localizer = application.Services.GetRequiredService<IStringLocalizer<KafkaManagementResource>>();
+            var summary = localizer["Api:Integration:Get:Summary"];
+            Assert.False(summary.ResourceNotFound);
+            Assert.Equal(expected, summary.Value);
+            Assert.Equal(typeof(ModuleEventBusKafka).Assembly, typeof(KafkaManagementResource).Assembly);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
 
     [Fact]
     public async Task AddEventBusKafka_WhenHostsHaveDifferentVisibleClusters_ShouldProjectIsolatedIntegrationEnvelopes()

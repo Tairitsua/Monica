@@ -34,11 +34,18 @@ class ProjectDiscoveryTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 
-    def project(self, relative_path: str, *, sdk="Microsoft.NET.Sdk", packages=(), libraries=()) -> str:
+    def project(self, relative_path: str, *, sdk="Microsoft.NET.Sdk", packages=(),
+                project_references=(), razor_files=(), libraries=()) -> str:
         path = self.root / relative_path
         path.parent.mkdir(parents=True, exist_ok=True)
         package_references = "".join(f'<PackageReference Include="{name}" />' for name in packages)
-        path.write_text(f'<Project Sdk="{sdk}"><ItemGroup>{package_references}</ItemGroup></Project>', encoding="utf-8")
+        references = "".join(f'<ProjectReference Include="{name}" />' for name in project_references)
+        path.write_text(f'<Project Sdk="{sdk}"><ItemGroup>{package_references}{references}</ItemGroup></Project>',
+                        encoding="utf-8")
+        for relative_file in razor_files:
+            razor = path.parent / relative_file
+            razor.parent.mkdir(parents=True, exist_ok=True)
+            razor.write_text("<p>Fixture</p>", encoding="utf-8")
         if libraries is not None:
             assets = path.parent / "obj" / "project.assets.json"
             assets.parent.mkdir(exist_ok=True)
@@ -101,33 +108,39 @@ class ProjectDiscoveryTests(unittest.TestCase):
             self.project("src/Testing/Monica.Testing/Monica.Testing.csproj"),
             self.project("tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj"),
             self.project("Monica.Root.UI/Monica.Root.UI.csproj", libraries=None),
-            self.project("src/UI/Monica.Workbench.UI/Monica.Workbench.UI.csproj", libraries=None),
+            self.project("src/DevOps/Monica.Workbench.UI/Monica.Workbench.UI.csproj",
+                         sdk="Microsoft.NET.Sdk.Razor", libraries=None),
             self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj", libraries=None),
             self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj", libraries=None),
             self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj", libraries=None),
-            self.project("tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj", libraries=None),
+            self.project("tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj"),
         )
 
         result, output = self.check_ui_dependencies()
         self.assertEqual(0, result, output)
-        self.assertIn("4 restored projects", output)
+        self.assertIn("5 restored projects", output)
 
-    def test_ui_dependency_check_rejects_ui_names_sdk_and_dependencies_outside_ui(self) -> None:
+    def test_ui_dependency_check_rejects_razor_and_ui_dependencies_in_non_ui_projects(self) -> None:
         self.solution(
-            self.project("src/Runtime/Monica.Misplaced.UI/Monica.Misplaced.UI.csproj"),
             self.project("src/Runtime/Monica.Razor/Monica.Razor.csproj", sdk="Microsoft.NET.Sdk.Razor"),
+            self.project("src/UI/Monica.Misplaced/Monica.Misplaced.csproj", razor_files=("Pages/View.razor",)),
             self.project("src/Runtime/Monica.Direct/Monica.Direct.csproj", packages=("Monica.UI",)),
+            self.project("src/Runtime/Monica.DirectProject/Monica.DirectProject.csproj",
+                         project_references=("../../DevOps/Monica.Workbench.UI/Monica.Workbench.UI.csproj",)),
             self.project("src/Runtime/Monica.Transitive/Monica.Transitive.csproj", libraries=("Monica.UI/1.0",)),
             self.project("tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj", libraries=("MudBlazor/1.0",)),
+            self.project("tests/Fixtures/RuntimeFixture/RuntimeFixture.csproj", libraries=("Monica.Workbench.UI/1.0",)),
         )
 
         result, output = self.check_ui_dependencies()
         self.assertEqual(1, result)
-        self.assertIn("Monica.Misplaced.UI.csproj: UI projects must be placed under src/UI", output)
-        self.assertIn("Monica.Razor.csproj: UI projects must be placed under src/UI", output)
-        self.assertIn("Monica.Direct.csproj: UI package references outside src/UI: Monica.UI", output)
+        self.assertIn("Monica.Misplaced.csproj: non-UI projects must not contain Razor files", output)
+        self.assertIn("Monica.Razor.csproj: non-UI projects must not use the Razor SDK", output)
+        self.assertIn("Monica.Direct.csproj: non-UI project references UI packages: Monica.UI", output)
+        self.assertIn("Monica.DirectProject.csproj: non-UI project references UI projects", output)
         self.assertIn("Monica.Transitive.csproj: Monica.UI/1.0", output)
         self.assertIn("Test.Monica.Hosting.csproj: MudBlazor/1.0", output)
+        self.assertIn("RuntimeFixture.csproj: Monica.Workbench.UI/1.0", output)
 
     def test_ui_dependency_check_rejects_zero_checked_projects(self) -> None:
         self.solution(self.project("src/UI/Monica.UI/Monica.UI.csproj", libraries=None))

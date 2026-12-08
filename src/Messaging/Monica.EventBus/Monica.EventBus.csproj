@@ -6,6 +6,5 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\Foundation\Monica.DependencyInjection\Monica.DependencyInjection.csproj" />
   </ItemGroup>
 </Project>

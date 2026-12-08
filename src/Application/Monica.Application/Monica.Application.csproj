@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>Application use cases, validation, execution composition, and transport-independent local and remote invocation for Monica DDD applications.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />
+    <ProjectReference Include="../Monica.Authority/Monica.Authority.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
+  </ItemGroup>
+</Project>

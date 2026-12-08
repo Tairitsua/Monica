@@ -9,6 +9,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Observability/Monica.ChainTracing/Monica.ChainTracing.csproj" />
     <ProjectReference Include="../../src/Observability/Monica.HealthCheck/Monica.HealthCheck.csproj" />
     <ProjectReference Include="../../src/Observability/Monica.Logging/Monica.Logging.csproj" />
     <ProjectReference Include="../../src/Observability/Monica.OpenTelemetry/Monica.OpenTelemetry.csproj" />

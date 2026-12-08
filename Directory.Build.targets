@@ -7,4 +7,6 @@
     -->
     <PkgMicrosoft_SourceLink_Common></PkgMicrosoft_SourceLink_Common>
   </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)src/Analyzers/Monica.Generators/build/Monica.ApplicationCatalog.targets"
+          Condition="'$(MonicaApplicationCatalog)' == 'true'" />
 </Project>

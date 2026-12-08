@@ -11,10 +11,9 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Web\Monica.Authority\Monica.Authority.csproj" />
+    <ProjectReference Include="..\..\Observability\Monica.ChainTracing\Monica.ChainTracing.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\Web\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="..\..\Foundation\Monica.DependencyInjection\Monica.DependencyInjection.csproj" />
+    <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\..\Messaging\Monica.EventBus\Monica.EventBus.csproj" />
     <ProjectReference Include="..\Monica.Locker.EfCore\Monica.Locker.EfCore.csproj" />
     <ProjectReference Include="..\Monica.EntityFrameworkCore\Monica.EntityFrameworkCore.csproj" />

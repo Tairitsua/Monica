@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const moduleUrl = new URL("../../../src/UI/Monica.SignalR.UI/wwwroot/UISignalR/signalr-debug.js", import.meta.url);
+const moduleUrl = new URL("../../../src/Messaging/Monica.SignalR.UI/wwwroot/UISignalR/signalr-debug.js", import.meta.url);
 
 function deferred() {
     let resolve;

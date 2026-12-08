@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <PackageDescription>Kafka operations workbench.</PackageDescription>
+    <RootNamespace>Monica.EventBus.Kafka</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
+    <ProjectReference Include="../../UI/Monica.UI/Monica.UI.csproj" />
+    <EmbeddedResource Include="Localization/**/*.json" />
+  </ItemGroup>
+</Project>

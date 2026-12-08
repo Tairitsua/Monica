@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>Host-bound execution, controller and database chain diagnostics for Monica.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />
+  </ItemGroup>
+</Project>

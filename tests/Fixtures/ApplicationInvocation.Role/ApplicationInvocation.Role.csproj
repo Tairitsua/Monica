@@ -2,7 +2,7 @@
   <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ApplicationModel.Domain/ApplicationModel.Domain.csproj" />
-    <ProjectReference Include="../../../src/Web/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../../src/Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="../../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
   </ItemGroup>
 </Project>

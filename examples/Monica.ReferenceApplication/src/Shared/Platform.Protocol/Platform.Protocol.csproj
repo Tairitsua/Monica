@@ -5,9 +5,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/Web/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../../../../src/Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="../../../../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
-    <ProjectReference Include="../../../../../src/Analyzers/Monica.Generators.AutoController/Monica.Generators.AutoController.csproj"
+    <ProjectReference Include="../../../../../src/Analyzers/Monica.Generators/Monica.Generators.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>

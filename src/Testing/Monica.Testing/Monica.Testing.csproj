@@ -6,9 +6,8 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="..\..\Web\Monica.Authority\Monica.Authority.csproj" />
+    <ProjectReference Include="..\..\Application\Monica.Authority\Monica.Authority.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\Foundation\Monica.DependencyInjection\Monica.DependencyInjection.csproj" />
     <ProjectReference Include="..\..\Messaging\Monica.EventBus\Monica.EventBus.csproj" />
     <ProjectReference Include="..\..\Jobs\Monica.JobScheduler\Monica.JobScheduler.csproj" />
     <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />

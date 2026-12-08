@@ -9,8 +9,8 @@
     <PackageReference Include="SignalRSwaggerGen" Version="4.9.0" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Web\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="..\..\Web\Monica.Authority\Monica.Authority.csproj" />
+    <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="..\..\Application\Monica.Authority\Monica.Authority.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
   </ItemGroup>
 </Project>

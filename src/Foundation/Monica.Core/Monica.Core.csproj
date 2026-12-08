@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <PackageDescription>Fundamental types, utilities, and base infrastructure for Monica framework including built-in mediator dispatch and core abstractions.</PackageDescription>
+    <PackageDescription>Core abstractions, host composition, conventional dependency injection, and built-in mediator dispatch for Monica.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>

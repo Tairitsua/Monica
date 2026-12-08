@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>netstandard2.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+		<Nullable>enable</Nullable>
+		<SharedCompilation>false</SharedCompilation>
+	</PropertyGroup>
+
+	<!-- Source Generator Package Configuration -->
+	<PropertyGroup>
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<DevelopmentDependency>true</DevelopmentDependency>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<IncludeSymbols>false</IncludeSymbols>
+		<PackageDescription>Analyzer-only source generators for request-owned HTTP controllers, API clients, application metadata, and entity change data.</PackageDescription>
+		<PackageReleaseNotes>Generates request-owned API callers and receivers, role ownership exports, and lightweight product catalogs for selective application hosts. Catalog build assets stay under intermediate output directories. Includes generation of entity change data and application of tracked changes.</PackageReleaseNotes>
+		<PackageTags>monica;dotnet;roslyn;source-generator;aspnetcore;invocation;api-controller;cqrs</PackageTags>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" ExcludeAssets="analyzers" />
+		<PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" />
+	</ItemGroup>
+
+	<!-- Pack as analyzer -->
+	<ItemGroup>
+		<None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+		<None Update="build\Monica.ApplicationCatalog.targets" Pack="true" PackagePath="build\Monica.Generators.targets" />
+	</ItemGroup>
+
+	<!-- Roslyn release tracking inputs are analyzer-development metadata, not consumer AdditionalFiles. -->
+	<ItemGroup>
+		<AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+		<AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+	</ItemGroup>
+</Project>

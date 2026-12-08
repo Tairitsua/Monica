@@ -32,23 +32,36 @@ def main() -> int:
         project = Path(item.attrib["Path"].replace("\\", "/"))
         is_src_project = project.parts[0] == "src"
         is_root_library = project.parts[0].startswith("Monica.") and project.stem.startswith("Monica.")
-        is_test = project.parts[0] == "tests" and project.stem.startswith("Test.")
-        is_ui_named = project.stem.casefold().endswith(".ui")
+        is_test = project.parts[0] == "tests"
+        is_ui_named = project.stem.casefold() == "monica.ui" or project.stem.casefold().endswith(".ui")
         if project.suffix != ".csproj" or not (is_src_project or is_root_library or is_test):
             continue
 
-        if is_src_project:
-            if project.is_relative_to("src/UI") or project.is_relative_to("src/Testing/Monica.Testing.UI"):
+        if is_src_project or is_root_library:
+            # UI project names, not their pillar directories, define the presentation boundary.
+            if is_ui_named and project.stem.casefold().startswith("monica."):
                 continue
             definition = ElementTree.parse(ROOT / project).getroot()
-            if is_ui_named or uses_razor_sdk(definition):
-                failures.append(f"{project}: UI projects must be placed under src/UI")
+            if uses_razor_sdk(definition):
+                failures.append(f"{project}: non-UI projects must not use the Razor SDK")
+            razor_files = sorted(
+                path.relative_to(ROOT) for path in (ROOT / project.parent).rglob("*.razor")
+                if not any(part.casefold() in ("bin", "obj") for part in path.relative_to(ROOT / project.parent).parts)
+            )
+            if razor_files:
+                failures.append(f"{project}: non-UI projects must not contain Razor files: {', '.join(str(path) for path in razor_files)}")
             direct_ui_packages = sorted(
                 reference.get("Include", "") for reference in definition.iter("PackageReference")
                 if is_ui_library(reference.get("Include", ""))
             )
             if direct_ui_packages:
-                failures.append(f"{project}: UI package references outside src/UI: {', '.join(direct_ui_packages)}")
+                failures.append(f"{project}: non-UI project references UI packages: {', '.join(direct_ui_packages)}")
+            direct_ui_projects = sorted(
+                reference.get("Include", "") for reference in definition.iter("ProjectReference")
+                if is_ui_library(Path(reference.get("Include", "").replace("\\", "/")).stem)
+            )
+            if direct_ui_projects:
+                failures.append(f"{project}: non-UI project references UI projects: {', '.join(direct_ui_projects)}")
         elif is_ui_named:
             continue
 

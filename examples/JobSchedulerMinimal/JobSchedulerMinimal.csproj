@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\UI\Monica.JobScheduler.UI\Monica.JobScheduler.UI.csproj" />
+    <ProjectReference Include="..\..\src\Jobs\Monica.JobScheduler.UI\Monica.JobScheduler.UI.csproj" />
   </ItemGroup>
 
 </Project>

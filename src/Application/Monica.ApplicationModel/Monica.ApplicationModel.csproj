@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDescription>Compiled application ownership and activation, dependency-light request, identity, and change-tracking contracts for Monica.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />
+  </ItemGroup>
+</Project>

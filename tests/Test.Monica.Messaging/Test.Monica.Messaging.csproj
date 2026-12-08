@@ -11,15 +11,14 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel.ActiveMQ/Monica.DataChannel.ActiveMQ.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Kafka/Monica.DataChannel.Kafka.csproj" />
-    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Network/Monica.DataChannel.Network.csproj" />
-    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel/Monica.DataChannel.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
-    <ProjectReference Include="../../src/Messaging/Monica.Kafka.Management.EfCore/Monica.Kafka.Management.EfCore.csproj" />
+    <ProjectReference Include="../../src/Messaging/Monica.Kafka.EfCore/Monica.Kafka.EfCore.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.SignalR/Monica.SignalR.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationModel.Role/ApplicationModel.Role.csproj" />
     <ProjectReference Include="../Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
   </ItemGroup>

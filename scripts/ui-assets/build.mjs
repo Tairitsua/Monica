@@ -84,8 +84,8 @@ for (const file of await readdir(chunkDirectory)) {
     if (file.endsWith('.mjs') && !outputs.has(path)) await unlink(path);
 }
 
-const cronDirectory = join(repository, 'src/UI/Monica.JobScheduler.UI/wwwroot/lib/cronstrue');
+const cronDirectory = join(repository, 'src/Jobs/Monica.JobScheduler.UI/wwwroot/lib/cronstrue');
 await copyBrowserScript('cronstrue', 'dist/cronstrue-i18n.min.js', join(cronDirectory, 'cronstrue-i18n.min.js'));
 await writeNotices(join(cronDirectory, 'cronstrue.LICENSE.txt'), [join(packages, 'cronstrue')]);
 await copyBrowserScript('@microsoft/signalr', 'dist/browser/signalr.min.js',
-    join(repository, 'src/UI/Monica.SignalR.UI/wwwroot/UISignalR/signalr.min.js'));
+    join(repository, 'src/Messaging/Monica.SignalR.UI/wwwroot/UISignalR/signalr.min.js'));

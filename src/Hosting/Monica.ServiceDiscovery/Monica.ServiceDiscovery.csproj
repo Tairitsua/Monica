@@ -7,7 +7,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\Web\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\Monica.StateStore\Monica.StateStore.csproj" />
     <ProjectReference Include="..\Monica.Locker\Monica.Locker.csproj" />
   </ItemGroup>

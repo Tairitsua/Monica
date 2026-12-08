@@ -1,9 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageDescription>Native Kafka publisher and subscription adapter for Monica EventBus.</PackageDescription>
+    <PackageDescription>Native Kafka publisher and subscription adapter for Monica EventBus, with cluster administration and message inspection.</PackageDescription>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />
     <ProjectReference Include="../Monica.EventBus/Monica.EventBus.csproj" />
     <ProjectReference Include="../Monica.Kafka/Monica.Kafka.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Localization/KafkaManagementResource/*.json" LogicalName="Monica.Kafka.Management.Localization.KafkaManagementResource.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

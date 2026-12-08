@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../../src/Web/Monica.Application/Monica.Application.csproj" />
-    <ProjectReference Include="../../../src/Analyzers/Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../src/Application/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../../src/Analyzers/Monica.Generators/Monica.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>
     <!-- Compile just the circuit scenario's shared generator inputs in this fixture assembly. -->

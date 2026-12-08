@@ -12,10 +12,9 @@
     <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.Application/Monica.Application.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.Authority/Monica.Authority.csproj" />
+    <ProjectReference Include="../../src/Application/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../src/Application/Monica.Authority/Monica.Authority.csproj" />
     <ProjectReference Include="../../src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.ModelQuery/Monica.ModelQuery.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
     <ProjectReference Include="../Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationInvocation.Role/ApplicationInvocation.Role.csproj" />

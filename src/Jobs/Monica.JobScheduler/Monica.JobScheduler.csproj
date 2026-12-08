@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<PackageDescription>Background job scheduling system for Monica framework with support for recurring jobs, triggered jobs, and cron expressions using Cronos.</PackageDescription>
+		<PackageDescription>Background job scheduling and startup seeding for Monica, with recurring jobs, triggered jobs, and cron expressions using Cronos.</PackageDescription>
 	</PropertyGroup>
 
 	<ItemGroup>

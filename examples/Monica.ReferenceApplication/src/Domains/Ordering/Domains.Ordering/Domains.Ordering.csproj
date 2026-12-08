@@ -10,9 +10,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../Shared/Platform.Protocol/Platform.Protocol.csproj" />
-    <ProjectReference Include="../../../../../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../../../../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../../../../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
-    <ProjectReference Include="../../../../../../src/Foundation/Monica.DependencyInjection/Monica.DependencyInjection.csproj" />
+    <ProjectReference Include="../../../../../../src/Foundation/Monica.Core/Monica.Core.csproj" />
     <ProjectReference Include="../../../../../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />
   </ItemGroup>
 

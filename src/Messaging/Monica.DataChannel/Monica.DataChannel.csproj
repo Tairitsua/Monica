@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageDescription>Named channel composition, lifecycle and pipeline diagnostics.</PackageDescription>
+    <PackageDescription>Named channel composition, lifecycle and pipeline diagnostics, including TCP connections and UDP datagrams.</PackageDescription>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Foundation/Monica.Core/Monica.Core.csproj" />

@@ -18,19 +18,16 @@
         "Monica.Authority",
         "Monica.BlobStorage",
         "Monica.BuildingBlocks",
+        "Monica.ChainTracing",
         "Monica.Configuration",
         "Monica.Configuration.UI",
         "Monica.Core",
-        "Monica.DependencyInjection",
         "Monica.EntityFrameworkCore",
         "Monica.EventBus",
-        "Monica.Framework",
-        "Monica.Framework.Generators",
         "Monica.Framework.UI",
-        "Monica.Generators.AutoController",
+        "Monica.Generators",
         "Monica.HealthCheck",
         "Monica.HealthCheck.UI",
-        "Monica.Invocation",
         "Monica.JobScheduler",
         "Monica.JobScheduler.UI",
         "Monica.Locker",
@@ -39,7 +36,6 @@
         "Monica.Logging",
         "Monica.Markdown",
         "Monica.Markdown.UI",
-        "Monica.ModelQuery",
         "Monica.OpenTelemetry",
         "Monica.OpenTelemetry.UI",
         "Monica.Repository",
@@ -69,13 +65,12 @@
         "Monica.JobScheduler.EfCore",
         "Monica.JobScheduler.ServiceDiscovery.UI",
         "Monica.Kafka",
-        "Monica.Kafka.Management",
-        "Monica.Kafka.Management.EfCore",
+        "Monica.Kafka.EfCore",
         "Monica.Kafka.UI",
         "Monica.Locker.Redis",
         "Monica.SignalR",
         "Monica.SignalR.UI",
-        "Monica.StateStore.StackExchange"
+        "Monica.StateStore.Redis"
       ]
     },
     {
@@ -88,7 +83,6 @@
         "Monica.DataChannel",
         "Monica.DataChannel.ActiveMQ",
         "Monica.DataChannel.Kafka",
-        "Monica.DataChannel.Network",
         "Monica.DataChannel.Serial",
         "Monica.DataChannel.UI",
         "Monica.DevOps",
@@ -101,14 +95,14 @@
   ],
   "unpublishedProjects": [
     {
-      "project": "Monica.Experimental",
-      "tier": "labs",
-      "reason": "Experimental source is intentionally not published as a package."
-    },
-    {
       "project": "Monica.BuildingBlocks.CodeAnalysis",
       "tier": "labs",
       "reason": "Source-level BuildingBlock analysis is an internal Monica.Workflow capability and is intentionally not published as a package."
+    },
+    {
+      "project": "Monica.Experimental",
+      "tier": "labs",
+      "reason": "Experimental source is intentionally not published as a package."
     }
   ]
 }

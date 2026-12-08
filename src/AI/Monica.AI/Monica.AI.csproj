@@ -23,7 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\Monica.Markdown\Monica.Markdown.csproj" />
+    <ProjectReference Include="..\..\Documents\Monica.Markdown\Monica.Markdown.csproj" />
   </ItemGroup>
 
 </Project>

@@ -7,18 +7,18 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/UI/Monica.Application.UI/Monica.Application.UI.csproj" />
-    <ProjectReference Include="../../../../../src/Web/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <ProjectReference Include="../../../../../src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
+    <ProjectReference Include="../../../../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
-    <ProjectReference Include="../../../../../src/UI/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
+    <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
     <ProjectReference Include="../../../../../src/Foundation/Monica.Core/Monica.Core.csproj" />
     <ProjectReference Include="../../../../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
-    <ProjectReference Include="../../../../../src/Analyzers/Monica.Generators.AutoController/Monica.Generators.AutoController.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../../../src/Analyzers/Monica.Generators/Monica.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../Domains/Ordering/Domains.Ordering/Domains.Ordering.csproj" />
     <ProjectReference Include="../../Domains/Ordering/Roles.Ordering/Roles.Ordering.csproj" />
     <ProjectReference Include="../../Domains/Ordering/Roles.Ordering.Reporting/Roles.Ordering.Reporting.csproj" />
     <ProjectReference Include="../../../../../src/Observability/Monica.HealthCheck/Monica.HealthCheck.csproj" />
-    <ProjectReference Include="../../../../../src/Web/Monica.Invocation/Monica.Invocation.csproj" />
+    <ProjectReference Include="../../../../../src/Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="../../../../../src/Observability/Monica.OpenTelemetry/Monica.OpenTelemetry.csproj" />
     <ProjectReference Include="../../../../../src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
     <ProjectReference Include="../../../../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />

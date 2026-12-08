@@ -6,15 +6,13 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Foundation/Monica.Core/Monica.Core.csproj" />
-    <ProjectReference Include="../../src/Foundation/Monica.DependencyInjection/Monica.DependencyInjection.csproj" />
-    <ProjectReference Include="../../src/Hosting/Monica.Framework/Monica.Framework.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.Locker.Redis/Monica.Locker.Redis.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.Locker/Monica.Locker.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
-    <ProjectReference Include="../../src/Hosting/Monica.StateStore.StackExchange/Monica.StateStore.StackExchange.csproj" />
+    <ProjectReference Include="../../src/Hosting/Monica.StateStore.Redis/Monica.StateStore.Redis.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.StateStore/Monica.StateStore.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../src/Application/Monica.Application/Monica.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>
