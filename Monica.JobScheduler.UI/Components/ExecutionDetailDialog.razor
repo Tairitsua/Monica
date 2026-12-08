@@ -1,13 +1,13 @@
 @using Monica.JobScheduler.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
 
-<MoSideSheet>
+<MoSideSheet FocusSelector=".execution-detail__identity .mo-dialog-heading">
     <TitleContent>
         <div class="execution-detail__dialog-title" data-state="@_state?.Execution?.State.ToString().ToLowerInvariant()">
             <span class="execution-detail__seal"><MoIcon Icon="@MoIcons.ClipboardCheck" Size="18px" /></span>
             <div class="execution-detail__identity">
                 <p>@L["ExecutionDetail:Title"] · @(_state?.Execution is { } selected ? JobSchedulerUiPresentation.GetJobDisplayName(selected.Template) : "—")</p>
-                <h2 class="mo-dialog-heading">#@JobSchedulerUiPresentation.ShortIdentity(InstanceId)</h2>
+                <h2 class="mo-dialog-heading" tabindex="-1">#@JobSchedulerUiPresentation.ShortIdentity(InstanceId)</h2>
                 @if (_state?.Execution is { } headerExecution)
                 {
                     <div class="execution-detail__flags"><span data-state="@headerExecution.State.ToString().ToLowerInvariant()">@L[$"ExecutionStates:{headerExecution.State}"]</span><small>@L[$"ExecutionOrigins:{headerExecution.Origin}"]</small></div>

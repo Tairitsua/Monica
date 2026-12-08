@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.JobScheduler.Models.Execution;
@@ -45,6 +46,10 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
     [Parameter] public bool IsQueryFailed { get; set; }
     /// <summary>Gets or sets the accepted snapshot's actual observation instant. No current-clock observation is fabricated.</summary>
     [Parameter] public DateTimeOffset? ObservedAtUtc { get; set; }
+    /// <summary>Gets the maximum elapsed duration from this accepted page, for its relative duration bars.</summary>
+    [Parameter] public TimeSpan? MaximumPageDuration { get; set; }
+    /// <summary>Gets the exact instance currently selected in the parent-owned inspector.</summary>
+    [Parameter] public string? SelectedInstanceId { get; set; }
     /// <summary>Gets or sets the configured initial page size. The default is 20 records.</summary>
     [Parameter] public int PageSize { get; set; } = 20;
     /// <summary>Gets or sets native page-size choices. Defaults are 10, 20, 50, and 100 records.</summary>
@@ -197,6 +202,16 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
     private string FormatDuration(JobExecutionInstance execution) => ObservedAtUtc is { } observed
         ? TimePresentation.FormatExecutionDuration(execution, observed)
         : L["Common:NotAvailable"];
+
+    private string RowClass(ExecutionPresentationRow row, int index) => row.Capture.InstanceId == SelectedInstanceId ? "is-selected" : string.Empty;
+
+    private string? DurationWidth(JobExecutionInstance execution)
+    {
+        if (ObservedAtUtc is not { } observed || MaximumPageDuration is not { } maximum
+            || SchedulerTimePresentation.GetExecutionDuration(execution, observed) is not { } duration) return null;
+        var percent = maximum > TimeSpan.Zero ? Math.Clamp(duration.TotalMilliseconds / maximum.TotalMilliseconds * 100, 0, 100) : 0;
+        return percent.ToString("0.##", CultureInfo.InvariantCulture);
+    }
 
     private static string GetStateIcon(JobExecutionState state) => state switch
     {

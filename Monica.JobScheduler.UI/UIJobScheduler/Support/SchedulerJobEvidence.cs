@@ -6,8 +6,9 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.Support;
 
 /// <summary>Derives the accepted prototype's attention rules from one explicitly bounded loaded sample.</summary>
 internal sealed record SchedulerJobEvidence(JobDefinition Definition, IReadOnlyList<JobExecutionInstance> Records,
-    int FailureStreak, int FailedCount, int SkippedCount, bool IsOverrun, bool IsSkipping, bool IsIntermittent, bool IsComplete)
+    int FailureStreak, int FailedCount, int SkippedCount, IReadOnlySet<string> OverrunExecutionIds, bool IsSkipping, bool IsIntermittent, bool IsComplete)
 {
+    internal bool IsOverrun => OverrunExecutionIds.Count > 0;
     internal bool NeedsAttention => FailureStreak > 0 || IsOverrun || IsSkipping || IsIntermittent;
     internal bool IsAssessed => IsComplete && (Records.Count > 0 || Definition.Declaration.JobType == JobType.Triggered);
     internal bool FailureStreakIsLowerBound => FailureStreak > 0 && (!IsComplete
@@ -29,15 +30,18 @@ internal sealed record SchedulerJobEvidence(JobDefinition Definition, IReadOnlyL
         var threshold = historical.Length == 0 ? double.PositiveInfinity
             : historical.Length < 20 ? historical[(historical.Length - 1) / 2] * 2
             : historical[Math.Max(0, (int)Math.Ceiling(historical.Length * .95) - 1)];
-        var overrun = isComplete && historical.Length >= 3 && ordered.Any(record => record.State == JobExecutionState.Running
-            && SchedulerTimePresentation.GetExecutionDuration(record, observedAtUtc) is { TotalSeconds: > 30 } elapsed
-            && elapsed.TotalMilliseconds > threshold);
+        var overruns = isComplete && historical.Length >= 3
+            ? ordered.Where(record => record.State == JobExecutionState.Running
+                && SchedulerTimePresentation.GetExecutionDuration(record, observedAtUtc) is { TotalSeconds: > 30 } elapsed
+                && elapsed.TotalMilliseconds > threshold)
+                .Select(record => record.InstanceId).ToHashSet(StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
         var skipped = ordered.Count(record => record.State == JobExecutionState.Skipped);
         var scheduleRecords = ordered.Count(record => record.Origin == JobExecutionOrigin.RecurringSchedule);
         var skipping = isComplete && SchedulerCadence.Bucket(definition, observedAtUtc) != "sub" && skipped >= 3
             && scheduleRecords > 0 && skipped / (double)scheduleRecords >= .1;
         var intermittent = isComplete && decided.FirstOrDefault()?.State == JobExecutionState.Succeeded
             && failed >= 3 && failed / (double)decided.Length >= .25;
-        return new(definition, ordered, streak, failed, skipped, overrun, skipping, intermittent, isComplete);
+        return new(definition, ordered, streak, failed, skipped, overruns, skipping, intermittent, isComplete);
     }
 }

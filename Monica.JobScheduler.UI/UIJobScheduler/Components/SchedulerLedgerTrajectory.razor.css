@@ -1,6 +1,6 @@
 .ledger-trajectory{border:1px solid var(--mud-palette-lines-default);border-radius:16px;background:var(--mud-palette-surface);overflow:hidden;min-width:0;color:var(--mud-palette-text-primary)}
 .ledger-trajectory__band{background:var(--mud-palette-background-gray);border-bottom:1px solid var(--mud-palette-lines-default)}
-.ledger-trajectory__decision{display:grid;grid-template-columns:auto 1fr;gap:42px;align-items:center;padding:24px 28px 20px}
+.ledger-trajectory__decision{display:grid;grid-template-columns:auto 1fr;gap:42px;align-items:center;padding:24px 28px 20px;background:var(--mud-palette-surface)}
 .ledger-trajectory__decision p{margin:0}
 .ledger-trajectory__decision>div>p{font-size:13px;color:var(--mud-palette-text-secondary)}
 .ledger-trajectory__value{font-size:72px;line-height:1.05;font-weight:400;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin-top:8px}
@@ -20,16 +20,22 @@
 [data-state=skipped]{--tone:var(--mud-palette-warning)}
 [data-state=running]{--tone:var(--mud-palette-info)}
 .ledger-trajectory__lane i,.ledger-trajectory__active i,.ledger-trajectory__readout i,.ledger-trajectory__states i{width:7px;height:7px;border-radius:2px;background:var(--tone);flex:none}
-.ledger-trajectory__bars{display:flex;gap:3px;align-items:flex-end;height:38px;border-bottom:1px solid var(--mud-palette-lines-default)}
+.ledger-trajectory__bars{position:relative;display:flex;gap:3px;align-items:flex-end;height:38px;border-bottom:1px solid var(--mud-palette-lines-default)}
+.ledger-trajectory__bars::before,.ledger-trajectory__bars::after{content:"";position:absolute;left:0;right:0;top:4px;border-top:1px dotted var(--mud-palette-divider);pointer-events:none}
+.ledger-trajectory__bars::after{top:21px;opacity:.65}
 .ledger-trajectory__bars button{height:38px;position:relative;flex:1;min-width:1px;display:flex;align-items:flex-end;outline-offset:2px}
 .ledger-trajectory__bars button i{width:100%;height:var(--bar-height);border-radius:2px 2px 0 0;opacity:.78;pointer-events:none}
 .ledger-trajectory__bars button[data-empty=true i] i{opacity:.18}
 .ledger-trajectory__bars button[data-current=true i]{background:color-mix(in srgb,var(--tone) 8%,transparent)}
 .ledger-trajectory__bars button:hover i,.ledger-trajectory__bars button:focus-visible i{opacity:1}
 .ledger-trajectory__lane[data-muted=true i]{opacity:.35}
-.ledger-trajectory__active{display:grid;grid-template-columns:100px 1fr;gap:12px;align-items:center;padding:9px 0;font-size:10.5px;color:var(--mud-palette-text-secondary)}
-.ledger-trajectory__active>div{display:flex;gap:20px;flex-wrap:wrap}
-.ledger-trajectory__active button{display:flex;gap:5px;align-items:center;border:0;padding:0;background:transparent;font-size:10.5px;color:inherit;cursor:pointer}
+.ledger-trajectory__active{display:grid;grid-template-columns:100px 1fr;gap:12px;align-items:center;padding:9px 0;font-size:11.5px;font-weight:500;color:var(--mud-palette-text-secondary)}
+.ledger-trajectory__active>div{display:flex;gap:6px 12px;flex-wrap:wrap}
+.ledger-trajectory__active button{display:flex;gap:5px;align-items:center;border:0;padding:3px 6px;border-radius:4px;background:transparent;font-size:11.5px;color:var(--mud-palette-text-secondary);cursor:pointer}
+.ledger-trajectory__active button[aria-pressed="true"],.ledger-trajectory__active button:hover{background:color-mix(in srgb,var(--tone) 10%,var(--mud-palette-surface));color:var(--mud-palette-text-primary)}
+.ledger-trajectory__active button[data-state="running"] i{border-radius:50%}
+.ledger-trajectory__active button[data-state="queued"] i{border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1px var(--tone)}
+.ledger-trajectory__active button[data-state="cancelled"] i{background:transparent;box-shadow:inset 0 0 0 1px var(--tone)}
 .ledger-trajectory__active button b{font-family:var(--mo-font-family-mono);font-weight:500;color:var(--mud-palette-text-primary)}
 .ledger-trajectory__axis{display:grid;grid-template-columns:100px 1fr;gap:12px;padding:0 0 12px;font:10px var(--mo-font-family-mono);color:var(--mud-palette-text-secondary)}
 .ledger-trajectory__axis>div{display:flex;justify-content:space-between}

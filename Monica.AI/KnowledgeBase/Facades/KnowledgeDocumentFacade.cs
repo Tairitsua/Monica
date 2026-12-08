@@ -78,6 +78,10 @@ public sealed class KnowledgeDocumentFacade
     /// <summary>
     /// Uploads one source document.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="fileName"/> must be a single canonical logical path segment, as defined by
+    /// <see cref="KnowledgeDocumentPathPolicy"/>. Invalid names and existing document IDs fail before writing content.
+    /// </remarks>
     public async Task<Result> UploadDocumentAsync(string knowledgeBaseId, string fileName, string content)
     {
         try

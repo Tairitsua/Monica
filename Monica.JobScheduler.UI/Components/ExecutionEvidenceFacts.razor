@@ -88,7 +88,7 @@
                     @L["ExecutionDetail:PolicySnapshot"]
                 </MudText>
             </header>
-            <dl class="execution-evidence__facts">
+            <dl class="execution-evidence__policy-strip">
                 <div>
                     <dt>@L["ExecutionDetail:MaxConcurrency"]</dt>
                     <dd>@Execution.Template.MaxConcurrency</dd>
@@ -99,7 +99,7 @@
                 </div>
                 <div>
                     <dt>@L["ExecutionDetail:Timeout"]</dt>
-                    <dd><code>@TimePresentation.FormatDuration(Execution.Template.MaxExecutionTimeout)</code></dd>
+                    <dd>@TimePresentation.FormatDuration(Execution.Template.MaxExecutionTimeout)</dd>
                 </div>
             </dl>
             <p class="execution-evidence__help">@L["ExecutionDetail:CapturedPolicyNotice"]</p>

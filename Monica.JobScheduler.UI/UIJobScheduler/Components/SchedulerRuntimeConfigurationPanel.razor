@@ -13,7 +13,7 @@
     </header>
     <div class="runtime-config__grid">
         <section class="runtime-config__group" aria-labelledby="runtime-config-cadence-heading">
-            <h3 id="runtime-config-cadence-heading">@L["Runtime:Config:Group:Cadence"]</h3>
+            <h3 id="runtime-config-cadence-heading"><span class="runtime-config__tile" data-role="neutral"><MoIcon Icon="@MoIcons.Clock" Size="14px" /></span>@L["Runtime:Config:Group:Cadence"]</h3>
             <dl>
                 <div><dt>@L["Runtime:Config:SchedulingPollInterval"]</dt><dd>@Interval(c.SchedulingPollInterval)</dd></div>
                 <div><dt>@L["Runtime:Config:WorkerPollInterval"]</dt><dd>@Interval(c.WorkerPollInterval)</dd></div>
@@ -22,7 +22,7 @@
             </dl>
         </section>
         <section class="runtime-config__group" aria-labelledby="runtime-config-lease-heading">
-            <h3 id="runtime-config-lease-heading">@L["Runtime:Config:Group:Lease"]</h3>
+            <h3 id="runtime-config-lease-heading"><span class="runtime-config__tile" data-role="warning"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /></span>@L["Runtime:Config:Group:Lease"]</h3>
             <dl>
                 <div><dt>@L["Runtime:Config:ExecutionLeaseDuration"]</dt><dd>@Interval(c.ExecutionLeaseDuration)</dd></div>
                 <div><dt>@L["Runtime:Config:ExecutionLeaseRenewInterval"]</dt><dd>@Interval(c.ExecutionLeaseRenewInterval)</dd></div>
@@ -32,7 +32,7 @@
             </dl>
         </section>
         <section class="runtime-config__group" aria-labelledby="runtime-config-capacity-heading">
-            <h3 id="runtime-config-capacity-heading">@L["Runtime:Config:Group:Capacity"]</h3>
+            <h3 id="runtime-config-capacity-heading"><span class="runtime-config__tile" data-role="info"><MoIcon Icon="@MoIcons.Cpu" Size="14px" /></span>@L["Runtime:Config:Group:Capacity"]</h3>
             <dl>
                 <div><dt>@L["Runtime:Config:MaxWorkerExecutionThreads"]</dt><dd>@c.MaxWorkerExecutionThreads</dd></div>
                 <div><dt>@L["Runtime:Config:MaxClaimBatchSize"]</dt><dd>@c.MaxClaimBatchSize</dd></div>
@@ -41,7 +41,7 @@
             </dl>
         </section>
         <section class="runtime-config__group" aria-labelledby="runtime-config-store-heading">
-            <h3 id="runtime-config-store-heading">@L["Runtime:Config:Group:Store"]</h3>
+            <h3 id="runtime-config-store-heading"><span class="runtime-config__tile" data-role="neutral"><MoIcon Icon="@MoIcons.Database" Size="14px" /></span>@L["Runtime:Config:Group:Store"]</h3>
             <dl>
                 <div><dt>@L["Runtime:Config:MaxConcurrentStoreOperations"]</dt><dd>@c.MaxConcurrentStoreOperations</dd></div>
                 <div><dt>@L["Runtime:Config:ReservedLeaseStoreOperations"]</dt><dd>@c.ReservedLeaseStoreOperations</dd></div>
@@ -49,7 +49,7 @@
             </dl>
         </section>
         <section class="runtime-config__group" aria-labelledby="runtime-config-history-heading">
-            <h3 id="runtime-config-history-heading">@L["Runtime:Config:Group:History"]</h3>
+            <h3 id="runtime-config-history-heading"><span class="runtime-config__tile" data-role="primary"><MoIcon Icon="@MoIcons.Archive" Size="14px" /></span>@L["Runtime:Config:Group:History"]</h3>
             <dl>
                 <div><dt>@L["Runtime:Config:EnableHistoryCleanup"]</dt><dd>@(c.AutonomousWork ? FormatFlag(c.EnableHistoryCleanup) : L["Runtime:Coordination:Manual"])</dd></div>
                 <div><dt>@L["Runtime:Config:HistoryCleanupInterval"]</dt><dd>@Interval(c.HistoryCleanupInterval)</dd></div>

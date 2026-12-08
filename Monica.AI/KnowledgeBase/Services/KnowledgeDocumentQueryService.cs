@@ -79,7 +79,7 @@ internal sealed class KnowledgeDocumentQueryService(
             ct.ThrowIfCancellationRequested();
 
             var content = includeContent
-                ? await LoadDocumentContentAsync(kbId, document, ct)
+                ? await documentService.GetContentAsync(document.KnowledgeBaseId, document, ct)
                 : null;
             var result = mode == KnowledgeDocumentSearchMode.Regex
                 ? MatchByRegex(document, regex!, content)
@@ -110,8 +110,8 @@ internal sealed class KnowledgeDocumentQueryService(
         var root = new KnowledgeDocumentTreeNode
         {
             Name = string.IsNullOrWhiteSpace(normalizedDirectoryPath)
-                ? kbId
-                : Path.GetFileName(normalizedDirectoryPath),
+                ? KnowledgeBaseIdPolicy.RequireValid(kbId, nameof(kbId))
+                : KnowledgeDocumentPathPolicy.GetFileName(normalizedDirectoryPath),
             Path = normalizedDirectoryPath ?? string.Empty,
             IsDirectory = true
         };
@@ -133,20 +133,13 @@ internal sealed class KnowledgeDocumentQueryService(
         int startCharacterIndex = 0,
         CancellationToken ct = default)
     {
-        var inventory = await documentService.GetInventoryAsync(kbId, ct);
-        var document = inventory.FirstOrDefault(item =>
-            string.Equals(item.Id, documentId, StringComparison.OrdinalIgnoreCase));
-        if (document is null)
+        var preview = await documentService.GetPreviewAsync(kbId, documentId, ct);
+        if (preview is null)
         {
             return null;
         }
 
-        var content = await LoadDocumentContentAsync(kbId, document, ct);
-        if (content is null)
-        {
-            return null;
-        }
-
+        var content = preview.Content;
         var effectiveStart = Math.Clamp(startCharacterIndex, 0, content.Length);
         var effectiveMax = Math.Clamp(maxCharacters, 1, MAX_MAX_CHARACTERS);
         var returnedLength = Math.Min(effectiveMax, content.Length - effectiveStart);
@@ -156,9 +149,9 @@ internal sealed class KnowledgeDocumentQueryService(
         var nextStart = effectiveStart + returnedLength;
 
         return new KnowledgeDocumentContent(
-            kbId,
-            document.Id,
-            document.Name,
+            preview.KnowledgeBaseId,
+            preview.DocumentId,
+            preview.DocumentName,
             segment,
             effectiveStart,
             returnedLength,
@@ -185,7 +178,7 @@ internal sealed class KnowledgeDocumentQueryService(
             item.KnowledgeBaseId,
             item.Id,
             item.Name,
-            NormalizeDirectoryPath(Path.GetDirectoryName(item.Id)) ?? string.Empty,
+            KnowledgeDocumentPathPolicy.GetDirectoryPath(item.Id),
             item.Status.ToString(),
             item.ChunkCount,
             item.IndexedAt);
@@ -405,14 +398,6 @@ internal sealed class KnowledgeDocumentQueryService(
             .ToArray();
     }
 
-    private async Task<string?> LoadDocumentContentAsync(
-        string kbId,
-        DocumentQueueItem document,
-        CancellationToken ct)
-    {
-        return await documentService.GetContentAsync(kbId, document, ct);
-    }
-
     private static string? NormalizeDirectoryPath(string? directoryPath)
     {
         var normalized = directoryPath?
@@ -430,8 +415,7 @@ internal sealed class KnowledgeDocumentQueryService(
             return true;
         }
 
-        var normalizedDocumentId = documentId.Replace('\\', '/').TrimStart('/');
-        return normalizedDocumentId.StartsWith(directoryPath + "/", StringComparison.OrdinalIgnoreCase);
+        return documentId.StartsWith(directoryPath + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AddDocument(
@@ -440,18 +424,14 @@ internal sealed class KnowledgeDocumentQueryService(
         string? rootDirectoryPath,
         int maxDepth)
     {
-        var path = document.DocumentId.Replace('\\', '/').Trim('/');
+        var path = document.DocumentId;
         if (!string.IsNullOrWhiteSpace(rootDirectoryPath)
             && path.StartsWith(rootDirectoryPath + "/", StringComparison.OrdinalIgnoreCase))
         {
             path = path[(rootDirectoryPath.Length + 1)..];
         }
 
-        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length == 0)
-        {
-            return;
-        }
+        var segments = path.Split('/');
 
         var current = root;
         for (var i = 0; i < segments.Length; i++)
@@ -464,7 +444,7 @@ internal sealed class KnowledgeDocumentQueryService(
 
             var segment = segments[i];
             var child = current.Children.FirstOrDefault(node =>
-                string.Equals(node.Name, segment, StringComparison.OrdinalIgnoreCase));
+                string.Equals(node.Name, segment, StringComparison.OrdinalIgnoreCase) && node.IsDirectory == !isDocument);
             if (child is null)
             {
                 child = new KnowledgeDocumentTreeNode

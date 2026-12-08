@@ -9,7 +9,11 @@
     {
         <ol>@foreach (var (occurrence, index) in _preview.Occurrences.Select((value, index) => (value, index)))
         {
-            <li><span class="schedule-preview__ordinal">@(index + 1)</span><span>@L[index == 0 ? "Workspace:Next" : "Workspace:Planned"]</span><time datetime="@occurrence.Utc.ToString("O")">@TimePresentation.FormatScheduleTimestamp(occurrence.Utc)</time></li>
+            <li class="@(index == 0 ? "is-first" : null)">
+                <div class="schedule-preview__top"><span class="schedule-preview__ordinal">@(index + 1)</span><span>@L[index == 0 ? "Workspace:Next" : "Workspace:Planned"]</span></div>
+                <time datetime="@occurrence.Utc.ToString("O")">@TimePresentation.FormatScheduleTimestamp(occurrence.Utc)</time>
+                <span class="schedule-preview__delta">@L["Workspace:DueIn", TimePresentation.FormatDuration(occurrence.Utc > ObservedAtUtc ? occurrence.Utc - ObservedAtUtc : TimeSpan.Zero)]</span>
+            </li>
         }</ol>
     }
     else { <p class="schedule-preview__empty">@L["JobDetail:Schedule:NoNextOccurrence"]</p> }

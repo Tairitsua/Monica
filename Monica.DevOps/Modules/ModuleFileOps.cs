@@ -23,7 +23,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleLocalization>();
+        module.Require<ModuleLocalization, ModuleLocalizationOption>(
+            static option => option.AddResource<FileOpsResource>());
     }
 
     public override void ConfigureServices(ModuleContext<ModuleFileOpsOption> context)
@@ -239,12 +240,12 @@ public static class ModuleFileOpsBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
+        /// <summary>
+        /// Registers the FileOps runtime, including localized operation results and optional HTTP endpoints.
+        /// </summary>
         public ModuleRegistration<ModuleFileOps, ModuleFileOpsOption> AddFileOps(Action<ModuleFileOpsOption>? action = null)
         {
-            var module = builder.AddModule<ModuleFileOps, ModuleFileOpsOption>(action);
-            module.Require<ModuleLocalization, ModuleLocalizationOption>()
-                .AddResource<FileOpsResource>();
-            return module;
+            return builder.AddModule<ModuleFileOps, ModuleFileOpsOption>(action);
         }
     }
 }

@@ -54,17 +54,31 @@ public sealed record TerminalOutputLine
 
     // Preserve the raw public text while allowing the UI to localize framework-owned output.
     internal TerminalOutputNotice? Notice { get; init; }
+
+    /// <summary>Gets structured data for a host-generated notice, or null for an ordinary output line.</summary>
+    public TerminalOutputNotice? GetNotice() => Notice;
 }
 
-internal sealed record TerminalOutputNotice(TerminalOutputNoticeKind Kind, string? Path = null, long Count = 0);
+/// <summary>Structured metadata for localizing a host-generated terminal notice.</summary>
+/// <param name="Kind">The event described by the notice.</param>
+/// <param name="Path">The working directory for directory notices.</param>
+/// <param name="Count">The removed line count for truncation notices or the command timeout in seconds.</param>
+public sealed record TerminalOutputNotice(TerminalOutputNoticeKind Kind, string? Path = null, long Count = 0);
 
-internal enum TerminalOutputNoticeKind
+/// <summary>Identifies host-generated terminal output.</summary>
+public enum TerminalOutputNoticeKind
 {
+    /// <summary>The retained session transcript reached its output limit.</summary>
     SessionTruncated,
+    /// <summary>The retained command result reached its output limit.</summary>
     ResultTruncated,
+    /// <summary>The command changed the working directory.</summary>
     DirectoryChanged,
+    /// <summary>The requested working directory was missing.</summary>
     DirectoryMissing,
+    /// <summary>The command reached its time limit.</summary>
     TimedOut,
+    /// <summary>The command was canceled.</summary>
     Canceled
 }
 

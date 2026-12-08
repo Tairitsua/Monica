@@ -24,11 +24,12 @@ internal sealed class ChunkViewCoordinator(
             return indexedView;
         }
 
-        var state = await indexStates.GetDocumentStateRequiredAsync(kbId, documentId, ct);
+        var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(kbId, ct);
+        var state = await indexStates.GetDocumentStateRequiredAsync(knowledgeBase.Id, documentId, ct);
         // Only recorded Markdown inventory may fall back to the catalog. Uploaded and unknown sources
         // must never inherit same-path content or provenance from another document.
         var markdownDocument = string.Equals(state.SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase)
-            ? await markdownDocumentResolver.FindByPathAsync(documentId, state.SourceGroupKey, ct)
+            ? await markdownDocumentResolver.FindByPathAsync(state.DocumentPath, state.SourceGroupKey, ct)
             : null;
         if (markdownDocument is null)
         {
@@ -38,8 +39,8 @@ internal sealed class ChunkViewCoordinator(
 
         var originalText = await markdownService.GetDocumentContentAsync(markdownDocument);
         var previewView = await chunkingService.BuildPreviewAsync(
-            kbId,
-            markdownDocument.RelativePath,
+            knowledgeBase.Id,
+            state.DocumentPath,
             markdownDocument.Title,
             originalText,
             sourceKind: state.SourceKind,

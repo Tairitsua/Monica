@@ -22,7 +22,7 @@
                 <MudTh>@L["Catalog:Columns:Schedule"]</MudTh><MudTh>@L["Workspace:Standing"]</MudTh><MudTh>@L["Catalog:Columns:LastRun"]</MudTh><MudTh>@L["Catalog:Columns:NextRun"]</MudTh><MudTh>@L["Catalog:Columns:Actions"]</MudTh>
             </HeaderContent>
             <RowTemplate>
-                @{ var definition = context.Definition; var effective = definition.EffectiveConfiguration; }
+                @{ var definition = context.Definition; var effective = definition.EffectiveConfiguration; var overrideCount = JobPolicyOverridePresentation.Count(definition.Policy.Overrides); }
                 <MudTd Class="catalog-table__selection-cell">
                     @if (IsRecurring(context) && definition.IsPresent) { <MudCheckBox T="bool" Value="@SelectedJobIds.Contains(definition.Id)" ValueChanged="@(_ => SelectionToggled.InvokeAsync(context))" Disabled="@IsMutating" Dense="true" Color="Color.Primary" aria-label="@L["Catalog:Selection:SelectJob", effective.JobName]" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" /> }
                 </MudTd>
@@ -30,16 +30,35 @@
                     <div class="catalog-table__identity">
                         <div class="catalog-table__identity-line"><i data-tone="@RowTone(context)"></i><a class="catalog-table__identity-name" href="@GetDetailHref(context)">@effective.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
                         </div>
-                        <a class="catalog-table__owner" href="@($"/job-scheduler/catalog?owner={Uri.EscapeDataString(definition.OwnerKey)}")">@definition.OwnerKey</a>
+                        <div class="catalog-table__identity-meta">
+                            <a class="catalog-table__owner" href="@($"/job-scheduler/catalog?owner={Uri.EscapeDataString(definition.OwnerKey)}")">@definition.OwnerKey</a>
+                            @if (overrideCount > 0)
+                            {
+                                <span class="catalog-table__override">@L[overrideCount == 1 ? "Workspace:OverrideCountSingle" : "Workspace:OverrideCount", overrideCount]</span>
+                            }
+                        </div>
                     </div>
                 </MudTd>
                 <MudTd Class="catalog-table__plan-cell" DataLabel="@L["Catalog:Columns:Schedule"]">
                     <div class="catalog-table__stack">
-                        @if (IsRecurring(context)) { <span>@GetCronDescription(context)</span><code>@effective.Schedule!.CronExpression</code> }
+                        @if (IsRecurring(context)) { <span>@GetCronDescription(context)</span><code class="catalog-table__cron" title="@effective.Schedule!.CronExpression">@effective.Schedule!.CronExpression</code> }
                         else { <span>@L["Catalog:OnDemand"]</span><code>@(definition.Declaration.JobArgsKey ?? L["Catalog:Triggered:NoArguments"])</code> }
                     </div>
                 </MudTd>
-                <MudTd Class="catalog-table__standing-cell" DataLabel="@L["Workspace:Standing"]"><div class="catalog-table__stack" data-tone="@RowTone(context)"><span class="catalog-table__standing" data-tone="@RowTone(context)" title="@GetLifecycleDescription(context)"><i></i>@L[$"Workspace:Standings:{CatalogStanding(context)}"]</span>@if(StandingDetailResolver?.Invoke(context) is { Length: > 0 } reason) { <small class="catalog-table__reason">@reason</small> }</div></MudTd>
+                <MudTd Class="catalog-table__standing-cell" DataLabel="@L["Workspace:Standing"]">
+                    @{ var standing = CatalogStanding(context); var reason = StandingDetailResolver?.Invoke(context); var specificReason = standing == "attention" && !string.IsNullOrWhiteSpace(reason); }
+                    <div class="catalog-table__stack" data-tone="@RowTone(context)">
+                        <span class="catalog-table__standing @(specificReason ? "is-reason" : null)" data-tone="@RowTone(context)" title="@GetLifecycleDescription(context)"><i></i>@(specificReason ? reason : L[$"Workspace:Standings:{standing}"].Value)</span>
+                        @if (specificReason)
+                        {
+                            <small class="catalog-table__reason">@L[$"Workspace:Standings:{standing}"]</small>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(reason))
+                        {
+                            <small class="catalog-table__reason">@reason</small>
+                        }
+                    </div>
+                </MudTd>
                 <MudTd Class="catalog-table__evidence-cell" DataLabel="@L["Catalog:Columns:LastRun"]">
                     @if (context.LatestExecution is { } latest)
                     {

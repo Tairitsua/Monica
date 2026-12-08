@@ -50,8 +50,8 @@ internal sealed class RAGVectorStoreService(
         {
             try
             {
-                await vectorCollections.ClearCollectionCacheAndStorageAsync(knowledgeBaseId, ct);
-                await indexStates.ResetKnowledgeBaseDocumentStatesForReindexAsync(knowledgeBaseId, ct);
+                await vectorCollections.ClearCollectionCacheAndStorageAsync(knowledgeBase.Id, ct);
+                await indexStates.ResetKnowledgeBaseDocumentStatesForReindexAsync(knowledgeBase.Id, ct);
                 await indexStates.RefreshKnowledgeBaseStatsAsync(knowledgeBase, ct);
             }
             catch (Exception ex) when (RAGFailureTranslator.IsVectorStoreFailure(ex))
@@ -72,27 +72,27 @@ internal sealed class RAGVectorStoreService(
         CancellationToken ct = default)
     {
         var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        _ = await ConvergeInactiveAsync(knowledgeBaseId, ct);
-        var states = await indexStateStore.GetDocumentStatesAsync(knowledgeBaseId, ct);
+        _ = await ConvergeInactiveAsync(knowledgeBase.Id, ct);
+        var states = await indexStateStore.GetDocumentStatesAsync(knowledgeBase.Id, ct);
         EnsureNoActiveIndexing(states, "remove RAG support");
 
         var indexedDocumentCount = states.Count(static state =>
             state.Status == DocumentStatus.Done || state.ChunkCount > 0);
         var chunkCount = states.Sum(static state => Math.Max(0, state.ChunkCount));
-        var collectionName = vectorCollections.GetCollectionName(knowledgeBaseId);
+        var collectionName = vectorCollections.GetCollectionName(knowledgeBase.Id);
         if (!forceLocalMetadataRemoval)
         {
-            await vectorCollections.ClearCollectionCacheAndStorageAsync(knowledgeBaseId, ct);
+            await vectorCollections.ClearCollectionCacheAndStorageAsync(knowledgeBase.Id, ct);
         }
         else
         {
             logger.LogWarning(
                 "Removing local RAG metadata for '{KnowledgeBaseId}' without deleting vector collection '{CollectionName}'.",
-                knowledgeBaseId,
+                knowledgeBase.Id,
                 collectionName);
         }
 
-        var resetCount = await indexStates.ResetIndexedDocumentStatesToPendingAsync(knowledgeBaseId, ct);
+        var resetCount = await indexStates.ResetIndexedDocumentStatesToPendingAsync(knowledgeBase.Id, ct);
         knowledgeBase.EmbeddingProviderId = null;
         knowledgeBase.EmbeddingModelName = null;
         await indexStates.RefreshKnowledgeBaseStatsAsync(knowledgeBase, ct);
@@ -100,7 +100,7 @@ internal sealed class RAGVectorStoreService(
 
         return new KnowledgeBaseRagSupportRemovalResult
         {
-            KnowledgeBaseId = knowledgeBaseId,
+            KnowledgeBaseId = knowledgeBase.Id,
             ResetDocumentCount = resetCount,
             ClearedIndexedDocumentCount = indexedDocumentCount,
             ClearedChunkCount = forceLocalMetadataRemoval ? 0 : chunkCount,
@@ -137,7 +137,7 @@ internal sealed class RAGVectorStoreService(
     public Task<KnowledgeBaseVectorCollectionStatus> GetCollectionStatusAsync(
         string knowledgeBaseId,
         CancellationToken ct = default)
-        => vectorCollections.GetKnowledgeBaseVectorCollectionStatusAsync(knowledgeBaseId, ct);
+        => vectorCollections.GetKnowledgeBaseVectorCollectionStatusAsync(KnowledgeBaseIdPolicy.RequireValid(knowledgeBaseId), ct);
 
     /// <summary>Clears and resets a knowledge base's vector collection.</summary>
     public async Task<KnowledgeBaseVectorCollectionOverwriteResult> OverwriteCollectionAsync(
@@ -145,19 +145,19 @@ internal sealed class RAGVectorStoreService(
         CancellationToken ct = default)
     {
         var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        _ = await ConvergeInactiveAsync(knowledgeBaseId, ct);
-        var states = await indexStateStore.GetDocumentStatesAsync(knowledgeBaseId, ct);
+        _ = await ConvergeInactiveAsync(knowledgeBase.Id, ct);
+        var states = await indexStateStore.GetDocumentStatesAsync(knowledgeBase.Id, ct);
         EnsureNoActiveIndexing(states, "overwrite the vector collection");
         var clearedChunkCount = states.Sum(static state => Math.Max(0, state.ChunkCount));
-        var collectionName = vectorCollections.GetCollectionName(knowledgeBaseId);
+        var collectionName = vectorCollections.GetCollectionName(knowledgeBase.Id);
 
-        await vectorCollections.ClearCollectionCacheAndStorageAsync(knowledgeBaseId, ct);
-        var resetCount = await indexStates.ResetIndexedDocumentStatesToPendingAsync(knowledgeBaseId, ct);
+        await vectorCollections.ClearCollectionCacheAndStorageAsync(knowledgeBase.Id, ct);
+        var resetCount = await indexStates.ResetIndexedDocumentStatesToPendingAsync(knowledgeBase.Id, ct);
         await indexStates.RefreshKnowledgeBaseStatsAsync(knowledgeBase, ct);
 
         return new KnowledgeBaseVectorCollectionOverwriteResult
         {
-            KnowledgeBaseId = knowledgeBaseId,
+            KnowledgeBaseId = knowledgeBase.Id,
             CollectionName = collectionName,
             ResetDocumentCount = resetCount,
             ClearedChunkCount = clearedChunkCount
@@ -170,21 +170,21 @@ internal sealed class RAGVectorStoreService(
         CancellationToken ct = default)
     {
         var knowledgeBase = await indexStates.GetKnowledgeBaseRequiredAsync(knowledgeBaseId, ct);
-        _ = await ConvergeInactiveAsync(knowledgeBaseId, ct);
-        var indexedStates = (await indexStateStore.GetDocumentStatesAsync(knowledgeBaseId, ct))
+        _ = await ConvergeInactiveAsync(knowledgeBase.Id, ct);
+        var indexedStates = (await indexStateStore.GetDocumentStatesAsync(knowledgeBase.Id, ct))
             .Where(static state => state.Status == DocumentStatus.Done && state.ChunkCount > 0)
             .OrderBy(static state => state.DocumentPath, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (indexedStates.Count == 0)
         {
-            return EmptyValidation(knowledgeBaseId);
+            return EmptyValidation(knowledgeBase.Id);
         }
 
         if (string.IsNullOrWhiteSpace(knowledgeBase.EmbeddingProviderId)
             || string.IsNullOrWhiteSpace(knowledgeBase.EmbeddingModelName))
         {
-            return UnavailableValidation(knowledgeBaseId, indexedStates);
+            return UnavailableValidation(knowledgeBase.Id, indexedStates);
         }
 
         RAGEmbeddingBinding binding;
@@ -195,10 +195,10 @@ internal sealed class RAGVectorStoreService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Unable to resolve vector validation binding for '{KnowledgeBaseId}'.", knowledgeBaseId);
-            return UnavailableValidation(knowledgeBaseId, indexedStates);
+            return UnavailableValidation(knowledgeBase.Id, indexedStates);
         }
 
-        var expectedKeys = BuildValidationKeys(indexedStates, knowledgeBaseId);
+        var expectedKeys = BuildValidationKeys(indexedStates, knowledgeBase.Id);
         var missingKeys = await vectorCollections.GetMissingRecordKeysAsync(
             knowledgeBase,
             binding,
@@ -206,7 +206,7 @@ internal sealed class RAGVectorStoreService(
             ct);
         return new KnowledgeBaseVectorValidationResult
         {
-            KnowledgeBaseId = knowledgeBaseId,
+            KnowledgeBaseId = knowledgeBase.Id,
             HasPersistedIndexMetadata = true,
             WasValidated = true,
             HasValidVectors = missingKeys.Count == 0,
@@ -244,7 +244,7 @@ internal sealed class RAGVectorStoreService(
         IEnumerable<DocumentIndexState> states,
         string knowledgeBaseId)
     {
-        var keys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var state in states)
         {
             keys[RAGVectorCollectionCoordinator.BuildRecordKey(knowledgeBaseId, state.DocumentPath, 0)] = state.DocumentPath;

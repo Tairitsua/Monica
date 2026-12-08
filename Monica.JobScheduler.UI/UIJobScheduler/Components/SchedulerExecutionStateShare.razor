@@ -18,11 +18,13 @@
             @if (Total > 0) { <span><i></i>@L[$"ExecutionStates:{Active}"]</span><strong>@Count(Active).ToString("N0")</strong><small>@Share(Count(Active))</small> }
             else { <strong>—</strong><small>@L["Overview:Queue:Total"]</small> }
         </div></div><figcaption>@L["Overview:Queue:HoverHint"]</figcaption></figure>
-        <div class="state-share__legend">@foreach (var state in States)
+        <div class="state-share__legend" aria-label="@L["Overview:Queue:AriaLabel"]">@foreach (var state in States)
         {
-            <a class="state-share__state @(Total > 0 && Active == state ? "is-selected" : null)" data-state="@StateName(state)" href="@Destination(state)" aria-label="@Label(state)"
+            <a class="state-share__state @(Total > 0 && Active == state ? "is-selected" : null) @(Count(state) == 0 ? "is-zero" : null)" data-state="@StateName(state)" href="@Destination(state)" aria-label="@Label(state)"
                @onmouseenter="@(() => _hovered = state)" @onmouseleave="@(() => _hovered = null)" @onfocus="@(() => _focused = state)" @onblur="@(() => _focused = null)">
-                <span><i></i>@L[$"ExecutionStates:{state}"]</span><b>@Count(state).ToString("N0")</b><small>@Share(Count(state))</small><MoIcon Icon="@MoIcons.ChevronRight" Size=".8rem" />
+                <span class="state-share__state-top"><span><i aria-hidden="true"></i>@L[$"ExecutionStates:{state}"]</span><MoIcon Icon="@MoIcons.ChevronRight" Size="13px" /></span>
+                <span class="state-share__state-values"><b>@Count(state).ToString("N0")</b><small>@Share(Count(state))</small></span>
+                <span class="state-share__state-bar" aria-hidden="true"><i style="@BarWidth(state)"></i></span>
             </a>
         }</div>
     </div>
@@ -40,7 +42,8 @@
     private long Count(JobExecutionState state) => Snapshot.StateTotals.GetValueOrDefault(state);
     private JobExecutionState Active => Reading ?? States.MaxBy(Count);
     private static string StateName(JobExecutionState state) => state.ToString().ToLowerInvariant();
-    private string Share(long count) => Total == 0 ? "—" : count > 0 && count * 100d / Total < .1 ? "<0.1%" : (count * 100d / Total).ToString("N1") + "%";
+    private string BarWidth(JobExecutionState state) => FormattableString.Invariant($"width:{(Total == 0 ? 0 : Count(state)*100d/Total):0.####}%");
+    private string Share(long count) => Total == 0 ? "—" : count > 0 && count * 100d / Total < .1 ? L["Workspace:ShareBelow", 0.001.ToString("P1", CultureInfo.CurrentCulture)] : (count / (double)Total).ToString("P1", CultureInfo.CurrentCulture);
     private string Label(JobExecutionState state) => $"{L[$"ExecutionStates:{state}"]} · {Count(state):N0} · {Share(Count(state))}";
     private string Destination(JobExecutionState state) => $"/job-scheduler/executions?states={state}&from={Uri.EscapeDataString(Snapshot.StartTimeUtc.ToString("O", CultureInfo.InvariantCulture))}&to={Uri.EscapeDataString(Snapshot.EndTimeUtc.ToString("O", CultureInfo.InvariantCulture))}"
         + (Snapshot.OwnerKey is { } owner ? $"&owner={Uri.EscapeDataString(owner)}" : "")

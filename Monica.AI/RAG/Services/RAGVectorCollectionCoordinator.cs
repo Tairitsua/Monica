@@ -153,7 +153,7 @@ internal sealed class RAGVectorCollectionCoordinator(
     {
         var keys = recordKeys
             .Where(key => !string.IsNullOrWhiteSpace(key))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(StringComparer.Ordinal)
             .ToList();
 
         if (keys.Count == 0)
@@ -167,7 +167,7 @@ internal sealed class RAGVectorCollectionCoordinator(
             return keys;
         }
 
-        var foundKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var foundKeys = new HashSet<string>(StringComparer.Ordinal);
         await foreach (var record in collection.GetAsync(
                            keys.Select(RAGVectorRecord.BuildStorageKey),
                            new RecordRetrievalOptions { IncludeVectors = false },
@@ -219,32 +219,15 @@ internal sealed class RAGVectorCollectionCoordinator(
         DocumentIndexState? existingState,
         CancellationToken ct)
     {
-        if (existingState is null)
+        if (existingState is null || existingState.ChunkCount <= 0
+            || string.IsNullOrWhiteSpace(kb.EmbeddingProviderId) || string.IsNullOrWhiteSpace(kb.EmbeddingModelName))
         {
             return 0;
         }
 
-        VectorStoreCollection<Guid, RAGVectorRecord>? collection = null;
-        try
-        {
-            var binding = await embeddingBindingResolver.ResolveAsync(kb, ct);
-            collection = await GetOrCreateCollectionAsync(kb, binding, ct);
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(
-                ex,
-                "Skip vector cleanup for document '{DocumentPath}' in KB '{KbId}' because collection cannot be resolved.",
-                existingState.DocumentPath,
-                kb.Id);
-        }
-
-        if (collection is null || !await collection.CollectionExistsAsync(ct))
-        {
-            return 0;
-        }
-
-        if (existingState.ChunkCount <= 0)
+        var binding = await embeddingBindingResolver.ResolveAsync(kb, ct);
+        var collection = await GetCollectionAsync(kb, binding, ct);
+        if (!await collection.CollectionExistsAsync(ct))
         {
             return 0;
         }

@@ -1,7 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
+using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
+using Monica.DevOps.Localization;
 using Monica.DevOps.Terminal.Facades;
 using Monica.DevOps.Terminal.Services;
 using Monica.DevOps.Terminal.Services.Support;
@@ -36,6 +38,13 @@ public static class ModuleTerminalBuilderExtensions
 /// Owner partition keys do not provide authentication or authorization.</remarks>
 public sealed class ModuleTerminal : MonicaModule<ModuleTerminalOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleLocalization, ModuleLocalizationOption>(
+            static option => option.AddResource<TerminalResource>());
+    }
+
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleTerminalOption> context)
     {

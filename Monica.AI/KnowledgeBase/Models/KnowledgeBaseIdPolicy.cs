@@ -20,6 +20,25 @@ public static partial class KnowledgeBaseIdPolicy
                && KnowledgeBaseIdRegex().IsMatch(normalized);
     }
 
+    /// <summary>Returns the normalized business ID or throws <see cref="ArgumentException"/> if it is invalid.</summary>
+    public static string RequireValid(string? value, string paramName = "knowledgeBaseId")
+    {
+        var normalized = Normalize(value);
+        if (normalized.Length == 0)
+        {
+            throw new ArgumentException("Knowledge base id cannot be empty.", paramName);
+        }
+
+        if (!IsValid(normalized))
+        {
+            throw new ArgumentException(
+                "Knowledge base id must use lowercase letters, numbers, and hyphens only, with a maximum length of 64 characters.",
+                paramName);
+        }
+
+        return normalized;
+    }
+
     public static string CreateCandidate(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

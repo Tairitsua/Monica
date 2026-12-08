@@ -24,7 +24,7 @@ internal sealed class BatchIndexCoordinator(
             return false;
         }
 
-        return operationRegistry.IsActive(kbId);
+        return operationRegistry.IsActive(KnowledgeBaseIdPolicy.Normalize(kbId));
     }
 
     public bool TryCancelBatchIndexing(string kbId, out string errorMessage)
@@ -37,7 +37,7 @@ internal sealed class BatchIndexCoordinator(
             return false;
         }
 
-        if (!operationRegistry.TryGet(kbId, out var operation) || operation is null)
+        if (!operationRegistry.TryGet(KnowledgeBaseIdPolicy.Normalize(kbId), out var operation) || operation is null)
         {
             errorMessage = "No active indexing task found. Cancellation treated as no-op.";
             return true;
@@ -51,10 +51,7 @@ internal sealed class BatchIndexCoordinator(
         string kbId,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(kbId))
-        {
-            throw new ArgumentException("Knowledge base id is required.", nameof(kbId));
-        }
+        kbId = KnowledgeBaseIdPolicy.RequireValid(kbId, nameof(kbId));
 
         if (operationRegistry.TryGet(kbId, out var operation) && operation is not null)
         {
@@ -79,6 +76,10 @@ internal sealed class BatchIndexCoordinator(
 
         try
         {
+            kbId = KnowledgeBaseIdPolicy.RequireValid(kbId, nameof(kbId));
+            var selectedDocumentIds = documentIds?
+                .Select(static id => KnowledgeDocumentPathPolicy.NormalizeRelativePath(id, nameof(documentIds)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             logger.LogInformation(
                 "Starting batch indexing for KB '{KbId}' with max concurrency {MaxConcurrency}",
                 kbId,
@@ -97,11 +98,6 @@ internal sealed class BatchIndexCoordinator(
             var effectiveToken = linkedCancellation.Token;
 
             var queue = await documentService.GetQueueAsync(kbId, effectiveToken);
-            var selectedDocumentIds = documentIds?
-                .Where(static id => !string.IsNullOrWhiteSpace(id))
-                .Select(static id => id.Trim())
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
             var pendingDocs = queue
                 .Where(d => d.Status is DocumentStatus.Pending or DocumentStatus.Error)
                 .Where(d => selectedDocumentIds is null || selectedDocumentIds.Contains(d.Id))
@@ -193,6 +189,8 @@ internal sealed class BatchIndexCoordinator(
         IProgress<IndexingProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        kbId = KnowledgeBaseIdPolicy.RequireValid(kbId, nameof(kbId));
+        documentId = KnowledgeDocumentPathPolicy.NormalizeRelativePath(documentId, nameof(documentId));
         if (IsBatchIndexingActive(kbId))
         {
             throw new InvalidOperationException("Batch indexing is already running.");

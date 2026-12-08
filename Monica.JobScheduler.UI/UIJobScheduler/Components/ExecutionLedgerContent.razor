@@ -27,14 +27,13 @@ else if (_state is { } state)
         }
         <SchedulerAccessBoundary AccessChecked="@state.AccessChecked" IsAuthorized="@state.IsAuthorized">
             <SchedulerSnapshotActions CapturedAtUtc="@state.ObservedAtUtc" IsLoading="@(state.IsLoading || state.IsMutating)" RefreshRequested="RefreshAsync" />
-            <SchedulerHistoryCoverage />
             @if (state.HasLoadedSnapshot && state.LoadedQuery is { } acceptedQuery && state.ObservedAtUtc is { } acceptedAt)
             {
                 <SchedulerLedgerTrajectory Query="@acceptedQuery" ObservedAtUtc="@acceptedAt" StateSelected="SelectTrajectoryStateAsync" AllStatesSelected="@(() => SelectStatesAsync([]))" FilterContent="@LedgerFilters" />
             }
             <ExecutionOperationalTable @ref="_table" ServerData="@state.LoadTableAsync"
                                        TotalCount="@state.TotalCount" HasLoadedSnapshot="@state.HasLoadedSnapshot"
-                                       IsQueryFailed="@state.IsQueryFailed" ObservedAtUtc="@state.ObservedAtUtc"
+                                       IsQueryFailed="@state.IsQueryFailed" ObservedAtUtc="@state.ObservedAtUtc" MaximumPageDuration="@state.MaximumPageDuration" SelectedInstanceId="@_inspectedInstanceId"
                                        PageSize="@state.PageSize" PageSizeOptions="@state.PageSizeOptions"
                                        IsLoading="@state.IsLoading" ShowCompletedTime="@(state.LoadedQuery?.CompletedAfterUtc is not null || state.LoadedQuery?.CompletedBeforeUtc is not null || InitialTime == "completed")"
                                        InspectRequested="InspectAsync" RequestCancellation="RequestCancellationAsync">
@@ -45,6 +44,22 @@ else if (_state is { } state)
 }
 
 @code {
+    /// <summary>Gets the owner choices from the workspace's already accepted definition-backed runtime capture.</summary>
+    [Parameter] public IReadOnlyList<string> RuntimeOwners { get; set; } = [];
+    private IEnumerable<string> AvailableOwners => RuntimeOwners.Concat(_state?.ObservedOwnerKeys ?? [])
+        .Concat(InitialOwner is { } owner ? [owner] : [])
+        .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
+    private void SetOwner(string owner)
+    {
+        if (string.Equals(InitialOwner ?? string.Empty, owner, StringComparison.Ordinal)) return;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["owner"] = string.IsNullOrEmpty(owner) ? null : owner,
+            ["job"] = null,
+            ["instanceId"] = null
+        }));
+    }
+
     /// <summary>Gets or sets the initial comma-separated state filter for this immutable route owner.</summary>
     [Parameter]
     public string? InitialStates { get; set; }
@@ -78,8 +93,19 @@ else if (_state is { } state)
     private RenderFragment LedgerFilters => @<div class="ledger-filter-band">
         <div class="ledger-filter-seg" role="group" aria-label="@L["Workspace:TimeBasis"]"><button type="button" aria-pressed="@((InitialTime != "completed").ToString().ToLowerInvariant())" @onclick='@(() => SetTime("created"))'>@L["Workspace:RecordedTime"]</button><button type="button" aria-pressed="@((InitialTime == "completed").ToString().ToLowerInvariant())" @onclick='@(() => SetTime("completed"))'>@L["Workspace:CompletedTime"]</button></div>
         <div class="ledger-filter-seg" role="group" aria-label="@L["Executions:Filters:TimeRange"]">@foreach(var range in Presets) { <button type="button" aria-pressed="@((_state?.TimeRange==range).ToString().ToLowerInvariant())" @onclick="@(() => SetRangeAsync(range))">@L[$"Workspace:LedgerRanges:{RangeKey(range)}"]</button> }</div>
+        <div class="ledger-filter-owner" title="@L["Workspace:LedgerOwnerChoices"]">
+            <MudSelect T="string" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                       Value="@(InitialOwner ?? string.Empty)" ValueChanged="SetOwner" aria-label="@L["Workspace:LedgerOwnerFilter"]"
+                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                <MudSelectItem T="string" Value="@string.Empty">@L["Catalog:Filters:AnyOwner"]</MudSelectItem>
+                @foreach (var owner in AvailableOwners)
+                {
+                    <MudSelectItem T="string" Value="@owner">@owner</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
         <div class="ledger-filter-search"><MudTextField T="string" Value="@_state?.SearchText" Placeholder="@L["Executions:Filters:SearchPlaceholder"]" aria-label="@L["Executions:Filters:Search"]" Immediate="true" DebounceInterval="350" OnDebounceIntervalElapsed="SearchAsync" Clearable="true" ClearIcon="@MoIcons.Close" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Variant="Variant.Outlined" Margin="Margin.Dense" /></div>
-        @if(InitialOwner is not null || InitialJob is not null || _state?.TimeRange==ExecutionTimeRange.Exact || !string.IsNullOrEmpty(_state?.SearchText)) { <div class="ledger-filter-context"><span>@InitialOwner @InitialJob</span>@if(_state?.LoadedQuery is {} query && (query.CompletedAfterUtc ?? query.CreatedAfterUtc) is {} start && (query.CompletedBeforeUtc ?? query.CreatedBeforeUtc) is {} end) { <time>@TimePresentation.FormatRange(start,end)</time> }<button type="button" @onclick="ResetAsync">@L["Executions:Actions:Reset"] <MoIcon Icon="@MoIcons.Close" Size="12px"/></button></div> }
+        @if(InitialOwner is not null || InitialJob is not null || _state?.TimeRange==ExecutionTimeRange.Exact || !string.IsNullOrEmpty(_state?.SearchText)) { <div class="ledger-filter-context">@if (InitialJob is not null) { <span>@InitialJob</span> }@if(_state?.LoadedQuery is {} query && (query.CompletedAfterUtc ?? query.CreatedAfterUtc) is {} start && (query.CompletedBeforeUtc ?? query.CreatedBeforeUtc) is {} end) { <time>@TimePresentation.FormatRange(start,end)</time> }<button type="button" @onclick="ResetAsync">@L["Executions:Actions:Reset"] <MoIcon Icon="@MoIcons.Close" Size="12px"/></button></div> }
     </div>;
     private readonly SchedulerOperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
@@ -89,6 +115,7 @@ else if (_state is { } state)
     private ExecutionDialogSession? _inspectors;
     private SchedulerDialogSession<CancellationRequest>? _confirmations;
     private bool _initialInspectorOpened;
+    private string? _inspectedInstanceId;
     private bool _routeError;
 
     protected override async Task OnInitializedAsync()
@@ -213,9 +240,19 @@ else if (_state is { } state)
 
     private async Task InspectIdAsync(string exactId)
     {
-        if (_inspectors is null || _lifetime.IsRetired) return;
-        try { await _inspectors.OpenAsync(exactId); }
+        if (_inspectors is null || _lifetime.IsRetired || _inspectedInstanceId is not null) return;
+        _inspectedInstanceId = exactId;
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+            await _inspectors.OpenAsync(exactId);
+        }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+        finally
+        {
+            _inspectedInstanceId = null;
+            if (!_lifetime.IsRetired) await InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task RequestCancellationAsync(JobExecutionInstance execution)

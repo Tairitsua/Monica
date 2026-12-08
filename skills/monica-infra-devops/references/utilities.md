@@ -1,5 +1,7 @@
 # Utilities workspaces
 
+Reference `Monica.Utilities.UI` from the host to use the toolbox and configure its services.
+
 `AddUtilitiesUI()` contributes connectivity diagnostics at `/ui/utilities` and text/JSON transformation at `/ui/utilities/text`, bringing Utilities, Localization, and Shell UI under the host's shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 ## Register and configure presets

@@ -1,5 +1,7 @@
 # Memory analysis
 
+Heap diagnostics run in `Monica.Profiling`. Reference `Monica.Profiling.UI` in hosts that expose the memory analysis workbench.
+
 Use the memory analysis page to read the current instance's process footprint and the latest completed garbage collection. It reads on open and on explicit refresh. Use [runtime metrics](metrics.md) for time-series history.
 
 ## Registration

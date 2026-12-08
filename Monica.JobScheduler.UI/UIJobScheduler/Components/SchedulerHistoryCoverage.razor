@@ -1,5 +1,5 @@
 @inject IStringLocalizer<JobSchedulerResource> L
-<div class="history-coverage">
+<div class="history-coverage @(Embedded ? "is-embedded" : null)">
     <MoIcon Icon="@MoIcons.Info" Size="15px" />
     <div class="history-coverage__content">
         <p><b>@L["Architecture:HistoryTitle"]</b><span>@L["Architecture:HistoryNote"]</span></p>
@@ -11,6 +11,10 @@
 </div>
 
 @code {
+    /// <summary>Gets whether coverage is the integrated footer of a signature panel. Defaults to standalone.</summary>
+    [Parameter]
+    public bool Embedded { get; set; }
+
     /// <summary>
     /// Gets optional fetched-sample coverage, which is independent of retained-history completeness.
     /// </summary>

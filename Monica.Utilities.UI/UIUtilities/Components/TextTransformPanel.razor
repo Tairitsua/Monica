@@ -1,0 +1,249 @@
+@using System.Globalization
+@implements IDisposable
+@inject IStringLocalizer<UtilitiesResource> L
+@inject TextTransformState State
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<UtilitiesWorkspace IsTextPage="true" OpenInspector='() => OpenSheet("provenance")'>
+    <div class="ut-tx-bar" role="toolbar" aria-label="@L["TextJson:Title"]">
+        <div class="ut-tx-ops">
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Braces"
+                       OnClick="() => Execute(TextTransformOperation.FormatJson)">@L["TextJson:Operations:FormatJson"]</MudButton>
+            <button type="button" class="ut-tx-decode mo-vl-soft-action mo-vl-role--info" @onclick="() => Execute(TextTransformOperation.DecodeEscapedText)">
+                <MoIcon Icon="@MoIcons.Wand" Size="15px" />@L["TextJson:Operations:DecodeEscapedText"]
+            </button>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
+                       OnClick="() => Execute(TextTransformOperation.MinifyJson)">@L["TextJson:Operations:MinifyJson"]</MudButton>
+        </div>
+        <div class="ut-tx-tools-right">
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Rows"
+                       aria-pressed="@Pressed(_wrapLines)" OnClick="() => _wrapLines = !_wrapLines">@L["TextJson:Wrap"]</MudButton>
+            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete"
+                       Disabled="@IsEmpty" OnClick="Clear">@L["TextJson:Clear"]</MudButton>
+        </div>
+    </div>
+
+    @if (State.ErrorMessage is { } error && State.LastAttemptedRequest is { } attempted)
+    {
+        <div class="ut-alert-wrap" role="alert" tabindex="-1" @ref="_errorHeading">
+            <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["TextJson:AttemptFailed", OperationName(L, attempted.Operation)]">
+                <span class="ut-err-detail mo-vl-mono">@error</span>
+                @if (!string.Equals(State.InputText, attempted.Input, StringComparison.Ordinal))
+                {
+                    <span class="ut-err-sub">@L["TextJson:AttemptDraftChanged"]</span>
+                }
+                @if (State.LastResult is not null)
+                {
+                    <span class="ut-err-sub">@L["TextJson:FailedOutputRetained"]</span>
+                }
+            </MoSemanticCallout>
+        </div>
+    }
+
+    <div class="ut-tx-grid" @ref="_editors">
+        <section class="mo-vl-surface ut-pane" aria-labelledby="ut-input-heading">
+            <header class="ut-pane-head is-input">
+                <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></span>
+                <div class="ut-pane-title"><h2 id="ut-input-heading">@L["TextJson:Input"]</h2></div>
+                @if (State.InputText.Length != 0)
+                {
+                    <div class="ut-pane-actions"><MoCopyButton Label="@L["Copy:Input"]" Value="@State.InputText" /></div>
+                }
+            </header>
+            <div class="ut-pane-body">
+                <textarea class="ut-editor @(!_wrapLines ? "is-nowrap" : null)"
+                          aria-labelledby="ut-input-heading" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+                          placeholder="@L["TextJson:InputPlaceholder"]" @bind="State.InputText" @bind:event="oninput" @ref="_inputEditor"></textarea>
+            </div>
+            <footer class="ut-pane-foot"><span class="ut-pane-foot-meta mo-vl-mono">@DraftMetrics</span></footer>
+        </section>
+
+        <section class="mo-vl-surface ut-pane" aria-labelledby="ut-output-heading">
+            <header class="ut-pane-head is-output @OutputRole.ToCssClass()">
+                <span class="mo-vl-tile @OutputRole.ToCssClass()">
+                    <MoIcon Icon="@(State.LastResult is null ? MoIcons.FileCode : MoIcons.CheckCheck)" Size="15px" />
+                </span>
+                <div class="ut-pane-title">
+                    <h2 id="ut-output-heading" tabindex="-1" @ref="_outputHeading">@L["TextJson:Output"]</h2>
+                    <span class="mo-vl-status @OutputRole.ToCssClass() ut-output-status">
+                        <span class="mo-vl-status-dot" aria-hidden="true"></span>@OutputStatus
+                    </span>
+                </div>
+                <div class="ut-pane-actions">
+                    <MoCopyButton AsCommand="true" Label="@L["Copy:Output"]" Value="@State.OutputText" />
+                    <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(State.OutputText.Length == 0)" @onclick="Reuse">
+                        <MoIcon Icon="@MoIcons.ArrowLeft" Size="13px" />@L["TextJson:UseOutputAsInput"]
+                    </button>
+                </div>
+            </header>
+
+            @if (State.LastResult is not null && (State.ErrorMessage is not null || State.HasInputChanges))
+            {
+                <div class="ut-pane-banner mo-vl-role--warning">
+                    <MoIcon Icon="@MoIcons.Info" Size="14px" />
+                    <span>@L[State.ErrorMessage is not null ? "TextJson:FailedOutputRetained" : "TextJson:DraftChanged"]</span>
+                    <button type="button" class="mo-vl-link" @onclick='() => OpenSheet("provenance")'>@L["Sheet:Provenance"]</button>
+                </div>
+            }
+
+            <div class="ut-pane-body">
+                <textarea class="ut-editor is-readonly @(!_wrapLines ? "is-nowrap" : null)" readonly spellcheck="false"
+                          aria-labelledby="ut-output-heading" placeholder="@L["TextJson:OutputPlaceholder"]" value="@State.OutputText"></textarea>
+            </div>
+            <footer class="ut-pane-foot">
+                @if (State.LastResult is { } result)
+                {
+                    <span class="ut-pane-foot-summary">@Summary(result)</span>
+                    <span class="ut-pane-foot-meta mo-vl-mono">@L["TextJson:ResultMetrics", result.InputLength, result.OutputLength]</span>
+                }
+                else
+                {
+                    <span class="ut-pane-foot-summary">@L["TextJson:LengthUnits"]</span>
+                }
+            </footer>
+        </section>
+    </div>
+
+    <span class="ut-visually-hidden" role="status" aria-live="polite">@_announcement</span>
+</UtilitiesWorkspace>
+
+<UtilitiesInspectorSheet IsTextPage="true" Sheet="@Sheet" OnDismiss="CloseSheet" OnTabChanged="ReplaceSheet" OnRestoreInput="RestoreInput" />
+
+@code {
+    [Parameter] public string? Sheet { get; set; }
+
+    private ElementReference _editors;
+    private ElementReference _inputEditor;
+    private ElementReference _outputHeading;
+    private ElementReference _errorHeading;
+    private FocusTarget? _pendingFocus;
+    private string? _announcement;
+    private long _focusRevision;
+    private bool _wrapLines = true;
+    private bool _disposed;
+
+    private bool IsEmpty => State.InputText.Length == 0 && State.LastResult is null && State.ErrorMessage is null;
+    private bool IsUnchanged => State.LastResult is { Operation: TextTransformOperation.DecodeEscapedText, DecodePasses: 0 };
+    private MoVisualRole OutputRole => State.LastResult is not { } ? State.ErrorMessage is null ? MoVisualRole.Neutral : MoVisualRole.Error
+        : State.ErrorMessage is not null || State.HasInputChanges ? MoVisualRole.Warning
+        : IsUnchanged ? MoVisualRole.Info : MoVisualRole.Success;
+
+    private string DraftMetrics
+    {
+        get
+        {
+            var lines = State.InputText.Length == 0 ? 0 : 1 + State.InputText.Count(character => character == '\n');
+            return L[lines == 1 ? "TextJson:DraftLine" : "TextJson:DraftLines", State.InputText.Length, lines];
+        }
+    }
+
+    private string OutputStatus
+    {
+        get
+        {
+            if (State.LastResult is not { } result)
+                return L[State.ErrorMessage is null ? "TextJson:NoAcceptedOutput" : "TextJson:FailedEmpty"];
+            var operation = OperationName(L, result.Operation);
+            if (State.ErrorMessage is not null) return L["TextJson:RetainedAfterError", operation];
+            if (State.HasInputChanges) return L["TextJson:OutputPrevious", operation];
+            return L[IsUnchanged ? "TextJson:OutputUnchanged" : "TextJson:OutputCurrent", operation];
+        }
+    }
+
+    private void OpenSheet(string tab) => SetSheet(tab, replace: false);
+    private void ReplaceSheet(string tab) => SetSheet(tab, replace: true);
+    private void CloseSheet() => SetSheet(null, replace: true);
+    private void SetSheet(string? tab, bool replace) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sheet", tab), replace: replace);
+
+    private void Execute(TextTransformOperation operation)
+    {
+        var result = State.Execute(operation);
+        _announcement = result.IsFailure() || State.LastResult is not { } accepted ? null : Summary(accepted);
+        RequestFocus(result.IsFailure() ? FocusTarget.Error : FocusTarget.Output);
+    }
+
+    private void Reuse()
+    {
+        State.UseOutputAsInput();
+        _announcement = L["Messages:OutputReused"];
+        RequestFocus(FocusTarget.Input);
+    }
+
+    private void Clear()
+    {
+        State.Clear();
+        _announcement = null;
+        RequestFocus(FocusTarget.Input);
+    }
+
+    private async Task RestoreInput((string Input, ElementReference DrawerHeading) snapshot)
+    {
+        try
+        {
+            const string modulePath = "./_content/Monica.Utilities.UI/UIUtilities/Components/TextTransformPanel.razor.js";
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", modulePath);
+            if (_disposed) return;
+            await module.InvokeVoidAsync("focusDraftAfterDismissal", snapshot.DrawerHeading, _inputEditor);
+        }
+        catch (JSDisconnectedException) { return; }
+        catch (OperationCanceledException) when (_disposed) { return; }
+
+        if (_disposed) return;
+        State.InputText = snapshot.Input;
+        CloseSheet();
+    }
+
+    private void RequestFocus(FocusTarget target)
+    {
+        _pendingFocus = target;
+        _focusRevision++;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_disposed || _pendingFocus is not { } target) return;
+        var revision = _focusRevision;
+        _pendingFocus = null;
+        try
+        {
+            if (target == FocusTarget.Output)
+            {
+                var bounds = await _editors.MudGetBoundingClientRectAsync();
+                if (_disposed || revision != _focusRevision || bounds.Width > 780) return;
+            }
+            var element = target switch
+            {
+                FocusTarget.Input => _inputEditor,
+                FocusTarget.Error => _errorHeading,
+                _ => _outputHeading
+            };
+            await element.FocusAsync();
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
+    }
+
+    internal static string OperationName(IStringLocalizer<UtilitiesResource> localizer, TextTransformOperation operation) => operation switch
+    {
+        TextTransformOperation.DecodeEscapedText => localizer["TextJson:Operations:DecodeEscapedText"],
+        TextTransformOperation.FormatJson => localizer["TextJson:Operations:FormatJson"],
+        TextTransformOperation.MinifyJson => localizer["TextJson:Operations:MinifyJson"],
+        _ => throw new ArgumentOutOfRangeException(nameof(operation))
+    };
+
+    private string Summary(TextTransformResult result) => result.Operation switch
+    {
+        TextTransformOperation.DecodeEscapedText when result.DecodePasses > 0 => L["TextJson:Summary:Decoded", result.DecodePasses],
+        TextTransformOperation.DecodeEscapedText => L["TextJson:Summary:DecodeUnchanged"],
+        TextTransformOperation.FormatJson when result.JsonStringLayersRemoved > 0 => L["TextJson:Summary:FormattedWithLayers", result.JsonStringLayersRemoved],
+        TextTransformOperation.FormatJson => L["TextJson:Summary:Formatted"],
+        TextTransformOperation.MinifyJson when result.JsonStringLayersRemoved > 0 => L["TextJson:Summary:MinifiedWithLayers", result.JsonStringLayersRemoved],
+        _ => L["TextJson:Summary:Minified"]
+    };
+
+    private static string Pressed(bool value) => value ? "true" : "false";
+    public void Dispose() => _disposed = true;
+    private enum FocusTarget { Input, Output, Error }
+}

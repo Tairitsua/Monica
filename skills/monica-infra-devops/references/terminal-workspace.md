@@ -1,5 +1,7 @@
 # Terminal workspace
 
+The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
+
 Use Terminal to execute a command in the Monica host's local process environment and inspect its retained output. This is a fresh shell for each command, not a PTY, remote connection, interactive shell, or stdin terminal.
 
 ## Compose the host

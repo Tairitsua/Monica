@@ -28,51 +28,63 @@
                 {
                     <MudAlert Severity="Severity.Warning" Icon="@MoIcons.Warning">@state.Error @L["Cleanup:StaleBody"]</MudAlert>
                 }
-                <div class="cleanup-filters">
-                    <span>@L["Cleanup:Scope"]</span>
-                    <div class="cleanup-owner-filter">
-                        <MudSelect T="string" Value="@(Owner ?? string.Empty)" ValueChanged="ChangeOwner" aria-label="@L["Cleanup:Owner"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Disabled="@state.Busy" AdornmentIcon="@MoIcons.ChevronDown">
-                            <MudSelectItem Value="@(string.Empty)">@L["Cleanup:AllOwners"]</MudSelectItem>
-                            @foreach (var owner in state.Snapshot?.Owners ?? []) { <MudSelectItem Value="@owner">@owner</MudSelectItem> }
-                        </MudSelect>
+                <section class="cleanup-signature" aria-label="@L["Cleanup:Readiness"]">
+                    <div class="cleanup-filters">
+                        <span>@L["Cleanup:Scope"]</span>
+                        <div class="cleanup-owner-filter">
+                            <MudSelect T="string" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Value="@(Owner ?? string.Empty)" ValueChanged="ChangeOwner" aria-label="@L["Cleanup:Owner"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Disabled="@state.Busy" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                                <MudSelectItem Value="@(string.Empty)">@L["Cleanup:AllOwners"]</MudSelectItem>
+                                @foreach (var owner in state.Snapshot?.Owners ?? []) { <MudSelectItem Value="@owner">@owner</MudSelectItem> }
+                            </MudSelect>
+                        </div>
+                        <div class="cleanup-search">
+                            <MudTextField T="string" Value="@_search" ValueChanged="@(value => _search = value)" Placeholder="@L["Cleanup:Search"]" aria-label="@L["Cleanup:Search"]" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="300" OnDebounceIntervalElapsed="SearchChanged" OnKeyDown="SearchKey" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
+                        </div>
+                        @if (Owner is not null || !string.IsNullOrEmpty(Search) || Query.State is not null)
+                        {
+                            <MudButton Size="Size.Small" OnClick="ResetFilters">@L["Cleanup:ResetFilters"]</MudButton>
+                        }
                     </div>
-                    <div class="cleanup-search">
-                        <MudTextField T="string" Value="@_search" ValueChanged="@(value => _search = value)" Placeholder="@L["Cleanup:Search"]" aria-label="@L["Cleanup:Search"]" Variant="Variant.Outlined" Margin="Margin.Dense" DebounceInterval="300" OnDebounceIntervalElapsed="SearchChanged" OnKeyDown="SearchKey" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
-                    </div>
-                    @if (Owner is not null || !string.IsNullOrEmpty(Search) || Query.State is not null)
+                    @if (state.Snapshot is { } signatureSnapshot)
                     {
-                        <MudButton Size="Size.Small" OnClick="ResetFilters">@L["Cleanup:ResetFilters"]</MudButton>
+                        <div class="cleanup-signature__body">
+                            <div class="cleanup-decision">
+                                <p class="cleanup-display-label">@L["Cleanup:ReadyCount"]</p>
+                                <div class="cleanup-number">@signatureSnapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.Ready)<small>@L["Cleanup:DefinitionsUnit"]</small></div>
+                                <p class="cleanup-population">@L["Cleanup:Coverage", signatureSnapshot.Counts.Values.Sum(), signatureSnapshot.ScopeDefinitionCount]</p>
+                                <p class="cleanup-finding">
+                                    <MoRichFinding Template="@L["Cleanup:Finding"].Value"
+                                                   Values="@([CountMark(signatureSnapshot, JobDefinitionCleanupState.Ready),
+                                                              CountMark(signatureSnapshot, JobDefinitionCleanupState.Queued),
+                                                              CountMark(signatureSnapshot, JobDefinitionCleanupState.Running),
+                                                              CountMark(signatureSnapshot, JobDefinitionCleanupState.OwnerUnconfirmed)])" />
+                                </p>
+                                <div class="cleanup-ready-action"><MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@MoIcons.ListChecks" Disabled="@(!state.CanWrite || state.Busy || !signatureSnapshot.Items.Any(item => item.State == JobDefinitionCleanupState.Ready))" OnClick="SelectReady">@L["Cleanup:SelectReady"]</MudButton></div>
+                            </div>
+                            <div class="cleanup-lanes">
+                                <p>@L["Cleanup:MarksCoverage", signatureSnapshot.Items.Count, signatureSnapshot.TotalCount]</p>
+                                @foreach (var kind in DefinitionCleanupPresentation.States)
+                                {
+                                    <div class="cleanup-lane @DefinitionCleanupPresentation.Role(kind).ToCssClass() @(Query.State == kind ? "is-active" : null)" data-state="@kind">
+                                        <button class="cleanup-lane-label" type="button" aria-pressed="@((Query.State == kind).ToString().ToLowerInvariant())" @onclick="@(() => FilterState(Query.State == kind ? null : kind))">
+                                            <span class="cleanup-role-tile"><MoIcon Icon="@DefinitionCleanupPresentation.Icon(kind)" Size="16px" /></span>
+                                            <span><b>@Label(kind)</b><small>@Reason(kind)</small></span><strong>@signatureSnapshot.Counts.GetValueOrDefault(kind)</strong>
+                                        </button>
+                                        <div class="cleanup-marks">
+                                            @foreach (var item in signatureSnapshot.Items.Where(item => item.State == kind))
+                                            {
+                                                <button type="button" class="cleanup-mark" aria-label="@L["Cleanup:InspectNamed", item.Definition?.Declaration.JobName ?? item.Id.JobKey]" title="@(item.Id.OwnerKey + " / " + item.Id.JobKey)" @onclick="@(() => Inspect(item.Id))"><i aria-hidden="true"></i></button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
                     }
-                </div>
+                    else if (state.Busy) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Cleanup:Loading"]" /> }
+                </section>
                 @if (state.Snapshot is { } snapshot)
                 {
-                    <section class="cleanup-signature" aria-label="@L["Cleanup:Readiness"]">
-                        <div class="cleanup-decision">
-                            <p class="cleanup-display-label">@L["Cleanup:ReadyCount"]</p>
-                            <div class="cleanup-number">@snapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.Ready)<small>@L["Cleanup:DefinitionsUnit"]</small></div>
-                            <p class="cleanup-population">@L["Cleanup:Coverage", snapshot.Counts.Values.Sum(), snapshot.ScopeDefinitionCount]</p>
-                            <p class="cleanup-finding">@L["Cleanup:Finding", snapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.Ready), snapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.Queued), snapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.Running), snapshot.Counts.GetValueOrDefault(JobDefinitionCleanupState.OwnerUnconfirmed)]</p>
-                            <div class="cleanup-ready-action"><MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@MoIcons.ListChecks" Disabled="@(!state.CanWrite || state.Busy || !snapshot.Items.Any(item => item.State == JobDefinitionCleanupState.Ready))" OnClick="SelectReady">@L["Cleanup:SelectReady"]</MudButton></div>
-                        </div>
-                        <div class="cleanup-lanes">
-                            <p>@L["Cleanup:MarksCoverage", snapshot.Items.Count, snapshot.TotalCount]</p>
-                            @foreach (var kind in DefinitionCleanupPresentation.States)
-                            {
-                                <div class="cleanup-lane @DefinitionCleanupPresentation.Role(kind).ToCssClass()" data-state="@kind">
-                                    <button class="cleanup-lane-label" type="button" @onclick="@(() => FilterState(kind))">
-                                        <span class="cleanup-role-tile"><MoIcon Icon="@DefinitionCleanupPresentation.Icon(kind)" Size="16px" /></span>
-                                        <span><b>@Label(kind)</b><small>@Reason(kind)</small></span><strong>@snapshot.Counts.GetValueOrDefault(kind)</strong>
-                                    </button>
-                                    <div class="cleanup-marks">
-                                        @foreach (var item in snapshot.Items.Where(item => item.State == kind))
-                                        {
-                                            <button type="button" class="cleanup-mark" aria-label="@L["Cleanup:InspectNamed", item.Definition?.Declaration.JobName ?? item.Id.JobKey]" title="@(item.Id.OwnerKey + " / " + item.Id.JobKey)" @onclick="@(() => Inspect(item.Id))"><i aria-hidden="true"></i></button>
-                                        }
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    </section>
                     <section class="cleanup-inventory">
                         <header>
                             <h2>@L["Cleanup:Inventory"] <small>@snapshot.TotalCount</small></h2>
@@ -97,14 +109,17 @@
                             <RowTemplate Context="item">
                                 <MudTd Class="cleanup-check-cell"><MudCheckBox T="bool" Value="@state.Selected.Contains(item.Id)" ValueChanged="@(value => Toggle(item.Id, value))" Size="Size.Small" Disabled="@(!state.CanWrite || state.Busy || (state.Selected.Count >= 100 && !state.Selected.Contains(item.Id)))" aria-label="@L["Cleanup:SelectNamed", item.Id.JobKey]" /></MudTd>
                                 <MudTd Class="cleanup-job-cell"><div class="cleanup-identity"><button type="button" @onclick="@(() => Inspect(item.Id))">@item.Definition?.Declaration.JobName</button><code>@item.Id.OwnerKey</code><span>@item.Id.JobKey</span></div></MudTd>
-                                <MudTd DataLabel="@L["Cleanup:Declaration"]"><div class="cleanup-evidence"><span class="cleanup-status @DefinitionCleanupPresentation.DeclarationRole(item).ToCssClass()">@DefinitionCleanupPresentation.Declaration(L, item)</span><small>@L[item.Definition?.IsPresent == true ? "Cleanup:LastObserved" : "Cleanup:AbsentSince"]</small><time>@Timestamp(item)</time></div></MudTd>
+                                <MudTd DataLabel="@L["Cleanup:Declaration"]"><div class="cleanup-evidence"><div class="cleanup-evidence__badges">
+                                    <span class="cleanup-status cleanup-status--pill @DefinitionCleanupPresentation.Role(item.State).ToCssClass()">@Label(item.State)</span>
+                                    <span class="cleanup-evidence__declaration">@DefinitionCleanupPresentation.Declaration(L, item)</span>
+                                </div><small>@L[item.Definition?.IsPresent == true ? "Cleanup:LastObserved" : "Cleanup:AbsentSince"]</small><time>@Timestamp(item)</time></div></MudTd>
                                 <MudTd DataLabel="@L["Cleanup:Activity"]"><div class="cleanup-active">
                                     @if (item.QueuedCount > 0) { <span><MoValueMark Role="MoVisualRole.Warning">@item.QueuedCount</MoValueMark>@L["Cleanup:Queued"]</span> }
                                     @if (item.RunningCount > 0) { <span><MoValueMark Role="MoVisualRole.Info">@item.RunningCount</MoValueMark>@L["Cleanup:Running"]</span> }
                                     @if (item.QueuedCount == 0 && item.RunningCount == 0) { <span class="cleanup-muted">@L["Cleanup:NoActive"]</span> }
                                 </div></MudTd>
                                 <MudTd DataLabel="@L["Cleanup:History"]" Class="cleanup-history-cell"><div class="cleanup-history"><b>@item.HistoryCount</b><small>@L["Cleanup:TerminalExecutions"]</small></div></MudTd>
-                                <MudTd DataLabel="@L["Cleanup:NextStep"]"><MudButton Size="Size.Small" Variant="Variant.Outlined" EndIcon="@MoIcons.ArrowRight" OnClick="@(() => Inspect(item.Id))">@L["Cleanup:Inspect"]</MudButton></MudTd>
+                                <MudTd DataLabel="@L["Cleanup:NextStep"]"><MudButton Size="Size.Small" Variant="Variant.Outlined" EndIcon="@MoIcons.ChevronRight" OnClick="@(() => Inspect(item.Id))">@L["Cleanup:Inspect"]</MudButton></MudTd>
                             </RowTemplate>
                             <NoRecordsContent><div class="cleanup-empty"><MoIcon Icon="@MoIcons.Archive" Size="32px" /><h3>@L[snapshot.ScopeDefinitionCount == 0 ? "Cleanup:EmptyScope" : snapshot.Counts.Values.Sum() == 0 && Owner is null && string.IsNullOrEmpty(Search) ? "Cleanup:NoCandidates" : "Cleanup:NoMatches"]</h3><p>@L["Cleanup:EmptyBody"]</p><MudButton Variant="Variant.Outlined" OnClick="ResetFilters">@L["Cleanup:ResetFilters"]</MudButton></div></NoRecordsContent>
                         </MudTable>
@@ -125,9 +140,13 @@
                         </section>
                     }
                 }
-                else if (state.Busy) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Cleanup:Loading"]" /> }
             }
         </div>
         <DefinitionCleanupEvidence Open="@IsInspecting" OpenChanged="InspectorVisibilityChanged" Item="@Inspected" CanMaintain="@(state.CanWrite && !state.Busy)" PreviewRequested="PreviewItemAsync" RetirementRequested="RetireOwnerAsync" />
     </SchedulerAccessBoundary>
+}
+
+@code {
+    private RenderFragment CountMark(JobDefinitionCleanupSnapshot snapshot, JobDefinitionCleanupState kind) =>
+        @<MoValueMark Role="@(snapshot.Counts.GetValueOrDefault(kind) == 0 ? MoVisualRole.Neutral : DefinitionCleanupPresentation.Role(kind))">@snapshot.Counts.GetValueOrDefault(kind).ToString("N0")</MoValueMark>;
 }

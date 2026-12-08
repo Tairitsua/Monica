@@ -1,0 +1,204 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+@{
+    var credentialId = Route.Credential;
+    var repositoryId = Route.Repository;
+    var eventId = Route.Event;
+    var entry = Guid.TryParse(eventId, out var identity)
+        ? (DetailHistory?.Entries ?? Model.Events).FirstOrDefault(item => item.Id == identity) : null;
+    var repository = RepoDetail;
+    var credential = Model.Credentials.FirstOrDefault(item => GitWorkspaceModel.Ids.Equals(item.Info.Id, credentialId));
+    var isRepository = repositoryId is not null && eventId is null && credentialId is null;
+    var isNested = repositoryId is not null && !isRepository;
+    var repoHasError = repository is not null && (repository.State == GitRepositorySyncState.Failed
+        || repository.State == GitRepositorySyncState.NotReady && !string.IsNullOrWhiteSpace(repository.LastError));
+    var subject = credentialId ?? (entry is not null ? $"{Text.Safe(entry.RepositoryId)} · {entry.Id:N}" : eventId ?? repositoryId);
+    var tileIcon = credentialId is not null ? MoIcons.Key : eventId is not null ? MoIcons.History : MoIcons.FileCode;
+    var tileRole = credentialId is not null
+        ? credential is null ? (Model.CanCheckReferences ? MoVisualRole.Error : MoVisualRole.Neutral)
+            : credential.Info.HasSecret ? MoVisualRole.Primary : MoVisualRole.Warning
+        : eventId is not null ? entry is null ? MoVisualRole.Warning : GitWorkspaceModel.Role(entry.Outcome)
+        : repository is null ? MoVisualRole.Neutral
+            : repository.IsAvailable && repository.IsDirty && !repoHasError ? MoVisualRole.Warning
+            : GitWorkspaceModel.Role(repository.State, repoHasError);
+    var title = credentialId is not null ? Text.T("GitWorkbench:SheetCredEyebrow") : eventId is not null
+        ? Text.T("GitWorkbench:SheetEventEyebrow") : Text.T("GitWorkbench:SheetRepoEyebrow");
+}
+
+<MoSideSheet Open="@Route.HasEvidence" Title="@title" Width="520px" Compact="true" InsetHeader="true"
+             FocusCloseOnOpen="true" CloseLabel="@Text.T("GitWorkbench:Close")" DismissRequested="Close">
+    <TitleContent>
+        <div class="git-evidence-heading">
+            @if (isNested)
+            {
+                <a class="git-sheet-back" href="@Route.InspectRepository(Text.Safe(repositoryId))" aria-label="@Text.T("GitWorkbench:Back")"
+                   title="@Text.T("GitWorkbench:Back")"><MoIcon Icon="@MoIcons.ChevronLeft" Size="19px" /></a>
+            }
+            else
+            {
+                <span class="mo-vl-tile @tileRole.ToCssClass()" aria-hidden="true"><MoIcon Icon="@tileIcon" Size="17px" /></span>
+            }
+            <div class="git-evidence-title">
+                <div class="git-evidence-eyebrow"><span>@title</span></div>
+                <h2 class="mo-vl-mono">@Text.Display(subject)</h2>
+                <div class="git-evidence-tags">
+                    @if (entry is not null && credentialId is null)
+                    {
+                        <GitStatus Label="@Text.Outcome(entry.Outcome)" Role="@GitWorkspaceModel.Role(entry.Outcome)" />
+                        <span class="mo-vl-capsule mo-vl-capsule--outline">@Text.Trigger(entry.Trigger)</span>
+                    }
+                    else if (credentialId is not null && credential is not null)
+                    {
+                        <span class="mo-vl-capsule @(credential.Info.AuthenticationType == GitAuthenticationType.Token ? "mo-vl-role--primary" : "mo-vl-role--info")">@Text.Auth(credential.Info.AuthenticationType)</span>
+                        <GitStatus Label="@Text.T(credential.Info.HasSecret ? "GitWorkbench:SecretPresent" : "GitWorkbench:SecretAbsent")"
+                                   Role="@(credential.Info.HasSecret ? MoVisualRole.Success : MoVisualRole.Warning)" />
+                    }
+                    else if (credentialId is not null && Model.CanCheckReferences)
+                    {
+                        <GitStatus Label="@Text.T("GitWorkbench:MissingCredInline")" Role="MoVisualRole.Error" />
+                    }
+                    else if (isRepository && repository is not null)
+                    {
+                        <GitStatus Label="@Text.Status(repository.State)" Role="@GitWorkspaceModel.Role(repository.State, repoHasError)" />
+                        @if (repository.IsAvailable && repository.IsDirty)
+                        {
+                            <GitStatus Label="@Text.T("GitWorkbench:DirtyChip")" Role="MoVisualRole.Warning" />
+                        }
+                        @if (!string.IsNullOrWhiteSpace(repository.Provider))
+                        {
+                            <span class="mo-vl-capsule mo-vl-capsule--outline">@Text.Safe(repository.Provider)</span>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </TitleContent>
+    <HeaderContent>
+        <div class="git-evidence-actions">
+            @if (isRepository && repository is not null)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" DropShadow="false"
+                           Disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
+                           OnClick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="15px" />@Text.T("GitWorkbench:SyncWorkingCopy")
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@Workspace.IsBusy"
+                           OnClick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteLocalCopy")</MudButton>
+                <MoCopyButton Value="@Text.Safe(repository.ResolvedLocalPath)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
+            }
+            else if (credentialId is not null)
+            {
+                @if (Route.Path != GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials))
+                {
+                    <MudButton Href="@GitWorkspaceRoute.CredentialPage(Text.Safe(credentialId))" Variant="Variant.Outlined" Size="Size.Small">
+                        @Text.T("GitWorkbench:OpenInCredentials")
+                    </MudButton>
+                }
+                <MudButton Href="@GitWorkspaceRoute.RepositoriesForCredential(Text.Safe(credentialId))" Variant="Variant.Outlined" Size="Size.Small">
+                    @Text.T("GitWorkbench:OpenInRepositories")
+                </MudButton>
+                <MoCopyButton Value="@Text.Safe(credentialId)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
+            }
+            else if (entry is not null)
+            {
+                <MudButton Href="@Route.InspectRepository(Text.Safe(entry.RepositoryId))" Variant="Variant.Filled" Color="Color.Primary"
+                           Size="Size.Small" DropShadow="false">@Text.T("GitWorkbench:SheetOpenRepoCta")</MudButton>
+                <MoCopyButton Value="@Text.EventMessage(entry)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
+            }
+        </div>
+    </HeaderContent>
+    <ChildContent>
+        <div class="git-evidence" @ref="_body">
+            @if (credentialId is not null)
+            {
+                <GitCredentialEvidence CredentialId="@credentialId" Model="Model" Workspace="Workspace" Route="Route" Text="Text" />
+            }
+            else if (eventId is not null)
+            {
+                @if (entry is not null)
+                {
+                    var reference = Model.References.FirstOrDefault(item => GitWorkspaceModel.Ids.Equals(item.RepositoryId, entry.RepositoryId));
+                    <GitSyncEventEvidence Entry="entry" CredentialId="@(reference?.CredentialId ?? repository?.CredentialId)" Route="Route" Text="Text" />
+                }
+                else if (Workspace.IsLoading || LoadingRepo)
+                {
+                    <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" />@Text.T("GitWorkbench:LoadingHistory")</MoContentState>
+                }
+                else
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Warning"
+                                       Title="@Text.T(Workspace.HistoryFailure is null && DetailHistoryError is null ? "GitWorkbench:SheetUnknownEvent" : "GitWorkbench:HistoryUnavailable", Text.Safe(eventId))">
+                        @(DetailHistoryError is { } detail ? Text.Safe(detail) : Text.T("GitWorkbench:SheetUnknownEventBody"))
+                    </MoSemanticCallout>
+                }
+            }
+            else if (isRepository)
+            {
+                @if (repository is not null && !LoadingRepo)
+                {
+                    <GitRepositoryEvidence Repository="repository" Workspace="Workspace" Model="Model" Text="Text" Route="Route"
+                                           History="@(DetailHistory ?? Workspace.History)" HistoryError="@DetailHistoryError" />
+                }
+                else if (LoadingRepo || Workspace.IsLoading)
+                {
+                    <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" />@Text.T("GitWorkbench:LoadingRepositories")</MoContentState>
+                }
+                else
+                {
+                    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@Text.T("GitWorkbench:SheetUnknownRepo", Text.Safe(repositoryId))">
+                        @Text.T("GitWorkbench:SheetUnknownRepoBody")
+                        @if (!string.IsNullOrWhiteSpace(RepositoryError)) { <p>@Text.Safe(RepositoryError)</p> }
+                    </MoSemanticCallout>
+                }
+            }
+        </div>
+    </ChildContent>
+</MoSideSheet>
+
+@code {
+    /// <summary>Current command and read state.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceController Workspace { get; set; } = default!;
+    /// <summary>Accepted related evidence.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceModel Model { get; set; } = default!;
+    /// <summary>Localized Git evidence vocabulary.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceText Text { get; set; } = default!;
+    /// <summary>Selection and cross-links for this evidence surface.</summary>
+    [Parameter, EditorRequired] public GitWorkspaceRoute Route { get; set; } = default!;
+    /// <summary>Accepted specific worktree requested by the operator.</summary>
+    [Parameter] public GitRepositoryStatus? RepoDetail { get; set; }
+    /// <summary>True while the exact worktree is being inspected.</summary>
+    [Parameter] public bool LoadingRepo { get; set; }
+    /// <summary>Failure details for a targeted repository read.</summary>
+    [Parameter] public string? RepositoryError { get; set; }
+    /// <summary>A history read on demand from a metadata-only view.</summary>
+    [Parameter] public GitSyncHistorySnapshot? DetailHistory { get; set; }
+    /// <summary>Failure details when opening a targeted worktree's history.</summary>
+    [Parameter] public string? DetailHistoryError { get; set; }
+    /// <summary>Clears the accepted evidence selection from the route.</summary>
+    [Parameter] public EventCallback Close { get; set; }
+    /// <summary>Requests a frozen single-target command confirmation.</summary>
+    [Parameter] public EventCallback<(GitCommandKind Kind, GitRepositoryStatus Repository)> Command { get; set; }
+
+    private ElementReference _body;
+    private (string? Repository, string? Event, string? Credential) _previousSelection;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var selection = (Route.Repository, Route.Event, Route.Credential);
+        if (selection == _previousSelection) return;
+        var wasOpen = _previousSelection is not (null, null, null);
+        _previousSelection = selection;
+
+        if (!wasOpen || !Route.HasEvidence) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DevOps.UI/Git/git-activity.js");
+            await module.InvokeVoidAsync("resetEvidenceBody", _body);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The closed circuit has already retired the portal.
+        }
+    }
+}

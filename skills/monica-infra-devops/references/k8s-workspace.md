@@ -1,5 +1,7 @@
 # K8S operations
 
+The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
+
 Use the K8S workspace to inspect namespaces and resources, review concrete restart or replica plans, and execute them through the host's configured remote kubectl connection.
 
 ```csharp
