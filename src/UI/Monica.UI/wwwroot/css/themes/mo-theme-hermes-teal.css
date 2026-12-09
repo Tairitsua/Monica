@@ -1,23 +1,18 @@
 /* Monica Hermes Teal Theme - Hermes Agent inspired editorial dashboard */
 
 @font-face {
-    font-family: 'Mondwest';
-    src: url('../../fonts/Mondwest-Regular.woff2') format('woff2');
-    font-weight: 400;
+    font-family: 'MoHermesBody';
+    src: url('../../fonts/MonicaEditorialSans-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 900;
     font-display: swap;
 }
 
 @font-face {
-    font-family: 'RulesCompressed';
-    src: url('../../fonts/RulesCompressed-Regular.woff2') format('woff2');
-    font-weight: 400;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: 'RulesCompressed';
-    src: url('../../fonts/RulesCompressed-Medium.woff2') format('woff2');
-    font-weight: 500;
+    font-family: 'MoHermesDisplay';
+    src: url('../../fonts/Oswald-Variable.woff2') format('woff2');
+    font-style: normal;
+    font-weight: 200 700;
     font-display: swap;
 }
 
@@ -29,14 +24,14 @@
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 36%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 62%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 84%, transparent);
-    --mo-hermes-content-font: 'Mondwest', 'Noto Serif SC', Georgia, serif;
-    --mo-hermes-compressed-font: 'RulesCompressed', 'Noto Serif SC', 'Arial Narrow', sans-serif;
+    --mo-hermes-content-font: 'MoHermesBody', 'Noto Serif SC', sans-serif;
+    --mo-hermes-compressed-font: 'MoHermesDisplay', 'Noto Serif SC', 'Arial Narrow', sans-serif;
     --mo-hermes-shadow: var(--mud-elevation-8);
     --mo-nav-menu-border-radius: 0px;
     --mo-appbar-backdrop-filter: blur(12px);
     --mo-appbar-gap: 20px;
     --mo-appbar-menu-item-border-radius: 0px;
-    --mo-appbar-menu-item-font-family: var(--mo-hermes-content-font);
+    --mo-appbar-menu-item-font-family: var(--mo-hermes-compressed-font);
     --mo-appbar-menu-item-font-size: 0.8rem;
     --mo-appbar-menu-item-font-weight: 400;
     --mo-appbar-menu-item-letter-spacing: 0.12em;

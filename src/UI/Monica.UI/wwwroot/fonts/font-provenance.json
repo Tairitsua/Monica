@@ -6,8 +6,8 @@
     "fonttools": "4.64.0",
     "brotli": "1.1.0"
   },
-  "scope": "Shared runtime families, the managed CJK subsets, and theme fonts whose pinned upstream source is verified; unreferenced legacy download shards were removed.",
-  "recipe": "TTFont(recalcTimestamp=False); WOFF2 full conversion; Playfair identity rename only; retain source timestamps, outlines, cmap, variation data, metrics and license records. CJK subsets run skills/monica-ui-development/scripts/subset_ui_font.py --charset gb2312 on the pinned source; retained glyphs keep source outlines, metrics, cmap entries, variation data and license records.",
+  "scope": "Shared runtime families, the managed CJK subsets, and theme fonts whose pinned upstream source is verified; unreferenced legacy download shards and licensed theme faces without redistribution rights were removed.",
+  "recipe": "TTFont(recalcTimestamp=False); WOFF2 full conversion; Playfair and Mona Sans identity renames only; retain source timestamps, outlines, cmap, variation data, metrics and license records. CJK subsets run skills/monica-ui-development/scripts/subset_ui_font.py --charset gb2312 on the pinned source; retained glyphs keep source outlines, metrics, cmap entries, variation data and license records.",
   "fonts": [
     {
       "family": "Playfair Display",
@@ -400,6 +400,101 @@
         "source_variation_data_identical": true,
         "copyright_license_records_unchanged": true,
         "reserved_name_removed_from_identity_records": false
+      }
+    },
+    {
+      "family": "Oswald",
+      "file": "Oswald-Variable.woff2",
+      "css_aliases": [
+        "MoHermesDisplay"
+      ],
+      "source": {
+        "source_path": "ofl/oswald/Oswald[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/oswald/Oswald%5Bwght%5D.ttf",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817",
+        "bytes": 172088
+      },
+      "license": {
+        "file": "licenses/Oswald-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/oswald/OFL.txt",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "0687c51a3126ae6963389181135a2eaea02f2e88f31230d27409952f28e84da5",
+        "line_endings": "LF; the upstream file uses CRLF"
+      },
+      "conversion": "Complete variable WOFF2; no glyph subsetting or metrics overrides. Preserve source internal names.",
+      "css_stretch": "normal",
+      "audit": {
+        "sha256": "6bbc262410618b85e3d3154309cad8346a9e3c3085a61d04b3710a4cf2831f4d",
+        "bytes": 72104,
+        "cmap_codepoints": 850,
+        "ascii_letters": 52,
+        "ascii_printable": 95,
+        "axes": [
+          {
+            "tag": "wght",
+            "min": 200.0,
+            "default": 400.0,
+            "max": 700.0
+          }
+        ],
+        "internal_family": "Oswald",
+        "source_cmap_identical": true,
+        "source_metrics_identical": true,
+        "source_outlines_identical": true,
+        "source_variation_data_identical": true,
+        "copyright_license_records_unchanged": true,
+        "reserved_name_removed_from_identity_records": false
+      }
+    },
+    {
+      "family": "Mona Sans",
+      "file": "MonicaEditorialSans-Variable.woff2",
+      "css_aliases": [
+        "MoHermesBody"
+      ],
+      "source": {
+        "source_path": "ofl/monasans/MonaSans[wdth,wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/monasans/MonaSans%5Bwdth%2Cwght%5D.ttf",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "fd6e79634b5ae804a45aac7e2e3c2a325b41291fba59034f4732b0135b8475b3",
+        "bytes": 349140
+      },
+      "license": {
+        "file": "licenses/MonaSans-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/monasans/OFL.txt",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "9261dcb61fb5e3c587d50d7a9fdae12bc7422d8822d7ac06b8f34550479575de"
+      },
+      "conversion": "Complete variable WOFF2; no glyph subsetting or metrics overrides. Rename primary and variable-instance identity records to Monica Editorial Sans (reserved font name \"Mona\").",
+      "css_stretch": "normal (source wdth default 100)",
+      "audit": {
+        "sha256": "22fe0fa0942bb3991ce23c8d505d9aa83c81134af9e698e0211b0497ab86f6c1",
+        "bytes": 170928,
+        "cmap_codepoints": 546,
+        "ascii_letters": 52,
+        "ascii_printable": 95,
+        "axes": [
+          {
+            "tag": "wdth",
+            "min": 75.0,
+            "default": 100.0,
+            "max": 125.0
+          },
+          {
+            "tag": "wght",
+            "min": 200.0,
+            "default": 200.0,
+            "max": 900.0
+          }
+        ],
+        "internal_family": "Monica Editorial Sans ExtraLight",
+        "source_cmap_identical": true,
+        "source_metrics_identical": true,
+        "source_outlines_identical": true,
+        "source_variation_data_identical": true,
+        "copyright_license_records_unchanged": true,
+        "reserved_name_removed_from_identity_records": true
       }
     }
   ]

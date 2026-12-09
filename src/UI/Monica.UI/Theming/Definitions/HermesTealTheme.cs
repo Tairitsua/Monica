@@ -208,14 +208,15 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
 
     private static Typography CreateTypography()
     {
-        var editorialFamily = new[] { "Mondwest", "Noto Serif SC", "Georgia", "serif" };
-        var compressedFamily = new[] { "RulesCompressed", "Noto Serif SC", "Arial Narrow", "sans-serif" };
+        // Oswald and a renamed Mona Sans derivative (reserved font name) follow the upstream dashboard's OFL replacement.
+        var contentFamily = new[] { "MoHermesBody", "Noto Serif SC", "sans-serif" };
+        var displayFamily = new[] { "MoHermesDisplay", "Noto Serif SC", "Arial Narrow", "sans-serif" };
 
         return new Typography
         {
             Default = new DefaultTypography
             {
-                FontFamily = editorialFamily,
+                FontFamily = contentFamily,
                 FontSize = "0.95rem",
                 FontWeight = "400",
                 LineHeight = "1.55",
@@ -223,7 +224,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             H1 = new H1Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = displayFamily,
                 FontSize = "3rem",
                 FontWeight = "400",
                 LineHeight = "1.05",
@@ -231,7 +232,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             H2 = new H2Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = displayFamily,
                 FontSize = "2.5rem",
                 FontWeight = "400",
                 LineHeight = "1.08",
@@ -239,7 +240,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             H3 = new H3Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = displayFamily,
                 FontSize = "2rem",
                 FontWeight = "400",
                 LineHeight = "1.12",
@@ -247,7 +248,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             H4 = new H4Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = displayFamily,
                 FontSize = "1.5rem",
                 FontWeight = "500",
                 LineHeight = "1.2",
@@ -255,7 +256,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             H5 = new H5Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = displayFamily,
                 FontSize = "1.125rem",
                 FontWeight = "600",
                 LineHeight = "1.3",
@@ -263,7 +264,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             H6 = new H6Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = displayFamily,
                 FontSize = "1rem",
                 FontWeight = "600",
                 LineHeight = "1.35",
@@ -271,7 +272,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Subtitle1 = new Subtitle1Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = contentFamily,
                 FontSize = "1rem",
                 FontWeight = "400",
                 LineHeight = "1.55",
@@ -279,7 +280,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Subtitle2 = new Subtitle2Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = contentFamily,
                 FontSize = "0.875rem",
                 FontWeight = "400",
                 LineHeight = "1.45",
@@ -287,7 +288,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Body1 = new Body1Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = contentFamily,
                 FontSize = "1rem",
                 FontWeight = "400",
                 LineHeight = "1.65",
@@ -295,7 +296,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Body2 = new Body2Typography
             {
-                FontFamily = editorialFamily,
+                FontFamily = contentFamily,
                 FontSize = "0.875rem",
                 FontWeight = "400",
                 LineHeight = "1.55",
@@ -303,7 +304,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Button = new ButtonTypography
             {
-                FontFamily = editorialFamily,
+                FontFamily = contentFamily,
                 FontSize = "0.8125rem",
                 FontWeight = "400",
                 LineHeight = "1.35",
@@ -312,7 +313,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Caption = new CaptionTypography
             {
-                FontFamily = compressedFamily,
+                FontFamily = displayFamily,
                 FontSize = "0.72rem",
                 FontWeight = "400",
                 LineHeight = "1.2",
@@ -321,7 +322,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             },
             Overline = new OverlineTypography
             {
-                FontFamily = compressedFamily,
+                FontFamily = displayFamily,
                 FontSize = "0.68rem",
                 FontWeight = "500",
                 LineHeight = "1.1",

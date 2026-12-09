@@ -12,5 +12,5 @@
 :root[data-theme="hermes-teal-dark"] .mo-markdown-style-default .mud-markdown-body,
 .mo-theme-hermes-teal-light .mo-markdown-style-default .mud-markdown-body,
 .mo-theme-hermes-teal-dark .mo-markdown-style-default .mud-markdown-body {
-    font-family: 'Mondwest', 'Noto Serif SC', Georgia, serif;
+    font-family: 'MoHermesBody', 'Noto Serif SC', sans-serif;
 }
