@@ -20,6 +20,7 @@ using Monica.Core.Results;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.ApplicationModel.ModelQuery.Annotations;
+using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Services;
@@ -71,6 +72,7 @@ public sealed class ModelQueryCrudIntegrationTests
     [InlineData("/model-query-crud/records")]
     [InlineData("/model-query-crud/records?DisablePage=true")]
     [InlineData("/model-query-crud/records?DisablePage=true&IncludeFields=code")]
+    [InlineData("/model-query-crud/records?IncludeFields=code&Features=Distinct")]
     [InlineData("/api/catalog-fixture/1")]
     public async Task CrudRead_WhenHttpRequestIsAborted_ShouldCancelThePendingDatabaseRead(string route)
     {
@@ -205,6 +207,13 @@ public sealed class ModelQueryCrudIntegrationTests
         var quotedRow = Assert.Single(quotedJson.RootElement.GetProperty("data").GetProperty("items").EnumerateArray());
         Assert.Equal("AX300", quotedRow.GetProperty("number").GetString());
 
+        using var numeric = await client.GetAsync("/model-query-crud/records?IncludeFields=code&Filter=" +
+            Uri.EscapeDataString("Id in \"1,3\" and Id like \"3\""), token);
+        numeric.EnsureSuccessStatusCode();
+        using var numericJson = JsonDocument.Parse(await numeric.Content.ReadAsStringAsync(token));
+        Assert.Equal("AX300", Assert.Single(numericJson.RootElement.GetProperty("data").GetProperty("items").EnumerateArray())
+            .GetProperty("number").GetString());
+
         using var deleted = await client.GetAsync(
             "/model-query-crud/records?Filter=removed%20%3D%20%22true%22&IncludeFields=code", token);
         var deletedBody = await deleted.Content.ReadAsStringAsync(token);
@@ -237,6 +246,8 @@ public sealed class ModelQueryCrudIntegrationTests
     [InlineData("Id desc", 4, 3, 2, 1)]
     [InlineData("Id asc", 1, 2, 3, 4)]
     [InlineData("Region desc, Number asc", 1, 3, 2, 4)]
+    [InlineData("region DESCENDING, number ASCENDING", 1, 3, 2, 4)]
+    [InlineData("number.length desc, id ascending", 1, 2, 3, 4)]
     public async Task Cursor_ShouldContinueTheEffectiveOrder(string sorting, params int[] expected)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -266,6 +277,38 @@ public sealed class ModelQueryCrudIntegrationTests
         Assert.Equal(expected, ids);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("Id,")]
+    [InlineData("Id,,Region")]
+    [InlineData(",Id")]
+    [InlineData("Id backwards")]
+    [InlineData("Id asc extra")]
+    [InlineData("Missing")]
+    [InlineData("Number..Length")]
+    [InlineData("Number.Chars")]
+    [InlineData("Number.ToString()")]
+    public async Task GetList_WhenSortingIsInvalid_ShouldRejectItEvenForAnEmptySource(string sorting)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await new ModelQueryCrudFactory().CreateAsync(cancellationToken: ct);
+        await using var scope = host.CreateScope(ct);
+        var service = scope.Resolve<CrudServiceModelQueryFixture>();
+        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => service.GetListAsync(new CrudPageRequestDto { Sorting = sorting }));
+        await Assert.ThrowsAsync<ModelQueryNormalizationException>(() => service.GetListAsync(new CrudPageRequestDto
+        {
+            Sorting = sorting, IncludeFields = ["Id"], Features = "Distinct"
+        }));
+
+        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
+        using var response = await client.PostAsJsonAsync("/model-query-crud/records/query", new { sorting }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var distinct = await client.PostAsJsonAsync("/model-query-crud/records/query",
+            new { sorting, includeFields = new[] { "Id" }, features = "Distinct" }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, distinct.StatusCode);
+    }
+
     [Fact]
     public async Task DistinctPages_ShouldSortTheSelectedTupleBeforeApplyingTheOffset()
     {
@@ -274,10 +317,11 @@ public sealed class ModelQueryCrudIntegrationTests
         await host.SeedAsync<ModelQueryCrudContext, int>(async (db, token) =>
         {
             db.Rows.AddRange(
-                new ModelQueryCrudRow { Id = 1, Number = "B" },
-                new ModelQueryCrudRow { Id = 2, Number = "A" },
-                new ModelQueryCrudRow { Id = 3, Number = "C" },
-                new ModelQueryCrudRow { Id = 4, Number = "B" });
+                new ModelQueryCrudRow { Id = 1, Number = "B", Region = "west" },
+                new ModelQueryCrudRow { Id = 2, Number = "A", Region = "north" },
+                new ModelQueryCrudRow { Id = 3, Number = "C", Region = "south" },
+                new ModelQueryCrudRow { Id = 4, Number = "B", Region = "east" },
+                new ModelQueryCrudRow { Id = 5, Number = "B", Region = "east" });
             return await db.SaveChangesAsync(token);
         }, ct);
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
@@ -293,6 +337,19 @@ public sealed class ModelQueryCrudIntegrationTests
         }
         using var invalid = await client.GetAsync(url + "Region", ct);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        const string tupleUrl = "/model-query-crud/records?IncludeFields=code&IncludeFields=Region&Features=Distinct&MaxResultCount=1&Sorting=code%20desc";
+        foreach (var (page, number, region) in new[] { (1, "C", "south"), (2, "B", "east"), (3, "B", "west"), (4, "A", "north") })
+        {
+            using var response = await client.GetAsync($"{tupleUrl}&Page={page}", ct);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+            var data = json.RootElement.GetProperty("data");
+            Assert.Equal(4, data.GetProperty("totalCount").GetInt32());
+            var row = Assert.Single(data.GetProperty("items").EnumerateArray());
+            Assert.Equal(number, row.GetProperty("number").GetString());
+            Assert.Equal(region, row.GetProperty("region").GetString());
+        }
     }
 
     [Fact]

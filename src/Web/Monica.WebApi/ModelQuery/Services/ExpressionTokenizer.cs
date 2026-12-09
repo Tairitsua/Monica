@@ -2,6 +2,7 @@ using System.Collections;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;
@@ -14,7 +15,7 @@ namespace Monica.WebApi.ModelQuery.Services;
 internal partial class ExpressionTokenizer<TModel>(
     IModelQuerySnapshot<TModel> snapshot,
     IModelQueryValueConverter converter,
-    IModelQueryExpressionGenerator gen,
+    IOptions<ModelQueryExpressionOptions> options,
     IMonicaApplicationOptions applicationOptions,
     ILogger<ExpressionTokenizer<TModel>> logger) : IModelQueryExpressionTokenizer<TModel>
 {
@@ -61,12 +62,12 @@ internal partial class ExpressionTokenizer<TModel>(
         if (fieldError.Length > 0)
         {
             finalError.AppendLine(
-                $"字段{fieldError.ToString().TrimEnd(',')}无法识别。支持的查询名称有：{string.Join(',', snapshot.GetAllQueryNames())}");
+                $"Unknown fields: {fieldError.ToString().TrimEnd(',')}. Supported query names: {string.Join(',', snapshot.GetAllQueryNames())}.");
         }
 
         if (conditionError.Length > 0)
         {
-            finalError.AppendLine($"条件{conditionError.ToString().TrimEnd(',')}无法识别。支持的条件有：{GetEnumRange(typeof(EFieldConditions))}");
+            finalError.AppendLine($"Unknown conditions: {conditionError.ToString().TrimEnd(',')}. Supported conditions: {GetEnumRange(typeof(EFieldConditions))}.");
         }
 
         if (valueError.Length > 0)
@@ -84,7 +85,7 @@ internal partial class ExpressionTokenizer<TModel>(
                     context.OriginExpression, finalError.ToString().TrimEnd());
             }
             throw new ModelQueryNormalizationException(
-                displayMessage: "查询表达式解析失败",
+                displayMessage: "The model query filter could not be normalized.",
                 technicalDetail: finalError.ToString().TrimEnd());
         }
     }
@@ -92,6 +93,14 @@ internal partial class ExpressionTokenizer<TModel>(
     public bool NormalizeField(FieldToken token)
     {
         token.FieldInfo = snapshot.GetField(token.FieldStr);
+        // Symbolic operators can touch a field name. Prefer an explicitly declared name before
+        // separating an operator prefix from the token for the boolean parser.
+        while (token.FieldInfo is null && token.FieldStr.Length > 1 && token.FieldStr[0] is '!' or '&' or '|')
+        {
+            token.FieldStr = token.FieldStr[1..];
+            token.Start++;
+            token.FieldInfo = snapshot.GetField(token.FieldStr);
+        }
         return token.FieldInfo != null;
     }
 
@@ -121,7 +130,7 @@ internal partial class ExpressionTokenizer<TModel>(
             token.Features |= EFieldConditionFeatures.Not;
             token.Conditions = EFieldConditions.Like;
         }
-        if (token.Conditions == EFieldConditions.In && token.ValueStr.Contains(','))
+        if (token.Conditions == EFieldConditions.In && token.ValueStr.Contains(options.Value.FilterMultiSeparator))
         {
             token.Features |= EFieldConditionFeatures.Multi;
         }
@@ -136,32 +145,6 @@ internal partial class ExpressionTokenizer<TModel>(
             token.Features |= EFieldConditionFeatures.Multi;
         }
     }
-
-    public NormalizedFilter GenFinalExpression(TokenizerContext context)
-    {
-        // Additional parameter values injected into generated Dynamic LINQ expressions. The generator appends to
-        // this list for every token, so the parameter indexes it emits match the final parameter order.
-        var supplementObjects = new List<object>();
-        foreach (var (index, token) in context.Tokens.WithIndex())
-        {
-            var fieldInfo = token.FieldInfo!;
-            token.TokenExpression = fieldInfo.BlendNavigationParam(gen.GenerateTokenExpression(token, index, context.Tokens.Count, supplementObjects));
-            if (token.Features.HasTheFlag(EFieldConditionFeatures.Not))
-            {
-                token.TokenExpression = $"!({token.TokenExpression})";
-            }
-
-            if (token.Conditions.HasTheFlag(EFieldConditions.ExpLike))
-            {
-                token.TokenExpression = $"({token.TokenExpression})";
-            }
-        }
-
-        var parameters = context.Tokens.Select(p => p.ConvertedValue).ToList();
-        parameters.AddRange(supplementObjects);
-        return new NormalizedFilter(context.GetFinalExpression(), parameters, context);
-    }
-
 
     /// <summary>
     /// Returns the supported literal values for the specified enum type.
@@ -180,7 +163,7 @@ internal partial class ExpressionTokenizer<TModel>(
     /// </summary>
     /// <returns>The compiled tokenizer regex.</returns>
     [GeneratedRegex("""
-                    (?<Field>[^(\s]+) (?<Condition>[\S]+) "(?<Value>.*?)"
+                    (?<Field>[^()\s]+)\s+(?<Condition>\S+)\s+"(?<Value>.*?)"
                     """, RegexOptions.Compiled)]
     private static partial Regex ExpressionRegex();
 }

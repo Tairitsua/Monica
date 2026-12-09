@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Serialization;
 using Monica.Modules;
 using Monica.Tool.Extensions;
@@ -39,61 +38,6 @@ public sealed class QueryField
     [JsonInclude]
     private string? NavigationPropertiesFormat =>
         NavigationProperties?.Select(p => p.IsCollection ? $"List<{p.PropertyName}>" : p.PropertyName).StringJoin('.');
-
-
-    #region DynamicLinq Mode 1
-
-    internal string GetConditionExpressionParam()
-    {
-        if (NavigationProperties is null) return ReflectionName;
-        var sb = new StringBuilder().Append(ReflectionName);
-        for (var i = NavigationProperties.Count - 1; i >= 0; i--)
-        {
-            var (navigation, isCollection) = NavigationProperties[i];
-            if (isCollection) break;
-            sb.Insert(0, $"{navigation}.");
-        }
-
-        return sb.ToString();
-    }
-
-    internal string BlendNavigationParam(string conditionExpression)
-    {
-        if (NavigationProperties is null) return conditionExpression;
-        return CreateNavigationExpression();
-
-        string CreateNavigationExpression(string? prefix = null, int navigationIndex = 0)
-        {
-            var navigationInfo = NavigationProperties.ElementAtOrDefault(navigationIndex++);
-            var navigationName = navigationInfo.PropertyName;
-            var isCollection = navigationInfo.IsCollection;
-            if (navigationInfo == default) // Reached the actual field; no navigation segment remains.
-            {
-                var fieldName = ReflectionName;
-                if ((TypeInfo.TypeFeatures & ETypeFeatures.IsCollection) != 0)
-                {
-
-                    return $"{fieldName} != null && {fieldName}.Any({conditionExpression})";
-                }
-
-                return conditionExpression;
-            }
-
-            var curObj = prefix?.Be($"{prefix}.{navigationName}") ?? navigationName;
-            if (isCollection)
-            {
-                return
-                    $"{curObj} != null && {curObj}.Any({CreateNavigationExpression(curObj, navigationIndex)})";
-            }
-
-            return CreateNavigationExpression(curObj, navigationIndex);
-        }
-    }
-
-    #endregion
-
-
-
 
 
     #endregion

@@ -50,49 +50,18 @@ internal class FieldToken(string fieldStr, string conditionStr, string valueStr,
     /// </summary>
     public int End { get; set; } = end;
 
-    /// <summary>
-    /// Generated token expression.
-    /// </summary>
-    public string? TokenExpression { get; set; }
-    /// <summary>
-    /// Gets the field path used in the generated condition expression.
-    /// </summary>
-    /// <returns>The field parameter expression, or <c>null</c> if the field is unresolved.</returns>
-    public string? GetFieldParam()
-    {
-        if (FieldInfo == null) return null;
-        return FieldInfo.GetConditionExpressionParam();
-    }
-
     public override string ToString()
     {
         return
-            $"{FieldStr} {ConditionStr} \"{ValueStr}\" -> {FieldInfo} {Conditions} \"{ConvertedValue}\" {Features.GetFlagsString(ignoreEnums: EFieldConditionFeatures.None).BeIfNotEmpty(" with {0}", true)}{TokenExpression.BeIfNotEmpty(" => {0}", true)}";
+            $"{FieldStr} {ConditionStr} \"{ValueStr}\" -> {FieldInfo} {Conditions} \"{ConvertedValue}\" {Features.GetFlagsString(ignoreEnums: EFieldConditionFeatures.None).BeIfNotEmpty(" with {0}", true)}";
     }
 }
 
 internal class TokenizerContext(string originExpression)
 {
-    public string OriginExpression { get; set; } = originExpression;
+    public string OriginExpression { get; } = originExpression;
 
-    public List<FieldToken> Tokens { get; set; } = [];
-
-    public string GetFinalExpression()
-    {
-        // TODO: Optimize expressions composed from tokens at the same logical level.
-        var final = OriginExpression;
-        for (var i = Tokens.Count - 1; i >= 0; i--)
-        {
-            var token = Tokens[i];
-            if (token.TokenExpression is not { } tokenExp) continue;
-            var start = token.Start;
-            var end = token.End;
-            final = final.Remove(start, end - start + 1).Insert(start, tokenExp);
-        }
-
-        return final;
-    }
-
+    public List<FieldToken> Tokens { get; } = [];
 }
 
 /// <summary>
@@ -103,26 +72,18 @@ internal enum EFieldConditionFeatures
 {
     None,
     /// <summary>
-    /// Regular-expression matching. Not implemented yet.
+    /// Multi-value mode. Enabled for <c>in</c> values containing the configured separator.
     /// </summary>
-    UseRegex = 1 << 0,
-    /// <summary>
-    /// Requires client-side evaluation because the field cannot be handled directly by the database. Not implemented yet.
-    /// </summary>
-    UseClientSideEvaluations = 1 << 1,
-    /// <summary>
-    /// Multi-value mode. Enabled by default when both <c>in</c> and <c>,</c> are used.
-    /// </summary>
-    Multi = 1 << 2,
+    Multi = 1 << 0,
     /// <summary>
     /// Fuzzy-match mode. Enabled by default when <c>like</c> is used and the field type supports it.
     /// </summary>
-    Fuzzy = 1 << 3,
+    Fuzzy = 1 << 1,
 
     /// <summary>
     /// Negates the condition result.
     /// </summary>
-    Not = 1 << 4,
+    Not = 1 << 2,
 }
 
 /// <summary>

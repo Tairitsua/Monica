@@ -1,17 +1,12 @@
-using System.Collections;
-using System.Linq.Dynamic.Core;
-using System.Linq.Dynamic.Core.CustomTypeProviders;
 using System.Linq.Expressions;
 using System.Reflection;
-using System.Text;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.WebApi.ModelQuery.Models;
-using Monica.WebApi.ModelQuery.Utils;
-using Monica.Tool.Extensions;
+using Monica.WebApi.ModelQuery.Services;
 using Monica.Tool.Text;
 
 namespace Monica.WebApi.ModelQuery.Providers;
@@ -19,14 +14,10 @@ namespace Monica.WebApi.ModelQuery.Providers;
 internal sealed class ModelQueryProvider<TModel>(
     IModelQuerySnapshot<TModel> snapshot,
     IModelQueryExpressionTokenizer<TModel> tokenizer,
+    IOptions<ModelQueryExpressionOptions> expressionOptions,
     IMonicaApplicationOptions applicationOptions,
     ILogger<ModelQueryProvider<TModel>> logger) : IModelQuery<TModel> where TModel : class
 {
-    private readonly ParsingConfig _queryConfig = CreateQueryConfig();
-    private readonly ParsingConfig _objectConfig = CreateObjectConfig();
-    // The generator owns temporary per-token state, so each generation must complete before another starts.
-    private readonly object _generationLock = new();
-
     public IReadOnlyList<QueryField> GetFields() => snapshot.GetFields();
 
     public FieldMatchResult MatchFields(IEnumerable<string> names)
@@ -62,37 +53,29 @@ internal sealed class ModelQueryProvider<TModel>(
     public ParsedFilter<TModel> ParseFilter(string filter)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        lock (_generationLock)
-        {
-            var context = tokenizer.Tokenize(filter);
-            ValidateFilterSyntax(context);
-            return new ParsedFilter<TModel>(snapshot, filter, context.Tokens.Select(CaptureToken).ToArray());
-        }
+        var context = tokenizer.Tokenize(filter);
+        var root = new ModelQueryFilterParser(context).Parse();
+        return new ParsedFilter<TModel>(snapshot, filter, root, context.Tokens.Select(token => token.FieldInfo!));
     }
 
     public Func<TModel, bool> CompileFilter(string filter) => CompileFilter(ParseFilter(filter));
 
-    public Func<TModel, bool> CompileFilter(ParsedFilter<TModel> filter)
-    {
-        var result = GenerateFilter(filter, inMemory: true);
-        return (Func<TModel, bool>)DynamicExpressionParser.ParseLambda(_objectConfig, typeof(TModel), typeof(bool),
-            result.FinalExpression, [.. result.Params]).Compile();
-    }
+    public Func<TModel, bool> CompileFilter(ParsedFilter<TModel> filter) => BuildFilter(filter, inMemory: true).Compile();
 
     public IQueryable<TModel> ApplyFilter(IQueryable<TModel> source, string filter) => ApplyFilter(source, ParseFilter(filter));
 
     public IQueryable<TModel> ApplyFilter(IQueryable<TModel> source, ParsedFilter<TModel> filter)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var result = GenerateFilter(filter, inMemory: false);
+        var predicate = BuildFilter(filter, inMemory: false);
         try
         {
-            return source.Where(_queryConfig, result.FinalExpression, [.. result.Params]);
+            return source.Where(predicate);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             throw new ModelQueryExecutionException("The model query could not be composed.",
-                $"Expression: {result.FinalExpression}; error: {exception.Message}");
+                $"Expression: {predicate}; error: {exception.Message}");
         }
     }
 
@@ -119,15 +102,18 @@ internal sealed class ModelQueryProvider<TModel>(
     public IQueryable SelectFields(IQueryable<TModel> source, FieldSelection selection)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return source.Select(GetSelectExpression(ResolveFields(selection)));
+        var selector = GetSelectExpression(ResolveFields(selection));
+        return source.Provider.CreateQuery(Expression.Call(typeof(Queryable), nameof(Queryable.Select),
+            [typeof(TModel), selector.ReturnType], source.Expression, Expression.Quote(selector)));
     }
 
     public IEnumerable<dynamic> SelectFields(IEnumerable<TModel> source, FieldSelection selection)
     {
         ArgumentNullException.ThrowIfNull(source);
         var selector = GetSelectExpression(ResolveFields(selection));
-        dynamic projection = DynamicExpressionParser.ParseLambda(_objectConfig, true, typeof(TModel), null, selector, null).Compile();
-        return Enumerable.Select(source, projection);
+        var projection = Expression.Lambda<Func<TModel, object>>(Expression.Convert(selector.Body, typeof(object)),
+            selector.Parameters).Compile();
+        return source.Select(projection);
     }
 
     private QueryField GetField(Expression<Func<TModel, object>> selector)
@@ -157,7 +143,8 @@ internal sealed class ModelQueryProvider<TModel>(
         var conditionName = condition.GetEnumAlias();
         if (string.IsNullOrEmpty(conditionName))
             throw new ArgumentException("The field condition is not supported.", nameof(condition));
-        return new ParsedFilter<TModel>(snapshot, "x", [CreateToken(field, conditionName, value, 0)]);
+        var token = CreateToken(field, conditionName, value);
+        return new ParsedFilter<TModel>(snapshot, $"{field.QueryNames[0]} {conditionName} \"{value}\"", token, [field]);
     }
 
     private ParsedFilter<TModel> CreateSearch(string searchText, IReadOnlyList<string>? searchFields)
@@ -175,76 +162,36 @@ internal sealed class ModelQueryProvider<TModel>(
         if (fields.Count == 0)
             throw new ModelQueryNormalizationException("No searchable fields are available.", "Search has no eligible fields.");
 
-        var expression = new StringBuilder();
-        var tokens = new List<ParsedFilterToken>();
-        foreach (var field in fields)
-        {
-            if (expression.Length > 0) expression.Append(" or ");
-            var index = expression.Length;
-            expression.Append('x');
-            tokens.Add(CreateToken(field, "like", searchText, index));
-        }
-        return new ParsedFilter<TModel>(snapshot, expression.ToString(), tokens);
+        FilterNode root = CreateToken(fields[0], "like", searchText);
+        for (var index = 1; index < fields.Count; index++)
+            root = new FilterBinaryNode(ExpressionType.OrElse, root, CreateToken(fields[index], "like", searchText));
+        return new ParsedFilter<TModel>(snapshot, searchText, root, fields);
     }
 
-    private NormalizedFilter GenerateFilter(ParsedFilter<TModel> filter, bool inMemory)
+    private Expression<Func<TModel, bool>> BuildFilter(ParsedFilter<TModel> filter, bool inMemory)
     {
         ArgumentNullException.ThrowIfNull(filter);
         if (!ReferenceEquals(filter.Snapshot, snapshot))
             throw new ModelQueryNormalizationException("The parsed filter belongs to another host. Parse it again in this host.");
-        lock (_generationLock)
+        var predicate = new ModelQueryFilterExpressionBuilder(expressionOptions.Value, inMemory).Build<TModel>(filter.Root);
+        if (applicationOptions.DebugMode)
         {
-            var context = new TokenizerContext(filter.Expression);
-            foreach (var parsed in filter.Tokens)
-            {
-                var token = new FieldToken(parsed.FieldName, parsed.Condition, parsed.Value, parsed.Start, parsed.End)
-                {
-                    FieldInfo = parsed.Field,
-                    Conditions = parsed.Conditions,
-                    Features = parsed.Features,
-                    ConvertedValue = CopyConvertedValue(parsed.ConvertedValue)
-                };
-                if (inMemory) token.Features |= EFieldConditionFeatures.UseClientSideEvaluations;
-                context.Tokens.Add(token);
-            }
-            var result = tokenizer.GenFinalExpression(context);
-            if (applicationOptions.DebugMode)
-            {
-                logger.LogInformation("Model query filter: {filter}", filter.Expression);
-                logger.LogInformation("Model query expression: {expression}", result.ToString());
-            }
-            return result;
+            logger.LogInformation("Model query filter: {filter}", filter.Expression);
+            logger.LogInformation("Model query expression: {expression}", predicate.ToString());
         }
+        return predicate;
     }
 
-    private ParsedFilterToken CreateToken(QueryField field, string condition, string value, int index)
+    private FilterConditionNode CreateToken(QueryField field, string condition, string value)
     {
-        lock (_generationLock)
-        {
-            var token = new FieldToken(field.QueryNames[0], condition, value, index, index) { FieldInfo = field };
-            if (!tokenizer.NormalizeCondition(token))
-                throw new ModelQueryNormalizationException("The field condition is not supported.", $"Condition: {condition}.");
-            tokenizer.NormalizeValue(token);
-            return CaptureToken(token);
-        }
+        var token = new FieldToken(field.QueryNames[0], condition, value, 0, 0) { FieldInfo = field };
+        if (!tokenizer.NormalizeCondition(token))
+            throw new ModelQueryNormalizationException("The field condition is not supported.", $"Condition: {condition}.");
+        tokenizer.NormalizeValue(token);
+        return new FilterConditionNode(token);
     }
 
-    private static ParsedFilterToken CaptureToken(FieldToken token) =>
-        new(token.FieldStr, token.ConditionStr, token.ValueStr, token.Start, token.End, token.FieldInfo!,
-            token.Conditions, token.Features, CopyConvertedValue(token.ConvertedValue));
-
-    // In conditions can contain a mutable typed list. Each query gets its own copy so its expression
-    // tree cannot expose a list that changes a parsed filter used by another query.
-    private static object? CopyConvertedValue(object? value)
-    {
-        if (value is Array array) return array.Clone();
-        if (value is not IList list) return value;
-        var copy = (IList)Activator.CreateInstance(value.GetType())!;
-        foreach (var item in list) copy.Add(item);
-        return copy;
-    }
-
-    private string GetSelectExpression(IReadOnlyList<QueryField> fields)
+    private LambdaExpression GetSelectExpression(IReadOnlyList<QueryField> fields)
     {
         var duplicates = fields.GroupBy(field => field.ReflectionName, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
@@ -253,107 +200,29 @@ internal sealed class ModelQueryProvider<TModel>(
         if (duplicates.Length > 0)
             throw new ModelQueryNormalizationException(
                 $"Selected fields produce duplicate projection members: {string.Join("; ", duplicates)}.");
-        var expressions = fields.Select(field =>
+        var parameter = Expression.Parameter(typeof(TModel), "model");
+        var members = fields.Select(field =>
         {
             if (field.NavigationProperties?.Any(segment => segment.IsCollection) == true)
                 throw new ModelQueryNormalizationException("Collection navigation fields cannot be projected.",
                     $"Field: {field.ReflectionName}.");
-            return GetFieldPath(field);
-        });
-        var expression = $"new {{ {string.Join(',', expressions)} }}";
+            Expression member = parameter;
+            foreach (var segment in field.NavigationProperties ?? [])
+                member = Expression.Property(member, member.Type.GetProperty(segment.PropertyName)!);
+            return (Name: field.ReflectionName, Value: Expression.Property(member, member.Type.GetProperty(field.ReflectionName)!));
+        }).ToArray();
+        var rowType = RuntimeProjectionTypeFactory.GetOrCreateType(members.Select(member =>
+            new RuntimeProjectionProperty(member.Name, member.Value.Type)).ToArray());
+        var init = Expression.MemberInit(Expression.New(rowType), members.Select(member =>
+            Expression.Bind(rowType.GetProperty(member.Name)!, member.Value)));
+        var selector = Expression.Lambda(init, parameter);
         if (applicationOptions.DebugMode)
-            logger.LogInformation("Model query projection: {expression}", expression);
-        return expression;
+            logger.LogInformation("Model query projection: {expression}", selector.ToString());
+        return selector;
     }
 
     private static string GetFieldPath(QueryField field) =>
         string.Join('.', (field.NavigationProperties?.Select(segment => segment.PropertyName) ?? [])
             .Append(field.ReflectionName));
 
-    private static ParsingConfig CreateQueryConfig()
-    {
-        var config = new ParsingConfig { AllowEqualsAndToStringMethodsOnObject = true };
-        config.CustomTypeProvider = new QueryCustomTypeProvider(config);
-        return config;
-    }
-
-    private static ParsingConfig CreateObjectConfig()
-    {
-        var config = new ParsingConfig { AllowEqualsAndToStringMethodsOnObject = true };
-        config.CustomTypeProvider = new ObjectCustomTypeProvider(config);
-        return config;
-    }
-
-    private static void ValidateFilterSyntax(TokenizerContext context)
-    {
-        var text = context.OriginExpression;
-        var position = 0;
-        var tokenIndex = 0;
-        var expectOperand = true;
-        var depth = 0;
-        while (position < text.Length)
-        {
-            if (char.IsWhiteSpace(text[position])) { position++; continue; }
-            if (tokenIndex < context.Tokens.Count && position == context.Tokens[tokenIndex].Start)
-            {
-                if (!expectOperand) break;
-                position = context.Tokens[tokenIndex++].End + 1;
-                expectOperand = false;
-                continue;
-            }
-            if (text[position] == '(' && expectOperand) { depth++; position++; continue; }
-            if (text[position] == ')' && !expectOperand && depth > 0) { depth--; position++; continue; }
-            if (text[position] == '!' && expectOperand) { position++; continue; }
-            if (expectOperand && ConsumeWord(text, ref position, "not")) continue;
-            if (!expectOperand && (Consume(text, ref position, "&&") || Consume(text, ref position, "||") ||
-                                   Consume(text, ref position, "&") || Consume(text, ref position, "|") ||
-                                   ConsumeWord(text, ref position, "andalso") || ConsumeWord(text, ref position, "orelse") ||
-                                   ConsumeWord(text, ref position, "and") || ConsumeWord(text, ref position, "or")))
-            {
-                expectOperand = true;
-                continue;
-            }
-            break;
-        }
-        if (position != text.Length || expectOperand || depth != 0 || tokenIndex != context.Tokens.Count)
-            throw new ModelQueryNormalizationException("The model query filter syntax is invalid.",
-                $"Expected field conditions joined by logical operators near position {position}.");
-    }
-
-    private static bool Consume(string text, ref int position, string value)
-    {
-        if (!text.AsSpan(position).StartsWith(value, StringComparison.OrdinalIgnoreCase)) return false;
-        position += value.Length;
-        return true;
-    }
-
-    private static bool ConsumeWord(string text, ref int position, string value)
-    {
-        if (!text.AsSpan(position).StartsWith(value, StringComparison.OrdinalIgnoreCase)) return false;
-        var end = position + value.Length;
-        if (end < text.Length && (char.IsLetterOrDigit(text[end]) || text[end] == '_')) return false;
-        position = end;
-        return true;
-    }
-}
-
-file sealed class QueryCustomTypeProvider(ParsingConfig config) : DefaultDynamicLinqCustomTypeProvider(config, [], true)
-{
-    public override HashSet<Type> GetCustomTypes()
-    {
-        var result = base.GetCustomTypes();
-        result.Add(typeof(EF));
-        result.Add(typeof(DbFunctionsExtensions));
-        return result;
-    }
-}
-
-file sealed class ObjectCustomTypeProvider(ParsingConfig config) : DefaultDynamicLinqCustomTypeProvider(config, [], true)
-{
-    public override HashSet<Type> GetCustomTypes()
-    {
-        var result = base.GetCustomTypes();
-        result.Add(typeof(LinqToObjectFunctions));
-        return result;
-    }
 }
