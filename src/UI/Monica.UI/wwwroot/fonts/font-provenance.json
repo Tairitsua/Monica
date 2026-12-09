@@ -6,7 +6,7 @@
     "fonttools": "4.64.0",
     "brotli": "1.1.0"
   },
-  "scope": "Shared runtime families and the managed CJK subsets with provenance recorded during adoption; unreferenced legacy download shards were removed.",
+  "scope": "Shared runtime families, the managed CJK subsets, and theme fonts whose pinned upstream source is verified; unreferenced legacy download shards were removed.",
   "recipe": "TTFont(recalcTimestamp=False); WOFF2 full conversion; Playfair identity rename only; retain source timestamps, outlines, cmap, variation data, metrics and license records. CJK subsets run skills/monica-ui-development/scripts/subset_ui_font.py --charset gb2312 on the pinned source; retained glyphs keep source outlines, metrics, cmap entries, variation data and license records.",
   "fonts": [
     {
@@ -317,6 +317,87 @@
         "source_cmap_identical": false,
         "source_metrics_identical": true,
         "source_outlines_identical": true,
+        "copyright_license_records_unchanged": true,
+        "reserved_name_removed_from_identity_records": false
+      }
+    },
+    {
+      "family": "Anton",
+      "file": "Komi-Anton-Regular.woff2",
+      "css_aliases": [
+        "Komi Manga Display"
+      ],
+      "source": {
+        "source_path": "ofl/anton/Anton-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/anton/Anton-Regular.ttf",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab",
+        "bytes": 170812
+      },
+      "license": {
+        "file": "licenses/Anton-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/anton/OFL.txt",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "eee1d24ff8f553eb732237c7dd9b945a78313ed49ad6de02872a47277741b44a",
+        "line_endings": "LF; the upstream file uses CRLF"
+      },
+      "conversion": "Vendored with the ComicBurst theme; complete static WOFF2 of the pinned source with no glyph subsetting or metrics overrides. Preserve source internal names.",
+      "css_stretch": "normal",
+      "audit": {
+        "sha256": "70a50e86e3ba46057e085a1e122c52f52a1bc5794772b3173519df341342d936",
+        "bytes": 57456,
+        "cmap_codepoints": 978,
+        "ascii_letters": 52,
+        "ascii_printable": 95,
+        "axes": [],
+        "internal_family": "Anton",
+        "source_cmap_identical": true,
+        "source_metrics_identical": true,
+        "source_outlines_identical": true,
+        "copyright_license_records_unchanged": true,
+        "reserved_name_removed_from_identity_records": false
+      }
+    },
+    {
+      "family": "JetBrains Mono",
+      "file": "Komi-JetBrainsMono.woff2",
+      "css_aliases": [
+        "Komi Manga Mono"
+      ],
+      "source": {
+        "source_path": "ofl/jetbrainsmono/JetBrainsMono[wght].ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+        "bytes": 187208
+      },
+      "license": {
+        "file": "licenses/JetBrainsMono-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/66928797f271fed5ee428544e7229685e2d90127/ofl/jetbrainsmono/OFL.txt",
+        "commit": "66928797f271fed5ee428544e7229685e2d90127",
+        "sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d"
+      },
+      "conversion": "Vendored with the ComicBurst theme; complete variable WOFF2 of the pinned source with no glyph subsetting or metrics overrides. Preserve source internal names.",
+      "css_stretch": "normal",
+      "audit": {
+        "sha256": "24e1967f8b0823dd86e9745ffa91699673afaf9e1dfd91f3355e264158595afa",
+        "bytes": 71724,
+        "cmap_codepoints": 976,
+        "ascii_letters": 52,
+        "ascii_printable": 95,
+        "axes": [
+          {
+            "tag": "wght",
+            "min": 100.0,
+            "default": 400.0,
+            "max": 800.0
+          }
+        ],
+        "internal_family": "JetBrains Mono",
+        "source_cmap_identical": true,
+        "source_metrics_identical": true,
+        "source_outlines_identical": true,
+        "source_variation_data_identical": true,
         "copyright_license_records_unchanged": true,
         "reserved_name_removed_from_identity_records": false
       }
