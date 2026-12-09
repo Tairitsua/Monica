@@ -15,7 +15,7 @@
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\..\Messaging\Monica.EventBus\Monica.EventBus.csproj" />
-    <ProjectReference Include="..\Monica.Locker.EfCore\Monica.Locker.EfCore.csproj" />
+    <ProjectReference Include="..\..\Hosting\Monica.Locker.EfCore\Monica.Locker.EfCore.csproj" />
     <ProjectReference Include="..\Monica.EntityFrameworkCore\Monica.EntityFrameworkCore.csproj" />
   </ItemGroup>
 </Project>

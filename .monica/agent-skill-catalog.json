@@ -506,7 +506,7 @@
           "src/Foundation/Monica.Core",
           "src/Application/Monica.ApplicationModel",
           "src/Hosting/Monica.Locker",
-          "src/Persistence/Monica.Locker.EfCore",
+          "src/Hosting/Monica.Locker.EfCore",
           "src/Hosting/Monica.Locker.Redis",
           "src/Hosting/Monica.Locker.UI",
           "src/Hosting/Monica.ServiceDiscovery",

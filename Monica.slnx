@@ -42,7 +42,7 @@
     <Project Path="tests/Test.Monica.UI/Test.Monica.UI.csproj" />
     <Project Path="tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj" />
   </Folder>
- 
+
   <Folder Name="/src/Foundation/">
     <Project Path="src/Foundation/Monica.Core/Monica.Core.csproj" />
     <Project Path="src/Foundation/Monica.Tool/Monica.Tool.csproj" />
@@ -61,6 +61,7 @@
   </Folder>
   <Folder Name="/src/Hosting/">
     <Project Path="src/Hosting/Monica.Locker/Monica.Locker.csproj" />
+    <Project Path="src/Hosting/Monica.Locker.EfCore/Monica.Locker.EfCore.csproj" />
     <Project Path="src/Hosting/Monica.Locker.Redis/Monica.Locker.Redis.csproj" />
     <Project Path="src/Hosting/Monica.Locker.UI/Monica.Locker.UI.csproj" />
     <Project Path="src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
@@ -73,7 +74,6 @@
     <Project Path="src/Persistence/Monica.BlobStorage/Monica.BlobStorage.csproj" />
     <Project Path="src/Persistence/Monica.BlobStorage.Minio/Monica.BlobStorage.Minio.csproj" />
     <Project Path="src/Persistence/Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
-    <Project Path="src/Persistence/Monica.Locker.EfCore/Monica.Locker.EfCore.csproj" />
     <Project Path="src/Persistence/Monica.Repository/Monica.Repository.csproj" />
     <Project Path="src/Persistence/Monica.Repository.UI/Monica.Repository.UI.csproj" />
   </Folder>
