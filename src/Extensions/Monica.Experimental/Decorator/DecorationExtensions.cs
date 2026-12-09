@@ -1,10 +1,8 @@
-using JetBrains.Annotations;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Experimental.Decorator.Strategies;
 
 namespace Monica.Experimental.Decorator;
 
-[PublicAPI]
 public static partial class DecorationExtensions
 {
     private const string DecoratedServiceKeySuffix = "+Decorated";

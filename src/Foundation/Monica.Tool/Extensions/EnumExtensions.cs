@@ -1,7 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Reflection;
 using System.Text;
-using JetBrains.Annotations;
 
 namespace Monica.Tool.Extensions;
 
@@ -46,7 +45,6 @@ public static class EnumExtensions
     /// <returns>
     /// Returns the attribute value when available; otherwise returns the enumeration value in <seealso cref="string"/> form, or null.
     /// </returns>
-    [ContractAnnotation("notReturnDefaultEnum:false => notnull")]
     public static string? GetDescription(this Enum value, bool notReturnDefaultEnum = false)
     {
         var attribute = value.GetType().GetField(value.ToString())?.GetCustomAttribute<DescriptionAttribute>(false);

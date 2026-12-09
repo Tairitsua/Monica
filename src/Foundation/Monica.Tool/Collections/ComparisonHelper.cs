@@ -1,4 +1,4 @@
-﻿using JetBrains.Annotations;
+﻿using System.Diagnostics.CodeAnalysis;
 
 namespace Monica.Tool.Collections;
 
@@ -91,8 +91,7 @@ public static class ComparisonHelper
     /// <param name="nullIsLast">By default, null is placed last.</param>
     /// <param name="returnValue"></param>
     /// <returns></returns>
-    [ContractAnnotation("obj1:null => true; obj2:null => true")]
-    private static bool CompareToNullObj(object? obj1, object? obj2, out int returnValue, bool nullIsLast = true)
+    private static bool CompareToNullObj([NotNullWhen(false)] object? obj1, [NotNullWhen(false)] object? obj2, out int returnValue, bool nullIsLast = true)
     {
         returnValue = nullIsLast ? 1 : -1;
         if (obj1 == null && obj2 != null)

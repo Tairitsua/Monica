@@ -4,7 +4,6 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using JetBrains.Annotations;
 using Monica.Tool.Text;
 
 namespace Monica.Tool.Extensions;
@@ -104,7 +103,6 @@ public static class StringExtensions
     /// <param name="str">The string.</param>
     /// <param name="postFixes">one or more postfix.</param>
     /// <returns>Modified string or the same string if it has not any of given postfixes</returns>
-    [ContractAnnotation("null <= str:null")]
     public static string RemovePostFix(this string str, params string[] postFixes)
     {
         return str.RemovePostFix(StringComparison.Ordinal, postFixes);
@@ -117,7 +115,6 @@ public static class StringExtensions
     /// <param name="comparisonType">String comparison type</param>
     /// <param name="postFixes">one or more postfix.</param>
     /// <returns>Modified string or the same string if it has not any of given postfixes</returns>
-    [ContractAnnotation("null <= str:null")]
     public static string RemovePostFix(this string str, StringComparison comparisonType, params string[] postFixes)
     {
         if (string.IsNullOrEmpty(str))
@@ -148,7 +145,6 @@ public static class StringExtensions
     /// <param name="str">The string.</param>
     /// <param name="preFixes">one or more prefix.</param>
     /// <returns>Modified string or the same string if it has not any of given prefixes</returns>
-    [ContractAnnotation("null <= str:null")]
     public static string RemovePreFix(this string str, params string[] preFixes)
     {
         return str.RemovePreFix(StringComparison.Ordinal, preFixes);
@@ -161,7 +157,6 @@ public static class StringExtensions
     /// <param name="comparisonType">String comparison type</param>
     /// <param name="preFixes">one or more prefix.</param>
     /// <returns>Modified string or the same string if it has not any of given prefixes</returns>
-    [ContractAnnotation("null <= str:null")]
     public static string RemovePreFix(this string str, StringComparison comparisonType, params string[] preFixes)
     {
         if (string.IsNullOrEmpty(str))
@@ -246,7 +241,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="str">String to convert</param>
     /// <returns>camelCase of the string</returns>
-    [ContractAnnotation("null <= str:null")]
     public static string ToCamelCase(this string str)
     {
         return string.IsNullOrEmpty(str) || !char.IsUpper(str[0])
@@ -278,7 +272,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="str">String to convert.</param>
     /// <param name="useCurrentCulture">set true to use current culture. Otherwise, invariant culture will be used.</param>
-    [ContractAnnotation("null <= str:null")]
     public static string ToSentenceCase(this string str, bool useCurrentCulture = false)
     {
         if (string.IsNullOrWhiteSpace(str))
@@ -296,7 +289,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="str">String to convert.</param>
     /// <param name="useCurrentCulture">set true to use current culture. Otherwise, invariant culture will be used.</param>
-    [ContractAnnotation("null <= str:null")]
     public static string ToKebabCase(this string str, bool useCurrentCulture = false)
     {
         if (string.IsNullOrWhiteSpace(str))
@@ -328,7 +320,6 @@ public static class StringExtensions
     /// <param name="str">String to convert</param>
     /// <param name="useCurrentCulture">set true to use current culture. Otherwise, invariant culture will be used.</param>
     /// <returns>PascalCase of the string</returns>
-    [ContractAnnotation("null <= str:null")]
     public static string ToPascalCase(this string str, bool useCurrentCulture = false)
     {
         if (string.IsNullOrWhiteSpace(str))
@@ -431,7 +422,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="value">The string to test.</param>
     /// <returns>true if the <paramref name="value">value</paramref> parameter is null or an empty string (""); otherwise, false.</returns>
-    [ContractAnnotation("null => false")]
     public static bool IsNotNullOrEmpty([NotNullWhen(true)] this string? value) => !string.IsNullOrEmpty(value);
 
     /// <summary>
@@ -439,7 +429,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="value">The string to test.</param>
     /// <returns>true if the <paramref name="value">value</paramref> parameter is null or <see cref="F:System.String.Empty"></see>, or if <paramref name="value">value</paramref> consists exclusively of white-space characters.</returns>
-    [ContractAnnotation("null => false")]
     public static bool IsNotNullOrWhiteSpace([NotNullWhen(true)] this string? value) => !string.IsNullOrWhiteSpace(value);
         
     /// <summary>
@@ -447,7 +436,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="value">The string to test.</param>
     /// <returns>true if the <paramref name="value">value</paramref> parameter is null or an empty string (""); otherwise, false.</returns>
-    [ContractAnnotation("null => true")] // Helps ReSharper infer null checks: when the input is null, the result is true.
     public static bool IsNullOrEmpty([NotNullWhen(false)] this string? value) => string.IsNullOrEmpty(value);
 
     /// <summary>
@@ -455,7 +443,6 @@ public static class StringExtensions
     /// </summary>
     /// <param name="value">The string to test.</param>
     /// <returns>true if the <paramref name="value">value</paramref> parameter is null or <see cref="F:System.String.Empty"></see>, or if <paramref name="value">value</paramref> consists exclusively of white-space characters.</returns>
-    [ContractAnnotation("null => true")]
     public static bool IsNullOrWhiteSpace([NotNullWhen(false)] this string? value) => string.IsNullOrWhiteSpace(value);
     /// <summary>
     /// Trim specific string once at the end of given string.
@@ -463,7 +450,6 @@ public static class StringExtensions
     /// <param name="str"></param>
     /// <param name="strToTrim"></param>
     /// <returns></returns>
-    [ContractAnnotation("str:notnull => notnull; str:null => null")]
     [return: NotNullIfNotNull("str")]
     public static string? TrimEndOnce(this string? str, string strToTrim)
     {

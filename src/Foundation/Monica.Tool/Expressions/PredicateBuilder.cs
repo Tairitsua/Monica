@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
-using JetBrains.Annotations;
 
 namespace Monica.Tool.Expressions;
 
@@ -52,8 +51,8 @@ public static class PredicateBuilder
     }
 
     /// <summary> OR </summary>
-    public static Expression<Func<T, bool>> Or<T>([NotNull] this Expression<Func<T, bool>> expr1,
-        [NotNull] Expression<Func<T, bool>> expr2)
+    public static Expression<Func<T, bool>> Or<T>(this Expression<Func<T, bool>> expr1,
+        Expression<Func<T, bool>> expr2)
     {
         ArgumentNullException.ThrowIfNull(expr1);
         ArgumentNullException.ThrowIfNull(expr2);
@@ -63,8 +62,8 @@ public static class PredicateBuilder
     }
 
     /// <summary> AND </summary>
-    public static Expression<Func<T, bool>> And<T>([NotNull] this Expression<Func<T, bool>> expr1,
-        [NotNull] Expression<Func<T, bool>> expr2)
+    public static Expression<Func<T, bool>> And<T>(this Expression<Func<T, bool>> expr1,
+        Expression<Func<T, bool>> expr2)
     {
         ArgumentNullException.ThrowIfNull(expr1);
         ArgumentNullException.ThrowIfNull(expr2);
@@ -81,8 +80,8 @@ public static class PredicateBuilder
     /// <param name="second">The second Predicate.</param>
     /// <param name="operator">The Operator (can be "And" or "Or").</param>
     /// <returns>Expression{Func{T, bool}}</returns>
-    public static Expression<Func<T, bool>> Extend<T>([NotNull] this Expression<Func<T, bool>> first,
-        [NotNull] Expression<Func<T, bool>> second, PredicateOperator @operator = PredicateOperator.Or)
+    public static Expression<Func<T, bool>> Extend<T>(this Expression<Func<T, bool>> first,
+        Expression<Func<T, bool>> second, PredicateOperator @operator = PredicateOperator.Or)
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
@@ -103,8 +102,8 @@ public static class PredicateBuilder
     /// <param name="second">The second Predicate.</param>
     /// <param name="operator">The Operator (can be "And" or "Or").</param>
     /// <returns>Expression{Func{T, bool}}</returns>
-    public static Expression<Func<T, bool>> Extend<T>([NotNull] this ExpressionStarter<T> first,
-        [NotNull] Expression<Func<T, bool>> second, PredicateOperator @operator = PredicateOperator.Or)
+    public static Expression<Func<T, bool>> Extend<T>(this ExpressionStarter<T> first,
+        Expression<Func<T, bool>> second, PredicateOperator @operator = PredicateOperator.Or)
     {
         ArgumentNullException.ThrowIfNull(first);
         ArgumentNullException.ThrowIfNull(second);
@@ -175,13 +174,13 @@ public class ExpressionStarter<T>
     }
 
     /// <summary>Or</summary>
-    public Expression<Func<T, bool>> Or([NotNull] Expression<Func<T, bool>> expr2)
+    public Expression<Func<T, bool>> Or(Expression<Func<T, bool>> expr2)
     {
         return (IsStarted) ? _predicate = Predicate.Or(expr2) : Start(expr2);
     }
 
     /// <summary>And</summary>
-    public Expression<Func<T, bool>> And([NotNull] Expression<Func<T, bool>> expr2)
+    public Expression<Func<T, bool>> And(Expression<Func<T, bool>> expr2)
     {
         return (IsStarted) ? _predicate = Predicate.And(expr2) : Start(expr2);
     }
