@@ -1,28 +1,34 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Monica.ApplicationModel.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.SignalR.Annotations;
 using Monica.SignalR.Models;
-using Swashbuckle.AspNetCore.SwaggerGen;
+using Monica.WebApi.Swagger.Services.Support;
+using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace Monica.SignalR.Services.Support;
 
 /// <summary>Generates documentation-only operations after applying document and concrete hub admission rules.</summary>
-internal sealed class SignalRSwaggerDocumentFilter(
+internal sealed class SignalRSwaggerDocumentTransformer(
     SignalRSwaggerOptions options,
-    Func<string, ApiDescription, bool> shouldInclude,
+    OpenApiOptions openApiOptions,
     ITypeActivationPolicy activation,
-    ILogger<SignalRSwaggerDocumentFilter> logger) : IDocumentFilter
+    ILogger<SignalRSwaggerDocumentTransformer> logger) : IOpenApiDocumentTransformer
 {
     private const string JSON_MEDIA_TYPE = "application/json";
 
-    public void Apply(OpenApiDocument document, DocumentFilterContext context)
+    public async Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context,
+        CancellationToken cancellationToken)
     {
         var nullability = new NullabilityInfoContext();
         foreach (var type in options.Assemblies.SelectMany(ReadTypes).OrderBy(type => type.FullName, StringComparer.Ordinal))
@@ -34,8 +40,9 @@ internal sealed class SignalRSwaggerDocumentFilter(
             if (candidateDocuments is { Length: > 0 }
                 && !candidateDocuments.Contains(context.DocumentName, StringComparer.OrdinalIgnoreCase)) continue;
 
-            var routeConcreteHub = activation is IApplicationModel && !type.IsAbstract && typeof(Hub).IsAssignableFrom(type);
-            if (routeConcreteHub && activation.GetActivation(type, TypeActivationKind.Endpoint) == ActivationMode.Disabled)
+            var concreteHub = !type.IsAbstract && typeof(Hub).IsAssignableFrom(type);
+            var routeConcreteHub = concreteHub && activation is IApplicationModel;
+            if (concreteHub && activation.GetActivation(type, TypeActivationKind.Endpoint) == ActivationMode.Disabled)
                 continue;
 
             var hubPath = string.IsNullOrWhiteSpace(hub.Path) ? $"/{type.Name}" : "/" + hub.Path.Trim('/');
@@ -50,16 +57,17 @@ internal sealed class SignalRSwaggerDocumentFilter(
 
                 var methodName = string.IsNullOrWhiteSpace(attribute?.Name) ? method.Name : attribute.Name;
                 var path = $"{hubPath}/{methodName.TrimStart('/')}";
-                if (routeConcreteHub && !shouldInclude(context.DocumentName, new ApiDescription
+                if (!openApiOptions.ShouldInclude(new ApiDescription
                     {
                         RelativePath = path,
                         HttpMethod = HttpMethods.Post,
-                        GroupName = hub.DocumentNames is not null ? context.DocumentName : tag,
+                        GroupName = hub.DocumentNames is not null || !routeConcreteHub ? context.DocumentName : tag,
                         ActionDescriptor = new ActionDescriptor { EndpointMetadata = [new HubMetadata(type), method] }
                     })) continue;
 
                 // Filter before generating schemas, tags or paths so excluded roles and methods leave no evidence.
-                AddOperation(document, context, type, hub, method, attribute, methodName, path, tag, nullability);
+                await AddOperation(document, context, type, hub, method, attribute, methodName, path, tag, nullability,
+                    cancellationToken);
             }
         }
     }
@@ -101,9 +109,9 @@ internal sealed class SignalRSwaggerDocumentFilter(
         return IsFrameworkType(method.DeclaringType) || IsFrameworkType(method.GetBaseDefinition().DeclaringType);
     }
 
-    private static void AddOperation(
+    private async Task AddOperation(
         OpenApiDocument document,
-        DocumentFilterContext context,
+        OpenApiDocumentTransformerContext context,
         Type type,
         SignalRHubAttribute hub,
         MethodInfo method,
@@ -111,7 +119,8 @@ internal sealed class SignalRSwaggerDocumentFilter(
         string methodName,
         string path,
         string tag,
-        NullabilityInfoContext nullability)
+        NullabilityInfoContext nullability,
+        CancellationToken cancellationToken)
     {
         if (!document.Paths.TryGetValue(path, out var pathItem))
         {
@@ -135,12 +144,18 @@ internal sealed class SignalRSwaggerDocumentFilter(
             Summary = attribute?.Summary ?? methodName,
             Description = attribute?.Description,
             Tags = new HashSet<OpenApiTagReference> { new(tag, document) },
-            RequestBody = CreateRequestBody(method, context, nullability),
-            Responses = new OpenApiResponses { ["200"] = CreateResponse(method.ReturnType, context) }
+            RequestBody = await CreateRequestBody(document, method, context, nullability, cancellationToken),
+            Responses = new OpenApiResponses { ["200"] = await CreateResponse(document, method.ReturnType, context, cancellationToken) },
+            Extensions = new Dictionary<string, IOpenApiExtension>
+            {
+                ["x-monica-documentation-only"] = new JsonNodeExtension(JsonValue.Create(true)),
+                ["x-monica-transport"] = new JsonNodeExtension(JsonValue.Create("signalr"))
+            }
         });
     }
 
-    private static OpenApiRequestBody? CreateRequestBody(MethodInfo method, DocumentFilterContext context, NullabilityInfoContext nullability)
+    private async Task<OpenApiRequestBody?> CreateRequestBody(OpenApiDocument document, MethodInfo method,
+        OpenApiDocumentTransformerContext context, NullabilityInfoContext nullability, CancellationToken cancellationToken)
     {
         var properties = new Dictionary<string, IOpenApiSchema>();
         var required = new HashSet<string>();
@@ -149,8 +164,12 @@ internal sealed class SignalRSwaggerDocumentFilter(
             if (parameter.ParameterType == typeof(CancellationToken) || parameter.IsDefined(typeof(SignalRHiddenAttribute)))
                 continue;
 
-            properties.Add(parameter.Name!, context.SchemaGenerator.GenerateSchema(parameter.ParameterType, context.SchemaRepository));
-            if (!parameter.IsOptional && !parameter.HasDefaultValue && nullability.Create(parameter).ReadState != NullabilityState.Nullable)
+            var parameterSchema = await CreateSchema(document, parameter.ParameterType, context, cancellationToken);
+            var isNullable = nullability.Create(parameter).ReadState == NullabilityState.Nullable;
+            if (isNullable && (parameterSchema.Type & JsonSchemaType.Null) != JsonSchemaType.Null)
+                parameterSchema = new OpenApiSchema { OneOf = [new OpenApiSchema { Type = JsonSchemaType.Null }, parameterSchema] };
+            properties.Add(parameter.Name!, parameterSchema);
+            if (!parameter.IsOptional && !parameter.HasDefaultValue && !isNullable)
                 required.Add(parameter.Name!);
         }
         if (properties.Count == 0) return null;
@@ -163,7 +182,8 @@ internal sealed class SignalRSwaggerDocumentFilter(
         };
     }
 
-    private static OpenApiResponse CreateResponse(Type returnType, DocumentFilterContext context)
+    private async Task<OpenApiResponse> CreateResponse(OpenApiDocument document, Type returnType,
+        OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
         var response = new OpenApiResponse { Description = "Success" };
         if (returnType == typeof(void) || returnType == typeof(Task) || returnType == typeof(ValueTask)) return response;
@@ -176,8 +196,17 @@ internal sealed class SignalRSwaggerDocumentFilter(
             if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(IAsyncEnumerable<>))
                 returnType = returnType.GetGenericArguments()[0].MakeArrayType();
         }
-        response.Content = JsonContent(context.SchemaGenerator.GenerateSchema(returnType, context.SchemaRepository));
+        response.Content = JsonContent(await CreateSchema(document, returnType, context, cancellationToken));
         return response;
+    }
+
+    private Task<IOpenApiSchema> CreateSchema(OpenApiDocument document, Type type,
+        OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
+    {
+        var json = context.ApplicationServices.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;
+        var id = openApiOptions.CreateSchemaReferenceId(json.GetTypeInfo(type));
+        return OpenApiSchemaComponentHelper.GetOrCreateAsync(document, id,
+            () => context.GetOrCreateSchemaAsync(type, parameterDescription: null, cancellationToken));
     }
 
     private static Dictionary<string, OpenApiMediaType> JsonContent(IOpenApiSchema schema) =>

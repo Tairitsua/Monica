@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.OpenApi;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Core;
 using Monica.Core.JsonSerialization.Extensions;
@@ -21,7 +21,6 @@ using Monica.SignalR.Metrics;
 using Monica.SignalR.Models;
 using Monica.SignalR.Services;
 using Monica.SignalR.Services.Support;
-using Swashbuckle.AspNetCore.SwaggerGen;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -200,14 +199,15 @@ public static class ModuleSignalRRegistrationExtensions
     {
         module.ConfigureServices(context =>
         {
-            context.Services.ConfigureSwaggerGen(o =>
+            var options = new SignalRSwaggerOptions();
+            configure(options);
+            context.Services.PostConfigureAll<OpenApiOptions>(openApi =>
             {
-                var options = new SignalRSwaggerOptions();
-                configure(options);
-                // Evaluate the predicate only when generating a document, after all host options have been applied.
-                Func<string, ApiDescription, bool> shouldInclude =
-                    (documentName, description) => o.SwaggerGeneratorOptions.DocInclusionPredicate(documentName, description);
-                o.DocumentFilter<SignalRSwaggerDocumentFilter>(options, shouldInclude);
+                // Keep the options object so the transformer sees the final predicate and schema-ID policy.
+                openApi.AddDocumentTransformer((document, transformerContext, ct) =>
+                    ActivatorUtilities.CreateInstance<SignalRSwaggerDocumentTransformer>(
+                            transformerContext.ApplicationServices, options, openApi)
+                        .TransformAsync(document, transformerContext, ct));
             });
         });
         return module;

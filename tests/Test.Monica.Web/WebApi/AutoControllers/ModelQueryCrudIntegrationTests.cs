@@ -29,7 +29,7 @@ using Monica.WebApi.Annotations;
 using Monica.WebApi.AutoControllers.Abstractions;
 using Monica.WebApi.AutoControllers.Models;
 using Monica.WebApi.AutoControllers.Services;
-using Swashbuckle.AspNetCore.Swagger;
+using Monica.WebApi.Swagger.Abstractions;
 using Xunit;
 
 namespace Test.Monica.WebApi.AutoControllers;
@@ -495,7 +495,7 @@ public sealed class ModelQueryCrudIntegrationTests
         var page = Assert.Single(descriptions, description => description.RelativePath == "api/catalog-fixture" && description.HttpMethod == "GET");
         Assert.Equal(typeof(Result<Page<object>>), Assert.Single(page.SupportedResponseTypes, type => type.StatusCode == 200).Type);
 
-        var document = await host.Services.GetRequiredService<IAsyncSwaggerProvider>().GetSwaggerAsync("v1");
+        var document = await host.Services.GetRequiredService<ISwaggerDocumentProvider>().GetDocumentAsync("v1", TestContext.Current.CancellationToken);
         var streamSchema = document.Paths["/api/catalog-fixture/list-stream"].Operations![HttpMethod.Post]
             .Responses!["200"].Content!["application/json"].Schema!;
         AssertRowAlternatives(streamSchema.Items!, typeof(ModelQueryCrudDto));
@@ -505,11 +505,41 @@ public sealed class ModelQueryCrudIntegrationTests
         var envelope = Assert.IsType<OpenApiSchemaReference>(Assert.Single(pageSchema.AllOf!));
         var baseEnvelope = document.Components!.Schemas![envelope.Reference.Id!];
         Assert.Contains("status", baseEnvelope.Properties!.Keys);
-        var originalPage = Assert.IsType<OpenApiSchemaReference>(baseEnvelope.Properties["payload"]);
+        var originalPayload = baseEnvelope.Properties["payload"];
+        Assert.Contains(originalPayload.OneOf!, item => item.Type == JsonSchemaType.Null);
+        var originalPage = Assert.Single(originalPayload.OneOf!.OfType<OpenApiSchemaReference>());
         Assert.Contains("totalCount", document.Components.Schemas[originalPage.Reference.Id!].Properties!.Keys);
+        Assert.Equal(JsonSchemaType.Object | JsonSchemaType.Null, pageSchema.Properties!["payload"].Type);
         var alternateSchema = document.Paths["/api/catalog-fixture/alternate"].Operations![HttpMethod.Get]
             .Responses!["200"].Content!["application/json"].Schema!;
         AssertRowAlternatives(alternateSchema.Properties!["payload"].Properties!["items"].Items!, typeof(CatalogExportRow));
+
+        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
+        using var response = await client.GetAsync("/swagger/v1/swagger.json", ct);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        var paths = json.RootElement.GetProperty("paths");
+        static JsonElement ResponseSchema(JsonElement path, string method) =>
+            path.GetProperty(method).GetProperty("responses").GetProperty("200").GetProperty("content")
+                .GetProperty("application/json").GetProperty("schema");
+        var streamJson = ResponseSchema(paths.GetProperty("/api/catalog-fixture/list-stream"), "post");
+        AssertJsonAlternatives(streamJson.GetProperty("items"), typeof(ModelQueryCrudDto));
+        var pageJson = ResponseSchema(paths.GetProperty("/api/catalog-fixture"), "get");
+        AssertJsonAlternatives(pageJson.GetProperty("properties").GetProperty("payload").GetProperty("properties")
+            .GetProperty("items").GetProperty("items"), typeof(ModelQueryCrudDto));
+        Assert.True(pageJson.GetProperty("properties").GetProperty("payload").GetProperty("nullable").GetBoolean());
+        var schemaJson = json.RootElement.GetProperty("components").GetProperty("schemas");
+        var envelopeJson = schemaJson.GetProperty(envelope.Reference.Id!).GetProperty("properties");
+        Assert.True(envelopeJson.TryGetProperty("status", out _));
+        Assert.True(envelopeJson.GetProperty("payload").GetProperty("nullable").GetBoolean());
+        Assert.True(schemaJson.GetProperty(originalPage.Reference.Id!).GetProperty("properties").TryGetProperty("totalCount", out _));
+
+        static void AssertJsonAlternatives(JsonElement schema, Type rowType)
+        {
+            Assert.Collection(schema.GetProperty("anyOf").EnumerateArray().ToArray(),
+                row => Assert.EndsWith(rowType.Name, row.GetProperty("$ref").GetString()),
+                selection => Assert.Equal("object", selection.GetProperty("type").GetString()));
+        }
 
         static void AssertRowAlternatives(IOpenApiSchema schema, Type rowType)
         {

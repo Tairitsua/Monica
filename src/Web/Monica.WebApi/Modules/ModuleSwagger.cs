@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.Core;
@@ -8,62 +10,57 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.WebApi.Swagger.Abstractions;
 using Monica.WebApi.Swagger.Models;
 using Monica.WebApi.Swagger.Services.Support;
-using Swashbuckle.AspNetCore.SwaggerGen;
-using Swashbuckle.AspNetCore.SwaggerUI;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
+/// <summary>Registers first-party OpenAPI 3.0 documents and the standalone offline explorer.</summary>
+/// <remarks>
+/// Generation uses the HTTP and MVC JSON contract already frozen by ModuleJsonSerialization.
+/// The .NET 10 JsonSchemaExporter does not support ReferenceHandler.Preserve; do not enable it
+/// in hosts that publish OpenAPI documents.
+/// </remarks>
 public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequiredModule
 {
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleResultEnvelope>();
-        // The native Swagger middleware can complete a request before later middleware runs.
+        // The Explorer middleware can complete a request before later middleware runs.
         module.AfterIfPresent<ModuleLocalization>();
     }
-    private SwaggerDocumentCatalog? _documentCatalog;
+    private IReadOnlyList<SwaggerOpenApiDocument> _documents = [];
 
     public override void ConfigureApplicationBuilder(WebModuleContext<ModuleSwaggerOption> context)
     {
-        context.ApplicationBuilder.UseSwagger();
-        context.ApplicationBuilder.UseSwaggerUI(swaggerUiOptions =>
-        {
-            SwaggerUIOptionConfigurator.Configure(
-                swaggerUiOptions,
-                Option,
-                GetDocumentCatalog(),
-                Application.Application);
-
-            foreach (var enhancer in context.ApplicationBuilder.ApplicationServices
-                         .GetServices<ISwaggerUIOptionsEnhancer>())
-            {
-                enhancer.Apply(swaggerUiOptions);
-            }
-        });
+        var ui = new SwaggerUiOptions();
+        SwaggerUIOptionConfigurator.Configure(ui, Option, _documents, Application.Application);
+        foreach (var enhancer in context.ApplicationBuilder.ApplicationServices.GetServices<ISwaggerUIOptionsEnhancer>())
+            enhancer.Apply(ui);
+        context.ApplicationBuilder.UseMiddleware<SwaggerUiMiddleware>(ui);
     }
 
     public override void ConfigureServices(ModuleContext<ModuleSwaggerOption> context)
     {
-        context.Services.AddSwaggerGen(swaggerGenOptions =>
-        {
-            swaggerGenOptions.SchemaFilter<ResultEnvelopeSchemaFilter>();
-            swaggerGenOptions.OperationFilter<ResultEnvelopeOperationFilter>();
-            swaggerGenOptions.OperationFilter<CrudCollectionOperationFilter>();
-            SwaggerGenOptionConfigurator.Configure(
-                swaggerGenOptions,
-                Option,
-                Logger,
-                GetDocumentCatalog(),
-                Application.TypeFinder);
-        });
+        // Plain generated MVC controllers need a default visibility policy; explicit controller/action settings win.
+        context.Services.Configure<MvcOptions>(options => options.Conventions.Add(new ApiExplorerVisibilityConvention()));
+        var catalog = new SwaggerDocumentCatalog(Option, Application.Application, Logger,
+            Application.TypeActivation as IApplicationModel);
+        var documentation = Option.DisableXmlDocumentation ? null : OpenApiXmlDocumentation.Load(
+            SwaggerXmlDocumentationFileResolver.Resolve(Option, Logger, Application.TypeFinder),
+            !Option.DisableInheritDocFilter, Logger);
+        _documents = SwaggerOpenApiConfigurator.RegisterDocuments(context.Services, Option, catalog, documentation);
+        var names = Array.AsReadOnly(_documents.Select(document => document.Name).ToArray());
+        context.Services.AddSingleton<ISwaggerDocumentProvider>(services => new SwaggerDocumentProvider(services, names));
     }
 
-    private SwaggerDocumentCatalog GetDocumentCatalog()
+    public override void ConfigureEndpoints(WebModuleContext<ModuleSwaggerOption> context) =>
+        context.ApplicationBuilder.UseEndpoints(endpoints => endpoints.MapOpenApi("/swagger/{documentName}/swagger.json"));
+
+    private sealed class ApiExplorerVisibilityConvention : IApplicationModelConvention
     {
-        return _documentCatalog ??= new SwaggerDocumentCatalog(Option, Application.Application, Logger,
-            Application.TypeActivation as IApplicationModel);
+        public void Apply(Microsoft.AspNetCore.Mvc.ApplicationModels.ApplicationModel application) =>
+            application.ApiExplorer.IsVisible ??= true;
     }
 }
 
@@ -89,7 +86,7 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// Callback that can extend Swagger generation after Monica's document defaults have been applied.
     /// </summary>
     /// <remarks>A custom inclusion predicate can exclude operations from native documents, but native document routing still applies. Documents registered directly by this callback retain its predicate.</remarks>
-    public Action<SwaggerGenOptions>? ExtendSwaggerGenAction { get; set; }
+    public Action<SwaggerOpenApiGenerationBuilder>? ExtendOpenApiAction { get; set; }
 
     /// <summary>
     /// Callback that can extend Swagger UI configuration after Monica has registered the default document endpoints.
@@ -98,7 +95,7 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// Monica then rebases retained default document links and applies registered
     /// <see cref="ISwaggerUIOptionsEnhancer"/> services to these final options.
     /// </remarks>
-    public Action<SwaggerUIOptions>? ExtendSwaggerUIAction { get; set; }
+    public Action<SwaggerUiOptions>? ExtendSwaggerUIAction { get; set; }
 
     /// <summary>
     /// Application name used by the Swagger UI title and the default business document title.

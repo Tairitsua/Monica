@@ -7,7 +7,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
-    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.8" ExcludeAssets="analyzers;build" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
@@ -15,5 +16,8 @@
     <ProjectReference Include="..\..\Application\Monica.Authority\Monica.Authority.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Swagger/Assets/*" />
   </ItemGroup>
 </Project>

@@ -117,11 +117,6 @@ internal sealed class SwaggerDocumentCatalog
             || string.Equals(ResolveDocumentName(description), docName, StringComparison.OrdinalIgnoreCase);
     }
 
-    public string GetSwaggerEndpointDisplayName(SwaggerDocumentDefinition document)
-    {
-        return $"{document.Title} {DocumentVersion}";
-    }
-
     private (SwaggerDocumentDefinition BusinessDocument, IReadOnlyList<SwaggerDocumentDefinition> Documents) BuildDocuments()
     {
         var businessDocument = new SwaggerDocumentDefinition(

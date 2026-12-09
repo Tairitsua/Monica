@@ -23,7 +23,7 @@ public static class ModuleSwaggerUIBuilderExtensions
         /// <remarks>
         /// Requires a Web host and composes Swagger generation and localization. It does not compose the Blazor shell.
         /// Hosts without the shell must expose Razor class library static assets at <c>/_content</c>.
-        /// Existing Swagger UI options, middleware, authorization, and request execution remain native.
+        /// The embedded Explorer owns document browsing, authorization controls, and HTTP request execution.
         /// </remarks>
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> AddSwaggerUI(
             Action<ModuleSwaggerUIOption>? action = null)

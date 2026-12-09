@@ -32,7 +32,8 @@ public sealed class RealtimeHub : RealtimeHubBase
     public HiddenMethodPayload Ignore(HiddenMethodPayload payload) => payload;
 }
 
-public sealed record RealtimePlan(string Name);
+public sealed record RealtimePlan(string Name, RealtimePlanDetail? Detail = null);
+public sealed record RealtimePlanDetail(long Id);
 public sealed record RealtimeFilter(int Count);
 public sealed record RealtimeResult(int Version);
 public sealed record HiddenParameter(string Secret);

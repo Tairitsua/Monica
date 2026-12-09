@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -10,7 +11,7 @@ using Monica.WebApi.UI.UISwagger.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.UI.Theming;
-using Swashbuckle.AspNetCore.SwaggerUI;
+using Monica.WebApi.Swagger.Models;
 using Test.Monica.UI.WebApi.Swagger.Support;
 using Xunit;
 
@@ -102,13 +103,29 @@ public sealed class SwaggerUiCompositionTests
 
         var html = await client.GetStringAsync(indexPath, TestContext.Current.CancellationToken);
         using var configuration = SwaggerUiIndexRendererTests.ReadConfiguration(html);
-        var document = factory.EffectiveOptions!.ConfigObject.Urls.First();
+        var document = factory.EffectiveOptions!.Endpoints.First();
         var documentUri = new Uri(new Uri(client.BaseAddress!, indexPath), document.Url);
         using var response = await client.GetAsync(documentUri, TestContext.Current.CancellationToken);
 
         document.Url.Should().Be(expectedDocumentUrl);
         documentUri.AbsolutePath.Should().Be("/review-mount/swagger/v1/swagger.json");
         response.EnsureSuccessStatusCode();
+        using var spec = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        spec.RootElement.GetProperty("openapi").GetString().Should().StartWith("3.0");
+        spec.RootElement.GetProperty("servers")[0].GetProperty("url").GetString().Should().EndWith("/review-mount");
+        using var asset = await client.GetAsync(indexPath.Replace("index.html", "monica-openapi.js"),
+            TestContext.Current.CancellationToken);
+        asset.EnsureSuccessStatusCode();
+        using var headRequest = new HttpRequestMessage(HttpMethod.Head, indexPath);
+        using var headResponse = await client.SendAsync(headRequest, TestContext.Current.CancellationToken);
+        headResponse.EnsureSuccessStatusCode();
+        (await headResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
+        if (finalPrefix.Length != 0)
+        {
+            using var redirect = await client.GetAsync($"/review-mount/{finalPrefix}?doc=monica", TestContext.Current.CancellationToken);
+            redirect.StatusCode.Should().Be(System.Net.HttpStatusCode.Found);
+            redirect.Headers.Location!.OriginalString.Should().Be($"{finalPrefix.Split('/')[^1]}/index.html?doc=monica");
+        }
         html.Should().Contain("/review-mount/_content/Monica.WebApi.UI/UISwagger/custom.js");
         configuration.RootElement.GetProperty("storage").GetProperty("moduleUrl").GetString()
             .Should().Be("/review-mount/_content/Monica.UI/js/mo-browser-storage.js");
@@ -118,19 +135,21 @@ public sealed class SwaggerUiCompositionTests
     public async Task Configure_WhenHostSuppliesIndexAndRequestOptions_ShouldPreserveThemAndExternalDocumentUrl()
     {
         var factoryCalls = 0;
-        const string interceptor = "function (request) { return request; }";
+        CountingStream? original = null;
+        const string external = "https://consumer.example.test/openapi.json";
+        const string unsafeLabel = "</script><script>literal</script> %(DocumentTitle)";
         var factory = new SwaggerUiTestApplicationFactory(hostSetup: options =>
         {
             options.IndexStream = () =>
             {
                 factoryCalls++;
-                return new MemoryStream(Encoding.UTF8.GetBytes(
-                    "<html><head>%(HeadContent)</head><body>host-index:%(DocumentTitle)</body></html>"));
+                return original = new CountingStream(
+                    "<html><head>%(HeadContent)</head><body>host-index:%(DocumentTitle)<script id=\"mo-openapi-config\" type=\"application/json\">%(ConfigObject)</script></body></html>");
             };
-            options.ConfigObject.Urls.First().Url = "https://consumer.example.test/openapi.json";
-            options.Interceptors.RequestInterceptorFunction = interceptor;
-            options.OAuthConfigObject.ClientId = "host-client";
+            options.Endpoints.First().Url = external;
+            options.Endpoints.First().Name = unsafeLabel;
             options.CacheLifetime = TimeSpan.FromMinutes(3);
+            options.PersistAuthorization = true;
         });
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         using var client = CreateClient(application);
@@ -141,11 +160,16 @@ public sealed class SwaggerUiCompositionTests
 
         response.EnsureSuccessStatusCode();
         factoryCalls.Should().Be(1);
+        original!.DisposalCount.Should().Be(1);
         configuration.RootElement.GetProperty("buttons").GetArrayLength().Should().Be(0);
         html.Should().Contain("host-index:").And.Contain("<meta name=host-content />");
-        factory.EffectiveOptions!.ConfigObject.Urls.First().Url.Should().Be("https://consumer.example.test/openapi.json");
-        factory.EffectiveOptions.Interceptors.RequestInterceptorFunction.Should().Be(interceptor);
-        factory.EffectiveOptions.OAuthConfigObject.ClientId.Should().Be("host-client");
+        factory.EffectiveOptions!.Endpoints.First().Url.Should().Be(external);
+        html.Should().NotContain(unsafeLabel).And.Contain("\\u0025(DocumentTitle)");
+        var marker = "<script id=\"mo-openapi-config\" type=\"application/json\">";
+        var start = html.IndexOf(marker, StringComparison.Ordinal) + marker.Length;
+        using var nativeConfig = JsonDocument.Parse(html[start..html.IndexOf("</script>", start, StringComparison.Ordinal)]);
+        nativeConfig.RootElement.GetProperty("urls")[0].GetProperty("name").GetString().Should().Be(unsafeLabel);
+        nativeConfig.RootElement.GetProperty("persistAuthorization").GetBoolean().Should().BeTrue();
         response.Headers.CacheControl!.MaxAge.Should().Be(TimeSpan.FromMinutes(3));
     }
 
@@ -161,10 +185,25 @@ public sealed class SwaggerUiCompositionTests
         application.Application.Modules.IsRegistered(typeof(ModuleLocalization)).Should().BeFalse();
         application.Application.Modules.IsRegistered(typeof(ModuleShellUI)).Should().BeFalse();
         html.Should().NotContain("id=\"mo-swagger-config\"");
+        html.Should().Contain("monica-openapi.js").And.Contain("monica-openapi.css");
+        using var script = await client.GetAsync("/swagger/monica-openapi.js", TestContext.Current.CancellationToken);
+        using var style = await client.GetAsync("/swagger/monica-openapi.css", TestContext.Current.CancellationToken);
+        script.EnsureSuccessStatusCode();
+        style.EnsureSuccessStatusCode();
     }
 
     private static HttpClient CreateClient(MonicaTestApplication application) =>
         application.Services.GetRequiredService<IServer>().Should().BeOfType<TestServer>().Which.CreateClient();
+
+    private sealed class CountingStream(string template) : MemoryStream(Encoding.UTF8.GetBytes(template))
+    {
+        internal int DisposalCount { get; private set; }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) DisposalCount++;
+            base.Dispose(disposing);
+        }
+    }
 
     private sealed class SwaggerUiTestApplicationFactory(
         bool transitive = false,
@@ -173,10 +212,10 @@ public sealed class SwaggerUiCompositionTests
         bool mounted = false,
         bool enhance = true,
         Action<ModuleSwaggerUIOption>? configureUi = null,
-        Action<SwaggerUIOptions>? hostSetup = null)
+        Action<SwaggerUiOptions>? hostSetup = null)
         : MonicaTestApplicationFactory<ModuleSwaggerUI>
     {
-        internal SwaggerUIOptions? EffectiveOptions { get; private set; }
+        internal SwaggerUiOptions? EffectiveOptions { get; private set; }
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {

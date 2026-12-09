@@ -1,4 +1,4 @@
-using Swashbuckle.AspNetCore.SwaggerUI;
+using Monica.WebApi.Swagger.Models;
 
 namespace Monica.WebApi.Swagger.Abstractions;
 
@@ -17,5 +17,5 @@ public interface ISwaggerUIOptionsEnhancer
     /// Applies this enhancement to the final options owned by one native Swagger UI middleware instance.
     /// </summary>
     /// <param name="options">The configured native options; changes are retained by the middleware.</param>
-    void Apply(SwaggerUIOptions options);
+    void Apply(SwaggerUiOptions options);
 }

@@ -9,4 +9,11 @@
   </PropertyGroup>
   <Import Project="$(MSBuildThisFileDirectory)src/Analyzers/Monica.Generators/build/Monica.ApplicationCatalog.targets"
           Condition="'$(MonicaApplicationCatalog)' == 'true'" />
+  <!-- SDK 10.0.401 can still resolve this generator despite ExcludeAssets="analyzers".
+       Monica owns runtime XML documentation, including the option to disable it. -->
+  <Target Name="RemoveOpenApiXmlCommentGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Microsoft.AspNetCore.OpenApi'" />
+    </ItemGroup>
+  </Target>
 </Project>

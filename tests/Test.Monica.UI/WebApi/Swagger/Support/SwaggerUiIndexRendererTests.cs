@@ -8,7 +8,7 @@ using Monica.WebApi.UI.Localization;
 using Monica.WebApi.UI.UISwagger.Models;
 using Monica.WebApi.UI.UISwagger.Support;
 using Monica.UI.Theming;
-using Swashbuckle.AspNetCore.SwaggerUI;
+using Monica.WebApi.Swagger.Models;
 using Xunit;
 
 namespace Test.Monica.UI.WebApi.Swagger.Support;
@@ -18,13 +18,13 @@ public sealed class SwaggerUiIndexRendererTests
     [Fact]
     public void Render_WhenHostOwnsTheFactory_ShouldEvaluateItPerRequestAndDisposeEachProducedStreamOnce()
     {
-        const string template = "<html><head>%(HeadContent)</head><body>%(ConfigObject)|%(Interceptors)|%(OAuthConfigObject)</body></html>";
+        const string template = "<html><head>%(HeadContent)</head><body>%(ConfigObject)</body></html>";
         var context = new DefaultHttpContext();
         context.Response.Headers.Vary = "Accept-Encoding";
         var accessor = new TestContextAccessor { HttpContext = context };
         var renderer = CreateRenderer(accessor);
         var originals = new List<TrackedStream>();
-        var options = new SwaggerUIOptions
+        var options = new SwaggerUiOptions
         {
             HeadContent = "<meta name=host-content />",
             IndexStream = () =>
@@ -42,8 +42,7 @@ public sealed class SwaggerUiIndexRendererTests
 
         originals.Should().HaveCount(2).And.AllSatisfy(static stream => stream.DisposalCount.Should().Be(1));
         options.HeadContent.Should().Be("<meta name=host-content />");
-        first.Should().Contain("%(HeadContent)").And.Contain("%(ConfigObject)")
-            .And.Contain("%(Interceptors)").And.Contain("%(OAuthConfigObject)");
+        first.Should().Contain("%(HeadContent)").And.Contain("%(ConfigObject)");
         using var configuration = ReadConfiguration(second);
         configuration.RootElement.GetProperty("storage").GetProperty("moduleUrl").GetString()
             .Should().Be("/another-mount/_content/Monica.UI/js/mo-browser-storage.js");

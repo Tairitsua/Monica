@@ -1,7 +1,6 @@
-using Microsoft.AspNetCore.Builder;
 using Monica.Modules;
-using Swashbuckle.AspNetCore.SwaggerUI;
 using Monica.Core;
+using Monica.WebApi.Swagger.Models;
 
 namespace Monica.WebApi.Swagger.Services.Support;
 
@@ -11,19 +10,19 @@ namespace Monica.WebApi.Swagger.Services.Support;
 internal static class SwaggerUIOptionConfigurator
 {
     public static void Configure(
-        SwaggerUIOptions options,
+        SwaggerUiOptions options,
         ModuleSwaggerOption option,
-        SwaggerDocumentCatalog documentCatalog,
+        IReadOnlyList<SwaggerOpenApiDocument> documents,
         IMonicaApplicationOptions application)
     {
-        var defaults = new List<(UrlDescriptor Endpoint, string OriginalUrl, string DocumentName)>();
-        foreach (var document in documentCatalog.Documents)
+        var defaults = new List<(SwaggerUiEndpoint Endpoint, string OriginalUrl, string DocumentName)>();
+        foreach (var document in documents)
         {
             var url = $"/swagger/{document.Name}/swagger.json";
             options.SwaggerEndpoint(
                 url,
-                documentCatalog.GetSwaggerEndpointDisplayName(document));
-            defaults.Add((options.ConfigObject.Urls.Last(), url, document.Name));
+                $"{document.Info.Title} {document.Info.Version}");
+            defaults.Add((options.Endpoints.Last(), url, document.Name));
         }
 
         options.DocumentTitle = application.ResolveAppName(option.AppName, "Swagger UI");
@@ -33,10 +32,10 @@ internal static class SwaggerUIOptionConfigurator
 
         // The host extension may change RoutePrefix or replace document endpoints. Only rebase Monica's
         // original endpoints that the host retained without changing their URL.
-        var retainedEndpoints = options.ConfigObject.Urls?.ToHashSet();
+        var retainedEndpoints = options.Endpoints.ToHashSet();
         foreach (var (endpoint, originalUrl, documentName) in defaults)
         {
-            if (retainedEndpoints?.Contains(endpoint) == true && endpoint.Url == originalUrl)
+            if (retainedEndpoints.Contains(endpoint) && endpoint.Url == originalUrl)
             {
                 endpoint.Url = GetRelativeDocumentUrl(options.RoutePrefix, documentName);
             }

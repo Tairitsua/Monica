@@ -1,6 +1,6 @@
 using System.Xml.XPath;
 using Microsoft.OpenApi;
-using Swashbuckle.AspNetCore.SwaggerGen;
+using Microsoft.AspNetCore.OpenApi;
 using Monica.WebApi.Swagger.Models;
 
 namespace Monica.WebApi.Swagger.Services.Support;
@@ -8,25 +8,21 @@ namespace Monica.WebApi.Swagger.Services.Support;
 /// <summary>
 /// Adds enum metadata extensions and enriched descriptions to Swagger schemas.
 /// </summary>
-internal sealed class SwaggerEnumSchemaFilter(
+internal sealed class SwaggerEnumSchemaTransformer(
     ESwaggerEnumDescriptionSource descriptionSource,
     IReadOnlyList<XPathNavigator>? xmlNavigators,
-    bool includeDescriptions) : ISchemaFilter
+    bool includeDescriptions) : IOpenApiSchemaTransformer
 {
     private const string XEnumNames = "x-enumNames";
     private const string XEnumDescriptions = "x-enumDescriptions";
 
-    public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
+    public Task TransformAsync(OpenApiSchema concreteSchema, OpenApiSchemaTransformerContext context,
+        CancellationToken cancellationToken)
     {
-        if (schema is not OpenApiSchema concreteSchema)
-        {
-            return;
-        }
-
-        var enumType = Nullable.GetUnderlyingType(context.Type) ?? context.Type;
+        var enumType = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
         if (!enumType.IsEnum)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         concreteSchema.Extensions ??= new Dictionary<string, IOpenApiExtension>();
@@ -38,6 +34,10 @@ internal sealed class SwaggerEnumSchemaFilter(
             concreteSchema.Extensions[XEnumDescriptions] = new JsonNodeExtension(
                 SwaggerEnumDescriptionBuilder.GetEnumDescriptionsArray(enumType, descriptionSource, xmlNavigators));
         }
+        else
+        {
+            concreteSchema.Extensions.Remove(XEnumDescriptions);
+        }
 
         var enumDescription = SwaggerEnumDescriptionBuilder.BuildEnumValuesDescription(
             enumType,
@@ -47,12 +47,13 @@ internal sealed class SwaggerEnumSchemaFilter(
         if (string.IsNullOrEmpty(concreteSchema.Description))
         {
             concreteSchema.Description = enumDescription;
-            return;
+            return Task.CompletedTask;
         }
 
         if (!concreteSchema.Description.Contains(enumDescription, StringComparison.Ordinal))
         {
             concreteSchema.Description = $"{concreteSchema.Description}\n\n{enumDescription}";
         }
+        return Task.CompletedTask;
     }
 }
