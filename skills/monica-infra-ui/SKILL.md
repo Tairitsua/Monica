@@ -14,6 +14,7 @@ Compose Blazor UI hosting, shell access control, theming, and localization, or d
 | Choose UI foundation vs Shell, map Blazor providers, or register page assemblies | [Application hosting](references/application-hosting.md) |
 | Enable the Shell, configure operational page access, register module navigation, or open Module System diagnostics | [Shell and access](references/shell-and-access.md) |
 | Configure default themes, dark mode, bundled fonts, or host localization cultures | [Theme and localization](references/theme-and-localization.md) |
+| Build a reusable, theme-aware Canvas 2D graph in a hosted page | [Canvas graph primitives](references/canvas-graphs.md) |
 
 ## Rendering and routing troubleshooting
 

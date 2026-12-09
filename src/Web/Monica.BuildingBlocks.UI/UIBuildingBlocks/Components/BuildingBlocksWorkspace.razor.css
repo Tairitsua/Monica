@@ -900,8 +900,35 @@
 
 .bb-frame ::deep .bb-d3-wrap:focus-visible { box-shadow: inset 0 0 0 2px var(--mud-palette-primary); }
 
-.bb-frame ::deep .bb-d3-host,
-.bb-frame ::deep .bb-d3-svg { display: block; width: 100%; height: 100%; user-select: none; }
+.bb-frame ::deep .bb-d3-host { position: relative; width: 100%; height: 100%; user-select: none; }
+
+.bb-frame ::deep .bb-canvas-tooltip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    max-width: min(360px, 100%);
+    max-height: 100%;
+    overflow: hidden;
+    padding: 8px 12px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mo-radius-control, 7px);
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: 500 12px/1.45 var(--mo-font-family-body);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+
+.bb-frame ::deep .bb-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 
 .bb-frame ::deep .bb-fs-dock {
     position: fixed;
@@ -912,8 +939,7 @@
     flex-direction: column;
     max-width: calc(100vw - 28px);
     border-radius: var(--mo-radius-surface, 12px);
-    background: color-mix(in srgb, var(--mud-palette-surface) 94%, transparent);
-    backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--mud-palette-surface) 97%, transparent);
     border: 1px solid var(--mud-palette-lines-default);
     box-shadow: var(--mo-shadow-overlay, 0 8px 28px color-mix(in srgb, var(--mud-palette-text-primary) 14%, transparent));
 }
@@ -1039,8 +1065,7 @@
     overflow: auto;
     padding: 12px 14px;
     border-radius: var(--mo-radius-surface, 12px);
-    background: color-mix(in srgb, var(--mud-palette-surface) 95%, transparent);
-    backdrop-filter: blur(10px);
+    background: color-mix(in srgb, var(--mud-palette-surface) 97%, transparent);
     border: 1px solid var(--mud-palette-lines-default);
     box-shadow: var(--mo-shadow-overlay, 0 8px 28px color-mix(in srgb, var(--mud-palette-text-primary) 14%, transparent));
 }
@@ -1063,8 +1088,7 @@
     gap: 10px;
     padding: 6px 12px;
     border-radius: var(--mo-radius-control, 7px);
-    background: color-mix(in srgb, var(--mud-palette-surface) 92%, transparent);
-    backdrop-filter: blur(8px);
+    background: color-mix(in srgb, var(--mud-palette-surface) 97%, transparent);
     border: 1px solid var(--mud-palette-lines-default);
     box-shadow: var(--mo-shadow-overlay, 0 8px 28px color-mix(in srgb, var(--mud-palette-text-primary) 14%, transparent));
     font-size: 12px;
@@ -1074,507 +1098,6 @@
 
 .bb-frame ::deep .bb-fs-hud strong { color: var(--mud-palette-text-primary); }
 .bb-frame ::deep .bb-fs-hud-sep { width: 1px; height: 16px; background: var(--mud-palette-divider); }
-
-.bb-frame ::deep .bb-d3-lane-bg {
-    fill: color-mix(in srgb, var(--mud-palette-surface) 80%, var(--mud-palette-background));
-    stroke: var(--mud-palette-divider);
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-lane.is-up .bb-d3-lane-bg {
-    fill: color-mix(in srgb, var(--mud-palette-success) 4%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--mud-palette-success) 22%, var(--mud-palette-divider));
-}
-
-.bb-frame ::deep .bb-d3-lane.is-center .bb-d3-lane-bg {
-    fill: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--mud-palette-primary) 30%, var(--mud-palette-divider));
-}
-
-.bb-frame ::deep .bb-d3-lane.is-down .bb-d3-lane-bg {
-    fill: color-mix(in srgb, var(--mud-palette-info) 4%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--mud-palette-info) 22%, var(--mud-palette-divider));
-}
-
-.bb-frame ::deep .bb-d3-lane-head-bg {
-    fill: color-mix(in srgb, var(--mud-palette-surface) 96%, var(--mud-palette-background));
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-lane-head.is-up .bb-d3-lane-head-bg { fill: color-mix(in srgb, var(--mud-palette-success) 7%, var(--mud-palette-surface)); }
-
-.bb-frame ::deep .bb-d3-lane-head.is-center .bb-d3-lane-head-bg { fill: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); }
-
-.bb-frame ::deep .bb-d3-lane-head.is-down .bb-d3-lane-head-bg { fill: color-mix(in srgb, var(--mud-palette-info) 7%, var(--mud-palette-surface)); }
-
-.bb-frame ::deep .bb-d3-lane-title {
-    fill: var(--mud-palette-text-primary);
-    font: 600 12px/1 var(--mo-font-family-body);
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-lane-count {
-    fill: var(--mud-palette-text-secondary);
-    font: 600 11.5px/1 var(--mo-font-family-mono);
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-lane-rule { stroke: var(--mud-palette-divider); stroke-width: 1; pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-iso-sep { stroke: var(--mud-palette-lines-inputs); stroke-width: 1; stroke-dasharray: 4 4; }
-
-.bb-frame ::deep .bb-d3-iso-tray-bg {
-    fill: color-mix(in srgb, var(--mud-palette-background-gray) 72%, var(--mud-palette-surface));
-    stroke: var(--mud-palette-divider);
-    stroke-width: 1;
-    stroke-dasharray: 4 4;
-}
-
-.bb-frame ::deep .bb-d3-iso-caption { fill: var(--mud-palette-text-secondary); font: 500 11px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-col-head-bg {
-    fill: var(--mud-palette-surface);
-    stroke: var(--mud-palette-divider);
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-swimlane-bg {
-    fill: color-mix(in srgb, var(--vl-role) 3.5%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 22%, var(--mud-palette-divider));
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-swimlane.is-dashed .bb-d3-swimlane-bg { stroke-dasharray: 5 4; }
-
-.bb-frame ::deep .bb-d3-swimlane-divider { stroke: var(--mud-palette-divider); stroke-width: 1; stroke-dasharray: 3 3; }
-
-.bb-frame ::deep .bb-d3-swimlane-rail-bg {
-    fill: color-mix(in srgb, var(--vl-role) 5%, var(--mud-palette-surface));
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-swimlane-title { fill: var(--mud-palette-text-primary); font: 600 12.5px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-swimlane-sub { fill: var(--mud-palette-text-secondary); font: 500 11px/1 var(--mo-font-family-mono); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-macro-band-bg {
-    fill: color-mix(in srgb, var(--vl-role) 3%, var(--mud-palette-background));
-    stroke: color-mix(in srgb, var(--vl-role) 22%, var(--mud-palette-divider));
-    stroke-width: 1.25;
-}
-
-.bb-frame ::deep .bb-d3-macro-band-title {
-    fill: color-mix(in srgb, var(--vl-role) 66%, var(--mud-palette-text-primary));
-    font: 600 12.5px/1 var(--mo-font-family-body);
-}
-
-.bb-frame ::deep .bb-d3-enclosure-bg {
-    fill: color-mix(in srgb, var(--vl-role) 4%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 28%, var(--mud-palette-divider));
-    stroke-width: 1.2;
-}
-
-.bb-frame ::deep .bb-d3-enclosure.is-dashed .bb-d3-enclosure-bg { stroke-dasharray: 5 4; }
-
-.bb-frame ::deep .bb-d3-enclosure.is-cluster,
-.bb-frame ::deep .bb-d3-enclosure-head.is-cluster,
-.bb-frame ::deep .bb-d3-enclosure-head.is-collapsible { cursor: pointer; }
-
-.bb-frame ::deep .bb-d3-enclosure.is-cluster:hover .bb-d3-enclosure-bg,
-.bb-frame ::deep .bb-d3-enclosure.is-collapsed:hover .bb-d3-enclosure-bg { stroke-width: 1.8; }
-
-.bb-frame ::deep .bb-d3-fallback-toggle { cursor: pointer; }
-
-.bb-frame ::deep .bb-d3-fallback-toggle rect {
-    fill: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 42%, var(--mud-palette-lines-inputs));
-    stroke-width: 1;
-    transition: fill 140ms ease, stroke 140ms ease;
-}
-
-.bb-frame ::deep .bb-d3-enclosure-head.is-collapsible:hover .bb-d3-fallback-toggle rect {
-    fill: color-mix(in srgb, var(--vl-role) 22%, var(--mud-palette-surface));
-    stroke: var(--vl-role);
-}
-
-.bb-frame ::deep .bb-d3-fallback-toggle text {
-    fill: color-mix(in srgb, var(--vl-role) 72%, var(--mud-palette-text-primary));
-    font: 600 11px/1 var(--mo-font-family-body);
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-enclosure-head-bg { fill: color-mix(in srgb, var(--vl-role) 7.5%, var(--mud-palette-surface)); }
-
-.bb-frame ::deep .bb-d3-enclosure-head-rule {
-    stroke: color-mix(in srgb, var(--vl-role) 16%, var(--mud-palette-divider));
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-enclosure-title { fill: var(--mud-palette-text-primary); font: 600 13px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-enclosure-sub { fill: var(--mud-palette-text-secondary); font: 500 10.5px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-enclosure-count { fill: var(--mud-palette-text-secondary); font: 600 11.5px/1 var(--mo-font-family-mono); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-subzone-bg {
-    fill: color-mix(in srgb, var(--vl-role) 4.5%, var(--mud-palette-background));
-    stroke: color-mix(in srgb, var(--vl-role) 26%, var(--mud-palette-divider));
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-subzone.is-dashed .bb-d3-subzone-bg { stroke-dasharray: 4 3; }
-
-.bb-frame ::deep .bb-d3-subzone-head-bg {
-    fill: color-mix(in srgb, var(--vl-role) 8%, var(--mud-palette-surface));
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-subzone-head-rule {
-    stroke: color-mix(in srgb, var(--vl-role) 18%, var(--mud-palette-divider));
-    stroke-width: 1;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-subzone-title { fill: var(--mud-palette-text-primary); font: 600 11px/1 var(--mo-font-family-mono); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-subzone-badge { fill: var(--mud-palette-text-secondary); font: 600 10px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-hull-bg {
-    fill: color-mix(in srgb, var(--vl-role) 6%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 28%, var(--mud-palette-divider));
-    stroke-width: 1.1;
-    stroke-dasharray: 5 4;
-}
-
-.bb-frame ::deep .bb-d3-hull-label {
-    fill: color-mix(in srgb, var(--vl-role) 68%, var(--mud-palette-text-primary));
-    font: 600 11.5px/1 var(--mo-font-family-body);
-}
-
-.bb-frame ::deep .bb-d3-status-pill rect {
-    fill: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 38%, transparent);
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-status-pill text {
-    fill: color-mix(in srgb, var(--vl-role) 68%, var(--mud-palette-text-primary));
-    font: 600 10px/1 var(--mo-font-family-body);
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-pill-dot { fill: var(--vl-role); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-edge {
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    transition: opacity 150ms ease, stroke-width 150ms ease;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-edge.is-active { opacity: 1 !important; stroke-width: 2.35 !important; }
-
-.bb-frame ::deep .bb-d3-edge.is-dim { opacity: 0.12 !important; }
-
-.bb-frame ::deep .bb-d3-edge.is-suppressed { display: none !important; }
-
-.bb-frame ::deep .bb-d3-edge-pulse {
-    fill: none;
-    stroke: color-mix(in srgb, var(--mud-palette-surface) 92%, var(--vl-role));
-    stroke-width: 1.35;
-    stroke-linecap: butt;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 150ms ease;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .bb-frame ::deep .bb-d3-edge.is-flow {
-        stroke-dasharray: 6 7;
-            animation: bb-edge-flow 1.05s linear infinite;
-    }
-
-    .bb-frame ::deep .bb-d3-edge.is-flow-gentle {
-        stroke-dasharray: 5 6;
-            animation: bb-edge-flow-gentle 1.45s linear infinite;
-    }
-
-    .bb-frame ::deep .bb-d3-edge-pulse.is-pulsing {
-        opacity: 0.86;
-            stroke-dasharray: 8 22;
-            animation: bb-edge-pulse 1.2s linear infinite;
-    }
-
-    .bb-frame ::deep .bb-d3-edge-pulse.is-dim { opacity: 0 !important; }
-}
-
-@keyframes bb-edge-flow {
-    from { stroke-dashoffset: 26; }
-
-    to { stroke-dashoffset: 0; }
-}
-
-@keyframes bb-edge-flow-gentle {
-    from { stroke-dashoffset: 22; }
-
-    to { stroke-dashoffset: 0; }
-}
-
-@keyframes bb-edge-pulse {
-    from { stroke-dashoffset: 30; }
-
-    to { stroke-dashoffset: 0; }
-}
-
-.bb-frame ::deep .bb-d3-edge-pill { transition: opacity 150ms ease; pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-edge-pill.is-dim { opacity: 0.18; }
-
-.bb-frame ::deep .bb-d3-edge-pill rect {
-    fill: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 46%, transparent);
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-edge-pill.role-neutral rect {
-    fill: var(--mud-palette-surface);
-    stroke: var(--mud-palette-lines-inputs);
-    stroke-dasharray: 3 2;
-}
-
-.bb-frame ::deep .bb-d3-edge-pill text {
-    fill: color-mix(in srgb, var(--vl-role) 68%, var(--mud-palette-text-primary));
-    font: 600 10px/1 var(--mo-font-family-body);
-    font-variant-numeric: tabular-nums;
-}
-
-.bb-frame ::deep .bb-d3-edge-pill.role-neutral text { fill: var(--mud-palette-text-secondary); }
-
-.bb-frame ::deep .bb-d3-node { cursor: pointer; transition: opacity 150ms ease; }
-
-.bb-frame ::deep .bb-d3-node.is-dim { opacity: 0.22; }
-
-.bb-frame ::deep .bb-d3-card-bg {
-    fill: var(--mud-palette-surface);
-    stroke: color-mix(in srgb, var(--vl-role) 38%, var(--mud-palette-lines-inputs));
-    stroke-width: 1.25;
-    transition: stroke-width 130ms ease, stroke 130ms ease;
-}
-
-.bb-frame ::deep .bb-d3-card-tray {
-    fill: color-mix(in srgb, var(--mud-palette-background-gray) 64%, var(--mud-palette-surface));
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-card-divider {
-    stroke: var(--mud-palette-divider);
-    stroke-width: 1;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-node:hover .bb-d3-card-bg,
-.bb-frame ::deep .bb-d3-node.is-selected .bb-d3-card-bg {
-    stroke: var(--vl-role);
-    stroke-width: 2;
-}
-
-.bb-frame ::deep .bb-d3-node.is-focus .bb-d3-card-bg {
-    fill: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface));
-    stroke: var(--mud-palette-primary);
-    stroke-width: 2.2;
-}
-
-.bb-frame ::deep .bb-d3-node.is-focus .bb-d3-card-tray { fill: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface)); }
-
-.bb-frame ::deep .bb-d3-node.is-tag-peer .bb-d3-card-bg {
-    stroke: var(--mud-palette-info);
-    stroke-width: 2.2;
-    stroke-dasharray: 4 3;
-}
-
-.bb-frame ::deep .bb-d3-node.is-role-faulted .bb-d3-card-bg {
-    stroke: var(--mud-palette-error);
-    stroke-width: 1.75;
-}
-
-.bb-frame ::deep .bb-d3-node.is-role-degraded .bb-d3-card-bg {
-    stroke: var(--mud-palette-warning);
-    stroke-width: 1.65;
-}
-
-.bb-frame ::deep .bb-d3-node.is-role-inactive .bb-d3-card-bg {
-    fill: color-mix(in srgb, var(--mud-palette-background-gray) 46%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--mud-palette-text-secondary) 52%, var(--mud-palette-lines-inputs));
-    stroke-dasharray: 5 3.5;
-}
-
-.bb-frame ::deep .bb-d3-node.is-role-remote-ror .bb-d3-card-bg {
-    stroke: var(--mud-palette-primary);
-    stroke-width: 1.65;
-    stroke-dasharray: 5 3;
-}
-
-.bb-frame ::deep .bb-d3-node.has-alert.is-alert-error .bb-d3-card-bg { stroke: var(--mud-palette-error); }
-
-.bb-frame ::deep .bb-d3-node.has-alert.is-alert-warning .bb-d3-card-bg { stroke: var(--mud-palette-warning); }
-
-.bb-frame ::deep .bb-d3-card-tile rect { fill: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface)); }
-
-.bb-frame ::deep .bb-d3-card-tile g { color: color-mix(in srgb, var(--vl-role) 76%, var(--mud-palette-text-primary)); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-card-title { fill: var(--mud-palette-text-primary); font: 600 12.2px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-card.is-compact .bb-d3-card-title { font-size: 11.4px; }
-
-.bb-frame ::deep .bb-d3-card-deg { fill: var(--mud-palette-text-secondary); font: 600 9.5px/1 var(--mo-font-family-mono); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-card-sub { fill: var(--mud-palette-text-secondary); font: 500 10.5px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-focus-caption { fill: color-mix(in srgb, var(--mud-palette-primary) 76%, var(--mud-palette-text-primary)); font: 600 10.2px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-meta-pill rect {
-    fill: color-mix(in srgb, var(--vl-role) 13%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 32%, transparent);
-    stroke-width: 0.9;
-}
-
-.bb-frame ::deep .bb-d3-meta-pill.is-emph rect {
-    fill: color-mix(in srgb, var(--vl-role) 17%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--vl-role) 46%, transparent);
-}
-
-.bb-frame ::deep .bb-d3-meta-pill.is-dashed rect {
-    fill: var(--mud-palette-surface);
-    stroke: color-mix(in srgb, var(--vl-role) 46%, var(--mud-palette-lines-inputs));
-    stroke-dasharray: 3 2;
-}
-
-.bb-frame ::deep .bb-d3-meta-pill.role-neutral rect {
-    fill: var(--mud-palette-surface);
-    stroke: var(--mud-palette-lines-default);
-}
-
-.bb-frame ::deep .bb-d3-meta-pill text {
-    fill: color-mix(in srgb, var(--vl-role) 68%, var(--mud-palette-text-primary));
-    font: 600 10px/1 var(--mo-font-family-body);
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-meta-pill.role-neutral text { fill: var(--mud-palette-text-secondary); }
-
-.bb-frame ::deep .bb-d3-entry-pill rect {
-    fill: color-mix(in srgb, var(--mud-palette-primary) 13%, var(--mud-palette-surface));
-    stroke: color-mix(in srgb, var(--mud-palette-primary) 34%, transparent);
-    stroke-width: 1;
-}
-
-.bb-frame ::deep .bb-d3-entry-pill text {
-    fill: color-mix(in srgb, var(--mud-palette-primary) 76%, var(--mud-palette-text-primary));
-    font: 600 9.5px/1 var(--mo-font-family-body);
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-port {
-    fill: var(--mud-palette-surface);
-    stroke: color-mix(in srgb, var(--vl-role) 55%, var(--mud-palette-lines-inputs));
-    stroke-width: 1.4;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-alert-dot,
-.bb-frame ::deep .bb-d3-health-dot {
-    fill: var(--vl-role);
-    stroke: var(--mud-palette-surface);
-    stroke-width: 1.5;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-orb-body {
-    fill: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface));
-    stroke: var(--vl-role);
-    stroke-width: 1.8;
-    transition: stroke-width 130ms ease;
-}
-
-.bb-frame ::deep .bb-d3-orb.is-selected .bb-d3-orb-body,
-.bb-frame ::deep .bb-d3-orb:hover .bb-d3-orb-body {
-    fill: color-mix(in srgb, var(--vl-role) 22%, var(--mud-palette-surface));
-    stroke-width: 2.6;
-}
-
-.bb-frame ::deep .bb-d3-orb.is-role-faulted .bb-d3-orb-body { stroke: var(--mud-palette-error); stroke-width: 2.4; }
-
-.bb-frame ::deep .bb-d3-orb.is-role-degraded .bb-d3-orb-body { stroke: var(--mud-palette-warning); stroke-width: 2.2; }
-
-.bb-frame ::deep .bb-d3-orb.is-role-inactive .bb-d3-orb-body { stroke-dasharray: 4 3; }
-
-.bb-frame ::deep .bb-d3-orb.is-dragging { cursor: grabbing; }
-
-.bb-frame ::deep .bb-d3-entry-collar {
-    fill: none;
-    stroke: color-mix(in srgb, var(--vl-role) 48%, transparent);
-    stroke-width: 1.25;
-    stroke-dasharray: 3 3;
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-orb-icon { color: color-mix(in srgb, var(--vl-role) 76%, var(--mud-palette-text-primary)); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-hub-badge rect { fill: var(--mud-palette-surface); stroke: var(--mud-palette-lines-inputs); stroke-width: 1; }
-
-.bb-frame ::deep .bb-d3-hub-badge text { fill: var(--mud-palette-text-primary); font: 600 9.5px/1 var(--mo-font-family-mono); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-orb-label-halo {
-    fill: none;
-    stroke: var(--mud-palette-background);
-    stroke-width: 4;
-    stroke-linejoin: round;
-    font: 550 11px/1 var(--mo-font-family-body);
-    pointer-events: none;
-}
-
-.bb-frame ::deep .bb-d3-orb-label { fill: var(--mud-palette-text-primary); font: 550 11px/1 var(--mo-font-family-body); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-orb-sub { fill: var(--mud-palette-text-secondary); font: 500 9.8px/1 var(--mo-font-family-mono); pointer-events: none; }
-
-.bb-frame ::deep .bb-d3-chord-guide { fill: none; stroke: var(--mud-palette-divider); stroke-width: 1; stroke-dasharray: 3 4; }
-
-.bb-frame ::deep .bb-d3-ribbon {
-    fill: color-mix(in srgb, var(--vl-role) 32%, transparent);
-    stroke: color-mix(in srgb, var(--vl-role) 52%, transparent);
-    stroke-width: 0.8;
-    cursor: pointer;
-    transition: opacity 150ms ease, fill 150ms ease;
-}
-
-.bb-frame ::deep .bb-d3-ribbon.is-active { fill: color-mix(in srgb, var(--vl-role) 66%, transparent); stroke: var(--vl-role); stroke-width: 1.2; }
-
-.bb-frame ::deep .bb-d3-ribbon.is-dim { opacity: 0.12; }
-
-.bb-frame ::deep .bb-d3-arc-group { cursor: pointer; transition: opacity 150ms ease; }
-
-.bb-frame ::deep .bb-d3-arc-group.is-dim { opacity: 0.34; }
-
-.bb-frame ::deep .bb-d3-arc-path { fill: var(--vl-role); stroke: var(--mud-palette-surface); stroke-width: 1.4; }
-
-.bb-frame ::deep .bb-d3-arc-group.is-selected .bb-d3-arc-path { stroke-width: 2.3; }
-
-.bb-frame ::deep .bb-d3-chord-callout { cursor: pointer; transition: opacity 150ms ease; }
-
-.bb-frame ::deep .bb-d3-chord-callout.is-dim { opacity: 0.35; }
-
-.bb-frame ::deep .bb-d3-chord-leader { stroke: color-mix(in srgb, var(--vl-role) 50%, var(--mud-palette-lines-inputs)); stroke-width: 1.1; }
-
-.bb-frame ::deep .bb-d3-chord-dot { fill: var(--vl-role); }
-
-.bb-frame ::deep .bb-d3-chord-label { fill: var(--mud-palette-text-primary); font: 550 11.5px/1 var(--mo-font-family-body); }
-
-.bb-frame ::deep .bb-d3-chord-callout.is-selected .bb-d3-chord-label { font-weight: 700; }
-
-.bb-frame ::deep .bb-d3-chord-center-num { fill: var(--mud-palette-text-primary); font: 300 32px/1 var(--mo-font-family-body); }
-
-.bb-frame ::deep .bb-d3-chord-center-sub { fill: var(--mud-palette-text-secondary); font: 500 11.5px/1 var(--mo-font-family-body); }
 
 .bb-frame ::deep .bb-canvas-empty { min-height: 400px; justify-content: center; }
 

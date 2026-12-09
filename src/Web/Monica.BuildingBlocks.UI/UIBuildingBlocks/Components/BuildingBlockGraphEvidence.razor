@@ -13,7 +13,7 @@
         var downstream = block.Dependencies.Select(edge => View.ByKey.GetValueOrDefault(edge.Key)).OfType<BuildingBlockSummary>().ToArray();
         var upstream = View.Incoming[block.Key].ToArray();
         <div class="bb-rail-body">
-            @if (!Graph.Nodes.Any(node => node.Key == block.Key))
+            @if (!Graph.Scope.VisibleKeys.Contains(block.Key))
             {
                 <MoSemanticCallout Severity="MoVisualRole.Warning" Icon="@MoIcons.Info" Title="@T("outsideScope")">
                     <ChildContent></ChildContent>
@@ -76,7 +76,7 @@
                 { <span class="mo-vl-capsule mo-vl-role--primary"><MoIcon Icon="@MoIcons.Route" Size="13px" />@T("actTracing")</span> }
                 else { <button type="button" class="btn btn-primary btn-sm" @onclick="() => Trace.InvokeAsync(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="14px" />@T("actTrace")</button> }
                 <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)"><MoIcon Icon="@MoIcons.ExpandSidebar" Size="14px" />@T("actInspect")</button>
-                <button type="button" class="btn btn-outline btn-sm" disabled="@(!Graph.Nodes.Any(node => node.Key == block.Key))" @onclick="() => Center.InvokeAsync(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" />@T("actFocus")</button>
+                <button type="button" class="btn btn-outline btn-sm" disabled="@(!Graph.Scope.VisibleKeys.Contains(block.Key))" @onclick="() => Center.InvokeAsync(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" />@T("actFocus")</button>
                 <button type="button" class="btn btn-outline btn-sm" @onclick='() => View.Change(("connected", block.Key), ("mode", "force"))'>@T("actConnected")</button>
                 <button type="button" class="btn btn-ghost btn-sm" @onclick="() => View.SelectKinds(block.Kind.ToString())">@T("actFilterKind")</button>
                 <MoCopyButton Value="@block.Key" Label="@T("actCopyKey")" />
@@ -146,13 +146,11 @@
 
     private RenderFragment ChordEvidence() => @<div class="bb-rail-body">
         @{
-            var flows = Graph.Edges.GroupBy(edge => (Source: GroupOf(View.ByKey[edge.Source]), Target: GroupOf(View.ByKey[edge.Target])))
-                .Select(flow => (flow.Key.Source, flow.Key.Target, Count: flow.Count()))
-                .OrderByDescending(flow => flow.Count).ToArray();
+            var flows = Graph.ChordFlows;
             var group = Graph.PickedGroup;
             var members = Graph.Nodes.Where(block => GroupOf(block) == group).ToArray();
         }
-        @if (flows.Length == 0)
+        @if (flows.Count == 0)
         {
             <p class="bb-rail-description">@T("chordNoEdges")</p>
         }

@@ -52,13 +52,16 @@
     private IJSObjectReference? _module;
     private DotNetObjectReference<BuildingBlockGraphCanvas>? _receiver;
     private Task? _pending;
-    private (BuildingBlocksTopology Graph, int Distance, int Strength, int DockOffset) _painted;
+    private (long Version, string Culture)? _sentDataKey;
+    private ViewPayload? _sentViewKey;
+    private bool _connected;
     private bool _failed;
     private bool _disposed;
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed || _failed || _pending is { IsCompleted: false } || _painted == (Graph, Distance, Strength, DockOffset))
+        if (_disposed || _failed || _pending is { IsCompleted: false } ||
+            (_sentDataKey == DataKey && _sentViewKey == CreateViewPayload()))
             return Task.CompletedTask;
 
         return _pending = PaintAsync();
@@ -102,19 +105,36 @@
             }
             _module = module;
             _receiver = DotNetObjectReference.Create(this);
-            await module.InvokeVoidAsync("connect", _root, _receiver);
         }
-        while (!_disposed && _painted != (Graph, Distance, Strength, DockOffset))
+        if (!_connected)
         {
-            var current = (Graph, Distance, Strength, DockOffset);
-            await _module.InvokeVoidAsync("update", _root, CreatePayload());
-            _painted = current;
+            await _module.InvokeVoidAsync("connect", _root, _receiver);
+            _connected = true;
+        }
+        while (!_disposed)
+        {
+            var dataKey = DataKey;
+            var viewKey = CreateViewPayload();
+            if (_sentDataKey != dataKey)
+            {
+                await _module.InvokeVoidAsync("setData", _root, CreateDataPayload(Graph, View, dataKey.Culture));
+                _sentDataKey = dataKey;
+                // The data and matching view constitute one client-side layout transaction.
+                _sentViewKey = null;
+            }
+            if (_disposed || _sentViewKey == viewKey)
+                break;
+            await _module.InvokeVoidAsync("setView", _root, viewKey);
+            _sentViewKey = viewKey;
+            if (_sentDataKey == DataKey && _sentViewKey == CreateViewPayload())
+                break;
         }
     }
 
     private void Retry()
     {
-        _painted = default;
+        _sentDataKey = null;
+        _sentViewKey = null;
         _failed = false;
     }
 
@@ -154,29 +174,49 @@
         catch (JSDisconnectedException) { }
     }
 
-    private object CreatePayload()
+    private (long Version, string Culture) DataKey => (Graph.Scope.DataVersion, CultureInfo.CurrentUICulture.Name);
+
+    private sealed record FieldPayload(bool Owner, bool Role, bool Tags, bool Health);
+    private sealed record ViewPayload(
+        string Mode, string GroupBy, string StructureLayout, string? FocusKey, string? SelectedKey, string SelectedKind,
+        FieldPayload DisplayFields, bool CompactCards, bool FocusEdgesOnly, bool HighlightCross, bool IsFullscreen,
+        bool HasInspector, int DockOffsetLeft, int ForceDistance, int ForceStrength);
+
+    private ViewPayload CreateViewPayload()
     {
-        var roleHealthMap = View.Snapshot.Roles.ToDictionary(role => role.RoleId, role => new
+        var query = View.Query;
+        return new(Graph.Mode, Graph.Group, Graph.Structure, Graph.Focus?.Key, Graph.Picked?.Key, Graph.PickedGroup,
+            new(query.Shows("owner"), query.Shows("role"), query.Shows("tags"), query.Shows("health")),
+            Graph.IsCompact, Graph.FocusEdgesOnly, query.IsOn("cross"), query.IsOn("fs"),
+            query["inspect"].Length > 0, DockOffset, Distance, Strength);
+    }
+
+    private object CreateDataPayload(BuildingBlocksTopology graph, BuildingBlocksView view, string culture)
+    {
+        var roleHealthMap = view.Snapshot.Roles.ToDictionary(role => role.RoleId, role => new
         {
             status = role.Status.ToString(),
             role.AssignedAppId,
             role.DomainId,
             role.IsActiveOnCurrentHost
         }, StringComparer.Ordinal);
-        var domains = View.Snapshot.Roles.GroupBy(role => role.DomainId).Select(group => new
+        var domains = view.Snapshot.Roles.GroupBy(role => role.DomainId).Select(group => new
         {
             id = group.Key,
             roleCount = group.Count(),
             runtimeStatus = group.OrderByDescending(role => Severity(role.Status.ToString())).First().Status.ToString()
         }).ToArray();
-        var groups = GroupDimensions.ToDictionary(dimension => dimension, dimension => Graph.Nodes
+        var groups = GroupDimensions.ToDictionary(dimension => dimension, dimension => graph.Nodes
             .GroupBy(block => BuildingBlocksTopology.GroupKey(block, dimension), StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => Describe(dimension, group.Key, group.First()), StringComparer.Ordinal));
         var labels = new
         {
-            canvas = CanvasLabels.ToDictionary(key => key, key => L[$"Workbench:canvas:{key}"].Value),
+            canvas = CanvasLabels.Select(key => (Key: key, Value: L[$"Workbench:canvas:{key}"].Value))
+                .Append((Key: "ownerLabel", Value: L["Workbench:sheet:kOwner"].Value))
+                .Append((Key: "tagsLabel", Value: L["Workbench:sheet:kTags"].Value))
+                .ToDictionary(pair => pair.Key, pair => pair.Value),
             routing = RoutingLabels.ToDictionary(key => key, key => L[$"Workbench:structure:routing:{key}"].Value),
-            kinds = View.Kinds.ToDictionary(item => item.Kind.ToString(), item => L.GetBuildingBlockKindText(item.Kind)),
+            kinds = view.Kinds.ToDictionary(item => item.Kind.ToString(), item => L.GetBuildingBlockKindText(item.Kind)),
             strata = Enumerable.Range(0, 5).Select(index => L[$"Workbench:strata:s{index}"].Value).ToArray(),
             runtimeShort = Enum.GetValues<BuildingBlockRuntimeStatus>().ToDictionary(status => status.ToString(), status => L[$"Workbench:structure:runtimeShort:{status}"].Value),
             runtimeLabels = Enum.GetValues<BuildingBlockRuntimeStatus>().ToDictionary(status => status.ToString(), status => L[$"Workbench:structure:runtimeLabels:{status}"].Value),
@@ -188,28 +228,15 @@
         };
         return new
         {
+            dataVersion = graph.Scope.DataVersion,
             labels,
-            Graph.Mode,
-            groupBy = Graph.Group,
-            structureLayout = Graph.Structure,
-            focusKey = Graph.Focus?.Key,
-            selectedKey = Graph.Picked?.Key,
-            selectedKind = Graph.PickedGroup,
-            nodes = Graph.HasCanvasContent ? Graph.Nodes.Select(Node).ToArray() : [],
-            edges = Graph.Edges.Select(edge => new { edge.Source, edge.Target, invocation = Invocation(edge.Invocations) }).ToArray(),
-            hops = Graph.Hops.Select(hop => new { hop.Block.Key, hop.SignedHop }).ToArray(),
-            displayFields = BuildingBlockQueryState.DisplayFields.ToDictionary(key => key, View.Query.Shows),
-            compactCards = Graph.IsCompact,
-            focusEdgesOnly = Graph.FocusEdgesOnly,
-            highlightCross = View.Query.IsOn("cross"),
-            isFullscreen = View.Query.IsOn("fs"),
-            hasInspector = View.Query["inspect"].Length > 0,
-            dockOffsetLeft = DockOffset,
-            forceDistance = Distance,
-            forceStrength = Strength,
+            icons = Enum.GetValues<BuildingBlockKind>().ToDictionary(kind => kind.ToString(), kind => Kind(kind).Icon),
+            nodes = graph.Nodes.Select(Node).ToArray(),
+            edges = graph.Edges.Select(edge => new { edge.Source, edge.Target, invocation = Invocation(edge.Invocations) }).ToArray(),
+            hops = graph.Hops.Select(hop => new { hop.Block.Key, hop.SignedHop }).ToArray(),
             model = new { roleHealthMap, domains, groups, domainCatalog = new Dictionary<string, string>() },
-            revision = View.Snapshot.CapturedAt.UtcTicks.ToString(CultureInfo.InvariantCulture),
-            lang = CultureInfo.CurrentUICulture.Name
+            revision = view.Snapshot.CapturedAt.UtcTicks.ToString(CultureInfo.InvariantCulture),
+            lang = culture
         };
     }
 
@@ -223,7 +250,7 @@
         {
             block.Key, block.Title, block.Tags, block.Owner, block.DependedByCount,
             kind = block.Kind.ToString(),
-            kind.Stratum, kind.Icon, role = LayerRole(kind.Layer), isComplex = kind.Complex, isEntry = kind.Entry,
+            kind.Stratum, role = LayerRole(kind.Layer), isComplex = kind.Complex, isEntry = kind.Entry,
             depCount = block.Dependencies.Count, totalDegree = Degree(block), isIsolated = Degree(block) == 0,
             alerts = block.Alerts, topAlert = block.Alerts.Count == 0 ? null : block.Alerts.Max(alert => alert.Level).ToString(),
             tier = TierId(structure?.Tier),

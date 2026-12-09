@@ -54,7 +54,7 @@
                     else
                     {
                         <MoRichFinding Template="@T("scopeFinding")" Values="@ScopeFinding()" />
-                        @if (Graph.Nodes.Where(block => Degree(block) > 0).OrderByDescending(Degree).ThenByDescending(block => block.DependedByCount).FirstOrDefault() is { } hub)
+                        @if (Graph.Scope.Hub is { } hub)
                         {
                             <MoRichFinding Template="@T("scopeHub")" Values="@ScopeHub(hub)" />
                         }
@@ -246,8 +246,10 @@
 
     protected override void OnParametersSet()
     {
-        Graph = new(View);
-        _hoveredFlow = default;
+        var previous = Graph;
+        Graph = new(View, previous?.Scope);
+        if (previous is null || previous.Scope != Graph.Scope || previous.Mode != Graph.Mode || previous.Group != Graph.Group)
+            _hoveredFlow = default;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -368,7 +370,7 @@
             <button type="button" class="btn btn-primary btn-sm" @onclick="() => Trace(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="13px" />@T("actTrace")</button>
             <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)"><MoIcon Icon="@MoIcons.ExternalLink" Size="13px" />@T("actInspect")</button>
             <button type="button" class="icon-btn" title="@T("actFocus")" aria-label="@T("actFocus")"
-                    disabled="@(!Graph.Nodes.Any(node => node.Key == block.Key))" @onclick="() => Center(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" /></button>
+                    disabled="@(!Graph.Scope.VisibleKeys.Contains(block.Key))" @onclick="() => Center(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" /></button>
         </div>
     </aside>;
 
@@ -462,8 +464,8 @@
     </div>;
 
     private RenderFragment ForceSliders() => @<text>
-        <label class="bb-slider-row"><span class="mo-vl-mono">@T("distanceLabel", _distance)</span><input type="range" min="90" max="240" step="5" @bind="_distance" @bind:event="oninput" /></label>
-        <label class="bb-slider-row"><span class="mo-vl-mono">@T("strengthLabel", _strength)</span><input type="range" min="-640" max="-140" step="20" @bind="_strength" @bind:event="oninput" /></label>
+        <label class="bb-slider-row"><span class="mo-vl-mono">@T("distanceLabel", _distance)</span><input type="range" min="90" max="240" step="5" @bind="_distance" /></label>
+        <label class="bb-slider-row"><span class="mo-vl-mono">@T("strengthLabel", _strength)</span><input type="range" min="-640" max="-140" step="20" @bind="_strength" /></label>
     </text>;
 
     private (string, string)[] GroupChoices => Graph.GroupOptions.Select(value => (value, T("groupOptions:" + value))).ToArray();

@@ -149,7 +149,7 @@
     private void ReadView()
     {
         if (Session.Snapshot is { } snapshot)
-            _view = new(Navigation, ActiveRoute, snapshot);
+            _view = new(Navigation, ActiveRoute, snapshot, Session.Index);
     }
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
