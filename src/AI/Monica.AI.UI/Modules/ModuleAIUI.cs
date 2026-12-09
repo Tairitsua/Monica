@@ -51,7 +51,7 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
         module.Require<ModuleMcp>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<AIResource>());
-        module.Require<ModuleUI, ModuleUIOption>(options => options.EnableMarkdown = true);
+        module.Require<ModuleUI>();
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
         {
             option.ConfigureNavigation(RegisterNavigation);

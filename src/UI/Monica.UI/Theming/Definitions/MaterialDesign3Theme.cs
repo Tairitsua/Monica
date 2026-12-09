@@ -33,11 +33,10 @@ public sealed class MaterialDesign3Theme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.GitHub,
             Primary = "#6750a4",
             PrimaryLighten = "#7f67be",
             PrimaryDarken = "#4f378b",
@@ -119,11 +118,10 @@ public sealed class MaterialDesign3Theme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.OneDark,
             Primary = "#d0bcff",
             PrimaryLighten = "#eaddff",
             PrimaryDarken = "#b69df8",

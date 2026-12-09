@@ -1,52 +1,18 @@
 .mo-markdown-host {
     position: relative;
-}
-
-.mo-markdown-host ::deep .mud-markdown-body {
-    color: var(--mud-palette-text-primary);
-}
-
-.mo-markdown-host ::deep .mud-markdown-body img {
-    display: block;
-    max-width: 100%;
-    margin: 1.5rem auto;
-    border-radius: var(--mud-default-borderradius);
-}
-
-.mo-markdown-host ::deep .mud-markdown-body pre {
-    margin: 0 0 1.5rem 0;
-}
-
-.mo-markdown-host ::deep .mud-markdown-body table {
-    width: 100%;
-}
-
-.mo-markdown-host ::deep .mud-markdown-body .mud-markdown-code-highlight {
-    overflow: hidden;
-    border-radius: var(--mud-default-borderradius);
-}
-
-.mo-markdown-host ::deep .mo-markdown-fence {
     min-width: 0;
-    margin: 18px 0 22px;
-    overflow: hidden;
-    border-radius: 10px;
-    background: var(--mud-palette-background-gray);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
 }
 
-.mo-markdown-host ::deep .mo-markdown-fence-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 10px 6px 14px;
-    border-bottom: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-surface) 45%, var(--mud-palette-background-gray));
-    color: var(--mud-palette-text-secondary);
-    font: 600 11.5px/1.5 var(--mo-font-family-mono);
+/* Shared block structure is global so RAG and Mermaid descriptions receive it without this wrapper. */
+.mo-markdown-host ::deep .mo-markdown-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.mo-markdown-host ::deep .mo-markdown-fence-heading .mo-vl-button.mud-button { min-height: 24px; padding-inline: 8px; font-size: 11.5px; }
-.mo-markdown-host ::deep .mo-markdown-fence .mud-markdown-code-highlight { padding: 0; border: 0; border-radius: 0; background: transparent; }
-.mo-markdown-host ::deep .mo-markdown-fence pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 12.75px/1.62 var(--mo-font-family-mono); }
-.mo-markdown-host ::deep .mo-markdown-fence pre code { padding: 0; background: transparent; font: inherit; }
+.mo-markdown-host ::deep .mo-markdown-body :where(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 5rem;
+}
+
+.mo-markdown-host ::deep .mo-markdown-body :where(img, table, pre, .mud-simple-table, .mo-markdown-code-block) {
+    max-width: 100%;
+}

@@ -17,9 +17,8 @@ public class FreshTheme : ThemeDefinitionBase
         return new MudTheme()
         {
             Typography = MonicaTypographyDefaults.CreateFallback(),
-            PaletteLight = new MudMarkdownPaletteLight()
+            PaletteLight = new PaletteLight()
             {
-                CodeHighlight = MudCodeHighlightThemes.Light.LightPlus,
                 // Main color: Mint Green (Fresh & Natural)
                 Primary = "#2d7b60",
                 PrimaryLighten = "#4e9b7f",
@@ -118,9 +117,8 @@ public class FreshTheme : ThemeDefinitionBase
                 GrayDark = "#6B7280",
                 GrayDarker = "#4B5563"
             },
-            PaletteDark = new MudMarkdownPaletteDark()
+            PaletteDark = new PaletteDark()
             {
-                CodeHighlight = MudCodeHighlightThemes.Dark.OneDark,
                 // Main color: Mint Green
                 Primary = "#7CE3B9",
                 PrimaryLighten = "#9DF2CE",

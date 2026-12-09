@@ -2,7 +2,7 @@
     min-width: 0;
 }
 
-.rag-chunk-markdown-host ::deep .mud-markdown-body {
+.rag-chunk-markdown-host ::deep .mo-markdown-body {
     max-width: none;
 }
 

@@ -34,11 +34,10 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.LightPlus,
             Primary = "#14302c",
             PrimaryLighten = "#20423d",
             PrimaryDarken = "#0d221f",
@@ -120,11 +119,10 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.Monokai,
             Primary = "#ffe6cb",
             PrimaryLighten = "#fff0df",
             PrimaryDarken = "#e8cfb3",

@@ -45,11 +45,10 @@ public sealed class ZenInkTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.PaperColor,
             Primary = "#3f5f50", // Deep Cyan-Green
             PrimaryLighten = "#5c8773",
             PrimaryDarken = "#253b31",
@@ -131,11 +130,10 @@ public sealed class ZenInkTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.OneDark,
             Primary = "#6a9c86", // Lighter Cyan-Green for dark mode
             PrimaryLighten = "#8bc2aa",
             PrimaryDarken = "#78ab94",

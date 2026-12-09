@@ -28,9 +28,8 @@ public sealed class GroveTheme : ThemeDefinitionBase
         Typography = MonicaTypographyDefaults.CreateGrove()
     };
 
-    private static MudMarkdownPaletteLight CreateLightPalette() => new()
+    private static PaletteLight CreateLightPalette() => new()
     {
-        CodeHighlight = MudCodeHighlightThemes.Light.GitHub,
         Primary = "#335d43",
         PrimaryLighten = "#4f7758",
         PrimaryDarken = "#294b36",
@@ -107,9 +106,8 @@ public sealed class GroveTheme : ThemeDefinitionBase
         GrayDarker = "#3e5545"
     };
 
-    private static MudMarkdownPaletteDark CreateDarkPalette() => new()
+    private static PaletteDark CreateDarkPalette() => new()
     {
-        CodeHighlight = MudCodeHighlightThemes.Dark.GitHub,
         Primary = "#b5ce9a",
         PrimaryLighten = "#c7dcaf",
         PrimaryDarken = "#98b57e",

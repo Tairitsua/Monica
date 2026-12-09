@@ -1,0 +1,245 @@
+/* Adaptive fallback for custom themes, whether light or dark. */
+:root,
+[data-theme] {
+    --mo-code-text: var(--mud-palette-text-primary);
+    --mo-code-background: var(--mud-palette-background-gray);
+    --mo-code-keyword: color-mix(in srgb, var(--mud-palette-primary) 78%, var(--mo-code-text));
+    --mo-code-type: color-mix(in srgb, var(--mud-palette-info) 72%, var(--mo-code-text));
+    --mo-code-function: color-mix(in srgb, var(--mud-palette-secondary) 70%, var(--mo-code-text));
+    --mo-code-number: color-mix(in srgb, var(--mud-palette-warning) 65%, var(--mo-code-text));
+    --mo-code-string: color-mix(in srgb, var(--mud-palette-success) 72%, var(--mo-code-text));
+    --mo-code-comment: var(--mud-palette-text-secondary);
+    --mo-code-meta: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mo-code-text));
+}
+
+:root[data-theme$="-dark"],
+[data-theme$="-dark"] {
+    --mo-code-background: color-mix(in srgb, var(--mud-palette-surface) 60%, var(--mud-palette-background));
+    --mo-code-keyword: color-mix(in srgb, var(--mud-palette-primary) 68%, var(--mo-code-text));
+    --mo-code-type: color-mix(in srgb, var(--mud-palette-info) 62%, var(--mo-code-text));
+    --mo-code-function: color-mix(in srgb, var(--mud-palette-secondary) 60%, var(--mo-code-text));
+    --mo-code-number: color-mix(in srgb, var(--mud-palette-warning) 60%, var(--mo-code-text));
+    --mo-code-string: color-mix(in srgb, var(--mud-palette-success) 62%, var(--mo-code-text));
+}
+
+/* Built-in syntax palettes. Match both the document root (portals) and the themed wrapper. */
+
+/* GitHub Light */
+:root[data-theme="default-light"],
+.mo-theme-default-light,
+:root[data-theme="grove-light"],
+.mo-theme-grove-light,
+:root[data-theme="fluent-design-light"],
+.mo-theme-fluent-design-light,
+:root[data-theme="comic-burst-light"],
+.mo-theme-comic-burst-light,
+:root[data-theme="macaron-sweetheart-light"],
+.mo-theme-macaron-sweetheart-light,
+:root[data-theme="material-design-3-light"],
+.mo-theme-material-design-3-light,
+:root[data-theme="vibe-usage-matrix-light"],
+.mo-theme-vibe-usage-matrix-light {
+    --mo-code-text: #24292E;
+    --mo-code-background: #FFFFFF;
+    --mo-code-keyword: #D73A49;
+    --mo-code-type: #E36209;
+    --mo-code-function: #6F42C1;
+    --mo-code-number: #005CC5;
+    --mo-code-string: #032F62;
+    --mo-code-comment: #6A737D;
+    --mo-code-meta: #57606A;
+}
+
+/* Light+ */
+:root[data-theme="fresh-light"],
+.mo-theme-fresh-light,
+:root[data-theme="hermes-teal-light"],
+.mo-theme-hermes-teal-light,
+:root[data-theme="mud-blazor-light"],
+.mo-theme-mud-blazor-light {
+    --mo-code-text: #000000;
+    --mo-code-background: #FFFFFF;
+    --mo-code-keyword: #0000FF;
+    --mo-code-type: #267F99;
+    --mo-code-function: #795E26;
+    --mo-code-number: #098658;
+    --mo-code-string: #A31515;
+    --mo-code-comment: #008000;
+    --mo-code-meta: #808080;
+}
+
+/* PaperColor Light */
+:root[data-theme="ink-landscape-light"],
+.mo-theme-ink-landscape-light,
+:root[data-theme="zen-ink-light"],
+.mo-theme-zen-ink-light {
+    --mo-code-text: #444444;
+    --mo-code-background: #EEEEEE;
+    --mo-code-keyword: #D70087;
+    --mo-code-type: #D75F00;
+    --mo-code-function: #005F87;
+    --mo-code-number: #D70000;
+    --mo-code-string: #008700;
+    --mo-code-comment: #878787;
+    --mo-code-meta: #5F5F5F;
+}
+
+/* GitHub Dark */
+:root[data-theme="default-dark"],
+.mo-theme-default-dark,
+:root[data-theme="grove-dark"],
+.mo-theme-grove-dark,
+:root[data-theme="fluent-design-dark"],
+.mo-theme-fluent-design-dark {
+    --mo-code-text: #C9D1D9;
+    --mo-code-background: #0D1117;
+    --mo-code-keyword: #FF7B72;
+    --mo-code-type: #FFA657;
+    --mo-code-function: #D2A8FF;
+    --mo-code-number: #79C0FF;
+    --mo-code-string: #A5D6FF;
+    --mo-code-comment: #8B949E;
+    --mo-code-meta: #FFA198;
+}
+
+/* One Dark */
+:root[data-theme="comic-burst-dark"],
+.mo-theme-comic-burst-dark,
+:root[data-theme="fresh-dark"],
+.mo-theme-fresh-dark,
+:root[data-theme="ink-landscape-dark"],
+.mo-theme-ink-landscape-dark,
+:root[data-theme="macaron-sweetheart-dark"],
+.mo-theme-macaron-sweetheart-dark,
+:root[data-theme="material-design-3-dark"],
+.mo-theme-material-design-3-dark,
+:root[data-theme="zen-ink-dark"],
+.mo-theme-zen-ink-dark {
+    --mo-code-text: #ABB2BF;
+    --mo-code-background: #282C34;
+    --mo-code-keyword: #C678DD;
+    --mo-code-type: #E5C07B;
+    --mo-code-function: #61AFEF;
+    --mo-code-number: #D19A66;
+    --mo-code-string: #98C379;
+    --mo-code-comment: #5C6370;
+    --mo-code-meta: #56B6C2;
+}
+
+/* Monokai */
+:root[data-theme="hermes-teal-dark"],
+.mo-theme-hermes-teal-dark,
+:root[data-theme="vibe-usage-matrix-dark"],
+.mo-theme-vibe-usage-matrix-dark {
+    --mo-code-text: #F8F8F2;
+    --mo-code-background: #272822;
+    --mo-code-keyword: #F92672;
+    --mo-code-type: #66D9EF;
+    --mo-code-function: #A6E22E;
+    --mo-code-number: #AE81FF;
+    --mo-code-string: #E6DB74;
+    --mo-code-comment: #75715E;
+    --mo-code-meta: #FD971F;
+}
+
+/* Dark+ */
+:root[data-theme="mud-blazor-dark"],
+.mo-theme-mud-blazor-dark {
+    --mo-code-text: #D4D4D4;
+    --mo-code-background: #1E1E1E;
+    --mo-code-keyword: #569CD6;
+    --mo-code-type: #4EC9B0;
+    --mo-code-function: #DCDCAA;
+    --mo-code-number: #B5CEA8;
+    --mo-code-string: #CE9178;
+    --mo-code-comment: #6A9955;
+    --mo-code-meta: #808080;
+}
+
+.mo-markdown-code-block {
+    position: relative;
+    min-width: 0;
+    margin-block: 0 1.25rem;
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: var(--mud-default-borderradius);
+    background: var(--mo-code-background);
+    color: var(--mo-code-text);
+}
+
+.mo-markdown-code-block pre {
+    margin: 0;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font: 12.75px/1.62 var(--mo-font-family-mono);
+}
+
+.mo-markdown-code-block code.mo-code-block-code {
+    display: block;
+    padding: 0;
+    background: transparent;
+    color: var(--mo-code-text);
+    font: inherit;
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.mo-code-tok--keyword { color: var(--mo-code-keyword); }
+.mo-code-tok--type { color: var(--mo-code-type); }
+.mo-code-tok--function { color: var(--mo-code-function); }
+.mo-code-tok--number { color: var(--mo-code-number); }
+.mo-code-tok--string { color: var(--mo-code-string); }
+.mo-code-tok--comment { color: var(--mo-code-comment); }
+.mo-code-tok--meta { color: var(--mo-code-meta); }
+
+.mo-markdown-code-actions {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-end: 8px;
+    opacity: 0;
+}
+
+.mo-markdown-code-actions .mo-copy-button {
+    background: var(--mo-code-background);
+    color: var(--mo-code-text);
+    border-color: color-mix(in srgb, var(--mo-code-text) 20%, transparent);
+}
+
+.mo-markdown-code-actions .mo-copy-button:hover:enabled,
+.mo-markdown-code-actions .mo-copy-button:focus-visible {
+    background: color-mix(in srgb, var(--mo-code-text) 12%, var(--mo-code-background));
+    color: var(--mo-code-text);
+}
+
+.mo-markdown-code-actions + pre { padding-inline-end: 3rem; }
+
+.mo-markdown-code-block:hover .mo-markdown-code-actions,
+.mo-markdown-code-block:focus-within .mo-markdown-code-actions { opacity: 1; }
+
+@media (hover: none) {
+    .mo-markdown-code-actions { opacity: 1; }
+}
+
+.mo-markdown-fence {
+    min-width: 0;
+    margin: 18px 0 22px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--mud-palette-background-gray);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+}
+
+.mo-markdown-fence-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px 6px 14px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+    background: color-mix(in srgb, var(--mud-palette-surface) 45%, var(--mud-palette-background-gray));
+    color: var(--mud-palette-text-secondary);
+    font: 600 11.5px/1.5 var(--mo-font-family-mono);
+}
+
+.mo-markdown-fence-heading .mo-vl-button.mud-button { min-height: 24px; padding-inline: 8px; font-size: 11.5px; }
+.mo-markdown-fence .mo-markdown-code-block { margin: 0; border: 0; border-radius: 0; }

@@ -47,7 +47,7 @@ public sealed class ModuleKnowledgeBaseUI : MonicaModule<ModuleKnowledgeBaseUIOp
         module.Require<ModuleRAG>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<AIResource>());
-        module.Require<ModuleUI, ModuleUIOption>(options => options.EnableMarkdown = true);
+        module.Require<ModuleUI>();
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>

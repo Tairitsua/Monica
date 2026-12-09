@@ -18,14 +18,12 @@ Monica splits theming cleanly between C# `MudTheme` definitions and per-theme CS
 
 ### Markdown and code highlighting
 
-`ThemeProviderHost` renders `MudMarkdownThemeProvider` from the active `MudTheme`. Theme definitions return `MudMarkdownPaletteLight` and `MudMarkdownPaletteDark` setting `CodeHighlight` from `MudCodeHighlightThemes.Light` / `.Dark`:
+`ThemeProviderHost` renders `MudThemeProvider` using the active `MudTheme` with native `PaletteLight` and `PaletteDark`. The Markdown renderer styles semantic code tokens through `wwwroot/css/markdown/mo-markdown-code.css`:
 
-```csharp
-PaletteLight = new MudMarkdownPaletteLight { CodeHighlight = MudCodeHighlightThemes.Light.GitHub },
-PaletteDark = new MudMarkdownPaletteDark { CodeHighlight = MudCodeHighlightThemes.Dark.GitHub }
-```
+- `--mo-code-text`, `--mo-code-background`
+- `--mo-code-keyword`, `--mo-code-type`, `--mo-code-function`, `--mo-code-number`, `--mo-code-string`, `--mo-code-comment`, `--mo-code-meta`
 
-Keep syntax colors in those palettes and Monica-specific Markdown presentation in stylesheets imported by `mo-theme-main.css`. Verify code blocks after switching theme and color mode, including newly rendered content.
+Custom themes inherit light/dark defaults derived from the Mud palette. Built-in themes assign explicit syntax palettes on both `:root[data-theme="<token>-<mode>"]` and `.mo-theme-<token>-<mode>`, so portaled dialogs match the active theme as well. Keep syntax colors in this CSS token contract and shared prose structure in `mo-markdown-default.css`, imported by `mo-theme-main.css`. Verify code blocks after switching theme and color mode, including newly rendered content.
 
 ### Shared typography roles
 
@@ -35,7 +33,7 @@ Shared faces keep stable CSS aliases (`MoGroveSerifSC` / `Noto Serif SC` share o
 
 ### Shared scrollbars
 
-`ThemeProviderHost` sets `MudMarkdownThemeProvider.DefaultScrollbar="true"` to disable MudBlazor's injected grey `html, body *` scrollbar rule. `components/mo-scrollbar.css` (imported by `mo-theme-main.css`) owns viewport, drawer, overlay, and nested panel scrollbars (including MudBlazor textarea selectors).
+`ThemeProviderHost` sets `MudThemeProvider.DefaultScrollbar="true"` to disable MudBlazor's injected grey `html, body *` scrollbar rule. `components/mo-scrollbar.css` (imported by `mo-theme-main.css`) owns viewport, drawer, overlay, and nested panel scrollbars (including MudBlazor textarea selectors).
 
 - Define `--mo-color-scrollbar-thumb`, `--mo-color-scrollbar-thumb-hover`, `--mo-color-scrollbar-thumb-active`, and `--mo-scrollbar-radius` on both `:root[data-theme="..."]` and `.mo-theme-...` from active Mud palette roles so portals update on theme/mode switches.
 - Tracks stay transparent (8px target / 4px core on fine pointers; 12px target on coarse pointers; native scrollbars in forced-colors mode).
@@ -45,7 +43,7 @@ Shared faces keep stable CSS aliases (`MoGroveSerifSC` / `Noto Serif SC` share o
 
 1. Add a `MonicaThemeKind` enum value and an `IThemeDefinition` under `src/UI/Monica.UI/Theming/Definitions/` returning `Kind`.
 2. Register the definition in `ThemeCatalog` and add `Theme:Options:{EnumValue}:Name` and `:Description` localization entries.
-3. Set `MudMarkdownPaletteLight` / `MudMarkdownPaletteDark` `CodeHighlight` presets.
+3. Define native light/dark palettes, and override the Markdown syntax tokens for the new theme only when the adaptive defaults are insufficient.
 4. Create `src/UI/Monica.UI/wwwroot/css/themes/mo-theme-{theme-token}.css` (ordered by tokens → shell → navigation → surfaces → forms → tables → overlays) and import it from `mo-theme-main.css`.
 5. Verify theme switching through native Appearance controls (awaiting control `aria-pressed="true"`, settled palette, layout, and transitions) in both modes across multiple pages.
 

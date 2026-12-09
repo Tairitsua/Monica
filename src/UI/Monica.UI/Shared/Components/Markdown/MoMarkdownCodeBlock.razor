@@ -1,0 +1,57 @@
+@inject IStringLocalizer<SharedResource> L
+
+<div class="mo-markdown-code-block">
+    @if (ShowCopyButton)
+    {
+        <div class="mo-markdown-code-actions" data-markdown-search-ignore="true">
+            <MoCopyButton Value="@Text" Label="@(CopyButtonText ?? L["Markdown:CopyHint"].Value)" ChildContent="@CopyLabel" />
+        </div>
+    }
+    <pre><code class="mo-code-block-code" data-language="@Language">@HighlightedCode</code></pre>
+</div>
+
+@code {
+    /// <summary>Exact code source used for both display and the clipboard.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+
+    /// <summary>Optional language identifier. Unknown languages use plain text.</summary>
+    [Parameter] public string? Language { get; set; }
+
+    /// <summary>Shows a copy action on the block. Defaults to true.</summary>
+    [Parameter] public bool ShowCopyButton { get; set; } = true;
+
+    /// <summary>Localized copy action text. Null uses the shared icon-only copy action.</summary>
+    [Parameter] public string? CopyButtonText { get; set; }
+
+    private string? _lastText;
+    private string? _lastLanguage;
+    private IReadOnlyList<MoCodeToken> _tokens = [];
+
+    private RenderFragment? CopyLabel => CopyButtonText is null ? null : builder => builder.AddContent(0, CopyButtonText);
+
+    protected override void OnParametersSet()
+    {
+        if (_lastText == Text && _lastLanguage == Language) return;
+        _lastText = Text;
+        _lastLanguage = Language;
+        _tokens = MoCodeSyntaxHighlighter.Tokenize(Text, Language);
+    }
+
+    private RenderFragment HighlightedCode => builder =>
+    {
+        foreach (var token in _tokens)
+        {
+            if (token.Kind == MoCodeTokenKind.Text)
+            {
+                builder.AddContent(0, Text.Substring(token.Start, token.Length));
+            }
+            else
+            {
+                builder.OpenElement(1, "span");
+                builder.AddAttribute(2, "class", $"mo-code-tok--{token.Kind.ToString().ToLowerInvariant()}");
+                builder.AddContent(3, Text.Substring(token.Start, token.Length));
+                builder.CloseElement();
+            }
+        }
+    };
+}

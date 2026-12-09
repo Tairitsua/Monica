@@ -22,9 +22,8 @@ public class MudBlazorDefaultTheme : ThemeDefinitionBase
             Shadows = MonicaShadowDefaults.Create()
         };
     }
-    private readonly MudMarkdownPaletteLight _lightPalette = new()
+    private readonly PaletteLight _lightPalette = new()
     {
-        CodeHighlight = MudCodeHighlightThemes.Light.LightPlus,
         Black = "#110e2d",
         Primary = "#594ae2",
         PrimaryContrastText = "#ffffff",
@@ -46,9 +45,8 @@ public class MudBlazorDefaultTheme : ThemeDefinitionBase
 
     };
 
-    private readonly MudMarkdownPaletteDark _darkPalette = new()
+    private readonly PaletteDark _darkPalette = new()
     {
-        CodeHighlight = MudCodeHighlightThemes.Dark.DarkPlus,
         Primary = "#9d91ff",
         PrimaryDarken = "#8b7dff",
         PrimaryContrastText = "#171427",

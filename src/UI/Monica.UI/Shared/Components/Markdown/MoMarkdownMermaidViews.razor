@@ -18,8 +18,9 @@
                     @if (!string.IsNullOrWhiteSpace(view.Description))
                     {
                         <div class="mo-mermaid-view__description">
-                            <MoMudMarkdown Value="@view.Description" MarkdownPipeline="MarkdownPipeline" Props="Props" Styling="Styling"
-                                           EnableCodeCopy="EnableCodeCopy" LinkTemplate="LinkTemplate" EnableMermaid="false" />
+                            <MoMarkdownRenderer Value="@view.Description" MarkdownPipeline="MarkdownPipeline" DisableHtml="DisableHtml"
+                                                Props="Props" Styling="Styling" EnableCodeCopy="EnableCodeCopy"
+                                                LinkTemplate="LinkTemplate" OnLinkClick="OnLinkClick" EnableMermaid="false" />
                         </div>
                     }
                 </MudTabPanel>
@@ -37,12 +38,16 @@
     [Parameter] public EventCallback<string> NodeActivated { get; set; }
     /// <summary>Inherits the embedding reader's parser policy, including its raw HTML policy.</summary>
     [Parameter] public MarkdownPipeline? MarkdownPipeline { get; set; }
+    /// <summary>Treats raw HTML in view descriptions as text.</summary>
+    [Parameter] public bool DisableHtml { get; set; }
     /// <summary>Inherits link and asset resolution from the embedding reader.</summary>
-    [Parameter] public MudMarkdownProps? Props { get; set; }
+    [Parameter] public MoMarkdownProps? Props { get; set; }
     /// <summary>Inherits the embedding reader's Markdown typography.</summary>
-    [Parameter] public MudMarkdownStyling? Styling { get; set; }
+    [Parameter] public MoMarkdownStyling? Styling { get; set; }
     /// <summary>Inherits the embedding reader's trusted reference-link template.</summary>
     [Parameter] public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
+    /// <summary>Intercepts ordinary links within view descriptions.</summary>
+    [Parameter] public EventCallback<string> OnLinkClick { get; set; }
     /// <summary>Enables path copying in view descriptions. Defaults to true.</summary>
     [Parameter] public bool EnableCodeCopy { get; set; } = true;
     /// <summary>Uses the framed diagram presentation for each named view.</summary>

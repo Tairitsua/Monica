@@ -78,11 +78,10 @@ public sealed class ComicBurstTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.GitHub,
             Primary = "#D8202A",
             PrimaryLighten = "#F04A54",
             PrimaryDarken = "#A91520",
@@ -164,11 +163,10 @@ public sealed class ComicBurstTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.OneDark,
             Primary = "#FF4A54",
             PrimaryLighten = "#FF757D",
             PrimaryDarken = "#D8202A",

@@ -1,5 +1,4 @@
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using System.Windows.Input
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.UIChat.Support
@@ -45,7 +44,7 @@
                 @if (EnableMarkdown)
                 {
                     <div class="message-prose">
-                        <MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(DisplayContent)" EnableMermaid="true" Props="@_assistantMarkdownProps" />
+                        <MoMarkdown Value="@ChatMarkdownCapabilityLinks.Render(DisplayContent)" EnableMermaid="true" OnLinkClick="HandleMarkdownLinkClickAsync" />
                     </div>
                 }
                 else { <div class="plain-text"><AgentCapabilityReferenceText Text="@DisplayContent" OnInspect="OnInspectReference" /></div> }
@@ -98,8 +97,6 @@
     private bool _isEditing;
     private string _editContent = string.Empty;
 
-    private readonly MudMarkdownProps _assistantMarkdownProps = new();
-    private ICommand? _assistantMarkdownLinkCommand;
     private readonly AIAdministrationOperationLifetime _operations = new();
     private AIAdministrationDialogSession _dialogs = null!;
     private string? _originSessionId;
@@ -112,8 +109,6 @@
     protected override void OnInitialized()
     {
         _dialogs = CreateDialogOwner();
-        _assistantMarkdownLinkCommand = new AsyncCommand(HandleMarkdownLinkClickAsync, () => !_operations.IsRetired && !_openingLink);
-        _assistantMarkdownProps.Link.Command = _assistantMarkdownLinkCommand;
     }
 
     private AIAdministrationDialogSession CreateDialogOwner() => new(DialogService, action => InvokeAsync(action));
@@ -204,9 +199,9 @@
         await OnRetry.InvokeAsync(Message);
     }
 
-    private async Task HandleMarkdownLinkClickAsync(object? parameter)
+    private async Task HandleMarkdownLinkClickAsync(string targetUrl)
     {
-        if (_operations.IsRetired || _openingLink || parameter is not string targetUrl || string.IsNullOrWhiteSpace(targetUrl)) return;
+        if (_operations.IsRetired || _openingLink || string.IsNullOrWhiteSpace(targetUrl)) return;
         if (ChatMarkdownCapabilityLinks.Read(targetUrl) is { } capability)
         {
             await OnInspectReference.InvokeAsync(capability);
@@ -224,7 +219,7 @@
                     token.ThrowIfCancellationRequested();
                     if (IsExternalUrl(targetUrl))
                     {
-                        await JSRuntime.InvokeVoidAsync("open", targetUrl, "_blank");
+                        await JSRuntime.InvokeVoidAsync("open", targetUrl, "_blank", "noopener,noreferrer");
                         return;
                     }
                     if (TryResolveMarkdownSourcePath(targetUrl, out var sourcePath))
@@ -285,26 +280,4 @@
     public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
     private async Task RetireAsync() => await Task.WhenAll(_operations.RetireAsync().AsTask(), _dialogs.DisposeAsync().AsTask());
 
-    private sealed class AsyncCommand(Func<object?, Task> executeAsync, Func<bool> canExecute) : ICommand
-    {
-        public event EventHandler? CanExecuteChanged
-        {
-            add { }
-            remove { }
-        }
-
-        public bool CanExecute(object? parameter) => canExecute();
-
-        public async void Execute(object? parameter)
-        {
-            if (!CanExecute(parameter)) return;
-            try
-            {
-                await executeAsync(parameter);
-            }
-            catch
-            {
-            }
-        }
-    }
 }

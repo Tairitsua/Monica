@@ -2,7 +2,7 @@
 
 | Registration | Responsibility |
 | --- | --- |
-| `AddUI()` | Themes, browser preferences, MudBlazor services, optional Markdown; no document, router, or navigation |
+| `AddUI()` | Themes, browser preferences, MudBlazor services, native Markdown; no document, router, or navigation |
 | `AddUIHost()` | Requires UI foundation; hosts the shared document/router, Interactive Server, static assets and route discovery |
 | `AddUIShell()` | Requires UI host; adds default navigation, operational access and Shell state |
 | `AddApplicationUI()` from Monica.Application.UI | Requires UI host and application execution; adds trusted circuit identity for generated Local API invocation |
@@ -47,6 +47,6 @@ For a script 404, empty CSS, or inactive controls, follow [static-asset diagnosi
 
 The default `AppRouter` renders `UIProviders` once above every layout. Product layouts share these theme, dialog, popover, and snackbar providers. `AddUIHost<TRoot>()` supports a host-owned document root; that root owns assets, interactive rendering and its router. If it uses `AppRouter`, providers are already included; otherwise render `UIProviders` once inside the interactive root. Add its page assemblies to the host options. Foundation-only hosts integrate Razor hosting themselves.
 
-`ModuleUIOption` owns `DefaultTheme` (Default), `DefaultDarkMode` (false), and `EnableMarkdown` (false). Stored browser preferences take precedence. `ModuleUIHostOption` owns page assemblies and `DefaultLayout` (body-only without the Shell). Shell options retain navigation and operational-access configuration. Move existing theme/Markdown options from `AddUIShell` to `AddUI`, and detailed-error configuration to the Core-owned [application debug policy](../../monica-infra-hosting/references/debug-mode.md). Feature modules require `ModuleUI` for Markdown defaults. Route redirects can be configured on `AddUIHost()`; the Shell redirect convenience delegates to the same owner.
+`ModuleUIOption` owns `DefaultTheme` (Default) and `DefaultDarkMode` (false). Stored browser preferences take precedence. Native Markdown and the default `IMoMarkdownAssetResolver` are always available with the UI foundation. `ModuleUIHostOption` owns page assemblies and `DefaultLayout` (body-only without the Shell). Shell options retain navigation and operational-access configuration. Detailed-error configuration belongs to the Core-owned [application debug policy](../../monica-infra-hosting/references/debug-mode.md). Route redirects can be configured on `AddUIHost()`; the Shell redirect convenience delegates to the same owner.
 
 Foundation and hosting reuse the existing packaged theme/assets. They do not impose Shell dimensions. Product CSS owns its own geometry. See application invocation in `$monica-application-ui` (`references/application-invocation.md`) for scope, caller, validation, transactions and cancellation.

@@ -31,7 +31,7 @@ internal static partial class MoMarkdownCodePaths
             {
                 builder.AddContent(0, text[offset..match.Index]);
                 builder.OpenRegion(1);
-                MoMudMarkdown.RenderCopyableCode(builder, match.Value);
+                MoMarkdownRenderer.RenderCopyableCode(builder, match.Value);
                 builder.CloseRegion();
                 offset = match.Index + match.Length;
             }

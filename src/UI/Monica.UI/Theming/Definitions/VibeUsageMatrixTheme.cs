@@ -34,11 +34,10 @@ public sealed class VibeUsageMatrixTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.GitHub,
             Primary = "#00852c",
             PrimaryLighten = "#199e44",
             PrimaryDarken = "#006321",
@@ -120,11 +119,10 @@ public sealed class VibeUsageMatrixTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.Monokai,
             Primary = "#00ff41",
             PrimaryLighten = "#4dff7b",
             PrimaryDarken = "#00d638",
