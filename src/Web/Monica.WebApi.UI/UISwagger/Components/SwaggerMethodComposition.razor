@@ -1,0 +1,25 @@
+@inherits SwaggerWorkbenchComponent
+<div class="sw-dist">
+    <div class="sw-dist__bar">
+        @foreach (var group in Groups)
+        {
+            <button class="sw-dist__seg m-role @MethodClass(group.Key)" style="@($"flex-grow:{group.Value}")" title="@($"{group.Key} · {group.Value}")" @onclick="@(() => Selected.InvokeAsync(group.Key))"></button>
+        }
+    </div>
+    @if (!Compact)
+    {
+        <div class="sw-dist__legend">
+            @foreach (var group in Groups)
+            {
+                <button class="sw-dist__legend-btn m-role @MethodClass(group.Key)" @onclick="@(() => Selected.InvokeAsync(group.Key))"><span class="sw-role-dot"></span>@group.Key <strong>@group.Value</strong></button>
+            }
+        </div>
+    }
+</div>
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<SwaggerOperationModel> Operations { get; set; } = [];
+    [Parameter] public EventCallback<string> Selected { get; set; }
+    [Parameter] public bool Compact { get; set; }
+    private IEnumerable<KeyValuePair<string, int>> Groups => Operations.GroupBy(op => op.Method).OrderBy(group => Array.IndexOf(Methods, group.Key)).Select(group => KeyValuePair.Create(group.Key, group.Count()));
+}
+

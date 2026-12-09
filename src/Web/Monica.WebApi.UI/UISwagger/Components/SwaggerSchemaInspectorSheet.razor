@@ -1,0 +1,51 @@
+@inherits SwaggerWorkbenchComponent
+
+<MoSideSheet Open="@_open" OpenChanged="SetOpen" Width="720px" Compact="true" InsetHeader="true" Title="@L["Schema:Inspector"]" FocusCloseOnOpen="true">
+    <HeaderContent>
+        <div class="sw-sheet-breadcrumb">
+            @for (var index = 0; index < _stack.Count; index++)
+            {
+                var position = index;
+                @if (index != 0) { <span>/</span> }
+                <button type="button" title="@_stack[position]" @onclick="@(() => Back(position))">@SwaggerDocumentProjector.FormatSchemaDisplayName(_stack[position])</button>
+            }
+        </div>
+    </HeaderContent>
+    <ChildContent>
+        @if (Current is { } model)
+        {
+            <div class="sw-sheet-stack">
+                @if (model.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
+                <SwaggerSchemaTree Schema="@model" ReferenceSelected="Push" />
+                <h3>@L["Schema:Example"]</h3>
+                <MoJson Value="@SwaggerSampleGenerator.Generate(model)" ReadOnly="true" MaxHeight="none" />
+            </div>
+        }
+        else
+        {
+            <MoContentState Compact="true"><p>@L["Schema:Unavailable"]</p></MoContentState>
+        }
+    </ChildContent>
+</MoSideSheet>
+
+@code {
+    private bool _open;
+    private string? _doc;
+    private readonly List<string> _stack = [];
+    private SwaggerSchemaModel? Current => _stack.Count == 0 ? null :
+        Work.Index.Snapshots.FirstOrDefault(snapshot => snapshot.Name == _doc)?.Document?.Schemas.GetValueOrDefault(_stack[^1]);
+
+    public void Show(string document, string name)
+    {
+        _doc = document;
+        _stack.Clear();
+        _stack.Add(name);
+        _open = true;
+        StateHasChanged();
+    }
+
+    private void SetOpen(bool value) => _open = value;
+    private void Push(string name) { _stack.Add(name); }
+    private void Back(int position) => _stack.RemoveRange(position + 1, _stack.Count - position - 1);
+}
+

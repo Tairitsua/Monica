@@ -112,7 +112,8 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         registry.Seal();
         foreach (var (from, to) in Option.RouteRedirects)
         {
-            app.MapGet(from, () => Results.LocalRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
+            app.MapGet(from, () => Results.LocalRedirect(to.StartsWith("/", StringComparison.Ordinal) && !to.StartsWith("//", StringComparison.Ordinal) ? "~" + to : to))
+                .WithMetadata(new ShellRouteRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
         }
 
         Option.MapRoot(app, registry);

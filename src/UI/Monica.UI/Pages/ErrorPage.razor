@@ -5,6 +5,11 @@
 @using Microsoft.Extensions.Localization
 @using Monica.UI.Localization
 @inject IStringLocalizer<SharedResource> L
+@using Microsoft.Extensions.DependencyInjection
+@using Monica.UI.Shell.Support
+@using Monica.UI.Shell.State
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
 @inject IHostEnvironment HostEnvironment
 
 <PageTitle>@L["Error:PageTitle"]</PageTitle>
@@ -14,7 +19,7 @@
                 Description="@L["Error:Message"]"
                 Icon="@MoIcons.Error"
                 Severity="Severity.Error"
-                HomeLabel="@L["Common:GoHome"]"
+                HomeHref="@_homeHref" HomeLabel="@L["Common:GoHome"]"
                 EvidenceLabel="@L["Error:RequestId"]"
                 EvidenceValue="@RequestId">
     @if (HostEnvironment.IsDevelopment())
@@ -32,6 +37,16 @@
 </ShellPageState>
 
 @code {
+    private string? _homeHref;
+    protected override async Task OnInitializedAsync()
+    {
+        var route = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        Services.GetService<ShellState>()?.SyncRouteDefault(PAGE_URL, false);
+        if (Services.GetService<ShellHomeResolver>() is { } resolver &&
+            await resolver.ResolveHrefAsync(route.Length == 0 ? "/" : route) is { } href)
+            _homeHref = new Uri(new Uri(Navigation.BaseUri), href.TrimStart('/')).ToString();
+    }
+
     public const string PAGE_URL = "/Error";
 
     [CascadingParameter]

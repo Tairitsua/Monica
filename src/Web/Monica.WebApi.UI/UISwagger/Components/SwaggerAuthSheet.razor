@@ -1,0 +1,86 @@
+@inherits SwaggerWorkbenchComponent
+
+<MoSideSheet Open="@Open" OpenChanged="@OpenChanged" Title="@L["Auth:Title"]" Width="560px" Compact="true">
+    <ChildContent>
+        <div class="sw-auth-sheet">
+            <div class="sw-auth-context"><span>@DocumentName</span><span class="sw-persistence">@L[Work.Configuration.PersistAuthorization ? "Auth:SessionStorage" : "Auth:MemoryOnly"]</span></div>
+            @if (Document is not { } doc || doc.SecuritySchemes.Length == 0)
+            {
+                <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Lock" Size="24px" /><p>@L["Auth:NoSchemes"]</p></MoContentState>
+            }
+            else
+            {
+                @foreach (var scheme in doc.SecuritySchemes)
+                {
+                    var credential = _drafts.GetValueOrDefault(scheme.Id) ?? new SwaggerAuthCredential("");
+                    var bearer = scheme.Scheme?.Equals("bearer", StringComparison.OrdinalIgnoreCase) == true;
+                    var basic = scheme.Scheme?.Equals("basic", StringComparison.OrdinalIgnoreCase) == true;
+                    var apiKey = scheme.Kind.Equals("ApiKey", StringComparison.OrdinalIgnoreCase) && (scheme.Location is "Header" or "Query");
+                    <section class="sw-auth-card">
+                        <header><span class="sw-auth-icon"><MoIcon Icon="@MoIcons.Key" Size="20px" /></span>
+                            <div><h3>@scheme.Id</h3><code>@scheme.Kind · @(scheme.Scheme ?? scheme.Location) @scheme.Name</code></div>
+                            @if (Session.Credentials(doc.Name).TryGetValue(scheme.Id, out var applied) && applied.IsSet) { <span class="sw-auth-attached">@L["Top:Authorized"]</span> }
+                        </header>
+                        @if (scheme.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
+                        @if (bearer || basic || apiKey)
+                        {
+                            @if (basic)
+                            {
+                                <label>@L["Auth:Username"]<input class="sw-input" type="text" spellcheck="false" autocomplete="off" value="@credential.Username" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Username = e.Value?.ToString() }))" /></label>
+                            }
+                            <label>@(bearer ? L["Auth:Token"] : basic ? L["Auth:Password"] : L["Auth:ApiKey"])
+                                <input class="sw-input" type="password" spellcheck="false" autocomplete="off" value="@credential.Value" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Value = e.Value?.ToString() ?? "" }))" />
+                            </label>
+                            @if (bearer && SwaggerJwtPeek.Decode(credential.Value) is { } claims)
+                            {
+                                <div class="sw-jwt">
+                                    <div class="sw-muted">@L["Auth:JwtUnverified"]</div>
+                                    <dl><dt>sub</dt><dd>@claims.Sub</dd><dt>name</dt><dd>@claims.Name</dd><dt>role</dt><dd>@claims.Role</dd><dt>exp</dt><dd>@claims.ExpUtc?.ToString("u") @if (claims.ExpUtc is { } expiry) { <span class="@(expiry <= DateTimeOffset.UtcNow ? "sw-expired" : "sw-auth-attached")">@(expiry <= DateTimeOffset.UtcNow ? L["Auth:Expired"] : L["Auth:ValidUntil"])</span> }</dd></dl>
+                                </div>
+                            }
+                            <footer>
+                                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" OnClick="@(() => ClearAsync(scheme.Id))">@L["Auth:Clear"]</MudButton>
+                                <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(scheme.Id, bearer))">@L["Auth:Apply"]</MudButton>
+                            </footer>
+                        }
+                        else { <MoSemanticCallout Severity="MoVisualRole.Info" Compact="true">@L["Auth:Unsupported"]</MoSemanticCallout> }
+                    </section>
+                }
+            }
+        </div>
+    </ChildContent>
+</MoSideSheet>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    [Parameter] public string? DocumentName { get; set; }
+    private readonly Dictionary<string, SwaggerAuthCredential> _drafts = [];
+    private string? _previous;
+    private bool _wasOpen;
+    private SwaggerDocumentModel? Document => Work.Index.Snapshots.FirstOrDefault(snapshot => snapshot.Name == DocumentName)?.Document;
+    protected override void OnParametersSet()
+    {
+        if (Open && (!_wasOpen || _previous != DocumentName) && DocumentName is not null)
+        {
+            _drafts.Clear();
+            foreach (var entry in Session.Credentials(DocumentName)) _drafts[entry.Key] = entry.Value;
+            _previous = DocumentName;
+        }
+        _wasOpen = Open;
+    }
+    private void Update(string id, SwaggerAuthCredential value) => _drafts[id] = value;
+    private async Task ApplyAsync(string id, bool bearer)
+    {
+        if (DocumentName is null || !_drafts.TryGetValue(id, out var value)) return;
+        if (bearer) value = value with { Value = SwaggerJwtPeek.TrimBearer(value.Value) };
+        _drafts[id] = value;
+        await Work.SaveCredentialAsync(DocumentName, id, value.IsSet ? value : null);
+    }
+    private async Task ClearAsync(string id)
+    {
+        _drafts.Remove(id);
+        if (DocumentName is not null) await Work.SaveCredentialAsync(DocumentName, id, null);
+    }
+}
+

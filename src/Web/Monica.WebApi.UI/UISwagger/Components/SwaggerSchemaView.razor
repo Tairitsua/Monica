@@ -1,0 +1,40 @@
+@inherits SwaggerWorkbenchComponent
+
+<div class="sw-overview">
+    <section class="sw-schema-header sw-surface">
+        <div class="sw-hero__eyebrow"><button class="sw-text-action" @onclick="@(() => Work.ShowDocument(Document.Name))">@Document.Name</button><span>/</span>@L["Rail:Schemas"]</div>
+        <h1 class="sw-op-header__title" title="@SchemaName">@SwaggerDocumentProjector.FormatSchemaDisplayName(SchemaName)</h1>
+        @if (Schema.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
+    </section>
+    <section class="sw-surface">
+        <div class="sw-tabs">
+            <button aria-pressed="@(_tab == 0 ? "true" : "false")" @onclick="@(() => _tab = 0)">@L["Schema:Schema"]</button>
+            <button aria-pressed="@(_tab == 1 ? "true" : "false")" @onclick="@(() => _tab = 1)">@L["Schema:Example"]</button>
+            <button aria-pressed="@(_tab == 2 ? "true" : "false")" @onclick="@(() => _tab = 2)">@L["Schema:UsedBy", Usages.Count]</button>
+        </div>
+        @if (_tab == 0)
+        {
+            <SwaggerSchemaTree Schema="@Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" />
+        }
+        else if (_tab == 1)
+        {
+            <div class="sw-section"><MoJson Value="@SwaggerSampleGenerator.Generate(Schema)" ReadOnly="true" /></div>
+        }
+        else
+        {
+            @foreach (var use in Usages)
+            {
+                <button class="sw-finding-row m-role @MethodClass(use.Method)" @onclick="@(() => Work.ShowOperation(Document.Name, use.OperationKey))"><span class="sw-method-badge">@use.Method</span><span>@use.Title <small>@use.Path</small></span><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></button>
+            }
+            @if (Usages.Count == 0) { <MoContentState Compact="true"><p>@L["Schema:NoUsages"]</p></MoContentState> }
+        }
+    </section>
+</div>
+@code {
+    [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
+    [Parameter, EditorRequired] public string SchemaName { get; set; } = "";
+    private SwaggerSchemaModel Schema => Document.Schemas[SchemaName];
+    private IReadOnlyList<SwaggerOperationUsage> Usages => Document.SchemaUsages.GetValueOrDefault(SchemaName) ?? [];
+    private int _tab;
+}
+

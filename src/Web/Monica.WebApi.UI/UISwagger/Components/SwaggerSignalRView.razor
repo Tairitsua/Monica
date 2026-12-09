@@ -1,0 +1,27 @@
+@inherits SwaggerWorkbenchComponent
+
+<div class="sw-overview sw-signalr-view">
+    <section class="sw-hero m-role m-hub">
+        <div class="sw-hero__eyebrow"><button class="sw-crumb" @onclick="@(() => Work.ShowDocument(Document.Name))">@Document.Name</button><span>/</span>@Operation.Tags.FirstOrDefault()</div>
+        <h1 class="sw-op-header__title"><span class="sw-method-badge sw-method-large">HUB</span> @Operation.Title</h1>
+        <MoSemanticCallout Severity="MoVisualRole.Third" Title="@L["SignalR:DocOnly"]">@L["SignalR:Message"]</MoSemanticCallout>
+        @if (Operation.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
+        <MoFactGrid Facts="@Facts" Class="mo-vl-facts--strip" />
+    </section>
+    @if (Operation.RequestBody?.Content.FirstOrDefault() is { } media)
+    {
+        <section class="sw-surface">
+            <header class="sw-surface__head"><h2>@L["SignalR:Arguments"]</h2><div class="sw-segmented"><button aria-pressed="@(!_example ? "true" : "false")" @onclick="@(() => _example = false)">@L["Schema:Schema"]</button><button aria-pressed="@(_example ? "true" : "false")" @onclick="@(() => _example = true)">@L["Schema:Example"]</button></div></header>
+            @if (_example) { <div class="sw-section"><MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" ReadOnly="true" /></div> }
+            else { <SwaggerSchemaTree Schema="@media.Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" /> }
+        </section>
+    }
+    <SwaggerResponseContracts Document="@Document" Operation="@Operation" />
+</div>
+@code {
+    [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerOperationModel Operation { get; set; } = null!;
+    private bool _example;
+    private IReadOnlyList<MoFact> Facts => [new(L["SignalR:HubRoute"], Operation.HubRoute), new(L["SignalR:Method"], Operation.HubMethod)];
+}
+

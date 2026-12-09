@@ -5,6 +5,7 @@
 @using Monica.UI.Shell.State
 @using Monica.UI.Shell.Support
 @inject UserContextState UserContext
+@inject ShellState Shell
 @inject IOptions<ModuleShellUIOption> Options
 @inject IStringLocalizer<SharedResource> L
 
@@ -24,6 +25,10 @@
                        aria-label="@L["Layout:NotificationsTooltip"]"
                        title="@L["Layout:NotificationsTooltip"]" />
     }
+
+    <MudIconButton Icon="@MoIcons.Maximize" Size="Size.Medium"
+                   Class="action-button action-button--secondary" OnClick="@Shell.ToggleFocusMode"
+                   aria-label="@L["Layout:EnterFocus"]" title="@L["Layout:EnterFocus"]" />
 
     <ThemeSelector />
 

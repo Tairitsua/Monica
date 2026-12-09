@@ -19,7 +19,7 @@
             }
         </div>
 
-        @if (!string.IsNullOrEmpty(HomeLabel))
+        @if (!string.IsNullOrWhiteSpace(HomeLabel) && !string.IsNullOrWhiteSpace(HomeHref))
         {
             <div class="shell-page-state__action">
                 <MudButton Href="@HomeHref" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@HomeIcon">
@@ -75,8 +75,8 @@
     /// <summary>Gets or sets the localized label for the host-owned root destination. A null or empty label omits the link.</summary>
     [Parameter] public string? HomeLabel { get; set; }
 
-    /// <summary>Gets or sets the local recovery destination. The default is the shell root.</summary>
-    [Parameter] public string HomeHref { get; set; } = "/";
+    /// <summary>Gets or sets the local recovery destination. A null or blank value omits the action.</summary>
+    [Parameter] public string? HomeHref { get; set; }
 
     /// <summary>Gets or sets the recovery action icon. The default is the home icon.</summary>
     [Parameter] public string HomeIcon { get; set; } = MoIcons.Home;

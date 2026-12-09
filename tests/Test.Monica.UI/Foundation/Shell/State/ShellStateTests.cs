@@ -139,6 +139,50 @@ public sealed class ShellStateTests
         saved.RootElement.GetProperty("sidebarCollapsed").GetBoolean().Should().BeFalse();
     }
 
+    [Fact]
+    public void SyncRouteDefault_WhenNavigatingAliasesAndOtherPages_ShouldRestoreManualRouteOverridesOnly()
+    {
+        var storage = new RecordingBrowserStorage();
+        var state = CreateState(storage);
+        state.SyncRouteDefault("/swagger", true);
+        state.IsFocusMode.Should().BeTrue();
+        state.ToggleFocusMode();
+        state.SyncRouteDefault("Swagger", true); // The router uses the same registration key for all aliases.
+        state.IsFocusMode.Should().BeFalse();
+        state.SyncRouteDefault("/system-info", false);
+        state.IsFocusMode.Should().BeFalse();
+        state.ToggleFocusMode();
+        state.SyncRouteDefault("/swagger", true);
+        state.IsFocusMode.Should().BeFalse();
+        state.SyncRouteDefault("/system-info", false);
+        state.IsFocusMode.Should().BeTrue();
+        state.SuppressRouteFocus();
+        state.IsFocusMode.Should().BeFalse();
+        state.ToggleFocusMode();
+        state.IsFocusMode.Should().BeFalse();
+        state.SyncRouteDefault("/system-info", false);
+        state.IsFocusMode.Should().BeTrue();
+        storage.Reads.Should().BeEmpty();
+        storage.Writes.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RegisterFocusModeExitOwner_WhenMountsOverlap_ShouldRetainOwnershipUntilLastTokenDisposes()
+    {
+        var state = CreateState(new RecordingBrowserStorage());
+        var changes = 0;
+        state.OnChanged += () => changes++;
+        var old = state.RegisterFocusModeExitOwner();
+        var current = state.RegisterFocusModeExitOwner();
+        old.Dispose();
+        old.Dispose();
+        state.ActivePageOwnsFocusExit.Should().BeTrue();
+        changes.Should().Be(1);
+        current.Dispose();
+        state.ActivePageOwnsFocusExit.Should().BeFalse();
+        changes.Should().Be(2);
+    }
+
     private static ShellState CreateState(
         IBrowserStorage storage,
         ShellNavigationLayout hostDefault = ShellNavigationLayout.Sidebar)

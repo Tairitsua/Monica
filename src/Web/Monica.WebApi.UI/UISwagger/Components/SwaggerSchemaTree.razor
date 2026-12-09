@@ -1,0 +1,61 @@
+@inherits SwaggerWorkbenchComponent
+
+<div class="sw-schema-wrap">
+    <div class="sw-schema-toolbar">
+        <div class="sw-schema-toolbar__meta"><code>@Schema.Type</code><span>·</span><span>@L["Schema:Fields", Schema.Properties.Length]</span><span>·</span><span>@L["Schema:RequiredFields", Schema.Properties.Count(field => field.Required)]</span>
+            @if (Schema.ReferenceName is { } root) { <button class="sw-schema-ref" title="@root" @onclick="@(() => ReferenceSelected.InvokeAsync(root))"><span>@SwaggerDocumentProjector.FormatSchemaDisplayName(root)</span> <small>@Rows(Schema).Count</small> <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></button> }
+        </div>
+        <div class="sw-schema-toolbar__actions">
+            <button class="sw-text-action" @onclick="@(() => ExpandAll(true))">@L["Schema:ExpandAll"]</button>
+            <button class="sw-text-action" @onclick="@(() => ExpandAll(false))">@L["Schema:CollapseNested"]</button>
+        </div>
+    </div>
+    <div class="sw-schema-tree">
+        @if (Rows(Schema).Count > 0)
+        {
+            @foreach (var (row, index) in Rows(Schema).Select((row, index) => (row, index)))
+            {
+                <SwaggerSchemaNode @key="index" Field="@row" Path="@index.ToString()" Tree="this" />
+            }
+        }
+        else
+        {
+            <SwaggerSchemaNode Field="@(new SwaggerSchemaProperty(Schema.ReferenceName ?? Schema.Type, false, Schema))" Path="root" Tree="this" />
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerSchemaModel Schema { get; set; } = null!;
+    [Parameter] public EventCallback<string> ReferenceSelected { get; set; }
+    private SwaggerSchemaModel? _previous;
+    private readonly HashSet<string> _exceptions = [];
+    private bool _allExpanded;
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(Schema, _previous))
+        {
+            _previous = Schema;
+            _allExpanded = false;
+            _exceptions.Clear();
+        }
+    }
+
+    public bool IsExpanded(string path) => _allExpanded != _exceptions.Contains(path);
+    public void Toggle(string path) { if (!_exceptions.Add(path)) _exceptions.Remove(path); StateHasChanged(); }
+    public Task OpenReferenceAsync(string reference) => ReferenceSelected.InvokeAsync(reference);
+    private void ExpandAll(bool expanded) { _allExpanded = expanded; _exceptions.Clear(); }
+
+    public static IReadOnlyList<SwaggerSchemaProperty> Rows(SwaggerSchemaModel schema)
+    {
+        var rows = schema.Properties.ToList();
+        if (schema.Items is { } items) rows.Add(new("items", false, items));
+        if (schema.AdditionalProperties is { } additional) rows.Add(new("additionalProperties", false, additional));
+        rows.AddRange(schema.AllOf.Select((item, index) => new SwaggerSchemaProperty($"allOf[{index + 1}]", false, item)));
+        rows.AddRange(schema.OneOf.Select((item, index) => new SwaggerSchemaProperty($"oneOf[{index + 1}]", false, item)));
+        rows.AddRange(schema.AnyOf.Select((item, index) => new SwaggerSchemaProperty($"anyOf[{index + 1}]", false, item)));
+        return rows;
+    }
+}
+

@@ -88,7 +88,7 @@ public static class ModuleSystemInfoUIBuilderExtensions
             return AddCustomLinkCore(registration, new SystemInfoCustomLink
             {
                 Name = LocalizedText.Resource(SWAGGER_LINK_NAME_KEY, "API Management"),
-                // TODO: Replace this hardcoded route after the Swagger module exposes its UI path as an option.
+                // The OpenAPI workbench has a fixed /swagger route.
                 Url = "/swagger",
                 Icon = MoIcons.Plug,
                 Description = LocalizedText.Resource(SWAGGER_LINK_DESCRIPTION_KEY, "View and test API endpoints."),

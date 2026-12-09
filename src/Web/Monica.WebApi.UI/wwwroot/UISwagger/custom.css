@@ -1,4 +1,0 @@
-/* The Explorer owns its layout; this adapter supplies Monica typography and palette roles. */
-:root[data-mo-swagger-theme] {
-    --mo-swagger-font-code: var(--mo-font-family-mono, ui-monospace, Consolas, monospace);
-}

@@ -1,13 +1,21 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Localization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.WebApi.UI.Localization;
 using Monica.WebApi.UI.UISwagger.Models;
 using Monica.WebApi.UI.UISwagger.Support;
-using Monica.UI.Theming;
+using Monica.UI.Icons;
+using Monica.UI.Shell.Models;
+using Monica.UI.Shell.Support;
+using Monica.Core.Modularity.Extensions;
+using Monica.Core.Modularity.Models;
+using Monica.WebApi.Swagger;
+using Monica.WebApi.UI.Pages;
+using Monica.WebApi.UI.UISwagger.Services;
 using Monica.WebApi.Swagger.Abstractions;
 
 // ReSharper disable once CheckNamespace
@@ -18,12 +26,11 @@ public static class ModuleSwaggerUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Adds the standalone Swagger workbench, shared Monica themes, and localized native control labels.
+        /// Adds the controlled Blazor OpenAPI workbench. Standalone focus mode is the default.
         /// </summary>
         /// <remarks>
-        /// Requires a Web host and composes Swagger generation and localization. It does not compose the Blazor shell.
-        /// Hosts without the shell must expose Razor class library static assets at <c>/_content</c>.
-        /// The embedded Explorer owns document browsing, authorization controls, and HTTP request execution.
+        /// Composes Swagger generation, localization, interactive UI hosting and the Shell. Non-Development hosts
+        /// must configure operational authorization. Executables need RequiresAspNetWebAssets enabled.
         /// </remarks>
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> AddSwaggerUI(
             Action<ModuleSwaggerUIOption>? action = null)
@@ -37,15 +44,11 @@ public static class ModuleSwaggerUIBuilderExtensions
         /// <summary>
         /// Redirects the application root route to the default <c>/swagger</c> UI path through the shell.
         /// </summary>
-        /// <remarks>
-        /// This helper assumes the default Swagger route prefix. Hosts using another prefix should configure
-        /// their root destination explicitly through the shell's route redirects.
-        /// </remarks>
         /// <returns>The same host-bound registration.</returns>
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> SetAsRootRoute()
         {
             registration.Require<ModuleShellUI, ModuleShellUIOption>()
-                .AddRouteRedirect("/", "/swagger");
+                .AddRouteRedirect("/", SwaggerRoutes.DEFAULT_ROUTE);
             return registration;
         }
 
@@ -73,47 +76,85 @@ public static class ModuleSwaggerUIBuilderExtensions
     }
 }
 
-/// <summary>
-/// Extends the native Swagger index with theme preferences, localized labels, and optional application navigation.
-/// </summary>
-public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IUIModule
+/// <summary>Controls the initial Shell chrome around the workbench.</summary>
+public enum SwaggerUiChromeMode
 {
+    /// <summary>Initially hide Shell navigation; it can be restored at runtime.</summary>
+    Standalone,
+    /// <summary>Initially show Shell navigation.</summary>
+    Shell
+}
+
+/// <summary>Composes the controlled OpenAPI workbench and its shared document access policy.</summary>
+public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequiredModule, IUIModule
+{
+    /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
-        module.AfterIfPresent<ModuleUI>();
+        module.Require<ModuleSwagger>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static options => options.AddResource<SwaggerUiResource>());
-        module.Require<ModuleSwagger>();
+        module.Require<ModuleShellUI, ModuleShellUIOption>(options => options.ConfigureNavigation(registry =>
+        {
+            var focus = Option.ChromeMode == SwaggerUiChromeMode.Standalone;
+            registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE, "Page:Title",
+                icon: MoIcons.Book, categoryId: BuiltInNavigationCategoryIds.Documentation,
+                addToNav: Option.AddToNavigation, accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSwaggerUIOption>),
+                defaultFocusMode: focus);
+            registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE + "/{DocumentName}", "Page:Title",
+                accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSwaggerUIOption>), defaultFocusMode: focus);
+        }));
     }
 
+    /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleSwaggerUIOption> context)
     {
-        var buttons = Array.AsReadOnly(Option.NavigationButtons
-            .Where(static button => button.Enabled)
-            .OrderBy(static button => button.Order)
-            .ToArray());
-        var defaults = TryGetOptions<ModuleUI, ModuleUIOption>(out var shellOptions)
-            && shellOptions is not null
-                ? new ThemePreference(shellOptions.DefaultTheme, shellOptions.DefaultDarkMode).Normalize()
-                : new ThemePreference(MonicaThemeKind.Default, false);
+        context.Services.AddScoped<OperationalPageAccessPolicy<ModuleSwaggerUIOption>>();
+        context.Services.AddScoped<ISwaggerEndpointAccessAuthorizer, SwaggerEndpointAccessAuthorizer>();
+        context.Services.AddSingleton<SwaggerDocumentProjector>();
+        context.Services.AddSingleton<SwaggerCrossDocumentIndex>();
+        context.Services.AddScoped<SwaggerWorkbenchSession>();
+    }
 
-        context.Services.AddSingleton<ISwaggerUIOptionsEnhancer>(provider => new SwaggerUiIndexRenderer(
-            provider.GetRequiredService<IHttpContextAccessor>(),
-            provider.GetRequiredService<IStringLocalizer<SwaggerUiResource>>(),
-            defaults,
-            buttons));
+    /// <inheritdoc />
+    public override void ConfigureEndpoints(WebModuleContext<ModuleSwaggerUIOption> context)
+    {
+        context.RequireWebApplication().MapGet(SwaggerRoutes.DEFAULT_ROUTE + "/index.html",
+            (HttpContext http) => Results.LocalRedirect(
+                $"{http.Request.PathBase}{SwaggerRoutes.DEFAULT_ROUTE}{http.Request.QueryString}"))
+            .WithMonicaEndpoint(MonicaEndpointKind.Ui);
     }
 }
 
-/// <summary>
-/// Configures optional destinations in the standalone Swagger workbench.
-/// </summary>
-public class ModuleSwaggerUIOption : ModuleOptions<ModuleSwaggerUI>
+/// <summary>Configures the OpenAPI workbench's initial chrome, access and browser-session behavior.</summary>
+public class ModuleSwaggerUIOption : ModuleOptions<ModuleSwaggerUI>, IOperationalPageAccessOptions
 {
-    /// <summary>
-    /// Caller-owned navigation destinations in the Swagger toolbar. Defaults to an empty list.
-    /// Disabled entries are omitted, and enabled entries are ordered by <see cref="SwaggerNavigationButton.Order"/>.
-    /// The complete themed Swagger workbench is enabled even when this list is empty.
-    /// </summary>
-    public List<SwaggerNavigationButton> NavigationButtons { get; set; } = new();
+    /// <summary>Initial chrome state. Defaults to standalone focus mode.</summary>
+    public SwaggerUiChromeMode ChromeMode { get; set; } = SwaggerUiChromeMode.Standalone;
+
+    /// <summary>Whether to add the workbench to Shell navigation. Defaults to true.</summary>
+    public bool AddToNavigation { get; set; } = true;
+
+    /// <summary>Opts in to tab-scoped sessionStorage for authorization credentials. Default is circuit memory only.</summary>
+    public bool PersistAuthorization { get; set; }
+
+    /// <summary>Optional policy override for both workbench routes and raw OpenAPI JSON.</summary>
+    public string? AuthorizationPolicyOverride { get; set; }
+
+    /// <summary>Initially display paths rather than operation titles in the tree.</summary>
+    public bool DefaultShowPathInTree { get; set; }
+
+    /// <summary>Maximum UTF-8 byte size of a complete inline response. Larger text responses return a preview of at most 64 KiB and remain available as downloads.</summary>
+    public int MaxInlineResponseBytes { get; set; } = 1_572_864;
+
+    /// <summary>Caller-owned toolbar links; disabled links are omitted and enabled links are ordered by Order.</summary>
+    public List<SwaggerNavigationButton> NavigationButtons { get; set; } = [];
+}
+
+internal sealed class SwaggerEndpointAccessAuthorizer(
+    OperationalPageAccessEvaluator evaluator,
+    IOptions<ModuleSwaggerUIOption> options) : ISwaggerEndpointAccessAuthorizer
+{
+    public Task<bool> IsAuthorizedAsync(HttpContext httpContext, CancellationToken cancellationToken = default) =>
+        evaluator.EvaluateAsync(httpContext.User, options.Value.AuthorizationPolicyOverride, cancellationToken);
 }

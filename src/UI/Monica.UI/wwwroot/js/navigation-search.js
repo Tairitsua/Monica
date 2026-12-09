@@ -26,7 +26,7 @@ export function observeShortcut(dotNetRef) {
     return observeKeys(window, (event, notify) => {
         if (event.isComposing || event.keyCode === 229 || event.repeat || event.altKey || event.shiftKey ||
             !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k" ||
-            document.querySelector(".mud-dialog-container")) {
+            document.querySelector(".mud-dialog-container") || document.querySelector('[data-focus-mode="true"]')) {
             return;
         }
         event.preventDefault();
@@ -50,4 +50,15 @@ export function scrollSelection(root, selectedIndex) {
     if (root.isConnected) {
         root.querySelector(`[data-search-result-index="${selectedIndex}"]`)?.scrollIntoView({ block: "nearest" });
     }
+}
+
+export function observeFocusShortcut(dotNetRef) {
+    return observeKeys(window, (event, notify) => {
+        if (event.isComposing || event.keyCode === 229 || event.repeat || !event.altKey ||
+            !event.shiftKey || event.ctrlKey || event.metaKey || event.key.toLowerCase() !== "f") {
+            return;
+        }
+        event.preventDefault();
+        notify("ToggleFocusAsync");
+    }, dotNetRef);
 }

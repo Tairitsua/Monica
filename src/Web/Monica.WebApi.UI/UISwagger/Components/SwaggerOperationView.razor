@@ -1,0 +1,69 @@
+@inherits SwaggerWorkbenchComponent
+@using System.Text.RegularExpressions
+
+<header class="sw-op-header m-role @MethodClass(Operation.Method)">
+    <div class="sw-op-header__meta">
+        <div class="sw-op-header__crumb">
+            <button class="sw-crumb" @onclick="@(() => Work.ShowDocument(Document.Name))">@Document.Name</button><span>/</span><span>@Operation.Tags.FirstOrDefault()</span>
+            @if (Operation.Deprecated) { <span class="sw-status-pill sw-warning">@L["Overview:Deprecated"]</span> }
+            @if (Operation.IsSecured)
+            {
+                var attached = Session.HasOperationAuthorization(Document.Name, Operation);
+                <button class="sw-auth-pill @(attached ? "sw-authorized" : "sw-warning")" @onclick="@(() => Work.OpenAuth(Document.Name))"><MoIcon Icon="@MoIcons.Lock" Size="13px" />@(attached ? L["Auth:Attached"] : L["Auth:RequiredUnset"])</button>
+            }
+        </div>
+        <div class="sw-segmented"><button aria-pressed="@(Session.SplitMode ? "true" : "false")" @onclick="@(() => SetSplit(true))">@L["Operation:Split"]</button><button aria-pressed="@(!Session.SplitMode ? "true" : "false")" @onclick="@(() => SetSplit(false))">@L["Operation:Stacked"]</button></div>
+    </div>
+    <h1 class="sw-op-header__title">@Operation.Title</h1>
+    <div class="sw-op-pathbar">
+        <span class="sw-method-badge sw-method-large">@Operation.Method</span>
+        <div class="sw-op-pathbar__url">
+            <span class="sw-path-base">@ServerBase</span>@foreach (var segment in Regex.Split(Operation.Path, @"(\{[^}]+\})")) { if (segment.StartsWith('{')) { <span class="sw-path-param">@segment</span> } else { @segment } }
+        </div>
+        <MoCopyButton Value="@Operation.Path" Label="@L["Operation:CopyPath"]" />
+        <MoCopyButton Value="@Work.Navigation.Uri" Label="@L["Operation:CopyLink"]" />
+    </div>
+    @if (Operation.Description is { } description) { <div class="sw-op-desc"><MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /></div> }
+</header>
+
+<div class="sw-op-workspace @(Session.SplitMode ? "is-split" : null)">
+    <div class="sw-contract-column">
+        <section class="sw-surface">
+            <header class="sw-surface__head"><h2>@L["Operation:Parameters"]</h2><span class="sw-count">@Operation.Parameters.Length</span></header>
+            @if (Operation.Parameters.Length == 0) { <MoContentState Compact="true"><p>@L["Operation:NoParameters"]</p></MoContentState> }
+            else
+            {
+                @foreach (var location in new[] { "Path", "Query", "Header", "Cookie" })
+                {
+                    var parameters = Operation.Parameters.Where(parameter => parameter.Location.Equals(location, StringComparison.OrdinalIgnoreCase)).ToArray();
+                    @if (parameters.Length > 0)
+                    {
+                        <div class="sw-param-group"><h3>@LocationLabel(location) <span class="sw-count">@parameters.Length</span></h3>
+                            @foreach (var parameter in parameters) { <SwaggerParameterEditor @key="(parameter.Location, parameter.Name)" Draft="@Draft" Parameter="@parameter" /> }
+                        </div>
+                    }
+                }
+            }
+        </section>
+        @if (Operation.RequestBody is not null)
+        {
+            <SwaggerRequestBodyEditor Document="@Document" Operation="@Operation" Draft="@Draft" />
+        }
+        <SwaggerResponseContracts Document="@Document" Operation="@Operation" />
+    </div>
+    <SwaggerTryItConsole Document="@Document" Operation="@Operation" Draft="@Draft" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerOperationModel Operation { get; set; } = null!;
+    private SwaggerRequestDraft Draft => Session.GetDraft(Document.Name, Operation);
+    private string ServerBase => (Document.Servers.ElementAtOrDefault(Session.GetServer(Document.Name))?.Url ?? Work.Navigation.BaseUri).TrimEnd('/');
+    private string LocationLabel(string location) => location switch
+    {
+        "Path" => L["Request:Path"], "Query" => L["Request:Query"],
+        "Header" => L["Request:Header"], "Cookie" => L["Request:Cookie"], _ => location
+    };
+    private void SetSplit(bool value) { Session.SplitMode = value; Work.Changed(); }
+}
+

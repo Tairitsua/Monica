@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageDescription>Themed and localized standalone Swagger UI for Monica Web API.</PackageDescription>
+    <PackageDescription>Controlled Blazor OpenAPI workbench for Monica Web API.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>

@@ -12,13 +12,15 @@ public sealed class PageDefinition
         Type componentType,
         UIRegistryText displayName,
         Type? accessPolicyType,
-        UIRegistryText? description = null)
+        UIRegistryText? description = null,
+        bool defaultFocusMode = false)
     {
         Route = route;
         ComponentType = componentType;
         DisplayName = displayName;
         AccessPolicyType = accessPolicyType;
         Description = description;
+        DefaultFocusMode = defaultFocusMode;
     }
 
     /// <summary>
@@ -45,6 +47,9 @@ public sealed class PageDefinition
     /// Gets the optional circuit-scoped policy type that controls both navigation visibility and direct page access.
     /// </summary>
     public Type? AccessPolicyType { get; }
+
+    /// <summary>Gets whether the page initially hides Shell navigation. Defaults to false.</summary>
+    public bool DefaultFocusMode { get; }
 
     /// <summary>
     /// Resolves the page display name through the specified host localization catalog.

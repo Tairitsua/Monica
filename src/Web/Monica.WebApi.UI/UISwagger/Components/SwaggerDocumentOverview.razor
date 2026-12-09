@@ -1,0 +1,56 @@
+@inherits SwaggerWorkbenchComponent
+
+<div class="sw-overview">
+    <section class="sw-hero">
+        <div class="sw-hero__top">
+            <div>
+                <div class="sw-hero__eyebrow"><MoIcon Icon="@MoIcons.FileCode" Size="16px" />@L["Overview:DocumentEyebrow"] · @Document.Name</div>
+                <h1 class="sw-hero__title">@Document.Title</h1>
+                <div class="sw-hero__metric"><span class="sw-hero__num">@Document.Operations.Length</span><span class="sw-hero__unit">@L["Overview:Endpoints"]</span></div>
+                <div class="sw-finding"><MoRichFinding Template="@L["Overview:DocumentFinding"].Value" Values="@Finding" /></div>
+            </div>
+            <div class="sw-hero__actions">
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="@(() => Work.RetryAsync(Document.Name))">@L["Overview:Refresh"]</MudButton>
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Code" OnClick="@(() => Work.OpenRawJson(Document))">JSON</MudButton>
+                <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Lock" OnClick="@(() => Work.OpenAuth(Document.Name))">@L["Top:Authorize"]</MudButton>
+            </div>
+        </div>
+        <MoFactGrid Facts="@Facts" Class="mo-vl-facts--strip sw-facts-4" />
+        <div class="sw-dist-section"><h3>@L["Overview:Composition"]</h3><SwaggerMethodComposition Operations="@Document.Operations" Selected="@((string method) => Work.FilterMethodAsync(method, false))" /></div>
+    </section>
+    <div class="sw-overview-grid">
+        <section class="sw-surface">
+            <header class="sw-surface__head"><h2>@L["Overview:TagDirectory"]</h2><span class="sw-muted">@Groups.Count()</span></header>
+            @foreach (var group in Groups)
+            {
+                <button class="sw-tag-ledger-row" @onclick="@(() => FilterTag(group.Key))">
+                    <div class="sw-ledger-identity"><span class="sw-ledger-icon"><MoIcon Icon="@MoIcons.ListTree" Size="18px" /></span><div><strong>@(group.Key.Length == 0 ? L["Rail:Other"].Value : group.Key)</strong><span class="sw-muted">@Document.Tags.GetValueOrDefault(group.Key)</span></div></div>
+                    <div class="sw-tag-mini"><span>@group.Count() @L["Overview:Endpoints"]</span><div class="sw-dist__bar">@foreach (var method in group.GroupBy(op => op.Method)) { <span class="sw-dist__seg m-role @MethodClass(method.Key)" style="@($"flex-grow:{method.Count()}")"></span> }</div></div>
+                    <MoIcon Icon="@MoIcons.ChevronRight" Size="16px" />
+                </button>
+            }
+        </section>
+        <section class="sw-surface">
+            <header class="sw-surface__head"><h2>@L["Overview:Documentation"]</h2></header>
+            <div class="sw-section">
+                @if (string.IsNullOrWhiteSpace(Document.Description)) { <p class="sw-muted">@L["Overview:NoDescription"]</p> }
+                else { <MoMarkdown Value="@Document.Description" DisableHtml="true" EnableMermaid="false" /> }
+            </div>
+        </section>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
+    private IEnumerable<IGrouping<string, SwaggerOperationModel>> Groups => Document.Operations.GroupBy(op => op.Tags.FirstOrDefault() ?? "").OrderBy(group => group.Key);
+    private IReadOnlyList<RenderFragment> Finding => [Mark(MoVisualRole.Info, Document.Operations.Count(op => op.IsSecured).ToString()),
+        Mark(MoVisualRole.Third, Document.Operations.Count(op => op.IsDocumentationOnly).ToString()),
+        Mark(MoVisualRole.Warning, Document.Operations.Count(op => op.Deprecated).ToString())];
+    private IReadOnlyList<MoFact> Facts => [
+        new(L["Overview:ApiVersion"], Document.Version),
+        new(L["Overview:OpenApi"], "3.0"),
+        new(L["Overview:Tags"], Groups.Count().ToString()),
+        new(L["Rail:Schemas"], Document.Schemas.Count.ToString())];
+    private async Task FilterTag(string tag) { Session.ResetFilters(); Session.SearchText = tag; await Work.ChangeSearchScopeAsync(SwaggerSearchScope.Current); await Work.FocusRailSearchAsync(); }
+}
+
