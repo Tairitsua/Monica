@@ -12,15 +12,14 @@ All Monica UI modules and components must work completely offline in corporate i
 
 ### Font Downloader Tool (`scripts/font_downloader.py`)
 
-Requires Python 3.6+ and `requests`. Downloads WOFF2 shards and writes a companion local `font-faces.css` manifest preserving `font-style`, `font-display`, `font-weight` (including variable ranges like `100 700`), and `unicode-range` descriptors:
+Requires Python 3.6+ and `requests`. Evaluates one candidate family from its Google Fonts CSS URL by downloading its WOFF2 shards and writing a companion local `font-faces.css` manifest preserving `font-style`, `font-display`, `font-weight` (including variable ranges like `100 700`), and `unicode-range` descriptors:
 
 ```bash
 python scripts/font_downloader.py "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" --subsets latin,latin-ext -o ./fonts
 python scripts/font_downloader.py "CSS_URL" --weights 400,500,600 --manifest theme-font-faces.css
-python scripts/font_downloader.py --download-all
 ```
 
-Google Fonts CSS often splits one family/weight across multiple unicode-range shards. Keep the generated manifest beside its shards (or update relative URLs together), verify glyph coverage before committing, and never rename a single shard as if it were the complete family.
+Google Fonts CSS often splits one family/weight across multiple unicode-range shards. Keep the generated manifest beside its shards (or update relative URLs together), verify glyph coverage before committing, and never rename a single shard as if it were the complete family. Shipped fonts come from the pinned-source conversions recorded in `font-provenance.json`, not from this tool: download into a scratch directory and keep unreferenced shards out of `wwwroot/fonts/`.
 
 ### Shared font coverage, licensing, and redistribution
 

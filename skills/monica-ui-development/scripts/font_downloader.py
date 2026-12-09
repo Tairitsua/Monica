@@ -5,7 +5,6 @@
 Examples:
   python font_downloader.py "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap"
   python font_downloader.py "CSS_URL" --weights 400,500 --subsets latin,latin-ext
-  python font_downloader.py --download-all
 
 The downloader keeps unicode-range shards separate and writes a companion
 ``font-faces.css`` manifest beside the downloaded files. Variable font ranges
@@ -23,18 +22,6 @@ from pathlib import Path
 import requests
 
 
-PROJECT_FONT_URLS = (
-    "https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;500;600;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;500;600;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=Source+Sans+Pro:wght@300;400;500;600;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;500;600;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap",
-    "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap",
-    "https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap",
-)
-DEFAULT_PROJECT_WEIGHTS = (400, 500, 600)
 DEFAULT_MANIFEST_NAME = "font-faces.css"
 
 
@@ -77,7 +64,6 @@ class UniversalFontDownloader:
                 "Chrome/91.0.4472.124 Safari/537.36"
             )
         })
-        self.project_fonts = PROJECT_FONT_URLS
 
     def download_css(self, url):
         """Download a Google Fonts stylesheet and return its content."""
@@ -327,38 +313,6 @@ class UniversalFontDownloader:
         print(f"\n  [SUMMARY] Downloaded or reused: {len(downloaded_fonts)} files")
         return downloaded_fonts
 
-    def download_project_fonts(
-        self,
-        output_dir=".",
-        filter_weights=None,
-        filter_subsets=None,
-    ):
-        """Download the predefined project font collection."""
-        print("[START] Downloading project fonts")
-        print("=" * 60)
-        effective_weights = (
-            DEFAULT_PROJECT_WEIGHTS if filter_weights is None else filter_weights
-        )
-
-        downloaded_fonts = []
-        successful_stylesheets = 0
-        for css_url in self.project_fonts:
-            current_fonts = self.process_css_url(
-                css_url,
-                output_dir,
-                filter_weights=effective_weights,
-                filter_subsets=filter_subsets,
-            )
-            if current_fonts:
-                successful_stylesheets += 1
-                downloaded_fonts.extend(current_fonts)
-
-        print(
-            "\n[COMPLETE] Processed "
-            f"{successful_stylesheets}/{len(self.project_fonts)} font stylesheets"
-        )
-        return downloaded_fonts
-
     def write_css_manifest(
         self,
         fonts,
@@ -439,15 +393,9 @@ def main():
 Examples:
   %(prog)s "https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap"
   %(prog)s "CSS_URL" --weights 400,500 --subsets latin,latin-ext
-  %(prog)s --download-all -o ./fonts
         """,
     )
     parser.add_argument("css_url", nargs="?", help="Google Fonts CSS URL")
-    parser.add_argument(
-        "--download-all",
-        action="store_true",
-        help="download the predefined project font collection",
-    )
     parser.add_argument(
         "-o",
         "--output",
@@ -476,7 +424,7 @@ Examples:
     )
     args = parser.parse_args()
 
-    if not args.css_url and not args.download_all:
+    if not args.css_url:
         parser.print_help()
         return 1
 
@@ -490,19 +438,12 @@ Examples:
                 if value.strip()
             ]
 
-        if args.download_all:
-            downloaded_fonts = downloader.download_project_fonts(
-                args.output,
-                filter_weights=args.weights,
-                filter_subsets=filter_subsets,
-            )
-        else:
-            downloaded_fonts = downloader.process_css_url(
-                args.css_url,
-                args.output,
-                filter_weights=args.weights,
-                filter_subsets=filter_subsets,
-            )
+        downloaded_fonts = downloader.process_css_url(
+            args.css_url,
+            args.output,
+            filter_weights=args.weights,
+            filter_subsets=filter_subsets,
+        )
 
         if not downloaded_fonts:
             print("\n[ERROR] No font files were downloaded")
