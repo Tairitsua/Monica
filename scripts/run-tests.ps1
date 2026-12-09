@@ -1,12 +1,11 @@
 <#
 .SYNOPSIS
-    Runs Monica's test projects. The default gate excludes UI (bUnit) test projects.
+    Runs Monica's test projects, including the UI (bUnit) test projects.
 
 .DESCRIPTION
     Enumerates test projects dynamically, so new projects are picked up without maintaining a list.
-    The default run is the solution's standard verification gate: every tests/Test.Monica.* project
-    whose name does not end in .UI. UI test projects run only on explicit request via -UiOnly or
-    -IncludeUi; they are also available as the manual ui-tests.yml workflow.
+    The default run is the solution's standard verification gate: every tests/Test.Monica.* project,
+    UI (bUnit) projects included. Use -UiOnly to run only the UI test projects.
 
 .PARAMETER NoBuild
     Skip the Release solution build and test the existing binaries (--no-build).
@@ -14,18 +13,14 @@
 .PARAMETER UiOnly
     Run only the UI (bUnit) test projects.
 
-.PARAMETER IncludeUi
-    Run the default gate plus the UI test projects (the full suite).
-
 .EXAMPLE
     powershell -File scripts/run-tests.ps1
-    pwsh -File scripts/run-tests.ps1 -NoBuild --logger "trx;LogFilePrefix=unit-tests"
+    pwsh -File scripts/run-tests.ps1 -NoBuild --logger "trx;LogFilePrefix=tests"
 #>
 [CmdletBinding()]
 param(
     [switch]$NoBuild,
     [switch]$UiOnly,
-    [switch]$IncludeUi,
     [Parameter(ValueFromRemainingArguments = $true)]
     $RemainingArguments
 )
@@ -50,15 +45,11 @@ if ($all.Count -eq 0) {
 }
 
 $ui = @($all | Where-Object { $_.Directory.Name -like '*.UI' })
-$core = @($all | Where-Object { $_.Directory.Name -notlike '*.UI' })
 if ($UiOnly) {
     $projects = $ui
 }
-elseif ($IncludeUi) {
-    $projects = $all
-}
 else {
-    $projects = $core
+    $projects = $all
 }
 if ($projects.Count -eq 0) {
     Write-Error 'No test projects matched the selected mode.'

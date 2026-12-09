@@ -21,12 +21,10 @@ powershell -File scripts/run-tests.ps1 -NoBuild   # pwsh -File ... on Linux/macO
 ```
 
 `run-tests.ps1` enumerates test projects dynamically and runs them one at a time. Its default gate
-covers every test project **except UI (bUnit) projects**: UI tests are not part of standard
-verification and run only on explicit request — use `-UiOnly` for just the UI projects, or
-`-IncludeUi` for the full suite. CI mirrors this split: `unit-tests.yml` runs the default gate on
-every push, `ui-tests.yml` is a manual workflow, and the release gate still runs the full suite.
-Test assemblies retain xUnit collection parallelism, while collections that deliberately park
-worker threads opt into exclusive execution.
+covers every test project, UI (bUnit) projects included; use `-UiOnly` for just the UI projects.
+CI runs the same gate on every push, and the release gate runs the full suite through
+`dotnet test`. Test assemblies retain xUnit collection parallelism, while collections that
+deliberately park worker threads opt into exclusive execution.
 
 ### Agent Skill checks
 

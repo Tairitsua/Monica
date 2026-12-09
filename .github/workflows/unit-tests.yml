@@ -109,7 +109,7 @@ jobs:
 
       - name: Run unit tests
         shell: pwsh
-        # The default gate excludes UI (bUnit) test projects; run the ui-tests workflow on demand.
+        # The default gate includes the UI (bUnit) test projects.
         run: scripts/run-tests.ps1 -NoBuild '--logger' 'trx;LogFilePrefix=unit-tests' '--collect:XPlat Code Coverage' '--results-directory' 'tests/TestResults'
 
       - name: Upload test results
