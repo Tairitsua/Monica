@@ -8,41 +8,78 @@ using Monica.Core.Modularity.Models;
 using Monica.Modules;
 using Monica.SignalR.Abstractions;
 using Monica.SignalR.Metrics;
-using SignalRSwaggerGen;
-using SignalRSwaggerGen.Attributes;
-using SignalRSwaggerGen.Enums;
+using Monica.SignalR.Annotations;
 
 namespace Test.Monica.SignalR.Modules;
 
-[SignalRHub("/hubs/realtime", autoDiscover: AutoDiscover.MethodsAndParams, hubMethodsScan: HubMethodsScan.IncludeInherited)]
-public sealed class RealtimeHub : Hub
+public abstract class RealtimeHubBase : Hub
 {
-    public string Echo(string value) => value;
+    public string InheritedEcho(string value) => value;
+    public override Task OnConnectedAsync() => base.OnConnectedAsync();
 }
 
-[SignalRHub("/hubs/explicit", autoDiscover: AutoDiscover.MethodsAndParams, documentNames: new[] { "explicit" })]
+[SignalRHub("/hubs/realtime", autoDiscoverMethods: true, description: "Realtime operations", hubMethodsScan: SignalRHubMethodsScan.IncludeInherited)]
+public sealed class RealtimeHub : RealtimeHubBase
+{
+    public string Echo(string value) => value;
+
+    [SignalRMethod(name: "Update", summary: "Update plan", description: "Updates a realtime plan.")]
+    public ValueTask<RealtimeResult> UpdatePlan(RealtimePlan plan, bool isNew, RealtimeFilter filter, int version,
+        CancellationToken cancellationToken, [SignalRHidden] HiddenParameter secret, string? note = null) =>
+        ValueTask.FromResult(new RealtimeResult(version));
+
+    [SignalRHidden]
+    public HiddenMethodPayload Ignore(HiddenMethodPayload payload) => payload;
+}
+
+public sealed record RealtimePlan(string Name);
+public sealed record RealtimeFilter(int Count);
+public sealed record RealtimeResult(int Version);
+public sealed record HiddenParameter(string Secret);
+public sealed record HiddenMethodPayload(string Secret);
+public sealed record HostExcludedPayload(string Value);
+public sealed record UnmarkedPayload(string Value);
+
+[SignalRHub("/hubs/explicit", autoDiscoverMethods: true, documentNames: new[] { "explicit" })]
 public sealed class ExplicitHub : Hub
 {
     public string Echo(string value) => value;
-    public string Hidden(string value) => value;
+    public HostExcludedPayload Hidden(HostExcludedPayload value) => value;
 }
 
-[SignalRHub("/hubs/grouped", autoDiscover: AutoDiscover.MethodsAndParams, tag: "grouped")]
+[SignalRHub("/hubs/grouped", autoDiscoverMethods: true, tag: "grouped")]
 public sealed class GroupedHub : Hub
 {
     public string Echo(string value) => value;
 }
 
-[SignalRHub("/hubs/all", autoDiscover: AutoDiscover.MethodsAndParams, documentNames: new string[0])]
+[SignalRHub("/hubs/all", autoDiscoverMethods: true, documentNames: new string[0])]
 public sealed class AllDocumentsHub : Hub
 {
     public string Echo(string value) => value;
 }
 
 public interface IBaseContract { Task Notify(string value); }
+public interface IFirstContract : IBaseContract;
+public interface ISecondContract : IBaseContract;
 
-[SignalRHub("/contract", autoDiscover: AutoDiscover.MethodsAndParams, documentNames: new[] { "explicit" }, hubMethodsScan: HubMethodsScan.IncludeInherited)]
-public interface IDocumentedContract : IBaseContract;
+[SignalRHub("/contract", autoDiscoverMethods: true, documentNames: new[] { "explicit" }, hubMethodsScan: SignalRHubMethodsScan.IncludeInherited)]
+public interface IDocumentedContract : IFirstContract, ISecondContract;
+
+[SignalRHub]
+public sealed class AnnotatedOnlyHub : RealtimeHubBase
+{
+    [SignalRMethod]
+    public Task<RealtimeResult> Marked(int version, string? name) => Task.FromResult(new RealtimeResult(version));
+
+    [SignalRMethod]
+    public IAsyncEnumerable<int> Stream(string name) => throw new NotSupportedException();
+
+    [SignalRMethod]
+    public ValueTask NoBody() => ValueTask.CompletedTask;
+
+    public UnmarkedPayload Unmarked(UnmarkedPayload payload) => payload;
+}
 
 internal interface IClient : ISignalRHubContract;
 

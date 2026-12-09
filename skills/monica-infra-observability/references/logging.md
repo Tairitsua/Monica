@@ -17,6 +17,7 @@ monica.AddLogging(options =>
 - **Request/response logging:** opt in via `AddRequestResponseLoggingMiddleware(disableRequest?, disableResponse?)` (runs before routing and can capture bodies). Operator exception logs always capture full exceptions regardless of [response diagnostic visibility](../../monica-infra-hosting/references/exception-diagnostics.md).
 - **Sensitive query paths:** `SensitiveQueryStringPathPrefixes` (empty by default) drops ASP.NET Core hosting events carrying non-empty query strings under matching path prefixes.
 - **OpenTelemetry forwarding:** `ForwardToProviders` defaults to `false`; set `true` when forwarding Serilog events to `AddOpenTelemetry().UseLogging()` (avoid duplicate console exporters).
+- **Repeated messages:** `UniqueOverSpan` in `Monica.Logging.Extensions` deduplicates rendered messages matching its predicate for a fixed span from the first emission. Repeated hits do not extend the window. When 16,384 distinct active messages are tracked, new keys pass through untracked while existing keys remain deduplicated.
 
 ## Local log-file workbench (`AddLoggingUI`)
 

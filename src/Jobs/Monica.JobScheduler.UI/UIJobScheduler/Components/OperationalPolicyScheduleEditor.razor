@@ -128,13 +128,9 @@ else
             {
                 @ValidationError
             }
-            else if (_descriptionPending)
-            {
-                @L["Policy:Schedule:DescriptionLoading"]
-            }
             else
             {
-                @(_description ?? L["Policy:Schedule:DescriptionUnavailable"])
+                @(Description ?? L["Policy:Schedule:DescriptionUnavailable"])
             }
         </MudAlert>
     </div>

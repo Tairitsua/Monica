@@ -11,8 +11,12 @@ namespace Monica.Logging.Extensions;
 public static class SerilogLoggerFilterExtensions
 {
     /// <summary>
-    /// Filters out duplicate log messages that repeat within the specified time span.
+    /// Filters out duplicate rendered log messages in a fixed window from their first emission.
     /// </summary>
+    /// <remarks>
+    /// Only events matching <paramref name="inclusionPredicate"/> are tracked. At the 16,384 active-message
+    /// limit, new messages pass through without tracking until existing windows expire.
+    /// </remarks>
     public static LoggerConfiguration UniqueOverSpan(
         this LoggerFilterConfiguration configuration,
         Func<LogEvent, bool> inclusionPredicate,

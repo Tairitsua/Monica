@@ -1,9 +1,12 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Localization;
+using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Components;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.UI.Shared.Services;
+using MudBlazor;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
 
@@ -11,49 +14,42 @@ namespace Test.Monica.JobScheduler.UI.Components;
 
 public sealed class OperationalPolicyScheduleEditorTests
 {
-    private const string MODULE_PATH =
-        "./_content/Monica.JobScheduler.UI/js/cron-descriptions.js";
-
     private static readonly DateTimeOffset OBSERVED_AT =
         new(2026, 8, 17, 8, 0, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task DescriptionLoad_WhenDraftChangesWhileJavascriptIsPending_ShouldDrainLatestRequest()
+    public async Task Description_WhenDraftChanges_ShouldRenderNewDescriptionImmediately()
     {
         await using var context = new JobSchedulerUiTestContext();
-        var module = context.JSInterop.SetupModule(MODULE_PATH);
-        module.Setup<CronDescriptionResult[]>(
-                "describeCronExpressions",
-                invocation => GetExpression(invocation) == "0 */5 * * * *")
-            .SetResult([new("policy-draft", "Initial description", null)]);
-        var pending = module.Setup<CronDescriptionResult[]>(
-            "describeCronExpressions",
-            invocation => GetExpression(invocation) == "0 */10 * * * *");
-        var latest = module.Setup<CronDescriptionResult[]>(
-            "describeCronExpressions",
-            invocation => GetExpression(invocation) == "0 */15 * * * *");
-        latest.SetResult([new("policy-draft", "Latest description", null)]);
+        var localizer = context.Services.GetRequiredService<IStringLocalizer<JobSchedulerResource>>();
         var draft = CreateDraft();
-        var cut = context.Render<TestScheduleEditor>(parameters => parameters
+        var cut = context.Render<OperationalPolicyScheduleEditor>(parameters => parameters
             .Add(component => component.Draft, draft));
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Initial description"));
 
-        draft.SetExpression("0 */10 * * * *");
-        await cut.InvokeAsync(cut.Instance.NotifyParametersChangedAsync);
-        var drain = cut.InvokeAsync(cut.Instance.RunDescriptionPassAsync);
-        pending.Invocations.Should().ContainSingle();
+        var initial = CronDescriptionFormatter.DescribeOrNull("0 */5 * * * *", localizer)!;
+        cut.Markup.Should().Contain(initial);
 
         draft.SetExpression("0 */15 * * * *");
-        await cut.InvokeAsync(cut.Instance.NotifyParametersChangedAsync);
-        pending.SetResult([new("policy-draft", "Stale description", null)]);
-        await drain.WaitAsync(Xunit.TestContext.Current.CancellationToken);
+        cut.Render(parameters => parameters.Add(component => component.Draft, draft));
 
-        latest.Invocations.Should().ContainSingle();
-        cut.WaitForAssertion(() =>
-        {
-            cut.Markup.Should().Contain("Latest description");
-            cut.Markup.Should().NotContain("Stale description");
-        });
+        var latest = CronDescriptionFormatter.DescribeOrNull("0 */15 * * * *", localizer)!;
+        latest.Should().NotBe(initial);
+        cut.Markup.Should().Contain(latest).And.NotContain(initial);
+    }
+
+    [Fact]
+    public async Task CronDescriptionBadge_WhenDescriptionIsResolved_ShouldSupplyTooltipDuringFirstRender()
+    {
+        await using var context = new JobSchedulerUiTestContext();
+        var localizer = context.Services.GetRequiredService<IStringLocalizer<JobSchedulerResource>>();
+        var cut = context.Render<CronDescriptionBadge>(parameters => parameters
+            .Add(component => component.Expression, "@daily")
+            .Add(component => component.ShowExpression, false)
+            .Add(component => component.ResolveDescription, true));
+
+        cut.FindComponent<MudTooltip>().Instance.Text.Should()
+            .Be(CronDescriptionFormatter.DescribeOrNull("@daily", localizer));
+        cut.FindAll("code").Should().BeEmpty();
     }
 
     [Fact]
@@ -63,11 +59,8 @@ public sealed class OperationalPolicyScheduleEditorTests
         await using var context = new JobSchedulerUiTestContext(timeProvider: clock);
         // MudBlazor's context-owned popover service already owns a periodic timer.
         var sharedTimerCount = clock.ActiveTimerCount;
-        var module = context.JSInterop.SetupModule(MODULE_PATH);
-        module.Setup<CronDescriptionResult[]>("describeCronExpressions")
-            .SetResult([new("policy-draft", "Every five minutes", null)]);
         var draft = CreateDraft();
-        var cut = context.Render<TestScheduleEditor>(parameters => parameters
+        var cut = context.Render<OperationalPolicyScheduleEditor>(parameters => parameters
             .Add(component => component.Draft, draft));
         cut.WaitForAssertion(() =>
         {
@@ -95,11 +88,8 @@ public sealed class OperationalPolicyScheduleEditorTests
     public async Task SimpleEveryMinute_WhenExpressionModeChanges_ShouldNeverApplyHiddenSeconds()
     {
         await using var context = new JobSchedulerUiTestContext();
-        var module = context.JSInterop.SetupModule(MODULE_PATH);
-        module.Setup<CronDescriptionResult[]>("describeCronExpressions")
-            .SetResult([new("policy-draft", "Description", null)]);
         var draft = CreateDraft();
-        var cut = context.Render<TestScheduleEditor>(parameters => parameters
+        var cut = context.Render<OperationalPolicyScheduleEditor>(parameters => parameters
             .Add(component => component.Draft, draft));
         var seconds = cut.Find("input[aria-label='Policy:Schedule:Fields:Second']");
         seconds.Change("7");
@@ -127,18 +117,6 @@ public sealed class OperationalPolicyScheduleEditorTests
         null,
         OBSERVED_AT,
         OBSERVED_AT.AddMinutes(5));
-
-    private static string? GetExpression(JSRuntimeInvocation invocation) =>
-        invocation.Arguments[0] is IReadOnlyList<CronDescriptionRequest> requests
-            ? requests.Single().Expression
-            : null;
-
-    private sealed class TestScheduleEditor : OperationalPolicyScheduleEditor
-    {
-        internal Task NotifyParametersChangedAsync() => base.OnParametersSetAsync();
-
-        internal Task RunDescriptionPassAsync() => base.OnAfterRenderAsync(false);
-    }
 
     private sealed class ControllableTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {

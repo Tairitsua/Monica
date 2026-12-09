@@ -19,6 +19,70 @@
       "Title": "Scheduler runtime"
     }
   },
+  "CronDescription": {
+    "Append": "{0}, {1}",
+    "Time": {
+      "At": "At {0}",
+      "EveryDayAt": "Every day at {0}",
+      "EverySecond": "Every second",
+      "EverySeconds": "Every {0} seconds",
+      "EveryMinute": "Every minute",
+      "EveryMinutes": "Every {0} minutes",
+      "EveryHour": "Every hour",
+      "EveryHours": "Every {0} hours",
+      "AtSecond": "At second {0} of the minute",
+      "AtSeconds": "At seconds {0} of the minute",
+      "AtMinute": "At minute {0} past the hour",
+      "AtMinutes": "At minutes {0} past the hour",
+      "DuringMinute": "during minute {0}",
+      "DuringMinutes": "during minutes {0}",
+      "DuringHour": "during hour {0}",
+      "DuringHours": "during hours {0}"
+    },
+    "Date": {
+      "Both": "{0} and {1}",
+      "OnDay": "on day {0} of the month",
+      "OnDays": "on days {0} of the month",
+      "LastDay": "on the last day of the month",
+      "LastWeekday": "on the last weekday of the month",
+      "BeforeLastDay": "on the day before the last day of the month",
+      "BeforeLastDays": "on the day {0} days before the last day of the month",
+      "WeekdayBeforeLastDay": "on the weekday nearest the day before the last day of the month",
+      "WeekdayBeforeLastDays": "on the weekday nearest the day {0} days before the last day of the month",
+      "NearestWeekday": "on the weekday nearest day {0} of the month",
+      "OnWeekdays": "on {0}",
+      "LastNamedWeekday": "on the last {0} of the month",
+      "NthWeekday": "on the {0} {1} of the month",
+      "InMonths": "in {0}"
+    },
+    "List": {
+      "Pair": "{0} and {1}",
+      "Last": "{0}, and {1}",
+      "Separator": ", ",
+      "Range": "{0} through {1}"
+    },
+    "Months": {
+      "1": "January",
+      "2": "February",
+      "3": "March",
+      "4": "April",
+      "5": "May",
+      "6": "June",
+      "7": "July",
+      "8": "August",
+      "9": "September",
+      "10": "October",
+      "11": "November",
+      "12": "December"
+    },
+    "Ordinals": {
+      "1": "first",
+      "2": "second",
+      "3": "third",
+      "4": "fourth",
+      "5": "fifth"
+    }
+  },
   "Workspace": {
     "Eyebrow": "Operations · Task scheduling",
     "TimeZone": "Time zone · {0}",
@@ -474,8 +538,7 @@
       "DueNow": "The next occurrence is due now."
     },
     "Cron": {
-      "Unavailable": "Description unavailable",
-      "Parsing": "Reading schedule…"
+      "Unavailable": "Description unavailable"
     },
     "Triggered": {
       "NoArguments": "No argument contract"
@@ -610,7 +673,6 @@
         "InvalidLocalTime": "This wall time does not exist because the configured timezone advances its clock."
       },
       "ValidationError": "The expression is not accepted by the scheduler runtime.",
-      "DescriptionLoading": "Building a localized description…",
       "DescriptionUnavailable": "A localized description is unavailable; runtime validation and preview remain authoritative.",
       "NonZeroSecondsConversion": "This six-field expression has a non-zero seconds field. Correct it manually before switching to five fields so cadence is not silently changed.",
       "InvalidConversion": "The current expression is invalid and cannot be converted.",
