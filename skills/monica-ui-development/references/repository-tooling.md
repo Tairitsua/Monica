@@ -68,10 +68,13 @@ Within a Monica checkout, `subset_ui_font.py` defaults to:
 - Input: `.tmp/monica-ui-font-sources/zcool_qingke_huangyou.ttf`.
 - Output: `src/UI/Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2`.
 - Text: `src/*/Monica*/Localization/**/*.json`, excluding `Monica.Testing` and `Monica.Testing.UI`.
+- Charset: `localization` unless `--charset gb2312` is passed; Monica's CJK assets use `gb2312`.
 
 Explicit `--localization-dir` values replace repository resource discovery and can
-be repeated. Extra text remains additive. Detached skills require explicit source
-and target paths plus localization directories or an explicit text input:
+be repeated. Extra text remains additive, and `--charset gb2312` adds every GB2312
+character plus the common punctuation and symbol ranges to the gathered text.
+Detached skills require explicit source and target paths plus localization
+directories or an explicit text input:
 
 ```text
 python scripts/subset_ui_font.py --source-font <source.ttf> --target-font <target.woff2> --localization-dir <resources>

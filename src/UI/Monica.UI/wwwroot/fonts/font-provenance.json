@@ -6,8 +6,8 @@
     "fonttools": "4.64.0",
     "brotli": "1.1.0"
   },
-  "scope": "Shared runtime families with provenance recorded during adoption; other legacy files are unchanged.",
-  "recipe": "TTFont(recalcTimestamp=False); WOFF2 full conversion; Playfair identity rename only; retain source timestamps, outlines, cmap, variation data, metrics and license records.",
+  "scope": "Shared runtime families and the managed CJK subsets with provenance recorded during adoption; unreferenced legacy download shards were removed.",
+  "recipe": "TTFont(recalcTimestamp=False); WOFF2 full conversion; Playfair identity rename only; retain source timestamps, outlines, cmap, variation data, metrics and license records. CJK subsets run skills/monica-ui-development/scripts/subset_ui_font.py --charset gb2312 on the pinned source; retained glyphs keep source outlines, metrics, cmap entries, variation data and license records.",
   "fonts": [
     {
       "family": "Playfair Display",
@@ -73,12 +73,12 @@
         "commit": "66928797f271fed5ee428544e7229685e2d90127",
         "sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6"
       },
-      "conversion": "Complete variable WOFF2; no glyph subsetting or metrics overrides. Preserve source internal names.",
+      "conversion": "Variable WOFF2 subset; retained glyphs keep source outlines, metrics, variation data and license records. Preserve source internal names.",
       "css_stretch": "normal",
       "audit": {
-        "sha256": "4ee9b0921ec9bd3f8b04587c7bc66c62731045e89d74eec054f37fc7a2d26383",
-        "bytes": 11032420,
-        "cmap_codepoints": 30928,
+        "sha256": "4969cf0002e1348f9fb9a73a6b350f47520140df7ead103bb0bd194abaf3a449",
+        "bytes": 2805676,
+        "cmap_codepoints": 8175,
         "ascii_letters": 52,
         "ascii_printable": 95,
         "axes": [
@@ -90,12 +90,24 @@
           }
         ],
         "internal_family": "Noto Serif SC ExtraLight",
-        "source_cmap_identical": true,
+        "source_cmap_identical": false,
         "source_metrics_identical": true,
         "source_outlines_identical": true,
         "source_variation_data_identical": true,
         "copyright_license_records_unchanged": true,
         "reserved_name_removed_from_identity_records": false
+      },
+      "subset": {
+        "tool": "skills/monica-ui-development/scripts/subset_ui_font.py",
+        "command": "--mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/NotoSerifSC-Variable.woff2",
+        "charset": "Every character GB2312 encodes, the ranges in GB2312_EXTRA_RANGES, and every character in src/*/Monica*/Localization/**/*.json excluding test projects.",
+        "previous_asset": "Complete variable WOFF2 with 30,928 codepoints and 11,032,420 bytes.",
+        "source_cmap_codepoints": 30928,
+        "retained_codepoints": 8175,
+        "gb2312_hanzi_retained": 6763,
+        "gb2312_hanzi_total": 6763,
+        "localization_characters_missing": 0,
+        "verification": "Outlines and advance widths of all 8,175 retained characters equal the source at the default master and at wght=750; all 52 name records are unchanged."
       }
     },
     {
@@ -210,6 +222,104 @@
       },
       "conversion": "Vendored unchanged from the accepted prototype; complete variable WOFF2.",
       "css_stretch": "normal"
+    },
+    {
+      "family": "ZCOOL QingKe HuangYou",
+      "file": "Komi-ZCOOL-QingKe-HuangYou.woff2",
+      "css_aliases": [
+        "Komi Manga Display"
+      ],
+      "source": {
+        "source_path": "ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf",
+        "url": "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf",
+        "commit": "1179807583d55291a13604e30b6affd988d08bb4",
+        "sha256": "54f0c0df4308cd74cd0f2fd3494ae054dbc4a1fd6fa7d71f4807eb4cdd8b4136",
+        "bytes": 8328684
+      },
+      "license": {
+        "file": "licenses/ZCOOLQingKeHuangYou-OFL.txt",
+        "url": "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl/zcoolqingkehuangyou/OFL.txt",
+        "commit": "1179807583d55291a13604e30b6affd988d08bb4",
+        "sha256": "f1bce31b817dee01c1e4ef8bc45d8ecb95f01f4abbf0a985007cb3cd0fd8123d"
+      },
+      "conversion": "Static WOFF2 subset; retained glyphs keep source outlines, metrics and license records. Preserve source internal names.",
+      "css_stretch": "normal",
+      "subset": {
+        "tool": "skills/monica-ui-development/scripts/subset_ui_font.py",
+        "command": "--mode generate --charset gb2312",
+        "charset": "Every character GB2312 encodes, the ranges in GB2312_EXTRA_RANGES, and every character in src/*/Monica*/Localization/**/*.json excluding test projects.",
+        "previous_asset": "Localization-only subset with 906 codepoints.",
+        "source_cmap_codepoints": 9429,
+        "retained_codepoints": 7012,
+        "gb2312_hanzi_retained": 6763,
+        "gb2312_hanzi_total": 6763,
+        "localization_characters_missing": 0,
+        "verification": "Outlines and advance widths of all 7,012 retained characters equal the source; all 30 name records are unchanged; the 906 characters of the previous subset keep identical outlines."
+      },
+      "audit": {
+        "sha256": "6290c7d409b6585f0b3ecbb2254ff9c8c6284c3436e02ea3ddff9e2af25c3bee",
+        "bytes": 1727876,
+        "cmap_codepoints": 7012,
+        "ascii_letters": 52,
+        "ascii_printable": 95,
+        "axes": [],
+        "internal_family": "ZCOOL QingKe HuangYou",
+        "source_cmap_identical": false,
+        "source_metrics_identical": true,
+        "source_outlines_identical": true,
+        "copyright_license_records_unchanged": true,
+        "reserved_name_removed_from_identity_records": false
+      }
+    },
+    {
+      "family": "Xiaolai",
+      "file": "Xiaolai-Regular.woff2",
+      "css_aliases": [
+        "Xiaolai"
+      ],
+      "source": {
+        "origin": "https://github.com/lxgw/kose-font",
+        "source_path": "Xiaolai-Regular.ttf",
+        "url": "https://github.com/lxgw/kose-font/releases/download/v3.126/Xiaolai-Regular.ttf",
+        "tag": "v3.126",
+        "commit": "58beef8eceeab3ed51d5da173e016842dd5681fd",
+        "sha256": "e2f68daf0e72777a8cf58bc83de1b98634b251e537ddbfca24b0ae50d1802da2",
+        "bytes": 22220806
+      },
+      "license": {
+        "file": "licenses/Xiaolai-OFL.txt",
+        "url": "https://raw.githubusercontent.com/lxgw/kose-font/58beef8eceeab3ed51d5da173e016842dd5681fd/OFL.txt",
+        "commit": "58beef8eceeab3ed51d5da173e016842dd5681fd",
+        "sha256": "0df7e09be4c2c850a48bd8beb9cd64b343aad49cd5d3f6cfb2ad2e3d28a56ca4"
+      },
+      "conversion": "Static WOFF2 subset; retained glyphs keep source outlines, metrics and license records. Preserve source internal names.",
+      "css_stretch": "normal",
+      "subset": {
+        "tool": "skills/monica-ui-development/scripts/subset_ui_font.py",
+        "command": "--mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/Xiaolai-Regular.woff2",
+        "charset": "Every character GB2312 encodes, the ranges in GB2312_EXTRA_RANGES, and every character in src/*/Monica*/Localization/**/*.json excluding test projects.",
+        "previous_asset": "Localization-only subset with 570 codepoints.",
+        "source_cmap_codepoints": 44871,
+        "retained_codepoints": 8623,
+        "gb2312_hanzi_retained": 6763,
+        "gb2312_hanzi_total": 6763,
+        "localization_characters_missing": 0,
+        "verification": "Outlines and advance widths of all 8,623 retained characters equal the source; all 18 name records are unchanged; the 570 characters of the previous subset keep identical outlines."
+      },
+      "audit": {
+        "sha256": "f9939b00da342f748333c976cc67cb586012fe1d3d8c5df6a4893b8525553968",
+        "bytes": 1629592,
+        "cmap_codepoints": 8623,
+        "ascii_letters": 52,
+        "ascii_printable": 95,
+        "axes": [],
+        "internal_family": "Xiaolai",
+        "source_cmap_identical": false,
+        "source_metrics_identical": true,
+        "source_outlines_identical": true,
+        "copyright_license_records_unchanged": true,
+        "reserved_name_removed_from_identity_records": false
+      }
     }
   ]
 }

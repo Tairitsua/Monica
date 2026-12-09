@@ -24,24 +24,32 @@ Google Fonts CSS often splits one family/weight across multiple unicode-range sh
 
 ### Shared font coverage, licensing, and redistribution
 
-- **Complete pinned sources for shared families:** Prefer full conversion from a pinned official source over ad-hoc page subsets so localized Latin/CJK text does not silently fall back. Validate decoded `cmap` coverage (printable ASCII + intended Latin/CJK), glyph metrics, and variation axes against the pinned source—never advertise a variable weight range on a static font.
-- **Shared assets in `mo-fonts.css`:** `mo-fonts.css` shares complete variable assets for Playfair-derived editorial headings, Noto Serif SC (single full-source asset shared across aliases/weights), Nunito, and Roboto (retaining its width axis at normal stretch `100`). Do not load unreferenced fonts.
+- **Pinned sources for shared families:** Convert Latin shared families completely from a pinned official source. CJK families are too large to ship complete, so they follow the GB2312 subset contract below instead of ad-hoc page subsets. For every asset validate decoded `cmap` coverage (printable ASCII + intended Latin/CJK), glyph metrics, and variation axes against the pinned source—never advertise a variable weight range on a static font.
+- **Shared assets in `mo-fonts.css`:** `mo-fonts.css` shares complete variable assets for Playfair-derived editorial headings, Nunito, and Roboto (retaining its width axis at normal stretch `100`), plus the single GB2312 Noto Serif SC subset shared across aliases and weights. Do not load unreferenced fonts.
 - **Provenance and licensing:** Keep original licenses under `wwwroot/fonts/licenses/` and record source URL, immutable commit, source/output SHA-256, conversion tool versions, coverage, axes, and naming changes in `wwwroot/fonts/font-provenance.json`. When a license reserves the font name, conservatively rename derivative internal name records (family, full, unique, PostScript, preferred/WWS, variation prefixes) while preserving copyright/license records.
 - **Two-part verification:** Verify decoded `cmap`/metrics offline against the pinned source, and verify local network requests, realized glyph ownership, wrapping, and cold/warm load behavior in the browser.
 
 ### Font Subsetting Workflow
 
-For large specialized display fonts (such as `Komi-ZCOOL-QingKe-HuangYou.woff2`), keep the source TTF/OTF in `.tmp/monica-ui-font-sources/` and manage the committed WOFF2 subset with `scripts/subset_ui_font.py`:
+The three CJK fonts are Monica's only subsets, and all keep one character set from `scripts/subset_ui_font.py --charset gb2312`: every character GB2312 encodes, the common punctuation and symbol ranges in `GB2312_EXTRA_RANGES`, and every character in `src/*/Monica*/Localization/**/*.json` (excluding test projects). It covers all localized UI text and common Simplified Chinese data, stays byte-identical when localization edits use GB2312 characters only, and lets anything else fall back to the declared system stack.
+
+Cache the pinned sources recorded in `font-provenance.json` under `.tmp/monica-ui-font-sources/` and regenerate each subset when its source or contract changes:
 
 ```bash
-# Generate or refresh the WOFF2 subset from top-level Monica*/Localization/**/*.json (excluding test projects)
-python scripts/subset_ui_font.py --mode generate
+# Komi-ZCOOL-QingKe-HuangYou.woff2 (default source and target)
+python scripts/subset_ui_font.py --mode generate --charset gb2312
 
-# Verify the committed subset stays current after localization edits
-python scripts/subset_ui_font.py --mode check
+# Xiaolai-Regular.woff2
+python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/Xiaolai-Regular.woff2
+
+# NotoSerifSC-Variable.woff2
+python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/NotoSerifSC-Variable.woff2
+
+# Verify a committed subset is current: repeat its source and target with --mode check
+python scripts/subset_ui_font.py --mode check --charset gb2312
 ```
 
-Pass `--source-font <path>` for custom source locations and `--extra-text` / `--extra-text-file` for text outside localization JSON. See [repository tooling](repository-tooling.md) for detached-skill flags.
+Omit `--charset` when a subset should follow the gathered text only (localization resources plus `--extra-text` / `--extra-text-file`). After regenerating, update the font's `subset` and `audit` blocks in `font-provenance.json`. See [repository tooling](repository-tooling.md) for detached-skill flags.
 
 ## Local SVG Icons
 
@@ -50,5 +58,5 @@ Pass `--source-font <path>` for custom source locations and `--extra-text` / `--
 ## Offline Verification Checklist
 
 - Confirm zero `https://` asset URLs in `wwwroot/**/*.css`, `*.razor`, `*.html`, and `*.js`, and zero runtime `.ttf`/`.otf`/`.woff` files under `*/wwwroot/fonts/`.
-- Confirm WOFF2 subsets pass `subset_ui_font.py --mode check`, shared fonts preserve pinned `cmap`/metrics/axes, licenses live in `wwwroot/fonts/licenses/`, and `font-provenance.json` is up to date.
+- Confirm the three CJK WOFF2 subsets pass `subset_ui_font.py --mode check --charset gb2312` with their recorded source and target, complete shared fonts preserve pinned `cmap`/metrics/axes, licenses live in `wwwroot/fonts/licenses/`, `font-provenance.json` is up to date, and no font file under `wwwroot/fonts/` is unreferenced.
 - Verify in browser DevTools Network tab (cache disabled, offline or external requests blocked) that every CSS, JS, image, icon, and font loads locally with zero failed external requests and expected rendered glyphs.

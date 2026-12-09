@@ -35,7 +35,7 @@ When replicating a third-party site whose dashboard routes sit behind authentica
 
 ## 6. Exact local WOFF2 fonts preserve theme metrics
 
-Substituting a different monospace or display font shifts wrapping, density, and header rhythm. Vendor required fonts locally as WOFF2 under `src/UI/Monica.UI/wwwroot/fonts/` with local `@font-face` rules (never commit TTF/OTF runtime fonts or external CDN links; subset large CJK display fonts via `scripts/subset_ui_font.py` and recheck with `--mode check` after localization edits). Call out any unvendored fallback explicitly. See [offline requirements](offline-requirements.md).
+Substituting a different monospace or display font shifts wrapping, density, and header rhythm. Vendor required fonts locally as WOFF2 under `src/UI/Monica.UI/wwwroot/fonts/` with local `@font-face` rules (never commit TTF/OTF runtime fonts or external CDN links; subset CJK fonts via `scripts/subset_ui_font.py --charset gb2312` and recheck with `--mode check --charset gb2312` after localization edits). Call out any unvendored fallback explicitly. See [offline requirements](offline-requirements.md).
 
 ## 7. Tooltip styling escapes `.mo-theme-*` wrappers
 

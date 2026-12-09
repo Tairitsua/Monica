@@ -34,6 +34,41 @@ COMMON_UI_TEXT = (
     " .,;:!?()[]{}<>+-=*/\\|_@#$%^&~`'\""
     "，。！？、；：（）【】《》“”‘’…—-·"
 )
+CHARSETS = ("localization", "gb2312")
+
+# GB2312 covers 6,763 hanzi but only part of the punctuation and symbol blocks that UI text relies on.
+GB2312_EXTRA_RANGES = (
+    (0x0020, 0x007E),
+    (0x00A0, 0x00FF),
+    (0x2000, 0x206F),
+    (0x20A0, 0x20CF),
+    (0x2100, 0x214F),
+    (0x2150, 0x218F),
+    (0x2190, 0x21FF),
+    (0x2200, 0x22FF),
+    (0x2460, 0x24FF),
+    (0x2500, 0x257F),
+    (0x25A0, 0x25FF),
+    (0x2600, 0x26FF),
+    (0x3000, 0x303F),
+    (0xFE30, 0xFE4F),
+    (0xFF00, 0xFFEF),
+)
+
+
+def gb2312_charset() -> str:
+    """Return every character GB2312 encodes plus the ranges in ``GB2312_EXTRA_RANGES``."""
+
+    chars = {chr(code) for start, end in GB2312_EXTRA_RANGES for code in range(start, end + 1)}
+
+    for lead in range(0xA1, 0xF8):
+        for trail in range(0xA1, 0xFF):
+            try:
+                chars.add(bytes((lead, trail)).decode("gb2312"))
+            except UnicodeDecodeError:
+                continue
+
+    return "".join(sorted(chars))
 
 
 def discover_default_localization_dirs() -> list[Path]:
@@ -148,6 +183,16 @@ def parse_args() -> argparse.Namespace:
             "Defaults to all top-level Monica*/Localization directories except test projects."
         ),
     )
+    parser.add_argument(
+        "--charset",
+        choices=CHARSETS,
+        default="localization",
+        help=(
+            "localization keeps only text gathered from resources and extra text; gb2312 also keeps "
+            "every GB2312 character plus common punctuation and symbol ranges, so CJK subsets stay "
+            "stable across localization edits and render common Chinese data in the theme's own glyphs."
+        ),
+    )
     parser.add_argument("--extra-text", default="")
     parser.add_argument("--extra-text-file", type=Path, action="append", default=[])
     args = parser.parse_args()
@@ -181,6 +226,8 @@ def main() -> int:
         return 2
 
     text = collect_localized_text(args.localization_dir) + read_extra_text(args)
+    if args.charset == "gb2312":
+        text += gb2312_charset()
 
     if args.mode == "generate":
         previous_size = target_font.stat().st_size if target_font.exists() else 0
@@ -203,7 +250,7 @@ def main() -> int:
         if generated.read_bytes() != target_font.read_bytes():
             print(
                 f"Font subset is stale: {display_path(target_font)}. "
-                "Run this script with --mode generate.",
+                "Run this script with the same flags and --mode generate.",
                 file=sys.stderr,
             )
             return 1

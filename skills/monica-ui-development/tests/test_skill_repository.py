@@ -235,6 +235,49 @@ assert font.main() == 0
                 self.assertIn(f"Font subset is current: {target}", result.stdout)
         self.assertEqual([], list(self.sandbox.rglob(".tmp")))
 
+    def test_gb2312_charset_extends_gathered_text_and_joins_the_staleness_check(self) -> None:
+        # Stub conversion with text-dependent output, so another charset makes the target stale.
+        resource = self.sandbox / "gb2312-resources"
+        resource.mkdir()
+        (resource / "demo.json").write_text('{"title": "\\u6807\\u9898"}', encoding="utf-8")
+        source = self.sandbox / "external-fonts/input.ttf"
+        source.parent.mkdir()
+        source.write_bytes(b"fixture input, not a real font")
+        target = self.sandbox / "external-output/target.woff2"
+        arguments = ["--source-font", str(source), "--target-font", str(target), "--localization-dir", str(resource)]
+        for detached in (False, True):
+            with self.subTest(detached=detached):
+                scripts = self.detach() if detached else self.scripts_at("skills")
+                target.unlink(missing_ok=True)
+                result = self.python(scripts, f"""
+import sys
+import subset_ui_font as font
+texts = []
+def fake_subset(source, target, text):
+    texts.append(text)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(text.encode('utf-8'))
+font.run_subset = fake_subset
+sys.argv = ['subset_ui_font.py', *{arguments!r}]
+assert font.main() == 0
+sys.argv = ['subset_ui_font.py', '--charset', 'gb2312', *{arguments!r}]
+assert font.main() == 0
+plain, extended = texts
+charset = font.gb2312_charset()
+assert '\\u6807\\u9898' in plain and '\\u554a' not in plain
+assert extended == plain + charset
+assert '\\u554a' in charset and '\\u9f98' not in charset
+assert len(charset) == len(set(charset))
+assert sum('\\u4e00' <= character <= '\\u9fff' for character in charset) == 6763
+# The target now holds the gb2312 result: only the same charset reports it as current.
+sys.argv = ['subset_ui_font.py', '--mode', 'check', *{arguments!r}]
+assert font.main() == 1
+sys.argv = ['subset_ui_font.py', '--mode', 'check', '--charset', 'gb2312', *{arguments!r}]
+assert font.main() == 0
+""")
+                self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.assertEqual([], list(self.sandbox.rglob(".tmp")))
+
 
 if __name__ == "__main__":
     unittest.main()
