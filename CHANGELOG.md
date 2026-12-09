@@ -6,6 +6,38 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/` (69 projects). Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
+- Eleven packages were merged, split, or renamed; see Migration.
+- Test projects were consolidated into 13 suites under `tests/Test.Monica.*`.
+
+### Migration
+
+Packages that no longer exist, and where their contents went:
+
+| Retired package | Replacement |
+| --- | --- |
+| `Monica.Framework` | Seeding in `Monica.JobScheduler`, change-tracking contracts in `Monica.ApplicationModel`, change-tracking persistence and the ChainTracing EF interceptor in `Monica.Repository`, ChainTracing core in `Monica.ChainTracing` |
+| `Monica.Framework.UI` | Dependency injection, ObservableInstance, and ExecutionPipeline workbenches in `Monica.UI`; seeding in `Monica.JobScheduler.UI`; the rest in `Monica.EventBus.UI`, `Monica.Logging.UI`, `Monica.BuildingBlocks.UI`, and `Monica.WebApi.UI` |
+| `Monica.Framework.Generators`, `Monica.Generators.AutoController` | `Monica.Generators` (`src/Analyzers/Monica.Generators/build/Monica.ApplicationCatalog.targets` replaces the old targets file) |
+| `Monica.Invocation` | `Monica.Application` (`Monica.Application.Invocation.*`) |
+| `Monica.ModelQuery` | Runtime in `Monica.WebApi` (`Monica.WebApi.ModelQuery.*`), contracts in `Monica.ApplicationModel` (`Monica.ApplicationModel.ModelQuery.*`) |
+| `Monica.DependencyInjection` | `Monica.Core` (`Monica.Core.DependencyInjection.*`) |
+| `Monica.Kafka.Management` | `Monica.EventBus.Kafka` |
+| `Monica.Kafka.Management.EfCore` | `Monica.Kafka.EfCore` |
+| `Monica.DataChannel.Network` | `Monica.DataChannel` |
+| `Monica.StateStore.StackExchange` | `Monica.StateStore.Redis` (`Monica.StateStore.Redis.*`) |
+
+Namespaces follow the owning package and folder. A type's namespace is its package ID plus its folder path, with the exceptions listed in `skills/monica-architecture/references/module-layout.md`. The renames that matter most when updating `using` directives:
+
+- `Monica.Framework.Seeder.*` became `Monica.JobScheduler.Seeder.*`; `Monica.Framework.ChainTracing.*` became `Monica.ChainTracing.*` (EF interceptor: `Monica.Repository.ChainTracing.*`); `Monica.Framework.ChangeTracking.*` became `Monica.ApplicationModel.ChangeTracking.*`.
+- Each UI namespace now starts with its package ID and keeps its feature folder: `Monica.Markdown.UIMarkdown.*` is `Monica.Markdown.UI.UIMarkdown.*`, `Monica.DataChannel.UIDataChannel.*` is `Monica.DataChannel.UI.UIDataChannel.*`, `Monica.SignalR.UISignalR.*` is `Monica.SignalR.UI.UISignalR.*`, `Monica.Profiling.UI*.*` is `Monica.Profiling.UI.UI*.*`, and `Monica.EventBus.Kafka.UIEventBusKafka.*` is `Monica.Kafka.UI.UIEventBusKafka.*`.
+- `Monica.DevOps.{FileOps,Git,K8S,Terminal}.*` moved to `Monica.DevOps.UI.*`, `Monica.ServiceDiscovery.{Pages,UIServiceDiscovery.*}` to `Monica.ServiceDiscovery.UI.*`, `Monica.Utilities.*` to `Monica.Utilities.UI.*`, and `Monica.JobScheduler.ServiceDiscovery.Providers` to `Monica.JobScheduler.ServiceDiscovery.UI.Providers`.
+- From `Monica.Framework.UI`: `UIDependencyInjection`, `UIExecutionPipeline`, and `UIObservableInstance` moved to `Monica.UI`, `UIEventBus` to `Monica.EventBus.UI`, `UIBuildingBlocks` to `Monica.BuildingBlocks.UI`, `UILogging` to `Monica.Logging.UI`, `UISeeder` to `Monica.JobScheduler.UI`, `UISwagger` to `Monica.WebApi.UI`, and the shared localization resources to each owning UI package's `Localization`.
+
+Other breaking changes since rc.15 are listed by commit in the generated release notes.
+
 ## [1.0.0-rc.15] - 2026-10-17
 
 ### Added
