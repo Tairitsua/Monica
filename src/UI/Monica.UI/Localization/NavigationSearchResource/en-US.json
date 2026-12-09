@@ -2,8 +2,12 @@
   "Search": {
     "Action": "Search pages and tools",
     "Title": "Navigation search",
-    "Placeholder": "Search modules, pages, and tools…",
+    "Placeholder": "Search modules, pages, categories, or routes…",
     "Registry": "Monica registry",
+    "Categories": "Filter by category",
+    "AllCategories": "All",
+    "Clear": "Clear search",
+    "ResetFilters": "Clear filters",
     "ResultCount": "{0} results",
     "Loading": "Finding your available pages…",
     "EmptyTitle": "No pages available",
@@ -14,6 +18,7 @@
     "Open": "Open",
     "Shortcut": "Global search",
     "Close": "Close search",
+    "CloseShort": "Close",
     "FallbackDescription": "Open {0} in {1}."
   }
 }

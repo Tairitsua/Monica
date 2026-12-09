@@ -3,6 +3,7 @@
 @using Microsoft.Extensions.DependencyInjection
 @using Monica.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
+@using Monica.UI.Shell.Models
 @using Monica.UI.Shell.Support
 @inject NavigationSearchCatalog Catalog
 @inject PageAccessEvaluator PageAccess
@@ -14,55 +15,151 @@
 <MudDialog Class="navigation-search-dialog" ContentClass="navigation-search-dialog-content" Gutters="false" DefaultFocus="DefaultFocus.FirstChild">
     <DialogContent>
         <div class="navigation-search" @ref="_root">
-            <div class="search-input-row">
+            <div class="search-input-row @(!string.IsNullOrEmpty(_query) ? "has-query" : null)">
                 <MoIcon Icon="@MoIcons.Search" Class="search-input-icon" />
-                <MudTextField T="string" Value="@_query" ValueChanged="SetQuery" Immediate="true" Variant="Variant.Text"
+                <MudTextField @ref="_inputField" T="string" Value="@_query" ValueChanged="SetQuery" Immediate="true" Variant="Variant.Text"
                               Underline="false" Class="search-input" Placeholder="@L["Search:Placeholder"]"
                               aria-label="@L["Search:Action"]" role="combobox" aria-autocomplete="list"
                               aria-controls="@_listId" aria-expanded="true" aria-activedescendant="@ActiveResultId" />
-                <MudButton Variant="Variant.Text" OnClick="Close" Class="search-close" aria-label="@L["Search:Close"]"><kbd>Esc</kbd></MudButton>
+                @if (!string.IsNullOrEmpty(_query))
+                {
+                    <button type="button" class="search-clear" @onclick="ClearQueryAsync"
+                            aria-label="@L["Search:Clear"]" title="@L["Search:Clear"]">
+                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                    </button>
+                }
+                <span class="search-input-divider" aria-hidden="true"></span>
+                <button type="button" class="search-close" @onclick="Close"
+                        aria-label="@L["Search:Close"]" title="@L["Search:Close"]">
+                    <kbd>Esc</kbd>
+                </button>
             </div>
-            <div class="search-results-heading">
-                <MoDialogHeading Text="@L["Search:Title"]" />
-                <span aria-live="polite">@L["Search:ResultCount", _results.Count]</span>
+
+            <div class="search-scope">
+                <MoDialogHeading Text="@L["Search:Title"]" Class="@(ShowCategoryFilters ? "search-sr-heading" : "search-scope-heading")" />
+                @if (ShowCategoryFilters)
+                {
+                    <div class="search-scope-pills" role="group" aria-label="@L["Search:Categories"]">
+                        <button type="button"
+                                class="search-scope-pill @(_selectedCategoryId is null ? "is-active" : null)"
+                                aria-pressed="@(_selectedCategoryId is null ? "true" : "false")"
+                                @onclick="() => SelectCategoryAsync(null)">
+                            <span>@L["Search:AllCategories"]</span>
+                            <span class="search-scope-count">@_queryMatches.Count</span>
+                        </button>
+                        @foreach (var category in _categories)
+                        {
+                            var isSelectedCategory = _selectedCategoryId == category.Id;
+                            <button @key="category.Id"
+                                    type="button"
+                                    class="search-scope-pill @(isSelectedCategory ? "is-active" : null)"
+                                    aria-pressed="@(isSelectedCategory ? "true" : "false")"
+                                    @onclick="() => SelectCategoryAsync(category.Id)">
+                                <span>@category.DisplayName</span>
+                                <span class="search-scope-count">@category.MatchCount</span>
+                            </button>
+                        }
+                    </div>
+                }
+                <span class="search-result-count" aria-live="polite">@L["Search:ResultCount", _results.Count]</span>
             </div>
+
             <div class="search-results" id="@_listId" role="listbox" aria-label="@L["Search:Registry"]">
                 @if (_loading)
                 {
-                    <div class="search-empty" role="status"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["Search:Loading"]</p></div>
+                    <div class="search-empty" role="status">
+                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                        <p>@L["Search:Loading"]</p>
+                    </div>
                 }
                 else if (_results.Count == 0)
                 {
                     <div class="search-empty">
-                        <MoIcon Icon="@MoIcons.Search" Size="24px" />
-                        <h2>@L[_entries.Count == 0 ? "Search:EmptyTitle" : "Search:NoMatchesTitle"]</h2>
+                        <span class="search-empty-icon" aria-hidden="true">
+                            <MoIcon Icon="@(_entries.Count == 0 ? MoIcons.Search : MoIcons.SearchOff)" Size="20px" />
+                        </span>
+                        <h3>@L[_entries.Count == 0 ? "Search:EmptyTitle" : "Search:NoMatchesTitle"]</h3>
                         <p>@L[_entries.Count == 0 ? "Search:EmptyDescription" : "Search:NoMatchesDescription"]</p>
+                        @if (_entries.Count > 0 && HasActiveFilters)
+                        {
+                            <button type="button" class="search-reset-button" @onclick="ResetFiltersAsync">
+                                @L["Search:ResetFilters"]
+                            </button>
+                        }
                     </div>
                 }
                 else
                 {
+                    var grouped = IsGroupedView;
+                    NavigationCategoryId? currentGroupId = null;
+
                     @for (var index = 0; index < _results.Count; index++)
                     {
-                        var entry = _results[index];
+                        var resultIndex = index;
+                        var entry = _results[resultIndex];
                         var revision = _entriesRevision;
-                        <button @key="entry.Item.Href" type="button" class="search-result @(index == _selectedIndex ? "is-selected" : null)"
-                                id="@ResultId(index)" data-search-result-index="@index" role="option" aria-selected="@(index == _selectedIndex ? "true" : "false")"
+                        var isSelected = resultIndex == _selectedIndex;
+                        var route = FormatRoute(entry.Item.Href);
+                        var subCategory = GetSubCategory(entry);
+
+                        @if (grouped)
+                        {
+                            var entryGroupId = GetCategoryId(entry);
+                            if (currentGroupId != entryGroupId)
+                            {
+                                currentGroupId = entryGroupId;
+                                var groupCount = GetCategoryCount(entryGroupId);
+                                <div class="search-group-heading" aria-hidden="true">
+                                    <MoIcon Icon="@(entry.RootCategoryIcon ?? MoIcons.Shapes)" Size="13px" />
+                                    <span>@entry.RootCategory</span>
+                                    <span class="search-group-count">@groupCount</span>
+                                </div>
+                            }
+                        }
+
+                        <button @key="entry.Item.Href"
+                                type="button"
+                                class="search-result @(isSelected ? "is-selected" : null)"
+                                id="@ResultId(resultIndex)"
+                                data-search-result-index="@resultIndex"
+                                role="option"
+                                aria-selected="@(isSelected ? "true" : "false")"
+                                @onmouseenter="() => SelectIndex(resultIndex)"
                                 @onclick="@(() => OpenResultAsync(entry, revision))">
-                            <span class="search-result-icon"><MoIcon Icon="@entry.Icon" /></span>
-                            <span class="search-result-copy"><span class="search-result-title">@entry.Title</span><span class="search-result-description">@entry.Description</span>
-                                @if (entry.CategoryBreadcrumb != entry.RootCategory)
-                                {
-                                    <span class="search-result-breadcrumb">@entry.CategoryBreadcrumb</span>
-                                }
+                            <span class="search-result-icon" aria-hidden="true">
+                                <MoIcon Icon="@entry.Icon" Size="16px" />
                             </span>
-                            <span class="search-result-category">@entry.RootCategory</span>
+                            <span class="search-result-copy">
+                                <span class="search-result-title-line">
+                                    <span class="search-result-title">@RenderHighlighted(entry.Title)</span>
+                                    @if (!string.IsNullOrEmpty(subCategory))
+                                    {
+                                        <span class="search-result-breadcrumb">· @RenderHighlighted(subCategory)</span>
+                                    }
+                                </span>
+                                <span class="search-result-description">@RenderHighlighted(entry.Description)</span>
+                            </span>
+                            <span class="search-result-meta">
+                                @if (!grouped && _selectedCategoryId is null && _categories.Count > 1 && !string.IsNullOrEmpty(entry.RootCategory))
+                                {
+                                    <span class="search-result-category">@RenderHighlighted(entry.RootCategory)</span>
+                                }
+                                <span class="search-result-route @(_queryWords.Count == 0 ? "search-result-route--quiet" : null)">
+                                    @RenderHighlighted(route)
+                                </span>
+                                <span class="search-result-enter" aria-hidden="true">
+                                    @L["Search:Open"] ↵
+                                </span>
+                            </span>
                         </button>
                     }
                 }
             </div>
+
             <div class="search-footer">
                 <span><kbd>↑</kbd><kbd>↓</kbd> @L["Search:Navigate"]</span>
                 <span><kbd>↵</kbd> @L["Search:Open"]</span>
+                <span><kbd>Esc</kbd> @L["Search:CloseShort"]</span>
                 <span class="search-shortcut"><kbd>Ctrl / ⌘ K</kbd> @L["Search:Shortcut"]</span>
             </div>
         </div>
@@ -75,11 +172,17 @@
     private readonly object _disposeSync = new();
     private readonly string _listId = $"mo-search-{Guid.NewGuid():N}";
     private ElementReference _root;
+    private MudTextField<string>? _inputField;
     private NavigationSearchInteropSession<NavigationSearchDialog>? _interop;
     private NavigationSearchDialogSession? _session;
     private AuthenticationStateProvider? _authentication;
     private IReadOnlyList<NavigationSearchEntry> _entries = [];
+    private IReadOnlyList<NavigationSearchEntry> _queryMatches = [];
     private IReadOnlyList<NavigationSearchEntry> _results = [];
+    private IReadOnlyList<string> _queryWords = [];
+    private IReadOnlyList<CategoryOption> _categories = [];
+    private Dictionary<NavigationCategoryId, int> _categoryCounts = [];
+    private NavigationCategoryId? _selectedCategoryId;
     private string _query = string.Empty;
     private int _selectedIndex;
     private long _entriesRevision;
@@ -87,8 +190,14 @@
     private bool _scrollSelection;
     private bool _disposed;
     private Task? _disposeTask;
+
+    private bool ShowCategoryFilters => !_loading && _categories.Count > 1;
+    private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || _selectedCategoryId is not null;
+    private bool IsGroupedView => _queryWords.Count == 0 && _selectedCategoryId is null && _categories.Count > 1;
     private string? ActiveResultId => _results.Count > 0 ? ResultId(_selectedIndex) : null;
     private string ResultId(int index) => $"{_listId}-{index}";
+
+    private sealed record CategoryOption(NavigationCategoryId Id, string DisplayName, int MatchCount);
 
     protected override async Task OnInitializedAsync()
     {
@@ -117,7 +226,11 @@
         _entries = snapshot.Entries;
         _entriesRevision = snapshot.Revision;
         _loading = false;
-        SetQuery(_query);
+        if (_selectedCategoryId is { } selectedId && !_entries.Any(entry => GetCategoryId(entry) == selectedId))
+        {
+            _selectedCategoryId = null;
+        }
+        ApplyFilters();
     }
 
     private void HandleAuthenticationChanged(Task<AuthenticationState> state)
@@ -128,7 +241,11 @@
         {
             if (_disposed || !session.IsCurrent(revision)) return;
             _entries = [];
+            _queryMatches = [];
             _results = [];
+            _categories = [];
+            _categoryCounts = [];
+            _selectedCategoryId = null;
             _loading = true;
             StateHasChanged();
             try { await state.WaitAsync(session.LifetimeToken); }
@@ -143,9 +260,88 @@
     private void SetQuery(string? query)
     {
         _query = query ?? string.Empty;
-        _results = NavigationSearchMatcher.Search(_entries, _query, CultureInfo.CurrentCulture, _entries.Count);
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        _queryWords = NavigationSearchMatcher.SplitWords(_query);
+        _queryMatches = NavigationSearchMatcher.Search(_entries, _query, CultureInfo.CurrentCulture, _entries.Count);
+
+        var counts = new Dictionary<NavigationCategoryId, int>();
+        foreach (var match in _queryMatches)
+        {
+            var id = GetCategoryId(match);
+            counts[id] = counts.GetValueOrDefault(id) + 1;
+        }
+        _categoryCounts = counts;
+
+        var seen = new HashSet<NavigationCategoryId>();
+        var categories = new List<CategoryOption>();
+        foreach (var entry in _entries)
+        {
+            var id = GetCategoryId(entry);
+            if (seen.Add(id))
+            {
+                categories.Add(new CategoryOption(id, entry.RootCategory, counts.GetValueOrDefault(id)));
+            }
+        }
+        _categories = categories;
+
+        _results = _selectedCategoryId is { } selectedId
+            ? _queryMatches.Where(entry => GetCategoryId(entry) == selectedId).ToList()
+            : _queryMatches;
+
         _selectedIndex = 0;
         _scrollSelection = true;
+    }
+
+    private async Task SelectCategoryAsync(NavigationCategoryId? categoryId)
+    {
+        if (_disposed || _selectedCategoryId == categoryId)
+        {
+            await FocusInputAsync();
+            return;
+        }
+
+        _selectedCategoryId = categoryId;
+        ApplyFilters();
+        await FocusInputAsync();
+    }
+
+    private async Task ClearQueryAsync()
+    {
+        if (_disposed) return;
+        if (_inputField is { } input)
+        {
+            try { await input.ClearAsync(); }
+            catch (JSDisconnectedException) { }
+        }
+        if (_disposed) return;
+        SetQuery(string.Empty);
+        await FocusInputAsync();
+    }
+
+    private async Task ResetFiltersAsync()
+    {
+        if (_disposed) return;
+        _selectedCategoryId = null;
+        await ClearQueryAsync();
+    }
+
+    private async Task FocusInputAsync()
+    {
+        if (_disposed || _inputField is not { } input) return;
+        try { await input.FocusAsync(); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private void SelectIndex(int index)
+    {
+        if (!_disposed && index >= 0 && index < _results.Count && _selectedIndex != index)
+        {
+            _selectedIndex = index;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -201,6 +397,60 @@
         Dialog.Cancel();
         await retirement;
     }
+
+    private static NavigationCategoryId GetCategoryId(NavigationSearchEntry entry) =>
+        entry.RootCategoryId ?? entry.Item.CategoryId;
+
+    private int GetCategoryCount(NavigationCategoryId id) =>
+        _categoryCounts.GetValueOrDefault(id);
+
+    private static string FormatRoute(string href) => "/" + href.TrimStart('/');
+
+    private static string? GetSubCategory(NavigationSearchEntry entry)
+    {
+        if (string.IsNullOrEmpty(entry.CategoryBreadcrumb) ||
+            string.Equals(entry.CategoryBreadcrumb, entry.RootCategory, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var prefix = $"{entry.RootCategory} / ";
+        return entry.CategoryBreadcrumb.StartsWith(prefix, StringComparison.Ordinal)
+            ? entry.CategoryBreadcrumb[prefix.Length..]
+            : entry.CategoryBreadcrumb;
+    }
+
+    private RenderFragment RenderHighlighted(string? text) => builder =>
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        if (_queryWords.Count == 0)
+        {
+            builder.AddContent(0, text);
+            return;
+        }
+
+        var segments = NavigationSearchMatcher.Highlight(text, _queryWords, CultureInfo.CurrentCulture);
+        var sequence = 0;
+        for (var index = 0; index < segments.Count; index++)
+        {
+            var segment = segments[index];
+            if (segment.Highlighted)
+            {
+                builder.OpenElement(sequence++, "mark");
+                builder.AddAttribute(sequence++, "class", "search-hl");
+                builder.AddContent(sequence++, segment.Text);
+                builder.CloseElement();
+            }
+            else
+            {
+                builder.AddContent(sequence++, segment.Text);
+            }
+        }
+    };
 
     public ValueTask DisposeAsync()
     {

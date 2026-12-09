@@ -10,7 +10,7 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-<MudDialog>
+<MudDialog Class="mo-theme-dialog">
     <TitleContent>
         <header class="theme-dialog__header">
             <span class="theme-dialog__mark" aria-hidden="true"><MonicaIcon Size="46px" /></span>
@@ -158,7 +158,7 @@
     {
         var theme = _previewThemes[kind];
         Palette palette = _isDarkMode ? theme.PaletteDark : theme.PaletteLight;
-        return $"--mud-palette-primary:{palette.Primary};--mud-palette-background:{palette.Background};--mud-palette-surface:{palette.Surface};--mud-palette-text-primary:{palette.TextPrimary};--mud-palette-lines-default:{palette.LinesDefault};--mud-palette-drawer-background:{palette.DrawerBackground};";
+        return $"--mud-palette-primary:{palette.Primary};--mud-palette-info:{palette.Info};--mud-palette-background:{palette.Background};--mud-palette-surface:{palette.Surface};--mud-palette-text-primary:{palette.TextPrimary};--mud-palette-lines-default:{palette.LinesDefault};--mud-palette-drawer-background:{palette.DrawerBackground};";
     }
 
     private void SetMode(bool dark)

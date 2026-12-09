@@ -45,8 +45,15 @@ internal sealed class NavigationSearchCatalog(
                 var description = item.Page.ResolveDescription(localizationCatalog)
                     ?? group.Description ?? root.Description
                     ?? localizer["Search:FallbackDescription", title, breadcrumb].Value;
-                entries.Add(new NavigationSearchEntry(item, title, description, breadcrumb, root.DisplayName,
-                    root.Icon ?? item.Icon ?? MoIcons.Folder));
+                entries.Add(new NavigationSearchEntry(
+                    item,
+                    title,
+                    description,
+                    breadcrumb,
+                    root.DisplayName,
+                    item.Icon ?? root.Icon ?? MoIcons.Folder,
+                    root.Id,
+                    root.Icon ?? MoIcons.Shapes));
             }
 
             foreach (var child in group.Children)

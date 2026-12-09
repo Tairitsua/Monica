@@ -51,9 +51,10 @@
             reference = await DialogService.ShowAsync<ThemeDialog>(string.Empty, new DialogOptions
             {
                 CloseOnEscapeKey = true,
-                MaxWidth = MaxWidth.Medium,
-                FullWidth = true,
-                CloseButton = true
+                MaxWidth = MaxWidth.False,
+                FullWidth = false,
+                CloseButton = true,
+                BackgroundClass = "mo-shell-dialog-backdrop"
             });
             content = reference.Dialog as ThemeDialog;
             content?.AttachDialogResult(reference.Result);

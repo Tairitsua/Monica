@@ -137,7 +137,7 @@
 }
 
 /* Overlay depth is separate from panel paint; the shell owns its navigation popovers. */
-:root[data-theme] .mud-popover:not(.mo-navbar-menu-popover):not(.mud-tooltip) {
+:root[data-theme] .mud-popover:not(.mo-navbar-menu-popover):not(.mo-shell-action-popover):not(.mud-tooltip) {
     box-shadow: var(--mud-elevation-8) !important;
 }
 

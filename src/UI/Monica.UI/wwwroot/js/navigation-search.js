@@ -47,9 +47,17 @@ export function observeDialogKeys(root, dotNetRef) {
 }
 
 export function scrollSelection(root, selectedIndex) {
-    if (root.isConnected) {
-        root.querySelector(`[data-search-result-index="${selectedIndex}"]`)?.scrollIntoView({ block: "nearest" });
+    if (!root.isConnected) {
+        return;
     }
+    if (selectedIndex === 0) {
+        const list = root.querySelector('[role="listbox"]');
+        if (list) {
+            list.scrollTop = 0;
+            return;
+        }
+    }
+    root.querySelector(`[data-search-result-index="${selectedIndex}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
 export function observeFocusShortcut(dotNetRef) {

@@ -1,11 +1,23 @@
-/* Dialog chrome is portaled outside the search component's isolated CSS scope. */
+/* Shell dialog chrome is portaled outside component CSS isolation scopes. */
+.mo-shell-dialog-backdrop {
+    backdrop-filter: blur(3px);
+}
+
+.mud-overlay.mo-shell-dialog-backdrop .mud-overlay-scrim.mud-overlay-dark {
+    background: color-mix(in srgb, var(--mud-palette-overlay-dark) 56%, transparent);
+}
+
+/* Command palette anchored near upper-center so typing never shifts the input bar vertically. */
+:where(:root[data-theme]) .mud-dialog.navigation-search-dialog {
+    border-radius: var(--mo-dialog-border-radius, 12px);
+}
+
 :root[data-theme] .mud-dialog.navigation-search-dialog {
-    width: min(960px, calc(100vw - 48px));
-    max-width: 960px;
-    margin: 24px;
+    width: min(680px, calc(100vw - 32px));
+    max-width: 680px;
+    margin: min(11vh, 88px) 16px 16px;
     overflow: hidden;
-    border: 1px solid var(--mud-palette-divider);
-    border-radius: 12px;
+    animation: mo-search-dialog-enter 140ms ease-out;
 }
 
 :root[data-theme] .mud-dialog-content.navigation-search-dialog-content {
@@ -14,10 +26,71 @@
     overflow: hidden;
 }
 
+/* Appearance dialog shares the same quiet header/footer chrome as the search palette. */
+:root[data-theme] .mud-dialog.mo-theme-dialog {
+    width: min(760px, calc(100vw - 32px));
+    max-width: 760px;
+    overflow: hidden;
+}
+
+:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title {
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid var(--mud-palette-divider);
+}
+
+:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title .mud-button-close {
+    top: 14px;
+    inset-inline-end: 14px;
+}
+
+:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-content {
+    padding: 18px 22px 20px;
+}
+
+:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-actions {
+    padding: 12px 22px;
+    border-top: 1px solid var(--mud-palette-divider);
+    background: color-mix(in srgb, var(--mud-palette-background-gray) 56%, var(--mud-palette-surface));
+}
+
+[data-theme$="-dark"] .mud-dialog:is(.navigation-search-dialog, .mo-theme-dialog) {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent),
+        0 24px 56px -12px color-mix(in srgb, var(--mud-palette-black) 72%, transparent) !important;
+}
+
+@keyframes mo-search-dialog-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
 @media (max-width: 600px) {
     :root[data-theme] .mud-dialog.navigation-search-dialog {
         width: calc(100vw - 24px);
         margin: 12px;
-        border-radius: 10px;
+    }
+
+    :root[data-theme] .mud-dialog.mo-theme-dialog {
+        width: calc(100vw - 24px);
+        margin: 12px;
+    }
+
+    :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title {
+        padding: 14px 16px 12px;
+    }
+
+    :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-content {
+        padding: 14px 16px 16px;
+    }
+
+    :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-actions {
+        padding: 10px 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root[data-theme] .mud-dialog.navigation-search-dialog {
+        animation: none;
     }
 }

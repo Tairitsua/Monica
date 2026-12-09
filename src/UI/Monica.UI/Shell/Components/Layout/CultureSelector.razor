@@ -10,18 +10,22 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-<div class="culture-selector" @onkeydown="HandleMenuKeyDownAsync">
+<div class="culture-selector @(_menuOpen ? "is-open" : null)" @onkeydown="HandleMenuKeyDownAsync">
     <MudMenu @ref="_menu"
              @bind-Open="_menuOpen"
              Icon="@MoIcons.Globe"
-             Color="Color.Primary"
+             Color="Color.Inherit"
              Size="Size.Medium"
-             AnchorOrigin="Origin.BottomCenter"
-             TransformOrigin="Origin.TopCenter"
-             ListClass="mo-appbar-menu-list"
-             Class="action-button"
+             AnchorOrigin="Origin.BottomRight"
+             TransformOrigin="Origin.TopRight"
+             PopoverClass="mo-shell-action-popover"
+             ListClass="mo-appbar-menu-list mo-shell-action-list"
+             Class="culture-selector__menu"
              AriaLabel="@L["Layout:LanguageTooltip"]"
              title="@L["Layout:LanguageTooltip"]">
+        <div class="mo-shell-menu-header" role="presentation">
+            <span>@L["Layout:LanguageTooltip"]</span>
+        </div>
         @foreach (var culture in LocalizationProfile.SupportedCultures)
         {
             var displayName = LocalizationProfile.GetDisplayName(culture);
@@ -31,9 +35,17 @@
                 StringComparison.OrdinalIgnoreCase);
 
             <MudMenuItem OnClick="@(() => ChangeCultureAsync(culture))"
-                         Class="@(isCurrentCulture ? "active" : null)"
-                         Icon="@(isCurrentCulture ? MoIcons.Check : null)">
-                @displayName
+                         Class="@(isCurrentCulture ? "active" : null)">
+                <span class="mo-culture-option">
+                    <span class="mo-culture-option__code">@culture</span>
+                    <span class="mo-culture-option__name">@displayName</span>
+                    @if (isCurrentCulture)
+                    {
+                        <span class="mo-culture-option__check" aria-hidden="true">
+                            <MoIcon Icon="@MoIcons.Check" Size="15px" />
+                        </span>
+                    }
+                </span>
             </MudMenuItem>
         }
     </MudMenu>

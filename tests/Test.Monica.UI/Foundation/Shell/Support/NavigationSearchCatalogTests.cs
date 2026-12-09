@@ -119,6 +119,7 @@ public sealed class NavigationSearchCatalogTests
         entry.Description.Should().Be(pageDescription);
         entry.CategoryBreadcrumb.Should().Be($"{rootTitle} / {branchTitle} / {leafTitle}");
         entry.RootCategory.Should().Be(rootTitle);
+        entry.RootCategoryId.Should().Be(root);
         entry.Item.Should().BeSameAs(registry.GetNavItems().Single());
         localization.RequestedResourceTypes.Should().BeEquivalentTo(
             new[] { typeof(RootResource), typeof(BranchResource), typeof(PageResource) });
