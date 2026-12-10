@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -7,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
+using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
@@ -135,7 +138,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     /// </summary>
     public MoTimeDisplayOptions TimeDisplay { get; } = new();
 
-    private readonly List<Action<INavigationRegistryBuilder>> _navigationContributions = [];
+    private readonly List<(Action<INavigationRegistryBuilder> Contribution, string? FocusScope)> _navigationContributions = [];
     internal bool RedirectRootToHome { get; set; }
 
     /// <summary>Gets or sets an explicit application-local home route. Null uses the current user's enabled destinations.</summary>
@@ -262,21 +265,118 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     /// <param name="contribution">
     /// A write-only contribution that registers pages or categories through the current host's navigation builder.
     /// </param>
+    /// <param name="focusScope">
+    /// Optional explicit focus-mode scope shared by all pages registered in this contribution unless overridden per
+    /// page. When omitted, the shell derives the scope from the contributing module type so toggling focus mode applies
+    /// across every route registered by that module. Companion UI modules that share one in-page workbench navigation
+    /// bar should pass a shared scope key.
+    /// </param>
     /// <remarks>
     /// UI modules should call this from their <c>Describe</c> dependency contribution. Contributions are applied in
     /// composition order before the Shell seals its page catalog, so direct and transitive inclusion are equivalent.
     /// </remarks>
-    public void ConfigureNavigation(Action<INavigationRegistryBuilder> contribution)
+    /// <exception cref="ArgumentException">
+    /// Thrown when a supplied <paramref name="focusScope"/> is empty, whitespace, or consists only of slashes.
+    /// </exception>
+    public void ConfigureNavigation(Action<INavigationRegistryBuilder> contribution, string? focusScope = null)
     {
         ArgumentNullException.ThrowIfNull(contribution);
-        _navigationContributions.Add(contribution);
+        _navigationContributions.Add((contribution, PageRegistry.NormalizeFocusScope(focusScope)));
     }
 
     internal void ApplyNavigation(INavigationRegistryBuilder navigation)
     {
-        foreach (var contribution in _navigationContributions)
+        foreach (var (contribution, explicitFocusScope) in _navigationContributions)
         {
-            contribution(navigation);
+            var defaultFocusScope = explicitFocusScope ?? ResolveDefaultFocusScope(contribution);
+            contribution(defaultFocusScope is null
+                ? navigation
+                : new ScopedNavigationRegistryBuilder(navigation, defaultFocusScope));
         }
+    }
+
+    private static string? ResolveDefaultFocusScope(Action<INavigationRegistryBuilder> contribution)
+    {
+        var type = contribution.Method.DeclaringType;
+        while (type is { DeclaringType: { } declaring } &&
+               type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+        {
+            type = declaring;
+        }
+
+        return type?.FullName ?? type?.Name;
+    }
+
+    private sealed class ScopedNavigationRegistryBuilder(
+        INavigationRegistryBuilder inner,
+        string defaultFocusScope) : INavigationRegistryBuilder
+    {
+        public NavigationCategoryId RegisterCategory(
+            string categoryId,
+            string displayName,
+            int order = 0,
+            NavigationCategoryId? parentId = null,
+            string? icon = null,
+            string? description = null) =>
+            inner.RegisterCategory(categoryId, displayName, order, parentId, icon, description);
+
+        public NavigationCategoryId RegisterLocalizedCategory<TResource>(
+            string categoryId,
+            string displayNameKey,
+            int order = 0,
+            NavigationCategoryId? parentId = null,
+            string? icon = null,
+            string? descriptionKey = null)
+            where TResource : class, ILocalizationResource =>
+            inner.RegisterLocalizedCategory<TResource>(categoryId, displayNameKey, order, parentId, icon, descriptionKey);
+
+        public void RegisterPage<TPage>(
+            string route,
+            string displayName,
+            string? icon = null,
+            NavigationCategoryId? categoryId = null,
+            bool addToNav = false,
+            int navOrder = 0,
+            Type? accessPolicyType = null,
+            string? description = null,
+            bool defaultFocusMode = false,
+            string? focusScope = null)
+            where TPage : ComponentBase =>
+            inner.RegisterPage<TPage>(
+                route,
+                displayName,
+                icon,
+                categoryId,
+                addToNav,
+                navOrder,
+                accessPolicyType,
+                description,
+                defaultFocusMode,
+                focusScope ?? defaultFocusScope);
+
+        public void RegisterLocalizedPage<TPage, TResource>(
+            string route,
+            string displayNameKey,
+            string? icon = null,
+            NavigationCategoryId? categoryId = null,
+            bool addToNav = false,
+            int navOrder = 0,
+            Type? accessPolicyType = null,
+            string? descriptionKey = null,
+            bool defaultFocusMode = false,
+            string? focusScope = null)
+            where TPage : ComponentBase
+            where TResource : class, ILocalizationResource =>
+            inner.RegisterLocalizedPage<TPage, TResource>(
+                route,
+                displayNameKey,
+                icon,
+                categoryId,
+                addToNav,
+                navOrder,
+                accessPolicyType,
+                descriptionKey,
+                defaultFocusMode,
+                focusScope ?? defaultFocusScope);
     }
 }

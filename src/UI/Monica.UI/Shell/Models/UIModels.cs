@@ -13,7 +13,8 @@ public sealed class PageDefinition
         UIRegistryText displayName,
         Type? accessPolicyType,
         UIRegistryText? description = null,
-        bool defaultFocusMode = false)
+        bool defaultFocusMode = false,
+        string? focusScope = null)
     {
         Route = route;
         ComponentType = componentType;
@@ -21,6 +22,7 @@ public sealed class PageDefinition
         AccessPolicyType = accessPolicyType;
         Description = description;
         DefaultFocusMode = defaultFocusMode;
+        FocusScope = string.IsNullOrWhiteSpace(focusScope) ? route : focusScope;
     }
 
     /// <summary>
@@ -50,6 +52,11 @@ public sealed class PageDefinition
 
     /// <summary>Gets whether the page initially hides Shell navigation. Defaults to false.</summary>
     public bool DefaultFocusMode { get; }
+
+    /// <summary>
+    /// Gets the normalized focus-mode scope shared by pages belonging to the same UI module or workspace.
+    /// </summary>
+    public string FocusScope { get; }
 
     /// <summary>
     /// Resolves the page display name through the specified host localization catalog.

@@ -140,27 +140,29 @@ public sealed class ShellStateTests
     }
 
     [Fact]
-    public void SyncRouteDefault_WhenNavigatingAliasesAndOtherPages_ShouldRestoreManualRouteOverridesOnly()
+    public void SyncRouteDefault_WhenNavigatingWithinScopeAndOtherModules_ShouldRestoreManualScopeOverridesOnly()
     {
         var storage = new RecordingBrowserStorage();
         var state = CreateState(storage);
-        state.SyncRouteDefault("/swagger", true);
+        state.SyncRouteDefault(" /Monica.Modules.ModuleSwaggerUI/ ", true);
         state.IsFocusMode.Should().BeTrue();
         state.ToggleFocusMode();
-        state.SyncRouteDefault("Swagger", true); // The router uses the same registration key for all aliases.
+        state.SyncRouteDefault("monica.modules.moduleswaggerui", true); // Routes in the same module share one focus scope.
         state.IsFocusMode.Should().BeFalse();
-        state.SyncRouteDefault("/system-info", false);
+        state.SyncRouteDefault("Monica.Modules.ModuleConfigurationUI", false);
         state.IsFocusMode.Should().BeFalse();
         state.ToggleFocusMode();
-        state.SyncRouteDefault("/swagger", true);
+        state.SyncRouteDefault("Monica.Modules.ModuleConfigurationUI", false); // Navigating to another route in the same module preserves focus mode.
+        state.IsFocusMode.Should().BeTrue();
+        state.SyncRouteDefault("Monica.Modules.ModuleSwaggerUI", true);
         state.IsFocusMode.Should().BeFalse();
-        state.SyncRouteDefault("/system-info", false);
+        state.SyncRouteDefault("Monica.Modules.ModuleConfigurationUI", false);
         state.IsFocusMode.Should().BeTrue();
         state.SuppressRouteFocus();
         state.IsFocusMode.Should().BeFalse();
         state.ToggleFocusMode();
         state.IsFocusMode.Should().BeFalse();
-        state.SyncRouteDefault("/system-info", false);
+        state.SyncRouteDefault("Monica.Modules.ModuleConfigurationUI", false);
         state.IsFocusMode.Should().BeTrue();
         storage.Reads.Should().BeEmpty();
         storage.Writes.Should().BeEmpty();

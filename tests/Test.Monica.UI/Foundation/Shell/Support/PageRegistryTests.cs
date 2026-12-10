@@ -1,11 +1,21 @@
 using System.Globalization;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Monica.AI.UI.Pages;
 using Monica.Core.Localization.Abstractions;
+using Monica.Core.Modularity.Extensions;
+using Monica.DevOps.UI.FileOps.Pages;
+using Monica.DevOps.UI.Git.Pages;
+using Monica.Markdown.UI.Pages;
+using Monica.Modules;
+using Monica.ServiceDiscovery.UI.Pages;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
+using Monica.WebApi.UI.Pages;
 using Xunit;
 
 namespace Test.Monica.UI.Shell.Support;
@@ -493,9 +503,173 @@ public sealed class PageRegistryTests
             .Should().OnlyContain(property => property.SetMethod == null);
     }
 
+    [Fact]
+    public void ConfigureNavigation_WhenModulesRegisterPages_ShouldDeriveDistinctModuleFocusScopesPerOwner()
+    {
+        var shellOptions = new ModuleShellUIOption();
+        FirstModuleContributor.Register(shellOptions, captureTag: "captured");
+        SecondModuleContributor.Register(shellOptions);
+
+        var registry = new PageRegistry();
+        shellOptions.ApplyNavigation(registry);
+        registry.Seal();
+
+        var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
+
+        pages["mod-a/overview"].FocusScope.Should().Be(typeof(FirstModuleContributor).FullName);
+        pages["mod-a/detail"].FocusScope.Should().Be(typeof(FirstModuleContributor).FullName);
+        pages["mod-a/captured"].FocusScope.Should().Be(typeof(FirstModuleContributor).FullName);
+        pages["mod-b/overview"].FocusScope.Should().Be(typeof(SecondModuleContributor).FullName);
+        pages["mod-a/overview"].FocusScope.Should().NotBe(pages["mod-b/overview"].FocusScope);
+    }
+
+    [Fact]
+    public void ConfigureNavigation_WhenExplicitFocusScopeIsProvided_ShouldShareAcrossCompanionModulesAndAllowPageOverride()
+    {
+        var shellOptions = new ModuleShellUIOption();
+        FirstModuleContributor.RegisterShared(shellOptions, " /shared.workbench/ ");
+        SecondModuleContributor.RegisterShared(shellOptions, "shared.workbench");
+
+        var registry = new PageRegistry();
+        shellOptions.ApplyNavigation(registry);
+        registry.Seal();
+
+        var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
+
+        pages["shared/primary"].FocusScope.Should().Be("shared.workbench");
+        pages["shared/companion"].FocusScope.Should().Be("shared.workbench");
+        pages["shared/standalone"].FocusScope.Should().Be("standalone.scope");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("/")]
+    [InlineData(" /// ")]
+    public void Register_WhenExplicitFocusScopeIsBlankOrSlashesOnly_ShouldRejectStartupContribution(string invalidScope)
+    {
+        var registry = new PageRegistry();
+        var options = new ModuleShellUIOption();
+
+        var literalPage = () => registry.RegisterPage<TestPage>("literal", "Literal", focusScope: invalidScope);
+        var localizedPage = () => registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
+            "localized", "Navigation:Title", focusScope: invalidScope);
+        var contribution = () => options.ConfigureNavigation(static _ => { }, focusScope: invalidScope);
+
+        literalPage.Should().Throw<ArgumentException>().WithParameterName("focusScope");
+        localizedPage.Should().Throw<ArgumentException>().WithParameterName("focusScope");
+        contribution.Should().Throw<ArgumentException>().WithParameterName("focusScope");
+    }
+
+    [Fact]
+    public async Task RealUiModules_ShouldIsolateIndependentModulesAndUnifySharedWorkbenches()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.AddMonica(static monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddGitUI();
+            monica.AddFileOpsUI();
+            monica.AddSwaggerUI();
+            monica.AddMarkdownUI();
+            monica.AddServiceDiscovery().UseMemoryStorage();
+            monica.AddServiceDiscoveryUI();
+            monica.AddRAG().UseVectorStoreInMemoryProvider();
+            monica.AddRAGUI();
+        });
+
+        await using var app = builder.Build();
+        app.UseMonica();
+        app.MapMonica();
+
+        var pages = app.Services.GetRequiredService<IPageCatalog>().GetRegisteredPages();
+        string ScopeOf<TPage>() => pages.First(page => page.ComponentType == typeof(TPage)).FocusScope;
+
+        // Same assembly (Monica.DevOps.UI), distinct UI modules -> distinct focus scopes; routes inside Git share one scope.
+        pages.Where(page => page.ComponentType == typeof(UIGitRepositoriesPage)
+                         || page.ComponentType == typeof(UIGitSyncHistoryPage)
+                         || page.ComponentType == typeof(UIGitCredentialsPage))
+            .Select(static page => page.FocusScope)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Should().ContainSingle().Which.Should().Be(typeof(ModuleGitUI).FullName);
+        ScopeOf<UIFileOpsPage>().Should().Be(ScopeOf<UIFileOpsPolicyPage>());
+        ScopeOf<UIGitRepositoriesPage>().Should().NotBe(ScopeOf<UIFileOpsPage>());
+
+        // Same navigation category (Documentation), distinct UI modules -> distinct focus scopes.
+        ScopeOf<UISwaggerPage>().Should().Be(typeof(ModuleSwaggerUI).FullName);
+        ScopeOf<UIMarkdownPage>().Should().Be(typeof(ModuleMarkdownUI).FullName);
+        ScopeOf<UISwaggerPage>().Should().NotBe(ScopeOf<UIMarkdownPage>());
+
+        // Companion modules sharing DiscoveryWorkbench -> unified focus scope.
+        ScopeOf<UIServiceDiscoveryPage>().Should().Be(ScopeOf<UIServiceDiscoveryEndpointsPage>());
+        ScopeOf<UIServiceDiscoveryHostPage>().Should().Be(ScopeOf<UIServiceDiscoveryEndpointsPage>());
+
+        // Companion modules sharing KnowledgeRetrievalWorkspace -> unified focus scope.
+        ScopeOf<KnowledgeBaseManagePage>().Should().Be(ScopeOf<RAGManagePage>());
+        ScopeOf<RAGDebugPage>().Should().Be(ScopeOf<KnowledgeBaseManagePage>());
+        ScopeOf<RAGChunkersPage>().Should().Be(ScopeOf<KnowledgeBaseManagePage>());
+    }
+
     private sealed class TestPage : ComponentBase;
 
     private sealed class SecondTestPage : ComponentBase;
+
+    private sealed class ThirdTestPage : ComponentBase;
+
+    private sealed class FirstModuleContributor
+    {
+        public static void Register(ModuleShellUIOption options, string captureTag)
+        {
+            options.ConfigureNavigation(RegisterStatic);
+            options.ConfigureNavigation(registry =>
+                registry.RegisterPage<ThirdTestPage>("mod-a/captured", captureTag));
+        }
+
+        public static void RegisterShared(ModuleShellUIOption options, string sharedScope)
+        {
+            options.ConfigureNavigation(static registry =>
+            {
+                registry.RegisterPage<TestPage>("shared/primary", "Primary");
+                registry.RegisterPage<ThirdTestPage>(
+                    "shared/standalone",
+                    "Standalone",
+                    focusScope: " /standalone.scope/ ");
+            }, focusScope: sharedScope);
+        }
+
+        private static void RegisterStatic(INavigationRegistryBuilder registry)
+        {
+            registry.RegisterPage<TestPage>(
+                "mod-a/overview",
+                "Overview",
+                categoryId: BuiltInNavigationCategoryIds.Documentation,
+                addToNav: true);
+            registry.RegisterPage<SecondTestPage>(
+                "mod-a/detail",
+                "Detail",
+                addToNav: false);
+        }
+    }
+
+    private sealed class SecondModuleContributor
+    {
+        public static void Register(ModuleShellUIOption options)
+        {
+            options.ConfigureNavigation(static registry =>
+                registry.RegisterPage<SecondTestPage>(
+                    "mod-b/overview",
+                    "Module B Overview",
+                    categoryId: BuiltInNavigationCategoryIds.Documentation,
+                    addToNav: true));
+        }
+
+        public static void RegisterShared(ModuleShellUIOption options, string sharedScope)
+        {
+            options.ConfigureNavigation(static registry =>
+                registry.RegisterPage<SecondTestPage>("shared/companion", "Companion"),
+                focusScope: sharedScope);
+        }
+    }
 
     private sealed class ThirdPartyResource : ILocalizationResource;
 

@@ -45,7 +45,9 @@ public class ModuleRAGUI : MonicaModule<ModuleRAGUIOption>, IUIModule
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<AIResource>());
         module.Require<ModuleShellUI, ModuleShellUIOption>(
-            static option => option.ConfigureNavigation(RegisterNavigation));
+            static option => option.ConfigureNavigation(
+                RegisterNavigation,
+                focusScope: BuiltInNavigationCategoryIds.KnowledgeRetrieval.Value));
     }
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)

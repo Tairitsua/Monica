@@ -94,6 +94,11 @@ public interface INavigationRegistryBuilder
     /// </param>
     /// <param name="description">An optional nonblank explanation of the page's purpose. The default is null.</param>
     /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
+    /// <param name="focusScope">
+    /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
+    /// <see cref="Monica.Modules.ModuleShellUIOption.ConfigureNavigation"/>, pages inherit their contributing module's
+    /// scope so toggling focus mode applies across routes in the same module.
+    /// </param>
     /// <remarks>
     /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
     /// Routes are trimmed and compared without regard to case. When <paramref name="addToNav"/> is
@@ -103,7 +108,7 @@ public interface INavigationRegistryBuilder
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="route"/> or <paramref name="displayName"/> is null, empty, or whitespace, or when
     /// <paramref name="accessPolicyType"/> is not a concrete <see cref="IPageAccessPolicy"/> implementation.
-    /// A supplied <paramref name="description"/> must not be empty or whitespace.
+    /// A supplied <paramref name="description"/> or <paramref name="focusScope"/> must not be empty or whitespace.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the registry has been sealed or the normalized route is already registered.
@@ -117,7 +122,8 @@ public interface INavigationRegistryBuilder
         int navOrder = 0,
         Type? accessPolicyType = null,
         string? description = null,
-        bool defaultFocusMode = false)
+        bool defaultFocusMode = false,
+        string? focusScope = null)
         where TPage : ComponentBase;
 
     /// <summary>
@@ -137,6 +143,11 @@ public interface INavigationRegistryBuilder
     /// </param>
     /// <param name="descriptionKey">An optional nonblank page description key in <typeparamref name="TResource"/>. The default is null.</param>
     /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
+    /// <param name="focusScope">
+    /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
+    /// <see cref="Monica.Modules.ModuleShellUIOption.ConfigureNavigation"/>, pages inherit their contributing module's
+    /// scope so toggling focus mode applies across routes in the same module.
+    /// </param>
     /// <remarks>
     /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
     /// The contributing module must add <typeparamref name="TResource"/> to the Localization module's resource catalog.
@@ -149,7 +160,7 @@ public interface INavigationRegistryBuilder
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="route"/> or <paramref name="displayNameKey"/> is null, empty, or whitespace, or when
     /// <paramref name="accessPolicyType"/> is not a concrete <see cref="IPageAccessPolicy"/> implementation.
-    /// A supplied <paramref name="descriptionKey"/> must not be empty or whitespace.
+    /// A supplied <paramref name="descriptionKey"/> or <paramref name="focusScope"/> must not be empty or whitespace.
     /// </exception>
     /// <exception cref="InvalidOperationException">
     /// Thrown when the registry has been sealed or the normalized route is already registered.
@@ -163,7 +174,8 @@ public interface INavigationRegistryBuilder
         int navOrder = 0,
         Type? accessPolicyType = null,
         string? descriptionKey = null,
-        bool defaultFocusMode = false)
+        bool defaultFocusMode = false,
+        string? focusScope = null)
         where TPage : ComponentBase
         where TResource : class, ILocalizationResource;
 }

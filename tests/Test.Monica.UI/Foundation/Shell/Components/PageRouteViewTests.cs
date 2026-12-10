@@ -4,12 +4,16 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
+using Monica.Modules;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
+using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
 using MudBlazor.Services;
+using NSubstitute;
 using Test.Monica.UI.Shell.Components.Support;
 using Xunit;
 
@@ -120,11 +124,93 @@ public sealed class PageRouteViewTests
         tracker.UnregisteredPageInitializations.Should().Be(1);
     }
 
+    [Fact]
+    public void FocusMode_WhenNavigatingWithinSameModule_ShouldPersistOverrideAcrossRoutesAndIsolateOtherModules()
+    {
+        using var context = CreateContext(out var policy, out _, addProductAssembly: false, includeShellState: true);
+        var shell = context.Services.GetRequiredService<ShellState>();
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+        context.JSInterop.SetupModule("./_content/Monica.UI/js/shell-page-focus.js")
+            .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
+
+        navigation.NavigateTo("/mod-a/primary");
+        var cut = RenderRoute<ModuleAPrimaryPage>(context);
+        shell.IsFocusMode.Should().BeFalse();
+
+        shell.ToggleFocusMode();
+        shell.IsFocusMode.Should().BeTrue();
+
+        navigation.NavigateTo("/mod-a/secondary");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<ModuleASecondaryPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        shell.IsFocusMode.Should().BeTrue();
+
+        navigation.NavigateTo("/mod-b/primary");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<ModuleBPrimaryPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        shell.IsFocusMode.Should().BeFalse();
+
+        navigation.NavigateTo("/mod-a/primary");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<ModuleAPrimaryPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        shell.IsFocusMode.Should().BeTrue();
+
+        navigation.NavigateTo("/mod-a/protected");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<ProtectedTestPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        policy.Complete(false);
+        cut.WaitForAssertion(() =>
+        {
+            cut.Markup.Should().Contain("RouteAccess:DeniedTitle");
+            shell.IsFocusMode.Should().BeFalse();
+        });
+        shell.ToggleFocusMode();
+        shell.IsFocusMode.Should().BeFalse();
+
+        navigation.NavigateTo("/mod-a/secondary");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<ModuleASecondaryPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        shell.IsFocusMode.Should().BeTrue();
+
+        navigation.NavigateTo("/disabled-route");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<UnregisteredTestPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        shell.IsFocusMode.Should().BeFalse();
+    }
+
+    [Fact]
+    public void FocusMode_WhenNavigatingParameterizedUnregisteredHostPage_ShouldPersistOverrideByComponentType()
+    {
+        using var context = CreateContext(out _, out _, addProductAssembly: true, includeShellState: true);
+        var shell = context.Services.GetRequiredService<ShellState>();
+        var navigation = context.Services.GetRequiredService<NavigationManager>();
+
+        navigation.NavigateTo("/route-admission/unregistered/1");
+        var cut = RenderRoute<UnregisteredTestPage>(context);
+        shell.IsFocusMode.Should().BeFalse();
+
+        shell.ToggleFocusMode();
+        shell.IsFocusMode.Should().BeTrue();
+
+        navigation.NavigateTo("/route-admission/unregistered/2");
+        cut.Render(parameters => parameters
+            .Add(component => component.RouteData, CreateRouteData<UnregisteredTestPage>())
+            .Add(component => component.DefaultLayout, typeof(TestLayout)));
+        shell.IsFocusMode.Should().BeTrue();
+    }
+
     private static BunitContext CreateContext(
         out ControllablePolicy policy,
         out RouteInstantiationTracker tracker,
         bool addToNav = false,
-        bool addProductAssembly = false)
+        bool addProductAssembly = false,
+        bool includeShellState = false)
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
@@ -134,11 +220,10 @@ public sealed class PageRouteViewTests
         policy = new ControllablePolicy();
         tracker = new RouteInstantiationTracker();
         var registry = new PageRegistry();
-        registry.RegisterPage<ProtectedTestPage>(
-            "protected",
-            "Protected",
-            accessPolicyType: typeof(ControllablePolicy));
-        registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered module page", addToNav: addToNav);
+        var shellOptions = new ModuleShellUIOption();
+        ModuleAContributor.Register(shellOptions, addToNav);
+        ModuleBContributor.Register(shellOptions);
+        shellOptions.ApplyNavigation(registry);
         if (addProductAssembly)
         {
             registry.AddHostPageAssembly(typeof(UnregisteredTestPage).Assembly);
@@ -149,6 +234,10 @@ public sealed class PageRouteViewTests
         context.Services.AddSingleton(policy);
         context.Services.AddSingleton(tracker);
         context.Services.AddScoped<PageAccessEvaluator>();
+        if (includeShellState)
+        {
+            context.Services.AddSingleton(new ShellState(Options.Create(shellOptions), Substitute.For<IBrowserStorage>()));
+        }
         return context;
     }
 
@@ -197,5 +286,46 @@ public sealed class PageRouteViewTests
             _decision.Task.WaitAsync(cancellationToken);
 
         public void Complete(bool isAuthorized) => _decision.TrySetResult(isAuthorized);
+    }
+
+    public sealed class ModuleAPrimaryPage : ComponentBase
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "mod-a-primary");
+    }
+
+    public sealed class ModuleASecondaryPage : ComponentBase
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "mod-a-secondary");
+    }
+
+    public sealed class ModuleBPrimaryPage : ComponentBase
+    {
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "mod-b-primary");
+    }
+
+    private sealed class ModuleAContributor
+    {
+        public static void Register(ModuleShellUIOption options, bool addToNav)
+        {
+            options.ConfigureNavigation(registry =>
+            {
+                registry.RegisterPage<ProtectedTestPage>(
+                    "protected",
+                    "Protected",
+                    accessPolicyType: typeof(ControllablePolicy));
+                registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered module page", addToNav: addToNav);
+                registry.RegisterPage<ModuleAPrimaryPage>("mod-a/primary", "Module A Primary", addToNav: true);
+                registry.RegisterPage<ModuleASecondaryPage>("mod-a/secondary", "Module A Secondary", addToNav: false);
+            });
+        }
+    }
+
+    private sealed class ModuleBContributor
+    {
+        public static void Register(ModuleShellUIOption options)
+        {
+            options.ConfigureNavigation(static registry =>
+                registry.RegisterPage<ModuleBPrimaryPage>("mod-b/primary", "Module B Primary", addToNav: true));
+        }
     }
 }

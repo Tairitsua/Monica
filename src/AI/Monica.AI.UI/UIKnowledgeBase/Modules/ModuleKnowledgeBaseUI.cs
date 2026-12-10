@@ -57,7 +57,8 @@ public sealed class ModuleKnowledgeBaseUI : MonicaModule<ModuleKnowledgeBaseUIOp
                     MoIcons.Database,
                     BuiltInNavigationCategoryIds.KnowledgeRetrieval,
                     addToNav: true,
-                    navOrder: 3));
+                    navOrder: 3),
+                focusScope: BuiltInNavigationCategoryIds.KnowledgeRetrieval.Value);
         });
     }
 

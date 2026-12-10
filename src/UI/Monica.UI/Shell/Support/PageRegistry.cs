@@ -124,7 +124,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         int navOrder = 0,
         Type? accessPolicyType = null,
         string? description = null,
-        bool defaultFocusMode = false)
+        bool defaultFocusMode = false,
+        string? focusScope = null)
         where TPage : ComponentBase
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
@@ -139,7 +140,9 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 typeof(TPage),
                 UIRegistryText.Literal(displayName),
                 ValidateAccessPolicyType(accessPolicyType),
-                description is null ? null : UIRegistryText.Literal(description), defaultFocusMode),
+                description is null ? null : UIRegistryText.Literal(description),
+                defaultFocusMode,
+                NormalizeFocusScope(focusScope)),
             icon,
             categoryId,
             addToNav,
@@ -156,7 +159,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         int navOrder = 0,
         Type? accessPolicyType = null,
         string? descriptionKey = null,
-        bool defaultFocusMode = false)
+        bool defaultFocusMode = false,
+        string? focusScope = null)
         where TPage : ComponentBase
         where TResource : class, ILocalizationResource
     {
@@ -172,7 +176,9 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 typeof(TPage),
                 UIRegistryText.Localized<TResource>(displayNameKey),
                 ValidateAccessPolicyType(accessPolicyType),
-                descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey), defaultFocusMode),
+                descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey),
+                defaultFocusMode,
+                NormalizeFocusScope(focusScope)),
             icon,
             categoryId,
             addToNav,
@@ -259,6 +265,23 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(route);
         return route.Trim().Trim('/');
+    }
+
+    internal static string? NormalizeFocusScope(string? focusScope, string paramName = "focusScope")
+    {
+        if (focusScope is null)
+        {
+            return null;
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(focusScope, paramName);
+        var normalized = focusScope.Trim().Trim('/');
+        if (normalized.Length == 0)
+        {
+            throw new ArgumentException("Focus scope cannot consist only of slashes.", paramName);
+        }
+
+        return normalized;
     }
 
     private static Type? ValidateAccessPolicyType(Type? accessPolicyType)

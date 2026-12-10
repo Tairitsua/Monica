@@ -59,7 +59,7 @@ public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOpt
                 navigation.RegisterLocalizedPage<UIServiceDiscoveryHostPage, ServiceDiscoveryUIResource>(
                     UIServiceDiscoveryHostPage.PAGE_URL, "Workbench:Views:Host:Title", MoIcons.Monitor,
                     category, addToNav: true, navOrder: 44, descriptionKey: "Workbench:Views:Host:Description");
-            }));
+            }, focusScope: ModuleServiceEndpointDiscoveryUI.NavigationCategory.Value));
     }
 
     public override void ConfigureServices(ModuleContext<ModuleServiceDiscoveryUIOption> context)

@@ -19,7 +19,7 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     private Task? _initialization;
     private readonly Dictionary<string, bool> _focusOverrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<object> _focusExitOwners = [];
-    private string? _activeRoute;
+    private string? _activeScope;
     private bool _routeDefault;
     private bool _focusSuppressed;
 
@@ -29,22 +29,25 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     /// <summary>Gets whether a mounted page provides its own focus-mode exit control.</summary>
     public bool ActivePageOwnsFocusExit { get; private set; }
 
-    /// <summary>Applies the route's default or its circuit-local manual override. Aliases should use the same route key.</summary>
-    public void SyncRouteDefault(string normalizedRoute, bool defaultFocusMode)
+    /// <summary>
+    /// Applies the active focus scope's default or its circuit-local manual override. Pages sharing a UI module or
+    /// workbench pass the same scope key so focus mode stays consistent across routes in that module.
+    /// </summary>
+    public void SyncRouteDefault(string focusScope, bool defaultFocusMode)
     {
-        _activeRoute = normalizedRoute.Trim('/');
+        _activeScope = focusScope.Trim().Trim('/');
         _routeDefault = defaultFocusMode;
         _focusSuppressed = false;
         ApplyRouteFocus();
     }
 
-    /// <summary>Sets the runtime focus override for this route without changing persistent layout preferences.</summary>
+    /// <summary>Sets the runtime focus override for the active focus scope without changing persistent layout preferences.</summary>
     public void SetFocusMode(bool enabled)
     {
         if (_focusSuppressed)
             return;
-        if (_activeRoute is not null)
-            _focusOverrides[_activeRoute] = enabled;
+        if (_activeScope is not null)
+            _focusOverrides[_activeScope] = enabled;
         ApplyFocus(enabled);
     }
 
@@ -70,7 +73,7 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     }
 
     private void ApplyRouteFocus() => ApplyFocus(
-        !_focusSuppressed && (_activeRoute is not null && _focusOverrides.TryGetValue(_activeRoute, out var value)
+        !_focusSuppressed && (_activeScope is not null && _focusOverrides.TryGetValue(_activeScope, out var value)
             ? value : _routeDefault));
 
     private void ApplyFocus(bool enabled)
