@@ -39,7 +39,7 @@ public partial class UISwaggerPage
     private SwaggerHttpInteropSession? _http;
     private DotNetObjectReference<UISwaggerPage>? _callback;
     private IDialogReference? _quickSearchDialog;
-    private ElementReference _root, _resizer;
+    private ElementReference _root;
     private bool _disposed, _authOpen, _authBatchMode, _jsonOpen, _focusSearch, _focusRailToggle;
     private string? _authDocument;
     private SwaggerDocumentModel? _jsonDocument;
@@ -116,7 +116,8 @@ public partial class UISwaggerPage
     {
         if (firstRender && !_disposed)
         {
-            _http = new SwaggerHttpInteropSession(JS);
+            var asset = Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"];
+            _http = new SwaggerHttpInteropSession(JS, $"./{asset}");
             _callback = DotNetObjectReference.Create(this);
             _interopInitialization = InitializeInteropAsync();
             await _interopInitialization;
@@ -127,7 +128,7 @@ public partial class UISwaggerPage
             _focusSearch = false;
             await _http.InvokeVoidAsync("focusSearch", _root, ".sw-search input");
         }
-        if (_focusRailToggle)
+        if (!_disposed && _focusRailToggle)
         {
             _focusRailToggle = false;
             await _http.InvokeVoidAsync("focusSearch", _root, "#sw-rail-toggle");
@@ -138,7 +139,7 @@ public partial class UISwaggerPage
     {
         try
         {
-            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, _resizer, ".sw-search input", ShellOptions.Value.EnableNavBarSearch);
+            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input", ShellOptions.Value.EnableNavBarSearch);
             if (Configuration.PersistAuthorization)
             {
                 foreach (var name in Index.DocumentNames)
@@ -285,11 +286,27 @@ public partial class UISwaggerPage
     public async Task ToggleRailAsync()
     {
         if (_disposed) return;
-        if (_http is not null && await _http.InvokeAsync<bool>("isNarrow", _root))
+
+        var isNarrow = _http is null ? false : await _http.InvokeAsync<bool?>("isNarrow", _root);
+        if (_disposed || isNarrow is null) return;
+
+        if (isNarrow.Value)
         {
-            if (DrawerOpen) await CloseRailAsync(); else { DrawerOpen = true; _focusSearch = true; Changed(); }
+            if (DrawerOpen)
+            {
+                await CloseRailAsync();
+                return;
+            }
+
+            DrawerOpen = true;
+            _focusSearch = true;
         }
-        else { Session.RailCollapsed = !Session.RailCollapsed; Changed(); }
+        else
+        {
+            Session.RailCollapsed = !Session.RailCollapsed;
+        }
+
+        Changed();
     }
 
     [JSInvokable]

@@ -7,9 +7,9 @@ using Monica.WebApi.UI.UISwagger.Models;
 namespace Monica.WebApi.UI.UISwagger.Support;
 
 /// <summary>Owns one browser request session and drains in-flight requests before releasing the module.</summary>
-internal sealed class SwaggerHttpInteropSession(IJSRuntime runtime) : IAsyncDisposable
+internal sealed class SwaggerHttpInteropSession(IJSRuntime runtime, string modulePath) : IAsyncDisposable
 {
-    private readonly JsModuleSession _module = new(runtime, "./_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js");
+    private readonly JsModuleSession _module = new(runtime, modulePath);
     private readonly HashSet<Task> _active = [];
     private readonly object _sync = new();
     private Task<IJSObjectReference>? _initialization;

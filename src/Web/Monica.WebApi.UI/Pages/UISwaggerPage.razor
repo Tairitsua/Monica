@@ -10,7 +10,7 @@
             <aside class="sw-rail @(Session.RailCollapsed ? "is-collapsed" : null) @(DrawerOpen ? "is-drawer-open" : null)" aria-label="@L["Rail:Title"]">
                 <SwaggerNavRail />
             </aside>
-            <div class="sw-rail-resizer" @ref="_resizer" aria-hidden="true"></div>
+            <div class="sw-rail-resizer" aria-hidden="true"></div>
             @if (DrawerOpen)
             {
                 <button type="button" class="sw-rail-backdrop" aria-label="@L["Common:Close"]" @onclick="CloseRailAsync"></button>

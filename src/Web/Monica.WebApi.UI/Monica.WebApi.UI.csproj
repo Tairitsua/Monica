@@ -15,5 +15,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization/**/*.json" />
+    <StaticWebAssetFingerprintPattern Include="SwaggerWorkbenchModule"
+                                     Pattern="UISwagger/swagger-workbench.js"
+                                     Expression="#[.{fingerprint}]" />
   </ItemGroup>
 </Project>

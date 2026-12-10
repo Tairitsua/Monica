@@ -102,8 +102,11 @@ export function createSession() {
         getSessionAuth(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
         setSessionAuth(key, value) { try { sessionStorage.setItem(key, value); } catch { /* unavailable storage */ } },
         removeSessionAuth(key) { try { sessionStorage.removeItem(key); } catch { /* unavailable storage */ } },
-        attachWorkspaceHelpers(dotNetRef, root, resizer, searchSelector, shellSearchEnabled) {
+        attachWorkspaceHelpers(dotNetRef, root, searchSelector, shellSearchEnabled) {
             detachHelpers();
+            // Navigation can remove the workbench while the module is importing.
+            const resizer = root?.querySelector(".sw-rail-resizer");
+            if (disposed || !resizer?.isConnected) return;
             let saved;
             try { saved = Number(localStorage.getItem("mo:swagger:rail-width")); } catch { /* storage unavailable */ }
             if (saved >= 236 && saved <= 420) root.style.setProperty("--sw-rail-width", saved + "px");
@@ -161,8 +164,8 @@ export function createSession() {
                 return Promise.allSettled([...pending]);
             };
         },
-        isNarrow(root) { return root.clientWidth <= 900; },
-        focusSearch(root, selector) { root.querySelector(selector)?.focus(); }
+        isNarrow(root) { return root?.isConnected ? root.clientWidth <= 900 : null; },
+        focusSearch(root, selector) { root?.querySelector(selector)?.focus(); }
     };
 }
 
