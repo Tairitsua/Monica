@@ -44,11 +44,10 @@ public sealed class InkLandscapeTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.PaperColor,
             Primary = "#2f3a34",
             PrimaryLighten = "#526158",
             PrimaryDarken = "#1d2722",
@@ -130,11 +129,10 @@ public sealed class InkLandscapeTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.OneDark,
             Primary = "#c5d0bd",
             PrimaryLighten = "#dce4d6",
             PrimaryDarken = "#aab8a1",

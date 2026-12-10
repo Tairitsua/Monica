@@ -123,7 +123,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         bool addToNav = false,
         int navOrder = 0,
         Type? accessPolicyType = null,
-        string? description = null)
+        string? description = null,
+        bool defaultFocusMode = false)
         where TPage : ComponentBase
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
@@ -138,7 +139,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 typeof(TPage),
                 UIRegistryText.Literal(displayName),
                 ValidateAccessPolicyType(accessPolicyType),
-                description is null ? null : UIRegistryText.Literal(description)),
+                description is null ? null : UIRegistryText.Literal(description), defaultFocusMode),
             icon,
             categoryId,
             addToNav,
@@ -154,7 +155,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         bool addToNav = false,
         int navOrder = 0,
         Type? accessPolicyType = null,
-        string? descriptionKey = null)
+        string? descriptionKey = null,
+        bool defaultFocusMode = false)
         where TPage : ComponentBase
         where TResource : class, ILocalizationResource
     {
@@ -170,7 +172,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 typeof(TPage),
                 UIRegistryText.Localized<TResource>(displayNameKey),
                 ValidateAccessPolicyType(accessPolicyType),
-                descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey)),
+                descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey), defaultFocusMode),
             icon,
             categoryId,
             addToNav,

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Monica.ApplicationModel.Abstractions;
+using Microsoft.AspNetCore.OpenApi;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Core;
 using Monica.Core.JsonSerialization.Extensions;
@@ -18,9 +18,9 @@ using Monica.Core.Results;
 using Monica.SignalR.Abstractions;
 using Monica.SignalR.Facades;
 using Monica.SignalR.Metrics;
+using Monica.SignalR.Models;
 using Monica.SignalR.Services;
 using Monica.SignalR.Services.Support;
-using SignalRSwaggerGen;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -183,34 +183,31 @@ public static class ModuleSignalRRegistrationExtensions
     }
 
     /// <summary>
-    /// Configures SignalR Swagger generation.
+    /// Configures documentation-only SignalR operations. Requires Swagger generation in the host.
     /// </summary>
     /// <param name="module">The SignalR registration being configured.</param>
-    /// <param name="signalROption">Configures the package's scanned assemblies and documentation options.</param>
+    /// <param name="configure">Configures scanned assemblies and candidate documents.</param>
     /// <returns>The same SignalR registration for fluent chaining.</returns>
     /// <remarks>
     /// With ApplicationModel, concrete hubs use native Swagger role routing and exclude disabled endpoints.
     /// Explicit hub document names and recognized groups remain overrides, subject to the host's inclusion predicate.
-    /// A null hub selector uses native ownership; an explicit empty array retains the package's all-documents override.
-    /// Package-wide document selection narrows the candidate documents; it does not override role ownership.
-    /// Standalone hosts and package-only interface descriptions retain the package's document selection behavior.
+    /// A null hub selector uses native ownership; an explicit empty array overrides the global document selection.
+    /// Global document selection narrows the candidate documents; it does not override role ownership.
+    /// Standalone hosts and annotated non-hub contracts use candidate selection without native role routing.
     /// </remarks>
-    public static ModuleRegistration<ModuleSignalR, ModuleSignalROption> AddSignalRSwagger(this ModuleRegistration<ModuleSignalR, ModuleSignalROption> module, Action<SignalRSwaggerGenOptions> signalROption)
+    public static ModuleRegistration<ModuleSignalR, ModuleSignalROption> AddSignalRSwagger(this ModuleRegistration<ModuleSignalR, ModuleSignalROption> module, Action<SignalRSwaggerOptions> configure)
     {
         module.ConfigureServices(context =>
         {
-            context.Services.ConfigureSwaggerGen(o =>
+            var options = new SignalRSwaggerOptions();
+            configure(options);
+            context.Services.PostConfigureAll<OpenApiOptions>(openApi =>
             {
-                o.AddSignalRSwaggerGen(options =>
-                {
-                    signalROption(options);
-                    if (context.Application.TypeActivation is IApplicationModel)
-                    {
-                        options.AddOperationFilter(new SignalRSwaggerDocumentRoutingFilter(
-                            context.Application.TypeActivation,
-                            (documentName, description) => o.SwaggerGeneratorOptions.DocInclusionPredicate(documentName, description)));
-                    }
-                });
+                // Keep the options object so the transformer sees the final predicate and schema-ID policy.
+                openApi.AddDocumentTransformer((document, transformerContext, ct) =>
+                    ActivatorUtilities.CreateInstance<SignalRSwaggerDocumentTransformer>(
+                            transformerContext.ApplicationServices, options, openApi)
+                        .TransformAsync(document, transformerContext, ct));
             });
         });
         return module;

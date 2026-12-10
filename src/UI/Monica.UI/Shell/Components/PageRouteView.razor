@@ -1,4 +1,6 @@
 @using System.Reflection
+@using Microsoft.Extensions.DependencyInjection
+@using Monica.UI.Shell.State
 @using Monica.UI.Localization
 @using Monica.UI.Shell.Support
 
@@ -6,6 +8,8 @@
 @inject IPageCatalog PageCatalog
 @inject PageAccessEvaluator PageAccess
 @inject IJSRuntime JSRuntime
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
 
 @implements IAsyncDisposable
 
@@ -41,7 +45,7 @@ else
                             Icon="@MoIcons.Lock"
                             Severity="Severity.Warning"
                             IsChecking="false"
-                            HomeHref="@(_returnHref ?? "/")"
+                            HomeHref="@_homeHref"
                             HomeIcon="@(_returnHref is null ? MoIcons.Home : MoIcons.ArrowLeft)"
                             HomeLabel="@L[_returnHref is null ? "Common:GoHome" : "RouteAccess:ReturnToWorkspace"]" />
         }
@@ -60,6 +64,7 @@ else
     private RouteData? _announcedRouteData;
     private string _denialAnnouncement = string.Empty;
     private string? _returnHref;
+    private string? _homeHref;
     private readonly object _disposeSync = new();
     private Task? _disposeTask;
 
@@ -79,9 +84,14 @@ else
     {
         var evaluationVersion = Interlocked.Increment(ref _evaluationVersion);
         var pageType = RouteData.PageType;
+        var shell = Services.GetService<ShellState>();
+        var currentRoute = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var registration = PageCatalog.GetRegisteredPages().Where(page => page.ComponentType == pageType)
+            .OrderBy(page => page.Route.Contains('{')).ThenBy(page => page.Route.Length).FirstOrDefault();
         _accessState = RouteAccessState.Checking;
         _denialAnnouncement = string.Empty;
         _returnHref = null;
+        _homeHref = null;
 
         using var evaluationCancellation = new CancellationTokenSource();
         var previousEvaluation = Interlocked.Exchange(ref _evaluationCancellation, evaluationCancellation);
@@ -91,6 +101,7 @@ else
         {
             if (!PageCatalog.IsComponentEnabled(pageType))
             {
+                shell?.SyncRouteDefault(currentRoute, false);
                 _accessState = RouteAccessState.NotFound;
                 return;
             }
@@ -105,11 +116,21 @@ else
                 returnHref = "/" + recovery.Route;
             }
 
+            var homeHref = !isAuthorized
+                ? returnHref ?? (Services.GetService<ShellHomeResolver>() is { } home
+                    ? await home.ResolveHrefAsync(currentRoute.Length == 0 ? "/" : currentRoute, evaluationCancellation.Token)
+                    : null)
+                : null;
+
             if (Volatile.Read(ref _disposed) == 0 &&
                 !evaluationCancellation.IsCancellationRequested &&
                 evaluationVersion == Volatile.Read(ref _evaluationVersion))
             {
                 _returnHref = returnHref;
+                _homeHref = homeHref is null ? null : new Uri(new Uri(Navigation.BaseUri), homeHref.TrimStart('/')).PathAndQuery;
+                shell?.SyncRouteDefault(registration?.Route ?? currentRoute, registration?.DefaultFocusMode ?? false);
+                if (!isAuthorized)
+                    shell?.SuppressRouteFocus();
                 _accessState = isAuthorized ? RouteAccessState.Allowed : RouteAccessState.Denied;
             }
         }

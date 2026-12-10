@@ -44,10 +44,6 @@ public class ModuleUI : MonicaModule<ModuleUIOption>
             options.SnackbarConfiguration.WarningIcon = MoIcons.Warning;
             options.SnackbarConfiguration.ErrorIcon = MoIcons.Error;
         });
-        if (Option.EnableMarkdown)
-        {
-            services.AddMudMarkdownServices();
-        }
 
         services.AddScoped<IBrowserStorage, BrowserStorage>();
         services.AddScoped<ThemeState>();
@@ -59,9 +55,6 @@ public class ModuleUI : MonicaModule<ModuleUIOption>
 /// <summary>Shared UI defaults, independent of the product's layout and navigation.</summary>
 public class ModuleUIOption : ModuleOptions<ModuleUI>
 {
-    /// <summary>Enables Markdown services and assets. Defaults to false.</summary>
-    public bool EnableMarkdown { get; set; }
-
     /// <summary>Initial theme when no browser preference exists. Defaults to Default.</summary>
     public MonicaThemeKind DefaultTheme { get; set; } = MonicaThemeKind.Default;
 

@@ -23,7 +23,7 @@ builder.AddMonica(monica =>
 
 ## Embed Markdown and inspect diagrams
 
-Enable Markdown on the UI foundation with `monica.AddUI(options => options.EnableMarkdown = true)` (see `$monica-infra-ui`, `references/application-hosting.md`), then render `MoMarkdown`:
+Markdown is always available through `monica.AddUI()` (see `$monica-infra-ui`, `references/application-hosting.md`). Render `MoMarkdown` with raw Markdown:
 
 ````razor
 @using Monica.UI.Shared.Components.Markdown
@@ -42,9 +42,12 @@ Enable Markdown on the UI foundation with `monica.AddUI(options => options.Enabl
 
 - `EnableMermaid` defaults to `true`, using the offline packaged Mermaid runtime (ELK layout for flowcharts) and active Monica theme. Every diagram includes an immersive zoom/pan/fit reader (5%–800%, `F` to fit, `0` to reset, `Escape` to close). Select an unbound flowchart node in the reader to inspect its alias and label.
 - The Markdown library sets `FrameMermaidReader` for a labeled inline preview and a centered reader with a grid canvas. The zoom range is normally 15%–800%. The lower bound follows the fitted scale when a large diagram needs more room.
-- Use [named diagram views](mermaid-views.md) for tabbed views, synchronized explanations, and legends. Set `Props.Body.OverrideTypo` when overriding body typography.
-- Set `FencedCodeCopyLabel` to a localized command label to show the language and copy command above ordinary fenced code. The pane keeps syntax highlighting and scrolls long lines inside the code block. Omit it to use the renderer's default code block presentation.
-- With the default Markdown style, set `--mo-markdown-inline-code-foreground` on the code element or a containing surface when matching an editorial colour role. Inline code uses the theme primary colour by default.
+- Use [named diagram views](mermaid-views.md) for tabbed diagrams and explanations. `MoMarkdownProps` controls link resolution and heading/body typography; `MoMarkdownStyling` controls tables, underlines, and copy actions.
+- `FencedCodeCopyLabel` shows the language and localized copy command above ordinary fences. Otherwise `Styling.CodeBlock.CopyButton` (default true) controls copying. Common source/configuration languages are highlighted; unknown languages stay plain text.
+- Set `--mo-markdown-inline-code-foreground` to customize inline code color (default: theme primary).
+- Set `DisableHtml` for untrusted Markdown: enabled raw HTML is not sanitized.
+- `LinkTemplate` receives the authored URL and formatted label before resolution; return null for ordinary rendering. `OnLinkClick` receives the permitted, resolved URL. Otherwise HTTP(S) links open in a new tab unless `Props.Link.DisableTargetBlank` is true.
+- `HeadingsChanged` includes authored anchor aliases. Custom pipelines should omit automatic identifiers to retain that distinction.
 
 ### Open application details from flowchart nodes
 

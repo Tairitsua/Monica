@@ -19,6 +19,70 @@
       "Title": "调度运行时"
     }
   },
+  "CronDescription": {
+    "Append": "{0}，{1}",
+    "Time": {
+      "At": "{0}",
+      "EveryDayAt": "每天 {0}",
+      "EverySecond": "每秒",
+      "EverySeconds": "每 {0} 秒",
+      "EveryMinute": "每分钟",
+      "EveryMinutes": "每 {0} 分钟",
+      "EveryHour": "每小时",
+      "EveryHours": "每 {0} 小时",
+      "AtSecond": "第 {0} 秒",
+      "AtSeconds": "第 {0} 秒",
+      "AtMinute": "第 {0} 分钟",
+      "AtMinutes": "第 {0} 分钟",
+      "DuringMinute": "在第 {0} 分钟内",
+      "DuringMinutes": "在第 {0} 分钟内",
+      "DuringHour": "在 {0} 时",
+      "DuringHours": "在 {0} 时"
+    },
+    "Date": {
+      "Both": "{0}且{1}",
+      "OnDay": "每月 {0} 日",
+      "OnDays": "每月 {0} 日",
+      "LastDay": "每月最后一天",
+      "LastWeekday": "每月最后一个工作日",
+      "BeforeLastDay": "每月最后一天的前一天",
+      "BeforeLastDays": "每月最后一天的前 {0} 天",
+      "WeekdayBeforeLastDay": "每月距离最后一天的前一天最近的工作日",
+      "WeekdayBeforeLastDays": "每月距离最后一天的前 {0} 天最近的工作日",
+      "NearestWeekday": "每月距离 {0} 日最近的工作日",
+      "OnWeekdays": "为{0}",
+      "LastNamedWeekday": "每月最后一个{0}",
+      "NthWeekday": "每月第{0}个{1}",
+      "InMonths": "在{0}"
+    },
+    "List": {
+      "Pair": "{0}、{1}",
+      "Last": "{0}、{1}",
+      "Separator": "、",
+      "Range": "{0}至{1}"
+    },
+    "Months": {
+      "1": "一月",
+      "2": "二月",
+      "3": "三月",
+      "4": "四月",
+      "5": "五月",
+      "6": "六月",
+      "7": "七月",
+      "8": "八月",
+      "9": "九月",
+      "10": "十月",
+      "11": "十一月",
+      "12": "十二月"
+    },
+    "Ordinals": {
+      "1": "一",
+      "2": "二",
+      "3": "三",
+      "4": "四",
+      "5": "五"
+    }
+  },
   "Workspace": {
     "Eyebrow": "运维 · 任务调度",
     "TimeZone": "调度时区 · {0}",
@@ -474,8 +538,7 @@
       "DueNow": "下一个执行时点已到。"
     },
     "Cron": {
-      "Unavailable": "无法解析调度含义",
-      "Parsing": "正在解析调度…"
+      "Unavailable": "无法解析调度含义"
     },
     "Triggered": {
       "NoArguments": "无需参数契约"
@@ -610,7 +673,6 @@
         "InvalidLocalTime": "已配置时区的时钟在此处向前跳变，因此该墙上时间不存在。"
       },
       "ValidationError": "调度器运行时不接受此表达式。",
-      "DescriptionLoading": "正在生成本地化描述…",
       "DescriptionUnavailable": "暂时无法生成本地化描述；运行时校验和预览仍是权威结果。",
       "NonZeroSecondsConversion": "此六字段表达式的秒字段不是 0。切换为五字段前请手动修正，避免静默改变执行节奏。",
       "InvalidConversion": "当前表达式无效，无法进行格式转换。",

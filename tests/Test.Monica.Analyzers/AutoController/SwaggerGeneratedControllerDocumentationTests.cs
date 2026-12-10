@@ -11,7 +11,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using Monica.WebApi.Swagger.Extensions;
-using Swashbuckle.AspNetCore.SwaggerGen;
 using Xunit;
 
 namespace Test.Monica.Generators.AutoController;
@@ -65,9 +64,34 @@ public sealed class SwaggerGeneratedControllerDocumentationTests
 
         GetOperation(root, "/api/v1/Flight/missing-reference")
             .ValueKind.Should().Be(JsonValueKind.Object);
+
+        var tag = root.GetProperty("tags").EnumerateArray().Single(item => item.GetProperty("name").GetString() == "SwaggerDocumentation");
+        tag.GetProperty("description").GetString().Should().Be("Flight controller documentation.");
+        var create = root.GetProperty("paths").GetProperty("/api/v1/Flight/create").GetProperty("post");
+        create.GetProperty("summary").GetString().Should().Be("Creates a documented request.");
+        create.GetProperty("requestBody").GetProperty("description").GetString().Should().Be("The request body.");
+        var schema = root.GetProperty("components").GetProperty("schemas").GetProperty("SwaggerAlarmFlightRequest");
+        schema.GetProperty("description").GetString().Should().Be("Gets the flights matching a temporary alarm type.");
+        schema.GetProperty("properties").GetProperty("condition").GetProperty("description").GetString()
+            .Should().Be("The alarm condition used to filter flights.");
     }
 
-    private static async Task<WebApplication> CreateApplicationAsync(IEnumerable<string> xmlDocumentationPaths)
+    [Fact]
+    public async Task GetSwagger_WhenInheritDocIsDisabled_ShouldKeepOnlyLocalXmlDocumentation()
+    {
+        using var documentation = TemporaryXmlDocumentation.Create();
+        await using var application = await CreateApplicationAsync(documentation.Paths, resolveInheritDoc: false);
+        using var client = application.GetTestClient();
+        using var response = await client.GetAsync("/swagger/v1/swagger.json", TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var root = json.RootElement;
+        GetOperation(root, "/api/v1/Flight/get-alarm-flight-list").TryGetProperty("summary", out _).Should().BeFalse();
+        GetOperation(root, "/api/v1/Flight/local-override").GetProperty("summary").GetString().Should().Be("Local action summary.");
+    }
+
+    private static async Task<WebApplication> CreateApplicationAsync(IEnumerable<string> xmlDocumentationPaths,
+        bool resolveInheritDoc = true)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -77,20 +101,17 @@ public sealed class SwaggerGeneratedControllerDocumentationTests
         builder.Services.AddControllers()
             .AddApplicationPart(typeof(SwaggerDocumentationController).Assembly);
         builder.Services.AddEndpointsApiExplorer();
-        builder.Services.AddSwaggerGen(options =>
+        builder.Services.AddOpenApi("v1", options =>
         {
-            options.SwaggerDoc("v1", new OpenApiInfo
-            {
-                Title = "Generated controller documentation tests",
-                Version = "v1"
-            });
+            options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0;
             options.IncludeXmlCommentsWithInheritDoc(
                 xmlDocumentationPaths,
-                includeControllerXmlComments: true);
+                includeControllerXmlComments: true,
+                resolveInheritDoc: resolveInheritDoc);
         });
 
         var application = builder.Build();
-        application.UseSwagger();
+        application.MapOpenApi("/swagger/{documentName}/swagger.json");
         application.MapControllers();
         await application.StartAsync(TestContext.Current.CancellationToken);
         return application;
@@ -134,60 +155,51 @@ public sealed class SwaggerGeneratedControllerDocumentationTests
 
         private static XDocument CreateControllerDocumentation()
         {
-            var controllerType = typeof(SwaggerDocumentationController);
-            var alarmRequestMember = XmlCommentsNodeNameHelper.GetMemberNameForType(
-                typeof(SwaggerAlarmFlightRequest));
-            var nestedRequestMember = XmlCommentsNodeNameHelper.GetMemberNameForType(
-                typeof(SwaggerNestedDocumentationRequest));
-            var localRequestMember = XmlCommentsNodeNameHelper.GetMemberNameForType(
-                typeof(SwaggerLocalDocumentationRequest));
-
             return CreateDocument(
                 CreateMember(
-                    GetMethodMemberName(controllerType, nameof(SwaggerDocumentationController.GetAlarmFlightList)),
-                    new XElement("inheritdoc", new XAttribute("cref", alarmRequestMember))),
+                    "M:Test.Monica.Generators.AutoController.SwaggerDocumentationController.GetAlarmFlightList(Test.Monica.Generators.AutoController.SwaggerAlarmFlightRequest)",
+                    new XElement("inheritdoc", new XAttribute("cref", "T:Test.Monica.Generators.AutoController.SwaggerAlarmFlightRequest"))),
                 CreateMember(
-                    GetMethodMemberName(controllerType, nameof(SwaggerDocumentationController.GetNestedSummary)),
+                    "M:Test.Monica.Generators.AutoController.SwaggerDocumentationController.GetNestedSummary",
                     new XElement(
                         "summary",
-                        new XElement("inheritdoc", new XAttribute("cref", nestedRequestMember)))),
+                        new XElement("inheritdoc", new XAttribute("cref", "T:Test.Monica.Generators.AutoController.SwaggerNestedDocumentationRequest")))),
                 CreateMember(
-                    GetMethodMemberName(controllerType, nameof(SwaggerDocumentationController.GetLocalOverride)),
-                    new XElement("inheritdoc", new XAttribute("cref", localRequestMember)),
+                    "M:Test.Monica.Generators.AutoController.SwaggerDocumentationController.GetLocalOverride",
+                    new XElement("inheritdoc", new XAttribute("cref", "T:Test.Monica.Generators.AutoController.SwaggerLocalDocumentationRequest")),
                     new XElement("summary", "Local action summary."),
                     new XElement("remarks", "Local action remarks."),
                     new XElement("response", new XAttribute("code", "400"), "Local validation failure.")),
                 CreateMember(
-                    GetMethodMemberName(controllerType, nameof(SwaggerDocumentationController.GetMissingReference)),
-                    new XElement("inheritdoc", new XAttribute("cref", "T:Missing.Protocol.Request"))));
+                    "M:Test.Monica.Generators.AutoController.SwaggerDocumentationController.GetMissingReference",
+                    new XElement("inheritdoc", new XAttribute("cref", "T:Missing.Protocol.Request"))),
+                CreateMember(
+                    "T:Test.Monica.Generators.AutoController.SwaggerDocumentationController",
+                    new XElement("summary", "Flight controller documentation.")),
+                CreateMember(
+                    "M:Test.Monica.Generators.AutoController.SwaggerDocumentationController.Create(Test.Monica.Generators.AutoController.SwaggerAlarmFlightRequest)",
+                    new XElement("summary", "Creates a documented request."),
+                    new XElement("param", new XAttribute("name", "request"), "The request body.")));
         }
 
         private static XDocument CreateProtocolDocumentation()
         {
-            var alarmRequestType = typeof(SwaggerAlarmFlightRequest);
-            var conditionProperty = alarmRequestType.GetProperty(nameof(SwaggerAlarmFlightRequest.Condition))!;
-
             return CreateDocument(
                 CreateMember(
-                    XmlCommentsNodeNameHelper.GetMemberNameForType(alarmRequestType),
+                    "T:Test.Monica.Generators.AutoController.SwaggerAlarmFlightRequest",
                     new XElement("summary", "Gets the flights matching a temporary alarm type.")),
                 CreateMember(
-                    XmlCommentsNodeNameHelper.GetMemberNameForFieldOrProperty(conditionProperty),
+                    "P:Test.Monica.Generators.AutoController.SwaggerAlarmFlightRequest.Condition",
                     new XElement("summary", "The alarm condition used to filter flights.")),
                 CreateMember(
-                    XmlCommentsNodeNameHelper.GetMemberNameForType(typeof(SwaggerNestedDocumentationRequest)),
+                    "T:Test.Monica.Generators.AutoController.SwaggerNestedDocumentationRequest",
                     new XElement("summary", "Summary inherited through a nested inheritdoc element.")),
                 CreateMember(
-                    XmlCommentsNodeNameHelper.GetMemberNameForType(typeof(SwaggerLocalDocumentationRequest)),
+                    "T:Test.Monica.Generators.AutoController.SwaggerLocalDocumentationRequest",
                     new XElement("summary", "Inherited request summary."),
                     new XElement("remarks", "Inherited request remarks."),
                     new XElement("response", new XAttribute("code", "400"), "Inherited validation failure."),
                     new XElement("response", new XAttribute("code", "404"), "Inherited missing-flight response.")));
-        }
-
-        private static string GetMethodMemberName(Type controllerType, string methodName)
-        {
-            return XmlCommentsNodeNameHelper.GetMemberNameForMethod(controllerType.GetMethod(methodName)!);
         }
 
         private static XDocument CreateDocument(params XElement[] members)
@@ -231,6 +243,9 @@ public sealed class SwaggerDocumentationController : ControllerBase
     {
         return string.Empty;
     }
+
+    [HttpPost("create")]
+    public SwaggerAlarmFlightRequest Create([FromBody] SwaggerAlarmFlightRequest request) => request;
 }
 
 public sealed class SwaggerAlarmFlightRequest

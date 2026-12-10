@@ -1,12 +1,45 @@
 .culture-selector {
     display: inline-flex;
-    align-self: center;
+    align-items: center;
 }
 
-.action-button {
-    border-radius: var(--mud-default-borderradius);
+.culture-selector ::deep .culture-selector__menu {
+    display: inline-flex;
+    align-items: center;
 }
 
-.action-button:hover {
-    background-color: var(--mud-palette-action-default-hover);
+.culture-selector ::deep .mud-menu-icon-button-activator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 8px;
+    color: var(--mo-color-shell-frame-muted);
+    transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.culture-selector ::deep .mud-menu-icon-button-activator :is(.mud-icon-root, .mo-icon) {
+    width: 17px;
+    height: 17px;
+    font-size: 17px;
+}
+
+.culture-selector ::deep .mud-menu-icon-button-activator:hover {
+    color: var(--mo-color-shell-frame-text);
+    background: var(--mo-color-shell-frame-hover);
+}
+
+.culture-selector.is-open ::deep .mud-menu-icon-button-activator {
+    color: var(--mud-palette-primary);
+    background: var(--mud-palette-surface);
+    box-shadow: var(--mo-shell-selected-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .culture-selector ::deep .mud-menu-icon-button-activator {
+        transition: none;
+    }
 }

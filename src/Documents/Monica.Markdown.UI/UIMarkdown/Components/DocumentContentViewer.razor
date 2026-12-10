@@ -174,7 +174,7 @@
                                 FencedCodeCopyLabel="@L["MarkdownViewer:Workbench:CopyCode"]"
                                 FrameMermaidReader="true"
                                 DocumentRelativePath="@Document.RelativePath" DocumentCulture="@Document.Culture"
-                                HasTableOfContents="false" HeadingsChanged="OnHeadingsChanged" />
+                                HeadingsChanged="OnHeadingsChanged" />
                 }
             </div>
             @if (_previous is not null || _next is not null)
@@ -195,7 +195,7 @@
 </div>
 
 @code {
-    private static readonly MudMarkdownStyling ArticleStyling = new()
+    private static readonly MoMarkdownStyling ArticleStyling = new()
     {
         Table = { IsStriped = false, IsBordered = false, Elevation = 0 }
     };

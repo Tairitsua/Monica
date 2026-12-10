@@ -5,10 +5,9 @@
 @inject IMoMarkdownAssetResolver AssetResolver
 
 <div class="@HostClass">
-    <RAGChunkMudMarkdown Value="@Value"
-                         SourceType="@SourceType"
+    <RAGChunkMarkdownRenderer Value="@Value"
                          Props="@_resolvedProps"
-                         Styling="@_resolvedStyling"
+                         Styling="@Styling"
                          EnableMermaid="@EnableMermaid"
                          Chunks="@Chunks"
                          MatchedChunkIndex="@MatchedChunkIndex" />
@@ -17,9 +16,6 @@
 @code {
     [Parameter]
     public string? Value { get; set; }
-
-    [Parameter]
-    public MarkdownSourceType SourceType { get; set; } = MarkdownSourceType.RawValue;
 
     [Parameter]
     public IReadOnlyList<ChunkHighlight> Chunks { get; set; } = Array.Empty<ChunkHighlight>();
@@ -43,13 +39,12 @@
     public bool EnableMermaid { get; set; } = true;
 
     [Parameter]
-    public MudMarkdownProps? Props { get; set; }
+    public MoMarkdownProps? Props { get; set; }
 
     [Parameter]
-    public MudMarkdownStyling? Styling { get; set; }
+    public MoMarkdownStyling? Styling { get; set; }
 
-    private MudMarkdownProps _resolvedProps = new();
-    private MudMarkdownStyling _resolvedStyling = new();
+    private MoMarkdownProps _resolvedProps = new();
 
     private string HostClass => new CssBuilder("mo-markdown-host")
         .AddClass("rag-chunk-markdown-host")
@@ -59,51 +54,22 @@
 
     protected override void OnParametersSet()
     {
-        _resolvedProps = CreateResolvedProps();
-        _resolvedStyling = CreateResolvedStyling();
-    }
-
-    private MudMarkdownProps CreateResolvedProps()
-    {
-        var resolved = new MudMarkdownProps();
         var source = Props;
-
-        resolved.Link.Command = source?.Link.Command;
-        resolved.Link.DisableTargetBlank = source?.Link.DisableTargetBlank ?? false;
-        resolved.Link.OverrideUrl = link => ResolveUrl(link, source?.Link.OverrideUrl?.Invoke(link) ?? link.Url);
-        resolved.Heading.OverrideTypo = source?.Heading.OverrideTypo;
-        resolved.Body.OverrideTypo = source?.Body.OverrideTypo;
-
-        return resolved;
-    }
-
-    private MudMarkdownStyling CreateResolvedStyling()
-    {
-        var resolved = new MudMarkdownStyling();
-        var source = Styling;
-
-        if (source is null)
+        _resolvedProps = new MoMarkdownProps
         {
-            return resolved;
-        }
-
-        resolved.Table.IsStriped = source.Table.IsStriped;
-        resolved.Table.IsBordered = source.Table.IsBordered;
-        resolved.Table.Elevation = source.Table.Elevation;
-        resolved.Table.CellMinWidth = source.Table.CellMinWidth;
-        resolved.Table.Dense = source.Table.Dense;
-
-        resolved.Link.Underline = source.Link.Underline;
-
-        resolved.CodeBlock.Theme = source.CodeBlock.Theme;
-        resolved.CodeBlock.CopyButton = source.CodeBlock.CopyButton;
-        resolved.CodeBlock.CopyButtonText = source.CodeBlock.CopyButtonText;
-
-        return resolved;
+            Link =
+            {
+                DisableTargetBlank = source?.Link.DisableTargetBlank ?? false,
+                OverrideUrl = link => ResolveUrl(link, source?.Link.OverrideUrl is { } resolve
+                    ? resolve(link) : link.GetDynamicUrl?.Invoke() ?? link.Url)
+            },
+            Heading = { OverrideTypo = source?.Heading.OverrideTypo },
+            Body = { OverrideTypo = source?.Body.OverrideTypo }
+        };
     }
 
     private string? ResolveUrl(LinkInline link, string? originalUrl)
-        => AssetResolver.ResolveUrl(originalUrl, link.IsImage, ScopeKey, DocumentRelativePath, documentCulture: null);
+        => originalUrl is null ? null : AssetResolver.ResolveUrl(originalUrl, link.IsImage, ScopeKey, DocumentRelativePath, documentCulture: null);
 
     private static string NormalizeCssSegment(string? value)
     {

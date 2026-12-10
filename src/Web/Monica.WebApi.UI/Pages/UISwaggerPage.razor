@@ -1,0 +1,72 @@
+@page "/swagger"
+@page "/swagger/{DocumentName}"
+@implements IAsyncDisposable
+
+<PageTitle>@L["Page:Title"]</PageTitle>
+<CascadingValue Value="@this">
+    <div class="sw-root" @ref="_root" data-drawer-open="@DrawerOpen.ToString().ToLowerInvariant()">
+        <SwaggerTopBar />
+        <div class="sw-body">
+            <aside class="sw-rail @(Session.RailCollapsed ? "is-collapsed" : null) @(DrawerOpen ? "is-drawer-open" : null)" aria-label="@L["Rail:Title"]">
+                <SwaggerNavRail />
+            </aside>
+            <div class="sw-rail-resizer" @ref="_resizer" aria-hidden="true"></div>
+            @if (DrawerOpen)
+            {
+                <button type="button" class="sw-rail-backdrop" aria-label="@L["Common:Close"]" @onclick="CloseRailAsync"></button>
+            }
+            <section class="sw-stage">
+                @if (Index.DocumentNames.Count == 0)
+                {
+                    <MoContentState><p>@L["Page:NoDocuments"]</p></MoContentState>
+                }
+                else if (Session.View == SwaggerWorkbenchView.AllDocs)
+                {
+                    <SwaggerAllDocsOverview />
+                }
+                else if (ActiveDocument is { } document)
+                {
+                    @switch (Session.View)
+                    {
+                        case SwaggerWorkbenchView.Operation when SelectedOperation is { IsDocumentationOnly: true } hub:
+                            <SwaggerSignalRView @key="(document.Name, hub.OperationKey)" Document="@document" Operation="@hub" />
+                            break;
+                        case SwaggerWorkbenchView.Operation when SelectedOperation is { } operation:
+                            <SwaggerOperationView @key="(document.Name, operation.OperationKey)" Document="@document" Operation="@operation" />
+                            break;
+                        case SwaggerWorkbenchView.Schema when Session.SelectedKey is { } schema && document.Schemas.ContainsKey(schema):
+                            <SwaggerSchemaView @key="(document.Name, schema)" Document="@document" SchemaName="@schema" />
+                            break;
+                        default:
+                            <SwaggerDocumentOverview Document="@document" />
+                            break;
+                    }
+                }
+                else if (ActiveSnapshot is { Status: SwaggerDocumentStatus.Failed } failed)
+                {
+                    <div class="sw-overview">
+                        <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Page:LoadFailed"]">@failed.ErrorMessage</MoSemanticCallout>
+                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" OnClick="@(() => RetryAsync(failed.Name))">@L["Common:Retry"]</MudButton>
+                    </div>
+                }
+                else
+                {
+                    <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /><p>@L["Page:Loading"]</p></MoContentState>
+                }
+            </section>
+        </div>
+    </div>
+    <SwaggerAuthSheet @bind-Open="_authOpen" DocumentName="@_authDocument" />
+    <SwaggerSchemaInspectorSheet @ref="_schemaSheet" />
+    <MoSideSheet @bind-Open="_jsonOpen" Width="720px" Title="@L["Top:RawJson"]" Compact="true">
+        @if (_jsonDocument is { } json)
+        {
+            <div class="sw-raw-sheet">
+                <a href="@RawJsonHref(json)" target="_blank" rel="noopener noreferrer">@L["Top:OpenJson"] <MoIcon Icon="@MoIcons.ExternalLink" Size="14px" /></a>
+                <MoJson Value="@json.RawJson" ReadOnly="true" MaxHeight="none" />
+            </div>
+        }
+    </MoSideSheet>
+    <SwaggerQuickSearchDialog @bind-Open="_quickSearchOpen" />
+</CascadingValue>
+

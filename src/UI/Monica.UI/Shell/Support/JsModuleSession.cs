@@ -9,7 +9,7 @@ namespace Monica.UI.Shell.Support;
 /// Module imports are always observed to completion. If component or service disposal wins a race with
 /// an import, the late reference is released before the operation returns.
 /// </remarks>
-internal sealed class JsModuleSession(
+public sealed class JsModuleSession(
     IJSRuntime jsRuntime,
     string modulePath) : IAsyncDisposable
 {
@@ -22,7 +22,7 @@ internal sealed class JsModuleSession(
     /// <summary>
     /// Invokes a JavaScript function from the owned module.
     /// </summary>
-    internal async ValueTask<TValue> InvokeAsync<TValue>(string identifier, params object?[]? args)
+    public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, params object?[]? args)
     {
         await _gate.WaitAsync();
         try
@@ -40,7 +40,7 @@ internal sealed class JsModuleSession(
     /// <summary>
     /// Invokes a JavaScript function that does not return a value.
     /// </summary>
-    internal async ValueTask InvokeVoidAsync(string identifier, params object?[]? args)
+    public async ValueTask InvokeVoidAsync(string identifier, params object?[]? args)
     {
         await _gate.WaitAsync();
         try

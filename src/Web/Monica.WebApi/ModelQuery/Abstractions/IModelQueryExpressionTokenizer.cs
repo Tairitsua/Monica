@@ -21,5 +21,4 @@ internal interface IModelQueryExpressionTokenizer<TModel>
     bool NormalizeCondition(FieldToken token);
     void NormalizeValue(FieldToken token);
 
-    NormalizedFilter GenFinalExpression(TokenizerContext context);
 }

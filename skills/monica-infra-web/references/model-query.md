@@ -74,7 +74,16 @@ The model's display name defaults to its CLR short name when `[QueryModel]` omit
 
 ## Filters and wildcard search
 
-Use the field-condition grammar `field operator "value"`, combined with `and`, `or` and parentheses. The operators `&&`, `||`, `&`, `|`, `AndAlso` and `OrElse` also combine conditions. Values are quoted even for numbers, for example `total >= "100"`. Conditions and conversion are defined by `EFieldConditions` and the model's field types; common forms include `=`, `>=`, `in`, `like` and `explike`. Filter input must use the ModelQuery grammar and resolve against model fields.
+Use the field-condition grammar `field operator "value"`, combined with logical operators and parentheses. Values are quoted even for numbers, for example `total >= "100"`. Conditions and conversion are defined by `EFieldConditions` and the model's field types; common forms include `=`, `>=`, `in`, `like` and `explike`. Filter input must use the ModelQuery grammar and resolve against model fields. In descending precedence order:
+
+1. Parentheses, then unary `!` or `not`.
+2. Single `&` and `|` (one shared, left-associative level; both operands are evaluated).
+3. `&&`, `and`, `andalso` (short-circuit AND).
+4. `||`, `or`, `orelse` (short-circuit OR).
+
+`in` accepts a single value or a delimited list (`ModelQueryExpressionOptions.FilterMultiSeparator`, comma by default). `explike` combines string patterns, for example `name explike "(alpha|beta)&!gamma"`; parentheses and negation bind before AND, then OR. The `ExpLikeNot`, `ExpLikeAnd`, and `ExpLikeOr` options configure its tokens; empty or malformed operands fail rather than being interpreted as ordinary search text. Configure expression options before model query services are created.
+
+Collection paths match when any element satisfies the condition; `notlike` negates the entire path match, including empty or null collections. In-memory filters treat a missing scalar navigation reference as no comparison or fuzzy match; positive `is null` and `is empty` checks match a missing nullable or reference leaf, while their negations do not. Queryable filters remain subject to database provider translation.
 
 `ApplySearch` searches eligible fields or an explicit array of accepted query names, combining field matches with OR. `ExcludeFromDefaultSearch = true` removes a field from the default search; an explicit field list can still include it when its type supports searching. Collections and unsupported fields are excluded by default. Unknown names and explicitly selected unsupported fields fail clearly.
 
@@ -92,6 +101,8 @@ Search values are parameters, not filter-language fragments; quotation marks in 
 ## Select and resolve fields
 
 `SelectFields(source, FieldSelection.Include(...))` projects named fields. `FieldSelection.Exclude(...)` selects their complement. Field names are separate array items; a comma-separated string is not a field list. Selection is immutable and preserves the caller's selected-field order. Query names select CLR fields, so output retains the projection member names.
+
+The projection uses public runtime row classes with writable properties and equality over all property values. The ordered `(Name, Type)` signature determines the cached type. For custom expression-tree projections, use `RuntimeProjectionTypeFactory.GetOrCreateType` (`Monica.WebApi.ModelQuery.Services`) with `RuntimeProjectionProperty` values (`Monica.WebApi.ModelQuery.Models`). Initialize the named properties before using a row as a distinct or hash key.
 
 `GetFields()` returns all field descriptions. `ResolveFields(selection)` strictly resolves a selection; unknown or blank names and an empty final selection fail. Direct projection through collection navigation is unsupported; excluding those fields permits projection of the remaining fields.
 

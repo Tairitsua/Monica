@@ -9,7 +9,6 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Tool.Extensions;
-using ExpressionGeneratorDynamicLinqProvider = Monica.WebApi.ModelQuery.Providers.ExpressionGeneratorDynamicLinqProvider;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -45,7 +44,6 @@ public class ModuleModelQuery : MonicaModule<ModuleModelQueryOption>, IWebModule
         services.AddTransient(typeof(IModelQuery<>), typeof(ModelQueryProvider<>));
         services.AddTransient(typeof(IModelQueryExpressionTokenizer<>),
             typeof(ExpressionTokenizer<>));
-        services.AddTransient<IModelQueryExpressionGenerator, ExpressionGeneratorDynamicLinqProvider>();
         services.AddTransient<IModelQueryValueConverter, TypeConverter>();
     }
 

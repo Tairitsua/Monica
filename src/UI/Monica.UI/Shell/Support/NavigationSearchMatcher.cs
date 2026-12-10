@@ -35,8 +35,8 @@ internal static class NavigationSearchMatcher
             return [];
         }
 
-        var words = query?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
-        if (words.Length == 0)
+        var words = SplitWords(query);
+        if (words.Count == 0)
         {
             return entries.Take(maximumResults).ToList().AsReadOnly();
         }
@@ -60,6 +60,127 @@ internal static class NavigationSearchMatcher
             .Select(static match => match.Entry)
             .ToList()
             .AsReadOnly();
+    }
+
+    /// <summary>Splits a search query into non-empty whitespace-delimited terms.</summary>
+    internal static IReadOnlyList<string> SplitWords(string? query) =>
+        query?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
+
+    /// <summary>
+    /// Splits display text into ordered plain and matched spans using the same culture-aware rules as search scoring.
+    /// </summary>
+    internal static IReadOnlyList<NavigationSearchTextSegment> Highlight(
+        string? text,
+        IReadOnlyList<string> words,
+        CultureInfo culture)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        ArgumentNullException.ThrowIfNull(culture);
+
+        if (string.IsNullOrEmpty(text))
+        {
+            return [];
+        }
+
+        if (words.Count == 0)
+        {
+            return [new NavigationSearchTextSegment(text, false)];
+        }
+
+        var compareInfo = culture.CompareInfo;
+        var source = text.AsSpan();
+        List<(int Start, int End)>? ranges = null;
+
+        for (var wordIndex = 0; wordIndex < words.Count; wordIndex++)
+        {
+            var word = words[wordIndex];
+            if (string.IsNullOrEmpty(word))
+            {
+                continue;
+            }
+
+            var wordSpan = word.AsSpan();
+            var offset = 0;
+            while (offset < source.Length)
+            {
+                var relative = compareInfo.IndexOf(source[offset..], wordSpan, COMPARISON_OPTIONS, out var matchLength);
+                if (relative < 0)
+                {
+                    break;
+                }
+
+                if (matchLength <= 0)
+                {
+                    offset += relative + 1;
+                    continue;
+                }
+
+                var start = offset + relative;
+                var end = start + matchLength;
+                ranges ??= [];
+                ranges.Add((start, end));
+                offset = end;
+            }
+        }
+
+        if (ranges is null || ranges.Count == 0)
+        {
+            return [new NavigationSearchTextSegment(text, false)];
+        }
+
+        ranges.Sort(static (left, right) =>
+        {
+            var startCompare = left.Start.CompareTo(right.Start);
+            return startCompare != 0 ? startCompare : right.End.CompareTo(left.End);
+        });
+
+        var segments = new List<NavigationSearchTextSegment>();
+        var cursor = 0;
+        var currentStart = ranges[0].Start;
+        var currentEnd = ranges[0].End;
+
+        for (var index = 1; index < ranges.Count; index++)
+        {
+            var next = ranges[index];
+            if (next.Start <= currentEnd)
+            {
+                if (next.End > currentEnd)
+                {
+                    currentEnd = next.End;
+                }
+            }
+            else
+            {
+                AppendRange(text, segments, ref cursor, currentStart, currentEnd);
+                currentStart = next.Start;
+                currentEnd = next.End;
+            }
+        }
+
+        AppendRange(text, segments, ref cursor, currentStart, currentEnd);
+
+        if (cursor < text.Length)
+        {
+            segments.Add(new NavigationSearchTextSegment(text[cursor..], false));
+        }
+
+        return segments;
+    }
+
+    private static void AppendRange(
+        string text,
+        List<NavigationSearchTextSegment> segments,
+        ref int cursor,
+        int start,
+        int end)
+    {
+        if (start > cursor)
+        {
+            segments.Add(new NavigationSearchTextSegment(text[cursor..start], false));
+        }
+
+        segments.Add(new NavigationSearchTextSegment(text[start..end], true));
+        cursor = end;
     }
 
     private static int Score(

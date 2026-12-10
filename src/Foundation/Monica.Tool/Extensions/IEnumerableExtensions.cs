@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
-using JetBrains.Annotations;
 
 namespace Monica.Tool.Extensions;
 
@@ -287,7 +286,6 @@ public static class IEnumerableExtensions
     /// </summary>
     /// <param name="collection">specified collection</param>
     /// <returns></returns>
-    [ContractAnnotation("null => true")]
     public static bool IsNullOrEmptySet<T>([NotNullWhen(false)] this IEnumerable<T>? collection)
     {
         return collection switch
@@ -305,7 +303,6 @@ public static class IEnumerableExtensions
     /// <br/>English: Determine whether a collection is null or an empty collection.
     /// </summary>
     /// https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis
-    [ContractAnnotation("null => true")] //能够教会ReSharper空判断(传入的是null，返回true)
     public static bool IsNullOrEmptySet([NotNullWhen(false)] this IEnumerable? @this)
     {
         if (@this is null) return true;
@@ -384,8 +381,7 @@ public static class IEnumerableExtensions
     /// <typeparam name="TKey"></typeparam>
     /// <typeparam name="TValue"></typeparam>
     /// <returns></returns>
-    [ContractAnnotation("dict:null => false; key:null => false")]
-    public static bool TryGetValueOrDefault<TKey, TValue>(this IDictionary<TKey, TValue>? dict, TKey? key, out TValue? value, TValue? defaultValue = default)
+    public static bool TryGetValueOrDefault<TKey, TValue>([NotNullWhen(true)] this IDictionary<TKey, TValue>? dict, [NotNullWhen(true)] TKey? key, out TValue? value, TValue? defaultValue = default)
     {
         if (dict is null || key is null)
         {

@@ -1,5 +1,6 @@
 using Monica.BuildingBlocks.Models;
 using Monica.Core.Results;
+using Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
 namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
 
@@ -9,6 +10,7 @@ internal sealed class BuildingBlocksSession(IBuildingBlocksUiDataSource source)
     private Task? _loading;
 
     internal BuildingBlockDashboardSnapshot? Snapshot { get; private set; }
+    internal BuildingBlocksSnapshotIndex Index { get; private set; } = null!;
     internal bool Failed { get; private set; }
     internal bool Busy => _loading is { IsCompleted: false };
 
@@ -27,8 +29,11 @@ internal sealed class BuildingBlocksSession(IBuildingBlocksUiDataSource source)
         var result = await source.GetDashboardAsync();
         var snapshot = result.Data;
         Failed = result.IsFailure() || snapshot is null;
-        if (!Failed)
+        if (snapshot is not null && !Failed && !ReferenceEquals(Snapshot, snapshot))
+        {
+            Index = new(snapshot);
             Snapshot = snapshot;
+        }
     }
 
     internal Task<Result<BuildingBlockDetail>> DetailAsync(string key, CancellationToken cancellationToken)

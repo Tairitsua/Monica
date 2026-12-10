@@ -1,0 +1,143 @@
+@inherits SwaggerWorkbenchComponent
+
+@{
+    var documents = ScopeDocuments;
+    var methodCounts = documents.SelectMany(doc => doc.Operations).GroupBy(op => op.Method)
+        .ToDictionary(group => group.Key, group => group.Count());
+}
+
+<div class="sw-rail__controls">
+    <div class="sw-search">
+        <MoIcon Icon="@MoIcons.Search" Size="16px" />
+        <input type="search" placeholder="@L["Rail:Search"]" aria-label="@L["Rail:Search"]" spellcheck="false" @bind="Session.SearchText" @bind:event="oninput" @bind:after="Work.Changed" />
+        @if (Session.SearchText.Length > 0)
+        {
+            <button type="button" title="@L["Rail:Clear"]" @onclick="Clear"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
+        }
+        else { <kbd>/</kbd> }
+    </div>
+    @if (Work.Index.DocumentNames.Count > 1)
+    {
+        <div class="sw-segmented sw-scope">
+            <button aria-pressed="@(Session.SearchScope == SwaggerSearchScope.Current ? "true" : "false")" @onclick="@(() => Work.ChangeSearchScopeAsync(SwaggerSearchScope.Current))">@L["Rail:Current", Session.ActiveDocument ?? ""]</button>
+            <button aria-pressed="@(Session.SearchScope == SwaggerSearchScope.All ? "true" : "false")" @onclick="@(() => Work.ChangeSearchScopeAsync(SwaggerSearchScope.All))">@L["Rail:All", Work.Index.DocumentNames.Count]</button>
+        </div>
+    }
+    <div class="sw-method-filters">
+        @foreach (var method in Methods.Where(method => method is "GET" or "POST" or "PUT" or "PATCH" or "DELETE" or "HUB" || methodCounts.ContainsKey(method)))
+        {
+            <MoFilterChip Label="@method" Count="@methodCounts.GetValueOrDefault(method)" Role="@MethodRole(method)" Selected="@Session.Methods.Contains(method)" Pill="true" ShowDot="true"
+                          SelectedChanged="@((bool selected) => ToggleMethod(method, selected))" />
+        }
+    </div>
+    <div class="sw-rail__subbar">
+        <div class="sw-rail__subactions">
+            <MudIconButton Icon="@MoIcons.ChevronDown" Size="Size.Small" Class="mo-vl-icon-button" OnClick="@(() => SetGroups(false))" title="@L["Rail:Expand"]" aria-label="@L["Rail:Expand"]" />
+            <MudIconButton Icon="@MoIcons.ChevronUp" Size="Size.Small" Class="mo-vl-icon-button" OnClick="@(() => SetGroups(true))" title="@L["Rail:Collapse"]" aria-label="@L["Rail:Collapse"]" />
+            <MudMenu Icon="@MoIcons.Filter" Size="Size.Small" Class="mo-vl-icon-button" AriaLabel="@L["Rail:MoreFilters"]">
+                <MudMenuItem OnClick="@(() => { Session.OnlySecured = !Session.OnlySecured; Work.Changed(); })">@(Session.OnlySecured ? "✓ " : "")@L["Rail:OnlySecured"]</MudMenuItem>
+                <MudMenuItem OnClick="@(() => { Session.HideDeprecated = !Session.HideDeprecated; Work.Changed(); })">@(Session.HideDeprecated ? "✓ " : "")@L["Rail:HideDeprecated"]</MudMenuItem>
+                <MudMenuItem OnClick="@(() => { Session.ResetFilters(); Work.Changed(); })">@L["Rail:Reset"]</MudMenuItem>
+            </MudMenu>
+        </div>
+        <div class="sw-segmented">
+            <button aria-pressed="@(!Session.ShowPathInTree ? "true" : "false")" @onclick="@(() => SetPath(false))">@L["Rail:TitleMode"]</button>
+            <button aria-pressed="@(Session.ShowPathInTree ? "true" : "false")" @onclick="@(() => SetPath(true))">@L["Rail:PathMode"]</button>
+        </div>
+    </div>
+</div>
+<div class="sw-rail__scroll">
+    @if (Work.Index.DocumentNames.Count > 1)
+    {
+        <button class="sw-rail-entry @(Session.View == SwaggerWorkbenchView.AllDocs ? "is-active" : null)" @onclick="Work.ShowAll"><MoIcon Icon="@MoIcons.Book" Size="16px" /><span>@L["Top:AllDocuments"]</span><small class="sw-rail-count">@Work.Index.DocumentNames.Count · @Work.Index.Snapshots.Sum(snapshot => snapshot.Document?.Operations.Length ?? 0)</small></button>
+    }
+    @if (Session.ActiveDocument is { } current)
+    {
+        <button class="sw-rail-entry @(Session.View == SwaggerWorkbenchView.DocumentOverview ? "is-active" : null)" @onclick="@(() => Work.ShowDocument(current))"><MoIcon Icon="@MoIcons.List" Size="16px" /><span>@L["Rail:Overview"]</span><small class="sw-rail-count">@(Work.ActiveDocument?.Operations.Length ?? 0)</small></button>
+    }
+    @if (Session.SearchScope == SwaggerSearchScope.Current && Session.SearchText.Length > 0 && Work.Index.DocumentNames.Count > 1 && (OtherMatchCount > 0 || HasUnloaded))
+    {
+        <div class="sw-cross-hint">
+            @(OtherMatchCount > 0 ? L["Rail:CrossMatches", OtherMatchCount] : L["Rail:MoreDocs"])
+            <button @onclick="@(() => Work.ChangeSearchScopeAsync(SwaggerSearchScope.All))">@L["Rail:SearchAll"] <MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /></button>
+        </div>
+    }
+    @foreach (var doc in documents)
+    {
+        @if (Session.SearchScope == SwaggerSearchScope.All)
+        {
+            <button class="sw-rail-doc-heading" @onclick="@(() => Work.ShowDocument(doc.Name))"><MoIcon Icon="@MoIcons.Book" Size="14px" /> @doc.Name <span>@doc.Operations.Count(op => Session.Matches(doc, op))</span></button>
+        }
+        @foreach (var group in Groups(doc))
+        {
+            var collapsed = Session.CollapsedTags.Contains((doc.Name, group.Key));
+            <button class="sw-tag-heading" aria-expanded="@(!collapsed ? "true" : "false")" @onclick="@(() => ToggleGroup(doc.Name, group.Key))">
+                <MoIcon Icon="@(collapsed ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="14px" /><span>@(group.Key.Length == 0 ? L["Rail:Other"].Value : group.Key)</span><small>@group.Value.Length</small>
+            </button>
+            @if (!collapsed || Session.SearchText.Length > 0)
+            {
+                @foreach (var op in group.Value)
+                {
+                    var active = Session.View == SwaggerWorkbenchView.Operation && Session.ActiveDocument == doc.Name && Session.SelectedKey == op.OperationKey;
+                    var pathLabel = op.IsDocumentationOnly ? op.HubMethod : op.Path;
+                    var routeLabel = op.IsDocumentationOnly ? op.HubRoute : op.Path;
+                    <button class="sw-rail-op m-role @MethodClass(op.Method) @(active ? "is-active" : null)" title="@($"{op.Method} {op.Path} — {op.Title}")" @onclick="@(() => Work.ShowOperation(doc.Name, op.OperationKey))">
+                        <span class="sw-method-badge">@op.Method</span>
+                        <span class="sw-rail-op-copy">
+                            <span class="sw-rail-op-text @(Session.ShowPathInTree ? "sw-mono" : null) @(op.Deprecated ? "sw-deprecated" : null)">@(Session.ShowPathInTree ? pathLabel : op.Title)</span>
+                            <small class="sw-rail-op-detail @(!Session.ShowPathInTree ? "sw-mono" : null)">@(Session.ShowPathInTree ? op.Title : routeLabel)</small>
+                        </span>
+                        @if (op.IsSecured) { <MoIcon Icon="@MoIcons.Lock" Size="12px" /> }
+                    </button>
+                }
+            }
+        }
+        var schemas = doc.Schemas.Keys.Where(MatchesSchema).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        var schemaCollapsed = Session.CollapsedTags.Contains((doc.Name, SchemaGroup));
+        @if (schemas.Length > 0)
+        {
+            <button class="sw-tag-heading" aria-expanded="@(!schemaCollapsed ? "true" : "false")" @onclick="@(() => ToggleGroup(doc.Name, SchemaGroup))"><MoIcon Icon="@(schemaCollapsed ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="14px" /><span>@L["Rail:Schemas"]</span><small>@schemas.Length</small></button>
+            @if (!schemaCollapsed || Session.SearchText.Length > 0)
+            {
+                @foreach (var schema in schemas)
+                {
+                    <button class="sw-rail-op sw-schema-entry @(Session.View == SwaggerWorkbenchView.Schema && Session.ActiveDocument == doc.Name && Session.SelectedKey == schema ? "is-active" : null)" title="@schema" @onclick="@(() => Work.ShowSchema(doc.Name, schema))"><MoIcon Icon="@MoIcons.Code" Size="14px" /><span class="sw-rail-op-text sw-mono">@SwaggerDocumentProjector.FormatSchemaDisplayName(schema)</span></button>
+                }
+            }
+        }
+    }
+    @if (!documents.Any(doc => doc.Operations.Any(op => Session.Matches(doc, op)) || doc.Schemas.Keys.Any(MatchesSchema)))
+    {
+        <MoContentState Compact="true"><p>@L["Rail:NoMatches"]</p></MoContentState>
+    }
+</div>
+<div class="sw-rail__footer"><span>@L["Rail:EndpointCount", documents.Sum(doc => doc.Operations.Count(op => Session.Matches(doc, op)))]</span><button class="sw-rail-close" @onclick="Work.CloseRailAsync">@L["Common:Close"]</button></div>
+
+@code {
+    private const string SchemaGroup = "<schemas>";
+    private SwaggerDocumentModel[] ScopeDocuments => Work.Index.Snapshots.Where(snapshot => snapshot.Document is not null &&
+        (Session.SearchScope == SwaggerSearchScope.All || snapshot.Name == Session.ActiveDocument)).Select(snapshot => snapshot.Document!).ToArray();
+    private bool HasUnloaded => Work.Index.Snapshots.Any(snapshot => snapshot.Status is SwaggerDocumentStatus.Unloaded or SwaggerDocumentStatus.Loading);
+    private int OtherMatchCount => Work.Index.Snapshots.Where(snapshot => snapshot.Name != Session.ActiveDocument && snapshot.Document is not null)
+        .Sum(snapshot => snapshot.Document!.Operations.Count(op => Session.Matches(snapshot.Document, op)) + snapshot.Document.Schemas.Keys.Count(MatchesSchema));
+    private bool MatchesSchema(string name) => Session.SearchText.Length == 0 ||
+        name.Contains(Session.SearchText, StringComparison.OrdinalIgnoreCase) ||
+        SwaggerDocumentProjector.FormatSchemaDisplayName(name).Contains(Session.SearchText, StringComparison.OrdinalIgnoreCase);
+    private IEnumerable<KeyValuePair<string, SwaggerOperationModel[]>> Groups(SwaggerDocumentModel doc) =>
+        doc.Operations.Where(op => Session.Matches(doc, op)).GroupBy(op => op.Tags.FirstOrDefault() ?? "")
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase).Select(group => KeyValuePair.Create(group.Key, group.ToArray()));
+    private void Clear() { Session.SearchText = ""; Work.Changed(); }
+    private void SetPath(bool value) { Session.ShowPathInTree = value; Work.Changed(); }
+    private void ToggleMethod(string method, bool selected) { if (selected) Session.Methods.Add(method); else Session.Methods.Remove(method); Work.Changed(); }
+    private void ToggleGroup(string doc, string group) { if (!Session.CollapsedTags.Add((doc, group))) Session.CollapsedTags.Remove((doc, group)); Work.Changed(); }
+    private void SetGroups(bool collapse)
+    {
+        foreach (var doc in ScopeDocuments)
+        foreach (var tag in doc.Operations.Select(op => op.Tags.FirstOrDefault() ?? "").Distinct().Append(SchemaGroup))
+        {
+            if (collapse) Session.CollapsedTags.Add((doc.Name, tag)); else Session.CollapsedTags.Remove((doc.Name, tag));
+        }
+        Work.Changed();
+    }
+}
+

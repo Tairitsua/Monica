@@ -31,7 +31,7 @@ internal sealed class XmlDocumentationService(ILogger<XmlDocumentationService> l
             var navigator = GetOrCreateNavigator(assembly);
             if (navigator == null) return null;
 
-            var memberName = GetMethodMemberName(method);
+            var memberName = XmlDocumentationMemberId.GetId(method);
             var xpath = $"/doc/members/member[@name='{memberName}']";
             var node = navigator.SelectSingleNode(xpath);
 
@@ -107,7 +107,7 @@ internal sealed class XmlDocumentationService(ILogger<XmlDocumentationService> l
             var navigator = GetOrCreateNavigator(assembly);
             if (navigator == null) return null;
 
-            var memberName = GetTypeMemberName(type);
+            var memberName = XmlDocumentationMemberId.GetId(type);
             var xpath = $"/doc/members/member[@name='{memberName}']/summary";
             var node = navigator.SelectSingleNode(xpath);
 
@@ -215,101 +215,6 @@ internal sealed class XmlDocumentationService(ILogger<XmlDocumentationService> l
         {
             return null;
         }
-    }
-
-    /// <summary>
-    /// Builds the XML documentation member name for a method.
-    /// </summary>
-    private static string GetMethodMemberName(MethodInfo method)
-    {
-        var typeName = GetTypeFullName(method.DeclaringType!);
-        var methodName = method.Name;
-
-        // Encode generic method arity using the XML documentation naming rules.
-        if (method.IsGenericMethod)
-        {
-            var genericArgCount = method.GetGenericArguments().Length;
-            methodName += $"``{genericArgCount}";
-        }
-
-        var parameters = method.GetParameters();
-        var parameterNames = parameters.Select(GetParameterTypeName).ToArray();
-
-        var memberName = $"M:{typeName}.{methodName}";
-
-        if (parameterNames.Length > 0)
-        {
-            memberName += $"({string.Join(",", parameterNames)})";
-        }
-
-        return memberName;
-    }
-
-    /// <summary>
-    /// Builds the XML documentation member name for a type.
-    /// </summary>
-    private static string GetTypeMemberName(Type type)
-    {
-        return $"T:{GetTypeFullName(type)}";
-    }
-
-    /// <summary>
-    /// Builds the XML documentation type name for a method parameter.
-    /// </summary>
-    private static string GetParameterTypeName(ParameterInfo parameter)
-    {
-        var type = parameter.ParameterType;
-
-        // Use the element type for ref and out parameters.
-        if (type.IsByRef)
-        {
-            type = type.GetElementType()!;
-        }
-
-        // Format generic types using XML documentation conventions.
-        if (type.IsGenericType)
-        {
-            var genericTypeDef = type.GetGenericTypeDefinition();
-            var genericArgs = type.GetGenericArguments();
-            var baseName = GetTypeFullName(genericTypeDef);
-            
-            // Remove the generic arity suffix from the base type name.
-            var tickIndex = baseName.IndexOf('`');
-            if (tickIndex > 0)
-            {
-                baseName = baseName.Substring(0, tickIndex);
-            }
-
-            var genericArgNames = genericArgs.Select(GetTypeFullName);
-            return $"{baseName}{{{string.Join(",", genericArgNames)}}}";
-        }
-
-        return GetTypeFullName(type);
-    }
-
-    /// <summary>
-    /// Gets the full XML documentation type name.
-    /// </summary>
-    private static string GetTypeFullName(Type type)
-    {
-        if (type.IsArray)
-        {
-            var elementType = type.GetElementType()!;
-            var dimensions = type.GetArrayRank();
-            var suffix = dimensions == 1 ? "[]" : $"[{new string(',', dimensions - 1)}]";
-            return GetTypeFullName(elementType) + suffix;
-        }
-
-        // XML documentation uses dots for nested types.
-        var fullName = type.FullName?.Replace('+', '.') ?? type.Name;
-
-        // Generic type parameters use backtick-based positional notation.
-        if (type.IsGenericTypeParameter || type.IsGenericMethodParameter)
-        {
-            return type.IsGenericMethodParameter ? $"``{type.GenericParameterPosition}" : $"`{type.GenericParameterPosition}";
-        }
-
-        return fullName;
     }
 
     /// <summary>

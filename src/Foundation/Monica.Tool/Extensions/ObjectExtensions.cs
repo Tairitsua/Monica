@@ -1,5 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using JetBrains.Annotations;
 
 namespace Monica.Tool.Extensions;
 
@@ -15,7 +15,7 @@ public static partial class ObjectExtensions
     /// <param name="obj"></param>
     /// <param name="be"></param>
     /// <returns></returns>
-    public static string? Be([NotNull] this object obj, string? be) => be;
+    public static string? Be(this object obj, string? be) => be;
     /// <summary>
     /// Returns the given string directly. Use must obj?.Be() in this way to quickly truncate to null.
     /// </summary>
@@ -23,8 +23,7 @@ public static partial class ObjectExtensions
     /// <param name="be"></param>
     /// <param name="useStringFormat">Placeholder, either true or false will still use string.Format, which the {0} will represent the passed obj.</param>
     /// <returns></returns>
-    [StringFormatMethod("be")]
-    public static string? Be([NotNull] this object obj, string? be, bool useStringFormat) => be == null ? null : string.Format(be, obj);
+    public static string? Be(this object obj, [StringSyntax(StringSyntaxAttribute.CompositeFormat)] string? be, bool useStringFormat) => be == null ? null : string.Format(be, obj);
     /// <summary>
     /// Returns given string append with object. Use must obj?.Be() in this way to quickly truncate to null.
     /// </summary>
@@ -46,8 +45,7 @@ public static partial class ObjectExtensions
     /// <param name="be"></param>
     /// <param name="useStringFormat">Placeholder, either true or false will still use string.Format, which the {0} will represent the passed obj.</param>
     /// <returns></returns>
-    [StringFormatMethod("be")]
-    public static string? BeIfNotEmpty(this string? obj, string? be, bool useStringFormat)
+    public static string? BeIfNotEmpty(this string? obj, [StringSyntax(StringSyntaxAttribute.CompositeFormat)] string? be, bool useStringFormat)
     {
         return string.IsNullOrEmpty(obj) ? null : string.Format(be ?? string.Empty, obj);
     }
@@ -114,8 +112,7 @@ public static partial class ObjectExtensions
     /// <param name="be"></param>
     /// <param name="useStringFormat">Placeholder, either true or false will still use string.Format, which the {0} will represent the passed obj.</param>
     /// <returns></returns>
-    [StringFormatMethod("be")]
-    public static string? BeIfNotDefault<T>(this T obj, string? be, bool useStringFormat) where T : struct //值类型约束
+    public static string? BeIfNotDefault<T>(this T obj, [StringSyntax(StringSyntaxAttribute.CompositeFormat)] string? be, bool useStringFormat) where T : struct //值类型约束
     {
         return obj.Equals(default(T)) ? null : string.Format(be ?? string.Empty, obj);
     }

@@ -4,13 +4,11 @@
 @inject IMoMarkdownAssetResolver AssetResolver
 
 <div class="@HostClass">
-    <MoMudMarkdown Value="@Value"
-                   SourceType="@SourceType"
-                   MarkdownPipeline="@ResolvedMarkdownPipeline"
+    <MoMarkdownRenderer Value="@Value"
+                   MarkdownPipeline="@MarkdownPipeline"
+                   DisableHtml="@DisableHtml"
                    Props="@_resolvedProps"
-                   Styling="@_resolvedStyling"
-                   HasTableOfContents="@HasTableOfContents"
-                   TableOfContentsHeader="@TableOfContentsHeader"
+                   Styling="@Styling"
                    EnableMermaid="@EnableMermaid"
                    FrameMermaidReader="@FrameMermaidReader"
                    MermaidNodes="@MermaidNodes"
@@ -18,15 +16,13 @@
                    EnableCodeCopy="@EnableCodeCopy"
                    FencedCodeCopyLabel="@FencedCodeCopyLabel"
                    LinkTemplate="@LinkTemplate"
+                   OnLinkClick="@OnLinkClick"
                    HeadingsChanged="@HeadingsChanged" />
 </div>
 
 @code {
     [Parameter]
     public string? Value { get; set; }
-
-    [Parameter]
-    public MarkdownSourceType SourceType { get; set; } = MarkdownSourceType.RawValue;
 
     [Parameter]
     public string? ScopeKey { get; set; }
@@ -42,12 +38,6 @@
 
     [Parameter]
     public string? Class { get; set; }
-
-    [Parameter]
-    public bool HasTableOfContents { get; set; }
-
-    [Parameter]
-    public string? TableOfContentsHeader { get; set; }
 
     [Parameter]
     public bool EnableMermaid { get; set; } = true;
@@ -78,11 +68,16 @@
     [Parameter] public string? FencedCodeCopyLabel { get; set; }
 
     /// <summary>
-    /// Gets or sets whether Markdig must treat raw HTML as plain Markdown text instead of renderable markup.
+    /// Treats raw HTML as Markdown text instead of renderable markup. Enable for untrusted Markdown.
     /// </summary>
     [Parameter]
     public bool DisableHtml { get; set; }
 
+    /// <summary>Optional parser pipeline. Omit auto-identifiers to retain authored heading aliases.</summary>
+    [Parameter]
+    public MarkdownPipeline? MarkdownPipeline { get; set; }
+
+    /// <summary>Reports heading changes from the rendered document.</summary>
     [Parameter]
     public EventCallback<IReadOnlyList<MoMarkdownHeading>> HeadingsChanged { get; set; }
 
@@ -93,78 +88,44 @@
     [Parameter]
     public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
 
+    /// <summary>Intercepts ordinary links with their resolved URL instead of navigating the browser.</summary>
     [Parameter]
-    public MudMarkdownProps? Props { get; set; }
+    public EventCallback<string> OnLinkClick { get; set; }
 
+    /// <summary>Optional link and typography behavior.</summary>
     [Parameter]
-    public MudMarkdownStyling? Styling { get; set; }
+    public MoMarkdownProps? Props { get; set; }
 
-    private MudMarkdownProps _resolvedProps = new();
-    private MudMarkdownStyling _resolvedStyling = new();
+    /// <summary>Optional table, link, and code-block presentation.</summary>
+    [Parameter]
+    public MoMarkdownStyling? Styling { get; set; }
 
-    private static readonly MarkdownPipeline HtmlDisabledPipeline = new MarkdownPipelineBuilder()
-        .UseAdvancedExtensions()
-        .DisableHtml()
-        .Build();
+    private MoMarkdownProps _resolvedProps = new();
 
     private string HostClass => new CssBuilder("mo-markdown-host")
         .AddClass($"mo-markdown-style-{NormalizeCssSegment(StyleKey)}")
         .AddClass(Class)
         .Build();
 
-    private MarkdownPipeline? ResolvedMarkdownPipeline => DisableHtml ? HtmlDisabledPipeline : null;
-
     protected override void OnParametersSet()
     {
-        _resolvedProps = CreateResolvedProps();
-        _resolvedStyling = CreateResolvedStyling();
-    }
-
-    private MudMarkdownProps CreateResolvedProps()
-    {
-        var resolved = new MudMarkdownProps();
         var source = Props;
-
-        resolved.Link.Command = source?.Link.Command;
-        resolved.Link.DisableTargetBlank = source?.Link.DisableTargetBlank ?? false;
-        resolved.Link.OverrideUrl = link => ResolveUrl(link, source?.Link.OverrideUrl?.Invoke(link) ?? link.Url);
-        resolved.Heading.OverrideTypo = source?.Heading.OverrideTypo;
-        resolved.Body.OverrideTypo = source?.Body.OverrideTypo;
-
-        return resolved;
-    }
-
-    private MudMarkdownStyling CreateResolvedStyling()
-    {
-        var resolved = new MudMarkdownStyling();
-        var source = Styling;
-
-        if (source is null)
+        _resolvedProps = new MoMarkdownProps
         {
-            return resolved;
-        }
-
-        resolved.Table.IsStriped = source.Table.IsStriped;
-        resolved.Table.IsBordered = source.Table.IsBordered;
-        resolved.Table.Elevation = source.Table.Elevation;
-        resolved.Table.CellMinWidth = source.Table.CellMinWidth;
-        resolved.Table.Dense = source.Table.Dense;
-
-        resolved.Link.Underline = source.Link.Underline;
-
-        resolved.CodeBlock.Theme = source.CodeBlock.Theme;
-        if (string.IsNullOrWhiteSpace(FencedCodeCopyLabel))
-        {
-            resolved.CodeBlock.CopyButton = source.CodeBlock.CopyButton;
-        }
-        resolved.CodeBlock.CopyButtonText = source.CodeBlock.CopyButtonText;
-
-        return resolved;
+            Link =
+            {
+                DisableTargetBlank = source?.Link.DisableTargetBlank ?? false,
+                OverrideUrl = link => ResolveUrl(link, source?.Link.OverrideUrl is { } resolve
+                    ? resolve(link) : link.GetDynamicUrl?.Invoke() ?? link.Url)
+            },
+            Heading = { OverrideTypo = source?.Heading.OverrideTypo },
+            Body = { OverrideTypo = source?.Body.OverrideTypo }
+        };
     }
 
     private string? ResolveUrl(LinkInline link, string? originalUrl)
     {
-        return AssetResolver.ResolveUrl(
+        return originalUrl is null ? null : AssetResolver.ResolveUrl(
             originalUrl,
             link.IsImage,
             ScopeKey,

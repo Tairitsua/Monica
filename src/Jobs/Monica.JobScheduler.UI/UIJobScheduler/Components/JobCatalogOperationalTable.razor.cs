@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
@@ -129,16 +128,10 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     private string RowTone(JobOperationalSummary row) => StandingToneResolver?.Invoke(row) ?? StandingTone(CatalogStanding(row));
     private string CatalogStanding(JobOperationalSummary row) => StandingResolver?.Invoke(row) ?? (!row.Definition.IsPresent ? "absent" : row.Definition.IsDisabled ? "paused" : row.LatestExecution?.State == JobExecutionState.Failed ? "attention" : row.Definition.Declaration.JobType == JobType.Triggered ? "ondemand" : "healthy");
     private static string StandingTone(string standing) => standing switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => "neutral" };
-    private readonly Dictionary<string, string?> _cronDescriptions = new(StringComparer.Ordinal);
     private readonly SchedulerOperationLifetime _operations = new();
     private IReadOnlyList<JobOperationalSummary> _visibleSummaries = [];
-    private CronDescriptionSession? _cronSession;
     private ExecutionDialogSession? _dialogs;
     private MudTable<JobOperationalSummary>? _table;
-    private string? _descriptionFingerprint;
-    private bool _descriptionLoadPending;
-    private bool _descriptionLoadRunning;
-    private int _descriptionVersion;
     private int _disposed;
 
     private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
@@ -155,36 +148,9 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
 
     protected override void OnInitialized()
     {
-        _cronSession = new CronDescriptionSession(JsRuntime);
         _dialogs = new ExecutionDialogSession(
             instanceId => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, instanceId),
             ReloadAsync);
-    }
-
-    protected override void OnParametersSet()
-    {
-        QueueCronDescriptionLoad(_visibleSummaries);
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_descriptionLoadPending || _descriptionLoadRunning || IsDisposed)
-        {
-            return;
-        }
-
-        _descriptionLoadRunning = true;
-        try
-        {
-            await _operations.RunAsync(DrainCronDescriptionsAsync);
-        }
-        catch (OperationCanceledException) when (IsDisposed)
-        {
-        }
-        finally
-        {
-            _descriptionLoadRunning = false;
-        }
     }
 
     /// <summary>
@@ -225,7 +191,6 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
             if (_operations.TryApply(() =>
             {
                 _visibleSummaries = tableData.Items?.ToArray() ?? [];
-                QueueCronDescriptionLoad(_visibleSummaries);
             }))
             {
                 await InvokeAsync(() => { if (!IsDisposed) StateHasChanged(); });
@@ -234,97 +199,9 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
         });
     }
 
-    private void QueueCronDescriptionLoad(IReadOnlyList<JobOperationalSummary> summaries)
-    {
-        var cultureName = CronDescriptionSession.ResolveCultureName();
-        var fingerprint = string.Join(
-            '\u001f',
-            summaries
-                .Where(IsRecurring)
-                .Select(summary => $"{GetCronDescriptionKey(summary)}\u001e{summary.Definition.EffectiveConfiguration.Schedule!.CronExpression}"));
-        fingerprint = $"{cultureName}\u001d{fingerprint}";
-        if (string.Equals(_descriptionFingerprint, fingerprint, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _descriptionFingerprint = fingerprint;
-        _descriptionLoadPending = true;
-        _descriptionVersion++;
-        _cronDescriptions.Clear();
-    }
-
-    private async Task DrainCronDescriptionsAsync(CancellationToken cancellationToken)
-    {
-        while (_descriptionLoadPending && !IsDisposed)
-        {
-            _descriptionLoadPending = false;
-            await LoadCronDescriptionsAsync(_descriptionVersion, cancellationToken);
-        }
-    }
-
-    private async Task LoadCronDescriptionsAsync(int version, CancellationToken cancellationToken)
-    {
-        var session = _cronSession;
-        if (session is null || IsDisposed)
-        {
-            return;
-        }
-
-        var requests = _visibleSummaries
-            .Where(IsRecurring)
-            .Select(summary => new CronDescriptionRequest(
-                GetCronDescriptionKey(summary),
-                summary.Definition.EffectiveConfiguration.Schedule!.CronExpression))
-            .ToArray();
-        if (requests.Length == 0)
-        {
-            return;
-        }
-
-        IReadOnlyList<CronDescriptionResult> results;
-        try
-        {
-            results = await session.DescribeAsync(
-                requests,
-                CronDescriptionSession.ResolveCultureName(),
-                cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            return;
-        }
-        catch (JSException)
-        {
-            results = requests
-                .Select(request => new CronDescriptionResult(request.Key, null, "Unavailable"))
-                .ToArray();
-        }
-
-        if (IsDisposed || version != _descriptionVersion)
-        {
-            return;
-        }
-
-        foreach (var request in requests)
-        {
-            _cronDescriptions[request.Key] = null;
-        }
-
-        foreach (var result in results)
-        {
-            _cronDescriptions[result.Key] = string.IsNullOrWhiteSpace(result.Description)
-                ? null
-                : result.Description;
-        }
-
-        await InvokeAsync(() => { if (!IsDisposed) StateHasChanged(); });
-    }
-
     private string GetCronDescription(JobOperationalSummary summary) =>
-        _cronDescriptions.TryGetValue(GetCronDescriptionKey(summary), out var description)
-            ? description ?? L["Catalog:Cron:Unavailable"]
-            : L["Catalog:Cron:Parsing"];
+        CronDescriptionFormatter.DescribeOrNull(summary.Definition.EffectiveConfiguration.Schedule!.CronExpression, L)
+        ?? L["Catalog:Cron:Unavailable"];
 
     private Task OpenLatestExecutionAsync(string instanceId) => IsDisposed ? Task.CompletedTask
         : ExecutionSelected.HasDelegate ? ExecutionSelected.InvokeAsync(instanceId)
@@ -361,14 +238,6 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
             copied ? L["Catalog:Actions:CopiedKey"] : L["Catalog:Actions:CopyKeyFailed"],
             copied ? Severity.Success : Severity.Warning);
     }
-
-    private static string GetCronDescriptionKey(JobOperationalSummary summary) =>
-        JsonSerializer.Serialize(new[]
-        {
-            summary.Definition.OwnerKey,
-            summary.Definition.Declaration.JobKey,
-            summary.Definition.Policy.ConcurrencyStamp
-        });
 
     private string GetNextRunStatusLabel(JobOperationalSummary summary) => summary.RecurringScheduleStatus switch
     {
@@ -470,22 +339,9 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0) _descriptionVersion++;
+        Interlocked.Exchange(ref _disposed, 1);
         // Close the native inspector promptly, then drain every admitted native/interop caller.
         var dialogRetirement = _dialogs?.DisposeAsync() ?? ValueTask.CompletedTask;
-        return _operations.RetireAsync(async () =>
-        {
-            var failures = new List<Exception>();
-            try { await dialogRetirement; }
-            catch (Exception exception) { failures.Add(exception); }
-            var session = _cronSession;
-            _cronSession = null;
-            if (session is not null)
-            {
-                try { await session.DisposeAsync(); }
-                catch (Exception exception) { failures.Add(exception); }
-            }
-            if (failures.Count > 0) throw new AggregateException("Catalog table retirement failed.", failures);
-        });
+        return _operations.RetireAsync(() => dialogRetirement);
     }
 }

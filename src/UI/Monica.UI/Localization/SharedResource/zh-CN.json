@@ -86,6 +86,8 @@
     }
   },
   "Layout": {
+    "EnterFocus": "专注全屏",
+    "ExitFocus": "退出专注",
     "NotificationsTooltip": "通知",
     "LanguageTooltip": "Language / 语言",
     "UserMenu": {

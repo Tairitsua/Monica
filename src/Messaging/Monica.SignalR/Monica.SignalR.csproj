@@ -6,7 +6,12 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="SignalRSwaggerGen" Version="4.9.0" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.8" ExcludeAssets="analyzers;build" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Share component registration without making SignalR depend on the WebApi module. -->
+    <Compile Include="../../Web/Monica.WebApi/Swagger/Services/Support/OpenApiSchemaComponentHelper.cs" Link="Services/Support/OpenApiSchemaComponentHelper.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />

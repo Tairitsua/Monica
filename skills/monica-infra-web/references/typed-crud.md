@@ -37,6 +37,8 @@ public sealed class CrudServiceStockItem(RepositoryStockItem repository)
 
 `CrudPageRequestDto` enables filtering, search, sorting, field selection and paging. A narrower query DTO enables the features declared by its request interfaces. Built-in reads declare transaction mode `None`. HTTP cancellation uses `RequestAborted`. Enumerate streams within the repository's DI scope. Streams apply `MaxResultCount` and preserve repeated rows. Use page actions for totals, offset paging, distinct selection or enrichment.
 
+`Sorting` accepts comma-separated, case-insensitive CLR property paths with optional directions (`asc`/`ascending` or `desc`/`descending`), for example `Customer.Name asc, Id desc`. Null means no explicit sorting; blank clauses, unknown or ambiguous properties, indexers, and expressions other than property paths are rejected. Distinct selected-field pages also accept the selected fields' query aliases and add the remaining tuple members to break ties.
+
 ## Shape a page
 
 `CreateFilteredQueryAsync` composes store visibility, includes, resource filters and [ModelQuery](model-query.md) terms. Use another scoped store for a history table if needed.

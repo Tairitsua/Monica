@@ -192,6 +192,24 @@ public sealed class OperationalPageAccessEvaluatorTests
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Fact]
+    public async Task EvaluateAsync_WhenExplicitPrincipalIsSupplied_ShouldNotReadCircuitAuthentication()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthorizationCore(options => options.AddPolicy("ops", policy => policy.RequireAuthenticatedUser()));
+        await using var provider = services.BuildServiceProvider();
+        var options = new ModuleShellUIOption();
+        options.OperationalPageAccess.AuthorizationPolicy = "ops";
+        var evaluator = CreateEvaluator(Environments.Production, options, provider);
+        var ct = TestContext.Current.CancellationToken;
+        var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "operator")], "test"));
+        (await evaluator.EvaluateAsync(user, cancellationToken: ct)).Should().BeTrue();
+        (await evaluator.EvaluateAsync(new ClaimsPrincipal(new ClaimsIdentity()), cancellationToken: ct)).Should().BeFalse();
+        (await evaluator.EvaluateAsync(user, "unknown", ct)).Should().BeFalse();
+        (await evaluator.IsAuthorizedAsync(cancellationToken: ct)).Should().BeFalse();
+    }
+
     private static OperationalPageAccessEvaluator CreateEvaluator(
         string environmentName,
         ModuleShellUIOption shellOptions,

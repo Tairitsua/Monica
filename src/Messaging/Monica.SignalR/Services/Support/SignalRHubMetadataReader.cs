@@ -1,8 +1,8 @@
 using System.Reflection;
 using Monica.Modules;
+using Monica.SignalR.Annotations;
 using Monica.SignalR.Models;
 using Monica.Tool.Extensions;
-using SignalRSwaggerGen.Attributes;
 
 namespace Monica.SignalR.Services.Support;
 

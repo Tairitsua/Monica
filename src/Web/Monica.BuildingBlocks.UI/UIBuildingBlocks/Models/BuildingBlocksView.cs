@@ -1,13 +1,15 @@
 using Microsoft.AspNetCore.Components;
 using Monica.BuildingBlocks.Models;
-using Monica.Core.ApplicationRoles;
 using Monica.BuildingBlocks.UI.Pages;
 using static Monica.BuildingBlocks.UI.UIBuildingBlocks.Models.BuildingBlockPresentation;
 
 namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
-internal sealed class BuildingBlocksView(NavigationManager navigation, string path, BuildingBlockDashboardSnapshot snapshot)
+internal sealed class BuildingBlocksView(NavigationManager navigation, string path, BuildingBlockDashboardSnapshot snapshot, BuildingBlocksSnapshotIndex index)
 {
+    internal BuildingBlocksView(NavigationManager navigation, string path, BuildingBlockDashboardSnapshot snapshot)
+        : this(navigation, path, snapshot, new BuildingBlocksSnapshotIndex(snapshot)) { }
+
     internal const string Unassigned = "__unassigned__";
     internal const string Untagged = "__untagged__";
     internal const string RoleDependenciesUrl = "/service-discovery-manage/dependencies?granularity=role";
@@ -19,17 +21,16 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
     internal bool IsGraph => path == UIBuildingBlocksGraphPage.PAGE_URL;
     internal IReadOnlyList<BuildingBlockSummary> Blocks => Snapshot.Blocks;
     internal IReadOnlyList<BuildingBlockKindStatistics> Kinds => Snapshot.Kinds;
-    internal IReadOnlyDictionary<string, BuildingBlockSummary> ByKey { get; } = snapshot.Blocks.ToDictionary(block => block.Key, StringComparer.Ordinal);
-    internal ILookup<string, BuildingBlockSummary> Incoming { get; } = snapshot.Blocks
-        .SelectMany(block => block.Dependencies.Select(edge => (edge.Key, Block: block))).ToLookup(item => item.Key, item => item.Block, StringComparer.Ordinal);
-    internal int Faulted => Snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Faulted);
-    internal int Degraded => Snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Degraded);
-    internal int Inactive => Snapshot.Roles.Count(role => role.Status == RoleHealthStatus.Inactive);
-    internal int Working => Blocks.Count(block => block.Runtime?.IsWorkingInCurrentHost == true);
-    internal int Remote => Blocks.Count(block => block.Runtime?.Status == BuildingBlockRuntimeStatus.Inactive);
-    internal bool HasRuntime => Blocks.Any(block => block.Runtime?.Status is not (null or BuildingBlockRuntimeStatus.NotApplicable));
-    internal int Complete => Blocks.Count(block => Coverage.All(kind => Covered(block, kind)));
-    internal BuildingBlockSummary? Hub => Blocks.Where(block => Degree(block) > 0).MaxBy(Degree);
+    internal IReadOnlyDictionary<string, BuildingBlockSummary> ByKey => index.ByKey;
+    internal ILookup<string, BuildingBlockSummary> Incoming => index.Incoming;
+    internal int Faulted => index.Faulted;
+    internal int Degraded => index.Degraded;
+    internal int Inactive => index.Inactive;
+    internal int Working => index.Working;
+    internal int Remote => index.Remote;
+    internal bool HasRuntime => index.HasRuntime;
+    internal int Complete => index.Complete;
+    internal BuildingBlockSummary? Hub => index.Hub;
     internal IEnumerable<BuildingBlockInvocation> Invocations => Blocks.SelectMany(block => block.Dependencies).SelectMany(reference => reference.Invocations);
     internal IEnumerable<BuildingBlockKindStatistics> LayerKinds(string layer) => Kinds.Where(kind => Kind(kind.Kind).Layer == layer);
 

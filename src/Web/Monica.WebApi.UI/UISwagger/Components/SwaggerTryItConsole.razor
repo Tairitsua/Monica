@@ -1,0 +1,110 @@
+@inherits SwaggerWorkbenchComponent
+
+<section class="sw-console sw-surface" aria-label="@L["Console:Title"]">
+    <header class="sw-console__bar">
+        <div class="sw-console__bar-left">
+            @if (Running)
+            {
+                <MudButton Class="mo-vl-button sw-send" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Stop" Size="Size.Small" OnClick="@(() => Work.CancelAsync(Document.Name, Operation.OperationKey))">@L["Console:Cancel"]</MudButton>
+            }
+            else
+            {
+                <MudButton Class="mo-vl-button sw-send" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play" Size="Size.Small" title="@L["Console:LiveNote"]" OnClick="@(() => Work.ExecuteAsync(Document, Operation))">@L["Console:Send"] <kbd>Ctrl ↵</kbd></MudButton>
+            }
+        </div>
+        <button class="sw-text-action" @onclick="Reset">@L["Console:Reset"]</button>
+    </header>
+    <div class="sw-console__scroll">
+        <div class="sw-console__block">
+            <div class="sw-console__subhead">
+                <button class="sw-crumb" @onclick="@(() => Tabs.PreviewExpanded = !Tabs.PreviewExpanded)"><MoIcon Icon="@(Tabs.PreviewExpanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px" /> @L["Console:Preview"]</button>
+                @if (Tabs.PreviewExpanded)
+                {
+                    <div class="sw-section-tools">
+                        <div class="sw-segmented"><button aria-pressed="@(!Tabs.PowerShell ? "true" : "false")" @onclick="@(() => Tabs.PowerShell = false)">Bash</button><button aria-pressed="@(Tabs.PowerShell ? "true" : "false")" @onclick="@(() => Tabs.PowerShell = true)">PowerShell</button></div>
+                        <MudIconButton Icon="@(Tabs.MaskSecrets ? MoIcons.Eye : MoIcons.EyeOff)" Size="Size.Small" Class="mo-vl-icon-button" aria-label="@L["Console:MaskSecrets"]" title="@L["Console:MaskSecrets"]" OnClick="@(() => Tabs.MaskSecrets = !Tabs.MaskSecrets)" />
+                        <MoCopyButton Value="@Curl" Label="@L["Console:CopyCurl"]" />
+                    </div>
+                }
+            </div>
+            @if (Tabs.PreviewExpanded) { <pre class="sw-code-preview">@Curl</pre> }
+        </div>
+        <div class="sw-console__block">
+            <div class="sw-console__subhead"><h3>@L["Console:Response"]</h3></div>
+            @if (Running)
+            {
+                <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" /><p>@L["Console:Running"]</p></MoContentState>
+            }
+            else if (Snapshot is not { } snapshot)
+            {
+                <MoContentState><MoIcon Icon="@MoIcons.Code" Size="28px" /><p>@L["Console:Idle"]</p></MoContentState>
+            }
+            else if (snapshot.Result.Aborted)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Neutral">@L["Console:Aborted"]</MoSemanticCallout>
+            }
+            else if (snapshot.Result.Error is { } error)
+            {
+                <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Console:RequestFailed"]">@error</MoSemanticCallout>
+            }
+            else
+            {
+                var response = snapshot.Result;
+                <div class="sw-response-telemetry">
+                    <span class="sw-status-pill" data-status="@(response.Status is >= 200 and < 300 ? "ready" : response.Status >= 400 ? "failed" : "loading")"><strong>@response.Status</strong> @response.StatusText</span><span class="sw-mono">@($"{response.ElapsedMs:0} ms")</span><span class="sw-mono">@FormatSize(response.SizeBytes)</span><small>@response.ContentType</small>
+                </div>
+                @if (Draft.Version != snapshot.DraftVersion) { <div class="sw-stale-pill"><MoIcon Icon="@MoIcons.Clock" Size="13px" />@L["Console:Stale"]</div> }
+                @if (response.IsTruncated || response.IsBinary)
+                {
+                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">
+                        @(response.IsTruncated ? L["Console:Truncated"] : L["Console:Binary"])
+                        @if (response.DownloadToken is { } token) { <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Download" OnClick="@(() => Work.DownloadAsync(token, response.ContentType))">@L["Console:Download"]</MudButton> }
+                    </MoSemanticCallout>
+                }
+                <div class="sw-tabs"><button aria-pressed="@(!Tabs.ResponseHeaders ? "true" : "false")" @onclick="@(() => Tabs.ResponseHeaders = false)">@L["Console:Body"]</button><button aria-pressed="@(Tabs.ResponseHeaders ? "true" : "false")" @onclick="@(() => Tabs.ResponseHeaders = true)">@L["Console:Headers"]</button></div>
+                @if (Tabs.ResponseHeaders)
+                {
+                    <table class="sw-evidence-table"><tbody>@foreach (var (name, value) in response.Headers ?? []) { <tr><th>@name</th><td class="sw-mono">@value</td></tr> }</tbody></table>
+                }
+                else if (response.IsImage && response.ImageObjectUrl is not null)
+                {
+                    <img class="sw-response-image" src="@response.ImageObjectUrl" alt="@L["Console:Image"]" />
+                }
+                else if (response.BodyText is { } body)
+                {
+                    @if (response.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true)
+                    {
+                        <input type="search" class="sw-input sw-response-search" aria-label="@L["Console:SearchBody"]" placeholder="@L["Console:SearchBody"]" spellcheck="false" @bind="_responseSearch" @bind:event="oninput" />
+                        <MoJson Value="@body" SearchText="@_responseSearch" ReadOnly="true" AllowPlainText="true" FormatOnDisplay="@(!response.IsTruncated)" WrapLines="@response.IsTruncated" MaxHeight="480px" />
+                    }
+                    else { <pre class="sw-code-preview">@body</pre><MoCopyButton Value="@body" Label="@L["Console:CopyBody"]" /> }
+                }
+            }
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerOperationModel Operation { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerRequestDraft Draft { get; set; } = null!;
+    private SwaggerOperationTabs Tabs => Session.GetTabs(Document.Name, Operation.OperationKey);
+    private SwaggerExecutionSnapshot? Snapshot => Session.GetSnapshot(Document.Name, Operation.OperationKey);
+    private bool Running => Work.IsRunning(Document.Name, Operation.OperationKey);
+    private string _responseSearch = "";
+    private string Curl
+    {
+        get
+        {
+            try
+            {
+                return SwaggerCurlBuilder.Build(SwaggerCurlBuilder.BuildRequest(Document, Operation, Draft, Session.GetServer(Document.Name),
+                    new Uri(Work.Navigation.BaseUri), Session.Credentials(Document.Name), Work.Configuration.MaxInlineResponseBytes, Tabs.MaskSecrets), Tabs.PowerShell);
+            }
+            catch (ArgumentException) { return L["Request:InvalidServer"]; }
+        }
+    }
+    private void Reset() { Draft.Reset(Operation); Work.Changed(); }
+    private static string FormatSize(long bytes) => bytes < 1024 ? $"{bytes} B" : bytes < 1_048_576 ? $"{bytes / 1024d:0.#} KiB" : $"{bytes / 1_048_576d:0.##} MiB";
+}
+

@@ -1,3 +1,93 @@
+/* Native Markdown structure shared by every renderer, including RAG previews and named diagram views. */
+.mo-markdown-body {
+    color: var(--mud-palette-text-primary);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+}
+
+.mo-markdown-body :where(h1, h2, h3, h4, h5, h6) {
+    margin-block: 1.5rem .75rem;
+    scroll-margin-top: 5rem;
+}
+
+.mo-markdown-body :where(p, ul, ol) {
+    margin-block: 0 1rem;
+}
+
+.mo-markdown-body p.mud-typography-body1 {
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.mo-markdown-body :where(ul, ol) {
+    padding-inline-start: 1.5rem;
+}
+
+.mo-markdown-body ul { list-style: disc; }
+.mo-markdown-body ol { list-style: decimal; }
+.mo-markdown-body li + li { margin-block-start: .25em; }
+.mo-markdown-body li > p { margin-block-end: .5rem; }
+.mo-markdown-body :where(li, blockquote, td, th) > :last-child { margin-block-end: 0; }
+
+.mo-markdown-body blockquote {
+    margin-block: 1rem;
+    padding: .75rem 1rem;
+    border-inline-start: 3px solid var(--mud-palette-primary);
+    background: var(--mud-palette-background-gray);
+}
+
+.mo-markdown-body :where(hr, .mud-divider) {
+    margin-block: 1.5rem;
+}
+
+.mo-markdown-body :where(table, .mud-simple-table) {
+    width: 100%;
+}
+
+.mo-markdown-body .mud-simple-table {
+    margin-block: 1rem;
+    max-width: 100%;
+}
+
+.mo-markdown-body .mud-table-container { overflow-x: auto; }
+.mo-markdown-body table { border-collapse: collapse; }
+.mo-markdown-body :where(th, td) > p { margin-block: 0; }
+
+.mo-markdown-body img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.5rem auto;
+    border-radius: var(--mud-default-borderradius);
+}
+
+.mo-markdown-body pre {
+    max-width: 100%;
+    margin-block: 0 1.25rem;
+    overflow-x: auto;
+    font-family: var(--mo-font-family-mono);
+}
+
+.mo-markdown-body :not(pre) > code {
+    padding: .1em .3em;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+    color: var(--mud-palette-text-primary);
+    font-family: var(--mo-font-family-mono);
+    overflow-wrap: anywhere;
+}
+
+.mo-markdown-body :where(.mo-markdown-details, details) {
+    margin-block: 1rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: var(--mud-default-borderradius);
+}
+
+.mo-markdown-body details > summary { cursor: pointer; font-weight: 600; }
+.mo-markdown-body a.mud-link { color: var(--mud-palette-primary); }
+
 .mo-markdown-style-default {
     --mo-markdown-body-max-width: none;
     --mo-markdown-body-font-size: 0.98rem;
@@ -9,30 +99,25 @@
     --mo-markdown-inline-code-background: rgba(var(--mud-palette-primary-rgb), 0.1);
 }
 
-.mo-markdown-style-default .mud-markdown-body {
+.mo-markdown-style-default .mo-markdown-body {
     max-width: var(--mo-markdown-body-max-width);
     font-size: var(--mo-markdown-body-font-size);
     line-height: var(--mo-markdown-body-line-height);
 }
 
-.mo-markdown-style-default .mud-markdown-body {
-    h1,
-    h2,
-    h3,
-    h4,
-    h5,
-    h6 {
+.mo-markdown-style-default .mo-markdown-body {
+    :is(h1, h2, h3, h4, h5, h6) {
         font-weight: bold;
     }
-    h1 {
+    h1:where(.mud-typography-h1) {
         font-size: 1.875em;
         /*30 / 16*/
         line-height: 1.6em;
         /* 48 / 30*/
         margin-top: 2em;
     }
-    h2,
-    h3 {
+    h2:where(.mud-typography-h2),
+    h3:where(.mud-typography-h3) {
         font-size: 1.3125em;
         /*21 / 16*/
         line-height: 1.15;
@@ -45,20 +130,20 @@
     h3 {
         font-weight: normal;
     }
-    h4 {
+    h4:where(.mud-typography-h4) {
         font-size: 1.125em;
         /*18 / 16*/
         margin-top: 2.67em;
         /*48 / 18*/
     }
-    h5,
-    h6 {
+    h5:where(.mud-typography-h5),
+    h6:where(.mud-typography-h6) {
         font-size: 1em;
         /*16*/
     }
     h1 {
         border-bottom: 1px solid;
-        margin-bottom: 0.875em !important;
+        margin-bottom: 0.875em;
         padding-bottom: 0.3125em;
     }
     
@@ -67,23 +152,22 @@
     }
 }
 
-.mo-markdown-style-default .mud-markdown-body code:not(.hljs) {
+.mo-markdown-style-default .mo-markdown-body :not(pre) > code {
     background: var(--mo-markdown-inline-code-background);
     margin: 1px 3px;
-    /*border: 1px solid var(--mo-markdown-panel-border);*/
-    color: var(--mo-markdown-inline-code-foreground, var(--mud-palette-primary)) !important;
+    color: var(--mo-markdown-inline-code-foreground, var(--mud-palette-primary));
     border-radius: 6px;
 }
 
-.mo-markdown-style-default .mud-markdown-body blockquote {
+.mo-markdown-style-default .mo-markdown-body blockquote {
     border-left-color: var(--mo-markdown-accent);
     background: color-mix(in srgb, var(--mo-markdown-panel-background) 92%, transparent);
     color: var(--mo-markdown-muted);
     border-radius: 0 var(--mud-default-borderradius) var(--mud-default-borderradius) 0;
 }
 
-.mo-markdown-style-default .mud-markdown-body a,
-.mo-markdown-style-default .mud-markdown-body .mud-link {
+.mo-markdown-style-default .mo-markdown-body a,
+.mo-markdown-style-default .mo-markdown-body .mud-link {
     color: var(--mo-markdown-accent);
 }
 

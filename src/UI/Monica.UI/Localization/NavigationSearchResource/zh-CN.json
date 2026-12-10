@@ -2,8 +2,12 @@
   "Search": {
     "Action": "搜索页面与工具",
     "Title": "导航搜索",
-    "Placeholder": "搜索模块、页面与工具…",
+    "Placeholder": "搜索模块、页面、分类或路径…",
     "Registry": "Monica 导航目录",
+    "Categories": "按分类筛选",
+    "AllCategories": "全部",
+    "Clear": "清空搜索",
+    "ResetFilters": "清除搜索条件",
     "ResultCount": "{0} 个结果",
     "Loading": "正在查找可用页面…",
     "EmptyTitle": "暂无可用页面",
@@ -14,6 +18,7 @@
     "Open": "打开",
     "Shortcut": "全局搜索",
     "Close": "关闭搜索",
+    "CloseShort": "关闭",
     "FallbackDescription": "打开{1}中的{0}。"
   }
 }

@@ -1,7 +1,5 @@
 using System.Net;
 using System.Text;
-using Markdig;
-using Markdig.Extensions.AutoIdentifiers;
 using Markdig.Renderers.Html;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -10,24 +8,8 @@ namespace Monica.UI.Shared.Components.Markdown;
 
 internal static class MoMarkdownHeadingParser
 {
-    private static readonly MarkdownPipeline Pipeline = CreatePipeline();
-
-    private static MarkdownPipeline CreatePipeline()
+    public static IReadOnlyList<MoMarkdownHeading> ExtractHeadings(MarkdownDocument document)
     {
-        var builder = new MarkdownPipelineBuilder().UseAdvancedExtensions();
-        // The renderer already assigns IDs. Preserve only IDs actually declared in Markdown as aliases.
-        builder.Extensions.TryRemove<AutoIdentifierExtension>();
-        return builder.Build();
-    }
-
-    public static IReadOnlyList<MoMarkdownHeading> Parse(string? markdown)
-    {
-        if (string.IsNullOrWhiteSpace(markdown))
-        {
-            return [];
-        }
-
-        var document = Markdig.Markdown.Parse(markdown, Pipeline);
         if (document.Count == 0)
         {
             return [];
@@ -63,13 +45,25 @@ internal static class MoMarkdownHeadingParser
 
     private static MoMarkdownHeading? CreateHeading(HeadingBlock heading)
     {
+        var id = BuildHeadingId(heading);
+        if (id is null)
+        {
+            return null;
+        }
+
+        var text = string.Concat(heading.Inline!.OfType<LiteralInline>().Select(inline => inline.Content.ToString()));
+        return new MoMarkdownHeading(id, text, heading.Level) { ExplicitId = heading.TryGetAttributes()?.Id };
+    }
+
+    internal static string? BuildHeadingId(HeadingBlock heading)
+    {
         if (heading.Inline is null)
         {
             return null;
         }
 
+        // The document reader resolves these IDs separately from authored anchor aliases.
         var idBuilder = new StringBuilder();
-        var textBuilder = new StringBuilder();
 
         foreach (var inline in heading.Inline)
         {
@@ -78,30 +72,15 @@ internal static class MoMarkdownHeadingParser
                 continue;
             }
 
-            var text = literalInline.Content.ToString();
-            if (string.IsNullOrEmpty(text))
-            {
-                continue;
-            }
-
-            textBuilder.Append(text);
-            AppendHeadingIdSegment(idBuilder, text);
+            AppendHeadingIdSegment(idBuilder, literalInline.Content.AsSpan());
         }
 
-        if (idBuilder.Length == 0 || textBuilder.Length == 0)
-        {
-            return null;
-        }
-
-        return new MoMarkdownHeading(
-            WebUtility.UrlEncode(idBuilder.ToString()),
-            textBuilder.ToString(),
-            heading.Level) { ExplicitId = heading.TryGetAttributes()?.Id };
+        return idBuilder.Length == 0 ? null : WebUtility.UrlEncode(idBuilder.ToString());
     }
 
-    private static void AppendHeadingIdSegment(StringBuilder builder, string text)
+    private static void AppendHeadingIdSegment(StringBuilder builder, ReadOnlySpan<char> text)
     {
-        var remaining = text.AsSpan();
+        var remaining = text;
         while (!remaining.IsEmpty)
         {
             var spaceIndex = remaining.IndexOf(' ');

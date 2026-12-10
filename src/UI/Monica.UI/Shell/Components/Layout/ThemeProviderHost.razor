@@ -5,7 +5,7 @@
 @using Monica.UI.Shell.Support
 @implements IAsyncDisposable
 
-<MudMarkdownThemeProvider Theme="@ThemeService.CurrentTheme" IsDarkMode="@ThemeService.IsDarkMode" DefaultScrollbar="true" />
+<MudThemeProvider Theme="@ThemeService.CurrentTheme" IsDarkMode="@ThemeService.IsDarkMode" DefaultScrollbar="true" />
 
 <div class="@ThemeService.GetThemeCssClass()" data-theme="@ThemeService.GetThemeDataAttribute()">
     @ChildContent

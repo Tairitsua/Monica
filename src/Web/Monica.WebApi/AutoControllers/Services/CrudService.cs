@@ -1,10 +1,9 @@
-using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.DynamicLinq;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Application.Abstractions;
@@ -23,6 +22,7 @@ using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Tool.Extensions;
 using Monica.WebApi.AutoControllers.Abstractions;
 using Monica.WebApi.AutoControllers.Models;
+using Monica.WebApi.AutoControllers.Services.Support;
 
 namespace Monica.WebApi.AutoControllers.Services;
 
@@ -45,6 +45,9 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
     where TEntity : class, IEntity<TKey>
     where TRow : IEntityDto<TKey>
 {
+    private static readonly MethodInfo _readFieldRowsMethod = typeof(CrudService<TEntity, TKey, TDetail, TRow, TQuery>)
+        .GetMethod(nameof(ReadFieldRowsAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
+
     /// <summary>Gets the model query operator for entity filtering and field projection.</summary>
     protected IModelQuery<TEntity> ModelQuery => CachedServiceProvider.GetRequiredService<IModelQuery<TEntity>>();
 
@@ -177,6 +180,10 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         ct.ThrowIfCancellationRequested();
         ApplyHostPagingDefaults(input);
         var distinct = (input as IHasRequestFeature)?.GetSetting()?.FeatureFlags?.HasFlag(ERequestFeature.Distinct) is true;
+        if (distinct && input is IHasRequestKeysetPage cursor && cursor.HasUsingKeyset())
+            throw new ModelQueryNormalizationException("Distinct field pages use offset pagination.");
+
+        var projected = ModelQuery.SelectFields(distinct ? filtered : ApplySorting(filtered, input, selection), selection);
         int? total = null;
         if (!distinct && input is not IHasRequestPage { DisablePage: true })
         {
@@ -184,54 +191,53 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
             if (total == 0) return new Page<object>(0, []);
         }
 
-        IQueryable query;
+        var readRows = _readFieldRowsMethod.MakeGenericMethod(projected.ElementType)
+            .CreateDelegate<Func<IQueryable, TQuery, IReadOnlyList<QueryField>, bool, int?, CancellationToken, Task<Page<object>>>>();
+        return await readRows(projected, input, fields, distinct, total, ct);
+    }
+
+    private static async Task<Page<object>> ReadFieldRowsAsync<TFieldRow>(IQueryable projected, TQuery input,
+        IReadOnlyList<QueryField> fields, bool distinct, int? total, CancellationToken ct) where TFieldRow : class
+    {
+        var query = (IQueryable<TFieldRow>)projected;
         if (distinct)
         {
-            if (input is IHasRequestKeysetPage cursor && cursor.HasUsingKeyset())
-                throw new ModelQueryNormalizationException("Distinct field pages use offset pagination.");
-
-            var tuples = ModelQuery.SelectFields(filtered, selection).Distinct();
-            query = OrderDistinctFields(tuples, input, fields);
+            var tuples = query.Distinct();
+            query = QueryableSorting.ApplySorting(tuples, GetDistinctSorting(input, fields));
             total = await tuples.CountAsync(ct);
-        }
-        else
-        {
-            query = ModelQuery.SelectFields(ApplySorting(filtered, input, selection), selection);
         }
 
         var (offset, limit, _, _) = GetPagingWindow(input);
         if (offset is { } skip) query = query.Skip(skip);
         if (limit is { } take) query = query.Take(take);
 
-        var rows = await query.ToDynamicListAsync(ct);
+        var rows = await query.ToListAsync(ct);
         return new Page<object>(total ?? rows.Count, rows);
     }
 
-    private static IQueryable OrderDistinctFields(IQueryable tuples, TQuery input, IReadOnlyList<QueryField> fields)
+    private static string GetDistinctSorting(TQuery input, IReadOnlyList<QueryField> fields)
     {
         var order = new List<string>();
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (input is IHasRequestSorting { Sorting: { } sorting })
         {
-            foreach (var segment in sorting.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            foreach (var (path, descending) in QueryableSorting.ParseClauses(sorting))
             {
-                var parts = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 var field = fields.FirstOrDefault(candidate =>
-                    candidate.ReflectionName.Equals(parts[0], StringComparison.OrdinalIgnoreCase)
-                    || candidate.QueryNames.Contains(parts[0], StringComparer.OrdinalIgnoreCase)
+                    candidate.ReflectionName.Equals(path, StringComparison.OrdinalIgnoreCase)
+                    || candidate.QueryNames.Contains(path, StringComparer.OrdinalIgnoreCase)
                     || string.Equals(string.Join('.', (candidate.NavigationProperties?.Select(p => p.PropertyName) ?? [])
-                        .Append(candidate.ReflectionName)), parts[0], StringComparison.OrdinalIgnoreCase));
-                var direction = parts.Length == 1 ? "asc" : parts[1].ToLowerInvariant();
-                if (field is null || parts.Length > 2 || direction is not ("asc" or "ascending" or "desc" or "descending"))
-                    throw new ModelQueryNormalizationException($"Distinct sorting must name a selected field with an optional direction: {segment}.");
+                        .Append(candidate.ReflectionName)), path, StringComparison.OrdinalIgnoreCase));
+                if (field is null)
+                    throw new ModelQueryNormalizationException($"Distinct sorting must name a selected field with an optional direction: {path}.");
 
-                if (used.Add(field.ReflectionName)) order.Add($"{field.ReflectionName} {direction}");
+                if (used.Add(field.ReflectionName)) order.Add($"{field.ReflectionName} {(descending ? "desc" : "asc")}");
             }
         }
 
         // The complete tuple is unique. Its remaining members break ties before offset paging.
         order.AddRange(fields.Select(field => field.ReflectionName).Where(used.Add));
-        return tuples.OrderBy(string.Join(", ", order));
+        return string.Join(", ", order);
     }
 
     private async Task<Page<TItem>> ReadProjectedPageAsync<TItem>(TQuery input, IQueryable<TEntity> filtered,
@@ -240,6 +246,7 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         ct.ThrowIfCancellationRequested();
         ApplyHostPagingDefaults(input);
 
+        var window = ApplySorting(filtered, input);
         int? total = null;
         if (input is not IHasRequestPage { DisablePage: true } && !ShouldSkipEntityCount(input))
         {
@@ -247,7 +254,6 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
             if (total == 0) return new Page<TItem>(0, []);
         }
 
-        var window = ApplySorting(filtered, input);
         var (offset, limit, currentPage, pageSize) = GetPagingWindow(input);
         if (offset is { } skip) window = window.Skip(skip);
         if (limit is { } take) window = window.Take(take);
@@ -419,7 +425,7 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
     {
         var keyset = input as IHasRequestKeysetPage;
         var hasCursor = keyset?.HasUsingKeyset() == true;
-        if (input is IHasRequestSorting { Sorting: { } sorting } && !string.IsNullOrWhiteSpace(sorting))
+        if (input is IHasRequestSorting { Sorting: { } sorting })
         {
             query = ApplyRequestedSorting(query, sorting);
             if (ShouldApplyStablePaginationSorting(input)) query = ApplyStablePaginationSorting(query, sorting);
@@ -436,7 +442,7 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
 
     /// <summary>Applies explicit client ordering as the query's primary order.</summary>
     protected virtual IQueryable<TEntity> ApplyRequestedSorting(IQueryable<TEntity> query, string sorting)
-        => query.OrderBy(sorting);
+        => QueryableSorting.ApplySorting(query, sorting);
 
     /// <summary>Adds the entity key as a deterministic tie-breaker when the explicit ordering omits it.</summary>
     protected virtual IQueryable<TEntity> ApplyStablePaginationSorting(IQueryable<TEntity> query, string sorting)
@@ -449,19 +455,8 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         => input is IHasRequestLimitedResult and not IHasRequestPage { DisablePage: true };
 
     /// <summary>Determines whether the explicit ordering contains the entity key.</summary>
-    protected virtual bool ContainsEntityIdSorting(string sorting)
-    {
-        foreach (var segment in sorting.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var tokens = segment.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (tokens.Length > 0 && string.Equals(tokens[0], nameof(IEntity<TKey>.Id), StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    protected virtual bool ContainsEntityIdSorting(string sorting) => QueryableSorting.ParseClauses(sorting)
+        .Any(clause => clause.Path.Equals(nameof(IEntity<TKey>.Id), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Orders by descending creation time when available, followed by descending entity key.</summary>
     protected virtual IQueryable<TEntity> ApplyDefaultSorting(IQueryable<TEntity> query)

@@ -1,0 +1,8 @@
+.sw-sheet-breadcrumb { display:flex; align-items:center; flex-wrap:wrap; gap:6px; color:var(--mud-palette-text-secondary); font-size:12px; }
+.sw-sheet-breadcrumb button { background:transparent; border:0; padding:0; color:var(--mud-palette-primary); font:500 12px var(--mo-font-family-mono,monospace); cursor:pointer; overflow-wrap:anywhere; min-width:0; }
+.sw-sheet-stack { display:flex; flex-direction:column; gap:14px; min-width:0; flex-shrink:0; }
+.sw-sheet-stack > *, .sw-sheet-stack ::deep > * { flex-shrink:0; }
+.sw-sheet-stack ::deep .mo-markdown-body p:last-child { margin-bottom:0; }
+.sw-sheet-stack ::deep .mo-markdown-body > p:only-child { margin:0; }
+.sw-sheet-stack h3 { font-size:13px; font-weight:600; }
+

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.OpenApi;
 using Monica.Core.Execution;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution.Mvc;
@@ -17,7 +18,7 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Swashbuckle.AspNetCore.Swagger;
+using Monica.WebApi.Swagger.Abstractions;
 using Xunit;
 
 namespace Test.Monica.Application.Validation;
@@ -28,12 +29,17 @@ public sealed class RequestRejectionTests
     public async Task OpenApi_WhenUsingAlias_ShouldDescribeTypedErrorAndMappedFailures()
     {
         await using var host = await new ApiFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var document = await host.Services.GetRequiredService<IAsyncSwaggerProvider>().GetSwaggerAsync("v1");
+        var document = await host.Services.GetRequiredService<ISwaggerDocumentProvider>().GetDocumentAsync("v1", TestContext.Current.CancellationToken);
         var schemas = document.Components!.Schemas!.Values;
         Assert.Contains(schemas, schema => schema.Properties?.ContainsKey("code") == true &&
             schema.Properties.ContainsKey("metadata") &&
             schema.Properties["metadata"].Properties?.ContainsKey("error") == true);
         Assert.Contains(schemas, schema => schema.Required?.Contains("traceId") == true && schema.Required.Contains("code"));
+        var envelope = schemas.First(schema => schema.Properties?.ContainsKey("code") == true &&
+            schema.Properties.ContainsKey("metadata"));
+        var error = Assert.IsType<OpenApiSchemaReference>(envelope.Properties!["metadata"].Properties!["error"]);
+        Assert.Equal(typeof(ResultError).FullName, error.Reference.Id);
+        Assert.NotNull(error.Target);
         var operation = document.Paths["/ingress/api/body"].Operations!.Values.Single();
         Assert.Contains("503", operation.Responses!.Keys);
         Assert.Contains("415", operation.Responses.Keys);

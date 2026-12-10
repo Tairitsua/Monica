@@ -29,7 +29,7 @@ The native Medallion adapter does not add an app ID or process ID to the normali
 
 `LeaseDuration` is provider-specific: the in-process and Medallion adapters do not apply it. Configure expiry and renewal through the selected Medallion provider's own options. Disposing a handle releases the provider resource; it does not prove that ownership lasted until disposal.
 
-`IDistributedLockHandle.HandleLostToken` reports loss of an acquired lock when the provider supports observation. The Medallion adapter forwards the exact native token; obtaining it can start backend monitoring. Read it while the handle is held. In-process handles return `CancellationToken.None`. Local semaphores have no independent lease expiry. A non-cancelable token does not guarantee continuing ownership.
+`IDistributedLockHandle.HandleLostToken` reports loss of an acquired lock when the provider supports observation. The Medallion adapter forwards the exact native token; obtaining it can start backend monitoring. Read it while the handle is held. In-process handles return `CancellationToken.None`; disposing an in-process handle more than once does not release a subsequent owner. Local semaphores have no independent lease expiry. A non-cancelable token does not guarantee continuing ownership.
 
 For long operations, link caller cancellation with this signal and forward the combined token through protected work. This example accepts application-owned work as a callback; that callback must also observe the token before its durable commit or cursor update:
 

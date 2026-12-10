@@ -8,9 +8,9 @@
     --mo-markdown-inline-code-background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
 }
 
-:root[data-theme="hermes-teal-light"] .mo-markdown-style-default .mud-markdown-body,
-:root[data-theme="hermes-teal-dark"] .mo-markdown-style-default .mud-markdown-body,
-.mo-theme-hermes-teal-light .mo-markdown-style-default .mud-markdown-body,
-.mo-theme-hermes-teal-dark .mo-markdown-style-default .mud-markdown-body {
-    font-family: 'Mondwest', 'Noto Serif SC', Georgia, serif;
+:root[data-theme="hermes-teal-light"] .mo-markdown-style-default .mo-markdown-body,
+:root[data-theme="hermes-teal-dark"] .mo-markdown-style-default .mo-markdown-body,
+.mo-theme-hermes-teal-light .mo-markdown-style-default .mo-markdown-body,
+.mo-theme-hermes-teal-dark .mo-markdown-style-default .mo-markdown-body {
+    font-family: 'MoHermesBody', 'Noto Serif SC', sans-serif;
 }

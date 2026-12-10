@@ -1,0 +1,101 @@
+@inherits SwaggerWorkbenchComponent
+@inject IOptions<ModuleShellUIOption> ShellOptions
+
+<header class="sw-topbar">
+    <div class="sw-topbar__left">
+        <MudIconButton id="sw-rail-toggle" Icon="@MoIcons.Menu" Size="Size.Small" Class="mo-vl-icon-button" title="@L["Top:ToggleRail"]" aria-label="@L["Top:ToggleRail"]" OnClick="Work.ToggleRailAsync" />
+        @if (Work.Shell.IsFocusMode)
+        {
+            @if (Work.HomeHref is { } home)
+            {
+                <a class="sw-brand" href="@home" title="@L["Top:Home"]"><span class="sw-brand-mark"><MonicaIcon Size="28px" /></span><span class="sw-brand__title">@ShellOptions.Value.GetAppName()</span></a>
+                <MudButton Class="mo-vl-button sw-home-btn" Href="@home" StartIcon="@MoIcons.ArrowLeft" Size="Size.Small">@L["Top:Home"]</MudButton>
+            }
+            else
+            {
+                <div class="sw-brand"><span class="sw-brand-mark"><MonicaIcon Size="28px" /></span><span class="sw-brand__title">@ShellOptions.Value.GetAppName()</span></div>
+            }
+        }
+        <div class="sw-doc-select">
+            <MudSelect T="string" Value="@SelectedDocument" ValueChanged="SelectDocument" Dense="true" Variant="Variant.Outlined"
+                       Class="mo-select-compact" PopoverClass="mo-select-compact-popover" AdornmentIcon="@MoIcons.ChevronDown" aria-label="@L["Top:Document"]">
+                @if (Work.Index.DocumentNames.Count > 1)
+                {
+                    <MudSelectItem T="string" Value="@AllKey">@L["Top:AllDocuments"]</MudSelectItem>
+                }
+                @foreach (var name in Work.Index.DocumentNames)
+                {
+                    <MudSelectItem T="string" Value="@name">@(Work.Index.Snapshots.FirstOrDefault(item => item.Name == name)?.Document?.Title ?? name)</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+        @if (Session.View != SwaggerWorkbenchView.AllDocs && Work.ActiveDocument is { } doc)
+        {
+            <div class="sw-server-select">
+                <MudSelect T="int" Value="@Session.GetServer(doc.Name)" ValueChanged="@((int value) => { Session.SetServer(doc.Name, value); Work.Changed(); })"
+                           Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
+                           AdornmentIcon="@MoIcons.ChevronDown" aria-label="@L["Top:Server"]">
+                    @if (doc.Servers.Length == 0)
+                    {
+                        <MudSelectItem T="int" Value="0">@Work.Navigation.BaseUri</MudSelectItem>
+                    }
+                    @for (var index = 0; index < doc.Servers.Length; index++)
+                    {
+                        var serverIndex = index;
+                        <MudSelectItem T="int" Value="@serverIndex">@doc.Servers[serverIndex].Url</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        }
+        <div class="sw-custom-nav">
+            @foreach (var button in Buttons.Take(2))
+            {
+                <MudButton Class="mo-vl-button sw-hide-md" Size="Size.Small" Href="@Link(button)" title="@button.Description">@button.Name</MudButton>
+            }
+            @if (Buttons.Length > 2)
+            {
+                <MudMenu Label="@L["Top:More"]" Class="mo-vl-button sw-more-wide" Size="Size.Small" EndIcon="@MoIcons.ChevronDown">
+                    @foreach (var button in Buttons.Skip(2))
+                    {
+                        <MudMenuItem Href="@Link(button)" title="@button.Description">@button.Name</MudMenuItem>
+                    }
+                </MudMenu>
+            }
+            @if (Buttons.Length > 0)
+            {
+                <MudMenu Icon="@MoIcons.MoreHorizontal" Class="mo-vl-icon-button sw-more-narrow" Size="Size.Small" AriaLabel="@L["Top:More"]">
+                    @foreach (var button in Buttons)
+                    {
+                        <MudMenuItem Href="@Link(button)" title="@button.Description">@button.Name</MudMenuItem>
+                    }
+                </MudMenu>
+            }
+        </div>
+    </div>
+    <div class="sw-topbar__right">
+        @if (Session.View != SwaggerWorkbenchView.AllDocs && Work.ActiveDocument is { } current)
+        {
+            <button class="sw-top-action" title="@L["Top:RawJson"]" @onclick="@(() => Work.OpenRawJson(current))"><MoIcon Icon="@MoIcons.Code" Size="16px" /><span class="sw-action-label">JSON</span></button>
+            <button class="sw-top-action @(Session.HasAuthorization(current.Name) ? "sw-authorized" : null)" title="@L["Top:Authorize"]" @onclick="@(() => Work.OpenAuth(current.Name))"><MoIcon Icon="@MoIcons.Lock" Size="16px" /><span class="sw-action-label">@(Session.HasAuthorization(current.Name) ? L["Top:Authorized"] : L["Top:Authorize"])</span></button>
+        }
+        @if (Work.Shell.IsFocusMode)
+        {
+            <button class="sw-top-action" title="@L["Top:QuickSearch"]" @onclick="Work.OpenQuickSearchAsync"><MoIcon Icon="@MoIcons.Search" Size="16px" /><kbd class="sw-action-label">Ctrl+K</kbd></button>
+            <ThemeSelector />
+            <CultureSelector />
+            <button class="sw-top-action sw-show-shell" title="@L["Top:ShowNavigation"]" aria-label="@L["Top:ShowNavigation"]" @onclick="Work.Shell.ToggleFocusMode"><MoIcon Icon="@MoIcons.ExpandSidebar" Size="16px" /><span class="sw-action-label">@L["Top:ShowNavigation"]</span></button>
+        }
+    </div>
+</header>
+
+@code {
+    private const string AllKey = "";
+    private string SelectedDocument => Session.View == SwaggerWorkbenchView.AllDocs ? AllKey : Session.ActiveDocument ?? AllKey;
+    private SwaggerNavigationButton[] Buttons => Work.Configuration.NavigationButtons.Where(button => button.Enabled && Link(button) is not null).OrderBy(button => button.Order).ToArray();
+    private string? Link(SwaggerNavigationButton button) => SwaggerWorkbenchLinks.Resolve(Work.Navigation.BaseUri, button.Path);
+    private void SelectDocument(string value)
+    {
+        if (value == AllKey) Work.ShowAll(); else Work.ShowDocument(value);
+    }
+}
+

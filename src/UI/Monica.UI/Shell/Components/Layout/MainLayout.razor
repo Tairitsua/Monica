@@ -3,43 +3,62 @@
 @inherits LayoutComponentBase
 @inject ThemeState ThemeService
 @inject ShellState Shell
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-    <div class="mo-layout" data-theme="@ThemeService.GetThemeDataAttribute()"
-         data-layout="@(Shell.Layout == Monica.UI.Shell.Models.ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")"
-         data-sidebar-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()">
+<div class="mo-layout" data-theme="@ThemeService.GetThemeDataAttribute()"
+     data-layout="@(Shell.Layout == Monica.UI.Shell.Models.ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")"
+     data-sidebar-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()"
+     data-focus-mode="@Shell.IsFocusMode.ToString().ToLowerInvariant()">
+    @if (!Shell.IsFocusMode)
+    {
         <NavBar />
-        <div class="mo-main-content">
-            <main class="mo-body-content">
-                @Body
-            </main>
-        </div>
+    }
+    <div class="mo-main-content" @key="MAIN_CONTENT_KEY">
+        <main class="mo-body-content">
+            @Body
+        </main>
     </div>
-
+    @if (Shell.IsFocusMode && !Shell.ActivePageOwnsFocusExit)
+    {
+        <button type="button" class="mo-focus-exit-pill" @onclick="Shell.ToggleFocusMode">
+            <MoIcon Icon="@MoIcons.Minimize" Size="14px" />
+            @L["Layout:ExitFocus"] <kbd>Alt+Shift+F</kbd>
+        </button>
+    }
+</div>
 
 @code {
+    private const string MAIN_CONTENT_KEY = "shell-main";
     private readonly ComponentRenderTracker _renderTracker = new();
+    private NavigationSearchInteropSession<MainLayout>? _shortcut;
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
         ThemeService.OnThemeChanged += HandleThemeChanged;
         Shell.OnChanged += HandleThemeChanged;
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? Shell.InitializeAsync() : Task.CompletedTask;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        _shortcut = new NavigationSearchInteropSession<MainLayout>(JS, this);
+        await Task.WhenAll(Shell.InitializeAsync(), _shortcut.InitializeAsync("observeFocusShortcut"));
+    }
+
+    [JSInvokable]
+    public Task ToggleFocusAsync() => InvokeAsync(Shell.ToggleFocusMode);
 
     public async ValueTask DisposeAsync()
     {
         ThemeService.OnThemeChanged -= HandleThemeChanged;
         Shell.OnChanged -= HandleThemeChanged;
+        if (_shortcut is not null)
+            await _shortcut.DisposeAsync();
         await _renderTracker.CompleteAsync();
     }
 
-    private void HandleThemeChanged()
-    {
-        _renderTracker.Queue(() => InvokeAsync(StateHasChanged));
-    }
+    private void HandleThemeChanged() => _renderTracker.Queue(() => InvokeAsync(StateHasChanged));
 }
-

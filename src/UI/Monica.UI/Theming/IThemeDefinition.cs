@@ -23,7 +23,7 @@ public interface IThemeDefinition
     string Description { get; }
     
     /// <summary>
-    /// Creates a MudBlazor theme, including code-highlight colors on Markdown palettes.
+    /// Creates the MudBlazor theme palettes, typography, shadows, and layout defaults.
     /// </summary>
     /// <returns>Configured MudTheme instance</returns>
     MudTheme CreateTheme();

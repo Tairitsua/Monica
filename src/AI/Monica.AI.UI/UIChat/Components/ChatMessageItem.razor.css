@@ -14,7 +14,7 @@
 .assistant-message .message-content { display: flex; flex-direction: column; gap: 10px; }
 .assistant-avatar { margin-top: 2px; }
 .message-prose { min-width: 0; }
-.message-prose ::deep .mud-markdown-body {
+.message-prose ::deep .mo-markdown-body {
     display: flex;
     flex-direction: column;
     gap: 9px;
@@ -23,10 +23,9 @@
     font-size: 13.5px;
     line-height: 1.7;
 }
-/* MudBlazor Markdown sets paragraph and list margins with !important. The chat thread owns its spacing. */
-.message-prose ::deep .mud-markdown-body > :is(p, ol, ul, h1, h2, h3, h4, h5, h6, blockquote, pre),
-.message-prose ::deep .mud-markdown-body :is(li, td, th) > p { margin-block: 0 !important; }
-.message-prose ::deep .mo-markdown-style-default .mud-markdown-body > h1 { border: 0; padding: 0; }
+.message-prose ::deep .mo-markdown-body > :is(p, ol, ul, h1, h2, h3, h4, h5, h6, blockquote, pre, .mo-markdown-code-block, .mo-markdown-fence, .mud-simple-table, .mud-divider),
+.message-prose ::deep .mo-markdown-body :is(li, td, th) > p { margin-block: 0; }
+.message-prose ::deep .mo-markdown-style-default .mo-markdown-body > h1 { border: 0; padding: 0; }
 .message-prose ::deep [data-chat-citation] {
     border-radius: 4px;
     padding: 0 6px;
@@ -34,26 +33,26 @@
     color: var(--mud-palette-text-primary);
     font: 400 12px var(--mo-font-family-mono, monospace);
 }
-.message-prose ::deep .mud-link[role=link]:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
-.message-prose ::deep .mud-markdown-body :is(p, li) { font-size: inherit; line-height: inherit; }
-.message-prose ::deep .mud-markdown-body :is(h1, h2, h3, h4, h5, h6) { font-size: 1.08em; line-height: 1.5; font-weight: 600; }
-.message-prose ::deep .mud-markdown-body :is(ul, ol) { padding-inline-start: 22px; }
-.message-prose ::deep .mud-markdown-body li + li { margin-block-start: 5px; }
-.message-prose ::deep .mud-markdown-body :not(pre) > code:not(.hljs) {
+.message-prose ::deep a.mud-link:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 2px; }
+.message-prose ::deep .mo-markdown-body :is(p, li) { font-size: inherit; line-height: inherit; }
+.message-prose ::deep .mo-markdown-body :is(h1, h2, h3, h4, h5, h6) { font-size: 1.08em; line-height: 1.5; font-weight: 600; }
+.message-prose ::deep .mo-markdown-body :is(ul, ol) { padding-inline-start: 22px; }
+.message-prose ::deep .mo-markdown-body li + li { margin-block-start: 5px; }
+.message-prose ::deep .mo-markdown-body :not(pre) > code {
     padding: 1px 5px;
     border-radius: 4px;
     background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-primary) !important;
+    color: var(--mud-palette-text-primary);
     margin: 0;
     font-size: 12px;
 }
-.message-prose ::deep .mud-markdown-body > .mud-simple-table { border-radius: var(--mo-radius-tile, 8px); box-shadow: 0 0 0 1px var(--mud-palette-lines-default); overflow: hidden; }
-.message-prose ::deep .mud-markdown-body table { width: 100%; margin: 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.7; }
-.message-prose ::deep .mud-markdown-body .mud-simple-table table :is(th, td) { padding: 8px 12px; border: 0; border-bottom: 1px solid var(--mud-palette-divider); vertical-align: top; }
-.message-prose ::deep .mud-markdown-body .mud-simple-table table th { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 600; text-align: start; }
-.message-prose ::deep .mud-markdown-body .mud-simple-table table tbody tr { background: var(--mud-palette-surface); }
-.message-prose ::deep .mud-markdown-body .mud-simple-table table tbody tr:last-child td { border-bottom: 0; }
-.message-prose ::deep .mud-markdown-body .mud-simple-table table p { margin: 0; }
+.message-prose ::deep .mo-markdown-body > .mud-simple-table { border-radius: var(--mo-radius-tile, 8px); box-shadow: 0 0 0 1px var(--mud-palette-lines-default); overflow: hidden; }
+.message-prose ::deep .mo-markdown-body table { width: 100%; margin: 0; border-collapse: collapse; font-size: 12.5px; line-height: 1.7; }
+.message-prose ::deep .mo-markdown-body .mud-simple-table table :is(th, td) { padding: 8px 12px; border: 0; border-bottom: 1px solid var(--mud-palette-divider); vertical-align: top; }
+.message-prose ::deep .mo-markdown-body .mud-simple-table table th { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 600; text-align: start; }
+.message-prose ::deep .mo-markdown-body .mud-simple-table table tbody tr { background: var(--mud-palette-surface); }
+.message-prose ::deep .mo-markdown-body .mud-simple-table table tbody tr:last-child td { border-bottom: 0; }
+.message-prose ::deep .mo-markdown-body .mud-simple-table table p { margin: 0; }
 .message-footer {
     display: flex;
     flex-wrap: wrap;

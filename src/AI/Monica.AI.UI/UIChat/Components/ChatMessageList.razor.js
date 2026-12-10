@@ -58,26 +58,15 @@ export function initAutoScroll(element) {
         }, 16);
     };
 
-    // The Markdown command renderer supplies clickable spans without a native Tab stop.
-    const commandLink = '.message-prose .mud-link:not([href])';
-    const markCommandLinks = () => {
-        for (const link of element.querySelectorAll(commandLink)) {
-            if (link.hasAttribute('tabindex')) continue;
-            link.tabIndex = 0;
-            link.setAttribute('role', 'link');
-            if (link.textContent.trim().toLowerCase().endsWith('.md')) link.setAttribute('data-chat-citation', '');
+    const markCitationLinks = () => {
+        for (const link of element.querySelectorAll('.message-prose a.mud-link[href]')) {
+            link.toggleAttribute('data-chat-citation', link.textContent.trim().toLowerCase().endsWith('.md'));
         }
     };
-    const activateCommandLink = event => {
-        if (event.key !== 'Enter' || !event.target.matches(commandLink)) return;
-        event.preventDefault();
-        event.target.click();
-    };
 
-    markCommandLinks();
-    element.addEventListener('keydown', activateCommandLink);
+    markCitationLinks();
     const observer = new MutationObserver(() => {
-        markCommandLinks();
+        markCitationLinks();
         scheduleStickyScroll();
     });
     const resizeObserver = new ResizeObserver(() => {
@@ -118,7 +107,6 @@ export function initAutoScroll(element) {
         disposed = true;
         removalObserver.disconnect();
         element.removeEventListener('scroll', handleScroll);
-        element.removeEventListener('keydown', activateCommandLink);
         observer.disconnect();
         resizeObserver.disconnect();
         if (resizeFrame !== null) {

@@ -86,7 +86,10 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                 if (typeof(IDictionary).IsAssignableFrom(p.PropertyType)) continue;
 
                 // Determine whether the property should be treated as a navigation property.
-                if (p.PropertyType.GetGenericUnderlyingType() is { IsClass: true } underlyingType && underlyingType != typeof(string))
+                var underlyingType = p.PropertyType.IsArray ? p.PropertyType.GetElementType()!
+                    : p.PropertyType.IsGenericType && p.PropertyType.IsAssignableTo(typeof(IEnumerable))
+                        ? p.PropertyType.GetGenericArguments()[0] : p.PropertyType;
+                if (underlyingType.IsClass && underlyingType != typeof(string))
                 {
                     if (!navigatedTypeNames.Add(underlyingType)) continue;
                     ExtractFieldInfo(GetQueryFieldTypes(underlyingType), p, previousNavigateTuples?.ToList());

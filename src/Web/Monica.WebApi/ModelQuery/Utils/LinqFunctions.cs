@@ -1,14 +1,11 @@
-using System.Linq.Dynamic.Core.CustomTypeProviders;
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 
 namespace Monica.WebApi.ModelQuery.Utils;
 
 /// <summary>
-/// Used by DynamicLinq to generate lambda expressions.
+/// Implements LIKE for in-memory model queries.
 /// </summary>
-[DynamicLinqType]
 internal static class LinqToObjectFunctions
 {
     /// <summary>
@@ -157,17 +154,4 @@ internal static class LinqToObjectFunctions
 
     #endregion
 
-}
-
-
-/// <summary>
-/// Used by DynamicLinq to generate lambda expressions.
-/// </summary>
-[DynamicLinqType]
-internal static class LinqToSqlFunctions
-{
-    public static bool Like(
-        string? matchExpression,
-        string? pattern)
-        => EF.Functions.Like(matchExpression, pattern);
 }

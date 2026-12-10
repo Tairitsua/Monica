@@ -16,5 +16,5 @@ internal interface IModelQueryValueConverter
     /// <param name="features">Additional condition features that affect conversion.</param>
     /// <exception cref="ModelQueryValueConversionException">Thrown when the value cannot be converted.</exception>
     /// <returns>The converted value.</returns>
-    dynamic? ConvertEntrance(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features);
+    object ConvertEntrance(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features);
 }

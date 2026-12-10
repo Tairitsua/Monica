@@ -1,0 +1,101 @@
+@inherits SwaggerWorkbenchComponent
+@inject IPageCatalog PageCatalog
+@inject PageAccessEvaluator PageAccess
+@inject ILocalizationCatalog LocalizationCatalog
+
+@{ var results = Results; }
+<MudDialog Visible="@Open" VisibleChanged="@OpenChanged" Options="@DialogOptions" Class="mo-vl-dialog mo-vl-dialog--wide" ContentClass="pa-0" DefaultFocus="DefaultFocus.FirstChild">
+    <DialogContent>
+        <div class="sw-quick-search">
+            <div class="sw-quick-input">
+                <MoIcon Icon="@MoIcons.Search" Size="20px" />
+                <input type="search" autofocus placeholder="@L["Search:Placeholder"]" aria-label="@L["Search:Placeholder"]" spellcheck="false"
+                       @bind="_query" @bind:event="oninput" @bind:after="ResetIndex" @onkeydown="HandleKeys" />
+                <button class="sw-quick-escape" @onclick="Close">Esc</button>
+            </div>
+            <div class="sw-quick-toolbar">
+                <div class="sw-quick-segments">
+                    @foreach (var filter in Filters)
+                    {
+                        <button aria-pressed="@(_filter == filter.Index ? "true" : "false")" @onclick="@(() => { _filter = filter.Index; ResetIndex(); })">@filter.Label</button>
+                    }
+                </div>
+                <span>@L["Search:Matches", results.Length]</span>
+            </div>
+            <div class="sw-quick-results" role="listbox" aria-label="@L["Top:QuickSearch"]">
+                @if (_loading) { <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /><p>@L["Page:Loading"]</p></MoContentState> }
+                else if (results.Length == 0) { <MoContentState><p>@L["Search:NoResults"]</p></MoContentState> }
+                else
+                {
+                    @for (var i = 0; i < results.Length; i++)
+                    {
+                        var index = i;
+                        var result = results[index];
+                        <button type="button" class="sw-quick-result m-role @MethodClass(result.Method ?? "") @(index == _selected ? "is-selected" : null)" role="option" title="@(result.Kind == 2 ? result.Key : null)" aria-selected="@(index == _selected ? "true" : "false")" @onclick="@(() => SelectAsync(result))">
+                            @if (result.Method is { } method) { <span class="sw-method-badge">@method</span> } else { <MoIcon Icon="@(result.Kind == 2 ? MoIcons.Code : MoIcons.Book)" Size="20px" /> }
+                            <span><strong>@result.Title</strong><small>@result.Detail</small></span><span class="sw-quick-doc">@result.Document</span>
+                        </button>
+                    }
+                }
+            </div>
+            <div class="sw-quick-footer"><span>↑ ↓ @L["Search:Navigate"]</span><span>↵ @L["Search:Open"]</span></div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    private static readonly DialogOptions DialogOptions = new() { CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = false, Position = DialogPosition.TopCenter };
+    private readonly List<SearchResult> _pages = [];
+    private int _filter, _selected;
+    private string _query = "";
+    private bool _previousOpen, _loading;
+    private (int Index, string Label)[] Filters => [(0, L["Search:All"]), (1, L["Search:Apis"]), (2, L["Rail:Schemas"]), (3, L["Search:Pages"])];
+    private SearchResult[] Results => Work.Index.Snapshots.Where(item => item.Document is not null)
+        .SelectMany(item => item.Document!.Operations.Select(op => new SearchResult(1, op.Title, op.Path, item.Name, op.OperationKey, op.Method))
+            .Concat(item.Document.Schemas.Keys.Select(name => new SearchResult(2, SwaggerDocumentProjector.FormatSchemaDisplayName(name), item.Document.Title, item.Name, name))))
+        .Concat(_pages).Where(item => (_filter == 0 || item.Kind == _filter) &&
+            (string.IsNullOrWhiteSpace(_query) || new[] { item.Title, item.Detail, item.Document, item.Method, item.Kind == 2 ? item.Key : null }.Any(value => value?.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase) == true)))
+        .Take(100).ToArray();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var opening = Open && !_previousOpen;
+        _previousOpen = Open;
+        if (!opening) return;
+        _loading = true;
+        _query = "";
+        _filter = _selected = 0;
+        _pages.Clear();
+        await Work.Index.EnsureAllLoadedAsync();
+        foreach (var item in PageCatalog.GetNavItems())
+        {
+            if (item.Href.Contains('{') || !await PageAccess.IsRouteAuthorizedAsync(item.Page.ComponentType)) continue;
+            _pages.Add(new SearchResult(3, item.ResolveText(LocalizationCatalog), "/" + item.Href, "", item.Href));
+        }
+        _loading = false;
+    }
+
+    private void ResetIndex() => _selected = 0;
+    private async Task HandleKeys(KeyboardEventArgs args)
+    {
+        if (args.IsComposing) return;
+        var results = Results;
+        if (args.Key == "ArrowDown" && results.Length > 0) _selected = Math.Min(results.Length - 1, _selected + 1);
+        else if (args.Key == "ArrowUp") _selected = Math.Max(0, _selected - 1);
+        else if (args.Key == "Enter" && results.Length > _selected) await SelectAsync(results[_selected]);
+        else if (args.Key == "Escape") await Close();
+    }
+
+    private Task Close() => OpenChanged.InvokeAsync(false);
+    private async Task SelectAsync(SearchResult result)
+    {
+        await Close();
+        if (result.Kind == 1) Work.ShowOperation(result.Document, result.Key);
+        else if (result.Kind == 2) Work.ShowSchema(result.Document, result.Key);
+        else Work.Navigation.NavigateTo(result.Key);
+    }
+    private sealed record SearchResult(int Kind, string Title, string Detail, string Document, string Key, string? Method = null);
+}
+

@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
-using JetBrains.Annotations;
 using Monica.Tool.Text;
 
 namespace Monica.Tool.Extensions;
@@ -63,7 +62,7 @@ public static class RegexExtensions
     /// <param name="pattern">The regular expression pattern to match.</param>
     /// <param name="options">A bitwise combination of the enumeration values that provide options for matching.</param>
     /// <returns><see langword="true" /> if the regular expression finds a match; otherwise, <see langword="false" />.</returns>
-    public static bool IsMatch(this string? input, [RegexPattern] string pattern, RegexOptions options = RegexOptions.None)
+    public static bool IsMatch(this string? input, [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, RegexOptions options = RegexOptions.None)
     {
         return input != null && Regex.IsMatch(input, pattern, options);
     }
@@ -75,7 +74,7 @@ public static class RegexExtensions
     /// <param name="pattern">The regular expression pattern to match.</param>
     /// <param name="options">A bitwise combination of the enumeration values that provide options for matching.</param>
     /// <returns>Not matched return <see cref="string.Empty"/>.</returns>
-    public static string Match(this string? input, [RegexPattern] string pattern, RegexOptions options = RegexOptions.None)
+    public static string Match(this string? input, [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, RegexOptions options = RegexOptions.None)
     {
         if (input == null) return "";
         var result = Regex.Match(input, pattern, options);
@@ -90,7 +89,7 @@ public static class RegexExtensions
     /// <param name="groupResult">The result of the matched group.</param>
     /// <returns>Not matched return <see langword="false"/>.</returns>
     public static bool MatchOnce(this string input,
-        [RegexPattern] string pattern,
+        [StringSyntax(StringSyntaxAttribute.Regex)] string pattern,
         [NotNullWhen(true)]out GroupCollection? groupResult,
         RegexOptions options = RegexOptions.None)
     {
@@ -112,7 +111,7 @@ public static class RegexExtensions
     /// <param name="replaceTo"></param>
     /// <returns>Not matched return <see langword="false"/>.</returns>
     public static bool MatchOnceThenReplace(this string input,
-        [RegexPattern] string pattern, out string replaced,
+        [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, out string replaced,
         [NotNullWhen(true)]out GroupCollection? groupResult,
         RegexOptions options = RegexOptions.None, string replaceTo = "")
     {
@@ -133,7 +132,7 @@ public static class RegexExtensions
     /// <param name="pattern">The regular expression pattern to match.</param>
     /// <param name="options">A bitwise combination of the enumeration values that provide options for matching.</param>
     /// <returns>If not matched ones will return empty list.</returns>
-    public static List<string> Matches(this string? input, [RegexPattern] string pattern, RegexOptions options = RegexOptions.None)
+    public static List<string> Matches(this string? input, [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, RegexOptions options = RegexOptions.None)
     {
         var list = new List<string>();
         if (string.IsNullOrEmpty(input)) return list;
@@ -150,7 +149,7 @@ public static class RegexExtensions
     /// <param name="options">A bitwise combination of the enumeration values that provide options for matching.</param>
     /// <param name="count">The maximum number of times the replacement can occur. if zero replace all.</param>
     /// <returns></returns>
-    public static string RegexReplace(this string input, [RegexPattern] string pattern, MatchEvaluator evaluator,
+    public static string RegexReplace(this string input, [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, MatchEvaluator evaluator,
         RegexOptions options = RegexOptions.None, int count = 0)
     {
         if (string.IsNullOrEmpty(input)) return input;
@@ -166,7 +165,7 @@ public static class RegexExtensions
     /// <param name="replacement">The replacement string.</param>
     /// <param name="count">The maximum number of times the replacement can occur. if zero replace all.</param>
     /// <returns></returns>
-    public static string RegexReplace(this string input, [RegexPattern] string pattern, string replacement = "",
+    public static string RegexReplace(this string input, [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, string replacement = "",
         RegexOptions options = RegexOptions.None, int count = 0)
     {
         if (string.IsNullOrEmpty(input)) return input;
@@ -183,7 +182,7 @@ public static class RegexExtensions
     /// <param name="regexOptions">Match using specified options, which can be combined bitwise</param>
     /// <returns></returns>
     public static List<string> MatchedGroupValues(this string? s,
-        [RegexPattern] string pattern, string groupName,
+        [StringSyntax(StringSyntaxAttribute.Regex)] string pattern, string groupName,
         RegexOptions regexOptions = RegexOptions.None)
     {
         var itemList = new List<string>();

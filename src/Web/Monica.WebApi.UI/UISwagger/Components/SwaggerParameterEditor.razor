@@ -1,0 +1,73 @@
+@inherits SwaggerWorkbenchComponent
+
+<div class="sw-param-row sw-param-flow">
+    <div class="sw-param-info">
+        <div class="sw-param-label">
+            <code>@Parameter.Name</code>
+            <span class="@(Parameter.Required ? "sw-req-mark" : "sw-optional-mark")">@(Parameter.Required ? L["Schema:Required"] : L["Schema:Optional"])</span>
+            <span class="sw-schema-type-pill">@Parameter.Schema.Type@(Parameter.Schema.Format is null ? "" : $" · {Parameter.Schema.Format}")</span>
+        </div>
+        @if (Parameter.Description is not null) { <div class="sw-param-desc"><MoMarkdown Value="@Parameter.Description" DisableHtml="true" EnableMermaid="false" /></div> }
+        @if (InputSchema.EnumValues.Length > 0)
+        {
+            <div class="sw-enum-list">
+                @foreach (var value in InputSchema.EnumValues)
+                {
+                    <span class="sw-enum-chip" title="@value.Label"><code>@value.Value</code>@if (!string.IsNullOrEmpty(value.Name) && value.Name != value.Value) { <span>@value.Name</span> }</span>
+                }
+            </div>
+        }
+    </div>
+    <div class="sw-param-control">
+        @if (Parameter.Location.Equals("Cookie", StringComparison.OrdinalIgnoreCase))
+        {
+            <div class="sw-muted">@L["Request:CookieReadOnly"]</div>
+        }
+        else
+        {
+            @for (var i = 0; i < Values.Count; i++)
+            {
+                var index = i;
+                <div class="sw-param-input-row @(IsArray ? "sw-array-row" : null)">
+                    <div class="sw-param-input-value">
+                        @if (InputSchema.EnumValues.Length > 0)
+                        {
+                            <MudSelect T="string" Value="@Values[index]" ValueChanged="@((string value) => Set(index, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@Parameter.Name">
+                                <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
+                                @foreach (var value in InputSchema.EnumValues) { <MudSelectItem T="string" Value="@value.Value">@value.Label</MudSelectItem> }
+                            </MudSelect>
+                        }
+                        else if (InputSchema.Type == "boolean")
+                        {
+                            <MudSelect T="string" Value="@Values[index]" ValueChanged="@((string value) => Set(index, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@Parameter.Name">
+                                <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
+                                <MudSelectItem T="string" Value="@("true")">true</MudSelectItem><MudSelectItem T="string" Value="@("false")">false</MudSelectItem>
+                            </MudSelect>
+                        }
+                        else
+                        {
+                            <input class="sw-input" type="text" aria-label="@Parameter.Name" spellcheck="false" value="@Values[index]" placeholder="@Parameter.Schema.Format" @oninput="@((ChangeEventArgs e) => Set(index, e.Value?.ToString() ?? ""))" />
+                        }
+                    </div>
+                    @if (IsArray)
+                    {
+                        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" Class="mo-vl-icon-button" aria-label="@L["Request:RemoveValue"]" OnClick="@(() => Remove(index))" />
+                    }
+                </div>
+            }
+            @if (IsArray) { <button class="sw-text-action" @onclick="Add"><MoIcon Icon="@MoIcons.Add" Size="14px" />@L["Request:AddValue"]</button> }
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerRequestDraft Draft { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerParameterModel Parameter { get; set; } = null!;
+    private List<string> Values => Draft.Parameters[(Parameter.Location, Parameter.Name)];
+    private bool IsArray => Parameter.Schema.Type == "array";
+    private SwaggerSchemaModel InputSchema => Parameter.Schema.Items ?? Parameter.Schema;
+    private void Set(int index, string value) { Values[index] = value; Draft.Touch(); Work.Changed(); }
+    private void Add() { Values.Add(""); Draft.Touch(); Work.Changed(); }
+    private void Remove(int index) { Values.RemoveAt(index); Draft.Touch(); Work.Changed(); }
+}
+

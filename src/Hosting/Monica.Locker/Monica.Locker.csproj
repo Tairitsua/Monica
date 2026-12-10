@@ -5,7 +5,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AsyncKeyedLock" Version="8.1.2" />
     <PackageReference Include="DistributedLock.Core" Version="1.0.9" />
   </ItemGroup>
 

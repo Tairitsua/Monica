@@ -17,6 +17,81 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ShellNavigationLayout _defaultLayout = Normalize(options.Value.DefaultNavigationLayout);
     private Task? _initialization;
+    private readonly Dictionary<string, bool> _focusOverrides = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<object> _focusExitOwners = [];
+    private string? _activeRoute;
+    private bool _routeDefault;
+    private bool _focusSuppressed;
+
+    /// <summary>Gets whether Shell chrome is currently hidden. This state is never persisted to browser preferences.</summary>
+    public bool IsFocusMode { get; private set; }
+
+    /// <summary>Gets whether a mounted page provides its own focus-mode exit control.</summary>
+    public bool ActivePageOwnsFocusExit { get; private set; }
+
+    /// <summary>Applies the route's default or its circuit-local manual override. Aliases should use the same route key.</summary>
+    public void SyncRouteDefault(string normalizedRoute, bool defaultFocusMode)
+    {
+        _activeRoute = normalizedRoute.Trim('/');
+        _routeDefault = defaultFocusMode;
+        _focusSuppressed = false;
+        ApplyRouteFocus();
+    }
+
+    /// <summary>Sets the runtime focus override for this route without changing persistent layout preferences.</summary>
+    public void SetFocusMode(bool enabled)
+    {
+        if (_focusSuppressed)
+            return;
+        if (_activeRoute is not null)
+            _focusOverrides[_activeRoute] = enabled;
+        ApplyFocus(enabled);
+    }
+
+    /// <summary>Toggles Shell chrome without replacing the routed component.</summary>
+    public void ToggleFocusMode() => SetFocusMode(!IsFocusMode);
+
+    /// <summary>Claims an exit control until this mount's token is disposed.</summary>
+    public IDisposable RegisterFocusModeExitOwner()
+    {
+        var token = new ExitOwner(this);
+        var hadOwner = ActivePageOwnsFocusExit;
+        _focusExitOwners.Add(token);
+        ActivePageOwnsFocusExit = true;
+        if (!hadOwner)
+            OnChanged?.Invoke();
+        return token;
+    }
+
+    internal void SuppressRouteFocus()
+    {
+        _focusSuppressed = true;
+        ApplyFocus(false);
+    }
+
+    private void ApplyRouteFocus() => ApplyFocus(
+        !_focusSuppressed && (_activeRoute is not null && _focusOverrides.TryGetValue(_activeRoute, out var value)
+            ? value : _routeDefault));
+
+    private void ApplyFocus(bool enabled)
+    {
+        if (IsFocusMode == enabled)
+            return;
+        IsFocusMode = enabled;
+        OnChanged?.Invoke();
+    }
+
+    private sealed class ExitOwner(ShellState owner) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (owner._focusExitOwners.Remove(this) && owner._focusExitOwners.Count == 0)
+            {
+                owner.ActivePageOwnsFocusExit = false;
+                owner.OnChanged?.Invoke();
+            }
+        }
+    }
 
     /// <summary>Raised when layout or sidebar visibility changes.</summary>
     public event Action? OnChanged;

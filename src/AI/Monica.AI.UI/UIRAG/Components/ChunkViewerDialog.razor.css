@@ -16,4 +16,4 @@
 .chunk-viewer-root ::deep .rag-chunk:hover::after, .chunk-viewer-root ::deep .rag-chunk:focus::after, .chunk-viewer-root ::deep .rag-chunk:focus-within::after, .chunk-viewer-root ::deep .rag-chunk[data-rag-chunk-target="true"]::after { opacity: 1; }
 .chunk-viewer-root ::deep .rag-chunk--block > :first-child { margin-top: 0; }
 .chunk-viewer-root ::deep .rag-chunk--block > :last-child { margin-bottom: 0; }
-.chunk-viewer-root ::deep .rag-chunk .mud-markdown-error { margin-bottom: 0; }
+.chunk-viewer-root ::deep .rag-chunk .mo-markdown-error { margin-bottom: 0; }

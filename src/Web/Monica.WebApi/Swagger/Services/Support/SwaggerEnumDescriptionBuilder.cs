@@ -3,12 +3,13 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Xml.XPath;
+using Monica.Core.XmlDocumentation;
 using Monica.WebApi.Swagger.Models;
 
 namespace Monica.WebApi.Swagger.Services.Support;
 
 /// <summary>
-/// Builds enum metadata payloads used by Swagger schema filters.
+/// Builds enum metadata payloads used by OpenAPI schema transformers.
 /// </summary>
 internal static partial class SwaggerEnumDescriptionBuilder
 {
@@ -100,7 +101,7 @@ internal static partial class SwaggerEnumDescriptionBuilder
             return null;
         }
 
-        var memberName = $"F:{enumType.FullName}.{valueName}";
+        var memberName = XmlDocumentationMemberId.GetId(enumType.GetField(valueName)!);
         foreach (var navigator in xmlNavigators)
         {
             var summaryNode = navigator.SelectSingleNode($"/doc/members/member[@name='{memberName}']/summary");

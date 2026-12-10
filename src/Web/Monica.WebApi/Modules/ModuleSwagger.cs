@@ -1,5 +1,10 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
+using Monica.WebApi.Swagger;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.Core;
@@ -8,62 +13,88 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.WebApi.Swagger.Abstractions;
 using Monica.WebApi.Swagger.Models;
 using Monica.WebApi.Swagger.Services.Support;
-using Swashbuckle.AspNetCore.SwaggerGen;
-using Swashbuckle.AspNetCore.SwaggerUI;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
+/// <summary>Registers first-party OpenAPI 3.0 documents for the host.</summary>
+/// <remarks>
+/// Generation uses the HTTP and MVC JSON contract already frozen by ModuleJsonSerialization.
+/// The .NET 10 JsonSchemaExporter does not support ReferenceHandler.Preserve; do not enable it
+/// in hosts that publish OpenAPI documents.
+/// </remarks>
 public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequiredModule
 {
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleResultEnvelope>();
-        // The native Swagger middleware can complete a request before later middleware runs.
-        module.AfterIfPresent<ModuleLocalization>();
-    }
-    private SwaggerDocumentCatalog? _documentCatalog;
-
-    public override void ConfigureApplicationBuilder(WebModuleContext<ModuleSwaggerOption> context)
-    {
-        context.ApplicationBuilder.UseSwagger();
-        context.ApplicationBuilder.UseSwaggerUI(swaggerUiOptions =>
-        {
-            SwaggerUIOptionConfigurator.Configure(
-                swaggerUiOptions,
-                Option,
-                GetDocumentCatalog(),
-                Application.Application);
-
-            foreach (var enhancer in context.ApplicationBuilder.ApplicationServices
-                         .GetServices<ISwaggerUIOptionsEnhancer>())
-            {
-                enhancer.Apply(swaggerUiOptions);
-            }
-        });
     }
 
     public override void ConfigureServices(ModuleContext<ModuleSwaggerOption> context)
     {
-        context.Services.AddSwaggerGen(swaggerGenOptions =>
-        {
-            swaggerGenOptions.SchemaFilter<ResultEnvelopeSchemaFilter>();
-            swaggerGenOptions.OperationFilter<ResultEnvelopeOperationFilter>();
-            swaggerGenOptions.OperationFilter<CrudCollectionOperationFilter>();
-            SwaggerGenOptionConfigurator.Configure(
-                swaggerGenOptions,
-                Option,
-                Logger,
-                GetDocumentCatalog(),
-                Application.TypeFinder);
-        });
+        // Plain generated MVC controllers need a default visibility policy; explicit controller/action settings win.
+        context.Services.Configure<MvcOptions>(options => options.Conventions.Add(new ApiExplorerVisibilityConvention()));
+        var catalog = new SwaggerDocumentCatalog(Option, Application.Application, Logger,
+            Application.TypeActivation as IApplicationModel);
+        var documentation = Option.DisableXmlDocumentation ? null : OpenApiXmlDocumentation.Load(
+            SwaggerXmlDocumentationFileResolver.Resolve(Option, Logger, Application.TypeFinder),
+            !Option.DisableInheritDocFilter, Logger);
+        var documents = SwaggerOpenApiConfigurator.RegisterDocuments(context.Services, Option, catalog, documentation);
+        var names = Array.AsReadOnly(documents.Select(document => document.Name).ToArray());
+        context.Services.AddSingleton<ISwaggerDocumentProvider>(services => new SwaggerDocumentProvider(services, names));
     }
 
-    private SwaggerDocumentCatalog GetDocumentCatalog()
+    public override void ConfigureEndpoints(WebModuleContext<ModuleSwaggerOption> context) =>
+        context.ApplicationBuilder.UseEndpoints(endpoints =>
+            endpoints.MapOpenApi(SwaggerRoutes.DEFAULT_ROUTE + "/{documentName}/swagger.json")
+                .AddEndpointFilter(async (invocation, next) =>
+                {
+                    var http = invocation.HttpContext;
+                    var cancellationToken = http.RequestAborted;
+                    if (!await IsDocumentAuthorizedAsync(http, cancellationToken))
+                        return Results.StatusCode(http.User.Identity?.IsAuthenticated == true
+                            ? StatusCodes.Status403Forbidden : StatusCodes.Status401Unauthorized);
+                    return await next(invocation);
+                }));
+
+    private async Task<bool> IsDocumentAuthorizedAsync(HttpContext http, CancellationToken cancellationToken)
     {
-        return _documentCatalog ??= new SwaggerDocumentCatalog(Option, Application.Application, Logger,
-            Application.TypeActivation as IApplicationModel);
+        try
+        {
+            var services = http.RequestServices;
+            if (!string.IsNullOrWhiteSpace(Option.AuthorizationPolicy))
+            {
+                var provider = services.GetService<IAuthorizationPolicyProvider>();
+                var authorization = services.GetService<IAuthorizationService>();
+                if (provider is null || authorization is null ||
+                    await provider.GetPolicyAsync(Option.AuthorizationPolicy) is not { } policy ||
+                    !(await authorization.AuthorizeAsync(http.User, null, policy.Requirements)).Succeeded)
+                    return false;
+            }
+
+            foreach (var authorizer in services.GetServices<ISwaggerEndpointAccessAuthorizer>())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!await authorizer.IsAuthorizedAsync(http, cancellationToken))
+                    return false;
+            }
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private sealed class ApiExplorerVisibilityConvention : IApplicationModelConvention
+    {
+        public void Apply(Microsoft.AspNetCore.Mvc.ApplicationModels.ApplicationModel application) =>
+            application.ApiExplorer.IsVisible ??= true;
     }
 }
 
@@ -72,7 +103,7 @@ public static class ModuleSwaggerBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Registers Swagger generation and UI. An application model adds one role.{roleId} document for each
+        /// Registers headless OpenAPI document generation. An application model adds one role.{roleId} document for each
         /// selected locally available role; mapped operations alone populate those documents.
         /// </summary>
         public ModuleRegistration<ModuleSwagger, ModuleSwaggerOption> AddSwagger(
@@ -89,19 +120,16 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// Callback that can extend Swagger generation after Monica's document defaults have been applied.
     /// </summary>
     /// <remarks>A custom inclusion predicate can exclude operations from native documents, but native document routing still applies. Documents registered directly by this callback retain its predicate.</remarks>
-    public Action<SwaggerGenOptions>? ExtendSwaggerGenAction { get; set; }
+    public Action<SwaggerOpenApiGenerationBuilder>? ExtendOpenApiAction { get; set; }
 
     /// <summary>
-    /// Callback that can extend Swagger UI configuration after Monica has registered the default document endpoints.
+    /// Optional host authorization policy for raw OpenAPI document requests. Null leaves the headless endpoint open
+    /// unless an endpoint access authorizer is registered. All configured policies must allow access.
     /// </summary>
-    /// <remarks>
-    /// Monica then rebases retained default document links and applies registered
-    /// <see cref="ISwaggerUIOptionsEnhancer"/> services to these final options.
-    /// </remarks>
-    public Action<SwaggerUIOptions>? ExtendSwaggerUIAction { get; set; }
+    public string? AuthorizationPolicy { get; set; }
 
     /// <summary>
-    /// Application name used by the Swagger UI title and the default business document title.
+    /// Application name used by the default business document title.
     /// When not configured, Swagger uses the application defaults configured through <see cref="IMonicaBuilder.ConfigureApplication"/>.
     /// </summary>
     public string? AppName { get; set; }
@@ -163,7 +191,7 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// Adds JWT Bearer security metadata to generated OpenAPI documents. Defaults to <see langword="false"/>.
     /// </summary>
     /// <remarks>
-    /// This option enables native token authorization controls. It does not enforce an authorization policy
+    /// This option describes bearer credentials for documented operations. It does not enforce an authorization policy
     /// on the Swagger UI, document endpoints, or application operations; configure their access policy separately.
     /// </remarks>
     public bool UseAuth { get; set; }
@@ -173,12 +201,4 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// </summary>
     public bool DisableInheritDocFilter { get; set; }
 
-    /// <summary>
-    /// Swagger UI route prefix (defaults to "swagger"); set to an empty string to expose Swagger at the application root.
-    /// </summary>
-    /// <remarks>
-    /// This configures the UI route only. Generated documents remain under <c>swagger/{documentName}/swagger.json</c>.
-    /// Monica's default document links resolve from the final UI prefix and retain the application's PathBase.
-    /// </remarks>
-    public string RoutePrefix { get; set; } = "swagger";
 }

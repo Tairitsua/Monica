@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,10 @@ public static class ModuleShellUIBuilderExtensions
 
     extension(ModuleRegistration<ModuleShellUI, ModuleShellUIOption> registration)
     {
+        /// <summary>Opts in to a root redirect to the current user's resolved Shell home. The default leaves root routing to the host.</summary>
+        public ModuleRegistration<ModuleShellUI, ModuleShellUIOption> MapRootToHome()
+            => registration.Configure(options => options.RedirectRootToHome = true);
+
         /// <summary>
         /// Adds a route redirect emitted by the shell during endpoint mapping.
         /// </summary>
@@ -86,6 +91,7 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
         context.Services.AddScoped<OperationalPageAccessEvaluator>();
         context.Services.AddScoped<NavigationSearchCatalog>();
         context.Services.AddScoped<ShellState>();
+        context.Services.AddScoped<ShellHomeResolver>();
         context.Services.AddScoped<UserContextState>();
         if (Option.OperationalPageAccess.BypassAuthorization)
         {
@@ -96,6 +102,22 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
     /// <inheritdoc />
     public override void ConfigureApplicationBuilder(WebModuleContext<ModuleShellUIOption> context)
         => Option.ApplyNavigation(context.ApplicationBuilder.ApplicationServices.GetRequiredService<INavigationRegistryBuilder>());
+
+    /// <inheritdoc />
+    public override void ConfigureEndpoints(WebModuleContext<ModuleShellUIOption> context)
+    {
+        if (!Option.RedirectRootToHome)
+            return;
+
+        context.RequireWebApplication().MapGet("/", async (HttpContext http, ShellHomeResolver resolver) =>
+        {
+            // An HTTP endpoint has no live circuit. Seed the server authentication state from this request.
+            if (http.RequestServices.GetService<AuthenticationStateProvider>() is IHostEnvironmentAuthenticationStateProvider authentication)
+                authentication.SetAuthenticationState(Task.FromResult(new AuthenticationState(http.User)));
+            var href = await resolver.ResolveHrefAsync("/", http.RequestAborted);
+            return href is null ? Results.NotFound() : Results.LocalRedirect(http.Request.PathBase + href);
+        }).WithMetadata(new ShellRouteRedirect(null)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
+    }
 
     /// <inheritdoc />
     protected override ModuleWebStage GetApplicationBuilderStage() => ModuleWebStage.AfterRouting;
@@ -114,6 +136,10 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     public MoTimeDisplayOptions TimeDisplay { get; } = new();
 
     private readonly List<Action<INavigationRegistryBuilder>> _navigationContributions = [];
+    internal bool RedirectRootToHome { get; set; }
+
+    /// <summary>Gets or sets an explicit application-local home route. Null uses the current user's enabled destinations.</summary>
+    public string? HomeRoute { get; set; }
 
     /// <summary>
     /// Application name displayed in the shell app bar.

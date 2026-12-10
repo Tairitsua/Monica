@@ -1,8 +1,5 @@
 @using System.Globalization
 @using System.Reflection
-@using Microsoft.Extensions.Options
-@using Monica.Modules
-@inject IOptions<ModuleUIOption> Options
 
 <!DOCTYPE html>
 <html lang="@CultureInfo.CurrentUICulture.Name">
@@ -15,10 +12,6 @@
     <link href=@Assets["_content/MudBlazor/MudBlazor.min.css"] rel="stylesheet" />
     @* <link href="_content/MudBlazor/MudBlazor.min.css?v=@(Metadata.Version)" rel="stylesheet" /> *@
 
-    @if(Options.Value.EnableMarkdown)
-    {
-        <link href=@Assets["_content/MudBlazor.Markdown/MudBlazor.Markdown.min.css"] rel="stylesheet" />
-    }
     
     <!-- Monica theme CSS -->    <link href=@Assets["_content/Monica.UI/css/mo-theme-main.css"] rel="stylesheet" />
     
@@ -34,10 +27,6 @@
     <script src=@Assets["_content/MudBlazor/MudBlazor.min.js"]></script>
     <script src=@Assets["_content/Monica.UI/js/mo-clipboard.js"]></script>
     @* <script src="_content/MudBlazor/MudBlazor.min.js?v=@Metadata.Version"></script> *@
-    @if(Options.Value.EnableMarkdown)
-    {
-        <script src=@Assets["_content/MudBlazor.Markdown/MudBlazor.Markdown.min.js"]></script>
-    }
 </body>
 
 </html>

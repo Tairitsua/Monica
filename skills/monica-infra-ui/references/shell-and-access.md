@@ -33,14 +33,22 @@ app.Run();
 - `DefaultNavigationLayout` defaults to `ShellNavigationLayout.Sidebar` (`Topbar` is the alternative; `MaxVisibleCategories` defaults to `10`). Browser preferences saved under `mo:shell:preferences` override host defaults after interactive render.
 - `EnableNavBarSearch` defaults to `true` (Ctrl/Cmd+K registered-page palette). Set `false` to disable, or configure `NavBarSearchAction` to substitute a host-owned callback. Search is a navigation aid, never an authorization gate.
 
+## Runtime focus mode and home destination
+
+Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, keyed by page (aliases share a key), not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page; dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. `AddUIHost()` alone retains its body layout.
+
+`ShellHomeResolver.ResolveHrefAsync(excludeCurrentRoute)` tries configured `ModuleShellUIOption.HomeRoute`, authorized system-info, active non-looping root, then the first authorized navigation entry in hierarchy order. Null means no distinct home; omit the recovery link. It never enables System Info. `AddUIShell(...).MapRootToHome()` opts into a resolved root redirect.
+
 ## Operational page access and error boundaries
 
 | Setting / State | Behavior |
 | --- | --- |
 | `OperationalPageAccess.AuthorizationPolicy` | Operational pages are accessible by default in Development. Outside Development, an unset policy **denies access** unless an individual page declares an override. Register the named ASP.NET Core policy on the host. |
 | `OperationalPageAccess.BypassAuthorization` | Bypasses operational page checks in **every** environment; use only on explicitly trusted diagnostic hosts. Independent of the [application debug policy](../../monica-infra-hosting/references/debug-mode.md). |
-| Denied / NotFound / Error pages | `PageRouteView` checks component admission (`IPageCatalog.IsComponentEnabled(Type)`) and page access before initializing the destination (hiding a nav link is not authorization) and links back to host-owned `/`. HTTP/SSR endpoint mapping shares the same check via `SuppressMatchingMetadata`. Detailed local diagnostics show only when the host environment is Development. |
+| Denied / NotFound / Error pages | `PageRouteView` checks component admission (`IPageCatalog.IsComponentEnabled(Type)`) and page access before initializing the destination (hiding a nav link is not authorization) and resolves recovery through an authorized explicit return attribute or the Shell home resolver. Denial suppresses focus mode so navigation remains reachable. HTTP endpoint mapping suppresses disabled component routes; the routed view evaluates page authorization. Detailed local diagnostics show only when the host environment is Development. |
 | `PageRouteView` `RouteData` | Publishes changing `RouteData` as a `[CascadingParameter]` only after access succeeds so multi-route pages observe route transitions cleanly. |
+
+For HTTP diagnostics, `OperationalPageAccessEvaluator.EvaluateAsync(ClaimsPrincipal, policyOverride, cancellationToken)` shares fail-closed policy evaluation with circuit-based `IsAuthorizedAsync`.
 
 ## Contribute module navigation and routes
 

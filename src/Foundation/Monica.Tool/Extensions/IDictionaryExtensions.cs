@@ -1,5 +1,5 @@
 ﻿using System.Collections;
-using JetBrains.Annotations;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Monica.Tool.Extensions;
 
@@ -80,8 +80,7 @@ public static class IDictionaryExtensions
     /// <param name="dict"></param>
     /// <param name="keys"></param>
     /// <returns></returns>
-    [ContractAnnotation("dict:null => false; keys:null => false")]
-    public static bool ContainsAny<TKey, TValue>(this IDictionary<TKey, TValue>? dict, params TKey[]? keys)
+    public static bool ContainsAny<TKey, TValue>([NotNullWhen(true)] this IDictionary<TKey, TValue>? dict, [NotNullWhen(true)] params TKey[]? keys)
     {
         if (keys == null || dict.IsNullOrEmptySet()) return false;
         return keys.Any(dict.ContainsKey);
@@ -93,8 +92,7 @@ public static class IDictionaryExtensions
     /// <param name="dict"></param>
     /// <param name="keys"></param>
     /// <returns></returns>
-    [ContractAnnotation("dict:null => false; keys:null => false")]
-    public static bool ContainsAll<TKey, TValue>(this IDictionary<TKey, TValue>? dict, params TKey[]? keys)
+    public static bool ContainsAll<TKey, TValue>([NotNullWhen(true)] this IDictionary<TKey, TValue>? dict, [NotNullWhen(true)] params TKey[]? keys)
     {
         if (keys == null || dict.IsNullOrEmptySet()) return false;
         return keys.All(dict.ContainsKey);

@@ -1,0 +1,90 @@
+@inherits SwaggerWorkbenchComponent
+
+<section class="sw-surface">
+    <header class="sw-surface__head">
+        <h2>@L["Request:Body"] @if (Operation.RequestBody!.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> }</h2>
+        <div class="sw-media-select">
+            <MudSelect T="string" Value="@Draft.ContentType" ValueChanged="ChangeMedia" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@L["Request:ContentType"]">
+                @foreach (var type in Operation.RequestBody.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
+            </MudSelect>
+        </div>
+    </header>
+    @if (Media is { } media)
+    {
+        <div class="sw-section">
+            @if (Operation.RequestBody.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
+            @if (IsForm)
+            {
+                @foreach (var field in media.Schema.EffectiveProperties)
+                {
+                    <div class="sw-param-row" @key="(field.Name, Draft.InputGeneration)">
+                        <div class="sw-param-label"><code>@field.Name</code> <span class="sw-schema-type-pill">@field.Schema.Type</span> @if (field.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> }</div>
+                        @if (field.Schema.Format == "binary" || field.Schema.Items?.Format == "binary")
+                        {
+                            <input type="file" class="sw-input" @ref="_inputs[field.Name]" aria-label="@field.Name" @onchange="@((ChangeEventArgs e) => FileChanged(field.Name, e))" />
+                        }
+                        else if (field.Schema.EnumValues.Length > 0)
+                        {
+                            <MudSelect T="string" Value="@Draft.FormValues.GetValueOrDefault(field.Name, "")" ValueChanged="@((string value) => SetForm(field.Name, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
+                                <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
+                                @foreach (var item in field.Schema.EnumValues) { <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem> }
+                            </MudSelect>
+                        }
+                        else
+                        {
+                            <input type="text" class="sw-input" aria-label="@field.Name" spellcheck="false" value="@Draft.FormValues.GetValueOrDefault(field.Name)" @oninput="@((ChangeEventArgs e) => SetForm(field.Name, e.Value?.ToString() ?? ""))" />
+                        }
+                    </div>
+                }
+            }
+            else if (IsBinary)
+            {
+                <input @key="Draft.InputGeneration" type="file" class="sw-input" @ref="_inputs[BinaryKey]" aria-label="@L["Request:File"]" @onchange="@((ChangeEventArgs e) => FileChanged(BinaryKey, e))" />
+                <p class="sw-muted">@L["Request:LocalFile"]</p>
+            }
+            else if (Draft.ContentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+            {
+                <MoJson Value="@Draft.Body" ValueChanged="SetBody" ReadOnly="false" Rows="10" Label="@L["Request:Body"]" />
+            }
+            else
+            {
+                <textarea class="sw-input sw-textarea" spellcheck="false" rows="7" aria-label="@L["Request:Body"]" value="@Draft.Body" @oninput="@((ChangeEventArgs e) => SetBody(e.Value?.ToString() ?? ""))"></textarea>
+            }
+            <div class="sw-section-tools">
+                <div class="sw-segmented"><button aria-pressed="@(!Tabs.RequestExample ? "true" : "false")" @onclick="@(() => Tabs.RequestExample = false)">@L["Schema:Schema"]</button><button aria-pressed="@(Tabs.RequestExample ? "true" : "false")" @onclick="@(() => Tabs.RequestExample = true)">@L["Schema:Example"]</button></div>
+            </div>
+            @if (Tabs.RequestExample) { <MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" ReadOnly="true" /> }
+            else { <SwaggerSchemaTree Schema="@media.Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" /> }
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerOperationModel Operation { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerRequestDraft Draft { get; set; } = null!;
+    private const string BinaryKey = "$body";
+    private readonly Dictionary<string, ElementReference> _inputs = [];
+    private SwaggerOperationTabs Tabs => Session.GetTabs(Document.Name, Operation.OperationKey);
+    private SwaggerMediaType? Media => Operation.RequestBody?.Content.FirstOrDefault(type => type.ContentType == Draft.ContentType);
+    private bool IsForm => Draft.ContentType.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) || Draft.ContentType.StartsWith("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
+    private bool IsBinary => Media?.Schema.Format == "binary" || Draft.ContentType == "application/octet-stream";
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (IsForm || IsBinary)
+        {
+            foreach (var entry in _inputs) Work.RegisterFileInput(entry.Key, entry.Value);
+        }
+    }
+    private void ChangeMedia(string value) { _inputs.Clear(); Draft.ChangeMedia(Operation.RequestBody?.Content.FirstOrDefault(media => media.ContentType == value)); Work.Changed(); }
+    private void SetBody(string value) { Draft.ChangeBody(value); Work.Changed(); }
+    private void SetForm(string name, string value) { Draft.FormValues[name] = value; Draft.Touch(); Work.Changed(); }
+    private void FileChanged(string name, ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? "";
+        if (value.Length == 0) Draft.FileNames.Remove(name);
+        else Draft.FileNames[name] = value.Split('\\', '/').Last();
+        Draft.Touch(); Work.Changed();
+    }
+}
+

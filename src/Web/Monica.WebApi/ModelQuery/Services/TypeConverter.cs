@@ -13,29 +13,19 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
 {
     protected ModelQueryExpressionOptions Options = options.Value;
 
-    // System.Dynamic.Linq does not support generic methods like Contains on List<object>; use strongly typed lists.
-    private static IList ToStrongTypeList<T>(IEnumerable<T> enumerable)
+    private static IList ToStrongTypeList(IEnumerable<object> values, Type elementType)
     {
-        var list = enumerable.ToList();
-        if (list.FirstOrDefault()?.GetType() is { } type)
-        {
-            var listType = typeof(List<>).MakeGenericType(type);
-            var typedList = (IList)Activator.CreateInstance(listType)!;
-            foreach (var item in list)
-            {
-                typedList.Add(item);
-            }
-            return typedList;
-        }
+        var list = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elementType))!;
+        foreach (var item in values) list.Add(item);
         return list;
     }
 
-    public dynamic? ConvertEntrance(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertEntrance(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if (features.HasTheFlag(EFieldConditionFeatures.Multi) && value.Contains(Options.FilterMultiSeparator))
         {
             return ToStrongTypeList(value.Split(Options.FilterMultiSeparator, StringSplitOptions.RemoveEmptyEntries)
-                .Select(singleValue => ConvertEntrance(singleValue, typeSetting, features)));
+                .Select(singleValue => ConvertEntrance(singleValue, typeSetting, features)), typeSetting.OriginUnderlyingType);
         }
 
         switch (typeSetting.BasicType)
@@ -68,13 +58,13 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
             case EBasicType.IsClass:
             case EBasicType.IsFloat:
             default: throw new ModelQueryValueConversionException(
-                displayMessage: "数据类型转换失败",
-                technicalDetail: $"不支持的类型: {typeSetting.OriginType.GetCleanFullName()}");
+                displayMessage: "The field value could not be converted.",
+                technicalDetail: $"Unsupported type: {typeSetting.OriginType.GetCleanFullName()}.");
         }
     }
 
 
-    public dynamic ConvertBoolean(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertBoolean(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if (TextValueParser.TryToBool(value.ToLower(), out var boolResult))
         {
@@ -87,12 +77,12 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "布尔值转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 Boolean");
+            displayMessage: "Invalid boolean value.",
+            technicalDetail: $"Cannot convert '{value}' to Boolean.");
     }
 
     #region DateTime-related
-    public dynamic ConvertTimeSpan(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertTimeSpan(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -104,12 +94,12 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "时间间隔转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 TimeSpan");
+            displayMessage: "Invalid time span.",
+            technicalDetail: $"Cannot convert '{value}' to TimeSpan.");
     }
 
 
-    public dynamic ConvertDateTime(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertDateTime(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -122,11 +112,11 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "日期时间转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 DateTime");
+            displayMessage: "Invalid date and time.",
+            technicalDetail: $"Cannot convert '{value}' to DateTime.");
     }
 
-    public dynamic ConvertTimeOnly(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertTimeOnly(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -139,10 +129,10 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "时间转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 TimeOnly");
+            displayMessage: "Invalid time.",
+            technicalDetail: $"Cannot convert '{value}' to TimeOnly.");
     }
-    public dynamic ConvertDateOnly(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertDateOnly(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
 
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
@@ -157,8 +147,8 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "日期转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 DateOnly");
+            displayMessage: "Invalid date.",
+            technicalDetail: $"Cannot convert '{value}' to DateOnly.");
     }
     #endregion
 
@@ -166,7 +156,7 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
 
     #region Numeric-related
 
-    public dynamic ConvertDouble(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertDouble(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -179,11 +169,11 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "数值转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 Double");
+            displayMessage: "Invalid numeric value.",
+            technicalDetail: $"Cannot convert '{value}' to Double.");
     }
 
-    public dynamic ConvertLong(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertLong(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -194,11 +184,11 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
             return result;
         }
         throw new ModelQueryValueConversionException(
-            displayMessage: "数值转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 Long");
+            displayMessage: "Invalid numeric value.",
+            technicalDetail: $"Cannot convert '{value}' to Int64.");
     }
 
-    public dynamic ConvertInt(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertInt(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -209,11 +199,11 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
             return result;
         }
         throw new ModelQueryValueConversionException(
-            displayMessage: "数值转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 Int32");
+            displayMessage: "Invalid numeric value.",
+            technicalDetail: $"Cannot convert '{value}' to Int32.");
     }
 
-    public dynamic ConvertDecimal(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertDecimal(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -224,22 +214,19 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
             return result;
         }
         throw new ModelQueryValueConversionException(
-            displayMessage: "数值转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 Decimal");
+            displayMessage: "Invalid numeric value.",
+            technicalDetail: $"Cannot convert '{value}' to Decimal.");
     }
     #endregion
 
 
-    public dynamic ConvertEnum(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertEnum(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
-            EnumAliasParser.TryParseAlias(typeSetting.OriginUnderlyingType, value, out var enumResultList, true);
-            return enumResultList is IList { Count: 0 }
-                ? FieldResult.JumpThisField()
-                : ((List<Enum>)enumResultList)
-                .Select(p => Convert.ChangeType(p, typeSetting.OriginUnderlyingType))
-                .ToList().ConvertToSpecificItemType(typeSetting.OriginUnderlyingType);
+            return EnumAliasParser.TryParseAlias(typeSetting.OriginUnderlyingType, value, out var matches, true)
+                ? ToStrongTypeList((List<Enum>)matches, typeSetting.OriginUnderlyingType)
+                : FieldResult.JumpThisField();
         }
         try
         {
@@ -248,11 +235,11 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         catch (Exception e)
         {
             throw new ModelQueryValueConversionException(
-                displayMessage: "枚举值转换失败",
+                displayMessage: "Invalid enum value.",
                 technicalDetail: e.Message);
         }
     }
-    public dynamic ConvertString(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertString(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -260,7 +247,7 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
         return value;
     }
-    public dynamic ConvertGuid(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
+    public object ConvertGuid(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
@@ -272,8 +259,8 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
         }
 
         throw new ModelQueryValueConversionException(
-            displayMessage: "唯一标识符转换失败",
-            technicalDetail: $"无法转换 '{value}' 为 Guid");
+            displayMessage: "Invalid unique identifier.",
+            technicalDetail: $"Cannot convert '{value}' to Guid.");
     }
 
 

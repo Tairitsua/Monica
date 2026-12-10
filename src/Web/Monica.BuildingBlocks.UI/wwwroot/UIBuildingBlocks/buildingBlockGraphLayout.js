@@ -1,7 +1,9 @@
-// Geometry and SVG rendering for the six Building Blocks views.
+// Pure scene geometry for the six Building Blocks views.
 // The data and localized copy are supplied by the Blazor workbench.
 
-import { describeGroup, groupKeyForBlock } from "./buildingBlockGraphModel.js";
+import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
+import { describeGroup, groupKeyForBlock, computeDimensionFlowMatrix } from "./buildingBlockGraphModel.js";
+import { createSpatialGrid } from "../../Monica.UI/js/graph/canvas-graph-index.js";
 
 const RUNTIME_STATUS_ROLE = {
     Healthy: "success", Degraded: "warning", Faulted: "error", Inactive: "neutral",
@@ -12,9 +14,6 @@ const UNTAGGED_KEY = "__untagged__";
 const UNASSIGNED_OWNER = "__unassigned__";
 const blockTitle = record => record.title;
 const domainLabel = (id, domains) => domains?.[id] ?? id;
-
-const MIN_SCALE = 0.16;
-const MAX_SCALE = 3.2;
 
 const CARD_W = 224;
 const FOCUS_CARD_W = 258;
@@ -44,65 +43,6 @@ const PORT_END_GAP = 4.1 + ARROW_TIP_EXTEND;
 const BOX_START_OFFSET = 1.0;
 const BOX_END_GAP = 2.1 + ARROW_TIP_EXTEND;
 const ORB_END_GAP = 2.4 + ARROW_TIP_EXTEND;
-
-const ROLE_COLOR = {
-    primary: "var(--mud-palette-primary)",
-    info: "var(--mud-palette-info)",
-    third: "var(--mo-color-role-third)",
-    success: "var(--mud-palette-success)",
-    warning: "var(--mud-palette-warning)",
-    error: "var(--mud-palette-error)",
-    neutral: "var(--mud-palette-text-secondary)"
-};
-
-const reducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
-function roleColor(role) {
-    return ROLE_COLOR[role] ?? ROLE_COLOR.neutral;
-}
-
-/* CJK-aware visual glyph width units (1.0 ≈ average lowercase Latin glyph; CJK fullwidth ≈ 1.82). */
-function charVisualUnits(ch) {
-    const code = ch.charCodeAt(0);
-    if (
-        (code >= 0x2e80 && code <= 0x9fff)
-        || (code >= 0xf900 && code <= 0xfaff)
-        || (code >= 0xff00 && code <= 0xffef)
-    ) {
-        return 1.82;
-    }
-    if (ch === "M" || ch === "W" || ch === "@") return 1.28;
-    if (code >= 65 && code <= 90) return 1.08;
-    if ("ilIj1.,:;| -/()".includes(ch)) return 0.56;
-    return 0.94;
-}
-
-function visualUnits(str) {
-    let total = 0;
-    for (const ch of String(str ?? "")) total += charVisualUnits(ch);
-    return total;
-}
-
-function truncateVisual(text, maxUnits) {
-    const str = String(text ?? "");
-    if (visualUnits(str) <= maxUnits) return str;
-    let acc = 0;
-    let out = "";
-    const limit = Math.max(2, maxUnits - 1.2);
-    for (const ch of str) {
-        const u = charVisualUnits(ch);
-        if (acc + u > limit) break;
-        out += ch;
-        acc += u;
-    }
-    return `${out}…`;
-}
-
-function estimatePillPx(tok) {
-    const textPx = visualUnits(tok.text) * 6.2;
-    const pad = tok.dot ? 22 : 15;
-    return Math.ceil(Math.max(36, textPx + pad));
-}
 
 function nodeRadius(rec) {
     const deg = rec.totalDegree ?? 0;
@@ -178,12 +118,12 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
                 ? `Domains.${rec.domainId}`
                 : rec.platformModule ?? rec.assemblyName;
         const role = displayFields.health ? rec.runtime.role : "neutral";
-        tokens.push({ text: truncateVisual(label, 19), role, kind: "role", dot: false });
+        tokens.push({ text: label, role, kind: "role", dot: false });
     }
 
     if (displayFields?.owner) {
         if (rec.owner) {
-            tokens.push({ text: `@${truncateVisual(rec.owner, 18)}`, role: "success", kind: "owner", dot: true });
+            tokens.push({ text: `@${rec.owner}`, role: "success", kind: "owner", dot: true });
         } else {
             tokens.push({ text: copy.unassignedCard, role: "warning", kind: "owner", dot: true });
         }
@@ -193,7 +133,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
         if (rec.tags.length > 0) {
             const first = rec.primaryTag && rec.primaryTag !== UNTAGGED_KEY ? rec.primaryTag : rec.tags[0];
             const extra = rec.tags.length > 1 ? ` +${rec.tags.length - 1}` : "";
-            tokens.push({ text: `#${truncateVisual(first, 12)}${extra}`, role: "info", kind: "tag", dot: false });
+            tokens.push({ text: `#${first}${extra}`, role: "info", kind: "tag", dot: false });
         }
     } else if (mode === "groups" && groupBy === "tag" && rec.secondaryTags.length > 0) {
         tokens.push({ text: copy.extraTags(rec.secondaryTags.length), role: "neutral", kind: "tag", dot: false });
@@ -202,24 +142,24 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
     return tokens.slice(0, 4);
 }
 
-/** Predicts how many footer pill rows (0, 1, or 2) a card needs inside `cardW`. */
-function estimateMetaRowCount(rec, displayFields, mode, groupBy, copy, cardW) {
-    const tokens = buildCardMetaTokens(rec, displayFields, mode, groupBy, copy);
-    if (tokens.length === 0) return 0;
-    const availW = cardW - CARD_PAD_X * 2;
-    let row = 1;
-    let x = 0;
-    for (const tok of tokens) {
-        const pw = Math.min(availW, estimatePillPx(tok));
-        if (x > 0 && x + PILL_GAP_X + pw > availW) {
-            row += 1;
-            if (row >= 2) return 2;
-            x = pw;
-        } else {
-            x = x === 0 ? pw : x + PILL_GAP_X + pw;
+/** Packs measured metadata into at most two rows. */
+function measureMetaPills(rec, displayFields, mode, groupBy, copy, cardW, text) {
+    const avail = cardW - CARD_PAD_X * 2;
+    let x = 0, row = 0;
+    const pills = [];
+    for (const token of buildCardMetaTokens(rec, displayFields, mode, groupBy, copy)) {
+        const pad = token.dot ? 20.5 : 14;
+        const tokenLimit = token.kind === "role" ? 116 : token.kind === "owner" ? 110 : token.kind === "tag" ? 86 : avail;
+        const label = text.truncate(token.text, text.pillFont, Math.min(tokenLimit, avail - pad));
+        const w = Math.min(avail, Math.ceil(Math.max(36, text.measure(label, text.pillFont) + pad)));
+        if (x > 0 && x + w > avail) {
+            if (++row === 2) break;
+            x = 0;
         }
+        pills.push({ ...token, text: label, x: CARD_PAD_X + x, y: FOOTER_PAD_Y + row * (PILL_H + PILL_GAP_Y), w, h: PILL_H });
+        x += w + PILL_GAP_X;
     }
-    return row;
+    return { pills, metaRows: pills.length ? Math.min(row + 1, 2) : 0 };
 }
 
 function footerHeightForRows(rows) {
@@ -229,17 +169,17 @@ function footerHeightForRows(rows) {
 
 /** Computes each card's own exact height so 1-row cards never inherit empty 2-row grey trays.
     In compact mode, collapses each card to a dense single-line spec pill (zero footer tray). */
-function cardMetrics(rec, displayFields, mode, groupBy, copy, isFocus = false, isCompact = false) {
+function cardMetrics(rec, displayFields, mode, groupBy, copy, isFocus, isCompact, text) {
     if (isCompact) {
         const w = isFocus ? COMPACT_FOCUS_W : COMPACT_CARD_W;
         const h = isFocus ? COMPACT_FOCUS_H : COMPACT_CARD_H;
-        return { w, h, headerH: h, metaRows: 0, isCompact: true };
+        return { w, h, headerH: h, metaRows: 0, pills: [], isCompact: true };
     }
     const w = isFocus ? FOCUS_CARD_W : CARD_W;
     const headerH = isFocus ? FOCUS_HEADER_H : CARD_HEADER_H;
-    const metaRows = estimateMetaRowCount(rec, displayFields, mode, groupBy, copy, w);
+    const { pills, metaRows } = measureMetaPills(rec, displayFields, mode, groupBy, copy, w, text);
     const h = headerH + footerHeightForRows(metaRows);
-    return { w, h, headerH, metaRows, isCompact: false };
+    return { w, h, headerH, metaRows, pills, isCompact: false };
 }
 
 /** Computes an aspect-balanced column count for `count` cards of size `cellW x cellH`. */
@@ -305,195 +245,111 @@ function measureCardGrid(list, innerCols, cardGapY, metricsFn) {
     return { items, innerCols, innerRows, rowHeights, rowTops, totalH: acc };
 }
 
-/** Draws a bottom-rounded SVG path for the tinted card footer compartment (flush inside card border). */
-function bottomTrayPath(x, y, w, h, r) {
-    const rr = Math.min(r, h / 2, w / 2);
-    return [
-        `M${x.toFixed(1)},${y.toFixed(1)}`,
-        `L${(x + w).toFixed(1)},${y.toFixed(1)}`,
-        `L${(x + w).toFixed(1)},${(y + h - rr).toFixed(1)}`,
-        `Q${(x + w).toFixed(1)},${(y + h).toFixed(1)} ${(x + w - rr).toFixed(1)},${(y + h).toFixed(1)}`,
-        `L${(x + rr).toFixed(1)},${(y + h).toFixed(1)}`,
-        `Q${x.toFixed(1)},${(y + h).toFixed(1)} ${x.toFixed(1)},${(y + h - rr).toFixed(1)}`,
-        "Z"
-    ].join(" ");
+/** A curve stores its control hull, midpoint and exact landing tangent for both rendering backends. */
+export function edgeGeometry(commands, midX, midY) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let endX = 0, endY = 0, endAngle = 0;
+    for (const command of commands) {
+        const n = command.length;
+        for (let i = 1; i < n; i += 2) {
+            minX = Math.min(minX, command[i]); maxX = Math.max(maxX, command[i]);
+            minY = Math.min(minY, command[i + 1]); maxY = Math.max(maxY, command[i + 1]);
+        }
+        const prevX = n > 3 ? command[n - 4] : endX;
+        const prevY = n > 3 ? command[n - 3] : endY;
+        endX = command[n - 2]; endY = command[n - 1];
+        if (command[0] !== "M" && (endX !== prevX || endY !== prevY))
+            endAngle = Math.atan2(endY - prevY, endX - prevX);
+    }
+    return { commands, bbox: { minX, minY, maxX, maxY }, midX, midY, endX, endY, endAngle };
 }
 
-/** Draws a top-rounded SVG path for opaque enclosure header strips (prevents resting edges cutting titles). */
-function topHeaderPath(x, y, w, h, r) {
-    const rr = Math.min(r, h, w / 2);
-    return [
-        `M${(x + rr).toFixed(1)},${y.toFixed(1)}`,
-        `L${(x + w - rr).toFixed(1)},${y.toFixed(1)}`,
-        `Q${(x + w).toFixed(1)},${y.toFixed(1)} ${(x + w).toFixed(1)},${(y + rr).toFixed(1)}`,
-        `L${(x + w).toFixed(1)},${(y + h).toFixed(1)}`,
-        `L${x.toFixed(1)},${(y + h).toFixed(1)}`,
-        `L${x.toFixed(1)},${(y + rr).toFixed(1)}`,
-        `Q${x.toFixed(1)},${y.toFixed(1)} ${(x + rr).toFixed(1)},${y.toFixed(1)}`,
-        "Z"
-    ].join(" ");
+export function edgeGeometryToSvgPath(geometry) {
+    return geometry.commands.map(([kind, ...points]) => kind + points.map(n => Number(n.toFixed(3))).join(" ")).join(" ");
 }
 
-/** Measures rendered SVG text width accurately (works identically for CJK, Latin, and monospace). */
-function measureSvgText(textSel, fallbackStr, pxPerUnit = 6.0) {
-    try {
-        const len = textSel.node()?.getComputedTextLength?.();
-        if (Number.isFinite(len) && len > 0) return len;
-    } catch { /* detached fallback */ }
-    return visualUnits(fallbackStr) * pxPerUnit;
+function straightEdge(sx, sy, ex, ey) {
+    return edgeGeometry([["M", sx, sy], ["L", ex, ey]], (sx + ex) / 2, (sy + ey) / 2);
 }
 
-/** Smooth cubic S-curve between horizontal card ports with a dead-horizontal landing lead-in (`L ex,ey`)
-    so SVG `orient="auto"` arrowheads always enter ports at an exact 0deg / 180deg angle. */
-function horizontalFlowGeometry(src, tgt) {
-    const sx = src.x + src.w / 2 + PORT_START_OFFSET;
-    const sy = src.y;
-    const ex = tgt.x - tgt.w / 2 - PORT_END_GAP;
-    const ey = tgt.y;
+function selfEdge(node, radiusX, radiusY) {
+    const sx = node.x + radiusX + BOX_START_OFFSET, sy = node.y;
+    const ex = node.x + radiusX + BOX_END_GAP, ey = node.y - Math.min(10, radiusY / 2);
+    const bow = sx + 42;
+    return edgeGeometry([["M", sx, sy], ["C", bow, sy + 24, bow, ey - 28, ex + 12, ey], ["L", ex, ey]], bow, ey - 8);
+}
 
+/** Horizontal card ports with a perpendicular landing stub. */
+export function horizontalFlowGeometry(src, tgt) {
+    if (src === tgt) return selfEdge(src, src.w / 2, src.h / 2);
+    const sx = src.x + src.w / 2 + PORT_START_OFFSET, sy = src.y;
+    const ex = tgt.x - tgt.w / 2 - PORT_END_GAP, ey = tgt.y;
     if (tgt.x > src.x + 24) {
         const dx = ex - sx;
-        if (dx <= 10 || Math.abs(ey - sy) <= 1.5) {
-            return {
-                d: `M${sx.toFixed(1)},${sy.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-                midX: (sx + ex) / 2,
-                midY: (sy + ey) / 2
-            };
-        }
-        const launchStub = Math.min(8, dx * 0.14);
-        const landStub = Math.min(12, Math.max(6, dx * 0.18));
-        const lx = sx + launchStub;
-        const rx = ex - landStub;
-        const span = Math.max(0, rx - lx);
-        const bend = Math.min(115, span * 0.48);
-        const c1x = lx + bend;
-        const c2x = rx - bend;
-        return {
-            d: `M${sx.toFixed(1)},${sy.toFixed(1)} L${lx.toFixed(1)},${sy.toFixed(1)} C${c1x.toFixed(1)},${sy.toFixed(1)} ${c2x.toFixed(1)},${ey.toFixed(1)} ${rx.toFixed(1)},${ey.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-            midX: (lx + rx) / 2,
-            midY: (sy + ey) / 2
-        };
+        if (dx <= 10 || Math.abs(ey - sy) <= 1.5) return straightEdge(sx, sy, ex, ey);
+        const lx = sx + Math.min(8, dx * 0.14);
+        const rx = ex - Math.min(12, Math.max(6, dx * 0.18));
+        const bend = Math.min(115, Math.max(0, rx - lx) * 0.48);
+        return edgeGeometry([["M", sx, sy], ["L", lx, sy], ["C", lx + bend, sy, rx - bend, ey, rx, ey], ["L", ex, ey]],
+            (lx + rx) / 2, (sy + ey) / 2);
     }
-
     if (Math.abs(src.x - tgt.x) <= 24) {
-        const rx = src.x + src.w / 2 + PORT_START_OFFSET;
         const tx = tgt.x + tgt.w / 2 + PORT_END_GAP;
-        const launchX = rx + 8;
-        const landX = tx + 11;
-        const bow = Math.max(26, Math.min(64, Math.abs(tgt.y - src.y) * 0.22 + 22));
-        const mx = Math.max(launchX, landX) + bow;
-        const midX = 0.125 * launchX + 0.75 * mx + 0.125 * landX;
-        return {
-            d: `M${rx.toFixed(1)},${sy.toFixed(1)} L${launchX.toFixed(1)},${sy.toFixed(1)} C${mx.toFixed(1)},${sy.toFixed(1)} ${mx.toFixed(1)},${ey.toFixed(1)} ${landX.toFixed(1)},${ey.toFixed(1)} L${tx.toFixed(1)},${ey.toFixed(1)}`,
-            midX,
-            midY: (sy + ey) / 2
-        };
+        const lx = sx + 8, rx = tx + 11;
+        const mx = Math.max(lx, rx) + Math.max(26, Math.min(64, Math.abs(ey - sy) * 0.22 + 22));
+        return edgeGeometry([["M", sx, sy], ["L", lx, sy], ["C", mx, sy, mx, ey, rx, ey], ["L", tx, ey]],
+            0.125 * lx + 0.75 * mx + 0.125 * rx, (sy + ey) / 2);
     }
-
     const landX = ex - 12;
-    const lift = 52 + Math.min(82, Math.abs(src.x - tgt.x) * 0.12);
-    const ctrlY = Math.min(sy, ey) - lift;
+    const ctrlY = Math.min(sy, ey) - 52 - Math.min(82, Math.abs(src.x - tgt.x) * 0.12);
     const midX = (sx + landX) / 2;
-    return {
-        d: `M${sx.toFixed(1)},${sy.toFixed(1)} C${(sx + 38).toFixed(1)},${sy.toFixed(1)} ${(sx + 38).toFixed(1)},${ctrlY.toFixed(1)} ${midX.toFixed(1)},${ctrlY.toFixed(1)} C${(landX - 38).toFixed(1)},${ctrlY.toFixed(1)} ${(landX - 38).toFixed(1)},${ey.toFixed(1)} ${landX.toFixed(1)},${ey.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-        midX,
-        midY: ctrlY
-    };
+    return edgeGeometry([["M", sx, sy], ["C", sx + 38, sy, sx + 38, ctrlY, midX, ctrlY],
+        ["C", landX - 38, ctrlY, landX - 38, ey, landX, ey], ["L", ex, ey]], midX, ctrlY);
 }
 
-/** Smooth card-to-card perimeter connector for 2D grid/enclosure layouts (Structure & Groups).
-    Chooses horizontal vs vertical port side from real inter-box clearance and ends with an explicit
-    perpendicular lead-in (`L ex,ey`) so arrowheads always arrive square to the target card border. */
-function boxEdgeGeometry(src, tgt) {
-    const dx = tgt.x - src.x;
-    const dy = tgt.y - src.y;
-    if (Math.hypot(dx, dy) < 4) return { d: "", midX: src.x, midY: src.y };
-
+/** Perimeter connector for card grids and enclosures. */
+export function boxEdgeGeometry(src, tgt) {
+    if (src === tgt) return selfEdge(src, src.w / 2, src.h / 2);
+    const dx = tgt.x - src.x, dy = tgt.y - src.y;
     const clearX = Math.abs(dx) - (src.w + tgt.w) / 2;
     const clearY = Math.abs(dy) - (src.h + tgt.h) / 2;
-    const useHorizontal = (clearX >= 18 && (clearY < 14 || clearX >= clearY * 0.78))
-        || (clearY < 12 && clearX > clearY);
-
-    if (useHorizontal) {
-        const dir = dx >= 0 ? 1 : -1;
-        /* Keep forward (rightward) edges centered; gently offset return (leftward) edges so opposing arrows never collide. */
-        const laneY = dir < 0 ? 8 : 0;
-        const sx = src.x + dir * (src.w / 2 + BOX_START_OFFSET);
-        const sy = src.y + laneY;
-        const ex = tgt.x - dir * (tgt.w / 2 + BOX_END_GAP);
-        const ey = tgt.y + laneY;
-        const distX = Math.abs(ex - sx);
-        if (Math.abs(ey - sy) <= 2 || distX <= 12) {
-            return {
-                d: `M${sx.toFixed(1)},${sy.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-                midX: (sx + ex) / 2,
-                midY: (sy + ey) / 2
-            };
-        }
-        const launchStub = Math.min(7, distX * 0.16);
-        const landStub = Math.min(11, Math.max(5, distX * 0.22));
-        const lx = sx + dir * launchStub;
-        const rx = ex - dir * landStub;
-        const span = Math.max(0, Math.abs(rx - lx));
-        const bend = Math.min(96, span * 0.48);
-        return {
-            d: `M${sx.toFixed(1)},${sy.toFixed(1)} L${lx.toFixed(1)},${sy.toFixed(1)} C${(lx + dir * bend).toFixed(1)},${sy.toFixed(1)} ${(rx - dir * bend).toFixed(1)},${ey.toFixed(1)} ${rx.toFixed(1)},${ey.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-            midX: (lx + rx) / 2,
-            midY: (sy + ey) / 2
-        };
+    const horizontal = (clearX >= 18 && (clearY < 14 || clearX >= clearY * 0.78)) || (clearY < 12 && clearX > clearY);
+    if (horizontal) {
+        const dir = dx >= 0 ? 1 : -1, lane = dir < 0 ? 8 : 0;
+        const sx = src.x + dir * (src.w / 2 + BOX_START_OFFSET), sy = src.y + lane;
+        const ex = tgt.x - dir * (tgt.w / 2 + BOX_END_GAP), ey = tgt.y + lane;
+        const dist = Math.abs(ex - sx);
+        if (Math.abs(ey - sy) <= 2 || dist <= 12) return straightEdge(sx, sy, ex, ey);
+        const lx = sx + dir * Math.min(7, dist * 0.16);
+        const rx = ex - dir * Math.min(11, Math.max(5, dist * 0.22));
+        const bend = Math.min(96, Math.abs(rx - lx) * 0.48);
+        return edgeGeometry([["M", sx, sy], ["L", lx, sy], ["C", lx + dir * bend, sy, rx - dir * bend, ey, rx, ey], ["L", ex, ey]],
+            (lx + rx) / 2, (sy + ey) / 2);
     }
-
-    const dir = dy >= 0 ? 1 : -1;
-    /* Keep downward edges centered; offset upward return edges by +14px so incoming bottom arrows clear outgoing bottom stems. */
-    const laneX = dir < 0 ? 14 : 0;
-    const sx = src.x + laneX;
-    const sy = src.y + dir * (src.h / 2 + BOX_START_OFFSET);
-    const ex = tgt.x + laneX;
-    const ey = tgt.y - dir * (tgt.h / 2 + BOX_END_GAP);
-    const distY = Math.abs(ey - sy);
-    if (Math.abs(ex - sx) <= 2 || distY <= 12) {
-        return {
-            d: `M${sx.toFixed(1)},${sy.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-            midX: (sx + ex) / 2,
-            midY: (sy + ey) / 2
-        };
-    }
-    const launchStub = Math.min(7, distY * 0.16);
-    const landStub = Math.min(11, Math.max(5, distY * 0.22));
-    const ly = sy + dir * launchStub;
-    const ry = ey - dir * landStub;
-    const span = Math.max(0, Math.abs(ry - ly));
-    const bend = Math.min(96, span * 0.48);
-    return {
-        d: `M${sx.toFixed(1)},${sy.toFixed(1)} L${sx.toFixed(1)},${ly.toFixed(1)} C${sx.toFixed(1)},${(ly + dir * bend).toFixed(1)} ${ex.toFixed(1)},${(ry - dir * bend).toFixed(1)} ${ex.toFixed(1)},${ry.toFixed(1)} L${ex.toFixed(1)},${ey.toFixed(1)}`,
-        midX: (sx + ex) / 2,
-        midY: (ly + ry) / 2
-    };
+    const dir = dy >= 0 ? 1 : -1, lane = dir < 0 ? 14 : 0;
+    const sx = src.x + lane, sy = src.y + dir * (src.h / 2 + BOX_START_OFFSET);
+    const ex = tgt.x + lane, ey = tgt.y - dir * (tgt.h / 2 + BOX_END_GAP);
+    const dist = Math.abs(ey - sy);
+    if (Math.abs(ex - sx) <= 2 || dist <= 12) return straightEdge(sx, sy, ex, ey);
+    const ly = sy + dir * Math.min(7, dist * 0.16);
+    const ry = ey - dir * Math.min(11, Math.max(5, dist * 0.22));
+    const bend = Math.min(96, Math.abs(ry - ly) * 0.48);
+    return edgeGeometry([["M", sx, sy], ["L", sx, ly], ["C", sx, ly + dir * bend, ex, ry - dir * bend, ex, ry], ["L", ex, ey]],
+        (sx + ex) / 2, (ly + ry) / 2);
 }
 
-/** Curved perimeter-anchored arc between two constellation nodes. */
-function constellationEdgePath(src, tgt) {
-    const dx = tgt.x - src.x;
-    const dy = tgt.y - src.y;
+export function constellationEdgeGeometry(src, tgt) {
+    if (src === tgt) return selfEdge(src, src.outerR, src.outerR);
+    const dx = tgt.x - src.x, dy = tgt.y - src.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < 2) return "";
-    const ux = dx / dist;
-    const uy = dy / dist;
-    const rStart = (src.outerR ?? src.r ?? 18) + 2;
-    const rEnd = (tgt.outerR ?? tgt.r ?? 18) + ORB_END_GAP;
-    if (dist <= rStart + rEnd + 2) {
-        return `M${src.x.toFixed(1)},${src.y.toFixed(1)} L${tgt.x.toFixed(1)},${tgt.y.toFixed(1)}`;
-    }
-    const sx = src.x + ux * rStart;
-    const sy = src.y + uy * rStart;
-    const ex = tgt.x - ux * rEnd;
-    const ey = tgt.y - uy * rEnd;
-    const nx = -uy;
-    const ny = ux;
+    const rStart = src.outerR + 2, rEnd = tgt.outerR + ORB_END_GAP;
+    if (dist <= rStart + rEnd + 2) return straightEdge(src.x, src.y, tgt.x, tgt.y);
+    const ux = dx / dist, uy = dy / dist;
+    const sx = src.x + ux * rStart, sy = src.y + uy * rStart;
+    const ex = tgt.x - ux * rEnd, ey = tgt.y - uy * rEnd;
     const curve = Math.min(34, dist * 0.11);
-    const cx = (sx + ex) / 2 + nx * curve;
-    const cy = (sy + ey) / 2 + ny * curve;
-    return `M${sx.toFixed(1)},${sy.toFixed(1)} Q${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    const cx = (sx + ex) / 2 - uy * curve, cy = (sy + ey) / 2 + ux * curve;
+    return edgeGeometry([["M", sx, sy], ["Q", cx, cy, ex, ey]], (sx + 2 * cx + ex) / 4, (sy + 2 * cy + ey) / 4);
 }
 
 /** Resolves directed edge visual styling & optional inline callout badge.
@@ -541,22 +397,11 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
             return {
                 role: "neutral",
                 width: 1.45,
-                dash: "5 5",
+                dash: [5, 5],
                 opacity: mode === "trace" ? 0.72 : 0.52,
                 isRouting: false,
                 callout: mode === "trace" ? copy.routing.localOrdinaryShort : null,
                 tooltip: copy.routing.localOrdinary
-            };
-        }
-        if (inv.routeKind === "remote-peer-local") {
-            return {
-                role: "neutral",
-                width: 1.5,
-                dash: "3 4",
-                opacity: 0.64,
-                isRouting: false,
-                callout: null,
-                tooltip: copy.routing.remotePeerLocal(inv.targetAppId)
             };
         }
     }
@@ -565,7 +410,7 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
     return {
         role: defaultRole,
         width: mode === "trace" ? 1.75 : isCross ? 1.45 : 1.65,
-        dash: mode !== "trace" && isCross ? "5 5" : null,
+        dash: mode !== "trace" && isCross ? [5, 5] : null,
         opacity: baseOpacity,
         isRouting: false,
         callout: null,
@@ -574,7 +419,7 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
 }
 
 /* ---------- Layout 1: Trace Flow (signed-hop left-to-right causal flow) ---------- */
-function computeTraceLayout(traceResult, lang, displayFields, copy, isCompact = false) {
+function computeTraceLayout(traceResult, lang, displayFields, copy, isCompact, text) {
     const colMap = new Map();
     for (const item of traceResult.nodes.values()) {
         if (!colMap.has(item.signedHop)) colMap.set(item.signedHop, []);
@@ -642,7 +487,7 @@ function computeTraceLayout(traceResult, lang, displayFields, copy, isCompact = 
         const list = colMap.get(hop);
         const isFocus = hop === 0;
         const innerCols = !isFocus && list.length > 14 ? Math.min(4, Math.ceil(list.length / 12)) : 1;
-        const grid = measureCardGrid(list, innerCols, cardGapY, item => cardMetrics(item.record, displayFields, "trace", "none", copy, isFocus, isCompact));
+        const grid = measureCardGrid(list, innerCols, cardGapY, item => cardMetrics(item.record, displayFields, "trace", "none", copy, isFocus, isCompact, text));
         const baseW = isFocus ? focusW : cardW;
         const laneW = lanePadX * 2 + innerCols * baseW + (innerCols - 1) * subColGapX + (isFocus ? 2 : 0);
         colStacks.set(hop, { grid, innerCols, laneW, baseW });
@@ -691,7 +536,7 @@ function computeTraceLayout(traceResult, lang, displayFields, copy, isCompact = 
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
-                metaRows: m.metaRows,
+                metaRows: m.metaRows, pills: m.pills,
                 isCompact: m.isCompact,
                 signedHop: hop,
                 side: item.side,
@@ -709,11 +554,11 @@ function computeTraceLayout(traceResult, lang, displayFields, copy, isCompact = 
     const maxX = lanes.length ? lanes[lanes.length - 1].x + lanes[lanes.length - 1].w + 16 : 150;
     const bounds = { minX, minY: -12, maxX, maxY: laneH + 12 };
 
-    return { pos, lanes, hops, bounds, outAdj, inAdj };
+    return { pos, lanes, hops, bounds };
 }
 
 /* ---------- Layout 2A: Flat Architectural Layers (5-strata left-to-right adaptive multi-column flow) ---------- */
-function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCompact = false, vpAspect = 1.55) {
+function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCompact, vpAspect, text) {
     const outAdj = new Map(nodes.map(n => [n.key, []]));
     const inAdj = new Map(nodes.map(n => [n.key, []]));
     for (const e of edges) {
@@ -760,7 +605,7 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCom
         }
     }
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", "none", copy, false, isCompact);
+    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", "none", copy, false, isCompact, text);
     const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
     const avgCardH = isCompact ? COMPACT_CARD_H : 88;
     const cardGapY = isCompact ? 9 : 14;
@@ -801,7 +646,7 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCom
 
     const isoSepY = connBandH > 0 && isoBandH > 0 ? headerH + padY + connBandH + 24 : null;
     const isoStartY = isoSepY != null ? isoSepY + 34 : headerH + padY;
-    const laneH = Math.max(220, (isoSepY != null ? isoSepY + 34 + isoBandH : headerH + padY + connBandH) + 24);
+    const laneH = Math.max(220, (isoSepY != null ? isoSepY + 34 + isoBandH : headerH + padY + Math.max(connBandH, isoBandH)) + 24);
 
     const pos = new Map();
     const lanes = [];
@@ -840,7 +685,7 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCom
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
-                metaRows: m.metaRows,
+                metaRows: m.metaRows, pills: m.pills,
                 isCompact: m.isCompact,
                 col: ci,
                 subCol: ic,
@@ -860,7 +705,7 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCom
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
-                metaRows: m.metaRows,
+                metaRows: m.metaRows, pills: m.pills,
                 isCompact: m.isCompact,
                 col: ci,
                 subCol: ic,
@@ -877,21 +722,14 @@ function computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCom
     const maxX = lanes.length ? lanes[lanes.length - 1].x + lanes[lanes.length - 1].w + 16 : 140;
     const bounds = { minX, minY: -12, maxX, maxY: laneH + 14 };
 
-    return { isMatrix: false, pos, lanes, isoSepY, bounds, outAdj, inAdj };
+    return { isMatrix: false, pos, lanes, isoSepY, bounds };
 }
 
 /* ---------- Layout 2B: 2D Architectural Swimlane Matrix (Strata columns × Group By rows) ---------- */
-function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy, isCompact = false) {
-    const outAdj = new Map(nodes.map(n => [n.key, []]));
-    const inAdj = new Map(nodes.map(n => [n.key, []]));
-    for (const e of edges) {
-        outAdj.get(e.source)?.push(e.target);
-        inAdj.get(e.target)?.push(e.source);
-    }
-
+function computeSwimlaneLayeredLayout(model, nodes, groupBy, lang, t, displayFields, copy, isCompact, text) {
     const strataUsed = [0, 1, 2, 3, 4].filter(s => nodes.some(n => n.stratum === s));
     if (strataUsed.length === 0) {
-        return { isMatrix: true, pos: new Map(), colHeaders: [], rows: [], bounds: { minX: -120, minY: -80, maxX: 120, maxY: 80 }, outAdj, inAdj };
+        return { isMatrix: true, pos: new Map(), colHeaders: [], rows: [], bounds: { minX: -120, minY: -80, maxX: 120, maxY: 80 } };
     }
 
     const groupBuckets = new Map();
@@ -913,7 +751,7 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
             || a.meta.label.localeCompare(b.meta.label)
         );
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", groupBy, copy, false, isCompact);
+    const metricsFn = rec => cardMetrics(rec, displayFields, "layered", groupBy, copy, false, isCompact, text);
     const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
     const avgCardH = isCompact ? COMPACT_CARD_H : 88;
     const cardGapY = isCompact ? 9 : 12;
@@ -1004,7 +842,7 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
                     w: m.w,
                     h: m.h,
                     headerH: m.headerH,
-                    metaRows: m.metaRows,
+                    metaRows: m.metaRows, pills: m.pills,
                     isCompact: m.isCompact,
                     groupKey: g.key,
                     col: ci,
@@ -1019,19 +857,12 @@ function computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, dis
 
     const totalH = Math.max(220, curY + 6);
     const bounds = { minX: -14, minY: -10, maxX: totalW + 14, maxY: totalH + 10 };
-    return { isMatrix: true, pos, colHeaders, rows, totalW, totalH, bounds, outAdj, inAdj };
+    return { isMatrix: true, pos, colHeaders, rows, totalW, totalH, bounds };
 }
 
 /* ---------- Layout 3: Project Structure Map (Nested Subdomain->Role/Core + Platform/Host OR Flat Role) ---------- */
-function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, displayFields, copy, isCompact = false, vpAspect = 1.55) {
-    const outAdj = new Map(nodes.map(n => [n.key, []]));
-    const inAdj = new Map(nodes.map(n => [n.key, []]));
-    for (const e of edges) {
-        outAdj.get(e.source)?.push(e.target);
-        inAdj.get(e.target)?.push(e.source);
-    }
-
-    const metricsFn = rec => cardMetrics(rec, displayFields, "structure", "structure", copy, false, isCompact);
+function computeStructureLayout(model, nodes, structureLayout, lang, t, displayFields, copy, isCompact, vpAspect, text) {
+    const metricsFn = rec => cardMetrics(rec, displayFields, "structure", "structure", copy, false, isCompact, text);
     const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
     const avgCardH = isCompact ? COMPACT_CARD_H : 88;
     const cardGapY = isCompact ? 12 : 18;
@@ -1104,7 +935,7 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
                         w: m.w,
                         h: m.h,
                         headerH: m.headerH,
-                        metaRows: m.metaRows,
+                        metaRows: m.metaRows, pills: m.pills,
                         isCompact: m.isCompact,
                         groupKey: b.key
                     });
@@ -1116,7 +947,7 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
         }
 
         const bounds = { minX: -18, minY: -8, maxX: maxRight + 18, maxY: curY + 10 };
-        return { pos, bands, containers, subBoxes, bounds, outAdj, inAdj };
+        return { pos, bands, containers, subBoxes, bounds };
     }
 
     /* Nested mode (Default): Top Band = Business Subdomains (Role sub-zone + Domain Core sub-zone);
@@ -1286,7 +1117,7 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
                                 w: m.w,
                                 h: m.h,
                                 headerH: m.headerH,
-                                metaRows: m.metaRows,
+                                metaRows: m.metaRows, pills: m.pills,
                                 isCompact: m.isCompact,
                                 groupKey: `dom:${d.domId}`
                             });
@@ -1372,7 +1203,7 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
                         w: m.w,
                         h: m.h,
                         headerH: m.headerH,
-                        metaRows: m.metaRows,
+                        metaRows: m.metaRows, pills: m.pills,
                         isCompact: m.isCompact,
                         groupKey: `found:${f.key}`
                     });
@@ -1397,19 +1228,12 @@ function computeStructureLayout(model, nodes, edges, structureLayout, lang, t, d
     }
 
     const bounds = { minX: -16, minY: -12, maxX: maxCanvasW + 16, maxY: Math.max(220, curY + 6) };
-    return { pos, bands, containers, subBoxes, bounds, outAdj, inAdj };
+    return { pos, bands, containers, subBoxes, bounds };
 }
 
 /* ---------- Layout 4: Tag & Dimension Cluster Atlas (groups mode with collapsible fallback band) ---------- */
-function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy, isCompact = false, vpAspect = 1.55, expandedFallbacks = new Set(), selectedKey = null) {
+function computeGroupsLayout(model, nodes, groupBy, lang, t, displayFields, copy, isCompact, vpAspect, expandedFallbacks, selectedKey, text) {
     const dim = ["tag", "owner", "domain", "role", "structure"].includes(groupBy) ? groupBy : "tag";
-    const outAdj = new Map(nodes.map(n => [n.key, []]));
-    const inAdj = new Map(nodes.map(n => [n.key, []]));
-    for (const e of edges) {
-        outAdj.get(e.source)?.push(e.target);
-        inAdj.get(e.target)?.push(e.source);
-    }
-
     const bucketMap = new Map();
     for (const rec of nodes) {
         const gk = groupKeyForBlock(rec, dim);
@@ -1417,7 +1241,7 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
         bucketMap.get(gk).push(rec);
     }
 
-    const metricsFn = rec => cardMetrics(rec, displayFields, "groups", dim, copy, false, isCompact);
+    const metricsFn = rec => cardMetrics(rec, displayFields, "groups", dim, copy, false, isCompact, text);
     const cardW = isCompact ? COMPACT_CARD_W : CARD_W;
     const avgCardH = isCompact ? COMPACT_CARD_H : 88;
     const cardGapY = isCompact ? 12 : 18;
@@ -1427,12 +1251,22 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
     const boxGapX = 24;
     const boxGapY = 24;
 
+    const secondaryCounts = new Map();
+    if (dim === "tag") {
+        for (const record of nodes) {
+            const primary = groupKeyForBlock(record, dim).toLowerCase();
+            for (const tag of new Set(record.tags.map(tag => tag.toLowerCase()))) {
+                if (tag !== primary) secondaryCounts.set(tag, (secondaryCounts.get(tag) ?? 0) + 1);
+            }
+        }
+    }
+
     const allBuckets = [...bucketMap.entries()]
         .map(([key, list]) => {
             const meta = describeGroup(model, dim, key, lang, t);
             const sorted = [...list].sort((a, b) => a.stratum - b.stratum || b.totalDegree - a.totalDegree || blockTitle(a, lang).localeCompare(blockTitle(b, lang)));
             const secondaryMatches = dim === "tag" && key !== UNTAGGED_KEY
-                ? nodes.filter(r => r.primaryTag !== key && r.tags.some(tg => tg.toLowerCase() === key.toLowerCase())).length
+                ? (secondaryCounts.get(key.toLowerCase()) ?? 0)
                 : 0;
             const isMuted = key === UNTAGGED_KEY || key === UNASSIGNED_OWNER;
             return { key, meta, sorted, secondaryMatches, isMuted };
@@ -1498,7 +1332,7 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
                     w: m.w,
                     h: m.h,
                     headerH: m.headerH,
-                    metaRows: m.metaRows,
+                    metaRows: m.metaRows, pills: m.pills,
                     isCompact: m.isCompact,
                     groupKey: c.key
                 });
@@ -1581,7 +1415,7 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
                 w: m.w,
                 h: m.h,
                 headerH: m.headerH,
-                metaRows: m.metaRows,
+                metaRows: m.metaRows, pills: m.pills,
                 isCompact: m.isCompact,
                 groupKey: fb.key
             });
@@ -1591,18 +1425,13 @@ function computeGroupsLayout(model, nodes, edges, groupBy, lang, t, displayField
     }
 
     const bounds = { minX: -12, minY: -8, maxX: maxRight + 12, maxY: Math.max(220, curY + 6) };
-    return { dim, pos, containers, bounds, outAdj, inAdj };
+    return { dim, pos, containers, bounds };
 }
 
 /* ---------- Layout 5: Force Constellation (scale-adaptive ticks, spacing & wide isolated dock) ---------- */
-function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy, lang, t) {
-    const outAdj = new Map(nodes.map(n => [n.key, []]));
-    const inAdj = new Map(nodes.map(n => [n.key, []]));
-    for (const e of edges) {
-        outAdj.get(e.source)?.push(e.target);
-        inAdj.get(e.target)?.push(e.source);
-    }
-
+export function createForceSeed(data, options) {
+    const { nodes, edges } = data;
+    const { groupBy, forceDistance: distance, forceStrength: strength } = options;
     const connected = nodes.filter(n => !n.isIsolated);
     const isolated = nodes.filter(n => n.isIsolated);
     const useGroups = groupBy && groupBy !== "none";
@@ -1643,55 +1472,21 @@ function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy
         };
     });
 
-    const nodeByKey = new Map(simNodes.map(n => [n.key, n]));
-    const simLinks = edges
-        .filter(e => nodeByKey.has(e.source) && nodeByKey.has(e.target))
-        .map(e => ({ source: e.source, target: e.target }));
+    const nodeIndex = new Map(simNodes.map((n, i) => [n.key, i]));
+    const groupIndex = new Map([...groupCentroids.keys()].map((key, i) => [key, i]));
+    const seed = Float64Array.from(simNodes.flatMap(n => [n.x, n.y, n.r, groupIndex.get(n.groupKey) ?? 0, n.record.stratum]));
+    const links = Uint32Array.from(edges.filter(e => nodeIndex.has(e.source) && nodeIndex.has(e.target))
+        .flatMap(e => [nodeIndex.get(e.source), nodeIndex.get(e.target)]));
+    const centroids = Float64Array.from([...groupCentroids.values()].flatMap(p => [p.x, p.y]));
+    const ticks = simNodes.length > 500 ? 110 : simNodes.length > 200 ? 160 : 230;
+    return { simNodes, isolated, useGroups, job: { seed, links, groupCentroids: centroids, stratumSpacing, ticks, distance, strength, useGroups } };
+}
 
-    if (simNodes.length > 0) {
-        const ticks = simNodes.length > 500 ? 110 : simNodes.length > 200 ? 160 : 230;
-        const collidePad = simNodes.length > 350 ? 34 : 48;
-        const sim = d3.forceSimulation(simNodes)
-            .force("link", d3.forceLink(simLinks).id(d => d.key).distance(distance).strength(useGroups ? 0.32 : 0.45))
-            .force("charge", d3.forceManyBody().strength(strength).distanceMax(660))
-            .force("collide", d3.forceCollide().radius(d => d.r + collidePad).iterations(simNodes.length > 350 ? 2 : 4))
-            .force("x", d3.forceX(d => useGroups ? (groupCentroids.get(d.groupKey)?.x ?? 0) : (d.record.stratum - 2) * stratumSpacing).strength(useGroups ? 0.28 : 0.14))
-            .force("y", d3.forceY(d => useGroups ? (groupCentroids.get(d.groupKey)?.y ?? 0) : 0).strength(useGroups ? 0.28 : 0.16))
-            .force("center", d3.forceCenter(0, 0).strength(0.03))
-            .stop();
-
-        for (let tick = 0; tick < ticks; tick++) sim.tick();
-
-        /* Elliptical label-safe separation runs only at interactive sizes; quadtree forceCollide governs large graphs. */
-        if (simNodes.length <= 350) {
-            const rxPad = 78;
-            const ryPad = 50;
-            for (let iter = 0; iter < 10; iter++) {
-                let moved = false;
-                for (let i = 0; i < simNodes.length; i++) {
-                    for (let j = i + 1; j < simNodes.length; j++) {
-                        const a = simNodes[i];
-                        const b = simNodes[j];
-                        const dx = (b.x - a.x) || 0.5;
-                        const dy = (b.y - a.y) || 0.5;
-                        const nx = dx / (rxPad * 2);
-                        const ny = dy / (ryPad * 2);
-                        const d = Math.hypot(nx, ny);
-                        if (d < 1 && d > 0.0001) {
-                            const push = (1 - d) * 0.55;
-                            const ux = (dx / Math.hypot(dx, dy)) * push * rxPad;
-                            const uy = (dy / Math.hypot(dx, dy)) * push * ryPad;
-                            a.x -= ux; a.y -= uy;
-                            b.x += ux; b.y += uy;
-                            moved = true;
-                        }
-                    }
-                }
-                if (!moved) break;
-            }
-        }
-    }
-
+export function finalizeForceLayout(data, options, textMeasurer, seed, coordinates) {
+    const { model, lang, t } = data;
+    const { groupBy } = options;
+    const { isolated, useGroups } = seed;
+    const simNodes = seed.simNodes.map((n, i) => ({ ...n, x: coordinates[2 * i], y: coordinates[2 * i + 1] }));
     const pos = new Map();
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     for (const n of simNodes) {
@@ -1772,11 +1567,11 @@ function computeForceLayout(d3, model, nodes, edges, distance, strength, groupBy
         maxY = Math.max(maxY, trayY + trayH + 18);
     }
 
-    return { pos, isoTray, clusterHulls, bounds: { minX, minY, maxX, maxY }, outAdj, inAdj };
+    return populateScene(data, options, textMeasurer, { pos, isoTray, clusterHulls, bounds: { minX, minY, maxX, maxY } });
 }
 
 /* ---------- Layout 6: Chord Callout Labels (collision-free two-side vertical sweep) ---------- */
-function computeChordLabelLayout(groups, ids, meta, radius) {
+function computeChordLabelLayout(groups, ids, meta, radius, text) {
     const labelOuter = radius + 24;
     const elbowR = radius + 40;
     const colOffsetX = radius + 60;
@@ -1800,7 +1595,7 @@ function computeChordLabelLayout(groups, ids, meta, radius) {
             elbowY: sin * elbowR,
             labelX: side === "right" ? colOffsetX : -colOffsetX,
             labelY: sin * (radius + 48),
-            text: `${truncateVisual(m.label ?? ids[g.index], 20)} (${m.count})`
+            text: `${text.truncate(m.label ?? ids[g.index], text.chordFont, 134)} (${m.count})`
         };
     });
 
@@ -1829,10 +1624,11 @@ function computeChordLabelLayout(groups, ids, meta, radius) {
     resolveSide(right);
 
     const all = [...left, ...right];
-    const estTextW = item => Math.max(88, visualUnits(item.text) * 7.2 + 16);
+    const estTextW = item => text.measure(item.text, text.chordFont) + 16;
     let minX = -(radius + 54), maxX = radius + 54, minY = -(radius + 54), maxY = radius + 54;
     for (const item of all) {
         const w = estTextW(item);
+        item.textWidth = w - 16;
         if (item.side === "left") minX = Math.min(minX, item.labelX - w);
         else maxX = Math.max(maxX, item.labelX + w);
         minY = Math.min(minY, item.labelY - 14);
@@ -1842,1697 +1638,205 @@ function computeChordLabelLayout(groups, ids, meta, radius) {
     return { items: all, bounds: { minX: minX - 10, minY: minY - 10, maxX: maxX + 10, maxY: maxY + 10 } };
 }
 
-/* ---------- Main D3.js v7.9.2 Graph Controller ---------- */
-export function createBuildingBlockD3Graph(d3, hostEl, callbacks = {}) {
-    const uid = `bbg${Math.random().toString(36).slice(2, 8)}`;
 
-    const svg = d3.select(hostEl)
-        .append("svg")
-        .attr("class", "bb-d3-svg")
-        .attr("width", "100%")
-        .attr("height", "100%")
-        .attr("role", "img");
+function layoutText(measurer, options) {
+    return { ...measurer, pillFont: `600 10px ${options.fonts?.body ?? "sans-serif"}`,
+        chordFont: `550 11.5px ${options.fonts?.body ?? "sans-serif"}` };
+}
 
-    const defs = svg.append("defs");
+const emptyBounds = () => ({ minX: -200, minY: -120, maxX: 200, maxY: 120 });
 
-    for (const [role, color] of Object.entries(ROLE_COLOR)) {
-        defs.append("marker")
-            .attr("id", `${uid}-arr-${role}`)
-            .attr("markerUnits", "userSpaceOnUse")
-            .attr("viewBox", "0 -4.5 11 9")
-            .attr("refX", MARKER_REF_X)
-            .attr("refY", 0)
-            .attr("markerWidth", 11)
-            .attr("markerHeight", 9)
-            .attr("orient", "auto")
-            .append("path")
-            .attr("d", "M0.5,-3.6 L9.7,0 L0.5,3.6 L2.3,0 Z")
-            .attr("fill", color);
-    }
-
-    /* Layered Z-order:
-       1. bandLayer       — macro bands & Force cluster hulls
-       2. laneBgLayer     — container/swimlane/subzone backgrounds
-       3. edgeLayer       — resting directed edges & chord ribbons (tucked behind container headers and cards)
-       4. laneHeaderLayer — opaque container/subzone/swimlane headers + measured status pills
-       5. nodeLayer       — building-block spec cards, orbs, chord arcs & callouts
-       6. activeEdgeLayer — focused/hovered active flow edges elevated cleanly above dimmed cards
-       7. edgeCalloutLayer— [RunOnRole] / remote HTTP callout pills always legible on top */
-    const viewport = svg.append("g").attr("class", "bb-d3-viewport");
-    const bandLayer = viewport.append("g").attr("class", "bb-d3-bands");
-    const laneBgLayer = viewport.append("g").attr("class", "bb-d3-lanes-bg");
-    const edgeLayer = viewport.append("g").attr("class", "bb-d3-edges");
-    const laneHeaderLayer = viewport.append("g").attr("class", "bb-d3-lanes-head");
-    const nodeLayer = viewport.append("g").attr("class", "bb-d3-nodes");
-    const activeEdgeLayer = viewport.append("g").attr("class", "bb-d3-edges-active");
-    const edgeCalloutLayer = viewport.append("g").attr("class", "bb-d3-edge-callouts");
-
-    let lastState = null;
-    let lastGeometrySig = "";
-    let currentBounds = { minX: -300, minY: -200, maxX: 300, maxY: 200 };
-    let activePosMap = new Map();
-    let activeOutAdj = new Map();
-    let activeInAdj = new Map();
-    let hoveredKey = null;
-    let hoveredKind = null;
-    let hoveredClusterKey = null;
-    const expandedFallbacks = new Set();
-
-    const zoom = d3.zoom()
-        .scaleExtent([MIN_SCALE, MAX_SCALE])
-        .filter(ev => {
-            if (ev.type === "wheel") {
-                if (lastState?.isFullscreen) return true;
-                return ev.ctrlKey || ev.metaKey;
-            }
-            return !ev.button;
-        })
-        .on("zoom", ev => {
-            viewport.attr("transform", ev.transform);
-            callbacks.onZoomChange?.(Math.round(ev.transform.k * 100));
-        });
-
-    svg.call(zoom).on("dblclick.zoom", null);
-
-    svg.on("click", ev => {
-        if (ev.target === svg.node()) {
-            callbacks.onBackgroundClick?.();
+/** Return a scene without touching the DOM. Force uses createForceSeed/finalizeForceLayout instead. */
+export function computeGraphLayout(data, options, textMeasurer) {
+    const { model, nodes, edges, lang, copy, t } = data;
+    const { mode, groupBy, displayFields, compactCards, structureLayout, vpAspect = 1.55,
+        expandedFallbacks = new Set(), selectedKey } = options;
+    const text = layoutText(textMeasurer, options);
+    if (!nodes.length) return populateScene(data, options, textMeasurer, { pos: new Map(), bounds: emptyBounds() });
+    let layout;
+    switch (mode) {
+        case "trace": {
+            const traceResult = { nodes: new Map(data.hops.map(hop => {
+                const record = model.recordByKey.get(hop.key);
+                return [hop.key, { ...hop, record, isEntry: record.isEntry }];
+            })), edges };
+            layout = computeTraceLayout(traceResult, lang, displayFields, copy, compactCards, text);
+            break;
         }
+        case "layered":
+            layout = groupBy === "none"
+                ? computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, compactCards, vpAspect, text)
+                : computeSwimlaneLayeredLayout(model, nodes, groupBy, lang, t, displayFields, copy, compactCards, text);
+            break;
+        case "structure":
+            layout = computeStructureLayout(model, nodes, structureLayout, lang, t, displayFields, copy, compactCards, vpAspect, text);
+            break;
+        case "groups":
+            layout = computeGroupsLayout(model, nodes, groupBy, lang, t, displayFields, copy, compactCards, vpAspect,
+                expandedFallbacks, selectedKey, text);
+            break;
+        case "chord": return computeChordLayout(data, options, textMeasurer);
+        default: throw new Error("Force scenes require finalized simulation coordinates.");
+    }
+    return populateScene(data, options, textMeasurer, layout);
+}
+
+/** Persist selection-driven fallback expansion across subsequent view-only updates. */
+export function expandSelectedFallback(data, view, expandedFallbacks) {
+    if (view.mode !== "groups" || !view.selectedKey) return false;
+    const record = data.model.recordByKey.get(view.selectedKey);
+    if (!record) return false;
+    const key = groupKeyForBlock(record, view.groupBy);
+    if (key !== UNTAGGED_KEY && key !== UNASSIGNED_OWNER || expandedFallbacks.has(key)) return false;
+    expandedFallbacks.add(key);
+    return true;
+}
+
+export function computeChordLayout(data, options, textMeasurer) {
+    const flow = options.dimensionFlow ?? computeDimensionFlowMatrix(data.model, data.nodes, data.edges, options.groupBy);
+    const { ids, meta, matrix, edgeTotal } = flow;
+    const activeCount = ids.length;
+    const padAngle = activeCount > 1 ? Math.min(0.05, (0.25 * Math.PI * 2) / activeCount) : 0;
+    const radius = Math.max(186, activeCount * 3);
+    const arcWidth = 18;
+    const chords = d3.chordDirected().padAngle(padAngle).sortSubgroups(d3.descending).sortChords(d3.descending)(matrix);
+    const neighbors = new Map(ids.map(key => [key, new Set()]));
+    const ribbons = chords.map(chord => {
+        const source = ids[chord.source.index], target = ids[chord.target.index];
+        neighbors.get(source).add(target);
+        neighbors.get(target).add(source);
+        return { ...chord, sourceKey: source, targetKey: target, role: meta[chord.source.index].role,
+            sourceLabel: meta[chord.source.index].label, targetLabel: meta[chord.target.index].label };
     });
-
-    function getSize() {
-        const r = hostEl.getBoundingClientRect();
-        return { w: Math.max(320, r.width || 960), h: Math.max(280, r.height || 580) };
+    const groups = chords.groups.map(group => ({ ...group, id: ids[group.index], meta: meta[group.index], neighbors: neighbors.get(ids[group.index]) }));
+    const labels = computeChordLabelLayout(groups, ids, meta, radius, layoutText(textMeasurer, options));
+    const chordsByGroup = new Map(ids.map(id => [id, []]));
+    for (const ribbon of ribbons) {
+        chordsByGroup.get(ribbon.sourceKey).push(ribbon);
+        if (ribbon.targetKey !== ribbon.sourceKey) chordsByGroup.get(ribbon.targetKey).push(ribbon);
     }
+    const scene = populateScene(data, options, textMeasurer, { pos: new Map(), bounds: activeCount ? labels.bounds : emptyBounds() });
+    return { ...scene, chord: { groups, ribbons, chordsByGroup, radius, arcWidth, edgeTotal, padAngle, ids },
+        chordCallouts: labels.items };
+}
 
-    function getViewportAspect() {
-        const { w, h } = getSize();
-        return Math.max(1.15, Math.min(2.1, w / Math.max(280, h)));
-    }
+function addToIndex(index, key, value) {
+    let list = index.get(key);
+    if (!list) index.set(key, list = []);
+    list.push(value);
+}
 
-    function fit(duration = 260) {
-        if (!lastState?.nodes.length) return;
-        const { w, h } = getSize();
-        const bw = Math.max(120, currentBounds.maxX - currentBounds.minX);
-        const bh = Math.max(120, currentBounds.maxY - currentBounds.minY);
-        const leftInset = Math.min(w * 0.42, lastState?.dockOffsetLeft ?? 0);
-        const pad = lastState?.isFullscreen ? 36 : 20;
-        const availW = Math.max(240, w - leftInset - pad * 2);
-        const availH = Math.max(220, h - pad * 2 - (lastState?.isFullscreen ? 36 : 0));
-        const maxInitScale = lastState?.mode === "trace" ? 1.12 : 1.08;
-        const rawFitScale = Math.min(availW / bw, availH / bh);
-        const effectiveMinScale = Math.min(MIN_SCALE, Math.max(0.04, rawFitScale * 0.72));
-        zoom.scaleExtent([effectiveMinScale, MAX_SCALE]);
-        const k = Math.max(effectiveMinScale, Math.min(maxInitScale, rawFitScale));
-        const cx = (currentBounds.minX + currentBounds.maxX) / 2;
-        const cy = (currentBounds.minY + currentBounds.maxY) / 2;
-        const tx = leftInset + pad + availW / 2 - cx * k;
-        const ty = pad + availH / 2 - cy * k;
-        const transform = d3.zoomIdentity.translate(tx, ty).scale(k);
-        const ms = reducedMotion() ? 0 : duration;
-        if (ms > 0) svg.transition().duration(ms).ease(d3.easeCubicOut).call(zoom.transform, transform);
-        else svg.call(zoom.transform, transform);
-    }
-
-    function zoomBy(factor) {
-        const ms = reducedMotion() ? 0 : 180;
-        if (ms > 0) svg.transition().duration(ms).ease(d3.easeCubicOut).call(zoom.scaleBy, factor);
-        else svg.call(zoom.scaleBy, factor);
-    }
-
-    function focusKeyInCamera(key) {
-        const p = activePosMap.get(key);
-        if (!p) return;
-        const { w, h } = getSize();
-        const cur = d3.zoomTransform(svg.node());
-        const targetK = Math.max(cur.k, 0.92);
-        const t = d3.zoomIdentity.translate(w / 2 - p.x * targetK, h / 2 - p.y * targetK).scale(targetK);
-        const ms = reducedMotion() ? 0 : 280;
-        if (ms > 0) svg.transition().duration(ms).ease(d3.easeCubicOut).call(zoom.transform, t);
-        else svg.call(zoom.transform, t);
-    }
-
-    let resizeTimer = null;
-    const ro = new ResizeObserver(() => {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => {
-            if (lastState?.nodes.length) fit(140);
-        }, 120);
-    });
-    ro.observe(hostEl);
-
-    /* ---------- Helper: Exact-Measured SVG Status Pill (never overflows CJK or Latin) ---------- */
-    function appendMeasuredStatusPill(parentG, { rightX, leftX = null, y, label, role, h = 18, hasDot = true }) {
-        const pillG = parentG.append("g")
-            .attr("class", `bb-d3-status-pill role-${role}`);
-        const rect = pillG.append("rect")
-            .attr("height", h)
-            .attr("rx", 5);
-        if (hasDot) {
-            pillG.append("circle")
-                .attr("class", "bb-d3-pill-dot")
-                .attr("cx", 7.5)
-                .attr("cy", h / 2)
-                .attr("r", 2.4);
+/** Precompute all indices once; interaction never scans the source snapshot or constructs link geometry. */
+function populateScene(data, options, textMeasurer, layout) {
+    const { pos } = layout;
+    const { mode, displayFields } = options;
+    const nodes = [...pos.values()];
+    const outAdj = new Map(), inAdj = new Map(), incidentEdgesByKey = new Map();
+    const tagIndex = new Map(), groupIndex = new Map();
+    for (const node of nodes) {
+        outAdj.set(node.key, []);
+        inAdj.set(node.key, []);
+        incidentEdgesByKey.set(node.key, []);
+        addToIndex(groupIndex, node.groupKey, node.key);
+        for (const tag of node.record.tags) {
+            const normalized = tag.toLowerCase();
+            let members = tagIndex.get(normalized);
+            if (!members) tagIndex.set(normalized, members = new Set());
+            members.add(node.key);
         }
-        const padLeft = hasDot ? 13.5 : 7;
-        const padRight = 7;
-        const textSel = pillG.append("text")
-            .attr("x", padLeft)
-            .attr("y", h / 2 + 3.4)
-            .text(label);
-        const textW = measureSvgText(textSel, label, 6.0);
-        const pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
-        rect.attr("width", pw);
-        const px = leftX != null ? leftX : (rightX - pw);
-        pillG.attr("transform", `translate(${px.toFixed(1)},${y.toFixed(1)})`);
-        return pw;
     }
 
-    /* ---------- Helper: Edge Callout Pills (for [RunOnRole] / Remote HTTP / Local-first) ---------- */
-    function renderEdgeCallouts(edgeData) {
-        const callouts = edgeData.filter(e => e._visual?.callout);
-        if (callouts.length === 0) return;
-
-        /* Nudge vertically if two callouts share very close midpoints. */
-        const placed = [];
-        for (const e of callouts) {
-            let cy = e._geom.midY;
-            const cx = e._geom.midX;
-            for (const p of placed) {
-                if (Math.abs(p.cx - cx) < 120 && Math.abs(p.cy - cy) < 22) {
-                    cy = p.cy + 22;
-                }
-            }
-            placed.push({ cx, cy });
-            e._calloutX = cx;
-            e._calloutY = cy;
-        }
-
-        const cg = edgeCalloutLayer.selectAll("g.bb-d3-edge-pill")
-            .data(callouts, d => `${d.source}->${d.target}`)
-            .join("g")
-            .attr("class", d => `bb-d3-edge-pill role-${d._visual.role}`)
-            .attr("transform", d => `translate(${d._calloutX.toFixed(1)},${d._calloutY.toFixed(1)})`);
-
-        cg.each(function (d) {
-            const g = d3.select(this);
-            const rect = g.append("rect").attr("y", -9).attr("height", 18).attr("rx", 9);
-            const textSel = g.append("text").attr("y", 3.4).attr("text-anchor", "middle").text(d._visual.callout);
-            const tw = measureSvgText(textSel, d._visual.callout, 5.8);
-            const pw = Math.ceil(tw + 16);
-            rect.attr("x", (-pw / 2).toFixed(1)).attr("width", pw);
-        });
+    const edges = [], crossEdges = [], routingEdges = [];
+    const domainCross = mode === "trace" || mode === "layered" && !layout.isMatrix;
+    const geometryFor = mode === "force" ? constellationEdgeGeometry
+        : mode === "trace" || mode === "layered" ? horizontalFlowGeometry : boxEdgeGeometry;
+    for (const reference of data.edges) {
+        const src = pos.get(reference.source), tgt = pos.get(reference.target);
+        if (!src || !tgt) continue;
+        const isCross = domainCross ? src.record.domainId !== tgt.record.domainId : src.groupKey !== tgt.groupKey;
+        const role = mode === "trace" ? (src.signedHop < 0 ? "success" : "info") : src.record.role;
+        const visual = resolveEdgeVisual(reference, role, isCross, displayFields, mode, data.copy);
+        if (mode === "force" && !visual.isRouting) visual.opacity = Math.min(0.6, visual.opacity);
+        const edge = { ...reference, src, tgt, isCross, visual, geometry: geometryFor(src, tgt) };
+        edges.push(edge);
+        outAdj.get(edge.source).push(edge.target);
+        inAdj.get(edge.target).push(edge.source);
+        incidentEdgesByKey.get(edge.source).push(edge);
+        if (edge.source !== edge.target) incidentEdgesByKey.get(edge.target).push(edge);
+        if (isCross) crossEdges.push(edge);
+        if (visual.isRouting) routingEdges.push(edge);
     }
+    const scene = { ...layout, mode, nodes, edges, outAdj, inAdj, incidentEdgesByKey, tagIndex, groupIndex, crossEdges, routingEdges };
+    scene.callouts = placeEdgeCallouts(edges, textMeasurer, options);
+    includeEdgeBounds(scene);
+    return scene;
+}
 
-    /* ---------- Interactive Highlighting ---------- */
-    function computeTraceChain(startKey) {
-        const set = new Set([startKey]);
-        const walk = adj => {
-            const q = [startKey];
-            while (q.length) {
-                const cur = q.shift();
-                for (const next of adj.get(cur) ?? []) {
-                    if (!set.has(next)) { set.add(next); q.push(next); }
-                }
-            }
-        };
-        walk(activeOutAdj);
-        walk(activeInAdj);
-        return set;
+function placeEdgeCallouts(edges, textMeasurer, options) {
+    const font = layoutText(textMeasurer, options).pillFont;
+    const grid = createSpatialGrid(120);
+    const callouts = [];
+    for (const edge of edges) {
+        if (!edge.visual.callout) continue;
+        const x = edge.geometry.midX;
+        let y = edge.geometry.midY;
+        const w = Math.ceil(textMeasurer.measure(edge.visual.callout, font) + 16);
+        while (true) {
+            const neighbors = grid.queryRect(x - w / 2 - 5, y - 11, x + w / 2 + 5, y + 11);
+            if (!neighbors.length) break;
+            y = Math.max(...neighbors.map(item => item.y + 22), y + 22);
+        }
+        const callout = { edge, x, y, w, h: 18 };
+        edge.callout = callout;
+        callouts.push(callout);
+        grid.insert(callout, x - w / 2, y - 9, x + w / 2, y + 9);
     }
+    return callouts;
+}
 
-    function applyInteractiveHighlight() {
-        if (!lastState) return;
-        const { mode, selectedKey, selectedKind, groupBy, highlightCross, focusEdgesOnly } = lastState;
-        const edgeHost = edgeLayer.node();
-        const activeHost = activeEdgeLayer.node();
-        const allEdges = viewport.selectAll("path.bb-d3-edge");
-        const allPulses = viewport.selectAll("path.bb-d3-edge-pulse");
-
-        if (mode === "chord") {
-            const active = hoveredKind || selectedKind || null;
-            nodeLayer.selectAll("g.bb-d3-arc-group")
-                .classed("is-selected", d => d._kind === selectedKind)
-                .classed("is-active", d => !active || d._kind === active)
-                .classed("is-dim", d => Boolean(active && d._kind !== active && !d._neighbors?.has(active)));
-            nodeLayer.selectAll("g.bb-d3-chord-callout")
-                .classed("is-selected", d => d.id === selectedKind)
-                .classed("is-dim", d => Boolean(active && d.id !== active && !(d.meta && d.id === active)));
-            edgeLayer.selectAll("path.bb-d3-ribbon")
-                .classed("is-active", d => Boolean(active && (d._srcKind === active || d._tgtKind === active)))
-                .classed("is-dim", d => Boolean(active && d._srcKind !== active && d._tgtKind !== active));
-            return;
-        }
-
-        /* Secondary-tag cross-cluster hover highlight in Groups (Tag) mode */
-        if (mode === "groups" && (groupBy === "tag" || !groupBy || groupBy === "none") && hoveredClusterKey && hoveredClusterKey !== UNTAGGED_KEY) {
-            const targetTag = hoveredClusterKey.toLowerCase();
-            const allowMotion = !reducedMotion();
-            nodeLayer.selectAll("g.bb-d3-node")
-                .classed("is-tag-peer", d => d.groupKey !== hoveredClusterKey && d.record.tags.some(tg => tg.toLowerCase() === targetTag))
-                .classed("is-dim", d => d.groupKey !== hoveredClusterKey && !d.record.tags.some(tg => tg.toLowerCase() === targetTag))
-                .classed("is-active", d => d.groupKey === hoveredClusterKey || d.record.tags.some(tg => tg.toLowerCase() === targetTag));
-            const isClusterEdge = e => e._src.groupKey === hoveredClusterKey || e._tgt.groupKey === hoveredClusterKey;
-            allEdges
-                .classed("is-suppressed", e => Boolean(focusEdgesOnly && !isClusterEdge(e)))
-                .classed("is-dim", e => !isClusterEdge(e))
-                .classed("is-active", isClusterEdge)
-                .classed("is-flow", e => allowMotion && isClusterEdge(e))
-                .classed("is-flow-gentle", false)
-                .each(function (e) {
-                    const targetParent = isClusterEdge(e) ? activeHost : edgeHost;
-                    if (this.parentNode !== targetParent) targetParent.appendChild(this);
-                });
-            allPulses
-                .classed("is-dim", e => !isClusterEdge(e))
-                .classed("is-pulsing", false);
-            return;
-        }
-
-        nodeLayer.selectAll("g.bb-d3-node").classed("is-tag-peer", false);
-
-        const activeKey = hoveredKey || (mode !== "trace" ? selectedKey : null);
-        let focusSet = null;
-
-        if (activeKey && activePosMap.has(activeKey)) {
-            if (mode === "trace") {
-                focusSet = computeTraceChain(activeKey);
-            } else {
-                focusSet = new Set([activeKey]);
-                for (const n of activeOutAdj.get(activeKey) ?? []) focusSet.add(n);
-                for (const n of activeInAdj.get(activeKey) ?? []) focusSet.add(n);
-            }
-        }
-
-        nodeLayer.selectAll("g.bb-d3-node")
-            .classed("is-selected", d => d.key === selectedKey)
-            .classed("is-hovered", d => d.key === hoveredKey)
-            .classed("is-dim", d => Boolean(focusSet && !focusSet.has(d.key)))
-            .classed("is-neighbor", d => Boolean(focusSet && d.key !== activeKey && focusSet.has(d.key)));
-
-        const isEdgeActive = e => {
-            if (focusSet) {
-                return mode === "trace"
-                    ? (focusSet.has(e.source) && focusSet.has(e.target))
-                    : (e.source === activeKey || e.target === activeKey);
-            }
-            return Boolean(highlightCross && e._isCross);
-        };
-        const isEdgeDim = e => {
-            if (focusSet) {
-                return mode === "trace"
-                    ? !(focusSet.has(e.source) && focusSet.has(e.target))
-                    : !(e.source === activeKey || e.target === activeKey);
-            }
-            return Boolean(highlightCross && !e._isCross);
-        };
-        /* In focus-edges mode (auto on large graphs), suppress ordinary static edges at rest while keeping
-           cross-host [RunOnRole] routing edges visible and immediately revealing active call chains on focus. */
-        const isEdgeSuppressed = e => {
-            if (!focusEdgesOnly || mode === "trace") return false;
-            if (isEdgeActive(e)) return false;
-            if (focusSet || highlightCross) return true;
-            return !e._visual?.isRouting;
-        };
-
-        const allowMotion = !reducedMotion();
-        const elevateActive = Boolean(focusSet || highlightCross);
-        allEdges
-            .classed("is-suppressed", isEdgeSuppressed)
-            .classed("is-active", isEdgeActive)
-            .classed("is-dim", isEdgeDim)
-            .classed("is-flow", e => allowMotion && isEdgeActive(e))
-            .classed("is-flow-gentle", e => allowMotion && mode === "trace" && !focusSet && !e._visual?.isRouting)
-            .each(function (e) {
-                const targetParent = elevateActive && isEdgeActive(e) ? activeHost : edgeHost;
-                if (this.parentNode !== targetParent) targetParent.appendChild(this);
-            });
-
-        allPulses
-            .classed("is-dim", isEdgeDim)
-            .classed("is-pulsing", e => allowMotion && !isEdgeDim(e) && !isEdgeActive(e) && Boolean(e._visual?.isRouting));
-
-        edgeCalloutLayer.selectAll("g.bb-d3-edge-pill")
-            .classed("is-active", isEdgeActive)
-            .classed("is-dim", isEdgeDim);
+function includeEdgeBounds(scene) {
+    const bounds = scene.bounds;
+    for (const { geometry: { bbox } } of scene.edges) {
+        bounds.minX = Math.min(bounds.minX, bbox.minX - 8);
+        bounds.minY = Math.min(bounds.minY, bbox.minY - 8);
+        bounds.maxX = Math.max(bounds.maxX, bbox.maxX + 8);
+        bounds.maxY = Math.max(bounds.maxY, bbox.maxY + 8);
     }
-
-    function bindNodeEvents(sel) {
-        sel.on("pointerenter", (ev, d) => {
-            hoveredKey = d.key;
-            applyInteractiveHighlight();
-        }).on("pointerleave", () => {
-            hoveredKey = null;
-            applyInteractiveHighlight();
-        }).on("click", (ev, d) => {
-            ev.stopPropagation();
-            callbacks.onSelectNode?.(d.key);
-        }).on("dblclick", (ev, d) => {
-            ev.stopPropagation();
-            callbacks.onTraceNode?.(d.key);
-        }).on("contextmenu", (ev, d) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            callbacks.onContextMenu?.(d.key, ev.clientX, ev.clientY);
-        });
+    for (const { x, y, w, h } of scene.callouts) {
+        bounds.minX = Math.min(bounds.minX, x - w / 2);
+        bounds.maxX = Math.max(bounds.maxX, x + w / 2);
+        bounds.minY = Math.min(bounds.minY, y - h / 2);
+        bounds.maxY = Math.max(bounds.maxY, y + h / 2);
     }
+}
 
-    /** Shared Architectural Spec-Card Renderer (Trace, Layers, Structure, Groups).
-        - Standard mode: symmetric 11px header inset + bottom-rounded tinted metadata footer tray with exact
-          live SVG `getComputedTextLength()` pill sizing.
-        - Compact mode: dense 188x38 single-line spec pill-card (22x22 icon tile + live-fit title + right
-          degree badge + posture dot) cutting large-graph canvas area by ~65% without losing readability. */
-    function renderCardNodes(nodeData, state, { showEntryBadge = false, showFocusCaption = false, showSidePorts = true } = {}) {
-        const { lang, copy, displayFields, mode, groupBy } = state;
-
-        const nodeG = nodeLayer.selectAll("g.bb-d3-node")
-            .data(nodeData, d => d.key)
-            .join("g")
-            .attr("class", d => [
-                "bb-d3-node bb-d3-card",
-                d.isCompact ? "is-compact" : "",
-                `role-${d.record.role}`,
-                d.isFocus ? "is-focus" : "",
-                d.isEntry ? "is-entry" : "",
-                d.record.topAlert ? `has-alert is-alert-${d.record.topAlert.toLowerCase()}` : "",
-                displayFields?.health && d.record.runtime.status === "Faulted" ? "is-role-faulted" : "",
-                displayFields?.health && d.record.runtime.status === "Degraded" ? "is-role-degraded" : "",
-                displayFields?.health && d.record.runtime.status === "Inactive" ? "is-role-inactive" : "",
-                displayFields?.health && d.record.requiredRole && !d.record.runtime.isActiveOnCurrentHost ? "is-role-remote-ror" : ""
-            ].filter(Boolean).join(" "))
-            .attr("transform", d => `translate(${d.x.toFixed(1)},${d.y.toFixed(1)})`);
-
-        /* Outer card frame */
-        nodeG.append("rect")
-            .attr("class", "bb-d3-card-bg")
-            .attr("x", d => -d.w / 2)
-            .attr("y", d => -d.h / 2)
-            .attr("width", d => d.w)
-            .attr("height", d => d.h)
-            .attr("rx", d => d.isCompact ? 8 : 10);
-
-        const compactG = nodeG.filter(d => d.isCompact);
-        const standardG = nodeG.filter(d => !d.isCompact);
-
-        /* ---- Compact single-line spec pill-card ---- */
-        if (!compactG.empty()) {
-            const cTile = compactG.append("g")
-                .attr("class", "bb-d3-card-tile")
-                .attr("transform", d => `translate(${(-d.w / 2 + 8).toFixed(1)},-11)`);
-            cTile.append("rect").attr("width", 22).attr("height", 22).attr("rx", 5.5);
-            cTile.append("g")
-                .attr("transform", "translate(5,5)")
-                .html(d => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.record.icon}</svg>`);
-
-            compactG.each(function (d) {
-                const g = d3.select(this);
-                const degText = (d.record.depCount + d.record.dependedByCount) > 0
-                    ? `${d.record.depCount}↗${d.record.dependedByCount}↙`
-                    : "0";
-                const degSel = g.append("text")
-                    .attr("class", "bb-d3-card-deg")
-                    .attr("x", d.w / 2 - 8)
-                    .attr("y", 3.4)
-                    .attr("text-anchor", "end")
-                    .text(degText);
-                const degW = measureSvgText(degSel, degText, 5.4);
-                const availPx = Math.max(48, d.w - 37 - degW - 14);
-                const tSel = g.append("text")
-                    .attr("class", "bb-d3-card-title")
-                    .attr("x", -d.w / 2 + 37)
-                    .attr("y", 3.8);
-                let str = blockTitle(d.record, lang);
-                tSel.text(str);
-                let len = measureSvgText(tSel, str, 6.4);
-                if (len > availPx) {
-                    str = truncateVisual(str, availPx / 6.3);
-                    tSel.text(str);
-                    len = measureSvgText(tSel, str, 6.4);
-                    while (len > availPx && str.length > 4) {
-                        str = `${str.slice(0, -2)}…`;
-                        tSel.text(str);
-                        len = measureSvgText(tSel, str, 6.4);
-                    }
-                }
-            });
-
-            if (displayFields?.health) {
-                compactG.filter(d => ["Faulted", "Degraded", "Inactive"].includes(d.record.runtime.status) || Boolean(d.record.requiredRole))
-                    .append("circle")
-                    .attr("class", d => {
-                        const dotRole = d.record.requiredRole && !d.record.runtime.isActiveOnCurrentHost
-                            ? "primary"
-                            : d.record.runtime.role;
-                        return `bb-d3-health-dot role-${dotRole}`;
-                    })
-                    .attr("cx", d => d.w / 2 - 5)
-                    .attr("cy", d => -d.h / 2 + 5)
-                    .attr("r", 3.5);
-            }
-        }
-
-        /* ---- Standard two-zone spec card ---- */
-        if (!standardG.empty()) {
-            /* Tinted bottom metadata tray (rendered strictly inside card border when card has footer rows) */
-            standardG.filter(d => d.metaRows > 0).each(function (d) {
-                const g = d3.select(this);
-                const trayY = -d.h / 2 + d.headerH;
-                const trayH = d.h - d.headerH;
-                g.append("path")
-                    .attr("class", "bb-d3-card-tray")
-                    .attr("d", bottomTrayPath(-d.w / 2 + 0.9, trayY, d.w - 1.8, trayH - 0.9, 9.2));
-                g.append("line")
-                    .attr("class", "bb-d3-card-divider")
-                    .attr("x1", -d.w / 2 + 0.9)
-                    .attr("x2", d.w / 2 - 0.9)
-                    .attr("y1", trayY)
-                    .attr("y2", trayY);
-            });
-
-            /* Left 30x30 icon squircle tile (exact 11px top/left/bottom symmetry in 52px header) */
-            const tileG = standardG.append("g")
-                .attr("class", "bb-d3-card-tile")
-                .attr("transform", d => {
-                    const ty = -d.h / 2 + (d.isFocus && showFocusCaption ? 18 : 11);
-                    return `translate(${(-d.w / 2 + CARD_PAD_X).toFixed(1)},${ty.toFixed(1)})`;
-                });
-            tileG.append("rect").attr("width", 30).attr("height", 30).attr("rx", 7);
-            tileG.append("g")
-                .attr("transform", "translate(7.5,7.5)")
-                .html(d => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.record.icon}</svg>`);
-
-            /* Trace focus eyebrow caption */
-            if (showFocusCaption) {
-                standardG.filter(d => d.isFocus)
-                    .append("text")
-                    .attr("class", "bb-d3-focus-caption")
-                    .attr("x", d => -d.w / 2 + 49)
-                    .attr("y", d => -d.h / 2 + 17)
-                    .text(copy.focusBadge);
-            }
-
-            /* Title — exact live SVG getComputedTextLength() fit so no title ever touches card right border */
-            standardG.append("text")
-                .attr("class", "bb-d3-card-title")
-                .attr("x", d => -d.w / 2 + 49)
-                .attr("y", d => -d.h / 2 + (d.isFocus && showFocusCaption ? 35 : 24))
-                .each(function (d) {
-                    const tSel = d3.select(this);
-                    const reserveRight = showEntryBadge && d.isEntry && !d.isFocus ? 48 : 13;
-                    const availPx = d.w - 49 - reserveRight;
-                    let str = blockTitle(d.record, lang);
-                    tSel.text(str);
-                    let len = measureSvgText(tSel, str, 6.8);
-                    if (len > availPx) {
-                        str = truncateVisual(str, availPx / 6.7);
-                        tSel.text(str);
-                        len = measureSvgText(tSel, str, 6.8);
-                        while (len > availPx && str.length > 4) {
-                            str = `${str.slice(0, -2)}…`;
-                            tSel.text(str);
-                            len = measureSvgText(tSel, str, 6.8);
-                        }
-                    }
-                });
-
-            /* Subtitle (Kind + degrees) — exact SVG width fit */
-            standardG.append("text")
-                .attr("class", "bb-d3-card-sub")
-                .attr("x", d => -d.w / 2 + 49)
-                .attr("y", d => -d.h / 2 + (d.isFocus && showFocusCaption ? 51 : 40))
-                .each(function (d) {
-                    const tSel = d3.select(this);
-                    const availPx = d.w - 49 - 12;
-                    const suffix = ` · ${d.record.depCount}↗ ${d.record.dependedByCount}↙`;
-                    let kLabel = copy.kindLabel(d.record.kind);
-                    tSel.text(`${kLabel}${suffix}`);
-                    let len = measureSvgText(tSel, `${kLabel}${suffix}`, 5.8);
-                    while (len > availPx && kLabel.length > 4) {
-                        kLabel = `${kLabel.slice(0, -2)}…`;
-                        tSel.text(`${kLabel}${suffix}`);
-                        len = measureSvgText(tSel, `${kLabel}${suffix}`, 5.8);
-                    }
-                });
-
-            /* Structured metadata footer pills — live getComputedTextLength() sizing prevents ALL CJK/Latin overflow! */
-            standardG.filter(d => d.metaRows > 0).each(function (d) {
-                const tokens = buildCardMetaTokens(d.record, displayFields, mode, groupBy, copy);
-                if (tokens.length === 0) return;
-
-                const g = d3.select(this);
-                const trayY = -d.h / 2 + d.headerH;
-                const leftX = -d.w / 2 + CARD_PAD_X;
-                const maxRight = d.w / 2 - CARD_PAD_X;
-                const maxRowW = maxRight - leftX;
-
-                let rowIdx = 0;
-                let tx = leftX;
-
-                for (const tok of tokens) {
-                    const padLeft = tok.dot ? 13.5 : 7;
-                    const padRight = 7;
-
-                    const pill = g.append("g")
-                        .attr("class", [
-                            "bb-d3-meta-pill",
-                            `role-${tok.role}`,
-                            tok.dashed ? "is-dashed" : "",
-                            tok.emphasized ? "is-emph" : ""
-                        ].filter(Boolean).join(" "));
-
-                    const rect = pill.append("rect")
-                        .attr("height", PILL_H)
-                        .attr("rx", 5);
-
-                    if (tok.dot) {
-                        pill.append("circle")
-                            .attr("class", "bb-d3-pill-dot")
-                            .attr("cx", 7.2)
-                            .attr("cy", PILL_H / 2)
-                            .attr("r", 2.3);
-                    }
-
-                    let label = tok.text;
-                    const textSel = pill.append("text")
-                        .attr("x", padLeft)
-                        .attr("y", PILL_H / 2 + 3.4)
-                        .text(label);
-
-                    let textW = measureSvgText(textSel, label, 5.9);
-                    let pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
-
-                    /* Guarantee a single long pill never exceeds card interior width. */
-                    while (pw > maxRowW && label.length > 4) {
-                        label = `${label.slice(0, -2)}…`;
-                        textSel.text(label);
-                        textW = measureSvgText(textSel, label, 5.9);
-                        pw = Math.ceil(Math.max(36, textW + padLeft + padRight));
-                    }
-
-                    /* Wrap to Row 2 if current row has insufficient space. */
-                    if (tx > leftX && tx + pw > maxRight + 0.5) {
-                        rowIdx += 1;
-                        if (rowIdx >= d.metaRows) {
-                            pill.remove();
-                            break;
-                        }
-                        tx = leftX;
-                    }
-
-                    const py = trayY + FOOTER_PAD_Y + rowIdx * (PILL_H + PILL_GAP_Y);
-                    rect.attr("width", Math.min(maxRowW, pw).toFixed(1));
-                    pill.attr("transform", `translate(${tx.toFixed(1)},${py.toFixed(1)})`);
-                    tx += Math.min(maxRowW, pw) + PILL_GAP_X;
-                }
-            });
-
-            /* Entry badge (Trace mode — measured pill width) */
-            if (showEntryBadge) {
-                standardG.filter(d => d.isEntry && !d.isFocus)
-                    .each(function (d) {
-                        const g = d3.select(this);
-                        const ep = g.append("g").attr("class", "bb-d3-entry-pill");
-                        const rect = ep.append("rect").attr("height", 16).attr("rx", 4.5);
-                        const tSel = ep.append("text").attr("x", 6).attr("y", 11.4).text(copy.entryTag);
-                        const pw = Math.ceil(measureSvgText(tSel, copy.entryTag, 5.8) + 12);
-                        rect.attr("width", pw);
-                        ep.attr("transform", `translate(${(d.w / 2 - pw - 9).toFixed(1)},${(-d.h / 2 + 8).toFixed(1)})`);
-                    });
-            }
-        }
-
-        /* Catalog Alert dot (top-left corner for static naming/association diagnostics) */
-        nodeG.filter(d => d.record.alerts.length > 0)
-            .append("circle")
-            .attr("class", d => `bb-d3-alert-dot role-${d.record.topAlert === "Error" ? "error" : "warning"}`)
-            .attr("cx", d => -d.w / 2 + (d.isCompact ? 5 : 6))
-            .attr("cy", d => -d.h / 2 + (d.isCompact ? 5 : 6))
-            .attr("r", d => d.isCompact ? 3.6 : 4.4);
-
-        /* Horizontal ports ONLY on horizontal-flow layouts (Trace / Layers) — avoids dangling dots in 2D grids! */
-        if (showSidePorts) {
-            nodeG.append("circle").attr("class", "bb-d3-port").attr("cx", d => -d.w / 2).attr("cy", 0).attr("r", d => d.isCompact ? 2.1 : 2.5);
-            nodeG.append("circle").attr("class", "bb-d3-port").attr("cx", d => d.w / 2).attr("cy", 0).attr("r", d => d.isCompact ? 2.1 : 2.5);
-        }
-
-        nodeG.append("title").text(d => {
-            const r = d.record;
-            const lines = [
-                blockTitle(r, lang),
-                `${copy.kindLabel(r.kind)} · ${r.assemblyName} · ${copy.runtimeLabel(r.runtime.status)} (${r.runtime.assignedAppId})`,
-                `${r.depCount}↗ ${r.dependedByCount}↙`
-            ];
-            if (r.requiredRole) lines.push(`[RunOnRole("${r.requiredRole}")]`);
-            if (r.isLocallyAvailable === false) lines.push(`Remote artifact → ${r.runtime.assignedAppId}`);
-            if (displayFields?.owner && r.owner) lines.push(`Owner: ${r.owner}`);
-            if (r.tags.length > 0) lines.push(`Tags: ${r.tags.join(", ")}`);
-            lines.push(r.key);
-            return lines.join("\n");
-        });
-
-        bindNodeEvents(nodeG);
-        return nodeG;
+/** Commit the moved force node without running another simulation or disturbing other coordinates. */
+export function commitForceDrag(scene, node, textMeasurer, options) {
+    for (const edge of scene.incidentEdgesByKey.get(node.key)) {
+        edge.geometry = constellationEdgeGeometry(edge.src, edge.tgt);
     }
-
-    function clearLayers() {
-        bandLayer.selectAll("*").remove();
-        laneBgLayer.selectAll("*").remove();
-        edgeLayer.selectAll("*").remove();
-        laneHeaderLayer.selectAll("*").remove();
-        nodeLayer.selectAll("*").remove();
-        activeEdgeLayer.selectAll("*").remove();
-        edgeCalloutLayer.selectAll("*").remove();
+    if (!node.isIsolatedPos) {
+        const hull = scene.clusterHulls.find(h => h.key === node.groupKey);
+        if (hull) {
+            const members = scene.groupIndex.get(node.groupKey).map(key => scene.pos.get(key)).filter(n => !n.isIsolatedPos);
+            hull.x = Math.min(...members.map(n => n.x - n.r - 48));
+            hull.y = Math.min(...members.map(n => n.y - n.r - 36));
+            hull.w = Math.max(...members.map(n => n.x + n.r + 48)) - hull.x;
+            hull.h = Math.max(...members.map(n => n.y + n.r + 46)) - hull.y;
+        }
     }
-
-    function renderEdgesWithVisual(edgeData) {
-        const edgeSel = edgeLayer.selectAll("path.bb-d3-edge")
-            .data(edgeData, d => `${d.source}->${d.target}`)
-            .join("path")
-            .attr("class", d => [
-                "bb-d3-edge",
-                `role-${d._visual.role}`,
-                d._isCross ? "is-cross" : "",
-                d._visual.isRouting ? "is-routing" : ""
-            ].filter(Boolean).join(" "))
-            .attr("fill", "none")
-            .attr("stroke", d => roleColor(d._visual.role))
-            .attr("stroke-width", d => d._visual.width)
-            .attr("stroke-dasharray", d => d._visual.dash)
-            .attr("marker-end", d => `url(#${uid}-arr-${d._visual.role})`)
-            .attr("d", d => d._geom.d)
-            .style("opacity", d => d._visual.opacity);
-
-        edgeSel.append("title").text(d => {
-            const base = `${d._src.record.title} → ${d._tgt.record.title}`;
-            return d._visual.tooltip ? `${base}\n${d._visual.tooltip}` : base;
-        });
-
-        /* Subtle gliding pulse overlay on solid [RunOnRole] / remote HTTP routing edges so directional flow
-           is visible at rest without turning solid routing strokes into dashed lines. */
-        const routingEdges = edgeData.filter(d => d._visual.isRouting);
-        edgeLayer.selectAll("path.bb-d3-edge-pulse")
-            .data(routingEdges, d => `${d.source}->${d.target}`)
-            .join("path")
-            .attr("class", d => `bb-d3-edge-pulse role-${d._visual.role}`)
-            .attr("d", d => d._geom.d);
-
-        return edgeSel;
+    const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    const include = (x, y, w, h) => {
+        bounds.minX = Math.min(bounds.minX, x); bounds.minY = Math.min(bounds.minY, y);
+        bounds.maxX = Math.max(bounds.maxX, x + w); bounds.maxY = Math.max(bounds.maxY, y + h);
+    };
+    for (const n of scene.nodes) include(n.x - 86, n.y - 46, 172, 112);
+    for (const h of scene.clusterHulls) include(h.x - 8, h.y - 12, h.w + 16, h.h + 20);
+    if (scene.isoTray) {
+        const { x, y, w, h } = scene.isoTray;
+        include(x - 18, y, w + 36, h + 18);
     }
-
-    /* ---------- Render 1: Trace Flow ---------- */
-    function renderTrace(state) {
-        const { traceResult, lang, copy, displayFields, compactCards } = state;
-        const layout = computeTraceLayout(traceResult, lang, displayFields, copy, Boolean(compactCards));
-        activePosMap = layout.pos;
-        activeOutAdj = layout.outAdj;
-        activeInAdj = layout.inAdj;
-        currentBounds = layout.bounds;
-
-        clearLayers();
-
-        /* Lane backgrounds (below edges) */
-        const laneBgG = laneBgLayer.selectAll("g.bb-d3-lane")
-            .data(layout.lanes, d => d.hop)
-            .join("g")
-            .attr("class", d => `bb-d3-lane is-${d.side}`);
-
-        laneBgG.append("rect")
-            .attr("class", "bb-d3-lane-bg")
-            .attr("x", d => d.x).attr("y", d => d.y)
-            .attr("width", d => d.w).attr("height", d => d.h)
-            .attr("rx", 12);
-
-        /* Opaque lane headers (above resting edges) */
-        const laneHdG = laneHeaderLayer.selectAll("g.bb-d3-lane-head")
-            .data(layout.lanes, d => d.hop)
-            .join("g")
-            .attr("class", d => `bb-d3-lane-head is-${d.side}`);
-
-        laneHdG.append("path")
-            .attr("class", "bb-d3-lane-head-bg")
-            .attr("d", d => topHeaderPath(d.x + 0.6, d.y + 0.6, d.w - 1.2, 36, 11.4));
-
-        laneHdG.append("text")
-            .attr("class", "bb-d3-lane-title")
-            .attr("x", d => d.x + 12).attr("y", d => d.y + 23)
-            .text(d => copy.hopLaneTitle(d.hop));
-
-        laneHdG.append("text")
-            .attr("class", "bb-d3-lane-count")
-            .attr("x", d => d.x + d.w - 12).attr("y", d => d.y + 23)
-            .attr("text-anchor", "end")
-            .text(d => String(d.count));
-
-        laneHdG.append("line")
-            .attr("class", "bb-d3-lane-rule")
-            .attr("x1", d => d.x + 0.6).attr("x2", d => d.x + d.w - 0.6)
-            .attr("y1", d => d.y + 36.6).attr("y2", d => d.y + 36.6);
-
-        const edgeData = traceResult.edges.map(e => {
-            const s = layout.pos.get(e.source);
-            const tgt = layout.pos.get(e.target);
-            if (!s || !tgt) return null;
-            const defaultRole = s.signedHop < 0 ? "success" : "info";
-            const isCross = s.record.domainId !== tgt.record.domainId;
-            return {
-                ...e,
-                _src: s,
-                _tgt: tgt,
-                _isCross: isCross,
-                _geom: horizontalFlowGeometry(s, tgt),
-                _visual: resolveEdgeVisual(e, defaultRole, isCross, displayFields, "trace", copy)
-            };
-        }).filter(Boolean);
-
-        renderEdgesWithVisual(edgeData);
-        renderEdgeCallouts(edgeData);
-        renderCardNodes([...layout.pos.values()], state, { showEntryBadge: true, showFocusCaption: true, showSidePorts: true });
-    }
-
-    /* ---------- Render 2: Architectural Layers (Flat 5-strata OR 2D Swimlane Matrix) ---------- */
-    function renderLayered(state) {
-        const { model, nodes, edges, groupBy, lang, copy, t, displayFields, compactCards } = state;
-        const useMatrix = groupBy && groupBy !== "none";
-        const isCompact = Boolean(compactCards);
-        const vpAspect = getViewportAspect();
-
-        clearLayers();
-
-        if (!useMatrix) {
-            const layout = computeFlatLayeredLayout(nodes, edges, lang, displayFields, copy, isCompact, vpAspect);
-            activePosMap = layout.pos;
-            activeOutAdj = layout.outAdj;
-            activeInAdj = layout.inAdj;
-            currentBounds = layout.bounds;
-
-            const laneBgG = laneBgLayer.selectAll("g.bb-d3-lane")
-                .data(layout.lanes, d => d.stratum)
-                .join("g")
-                .attr("class", "bb-d3-lane is-stratum");
-
-            laneBgG.append("rect")
-                .attr("class", "bb-d3-lane-bg")
-                .attr("x", d => d.x).attr("y", d => d.y)
-                .attr("width", d => d.w).attr("height", d => d.h)
-                .attr("rx", 12);
-
-            const laneHdG = laneHeaderLayer.selectAll("g.bb-d3-lane-head")
-                .data(layout.lanes, d => d.stratum)
-                .join("g")
-                .attr("class", "bb-d3-lane-head is-stratum");
-
-            laneHdG.append("path")
-                .attr("class", "bb-d3-lane-head-bg")
-                .attr("d", d => topHeaderPath(d.x + 0.6, d.y + 0.6, d.w - 1.2, 36, 11.4));
-
-            laneHdG.append("text")
-                .attr("class", "bb-d3-lane-title")
-                .attr("x", d => d.x + 12).attr("y", d => d.y + 23)
-                .text(d => copy.stratumTitle(d.stratum));
-
-            laneHdG.append("text")
-                .attr("class", "bb-d3-lane-count")
-                .attr("x", d => d.x + d.w - 12).attr("y", d => d.y + 23)
-                .attr("text-anchor", "end")
-                .text(d => String(d.count));
-
-            laneHdG.append("line")
-                .attr("class", "bb-d3-lane-rule")
-                .attr("x1", d => d.x + 0.6).attr("x2", d => d.x + d.w - 0.6)
-                .attr("y1", d => d.y + 36.6).attr("y2", d => d.y + 36.6);
-
-            if (layout.isoSepY != null && layout.lanes.length > 0) {
-                const left = layout.lanes[0].x;
-                const right = layout.lanes[layout.lanes.length - 1].x + layout.lanes[layout.lanes.length - 1].w;
-                laneBgLayer.append("line")
-                    .attr("class", "bb-d3-iso-sep")
-                    .attr("x1", left).attr("x2", right)
-                    .attr("y1", layout.isoSepY).attr("y2", layout.isoSepY);
-                laneHeaderLayer.append("text")
-                    .attr("class", "bb-d3-iso-caption")
-                    .attr("x", left + 10).attr("y", layout.isoSepY + 18)
-                    .text(copy.isolatedDockLabel);
-            }
-
-            const edgeData = edges.map(e => {
-                const s = layout.pos.get(e.source);
-                const tgt = layout.pos.get(e.target);
-                if (!s || !tgt) return null;
-                const isCross = s.record.domainId !== tgt.record.domainId;
-                return {
-                    ...e,
-                    _src: s,
-                    _tgt: tgt,
-                    _isCross: isCross,
-                    _geom: horizontalFlowGeometry(s, tgt),
-                    _visual: resolveEdgeVisual(e, s.record.role ?? "neutral", isCross, displayFields, "layered", copy)
-                };
-            }).filter(Boolean);
-
-            renderEdgesWithVisual(edgeData);
-            renderCardNodes([...layout.pos.values()], state, { showSidePorts: true });
-            return;
-        }
-
-        /* 2D Swimlane Matrix: Stratum Columns × Group By Rows */
-        const layout = computeSwimlaneLayeredLayout(model, nodes, edges, groupBy, lang, t, displayFields, copy, isCompact);
-        activePosMap = layout.pos;
-        activeOutAdj = layout.outAdj;
-        activeInAdj = layout.inAdj;
-        currentBounds = layout.bounds;
-
-        const colG = laneHeaderLayer.selectAll("g.bb-d3-col-guide")
-            .data(layout.colHeaders, d => d.stratum)
-            .join("g")
-            .attr("class", "bb-d3-col-guide");
-
-        colG.append("rect")
-            .attr("class", "bb-d3-col-head-bg")
-            .attr("x", d => d.x).attr("y", 0)
-            .attr("width", d => d.w).attr("height", 36)
-            .attr("rx", 8);
-
-        colG.append("text")
-            .attr("class", "bb-d3-lane-title")
-            .attr("x", d => d.x + 12).attr("y", 22)
-            .text(d => copy.stratumTitle(d.stratum));
-
-        colG.append("text")
-            .attr("class", "bb-d3-lane-count")
-            .attr("x", d => d.x + d.w - 12).attr("y", 22)
-            .attr("text-anchor", "end")
-            .text(d => String(d.count));
-
-        const rowBgG = laneBgLayer.selectAll("g.bb-d3-swimlane")
-            .data(layout.rows, d => d.key)
-            .join("g")
-            .attr("class", d => `bb-d3-swimlane role-${displayFields?.health ? d.meta.role : "primary"}${displayFields?.health && d.meta.runtimeStatus === "Inactive" ? " is-dashed" : ""}`);
-
-        rowBgG.append("rect")
-            .attr("class", "bb-d3-swimlane-bg")
-            .attr("x", d => d.x).attr("y", d => d.y)
-            .attr("width", d => d.w).attr("height", d => d.h)
-            .attr("rx", 12);
-
-        rowBgG.append("line")
-            .attr("class", "bb-d3-swimlane-divider")
-            .attr("x1", d => d.railW).attr("x2", d => d.railW)
-            .attr("y1", d => d.y + 8).attr("y2", d => d.y + d.h - 8);
-
-        /* Swimlane left-rail headers on laneHeaderLayer so edges never slice across labels! */
-        const rowHdG = laneHeaderLayer.selectAll("g.bb-d3-swimlane-head")
-            .data(layout.rows, d => d.key)
-            .join("g")
-            .attr("class", d => `bb-d3-swimlane-head role-${displayFields?.health ? d.meta.role : "primary"}`);
-
-        rowHdG.append("rect")
-            .attr("class", "bb-d3-swimlane-rail-bg")
-            .attr("x", d => d.x + 1).attr("y", d => d.y + 1)
-            .attr("width", d => d.railW - 2).attr("height", d => d.h - 2)
-            .attr("rx", 11);
-
-        rowHdG.append("text")
-            .attr("class", "bb-d3-swimlane-title")
-            .attr("x", d => d.x + 14).attr("y", d => d.y + 26)
-            .text(d => truncateVisual(d.meta.label, 19));
-
-        rowHdG.append("text")
-            .attr("class", "bb-d3-swimlane-sub")
-            .attr("x", d => d.x + 14).attr("y", d => d.y + 43)
-            .text(d => `${truncateVisual(d.meta.sub || "", 18)} · ${d.count}`);
-
-        if (displayFields?.health) {
-            rowHdG.filter(d => d.meta.runtimeStatus).each(function (d) {
-                appendMeasuredStatusPill(d3.select(this), {
-                    leftX: d.x + 14,
-                    y: d.y + 52,
-                    label: copy.runtimeShort(d.meta.runtimeStatus),
-                    role: RUNTIME_STATUS_ROLE[d.meta.runtimeStatus] ?? "neutral"
-                });
-            });
-        }
-
-        const edgeData = edges.map(e => {
-            const s = layout.pos.get(e.source);
-            const tgt = layout.pos.get(e.target);
-            if (!s || !tgt) return null;
-            const isCross = s.groupKey !== tgt.groupKey;
-            return {
-                ...e,
-                _src: s,
-                _tgt: tgt,
-                _isCross: isCross,
-                _geom: horizontalFlowGeometry(s, tgt),
-                _visual: resolveEdgeVisual(e, s.record.role ?? "neutral", isCross, displayFields, "layered", copy)
-            };
-        }).filter(Boolean);
-
-        renderEdgesWithVisual(edgeData);
-        renderCardNodes([...layout.pos.values()], state, { showSidePorts: true });
-    }
-
-    /* ---------- Render 3: Project Structure Map ---------- */
-    function renderStructure(state) {
-        const { model, nodes, edges, structureLayout, lang, copy, t, displayFields, compactCards } = state;
-        const layout = computeStructureLayout(model, nodes, edges, structureLayout, lang, t, displayFields, copy, Boolean(compactCards), getViewportAspect());
-        activePosMap = layout.pos;
-        activeOutAdj = layout.outAdj;
-        activeInAdj = layout.inAdj;
-        currentBounds = layout.bounds;
-
-        clearLayers();
-
-        /* Macro bands (Subdomains vs Shared Foundation) */
-        const bandG = bandLayer.selectAll("g.bb-d3-macro-band")
-            .data(layout.bands, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-macro-band role-${d.role}`);
-
-        bandG.append("rect")
-            .attr("class", "bb-d3-macro-band-bg")
-            .attr("x", d => d.x).attr("y", d => d.y)
-            .attr("width", d => d.w).attr("height", d => d.h)
-            .attr("rx", 16);
-
-        bandG.append("text")
-            .attr("class", "bb-d3-macro-band-title")
-            .attr("x", d => d.x + 18).attr("y", d => d.y + 24)
-            .text(d => d.title);
-
-        /* Enclosure & subzone backgrounds (rendered BELOW edgeLayer) */
-        const boxBgG = laneBgLayer.selectAll("g.bb-d3-enclosure")
-            .data(layout.containers, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-enclosure role-${d.role}${d.isDashed ? " is-dashed" : ""}`);
-
-        boxBgG.append("rect")
-            .attr("class", "bb-d3-enclosure-bg")
-            .attr("x", d => d.x).attr("y", d => d.y)
-            .attr("width", d => d.w).attr("height", d => d.h)
-            .attr("rx", 12);
-
-        const subBgG = laneBgLayer.selectAll("g.bb-d3-subzone")
-            .data(layout.subBoxes, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-subzone role-${d.role}${d.isDashed ? " is-dashed" : ""}`);
-
-        subBgG.append("rect")
-            .attr("class", "bb-d3-subzone-bg")
-            .attr("x", d => d.x).attr("y", d => d.y)
-            .attr("width", d => d.w).attr("height", d => d.h)
-            .attr("rx", 9);
-
-        /* Opaque Enclosure & Subzone Headers (rendered ABOVE edgeLayer so edges NEVER cut across titles!) */
-        const boxHdG = laneHeaderLayer.selectAll("g.bb-d3-enclosure-head")
-            .data(layout.containers, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-enclosure-head role-${d.role}`);
-
-        boxHdG.append("path")
-            .attr("class", "bb-d3-enclosure-head-bg")
-            .attr("d", d => topHeaderPath(d.x + 0.8, d.y + 0.8, d.w - 1.6, d.headerH - 0.8, 11.2));
-
-        boxHdG.append("line")
-            .attr("class", "bb-d3-enclosure-head-rule")
-            .attr("x1", d => d.x + 0.8).attr("x2", d => d.x + d.w - 0.8)
-            .attr("y1", d => d.y + d.headerH).attr("y2", d => d.y + d.headerH);
-
-        boxHdG.each(function (d) {
-            const g = d3.select(this);
-            const countX = d.x + d.w - 13;
-            g.append("text")
-                .attr("class", "bb-d3-enclosure-count")
-                .attr("x", countX)
-                .attr("y", d.y + 24)
-                .attr("text-anchor", "end")
-                .text(String(d.count));
-
-            let reservedRight = 32;
-            if (displayFields?.health && d.runtimeStatus) {
-                const pw = appendMeasuredStatusPill(g, {
-                    rightX: countX - 18,
-                    y: d.y + 11,
-                    label: copy.runtimeShort(d.runtimeStatus),
-                    role: RUNTIME_STATUS_ROLE[d.runtimeStatus] ?? "neutral"
-                });
-                reservedRight = 32 + pw + 12;
-            }
-
-            const titleAvailPx = Math.max(70, d.w - 14 - reservedRight);
-            g.append("text")
-                .attr("class", "bb-d3-enclosure-title")
-                .attr("x", d.x + 14)
-                .attr("y", d.y + 24)
-                .text(truncateVisual(d.title, titleAvailPx / 7.2));
-        });
-
-        const subHdG = laneHeaderLayer.selectAll("g.bb-d3-subzone-head")
-            .data(layout.subBoxes, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-subzone-head role-${d.role}`);
-
-        subHdG.append("path")
-            .attr("class", "bb-d3-subzone-head-bg")
-            .attr("d", d => topHeaderPath(d.x + 0.7, d.y + 0.7, d.w - 1.4, d.headerH - 0.7, 8.3));
-
-        subHdG.append("line")
-            .attr("class", "bb-d3-subzone-head-rule")
-            .attr("x1", d => d.x + 0.7).attr("x2", d => d.x + d.w - 0.7)
-            .attr("y1", d => d.y + d.headerH).attr("y2", d => d.y + d.headerH);
-
-        subHdG.each(function (d) {
-            const g = d3.select(this);
-            let badgeText = d.badge;
-            const badgeSel = g.append("text")
-                .attr("class", "bb-d3-subzone-badge")
-                .attr("x", d.x + d.w - 10)
-                .attr("y", d.y + 19)
-                .attr("text-anchor", "end")
-                .text(badgeText);
-            const maxBadgePx = Math.max(54, d.w * 0.52);
-            let badgeW = measureSvgText(badgeSel, badgeText, 5.6);
-            while (badgeW > maxBadgePx && badgeText.length > 5) {
-                badgeText = `${badgeText.slice(0, -2)}…`;
-                badgeSel.text(badgeText);
-                badgeW = measureSvgText(badgeSel, badgeText, 5.6);
-            }
-            const availPx = Math.max(40, d.w - 28 - badgeW);
-            let titleText = d.title;
-            const titleSel = g.append("text")
-                .attr("class", "bb-d3-subzone-title")
-                .attr("x", d.x + 10)
-                .attr("y", d.y + 19)
-                .text(titleText);
-            let titleW = measureSvgText(titleSel, titleText, 6.4);
-            while (titleW > availPx && titleText.length > 4) {
-                titleText = `${titleText.slice(0, -2)}…`;
-                titleSel.text(titleText);
-                titleW = measureSvgText(titleSel, titleText, 6.4);
-            }
-        });
-
-        const edgeData = edges.map(e => {
-            const s = layout.pos.get(e.source);
-            const tgt = layout.pos.get(e.target);
-            if (!s || !tgt) return null;
-            const isCross = s.groupKey !== tgt.groupKey;
-            return {
-                ...e,
-                _src: s,
-                _tgt: tgt,
-                _isCross: isCross,
-                _geom: boxEdgeGeometry(s, tgt),
-                _visual: resolveEdgeVisual(e, s.record.role ?? "neutral", isCross, displayFields, "structure", copy)
-            };
-        }).filter(Boolean);
-
-        renderEdgesWithVisual(edgeData);
-        renderCardNodes([...layout.pos.values()], state, { showSidePorts: false });
-    }
-
-    /* ---------- Render 4: Tag & Dimension Cluster Atlas (groups mode) ---------- */
-    function renderGroups(state) {
-        const { model, nodes, edges, groupBy, lang, copy, t, displayFields, compactCards, selectedKey } = state;
-        const dim = ["tag", "owner", "domain", "role", "structure"].includes(groupBy) ? groupBy : "tag";
-        const layout = computeGroupsLayout(
-            model, nodes, edges, dim, lang, t, displayFields, copy,
-            Boolean(compactCards), getViewportAspect(), expandedFallbacks, selectedKey
-        );
-        activePosMap = layout.pos;
-        activeOutAdj = layout.outAdj;
-        activeInAdj = layout.inAdj;
-        currentBounds = layout.bounds;
-
-        clearLayers();
-
-        const toggleFallback = (ev, d) => {
-            if (!d.collapsible) return;
-            ev.stopPropagation();
-            if (expandedFallbacks.has(d.id)) expandedFallbacks.delete(d.id);
-            else expandedFallbacks.add(d.id);
-            if (lastState) update(lastState);
-        };
-
-        const boxBgG = laneBgLayer.selectAll("g.bb-d3-enclosure")
-            .data(layout.containers, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-enclosure is-cluster role-${d.role}${d.isDashed ? " is-dashed" : ""}${d.isCollapsed ? " is-collapsed" : ""}`)
-            .on("pointerenter", (ev, d) => {
-                if (dim === "tag" && !d.isFallbackBand) {
-                    hoveredClusterKey = d.id;
-                    applyInteractiveHighlight();
-                }
-            })
-            .on("pointerleave", () => {
-                if (hoveredClusterKey) {
-                    hoveredClusterKey = null;
-                    applyInteractiveHighlight();
-                }
-            })
-            .on("click", toggleFallback);
-
-        boxBgG.append("rect")
-            .attr("class", "bb-d3-enclosure-bg")
-            .attr("x", d => d.x).attr("y", d => d.y)
-            .attr("width", d => d.w).attr("height", d => d.h)
-            .attr("rx", 12);
-
-        /* Opaque Cluster Headers (above resting edges) */
-        const boxHdG = laneHeaderLayer.selectAll("g.bb-d3-enclosure-head")
-            .data(layout.containers, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-enclosure-head is-cluster role-${d.role}${d.collapsible ? " is-collapsible" : ""}`)
-            .on("pointerenter", (ev, d) => {
-                if (dim === "tag" && !d.isFallbackBand) {
-                    hoveredClusterKey = d.id;
-                    applyInteractiveHighlight();
-                }
-            })
-            .on("pointerleave", () => {
-                if (hoveredClusterKey) {
-                    hoveredClusterKey = null;
-                    applyInteractiveHighlight();
-                }
-            })
-            .on("click", toggleFallback);
-
-        boxHdG.append("path")
-            .attr("class", "bb-d3-enclosure-head-bg")
-            .attr("d", d => d.isCollapsed
-                ? `M${(d.x + 12).toFixed(1)},${(d.y + 0.8).toFixed(1)} H${(d.x + d.w - 12).toFixed(1)} Q${(d.x + d.w - 0.8).toFixed(1)},${(d.y + 0.8).toFixed(1)} ${(d.x + d.w - 0.8).toFixed(1)},${(d.y + 12).toFixed(1)} V${(d.y + d.h - 12).toFixed(1)} Q${(d.x + d.w - 0.8).toFixed(1)},${(d.y + d.h - 0.8).toFixed(1)} ${(d.x + d.w - 12).toFixed(1)},${(d.y + d.h - 0.8).toFixed(1)} H${(d.x + 12).toFixed(1)} Q${(d.x + 0.8).toFixed(1)},${(d.y + d.h - 0.8).toFixed(1)} ${(d.x + 0.8).toFixed(1)},${(d.y + d.h - 12).toFixed(1)} V${(d.y + 12).toFixed(1)} Q${(d.x + 0.8).toFixed(1)},${(d.y + 0.8).toFixed(1)} ${(d.x + 12).toFixed(1)},${(d.y + 0.8).toFixed(1)} Z`
-                : topHeaderPath(d.x + 0.8, d.y + 0.8, d.w - 1.6, d.headerH - 0.8, 11.2));
-
-        boxHdG.filter(d => !d.isCollapsed)
-            .append("line")
-            .attr("class", "bb-d3-enclosure-head-rule")
-            .attr("x1", d => d.x + 0.8).attr("x2", d => d.x + d.w - 0.8)
-            .attr("y1", d => d.y + d.headerH).attr("y2", d => d.y + d.headerH);
-
-        boxHdG.each(function (d) {
-            const g = d3.select(this);
-            const countX = d.x + d.w - 13;
-            let reservedRight = 32;
-
-            if (d.collapsible) {
-                const actionLabel = d.isCollapsed
-                    ? `${copy.expandFallback(d.count)} ▾`
-                    : `${copy.collapseFallback} ▴`;
-                const btnG = g.append("g")
-                    .attr("class", `bb-d3-fallback-toggle role-${d.isCollapsed ? "primary" : "neutral"}`);
-                const rect = btnG.append("rect").attr("height", 24).attr("rx", 6);
-                const tSel = btnG.append("text").attr("x", 10).attr("y", 15.6).text(actionLabel);
-                const pw = Math.ceil(measureSvgText(tSel, actionLabel, 6.2) + 20);
-                rect.attr("width", pw);
-                const bx = d.x + d.w - pw - 12;
-                const by = d.y + (d.headerH - 24) / 2;
-                btnG.attr("transform", `translate(${bx.toFixed(1)},${by.toFixed(1)})`);
-                reservedRight = pw + 26;
-                if (!d.isCollapsed) {
-                    g.append("text")
-                        .attr("class", "bb-d3-enclosure-count")
-                        .attr("x", bx - 10)
-                        .attr("y", d.y + 22)
-                        .attr("text-anchor", "end")
-                        .text(String(d.count));
-                    reservedRight += 36;
-                }
-            } else {
-                g.append("text")
-                    .attr("class", "bb-d3-enclosure-count")
-                    .attr("x", countX)
-                    .attr("y", d.y + 22)
-                    .attr("text-anchor", "end")
-                    .text(String(d.count));
-
-                if (displayFields?.health && d.runtimeStatus) {
-                    const pw = appendMeasuredStatusPill(g, {
-                        rightX: countX - 18,
-                        y: d.y + 9,
-                        label: copy.runtimeShort(d.runtimeStatus),
-                        role: RUNTIME_STATUS_ROLE[d.runtimeStatus] ?? "neutral"
-                    });
-                    reservedRight = 32 + pw + 12;
-                }
-            }
-
-            const titleAvailPx = Math.max(70, d.w - 14 - reservedRight);
-            g.append("text")
-                .attr("class", "bb-d3-enclosure-title")
-                .attr("x", d.x + 14)
-                .attr("y", d.y + (d.isCollapsed ? 23 : 21))
-                .text(truncateVisual(d.title, titleAvailPx / 7.2));
-
-            g.append("text")
-                .attr("class", "bb-d3-enclosure-sub")
-                .attr("x", d.x + 14)
-                .attr("y", d.y + (d.isCollapsed ? 40 : 37))
-                .text(truncateVisual(d.sub, Math.max(80, d.w - 28 - (d.collapsible ? reservedRight : 0)) / 5.7));
-        });
-
-        const edgeData = edges.map(e => {
-            const s = layout.pos.get(e.source);
-            const tgt = layout.pos.get(e.target);
-            if (!s || !tgt) return null;
-            const isCross = s.groupKey !== tgt.groupKey;
-            return {
-                ...e,
-                _src: s,
-                _tgt: tgt,
-                _isCross: isCross,
-                _geom: boxEdgeGeometry(s, tgt),
-                _visual: resolveEdgeVisual(e, s.record.role ?? "neutral", isCross, displayFields, "groups", copy)
-            };
-        }).filter(Boolean);
-
-        renderEdgesWithVisual(edgeData);
-        renderCardNodes([...layout.pos.values()], state, { showSidePorts: false });
-    }
-
-    /* ---------- Render 5: Force Constellation (with optional Group By hulls + Role posture toggle) ---------- */
-    function renderForce(state) {
-        const { model, nodes, edges, forceDistance, forceStrength, groupBy, lang, copy, t, displayFields } = state;
-        const layout = computeForceLayout(d3, model, nodes, edges, forceDistance, forceStrength, groupBy, lang, t);
-        activePosMap = layout.pos;
-        activeOutAdj = layout.outAdj;
-        activeInAdj = layout.inAdj;
-        currentBounds = layout.bounds;
-
-        clearLayers();
-
-        if (layout.clusterHulls.length > 0) {
-            const hullG = bandLayer.selectAll("g.bb-d3-hull")
-                .data(layout.clusterHulls, d => d.key)
-                .join("g")
-                .attr("class", d => `bb-d3-hull role-${d.meta.role}`);
-
-            hullG.append("rect")
-                .attr("class", "bb-d3-hull-bg")
-                .attr("x", d => d.x).attr("y", d => d.y)
-                .attr("width", d => d.w).attr("height", d => d.h)
-                .attr("rx", 18);
-
-            hullG.append("text")
-                .attr("class", "bb-d3-hull-label")
-                .attr("x", d => d.x + 14).attr("y", d => d.y + 20)
-                .text(d => `${truncateVisual(d.meta.label, 20)} (${d.count})`);
-        }
-
-        if (layout.isoTray) {
-            const tray = laneBgLayer.append("g").attr("class", "bb-d3-iso-tray");
-            tray.append("rect")
-                .attr("class", "bb-d3-iso-tray-bg")
-                .attr("x", layout.isoTray.x).attr("y", layout.isoTray.y)
-                .attr("width", layout.isoTray.w).attr("height", layout.isoTray.h)
-                .attr("rx", 12);
-            tray.append("text")
-                .attr("class", "bb-d3-iso-caption")
-                .attr("x", layout.isoTray.x + 14).attr("y", layout.isoTray.y + 18)
-                .text(copy.isolatedDockLabel);
-        }
-
-        const edgeData = edges.map(e => {
-            const s = layout.pos.get(e.source);
-            const tgt = layout.pos.get(e.target);
-            if (!s || !tgt) return null;
-            const isCross = s.groupKey !== tgt.groupKey;
-            const vis = resolveEdgeVisual(e, s.record.role ?? "neutral", isCross, displayFields, "force", copy);
-            return {
-                ...e,
-                _src: s,
-                _tgt: tgt,
-                _isCross: isCross,
-                _geom: { d: constellationEdgePath(s, tgt), midX: (s.x + tgt.x) / 2, midY: (s.y + tgt.y) / 2 },
-                _visual: { ...vis, opacity: vis.isRouting ? vis.opacity : Math.min(0.6, vis.opacity) }
-            };
-        }).filter(Boolean);
-
-        const edgeSel = renderEdgesWithVisual(edgeData);
-
-        const nodeData = [...layout.pos.values()];
-        const nodeG = nodeLayer.selectAll("g.bb-d3-node")
-            .data(nodeData, d => d.key)
-            .join("g")
-            .attr("class", d => [
-                "bb-d3-node bb-d3-orb",
-                `role-${d.record.role}`,
-                d.record.isComplex ? "is-complex" : "is-simple",
-                d.record.isEntry ? "is-entry" : "",
-                d.record.topAlert ? `has-alert is-alert-${d.record.topAlert.toLowerCase()}` : "",
-                displayFields?.health && d.record.runtime.status === "Faulted" ? "is-role-faulted" : "",
-                displayFields?.health && d.record.runtime.status === "Degraded" ? "is-role-degraded" : "",
-                displayFields?.health && d.record.runtime.status === "Inactive" ? "is-role-inactive" : ""
-            ].filter(Boolean).join(" "))
-            .attr("transform", d => `translate(${d.x.toFixed(1)},${d.y.toFixed(1)})`)
-            .style("opacity", 1);
-
-        nodeG.filter(d => d.record.isEntry)
-            .each(function (d) {
-                const g = d3.select(this);
-                if (d.record.isComplex) {
-                    const s = d.r + 4;
-                    g.append("rect").attr("class", "bb-d3-entry-collar").attr("x", -s).attr("y", -s).attr("width", s * 2).attr("height", s * 2).attr("rx", 11);
-                } else {
-                    g.append("circle").attr("class", "bb-d3-entry-collar").attr("r", d.r + 4.5);
-                }
-            });
-
-        nodeG.filter(d => d.record.isComplex)
-            .append("rect")
-            .attr("class", "bb-d3-orb-body")
-            .attr("x", d => -d.r).attr("y", d => -d.r)
-            .attr("width", d => d.r * 2).attr("height", d => d.r * 2)
-            .attr("rx", 8);
-
-        nodeG.filter(d => !d.record.isComplex)
-            .append("circle")
-            .attr("class", "bb-d3-orb-body")
-            .attr("r", d => d.r);
-
-        nodeG.append("g")
-            .attr("class", "bb-d3-orb-icon")
-            .attr("transform", "translate(-7.5,-7.5)")
-            .html(d => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d.record.icon}</svg>`);
-
-        nodeG.filter(d => d.record.dependedByCount >= 3)
-            .append("g")
-            .attr("class", "bb-d3-hub-badge")
-            .attr("transform", d => `translate(${d.r - 2},${-d.r + 2})`)
-            .each(function (d) {
-                const g = d3.select(this);
-                g.append("rect").attr("x", -10).attr("y", -8).attr("width", 20).attr("height", 15).attr("rx", 7.5);
-                g.append("text").attr("y", 3).attr("text-anchor", "middle").text(`↙${d.record.dependedByCount}`);
-            });
-
-        if (displayFields?.health) {
-            nodeG.filter(d => ["Faulted", "Degraded", "Inactive"].includes(d.record.runtime.status) || Boolean(d.record.requiredRole))
-                .append("circle")
-                .attr("class", d => {
-                    const dotRole = d.record.requiredRole && !d.record.runtime.isActiveOnCurrentHost
-                        ? "primary"
-                        : d.record.runtime.role;
-                    return `bb-d3-health-dot role-${dotRole}`;
-                })
-                .attr("cx", d => d.r - 2)
-                .attr("cy", d => d.r - 2)
-                .attr("r", 4.6);
-        }
-
-        nodeG.filter(d => d.record.alerts.length > 0)
-            .append("circle")
-            .attr("class", d => `bb-d3-alert-dot role-${d.record.topAlert === "Error" ? "error" : "warning"}`)
-            .attr("cx", d => -d.r + 2).attr("cy", d => -d.r + 2)
-            .attr("r", 4.8);
-
-        nodeG.append("text")
-            .attr("class", "bb-d3-orb-label-halo")
-            .attr("y", d => d.r + 15)
-            .attr("text-anchor", "middle")
-            .text(d => truncateVisual(blockTitle(d.record, lang), 18));
-
-        nodeG.append("text")
-            .attr("class", "bb-d3-orb-label")
-            .attr("y", d => d.r + 15)
-            .attr("text-anchor", "middle")
-            .text(d => truncateVisual(blockTitle(d.record, lang), 18));
-
-        /* Optional sub-line for Role, Owner (ONLY when toggled ON), and notable Role Posture / [RunOnRole] */
-        if (displayFields?.owner || displayFields?.role || displayFields?.health) {
-            nodeG.append("text")
-                .attr("class", "bb-d3-orb-sub")
-                .attr("y", d => d.r + 28)
-                .attr("text-anchor", "middle")
-                .text(d => {
-                    const parts = [];
-                    if (displayFields.role) parts.push(d.record.roleId ?? d.record.platformModule ?? d.record.domainId ?? d.record.assemblyName);
-                    if (displayFields.health) {
-                        if (d.record.requiredRole && !d.record.runtime.isActiveOnCurrentHost) parts.push(`RunOnRole→${d.record.runtime.assignedAppId}`);
-                        else if (d.record.isLocallyAvailable === false) parts.push(`→${d.record.runtime.assignedAppId}`);
-                        else if (["Faulted", "Degraded", "Inactive"].includes(d.record.runtime.status)) parts.push(copy.runtimeShort(d.record.runtime.status));
-                    }
-                    if (displayFields.owner) parts.push(d.record.owner ? `@${d.record.owner}` : copy.unassignedCard);
-                    return truncateVisual(parts.join(" · "), 26);
-                });
-        }
-
-        nodeG.append("title").text(d => {
-            const r = d.record;
-            const extra = r.requiredRole ? `\n[RunOnRole("${r.requiredRole}")]` : "";
-            return `${blockTitle(r, lang)}\n${copy.kindLabel(r.kind)} · ${r.assemblyName} · ${copy.runtimeLabel(r.runtime.status)} (${r.runtime.assignedAppId})${extra}\n${r.depCount}↗ ${r.dependedByCount}↙\n${r.key}`;
-        });
-
-        bindNodeEvents(nodeG);
-
-        const dragBehavior = d3.drag()
-            .on("start", function (ev) {
-                ev.sourceEvent.stopPropagation();
-                d3.select(this).classed("is-dragging", true);
-            })
-            .on("drag", function (ev, d) {
-                d.x = ev.x;
-                d.y = ev.y;
-                d3.select(this).attr("transform", `translate(${d.x.toFixed(1)},${d.y.toFixed(1)})`);
-                viewport.selectAll("path.bb-d3-edge")
-                    .filter(e => e.source === d.key || e.target === d.key)
-                    .attr("d", e => constellationEdgePath(e._src, e._tgt));
-                viewport.selectAll("path.bb-d3-edge-pulse")
-                    .filter(e => e.source === d.key || e.target === d.key)
-                    .attr("d", e => constellationEdgePath(e._src, e._tgt));
-            })
-            .on("end", function () {
-                d3.select(this).classed("is-dragging", false);
-            });
-
-        nodeG.call(dragBehavior);
-    }
-
-    /* ---------- Render 6: Generalized Dependency Flow Chord (Kind / Subdomain / Role / Tag / Owner) ---------- */
-    function renderChord(state) {
-        const { dimensionFlow, copy } = state;
-        clearLayers();
-        activePosMap = new Map();
-        activeOutAdj = new Map();
-        activeInAdj = new Map();
-
-        if (!dimensionFlow || dimensionFlow.ids.length === 0) {
-            currentBounds = { minX: -200, minY: -120, maxX: 200, maxY: 120 };
-            return;
-        }
-
-        const { ids, meta, matrix, edgeTotal } = dimensionFlow;
-        const R = 186;
-        const arcWidth = 18;
-        const chordLayout = d3.chordDirected()
-            .padAngle(0.05)
-            .sortSubgroups(d3.descending)
-            .sortChords(d3.descending)(matrix);
-
-        const arcGen = d3.arc().innerRadius(R).outerRadius(R + arcWidth).cornerRadius(3);
-        const ribbonGen = d3.ribbonArrow().radius(R - 5).headRadius(9);
-
-        const neighbors = new Map(ids.map(k => [k, new Set()]));
-        for (const c of chordLayout) {
-            const sk = ids[c.source.index];
-            const tk = ids[c.target.index];
-            neighbors.get(sk)?.add(tk);
-            neighbors.get(tk)?.add(sk);
-        }
-
-        laneBgLayer.append("circle").attr("class", "bb-d3-chord-guide").attr("r", R - 5);
-
-        const ribbonData = chordLayout.map(c => Object.assign(c, {
-            _srcKind: ids[c.source.index],
-            _tgtKind: ids[c.target.index],
-            _srcLabel: meta[c.source.index].label,
-            _tgtLabel: meta[c.target.index].label,
-            _role: meta[c.source.index].role
-        }));
-
-        edgeLayer.selectAll("path.bb-d3-ribbon")
-            .data(ribbonData, d => `${d._srcKind}->${d._tgtKind}`)
-            .join("path")
-            .attr("class", d => `bb-d3-ribbon role-${d._role}`)
-            .attr("d", ribbonGen)
-            .on("pointerenter", (ev, d) => {
-                hoveredKind = d._srcKind;
-                applyInteractiveHighlight();
-                callbacks.onHoverKind?.(d._srcKind, d._tgtKind, d.source.value);
-            })
-            .on("pointerleave", () => {
-                hoveredKind = null;
-                applyInteractiveHighlight();
-                callbacks.onHoverKind?.(null);
-            })
-            .append("title")
-            .text(d => `${d._srcLabel} → ${d._tgtLabel}: ${d.source.value}`);
-
-        const groupData = chordLayout.groups.map(g => Object.assign(g, {
-            _kind: ids[g.index],
-            _meta: meta[g.index],
-            _neighbors: neighbors.get(ids[g.index]) ?? new Set()
-        }));
-
-        const arcG = nodeLayer.selectAll("g.bb-d3-arc-group")
-            .data(groupData, d => d._kind)
-            .join("g")
-            .attr("class", d => `bb-d3-arc-group role-${d._meta.role}`)
-            .on("pointerenter", (ev, d) => {
-                hoveredKind = d._kind;
-                applyInteractiveHighlight();
-                callbacks.onHoverKind?.(d._kind);
-            })
-            .on("pointerleave", () => {
-                hoveredKind = null;
-                applyInteractiveHighlight();
-                callbacks.onHoverKind?.(null);
-            })
-            .on("click", (ev, d) => {
-                ev.stopPropagation();
-                callbacks.onSelectKind?.(d._kind);
-            });
-
-        arcG.append("path").attr("class", "bb-d3-arc-path").attr("d", arcGen);
-        arcG.append("title").text(d => `${d._meta.label} (${d._meta.count}) · ${d._meta.outEdges}↗ / ${d._meta.inEdges}↙`);
-
-        const callouts = computeChordLabelLayout(chordLayout.groups, ids, meta, R);
-        currentBounds = callouts.bounds;
-
-        const calloutG = nodeLayer.selectAll("g.bb-d3-chord-callout")
-            .data(callouts.items, d => d.id)
-            .join("g")
-            .attr("class", d => `bb-d3-chord-callout role-${d.meta.role}`)
-            .on("pointerenter", (ev, d) => {
-                hoveredKind = d.id;
-                applyInteractiveHighlight();
-                callbacks.onHoverKind?.(d.id);
-            })
-            .on("pointerleave", () => {
-                hoveredKind = null;
-                applyInteractiveHighlight();
-                callbacks.onHoverKind?.(null);
-            })
-            .on("click", (ev, d) => {
-                ev.stopPropagation();
-                callbacks.onSelectKind?.(d.id);
-            });
-
-        calloutG.append("polyline")
-            .attr("class", "bb-d3-chord-leader")
-            .attr("fill", "none")
-            .attr("points", d => `${d.anchorX.toFixed(1)},${d.anchorY.toFixed(1)} ${d.elbowX.toFixed(1)},${d.labelY.toFixed(1)} ${(d.labelX + (d.side === "right" ? -6 : 6)).toFixed(1)},${d.labelY.toFixed(1)}`);
-
-        calloutG.append("circle")
-            .attr("class", "bb-d3-chord-dot")
-            .attr("cx", d => d.labelX + (d.side === "right" ? -6 : 6))
-            .attr("cy", d => d.labelY)
-            .attr("r", 3);
-
-        calloutG.append("text")
-            .attr("class", "bb-d3-chord-label")
-            .attr("x", d => d.labelX)
-            .attr("y", d => d.labelY + 4)
-            .attr("text-anchor", d => d.side === "right" ? "start" : "end")
-            .text(d => d.text);
-
-        const centerG = laneBgLayer.append("g").attr("class", "bb-d3-chord-center");
-        centerG.append("text").attr("class", "bb-d3-chord-center-num").attr("y", -4).attr("text-anchor", "middle").text(String(edgeTotal));
-        centerG.append("text").attr("class", "bb-d3-chord-center-sub").attr("y", 16).attr("text-anchor", "middle").text(copy.chordCenterSub);
-    }
-
-    function exportSvg(filename = "building-blocks-graph.svg") {
-        const node = svg.node();
-        if (!node) return;
-        const clone = node.cloneNode(true);
-        const from = [node, ...node.querySelectorAll("*")];
-        const to = [clone, ...clone.querySelectorAll("*")];
-        const properties = ["color", "fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity",
-            "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "opacity", "font-family", "font-size",
-            "font-weight", "letter-spacing", "paint-order", "marker-end", "text-anchor", "dominant-baseline"];
-        from.forEach((element, index) => {
-            const computed = getComputedStyle(element);
-            for (const property of properties) {
-                const value = computed.getPropertyValue(property).replace(/url\("[^"#]*#([^"]+)"\)/g, "url(#$1)");
-                if (value) to[index].style.setProperty(property, value);
-            }
-        });
-        clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-        const { w, h } = getSize();
-        clone.setAttribute("viewBox", `0 0 ${Math.round(w)} ${Math.round(h)}`);
-        const bg = getComputedStyle(hostEl).getPropertyValue("--mud-palette-background").trim();
-        const bgRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-        bgRect.setAttribute("width", "100%");
-        bgRect.setAttribute("height", "100%");
-        bgRect.setAttribute("fill", bg);
-        clone.insertBefore(bgRect, clone.firstChild);
-        const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        a.hidden = true;
-        document.body.append(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-
-    function update(state) {
-        const cameraChanged = lastState?.isFullscreen !== state.isFullscreen || lastState?.dockOffsetLeft !== state.dockOffsetLeft;
-        if (lastState && (lastState.mode !== state.mode || lastState.groupBy !== state.groupBy)) {
-            expandedFallbacks.clear();
-        }
-        /* Auto-expand a collapsed fallback bucket if the operator explicitly selects a node inside it. */
-        if (state.mode === "groups" && state.selectedKey) {
-            const dim = ["tag", "owner", "domain", "role", "structure"].includes(state.groupBy) ? state.groupBy : "tag";
-            const picked = state.nodes.find(n => n.key === state.selectedKey);
-            if (picked) {
-                const gk = groupKeyForBlock(picked, dim);
-                if (gk === UNTAGGED_KEY || gk === UNASSIGNED_OWNER) expandedFallbacks.add(gk);
-            }
-        }
-        lastState = state;
-        if (!state.nodes.length) {
-            clearLayers();
-            activePosMap = new Map();
-            lastGeometrySig = "";
-            currentBounds = { minX: -300, minY: -200, maxX: 300, maxY: 200 };
-            return;
-        }
-        const df = state.displayFields ?? {};
-        const dfSig = `${df.owner ? 1 : 0}${df.role ? 1 : 0}${df.tags ? 1 : 0}${df.health ? 1 : 0}`;
-        const fbSig = [...expandedFallbacks].sort().join(",");
-        const geomSig = JSON.stringify([
-            state.revision, state.mode, state.groupBy, state.structureLayout, state.forceDistance, state.forceStrength,
-            Boolean(state.compactCards), dfSig, fbSig, state.lang,
-            state.nodes.map(node => node.key), state.hops.map(hop => hop.signedHop),
-            state.edges.map(({ source, target }) => [source, target])
-        ]);
-        const needRebuild = geomSig !== lastGeometrySig;
-        if (needRebuild) {
-            lastGeometrySig = geomSig;
-            hoveredKey = null;
-            hoveredKind = null;
-            hoveredClusterKey = null;
-            if (state.mode === "trace" && state.traceResult) renderTrace(state);
-            else if (state.mode === "layered") renderLayered(state);
-            else if (state.mode === "structure") renderStructure(state);
-            else if (state.mode === "groups") renderGroups(state);
-            else if (state.mode === "chord") renderChord(state);
-            else renderForce(state);
-            fit(0);
-        } else if (cameraChanged) {
-            fit(180);
-        }
-
-        applyInteractiveHighlight();
-    }
-
-    function destroy() {
-        clearTimeout(resizeTimer);
-        ro.disconnect();
-        svg.interrupt().on(".zoom", null);
-        svg.remove();
-    }
-
-    return { update, fit, zoomBy, focusKeyInCamera, exportSvg, destroy };
+    scene.bounds = bounds;
+    scene.callouts = placeEdgeCallouts(scene.edges, textMeasurer, options);
+    includeEdgeBounds(scene);
 }

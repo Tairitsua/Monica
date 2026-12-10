@@ -46,7 +46,7 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
         module.Require<ModuleMarkdown>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<MarkdownResource>());
-        module.Require<ModuleUI, ModuleUIOption>(options => options.EnableMarkdown = true);
+        module.Require<ModuleUI>();
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>

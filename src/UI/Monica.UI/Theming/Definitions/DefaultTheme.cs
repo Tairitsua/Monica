@@ -28,9 +28,8 @@ public sealed class DefaultTheme : ThemeDefinitionBase
         Typography = MonicaTypographyDefaults.CreatePrecision()
     };
 
-    private static MudMarkdownPaletteLight CreateLightPalette() => new()
+    private static PaletteLight CreateLightPalette() => new()
     {
-        CodeHighlight = MudCodeHighlightThemes.Light.GitHub,
         Primary = "#512BD4",
         PrimaryLighten = "#6A4AE8",
         PrimaryDarken = "#4220B8",
@@ -107,9 +106,8 @@ public sealed class DefaultTheme : ThemeDefinitionBase
         GrayDarker = "#30303A"
     };
 
-    private static MudMarkdownPaletteDark CreateDarkPalette() => new()
+    private static PaletteDark CreateDarkPalette() => new()
     {
-        CodeHighlight = MudCodeHighlightThemes.Dark.GitHub,
         Primary = "#8D7DFF",
         PrimaryLighten = "#A597FF",
         PrimaryDarken = "#A296FF",

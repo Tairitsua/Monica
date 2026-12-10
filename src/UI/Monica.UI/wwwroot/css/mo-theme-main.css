@@ -48,6 +48,7 @@
 @import url('./components/mo-side-sheet.css');
 
 @import url('./markdown/mo-markdown-default.css');
+@import url('./markdown/mo-markdown-code.css');
 @import url('./markdown/mo-markdown-hermes-teal.css');
 @import url('./markdown/mo-markdown-vibe-usage-matrix.css');
 /* 5. Custom theme style example */

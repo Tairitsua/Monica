@@ -58,11 +58,10 @@ public sealed class MacaronSweetheartTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteLight CreateLightPalette()
+    private static PaletteLight CreateLightPalette()
     {
-        return new MudMarkdownPaletteLight
+        return new PaletteLight
         {
-            CodeHighlight = MudCodeHighlightThemes.Light.GitHub,
             Primary = "#ad416b",
             PrimaryLighten = "#c9698c",
             PrimaryDarken = "#8b2f53",
@@ -144,11 +143,10 @@ public sealed class MacaronSweetheartTheme : ThemeDefinitionBase
         };
     }
 
-    private static MudMarkdownPaletteDark CreateDarkPalette()
+    private static PaletteDark CreateDarkPalette()
     {
-        return new MudMarkdownPaletteDark
+        return new PaletteDark
         {
-            CodeHighlight = MudCodeHighlightThemes.Dark.OneDark,
             Primary = "#FFB1CA",
             PrimaryLighten = "#FFD2E0",
             PrimaryDarken = "#E889AA",

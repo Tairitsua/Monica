@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,35 +52,52 @@ public sealed class OperationalPageAccessEvaluator(
             return true;
         }
 
-        var policyName = accessOptions.ResolveAuthorizationPolicy(authorizationPolicyOverride);
-        if (policyName is null)
+        try
+        {
+            var provider = services.GetService<AuthenticationStateProvider>();
+            if (provider is null)
+                return false;
+            var authenticationState = await provider.GetAuthenticationStateAsync();
+            return await EvaluateAsync(authenticationState.User, authorizationPolicyOverride, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
         {
             return false;
         }
+    }
 
-        var authenticationStateProvider = services.GetService<AuthenticationStateProvider>();
-        var authorizationService = services.GetService<IAuthorizationService>();
-        var policyProvider = services.GetService<IAuthorizationPolicyProvider>();
-        if (authenticationStateProvider is null || authorizationService is null || policyProvider is null)
-        {
+    /// <summary>Evaluates the shared operational policy for an explicit HTTP or circuit principal.</summary>
+    public async Task<bool> EvaluateAsync(
+        ClaimsPrincipal user,
+        string? authorizationPolicyOverride = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var accessOptions = shellOptions.Value.OperationalPageAccess;
+        if (accessOptions.BypassAuthorization || environment.IsDevelopment())
+            return true;
+
+        var policyName = accessOptions.ResolveAuthorizationPolicy(authorizationPolicyOverride);
+        if (string.IsNullOrWhiteSpace(policyName))
             return false;
-        }
 
         try
         {
+            var authorizationService = services.GetService<IAuthorizationService>();
+            var policyProvider = services.GetService<IAuthorizationPolicyProvider>();
+            if (authorizationService is null || policyProvider is null)
+                return false;
+
             var policy = await policyProvider.GetPolicyAsync(policyName);
             cancellationToken.ThrowIfCancellationRequested();
             if (policy is null)
-            {
                 return false;
-            }
 
-            var authenticationState = await authenticationStateProvider.GetAuthenticationStateAsync();
-            cancellationToken.ThrowIfCancellationRequested();
-            var authorization = await authorizationService.AuthorizeAsync(
-                authenticationState.User,
-                resource: null,
-                policy.Requirements);
+            var authorization = await authorizationService.AuthorizeAsync(user, resource: null, policy.Requirements);
             cancellationToken.ThrowIfCancellationRequested();
             return authorization.Succeeded;
         }

@@ -55,8 +55,10 @@
         {
             NoHeader = true,
             CloseOnEscapeKey = true,
-            MaxWidth = MaxWidth.Large,
-            FullWidth = true
+            Position = DialogPosition.TopCenter,
+            MaxWidth = MaxWidth.False,
+            FullWidth = false,
+            BackgroundClass = "mo-shell-dialog-backdrop"
         });
         return new NavigationSearchSession.DialogLease(reference, reference.Dialog as NavigationSearchDialog);
     }

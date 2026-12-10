@@ -1,0 +1,77 @@
+@inherits SwaggerWorkbenchComponent
+<div class="sw-schema-row">
+    <div class="sw-schema-row__grid">
+        <span class="sw-schema-gutter">
+            @if (Children.Count > 0)
+            {
+                <button type="button" class="sw-schema-toggle" aria-label="@Field.Name" aria-expanded="@(Tree.IsExpanded(Path) ? "true" : "false")" @onclick="@(() => Tree.Toggle(Path))"><MoIcon Icon="@(Tree.IsExpanded(Path) ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px" /></button>
+            }
+            else { <span class="sw-schema-leaf-dot"></span> }
+        </span>
+        <div class="sw-schema-content">
+            <div class="sw-schema-row__head">
+                <span class="sw-schema-row__lhs"><code class="sw-schema-name" title="@(Path == "root" ? Node.ReferenceName : null)">@(Path == "root" && Node.ReferenceName is not null ? SwaggerDocumentProjector.FormatSchemaDisplayName(Node.ReferenceName) : Field.Name)</code>
+                    <span class="sw-schema-type-pill">@Node.Type@(Node.Format is null ? "" : $" · {Node.Format}")</span>
+                    @if (Node.ReferenceName is { } reference)
+                    {
+                        <button class="sw-schema-ref" title="@reference" @onclick="@(() => Tree.OpenReferenceAsync(reference))"><span>@SwaggerDocumentProjector.FormatSchemaDisplayName(reference)</span> <small>@(Children.Count > 0 ? Children.Count : null)</small><MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></button>
+                    }
+                </span>
+                <span class="sw-schema-row__rhs">
+                    @foreach (var constraint in Constraints) { <span class="sw-constraint" title="@constraint">@constraint</span> }
+                    @if (Node.IsCircularReference) { <span class="sw-circular">↻ @L["Schema:Circular"]</span> }
+                    @if (Field.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> }
+                </span>
+            </div>
+            @if (!string.IsNullOrEmpty(Node.Description)) { <div class="sw-schema-desc"><MoMarkdown Value="@Node.Description" DisableHtml="true" EnableMermaid="false" /></div> }
+            @if (Node.EnumValues.Length > 0)
+            {
+                <div class="sw-schema-enum-grid">
+                    @foreach (var value in Node.EnumValues)
+                    {
+                        <div class="sw-schema-enum-item" title="@value.Label">
+                            <code>@value.Value</code>
+                            @if (!string.IsNullOrEmpty(value.Name) && value.Name != value.Value) { <span>@value.Name</span> }
+                            @if (!string.IsNullOrEmpty(value.Description) && value.Description != value.Name) { <small>@value.Description</small> }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+    @if (Children.Count > 0 && Tree.IsExpanded(Path))
+    {
+        <div class="sw-schema-children @(Depth % 2 == 0 ? "sw-schema-children--tinted" : null)">
+            @foreach (var (child, index) in Children.Select((child, index) => (child, index)))
+            {
+                <SwaggerSchemaNode @key="index" Field="@child" Path="@($"{Path}/{index}")" Tree="@Tree" Depth="@(Depth + 1)" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SwaggerSchemaProperty Field { get; set; } = null!;
+    [Parameter, EditorRequired] public SwaggerSchemaTree Tree { get; set; } = null!;
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+    [Parameter] public int Depth { get; set; }
+    private SwaggerSchemaModel Node => Field.Schema;
+    private IReadOnlyList<SwaggerSchemaProperty> Children => SwaggerSchemaTree.Rows(Node);
+    private IEnumerable<string> Constraints
+    {
+        get
+        {
+            if (Node.Nullable) yield return L["Schema:Nullable"];
+            if (Node.MinLength is { } min) yield return $"minLength: {min}";
+            if (Node.MaxLength is { } max) yield return $"maxLength: {max}";
+            if (Node.Minimum is { } minimum) yield return $"≥ {minimum}";
+            if (Node.Maximum is { } maximum) yield return $"≤ {maximum}";
+            if (Node.MinItems is { } minItems) yield return $"minItems: {minItems}";
+            if (Node.MaxItems is { } maxItems) yield return $"maxItems: {maxItems}";
+            if (Node.UniqueItems == true) yield return "uniqueItems";
+            if (Node.Pattern is { } pattern) yield return $"pattern: {pattern}";
+            if (Node.DefaultJson is { } value) yield return $"{L["Schema:Default"]}: {value}";
+        }
+    }
+}
+

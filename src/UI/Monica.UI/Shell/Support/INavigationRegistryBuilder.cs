@@ -93,6 +93,7 @@ public interface INavigationRegistryBuilder
     /// The same policy controls navigation visibility and must be evaluated by the page before protected work begins.
     /// </param>
     /// <param name="description">An optional nonblank explanation of the page's purpose. The default is null.</param>
+    /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
     /// <remarks>
     /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
     /// Routes are trimmed and compared without regard to case. When <paramref name="addToNav"/> is
@@ -115,7 +116,8 @@ public interface INavigationRegistryBuilder
         bool addToNav = false,
         int navOrder = 0,
         Type? accessPolicyType = null,
-        string? description = null)
+        string? description = null,
+        bool defaultFocusMode = false)
         where TPage : ComponentBase;
 
     /// <summary>
@@ -134,6 +136,7 @@ public interface INavigationRegistryBuilder
     /// Missing policy registration denies access.
     /// </param>
     /// <param name="descriptionKey">An optional nonblank page description key in <typeparamref name="TResource"/>. The default is null.</param>
+    /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
     /// <remarks>
     /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
     /// The contributing module must add <typeparamref name="TResource"/> to the Localization module's resource catalog.
@@ -159,7 +162,8 @@ public interface INavigationRegistryBuilder
         bool addToNav = false,
         int navOrder = 0,
         Type? accessPolicyType = null,
-        string? descriptionKey = null)
+        string? descriptionKey = null,
+        bool defaultFocusMode = false)
         where TPage : ComponentBase
         where TResource : class, ILocalizationResource;
 }

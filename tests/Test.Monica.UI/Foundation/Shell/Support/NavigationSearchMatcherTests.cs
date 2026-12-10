@@ -138,6 +138,43 @@ public sealed class NavigationSearchMatcherTests
         matches.Should().HaveCount(30).And.Equal(entries.Take(30));
     }
 
+    [Fact]
+    public void Highlight_WhenTermsOverlapOrUseDifferentCaseAndAccents_ShouldMergeMatchedSpans()
+    {
+        var words = NavigationSearchMatcher.SplitWords("cafe afé");
+
+        var segments = NavigationSearchMatcher.Highlight("Café settings", words, CultureInfo.GetCultureInfo("en-US"));
+
+        segments.Should().Equal(
+            new NavigationSearchTextSegment("Café", true),
+            new NavigationSearchTextSegment(" settings", false));
+    }
+
+    [Fact]
+    public void Highlight_WhenQueryHasMultipleSeparateTerms_ShouldMarkEachOccurrence()
+    {
+        var words = NavigationSearchMatcher.SplitWords("sys /info");
+
+        var segments = NavigationSearchMatcher.Highlight("/system/info-panel", words, CultureInfo.InvariantCulture);
+
+        segments.Should().Equal(
+            new NavigationSearchTextSegment("/", false),
+            new NavigationSearchTextSegment("sys", true),
+            new NavigationSearchTextSegment("tem", false),
+            new NavigationSearchTextSegment("/info", true),
+            new NavigationSearchTextSegment("-panel", false));
+    }
+
+    [Fact]
+    public void Highlight_WhenNoTermMatches_ShouldReturnOriginalTextUnmarked()
+    {
+        var words = NavigationSearchMatcher.SplitWords("missing");
+
+        var segments = NavigationSearchMatcher.Highlight("Module system", words, CultureInfo.InvariantCulture);
+
+        segments.Should().Equal(new NavigationSearchTextSegment("Module system", false));
+    }
+
     private static NavigationSearchEntry Entry(
         string route,
         string title,

@@ -1,0 +1,351 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
+using Monica.Modules;
+using Monica.UI.Shell.State;
+using Monica.UI.Shell.Support;
+using Monica.WebApi.UI.Localization;
+using Monica.WebApi.UI.UISwagger.Components;
+using Monica.WebApi.UI.UISwagger.Models;
+using Monica.WebApi.UI.UISwagger.Services;
+using Monica.WebApi.UI.UISwagger.Support;
+
+namespace Monica.WebApi.UI.Pages;
+
+/// <summary>Owns the routed workbench's browser lifetime and coordinates its circuit-local selection.</summary>
+public partial class UISwaggerPage
+{
+    [Inject] private IStringLocalizer<SwaggerUiResource> L { get; set; } = null!;
+    [Inject] public SwaggerWorkbenchSession Session { get; set; } = null!;
+    [Inject] public SwaggerCrossDocumentIndex Index { get; set; } = null!;
+    [Inject] public ShellState Shell { get; set; } = null!;
+    [Inject] private ShellHomeResolver HomeResolver { get; set; } = null!;
+    [Inject] public NavigationManager Navigation { get; set; } = null!;
+    [Inject] private IOptions<ModuleSwaggerUIOption> Options { get; set; } = null!;
+    [Inject] private IOptions<ModuleShellUIOption> ShellOptions { get; set; } = null!;
+    [Inject] private IJSRuntime JS { get; set; } = null!;
+
+    [Parameter] public string? DocumentName { get; set; }
+    [SupplyParameterFromQuery(Name = "view")] public string? RequestedView { get; set; }
+    [SupplyParameterFromQuery(Name = "op")] public string? RequestedOperation { get; set; }
+    [SupplyParameterFromQuery(Name = "schema")] public string? RequestedSchema { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private IDisposable? _exitOwner;
+    private SwaggerHttpInteropSession? _http;
+    private DotNetObjectReference<UISwaggerPage>? _callback;
+    private ElementReference _root, _resizer;
+    private bool _disposed, _authOpen, _jsonOpen, _quickSearchOpen, _focusSearch, _focusRailToggle;
+    private string? _authDocument;
+    private SwaggerDocumentModel? _jsonDocument;
+    private SwaggerSchemaInspectorSheet? _schemaSheet;
+    private Task? _interopInitialization;
+    private Task? _retirement;
+    private long _routeVersion;
+    private readonly Dictionary<(string, string), string> _running = [];
+    private readonly HashSet<string> _browserTokens = [];
+    private readonly Dictionary<string, ElementReference> _fileInputs = new(StringComparer.Ordinal);
+
+    public bool DrawerOpen { get; private set; }
+    public string? HomeHref { get; private set; }
+    public ModuleSwaggerUIOption Configuration => Options.Value;
+    public SwaggerDocumentSnapshot? ActiveSnapshot => Index.Snapshots.FirstOrDefault(snapshot =>
+        string.Equals(snapshot.Name, Session.ActiveDocument, StringComparison.OrdinalIgnoreCase));
+    public SwaggerDocumentModel? ActiveDocument => ActiveSnapshot?.Document;
+    public SwaggerOperationModel? SelectedOperation => Session.View == SwaggerWorkbenchView.Operation
+        ? ActiveDocument?.Operations.FirstOrDefault(operation => operation.OperationKey == Session.SelectedKey) : null;
+    public IReadOnlyDictionary<string, ElementReference> FileInputs => _fileInputs;
+
+    protected override void OnInitialized()
+    {
+        _exitOwner = Shell.RegisterFocusModeExitOwner();
+        Index.Changed += ExternalChanged;
+        Shell.OnChanged += ExternalChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var routeVersion = ++_routeVersion;
+        var name = Index.DocumentNames.FirstOrDefault(name => name.Equals(DocumentName, StringComparison.OrdinalIgnoreCase))
+            ?? Index.DocumentNames.FirstOrDefault();
+        var previous = (Session.ActiveDocument, Session.SelectedKey);
+        Session.ActiveDocument = name;
+        Session.SelectedKey = RequestedOperation ?? RequestedSchema;
+        Session.View = Index.DocumentNames.Count > 1 && (RequestedView == "all" || DocumentName is null && Session.SelectedKey is null)
+            ? SwaggerWorkbenchView.AllDocs : RequestedOperation is not null
+                ? SwaggerWorkbenchView.Operation : RequestedSchema is not null ? SwaggerWorkbenchView.Schema : SwaggerWorkbenchView.DocumentOverview;
+        if (previous != (Session.ActiveDocument, Session.SelectedKey))
+        {
+            _fileInputs.Clear();
+            if (SelectedOperation is { } selected && name is not null)
+            {
+                var draft = Session.GetDraft(name, selected);
+                if (draft.FileNames.Count > 0) { draft.FileNames.Clear(); draft.Touch(); }
+            }
+        }
+
+        try
+        {
+            var token = _lifetime.Token;
+            HomeHref = SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await HomeResolver.ResolveHrefAsync("/swagger", token));
+            if (Session.View == SwaggerWorkbenchView.AllDocs || Session.SearchScope == SwaggerSearchScope.All)
+                await Index.EnsureAllLoadedAsync(token);
+            else if (name is not null)
+                await Index.LoadDocumentAsync(name, cancellationToken: token);
+
+            if (!_disposed && routeVersion == _routeVersion && name is not null && Session.View != SwaggerWorkbenchView.AllDocs)
+            {
+                var invalidSelection = ActiveDocument is { } doc &&
+                    (Session.View == SwaggerWorkbenchView.Operation && !doc.Operations.Any(operation => operation.OperationKey == Session.SelectedKey) ||
+                     Session.View == SwaggerWorkbenchView.Schema && (Session.SelectedKey is null || !doc.Schemas.ContainsKey(Session.SelectedKey)));
+                if (invalidSelection)
+                    NavigateSelection(name, SwaggerWorkbenchView.DocumentOverview, null, replace: true);
+                else if (DocumentName is not null && DocumentName != name)
+                    NavigateSelection(name, Session.View, Session.SelectedKey, replace: true);
+            }
+        }
+        catch (OperationCanceledException) when (_disposed) { }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_disposed)
+        {
+            _http = new SwaggerHttpInteropSession(JS);
+            _callback = DotNetObjectReference.Create(this);
+            _interopInitialization = InitializeInteropAsync();
+            await _interopInitialization;
+        }
+        if (_disposed || _http is null) return;
+        if (_focusSearch)
+        {
+            _focusSearch = false;
+            await _http.InvokeVoidAsync("focusSearch", _root, ".sw-search input");
+        }
+        if (_focusRailToggle)
+        {
+            _focusRailToggle = false;
+            await _http.InvokeVoidAsync("focusSearch", _root, "#sw-rail-toggle");
+        }
+    }
+
+    private async Task InitializeInteropAsync()
+    {
+        try
+        {
+            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, _resizer, ".sw-search input", ShellOptions.Value.EnableNavBarSearch);
+            if (Configuration.PersistAuthorization)
+            {
+                foreach (var name in Index.DocumentNames)
+                {
+                    if (_disposed) return;
+                    var json = await _http.InvokeAsync<string?>("getSessionAuth", StorageKey(name));
+                    if (json is null) continue;
+                    try
+                    {
+                        foreach (var (id, value) in JsonSerializer.Deserialize<Dictionary<string, SwaggerAuthCredential>>(json) ?? [])
+                            Session.SetCredential(name, id, value);
+                    }
+                    catch (JsonException) { }
+                }
+                Changed();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_disposed) { }
+    }
+
+    public void Changed()
+    {
+        if (!_disposed) StateHasChanged();
+    }
+
+    private void ExternalChanged()
+    {
+        if (!_disposed) _ = InvokeAsync(() => { if (!_disposed) StateHasChanged(); });
+    }
+
+    public void ShowAll() => Select(null, SwaggerWorkbenchView.AllDocs);
+    public void ShowDocument(string document) => Select(document, SwaggerWorkbenchView.DocumentOverview);
+    public void ShowOperation(string document, string key) => Select(document, SwaggerWorkbenchView.Operation, key);
+    public void ShowSchema(string document, string key) => Select(document, SwaggerWorkbenchView.Schema, key);
+
+    private void Select(string? document, SwaggerWorkbenchView view, string? key = null)
+    {
+        if (DrawerOpen) { DrawerOpen = false; _focusRailToggle = true; }
+        _quickSearchOpen = false;
+        NavigateSelection(document, view, key);
+        Changed();
+    }
+
+    private void NavigateSelection(string? document, SwaggerWorkbenchView view, string? key, bool replace = false)
+    {
+        var href = view == SwaggerWorkbenchView.AllDocs ? "swagger?view=all" : "swagger/" + Uri.EscapeDataString(document!);
+        if (view == SwaggerWorkbenchView.Operation) href += "?op=" + Uri.EscapeDataString(key!);
+        else if (view == SwaggerWorkbenchView.Schema) href += "?schema=" + Uri.EscapeDataString(key!);
+        Navigation.NavigateTo(href, replace: replace);
+    }
+
+    public async Task ChangeSearchScopeAsync(SwaggerSearchScope scope)
+    {
+        Session.SearchScope = scope;
+        Changed();
+        if (scope == SwaggerSearchScope.All)
+            await Index.EnsureAllLoadedAsync(_lifetime.Token);
+    }
+
+    public async Task FilterMethodAsync(string method, bool all)
+    {
+        Session.Methods.Clear();
+        Session.Methods.Add(method);
+        await ChangeSearchScopeAsync(all ? SwaggerSearchScope.All : SwaggerSearchScope.Current);
+    }
+
+    public async Task RefreshAllAsync() => await Index.RefreshAllAsync(_lifetime.Token);
+    public async Task RetryAsync(string name) => await Index.LoadDocumentAsync(name, true, _lifetime.Token);
+    public void OpenRawJson(SwaggerDocumentModel document) { _jsonDocument = document; _jsonOpen = true; Changed(); }
+    public string RawJsonHref(SwaggerDocumentModel document) => Navigation.ToAbsoluteUri($"swagger/{Uri.EscapeDataString(document.Name)}/swagger.json").AbsoluteUri;
+    public void OpenAuth(string name) { _authDocument = name; _authOpen = true; Changed(); }
+    public void InspectSchema(string document, string name) => _schemaSheet?.Show(document, name);
+
+    private string StorageKey(string name) => $"mo:swagger:auth:{Navigation.BaseUri}:{name}";
+    public async Task SaveCredentialAsync(string document, string scheme, SwaggerAuthCredential? credential)
+    {
+        Session.SetCredential(document, scheme, credential);
+        Changed();
+        if (!Configuration.PersistAuthorization || _http is null) return;
+        var values = Session.Credentials(document);
+        if (values.Count == 0)
+            await _http.InvokeVoidAsync("removeSessionAuth", StorageKey(document));
+        else
+            await _http.InvokeVoidAsync("setSessionAuth", StorageKey(document), JsonSerializer.Serialize(values));
+    }
+
+    [JSInvokable]
+    public Task OpenQuickSearchAsync()
+    {
+        if (_disposed) return Task.CompletedTask;
+        _quickSearchOpen = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public async Task ToggleRailAsync()
+    {
+        if (_disposed) return;
+        if (_http is not null && await _http.InvokeAsync<bool>("isNarrow", _root))
+        {
+            if (DrawerOpen) await CloseRailAsync(); else { DrawerOpen = true; _focusSearch = true; Changed(); }
+        }
+        else { Session.RailCollapsed = !Session.RailCollapsed; Changed(); }
+    }
+
+    [JSInvokable]
+    public Task FocusRailSearchAsync()
+    {
+        if (_disposed) return Task.CompletedTask;
+        Session.RailCollapsed = false;
+        DrawerOpen = true;
+        _focusSearch = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public Task CloseRailAsync()
+    {
+        if (_disposed) return Task.CompletedTask;
+        DrawerOpen = false;
+        _focusRailToggle = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public void RegisterFileInput(string name, ElementReference reference) => _fileInputs[name] = reference;
+
+    public bool IsRunning(string document, string operation) => _running.ContainsKey((document, operation));
+    public async Task CancelAsync(string document, string operation)
+    {
+        if (_http is not null && _running.TryGetValue((document, operation), out var id))
+            await _http.InvokeVoidAsync("abortRequest", id);
+    }
+
+    [JSInvokable]
+    public Task ExecuteShortcutAsync() => !_disposed && ActiveDocument is { } doc && SelectedOperation is { IsDocumentationOnly: false } operation
+        ? ExecuteAsync(doc, operation) : Task.CompletedTask;
+
+    public async Task ExecuteAsync(SwaggerDocumentModel document, SwaggerOperationModel operation)
+    {
+        if (_disposed || _http is null || operation.IsDocumentationOnly || IsRunning(document.Name, operation.OperationKey)) return;
+        var draft = Session.GetDraft(document.Name, operation);
+        var key = (document.Name, operation.OperationKey);
+        var version = draft.Version;
+        var requestId = Guid.NewGuid().ToString("N");
+        _running[key] = requestId;
+        Changed();
+        SwaggerHttpResult result;
+        try
+        {
+            var missing = operation.Parameters.FirstOrDefault(parameter => parameter.Required && parameter.Location != "Cookie" &&
+                draft.Parameters[(parameter.Location, parameter.Name)].All(string.IsNullOrWhiteSpace));
+            if (missing is not null)
+                throw new ArgumentException(L["Request:RequiredValue", missing.Name]);
+            if (draft.ContentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+                using (JsonDocument.Parse(draft.Body)) { }
+            var spec = SwaggerCurlBuilder.BuildRequest(document, operation, draft, Session.GetServer(document.Name),
+                new Uri(Navigation.BaseUri), Session.Credentials(document.Name), Configuration.MaxInlineResponseBytes);
+            result = await _http.ExecuteAsync(requestId, spec, new Dictionary<string, ElementReference>(_fileInputs));
+        }
+        catch (Exception exception) when (exception is JSException or ArgumentException or JsonException or InvalidOperationException)
+        {
+            result = new SwaggerHttpResult(Error: exception.Message);
+        }
+        finally { _running.Remove(key); }
+        if (_disposed) return;
+
+        if (Session.GetSnapshot(document.Name, operation.OperationKey)?.Result.DownloadToken is { } token)
+        {
+            await _http.InvokeVoidAsync("releaseResponse", token);
+            _browserTokens.Remove(token);
+        }
+        if (result.DownloadToken is { } retained)
+            _browserTokens.Add(retained);
+        Session.SetSnapshot(document.Name, operation.OperationKey, new SwaggerExecutionSnapshot(version, result));
+        Changed();
+    }
+
+    public async Task DownloadAsync(string token, string? contentType = null)
+    {
+        var suffix = contentType?.Split(';')[0] switch
+        {
+            "application/json" => ".json", "text/plain" => ".txt",
+            "image/png" => ".png", "image/jpeg" => ".jpg", "application/pdf" => ".pdf",
+            "application/zip" => ".zip", _ => ".bin"
+        };
+        if (_http is not null)
+            await _http.InvokeVoidAsync("downloadResponse", token, "response" + suffix);
+    }
+
+    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
+
+    private async Task RetireAsync()
+    {
+        _disposed = true;
+        Index.Changed -= ExternalChanged;
+        Shell.OnChanged -= ExternalChanged;
+        _exitOwner?.Dispose();
+        _lifetime.Cancel();
+        try
+        {
+            if (_interopInitialization is not null) await _interopInitialization;
+            if (_http is not null) await _http.DisposeAsync();
+        }
+        finally
+        {
+            _callback?.Dispose();
+            Session.RetireBrowserTokens(_browserTokens);
+            _lifetime.Dispose();
+        }
+    }
+}
+

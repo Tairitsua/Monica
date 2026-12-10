@@ -86,6 +86,8 @@
     }
   },
   "Layout": {
+    "EnterFocus": "Focus mode",
+    "ExitFocus": "Exit focus",
     "NotificationsTooltip": "Notifications",
     "LanguageTooltip": "Language / 语言",
     "UserMenu": {

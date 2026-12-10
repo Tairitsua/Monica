@@ -11,31 +11,31 @@
     --mo-markdown-inline-code-background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
 }
 
-:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mud-markdown-body,
-:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mud-markdown-body,
-.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mud-markdown-body,
-.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mud-markdown-body {
+:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mo-markdown-body,
+:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mo-markdown-body,
+.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mo-markdown-body,
+.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mo-markdown-body {
     font-family: var(--mo-vibe-font, 'Geist Mono', ui-monospace, monospace);
 }
 
-:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mud-markdown-body :is(h1, h2, h3, h4, h5, h6),
-:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mud-markdown-body :is(h1, h2, h3, h4, h5, h6),
-.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mud-markdown-body :is(h1, h2, h3, h4, h5, h6),
-.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mud-markdown-body :is(h1, h2, h3, h4, h5, h6) {
+:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mo-markdown-body :is(h1, h2, h3, h4, h5, h6),
+:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mo-markdown-body :is(h1, h2, h3, h4, h5, h6),
+.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mo-markdown-body :is(h1, h2, h3, h4, h5, h6),
+.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mo-markdown-body :is(h1, h2, h3, h4, h5, h6) {
     letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
-:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mud-markdown-body code:not(.hljs),
-:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mud-markdown-body code:not(.hljs),
-.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mud-markdown-body code:not(.hljs),
-.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mud-markdown-body code:not(.hljs) {
+:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mo-markdown-body :not(pre) > code,
+:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mo-markdown-body :not(pre) > code,
+.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mo-markdown-body :not(pre) > code,
+.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mo-markdown-body :not(pre) > code {
     border-radius: 0;
 }
 
-:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mud-markdown-body blockquote,
-:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mud-markdown-body blockquote,
-.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mud-markdown-body blockquote,
-.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mud-markdown-body blockquote {
+:root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mo-markdown-body blockquote,
+:root[data-theme="vibe-usage-matrix-dark"] .mo-markdown-style-default .mo-markdown-body blockquote,
+.mo-theme-vibe-usage-matrix-light .mo-markdown-style-default .mo-markdown-body blockquote,
+.mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default .mo-markdown-body blockquote {
     border-radius: 0;
 }
