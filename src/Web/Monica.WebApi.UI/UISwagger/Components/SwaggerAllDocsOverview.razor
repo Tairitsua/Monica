@@ -10,6 +10,7 @@
                 <div class="sw-finding"><MoRichFinding Template="@L["Overview:AllFinding"].Value" Values="@Finding" /></div>
             </div>
             <div class="sw-hero__actions">
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.ShieldCheck" OnClick="Work.OpenBatchAuth">@L["Auth:BatchButton"]</MudButton>
                 <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="Work.RefreshAllAsync">@L["Overview:RefreshAll"]</MudButton>
                 <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Search" OnClick="SearchAll">@L["Overview:SearchAll"]</MudButton>
             </div>

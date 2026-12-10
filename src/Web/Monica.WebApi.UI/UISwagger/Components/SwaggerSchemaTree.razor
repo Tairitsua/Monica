@@ -1,14 +1,24 @@
 @inherits SwaggerWorkbenchComponent
 
-<div class="sw-schema-wrap">
+<div class="sw-schema-wrap @(Flush ? "sw-schema-wrap--flush" : null)">
     <div class="sw-schema-toolbar">
-        <div class="sw-schema-toolbar__meta"><code>@Schema.Type</code><span>·</span><span>@L["Schema:Fields", Schema.Properties.Length]</span><span>·</span><span>@L["Schema:RequiredFields", Schema.Properties.Count(field => field.Required)]</span>
-            @if (Schema.ReferenceName is { } root) { <button class="sw-schema-ref" title="@root" @onclick="@(() => ReferenceSelected.InvokeAsync(root))"><span>@SwaggerDocumentProjector.FormatSchemaDisplayName(root)</span> <small>@Rows(Schema).Count</small> <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></button> }
+        <div class="sw-schema-toolbar__meta">
+            <code>@Schema.Type</code><span>·</span><span>@L["Schema:Fields", Schema.Properties.Length]</span><span>·</span><span>@L["Schema:RequiredFields", Schema.Properties.Count(field => field.Required)]</span>
+            @if (ShowRootReference && Schema.ReferenceName is { } root)
+            {
+                <button type="button" class="sw-schema-ref" title="@root" @onclick="@(() => ReferenceSelected.InvokeAsync(root))">
+                    <span>@SwaggerDocumentProjector.FormatSchemaDisplayName(root)</span>
+                    <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" />
+                </button>
+            }
         </div>
-        <div class="sw-schema-toolbar__actions">
-            <button class="sw-text-action" @onclick="@(() => ExpandAll(true))">@L["Schema:ExpandAll"]</button>
-            <button class="sw-text-action" @onclick="@(() => ExpandAll(false))">@L["Schema:CollapseNested"]</button>
-        </div>
+        @if (HasNestedChildren)
+        {
+            <div class="sw-schema-toolbar__actions">
+                <button type="button" class="sw-text-action" @onclick="@(() => ExpandAll(true))">@L["Schema:ExpandAll"]</button>
+                <button type="button" class="sw-text-action" @onclick="@(() => ExpandAll(false))">@L["Schema:CollapseNested"]</button>
+            </div>
+        }
     </div>
     <div class="sw-schema-tree">
         @if (Rows(Schema).Count > 0)
@@ -28,9 +38,13 @@
 @code {
     [Parameter, EditorRequired] public SwaggerSchemaModel Schema { get; set; } = null!;
     [Parameter] public EventCallback<string> ReferenceSelected { get; set; }
+    [Parameter] public bool Flush { get; set; }
+    [Parameter] public bool ShowRootReference { get; set; } = true;
     private SwaggerSchemaModel? _previous;
     private readonly HashSet<string> _exceptions = [];
     private bool _allExpanded;
+
+    private bool HasNestedChildren => Rows(Schema).Any(row => Rows(row.Schema).Count > 0);
 
     protected override void OnParametersSet()
     {
@@ -58,4 +72,3 @@
         return rows;
     }
 }
-

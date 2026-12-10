@@ -1,86 +1,331 @@
 @inherits SwaggerWorkbenchComponent
 
-<MoSideSheet Open="@Open" OpenChanged="@OpenChanged" Title="@L["Auth:Title"]" Width="560px" Compact="true">
+<MoSideSheet Open="@Open" OpenChanged="@OpenChanged" Width="580px" Compact="true" InsetHeader="true" Class="sw-side-sheet">
+    <TitleContent>
+        <div class="sw-sheet-title-copy">
+            <h2 class="sw-sheet-title">@L["Auth:Title"]</h2>
+            <div class="sw-sheet-subtitle">@L["Auth:Subtitle"]</div>
+        </div>
+    </TitleContent>
     <ChildContent>
         <div class="sw-auth-sheet">
-            <div class="sw-auth-context"><span>@DocumentName</span><span class="sw-persistence">@L[Work.Configuration.PersistAuthorization ? "Auth:SessionStorage" : "Auth:MemoryOnly"]</span></div>
-            @if (Document is not { } doc || doc.SecuritySchemes.Length == 0)
+            <div class="sw-auth-context">
+                @if (HasMultipleDocs)
+                {
+                    <div class="sw-segmented sw-auth-scope" role="group" aria-label="@L["Auth:ScopeLabel"]">
+                        @if (DocumentName is not null)
+                        {
+                            <button type="button" aria-pressed="@(_scope == AuthTargetScope.Current ? "true" : "false")" @onclick="@(() => SetScopeAsync(AuthTargetScope.Current))">@L["Auth:ScopeCurrent", DocumentName]</button>
+                        }
+                        <button type="button" aria-pressed="@(_scope == AuthTargetScope.AllMatching ? "true" : "false")" @onclick="@(() => SetScopeAsync(AuthTargetScope.AllMatching))">@L["Auth:ScopeAll", SecuredDocuments.Length]</button>
+                        <button type="button" aria-pressed="@(_scope == AuthTargetScope.Selected ? "true" : "false")" @onclick="@(() => SetScopeAsync(AuthTargetScope.Selected))">@L["Auth:ScopeSelected", _selectedDocs.Count, SecuredDocuments.Length]</button>
+                    </div>
+                }
+                else if (DocumentName is not null)
+                {
+                    <span class="sw-mono sw-auth-doc-label">@DocumentName</span>
+                }
+                <span class="sw-persistence">@L[Work.Configuration.PersistAuthorization ? "Auth:SessionStorage" : "Auth:MemoryOnly"]</span>
+            </div>
+
+            @if (_loadingAll)
             {
-                <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Lock" Size="24px" /><p>@L["Auth:NoSchemes"]</p></MoContentState>
+                <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["Page:Loading"]</p></MoContentState>
             }
             else
             {
-                @foreach (var scheme in doc.SecuritySchemes)
+                @if (_scope == AuthTargetScope.Selected && HasMultipleDocs)
                 {
-                    var credential = _drafts.GetValueOrDefault(scheme.Id) ?? new SwaggerAuthCredential("");
-                    var bearer = scheme.Scheme?.Equals("bearer", StringComparison.OrdinalIgnoreCase) == true;
-                    var basic = scheme.Scheme?.Equals("basic", StringComparison.OrdinalIgnoreCase) == true;
-                    var apiKey = scheme.Kind.Equals("ApiKey", StringComparison.OrdinalIgnoreCase) && (scheme.Location is "Header" or "Query");
-                    <section class="sw-auth-card">
-                        <header><span class="sw-auth-icon"><MoIcon Icon="@MoIcons.Key" Size="20px" /></span>
-                            <div><h3>@scheme.Id</h3><code>@scheme.Kind · @(scheme.Scheme ?? scheme.Location) @scheme.Name</code></div>
-                            @if (Session.Credentials(doc.Name).TryGetValue(scheme.Id, out var applied) && applied.IsSet) { <span class="sw-auth-attached">@L["Top:Authorized"]</span> }
-                        </header>
-                        @if (scheme.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
-                        @if (bearer || basic || apiKey)
-                        {
-                            @if (basic)
+                    <div class="sw-auth-picker">
+                        <div class="sw-auth-picker__bar">
+                            <div class="sw-auth-picker__search">
+                                <MoIcon Icon="@MoIcons.Search" Size="14px" />
+                                <input type="search" spellcheck="false" placeholder="@L["Auth:FilterDocs"]" aria-label="@L["Auth:FilterDocs"]" @bind="_docFilter" @bind:event="oninput" />
+                            </div>
+                            <div class="sw-auth-picker__actions">
+                                <button type="button" class="sw-text-action" @onclick="SelectAllSecured">@L["Auth:SelectAll"]</button>
+                                <button type="button" class="sw-text-action" @onclick="SelectUnauthorized">@L["Auth:SelectUnauthorized"]</button>
+                                <button type="button" class="sw-text-action" @onclick="ClearSelection">@L["Auth:SelectNone"]</button>
+                            </div>
+                        </div>
+                        <div class="sw-auth-picker__list" role="group" aria-label="@L["Auth:SelectDocsLabel"]">
+                            @foreach (var doc in FilteredSecuredDocuments)
                             {
-                                <label>@L["Auth:Username"]<input class="sw-input" type="text" spellcheck="false" autocomplete="off" value="@credential.Username" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Username = e.Value?.ToString() }))" /></label>
+                                var picked = _selectedDocs.Contains(doc.Name);
+                                var authed = Session.HasAuthorization(doc.Name);
+                                <button @key="doc.Name" type="button" class="sw-auth-doc-item @(picked ? "is-picked" : null)" aria-pressed="@(picked ? "true" : "false")" @onclick="@(() => ToggleDoc(doc.Name))">
+                                    <MoIcon Icon="@(picked ? MoIcons.SquareCheck : MoIcons.Square)" Size="15px" Class="sw-auth-doc-check" />
+                                    <span class="sw-auth-doc-copy">
+                                        <span class="sw-auth-doc-name">@doc.Title</span>
+                                        <small class="sw-mono">@doc.Name · @string.Join(", ", doc.SecuritySchemes.Select(s => s.Id))</small>
+                                    </span>
+                                    <span class="sw-auth-dot @(authed ? "is-active" : null)" title="@(authed ? L["Top:Authorized"] : L["Auth:Unset"])"></span>
+                                </button>
                             }
-                            <label>@(bearer ? L["Auth:Token"] : basic ? L["Auth:Password"] : L["Auth:ApiKey"])
-                                <input class="sw-input" type="password" spellcheck="false" autocomplete="off" value="@credential.Value" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Value = e.Value?.ToString() ?? "" }))" />
-                            </label>
-                            @if (bearer && SwaggerJwtPeek.Decode(credential.Value) is { } claims)
+                            @if (FilteredSecuredDocuments.Length == 0)
                             {
-                                <div class="sw-jwt">
-                                    <div class="sw-muted">@L["Auth:JwtUnverified"]</div>
-                                    <dl><dt>sub</dt><dd>@claims.Sub</dd><dt>name</dt><dd>@claims.Name</dd><dt>role</dt><dd>@claims.Role</dd><dt>exp</dt><dd>@claims.ExpUtc?.ToString("u") @if (claims.ExpUtc is { } expiry) { <span class="@(expiry <= DateTimeOffset.UtcNow ? "sw-expired" : "sw-auth-attached")">@(expiry <= DateTimeOffset.UtcNow ? L["Auth:Expired"] : L["Auth:ValidUntil"])</span> }</dd></dl>
+                                <div class="sw-auth-picker__empty">@L["Rail:NoMatches"]</div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                var schemes = ScopeSchemes;
+                @if (schemes.Length == 0)
+                {
+                    <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Lock" Size="20px" /><p>@L["Auth:NoSchemes"]</p></MoContentState>
+                }
+                else
+                {
+                    @foreach (var entry in schemes)
+                    {
+                        var scheme = entry.Scheme;
+                        var credential = _drafts.GetValueOrDefault(scheme.Id) ?? new SwaggerAuthCredential("");
+                        var bearer = scheme.Scheme?.Equals("bearer", StringComparison.OrdinalIgnoreCase) == true;
+                        var basic = scheme.Scheme?.Equals("basic", StringComparison.OrdinalIgnoreCase) == true;
+                        var apiKey = scheme.Kind.Equals("ApiKey", StringComparison.OrdinalIgnoreCase) && (scheme.Location is "Header" or "Query");
+                        var revealed = _revealed.Contains(scheme.Id);
+                        var coveredCount = entry.Documents.Count(name => Session.Credentials(name).TryGetValue(scheme.Id, out var c) && c.IsSet);
+                        var targetCount = entry.Documents.Length;
+                        <section class="sw-auth-card" @key="scheme.Id">
+                            <header>
+                                <div class="sw-auth-card__title">
+                                    <span class="sw-auth-scheme-name sw-mono">@scheme.Id</span>
+                                    <span class="sw-auth-kind sw-mono">@FormatSchemeKind(scheme)</span>
                                 </div>
+                                @if (_scope == AuthTargetScope.Current)
+                                {
+                                    <span class="sw-auth-status @(coveredCount > 0 ? "is-active" : null)">@(coveredCount > 0 ? L["Auth:Active"] : L["Auth:Unset"])</span>
+                                }
+                                else
+                                {
+                                    <span class="sw-auth-status @(coveredCount == targetCount && targetCount > 0 ? "is-active" : coveredCount > 0 ? "is-partial" : null)">@L["Auth:Coverage", coveredCount, targetCount]</span>
+                                }
+                            </header>
+                            @if (!string.IsNullOrWhiteSpace(scheme.Description))
+                            {
+                                <div class="sw-auth-desc"><MoMarkdown Value="@scheme.Description" DisableHtml="true" EnableMermaid="false" /></div>
                             }
-                            <footer>
-                                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" OnClick="@(() => ClearAsync(scheme.Id))">@L["Auth:Clear"]</MudButton>
-                                <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ApplyAsync(scheme.Id, bearer))">@L["Auth:Apply"]</MudButton>
-                            </footer>
-                        }
-                        else { <MoSemanticCallout Severity="MoVisualRole.Info" Compact="true">@L["Auth:Unsupported"]</MoSemanticCallout> }
-                    </section>
+                            @if (bearer || basic || apiKey)
+                            {
+                                @if (basic)
+                                {
+                                    <label class="sw-auth-field">
+                                        <span>@L["Auth:Username"]</span>
+                                        <input class="sw-input sw-mono" type="text" spellcheck="false" autocomplete="off" value="@credential.Username" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Username = e.Value?.ToString() }))" />
+                                    </label>
+                                }
+                                <label class="sw-auth-field">
+                                    <span>@(bearer ? L["Auth:Token"] : basic ? L["Auth:Password"] : L["Auth:ApiKey"])</span>
+                                    <div class="sw-auth-secret-wrap">
+                                        <input class="sw-input sw-mono" type="@(revealed ? "text" : "password")" spellcheck="false" autocomplete="off"
+                                               placeholder="@(bearer ? "eyJhbGciOi…" : apiKey ? "sk-…" : "")"
+                                               value="@credential.Value" @oninput="@((ChangeEventArgs e) => Update(scheme.Id, credential with { Value = e.Value?.ToString() ?? "" }))" />
+                                        <button type="button" class="sw-auth-reveal" title="@L["Console:MaskSecrets"]" aria-label="@L["Console:MaskSecrets"]" @onclick="@(() => ToggleReveal(scheme.Id))">
+                                            <MoIcon Icon="@(revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="15px" />
+                                        </button>
+                                    </div>
+                                </label>
+                                @if (bearer && SwaggerJwtPeek.Decode(credential.Value) is { } claims)
+                                {
+                                    <div class="sw-jwt">
+                                        <div class="sw-jwt__head">@L["Auth:JwtUnverified"]</div>
+                                        <div class="sw-jwt__chips">
+                                            @if (!string.IsNullOrEmpty(claims.Sub)) { <span>sub: <code class="sw-mono">@claims.Sub</code></span> }
+                                            @if (!string.IsNullOrEmpty(claims.Name)) { <span>name: <code class="sw-mono">@claims.Name</code></span> }
+                                            @if (!string.IsNullOrEmpty(claims.Role)) { <span>role: <code class="sw-mono">@claims.Role</code></span> }
+                                            @if (claims.ExpUtc is { } expiry)
+                                            {
+                                                var expired = expiry <= DateTimeOffset.UtcNow;
+                                                <span>exp: <code class="sw-mono">@expiry.ToString("yyyy-MM-dd HH:mm") UTC</code> <em class="@(expired ? "is-expired" : "is-valid")">@(expired ? L["Auth:Expired"] : L["Auth:ValidUntil"])</em></span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            else
+                            {
+                                <MoSemanticCallout Severity="MoVisualRole.Info" Compact="true">@L["Auth:Unsupported"]</MoSemanticCallout>
+                            }
+                        </section>
+                    }
                 }
             }
         </div>
     </ChildContent>
+    <FooterContent>
+        <div class="sw-auth-footer">
+            <button type="button" class="sw-auth-footer__clear" disabled="@(TargetDocuments.Length == 0 || _loadingAll)" @onclick="ClearScopeAsync">
+                @(_scope == AuthTargetScope.Current ? L["Auth:Clear"] : L["Auth:ClearTarget", TargetDocuments.Length])
+            </button>
+            <MudButton Class="mo-vl-button sw-auth-footer__apply" Variant="Variant.Filled" Color="Color.Primary"
+                       Disabled="@(TargetDocuments.Length == 0 || ScopeSchemes.Length == 0 || _loadingAll)"
+                       OnClick="ApplyScopeAsync">
+                @(_scope == AuthTargetScope.Current ? L["Auth:ApplyClose"] : L["Auth:BatchApply", TargetDocuments.Length])
+            </MudButton>
+        </div>
+    </FooterContent>
 </MoSideSheet>
 
 @code {
+    private enum AuthTargetScope { Current, AllMatching, Selected }
+    private sealed record ScopeSchemeGroup(SwaggerSecurityScheme Scheme, string[] Documents);
+
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback<bool> OpenChanged { get; set; }
     [Parameter] public string? DocumentName { get; set; }
-    private readonly Dictionary<string, SwaggerAuthCredential> _drafts = [];
-    private string? _previous;
+    [Parameter] public bool DefaultBatchMode { get; set; }
+
+    private readonly Dictionary<string, SwaggerAuthCredential> _drafts = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _selectedDocs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _revealed = new(StringComparer.Ordinal);
+    private AuthTargetScope _scope = AuthTargetScope.Current;
+    private string _docFilter = string.Empty;
+    private string? _previousDoc;
     private bool _wasOpen;
-    private SwaggerDocumentModel? Document => Work.Index.Snapshots.FirstOrDefault(snapshot => snapshot.Name == DocumentName)?.Document;
-    protected override void OnParametersSet()
+    private bool _previousBatchMode;
+    private bool _loadingAll;
+
+    private bool HasMultipleDocs => Work.Index.DocumentNames.Count > 1;
+    private SwaggerDocumentModel[] LoadedDocuments => Work.Index.Snapshots.Where(snapshot => snapshot.Document is not null).Select(snapshot => snapshot.Document!).ToArray();
+    private SwaggerDocumentModel[] SecuredDocuments => LoadedDocuments.Where(doc => doc.SecuritySchemes.Length > 0).ToArray();
+    private SwaggerDocumentModel[] FilteredSecuredDocuments => string.IsNullOrWhiteSpace(_docFilter)
+        ? SecuredDocuments
+        : SecuredDocuments.Where(doc => doc.Name.Contains(_docFilter.Trim(), StringComparison.OrdinalIgnoreCase) ||
+            doc.Title.Contains(_docFilter.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    private SwaggerDocumentModel[] TargetDocuments => _scope switch
     {
-        if (Open && (!_wasOpen || _previous != DocumentName) && DocumentName is not null)
-        {
-            _drafts.Clear();
-            foreach (var entry in Session.Credentials(DocumentName)) _drafts[entry.Key] = entry.Value;
-            _previous = DocumentName;
-        }
+        AuthTargetScope.Current => LoadedDocuments.Where(doc => string.Equals(doc.Name, DocumentName, StringComparison.OrdinalIgnoreCase)).ToArray(),
+        AuthTargetScope.AllMatching => SecuredDocuments,
+        AuthTargetScope.Selected => SecuredDocuments.Where(doc => _selectedDocs.Contains(doc.Name)).ToArray(),
+        _ => []
+    };
+
+    private ScopeSchemeGroup[] ScopeSchemes => TargetDocuments
+        .SelectMany(doc => doc.SecuritySchemes.Select(scheme => (doc.Name, Scheme: scheme)))
+        .GroupBy(item => item.Scheme.Id, StringComparer.Ordinal)
+        .Select(group => new ScopeSchemeGroup(group.First().Scheme, group.Select(item => item.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()))
+        .ToArray();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var opening = Open && !_wasOpen;
+        var contextChanged = Open && (_previousDoc != DocumentName || _previousBatchMode != DefaultBatchMode);
         _wasOpen = Open;
+        if (!opening && !contextChanged) return;
+
+        _previousDoc = DocumentName;
+        _previousBatchMode = DefaultBatchMode;
+        _docFilter = string.Empty;
+        _revealed.Clear();
+        _scope = (DefaultBatchMode || DocumentName is null) && HasMultipleDocs
+            ? AuthTargetScope.AllMatching
+            : AuthTargetScope.Current;
+
+        if (_scope != AuthTargetScope.Current)
+            await EnsureAllIndexedAsync();
+
+        SeedDraftsFromContext();
     }
+
+    private async Task SetScopeAsync(AuthTargetScope scope)
+    {
+        _scope = scope;
+        if (scope != AuthTargetScope.Current)
+        {
+            await EnsureAllIndexedAsync();
+            if (scope == AuthTargetScope.Selected && _selectedDocs.Count == 0)
+            {
+                foreach (var doc in SecuredDocuments)
+                    _selectedDocs.Add(doc.Name);
+            }
+        }
+        SeedDraftsFromContext();
+    }
+
+    private async Task EnsureAllIndexedAsync()
+    {
+        if (Work.Index.Snapshots.All(snapshot => snapshot.Status is SwaggerDocumentStatus.Ready or SwaggerDocumentStatus.Failed))
+            return;
+        _loadingAll = true;
+        StateHasChanged();
+        try
+        {
+            await Work.Index.EnsureAllLoadedAsync();
+        }
+        finally
+        {
+            _loadingAll = false;
+        }
+    }
+
+    private void SeedDraftsFromContext()
+    {
+        _drafts.Clear();
+        if (DocumentName is not null)
+        {
+            foreach (var entry in Session.Credentials(DocumentName))
+                _drafts[entry.Key] = entry.Value;
+        }
+
+        // Fill any scheme present in target scope that isn't populated yet from the first authorized doc carrying it.
+        foreach (var group in ScopeSchemes)
+        {
+            if (_drafts.ContainsKey(group.Scheme.Id)) continue;
+            foreach (var docName in group.Documents)
+            {
+                if (Session.Credentials(docName).TryGetValue(group.Scheme.Id, out var existing) && existing.IsSet)
+                {
+                    _drafts[group.Scheme.Id] = existing;
+                    break;
+                }
+            }
+        }
+    }
+
     private void Update(string id, SwaggerAuthCredential value) => _drafts[id] = value;
-    private async Task ApplyAsync(string id, bool bearer)
+    private void ToggleReveal(string id) { if (!_revealed.Add(id)) _revealed.Remove(id); }
+    private void ToggleDoc(string name) { if (!_selectedDocs.Add(name)) _selectedDocs.Remove(name); }
+    private void SelectAllSecured() { foreach (var doc in SecuredDocuments) _selectedDocs.Add(doc.Name); }
+    private void SelectUnauthorized() { _selectedDocs.Clear(); foreach (var doc in SecuredDocuments.Where(d => !Session.HasAuthorization(d.Name))) _selectedDocs.Add(doc.Name); }
+    private void ClearSelection() => _selectedDocs.Clear();
+
+    private async Task ApplyScopeAsync()
     {
-        if (DocumentName is null || !_drafts.TryGetValue(id, out var value)) return;
-        if (bearer) value = value with { Value = SwaggerJwtPeek.TrimBearer(value.Value) };
-        _drafts[id] = value;
-        await Work.SaveCredentialAsync(DocumentName, id, value.IsSet ? value : null);
+        foreach (var group in ScopeSchemes)
+        {
+            var bearer = group.Scheme.Scheme?.Equals("bearer", StringComparison.OrdinalIgnoreCase) == true;
+            _drafts.TryGetValue(group.Scheme.Id, out var raw);
+            SwaggerAuthCredential? normalized = null;
+            if (raw is not null)
+            {
+                var value = bearer ? raw with { Value = SwaggerJwtPeek.TrimBearer(raw.Value) } : raw;
+                if (value.IsSet)
+                {
+                    _drafts[group.Scheme.Id] = value;
+                    normalized = value;
+                }
+            }
+            await Work.SaveCredentialsBatchAsync(group.Documents, new Dictionary<string, SwaggerAuthCredential?> { [group.Scheme.Id] = normalized });
+        }
+        await OpenChanged.InvokeAsync(false);
     }
-    private async Task ClearAsync(string id)
+
+    private async Task ClearScopeAsync()
     {
-        _drafts.Remove(id);
-        if (DocumentName is not null) await Work.SaveCredentialAsync(DocumentName, id, null);
+        var names = TargetDocuments.Select(doc => doc.Name).ToArray();
+        foreach (var group in ScopeSchemes)
+            _drafts.Remove(group.Scheme.Id);
+        await Work.ClearCredentialsBatchAsync(names);
+    }
+
+    private static string FormatSchemeKind(SwaggerSecurityScheme scheme)
+    {
+        if (scheme.Kind.Equals("Http", StringComparison.OrdinalIgnoreCase))
+            return string.IsNullOrWhiteSpace(scheme.Scheme) ? "HTTP" : $"HTTP {char.ToUpperInvariant(scheme.Scheme[0])}{scheme.Scheme[1..].ToLowerInvariant()}";
+        if (scheme.Kind.Equals("ApiKey", StringComparison.OrdinalIgnoreCase))
+            return $"{scheme.Location?.ToLowerInvariant()}: {scheme.Name}";
+        return scheme.Kind;
     }
 }
-

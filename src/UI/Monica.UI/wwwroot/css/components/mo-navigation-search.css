@@ -7,20 +7,20 @@
     background: color-mix(in srgb, var(--mud-palette-overlay-dark) 56%, transparent);
 }
 
-/* Command palette anchored near upper-center so typing never shifts the input bar vertically. */
-:where(:root[data-theme]) .mud-dialog.navigation-search-dialog {
+/* Command palettes use a fixed result viewport so centering never shifts the input bar while typing. */
+:where(:root[data-theme]) .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
     border-radius: var(--mo-dialog-border-radius, 12px);
 }
 
-:root[data-theme] .mud-dialog.navigation-search-dialog {
+:root[data-theme] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
     width: min(680px, calc(100vw - 32px));
     max-width: 680px;
-    margin: min(11vh, 88px) 16px 16px;
+    margin: 16px;
     overflow: hidden;
     animation: mo-search-dialog-enter 140ms ease-out;
 }
 
-:root[data-theme] .mud-dialog-content.navigation-search-dialog-content {
+:root[data-theme] .mud-dialog-content:is(.navigation-search-dialog-content, .mo-command-search-dialog-content) {
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -53,7 +53,7 @@
     background: color-mix(in srgb, var(--mud-palette-background-gray) 56%, var(--mud-palette-surface));
 }
 
-[data-theme$="-dark"] .mud-dialog:is(.navigation-search-dialog, .mo-theme-dialog) {
+[data-theme$="-dark"] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog, .mo-theme-dialog) {
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent),
         0 24px 56px -12px color-mix(in srgb, var(--mud-palette-black) 72%, transparent) !important;
 }
@@ -66,7 +66,7 @@
 }
 
 @media (max-width: 600px) {
-    :root[data-theme] .mud-dialog.navigation-search-dialog {
+    :root[data-theme] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
         width: calc(100vw - 24px);
         margin: 12px;
     }
@@ -90,7 +90,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :root[data-theme] .mud-dialog.navigation-search-dialog {
+    :root[data-theme] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
         animation: none;
     }
 }

@@ -9,9 +9,49 @@ public static class SwaggerSampleGenerator
 {
     private static readonly JsonSerializerOptions JSON_OPTIONS = new() { WriteIndented = true };
 
-    /// <summary>Uses explicit media examples before schema examples, defaults and generated values.</summary>
-    public static string Generate(SwaggerSchemaModel schema, string? explicitExample = null) =>
-        (explicitExample is null ? Create(schema) : JsonNode.Parse(explicitExample))?.ToJsonString(JSON_OPTIONS) ?? "null";
+    /// <summary>
+    /// Uses explicit media examples before schema examples, defaults and generated values.
+    /// When <paramref name="statusCode"/> is supplied, status-code enum fields on response envelopes select the matching code.
+    /// </summary>
+    public static string Generate(SwaggerSchemaModel schema, string? explicitExample = null, string? statusCode = null)
+    {
+        if (explicitExample is not null)
+            return JsonNode.Parse(explicitExample)?.ToJsonString(JSON_OPTIONS) ?? "null";
+
+        var node = Create(schema);
+        ApplyStatusContext(schema, node, statusCode);
+        return node?.ToJsonString(JSON_OPTIONS) ?? "null";
+    }
+
+    private static void ApplyStatusContext(SwaggerSchemaModel schema, JsonNode? node, string? statusCode)
+    {
+        if (node is not JsonObject obj || string.IsNullOrWhiteSpace(statusCode) || !int.TryParse(statusCode, out var numericStatus))
+            return;
+
+        SwaggerEnumValue? matchedStatus = null;
+        foreach (var property in schema.EffectiveProperties)
+        {
+            if (property.Schema.EnumValues.Length == 0) continue;
+            var match = property.Schema.EnumValues.FirstOrDefault(value =>
+                string.Equals(value.Value, statusCode, StringComparison.Ordinal));
+            if (match is null) continue;
+            matchedStatus = match;
+            obj[property.Name] = JsonNode.Parse(match.Json);
+            break;
+        }
+
+        if (matchedStatus is null || numericStatus < 400) return;
+        var messageProperty = schema.EffectiveProperties.FirstOrDefault(property =>
+            property.Schema.Type == "string" &&
+            property.Name.Equals("message", StringComparison.OrdinalIgnoreCase) &&
+            property.Schema.ExampleJson is null && property.Schema.DefaultJson is null);
+        if (messageProperty is not null)
+        {
+            var reason = !string.IsNullOrWhiteSpace(matchedStatus.Description) ? matchedStatus.Description
+                : !string.IsNullOrWhiteSpace(matchedStatus.Name) ? matchedStatus.Name : statusCode;
+            obj[messageProperty.Name] = JsonValue.Create(reason);
+        }
+    }
 
     private static JsonNode? Create(SwaggerSchemaModel schema)
     {
@@ -54,4 +94,3 @@ public static class SwaggerSampleGenerator
         };
     }
 }
-

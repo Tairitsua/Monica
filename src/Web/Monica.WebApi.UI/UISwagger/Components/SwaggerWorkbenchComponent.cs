@@ -16,6 +16,14 @@ public abstract class SwaggerWorkbenchComponent : ComponentBase
 
     protected static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "HUB"];
     protected static string MethodClass(string method) => "m-" + method.ToLowerInvariant();
+    protected static string StatusToneClass(string statusCode) => statusCode.FirstOrDefault() switch
+    {
+        '2' => "m-post",
+        '3' => "m-get",
+        '4' => "m-put",
+        '5' => "m-delete",
+        _ => string.Empty
+    };
     protected static MoVisualRole MethodRole(string method) => method switch
     {
         "GET" => MoVisualRole.Info, "POST" => MoVisualRole.Success, "PUT" => MoVisualRole.Warning,

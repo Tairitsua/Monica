@@ -32,5 +32,46 @@ public sealed class SwaggerWorkbenchSessionTests
         Assert.True(first.Version > beforeServer);
         Assert.Equal(0, session.GetServer("b"));
     }
+
+    [Fact]
+    public void SetCredentialsBatch_AndClearCredentials_ShouldUpdateAllTargetedDocumentsAndBumpDraftVersions()
+    {
+        var session = new SwaggerWorkbenchSession(Options.Create(new ModuleSwaggerUIOption()));
+        var op = new SwaggerOperationModel("key", "GET", "/items", null, null, null, [], false, false, [], null, [], [["Bearer"]]);
+        var draftA = session.GetDraft("doc-a", op);
+        var draftB = session.GetDraft("doc-b", op);
+        var draftC = session.GetDraft("doc-c", op);
+        var beforeA = draftA.Version;
+        var beforeB = draftB.Version;
+        var beforeC = draftC.Version;
+
+        session.SetCredentialsBatch(["doc-a", "doc-b"], "Bearer", new SwaggerAuthCredential("token-123"));
+
+        Assert.True(session.HasAuthorization("doc-a"));
+        Assert.True(session.HasAuthorization("doc-b"));
+        Assert.False(session.HasAuthorization("doc-c"));
+        Assert.True(session.HasOperationAuthorization("doc-a", op));
+        Assert.True(draftA.Version > beforeA);
+        Assert.True(draftB.Version > beforeB);
+        Assert.Equal(beforeC, draftC.Version);
+
+        session.ClearCredentials(["doc-a", "doc-b"]);
+
+        Assert.False(session.HasAuthorization("doc-a"));
+        Assert.False(session.HasAuthorization("doc-b"));
+    }
+
+    [Fact]
+    public void PreferredMedia_WhenTextPlainPrecedesApplicationJson_ShouldSelectApplicationJson()
+    {
+        var media = SwaggerRequestDraft.PreferredMedia(
+        [
+            new("text/plain", new SwaggerSchemaModel { Type = "string" }, null),
+            new("application/json", new SwaggerSchemaModel { Type = "object" }, null),
+            new("text/json", new SwaggerSchemaModel { Type = "object" }, null)
+        ]);
+
+        Assert.Equal("application/json", media?.ContentType);
+    }
 }
 

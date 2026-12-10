@@ -74,9 +74,29 @@ public sealed class SwaggerWorkbenchSession(IOptions<ModuleSwaggerUIOption> opti
 
     public void SetCredential(string document, string scheme, SwaggerAuthCredential? credential)
     {
-        if (credential is null) Credentials(document).Remove(scheme);
+        if (credential is null || !credential.IsSet) Credentials(document).Remove(scheme);
         else Credentials(document)[scheme] = credential;
         TouchDocument(document);
+    }
+
+    /// <summary>Applies or clears one scheme across multiple documents atomically within the circuit session.</summary>
+    public void SetCredentialsBatch(IEnumerable<string> documents, string scheme, SwaggerAuthCredential? credential)
+    {
+        foreach (var document in documents)
+            SetCredential(document, scheme, credential);
+    }
+
+    /// <summary>Clears all credentials for each specified document.</summary>
+    public void ClearCredentials(IEnumerable<string> documents)
+    {
+        foreach (var document in documents)
+        {
+            if (_authorization.TryGetValue(document, out var map) && map.Count > 0)
+            {
+                map.Clear();
+                TouchDocument(document);
+            }
+        }
     }
 
     public bool HasAuthorization(string document) => Credentials(document).Values.Any(value => value.IsSet);
@@ -160,7 +180,16 @@ public sealed class SwaggerRequestDraft
                 ? values.Select(value => ToWireValue(value?.ToJsonString() ?? "null")).ToList()
                 : [json is null ? "" : ToWireValue(json)];
         }
-        ChangeMedia(operation.RequestBody?.Content.FirstOrDefault());
+        ChangeMedia(PreferredMedia(operation.RequestBody?.Content));
+    }
+
+    /// <summary>Prefers application/json or JSON-suffixed media types before falling back to the first declared type.</summary>
+    public static SwaggerMediaType? PreferredMedia(IReadOnlyList<SwaggerMediaType>? content)
+    {
+        if (content is null || content.Count == 0) return null;
+        return content.FirstOrDefault(media => media.ContentType.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+            ?? content.FirstOrDefault(media => media.ContentType.Contains("json", StringComparison.OrdinalIgnoreCase))
+            ?? content[0];
     }
 
     public static string ToWireValue(string json) => json.StartsWith('"')

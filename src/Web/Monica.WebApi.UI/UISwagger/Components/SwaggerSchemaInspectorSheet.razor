@@ -1,24 +1,47 @@
 @inherits SwaggerWorkbenchComponent
 
-<MoSideSheet Open="@_open" OpenChanged="SetOpen" Width="720px" Compact="true" InsetHeader="true" Title="@L["Schema:Inspector"]" FocusCloseOnOpen="true">
-    <HeaderContent>
-        <div class="sw-sheet-breadcrumb">
-            @for (var index = 0; index < _stack.Count; index++)
+<MoSideSheet Open="@_open" OpenChanged="SetOpen" Width="640px" Compact="true" InsetHeader="true" FocusCloseOnOpen="true" Class="sw-side-sheet">
+    <TitleContent>
+        <div class="sw-sheet-title-row">
+            <div class="sw-sheet-title-copy">
+                <h2 class="sw-sheet-title sw-mono" title="@CurrentName">@(CurrentName is null ? L["Schema:Inspector"].Value : SwaggerDocumentProjector.FormatSchemaDisplayName(CurrentName))</h2>
+                <div class="sw-sheet-subtitle">@L["Schema:Inspector"]@(_doc is null ? "" : $" · {_doc}")</div>
+            </div>
+            @if (_doc is not null && CurrentName is not null)
             {
-                var position = index;
-                @if (index != 0) { <span>/</span> }
-                <button type="button" title="@_stack[position]" @onclick="@(() => Back(position))">@SwaggerDocumentProjector.FormatSchemaDisplayName(_stack[position])</button>
+                <button type="button" class="sw-sheet-action-btn" @onclick="OpenFullPage">@L["Schema:OpenPage"]</button>
             }
         </div>
+    </TitleContent>
+    <HeaderContent>
+        @if (_stack.Count > 1)
+        {
+            <div class="sw-sheet-breadcrumb">
+                @for (var index = 0; index < _stack.Count; index++)
+                {
+                    var position = index;
+                    @if (index != 0) { <span>/</span> }
+                    @if (position < _stack.Count - 1)
+                    {
+                        <button type="button" title="@_stack[position]" @onclick="@(() => Back(position))">@SwaggerDocumentProjector.FormatSchemaDisplayName(_stack[position])</button>
+                    }
+                    else
+                    {
+                        <span class="sw-sheet-breadcrumb__current sw-mono" title="@_stack[position]">@SwaggerDocumentProjector.FormatSchemaDisplayName(_stack[position])</span>
+                    }
+                }
+            </div>
+        }
     </HeaderContent>
     <ChildContent>
         @if (Current is { } model)
         {
             <div class="sw-sheet-stack">
-                @if (model.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
-                <SwaggerSchemaTree Schema="@model" ReferenceSelected="Push" />
-                <h3>@L["Schema:Example"]</h3>
-                <MoJson Value="@SwaggerSampleGenerator.Generate(model)" ReadOnly="true" MaxHeight="none" />
+                @if (model.Description is { } description) { <div class="sw-sheet-desc"><MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /></div> }
+                <div class="sw-sheet-card">
+                    <SwaggerSchemaTree @key="@($"{_doc}:{CurrentName}:{_stack.Count}")" Schema="@model" Flush="true" ShowRootReference="false" ReferenceSelected="Push" />
+                </div>
+                <MoJson Value="@SwaggerSampleGenerator.Generate(model)" Label="@L["Schema:Example"]" ReadOnly="true" MaxHeight="360px" />
             </div>
         }
         else
@@ -32,8 +55,9 @@
     private bool _open;
     private string? _doc;
     private readonly List<string> _stack = [];
-    private SwaggerSchemaModel? Current => _stack.Count == 0 ? null :
-        Work.Index.Snapshots.FirstOrDefault(snapshot => snapshot.Name == _doc)?.Document?.Schemas.GetValueOrDefault(_stack[^1]);
+    private string? CurrentName => _stack.Count == 0 ? null : _stack[^1];
+    private SwaggerSchemaModel? Current => CurrentName is null ? null :
+        Work.Index.Snapshots.FirstOrDefault(snapshot => snapshot.Name == _doc)?.Document?.Schemas.GetValueOrDefault(CurrentName);
 
     public void Show(string document, string name)
     {
@@ -45,7 +69,12 @@
     }
 
     private void SetOpen(bool value) => _open = value;
-    private void Push(string name) { _stack.Add(name); }
+    private void Push(string name) => _stack.Add(name);
     private void Back(int position) => _stack.RemoveRange(position + 1, _stack.Count - position - 1);
+    private void OpenFullPage()
+    {
+        if (_doc is null || CurrentName is null) return;
+        _open = false;
+        Work.ShowSchema(_doc, CurrentName);
+    }
 }
-

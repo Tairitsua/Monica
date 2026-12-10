@@ -56,17 +56,35 @@
             </section>
         </div>
     </div>
-    <SwaggerAuthSheet @bind-Open="_authOpen" DocumentName="@_authDocument" />
+    <SwaggerAuthSheet @bind-Open="_authOpen" DocumentName="@_authDocument" DefaultBatchMode="@_authBatchMode" />
     <SwaggerSchemaInspectorSheet @ref="_schemaSheet" />
-    <MoSideSheet @bind-Open="_jsonOpen" Width="720px" Title="@L["Top:RawJson"]" Compact="true">
-        @if (_jsonDocument is { } json)
-        {
-            <div class="sw-raw-sheet">
-                <a href="@RawJsonHref(json)" target="_blank" rel="noopener noreferrer">@L["Top:OpenJson"] <MoIcon Icon="@MoIcons.ExternalLink" Size="14px" /></a>
-                <MoJson Value="@json.RawJson" ReadOnly="true" MaxHeight="none" />
-            </div>
-        }
+    <MoSideSheet @bind-Open="_jsonOpen" Width="680px" Compact="true" InsetHeader="true" Class="sw-side-sheet">
+        <TitleContent>
+            @if (_jsonDocument is { } jsonHead)
+            {
+                <div class="sw-sheet-title-row">
+                    <div class="sw-sheet-title-copy">
+                        <h2 class="sw-sheet-title sw-mono">/swagger/@jsonHead.Name/swagger.json</h2>
+                        <div class="sw-sheet-subtitle">OpenAPI 3.0 · @jsonHead.Title</div>
+                    </div>
+                    <a class="sw-sheet-link" href="@RawJsonHref(jsonHead)" target="_blank" rel="noopener noreferrer">
+                        <span>@L["Top:OpenJson"]</span>
+                        <MoIcon Icon="@MoIcons.ExternalLink" Size="13px" />
+                    </a>
+                </div>
+            }
+            else
+            {
+                <h2 class="sw-sheet-title">@L["Top:RawJson"]</h2>
+            }
+        </TitleContent>
+        <ChildContent>
+            @if (_jsonDocument is { } json)
+            {
+                <div class="sw-raw-sheet">
+                    <MoJson Value="@json.RawJson" Label="application/json" ReadOnly="true" MaxHeight="calc(100dvh - 156px)" />
+                </div>
+            }
+        </ChildContent>
     </MoSideSheet>
-    <SwaggerQuickSearchDialog @bind-Open="_quickSearchOpen" />
 </CascadingValue>
-

@@ -57,10 +57,15 @@ public sealed class SwaggerDocumentProjector
                 var method = documentationOnly ? "HUB" : verb.Method.ToUpperInvariant();
                 var parameters = (operation.Parameters ?? []).Concat(item.Parameters ?? [])
                     .DistinctBy(parameter => (parameter.In, parameter.Name))
-                    .Select(parameter => new SwaggerParameterModel(parameter.Name ?? "", parameter.In?.ToString() ?? "",
-                        parameter.Description, parameter.Required, ProjectSchema(parameter.Schema, document),
-                        (parameter.Example ?? parameter.Examples?.Values.FirstOrDefault()?.Value)?.ToJsonString(),
-                        parameter.Explode)).ToImmutableArray();
+                    .Select(parameter =>
+                    {
+                        var schema = ProjectSchema(parameter.Schema, document);
+                        var description = string.IsNullOrWhiteSpace(parameter.Description) ? schema.Description : parameter.Description;
+                        return new SwaggerParameterModel(parameter.Name ?? "", parameter.In?.ToString() ?? "",
+                            description, parameter.Required, schema,
+                            (parameter.Example ?? parameter.Examples?.Values.FirstOrDefault()?.Value)?.ToJsonString(),
+                            parameter.Explode);
+                    }).ToImmutableArray();
                 var request = operation.RequestBody is { } body
                     ? new SwaggerRequestBody(body.Description, body.Required, Media(body.Content, document))
                     : null;

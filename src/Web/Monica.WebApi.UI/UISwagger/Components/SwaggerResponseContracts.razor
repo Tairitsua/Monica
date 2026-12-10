@@ -1,49 +1,113 @@
 @inherits SwaggerWorkbenchComponent
 
-<section class="sw-surface">
-    <header class="sw-surface__head"><h2>@L["Operation:Responses"]</h2><span class="sw-count">@Operation.Responses.Length</span></header>
+<section class="sw-surface sw-response-surface">
+    <header class="sw-surface__head sw-response-head">
+        <div class="sw-surface__head-left">
+            <h2>@L["Operation:Responses"]</h2>
+            <span class="sw-count">@Operation.Responses.Length</span>
+        </div>
+        @if (Current is not null && Media is not null)
+        {
+            <div class="sw-segmented">
+                <button type="button" aria-pressed="@(!Tabs.ResponseExample ? "true" : "false")" @onclick="@(() => Tabs.ResponseExample = false)">@L["Schema:Schema"]</button>
+                <button type="button" aria-pressed="@(Tabs.ResponseExample ? "true" : "false")" @onclick="@(() => Tabs.ResponseExample = true)">@L["Schema:Example"]</button>
+            </div>
+        }
+    </header>
     @if (Operation.Responses.Length > 0 && Current is { } response)
     {
-        <div class="sw-tabs sw-status-tabs">
-            @foreach (var item in Operation.Responses)
-            {
-                <button aria-pressed="@(item.StatusCode == response.StatusCode ? "true" : "false")" @onclick="@(() => ChangeStatus(item.StatusCode))"><code>@item.StatusCode</code></button>
-            }
+        <div class="sw-response-statuses">
+            <div class="sw-status-tabs" role="tablist" aria-label="@L["Operation:Responses"]">
+                @foreach (var item in Operation.Responses)
+                {
+                    var selected = item.StatusCode == response.StatusCode;
+                    <button @key="item.StatusCode" type="button" role="tab"
+                            class="sw-status-tab m-role @StatusToneClass(item.StatusCode) @(selected ? "is-active" : null)"
+                            aria-selected="@(selected ? "true" : "false")"
+                            @onclick="@(() => ChangeStatus(item.StatusCode))">
+                        <span class="sw-status-tab__dot" aria-hidden="true"></span>
+                        <span>@item.StatusCode</span>
+                    </button>
+                }
+            </div>
         </div>
-        <div class="sw-section sw-response-contract">
-            <MoMarkdown Value="@response.Description" DisableHtml="true" EnableMermaid="false" />
+        <div class="sw-response-meta">
+            <div class="sw-response-meta__desc">
+                @if (!string.IsNullOrWhiteSpace(response.Description))
+                {
+                    <MoMarkdown Value="@response.Description" DisableHtml="true" EnableMermaid="false" />
+                }
+            </div>
             @if (Media is { } media)
             {
-                <div class="sw-section-tools">
-                    <div class="sw-segmented"><button aria-pressed="@(!Tabs.ResponseExample ? "true" : "false")" @onclick="@(() => Tabs.ResponseExample = false)">@L["Schema:Schema"]</button><button aria-pressed="@(Tabs.ResponseExample ? "true" : "false")" @onclick="@(() => Tabs.ResponseExample = true)">@L["Schema:Example"]</button></div>
+                <div class="sw-response-meta__tags">
                     @if (response.Content.Length > 1)
                     {
-                        <MudSelect T="string" Value="@media.ContentType" ValueChanged="@((string value) => Tabs.ResponseMedia = value)" Variant="Variant.Outlined" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
-                            @foreach (var type in response.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
-                        </MudSelect>
+                        <div class="sw-media-select sw-media-select--inline">
+                            <MudSelect T="string" Value="@media.ContentType" ValueChanged="@((string value) => Tabs.ResponseMedia = value)" Variant="Variant.Outlined" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@L["Request:ContentType"]">
+                                @foreach (var type in response.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
+                            </MudSelect>
+                        </div>
                     }
-                    else { <code class="sw-muted">@media.ContentType</code> }
+                    else
+                    {
+                        <span class="sw-meta-pill sw-mono">@media.ContentType</span>
+                    }
+                    @if (media.Schema.ReferenceName is { } refName)
+                    {
+                        <button type="button" class="sw-schema-ref-pill" title="@refName" @onclick="@(() => Work.InspectSchema(Document.Name, refName))">
+                            <span>@SwaggerDocumentProjector.FormatSchemaDisplayName(refName)</span>
+                            <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" />
+                        </button>
+                    }
                 </div>
-                @if (Tabs.ResponseExample) { <MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" ReadOnly="true" /> }
-                else { <SwaggerSchemaTree Schema="@media.Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" /> }
-            }
-            @if (response.Headers.Length > 0)
-            {
-                <h3>@L["Operation:ResponseHeaders"]</h3>
-                <table class="sw-evidence-table"><thead><tr><th>@L["Request:Name"]</th><th>@L["Request:Type"]</th><th>@L["Request:Description"]</th></tr></thead><tbody>
-                    @foreach (var header in response.Headers) { <tr><td><code>@header.Name</code></td><td>@header.Schema.Type</td><td><MoMarkdown Value="@header.Description" DisableHtml="true" EnableMermaid="false" /></td></tr> }
-                </tbody></table>
             }
         </div>
+        @if (Media is { } activeMedia)
+        {
+            @if (Tabs.ResponseExample)
+            {
+                <div class="sw-response-json" @key="@($"ex:{Document.Name}:{Operation.OperationKey}:{response.StatusCode}:{activeMedia.ContentType}")">
+                    <MoJson Value="@SwaggerSampleGenerator.Generate(activeMedia.Schema, activeMedia.ExampleJson, response.StatusCode)" Label="@activeMedia.ContentType" ReadOnly="true" />
+                </div>
+            }
+            else
+            {
+                <SwaggerSchemaTree @key="@($"schema:{Document.Name}:{Operation.OperationKey}:{response.StatusCode}:{activeMedia.ContentType}")"
+                                   Schema="@activeMedia.Schema"
+                                   Flush="true"
+                                   ShowRootReference="false"
+                                   ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" />
+            }
+        }
+        @if (response.Headers.Length > 0)
+        {
+            <div class="sw-param-group-label sw-param-group-label--top">@L["Operation:ResponseHeaders"]</div>
+            <div class="sw-response-headers">
+                <table class="sw-evidence-table">
+                    <thead><tr><th>@L["Request:Name"]</th><th>@L["Request:Type"]</th><th>@L["Request:Description"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var header in response.Headers)
+                        {
+                            <tr><td><code>@header.Name</code></td><td class="sw-mono sw-muted">@header.Schema.Type</td><td><MoMarkdown Value="@header.Description" DisableHtml="true" EnableMermaid="false" /></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     }
-    else { <MoContentState Compact="true"><p>@L["Operation:NoResponses"]</p></MoContentState> }
+    else
+    {
+        <MoContentState Compact="true"><p>@L["Operation:NoResponses"]</p></MoContentState>
+    }
 </section>
+
 @code {
     [Parameter, EditorRequired] public SwaggerDocumentModel Document { get; set; } = null!;
     [Parameter, EditorRequired] public SwaggerOperationModel Operation { get; set; } = null!;
     private SwaggerOperationTabs Tabs => Session.GetTabs(Document.Name, Operation.OperationKey);
     private SwaggerResponseModel? Current => Operation.Responses.FirstOrDefault(response => response.StatusCode == Tabs.ResponseStatus) ?? Operation.Responses.FirstOrDefault();
-    private SwaggerMediaType? Media => Current?.Content.FirstOrDefault(content => content.ContentType == Tabs.ResponseMedia) ?? Current?.Content.FirstOrDefault();
+    private SwaggerMediaType? Media => Current?.Content.FirstOrDefault(content => content.ContentType == Tabs.ResponseMedia)
+        ?? SwaggerRequestDraft.PreferredMedia(Current?.Content);
     private void ChangeStatus(string status) { Tabs.ResponseStatus = status; Tabs.ResponseMedia = null; }
 }
-

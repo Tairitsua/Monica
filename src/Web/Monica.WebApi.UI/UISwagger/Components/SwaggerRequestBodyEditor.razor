@@ -2,38 +2,72 @@
 
 <section class="sw-surface">
     <header class="sw-surface__head">
-        <h2>@L["Request:Body"] @if (Operation.RequestBody!.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> }</h2>
-        <div class="sw-media-select">
-            <MudSelect T="string" Value="@Draft.ContentType" ValueChanged="ChangeMedia" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@L["Request:ContentType"]">
-                @foreach (var type in Operation.RequestBody.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
-            </MudSelect>
+        <div class="sw-surface__head-left">
+            <h2>@L["Request:Body"]</h2>
+            @if (Operation.RequestBody!.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> }
+            @if (Operation.RequestBody.Content.Length > 1)
+            {
+                <div class="sw-media-select">
+                    <MudSelect T="string" Value="@Draft.ContentType" ValueChanged="ChangeMedia" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@L["Request:ContentType"]">
+                        @foreach (var type in Operation.RequestBody.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
+                    </MudSelect>
+                </div>
+            }
+            else if (!string.IsNullOrEmpty(Draft.ContentType))
+            {
+                <span class="sw-meta-pill sw-mono">@Draft.ContentType</span>
+            }
         </div>
+        @if (Media is { } headerMedia)
+        {
+            <div class="sw-surface__head-right">
+                @if (headerMedia.Schema.ReferenceName is { } refName)
+                {
+                    <button type="button" class="sw-schema-ref-pill" title="@refName" @onclick="@(() => Work.InspectSchema(Document.Name, refName))">
+                        <span>@SwaggerDocumentProjector.FormatSchemaDisplayName(refName)</span>
+                        <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" />
+                    </button>
+                }
+                <div class="sw-segmented">
+                    <button type="button" aria-pressed="@(!Tabs.RequestExample ? "true" : "false")" @onclick="@(() => Tabs.RequestExample = false)">@L["Schema:Schema"]</button>
+                    <button type="button" aria-pressed="@(Tabs.RequestExample ? "true" : "false")" @onclick="@(() => Tabs.RequestExample = true)">@L["Schema:Example"]</button>
+                </div>
+            </div>
+        }
     </header>
     @if (Media is { } media)
     {
+        @if (Operation.RequestBody.Description is { } description)
+        {
+            <div class="sw-response-meta"><div class="sw-response-meta__desc"><MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /></div></div>
+        }
         <div class="sw-section">
-            @if (Operation.RequestBody.Description is { } description) { <MoMarkdown Value="@description" DisableHtml="true" EnableMermaid="false" /> }
             @if (IsForm)
             {
                 @foreach (var field in media.Schema.EffectiveProperties)
                 {
-                    <div class="sw-param-row" @key="(field.Name, Draft.InputGeneration)">
-                        <div class="sw-param-label"><code>@field.Name</code> <span class="sw-schema-type-pill">@field.Schema.Type</span> @if (field.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> }</div>
-                        @if (field.Schema.Format == "binary" || field.Schema.Items?.Format == "binary")
-                        {
-                            <input type="file" class="sw-input" @ref="_inputs[field.Name]" aria-label="@field.Name" @onchange="@((ChangeEventArgs e) => FileChanged(field.Name, e))" />
-                        }
-                        else if (field.Schema.EnumValues.Length > 0)
-                        {
-                            <MudSelect T="string" Value="@Draft.FormValues.GetValueOrDefault(field.Name, "")" ValueChanged="@((string value) => SetForm(field.Name, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
-                                <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
-                                @foreach (var item in field.Schema.EnumValues) { <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem> }
-                            </MudSelect>
-                        }
-                        else
-                        {
-                            <input type="text" class="sw-input" aria-label="@field.Name" spellcheck="false" value="@Draft.FormValues.GetValueOrDefault(field.Name)" @oninput="@((ChangeEventArgs e) => SetForm(field.Name, e.Value?.ToString() ?? ""))" />
-                        }
+                    <div class="sw-param-row sw-param-flow" @key="(field.Name, Draft.InputGeneration)">
+                        <div class="sw-param-info">
+                            <div class="sw-param-label"><code class="sw-param-name">@field.Name</code> @if (field.Required) { <span class="sw-req-mark">@L["Schema:Required"]</span> } <span class="sw-param-type">@field.Schema.Type</span></div>
+                            @if (!string.IsNullOrWhiteSpace(field.Schema.Description)) { <div class="sw-param-desc"><MoMarkdown Value="@field.Schema.Description" DisableHtml="true" EnableMermaid="false" /></div> }
+                        </div>
+                        <div class="sw-param-control">
+                            @if (field.Schema.Format == "binary" || field.Schema.Items?.Format == "binary")
+                            {
+                                <input type="file" class="sw-input" @ref="_inputs[field.Name]" aria-label="@field.Name" @onchange="@((ChangeEventArgs e) => FileChanged(field.Name, e))" />
+                            }
+                            else if (field.Schema.EnumValues.Length > 0)
+                            {
+                                <MudSelect T="string" Value="@Draft.FormValues.GetValueOrDefault(field.Name, "")" ValueChanged="@((string value) => SetForm(field.Name, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
+                                    <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
+                                    @foreach (var item in field.Schema.EnumValues) { <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem> }
+                                </MudSelect>
+                            }
+                            else
+                            {
+                                <input type="text" class="sw-input sw-mono" aria-label="@field.Name" spellcheck="false" value="@Draft.FormValues.GetValueOrDefault(field.Name)" @oninput="@((ChangeEventArgs e) => SetForm(field.Name, e.Value?.ToString() ?? ""))" />
+                            }
+                        </div>
                     </div>
                 }
             }
@@ -50,12 +84,19 @@
             {
                 <textarea class="sw-input sw-textarea" spellcheck="false" rows="7" aria-label="@L["Request:Body"]" value="@Draft.Body" @oninput="@((ChangeEventArgs e) => SetBody(e.Value?.ToString() ?? ""))"></textarea>
             }
-            <div class="sw-section-tools">
-                <div class="sw-segmented"><button aria-pressed="@(!Tabs.RequestExample ? "true" : "false")" @onclick="@(() => Tabs.RequestExample = false)">@L["Schema:Schema"]</button><button aria-pressed="@(Tabs.RequestExample ? "true" : "false")" @onclick="@(() => Tabs.RequestExample = true)">@L["Schema:Example"]</button></div>
-            </div>
-            @if (Tabs.RequestExample) { <MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" ReadOnly="true" /> }
-            else { <SwaggerSchemaTree Schema="@media.Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" /> }
         </div>
+        @if (Tabs.RequestExample)
+        {
+            <div class="sw-response-json sw-response-json--top">
+                <MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" Label="@L["Schema:Example"]" ReadOnly="true" />
+            </div>
+        }
+        else
+        {
+            <div class="sw-request-schema">
+                <SwaggerSchemaTree Schema="@media.Schema" Flush="true" ShowRootReference="false" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" />
+            </div>
+        }
     }
 </section>
 
@@ -87,4 +128,3 @@
         Draft.Touch(); Work.Changed();
     }
 }
-

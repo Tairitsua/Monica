@@ -14,7 +14,7 @@
         </div>
         @if (_tab == 0)
         {
-            <SwaggerSchemaTree Schema="@Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" />
+            <SwaggerSchemaTree Schema="@Schema" Flush="true" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" />
         }
         else if (_tab == 1)
         {

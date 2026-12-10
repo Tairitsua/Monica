@@ -221,4 +221,38 @@ public sealed class SwaggerDocumentProjectorTests
 
         Assert.Equal(description, projected.Description);
     }
+
+    [Fact]
+    public async Task ProjectAsync_WhenParameterDescriptionIsMissing_ShouldFallBackToSchemaDescription()
+    {
+        var document = new OpenApiDocument
+        {
+            Info = new OpenApiInfo { Title = "Test", Version = "v1" },
+            Paths = new OpenApiPaths
+            {
+                ["/items"] = new OpenApiPathItem
+                {
+                    Operations = new()
+                    {
+                        [HttpMethod.Get] = new OpenApiOperation
+                        {
+                            Parameters =
+                            [
+                                new OpenApiParameter
+                                {
+                                    Name = "category",
+                                    In = ParameterLocation.Query,
+                                    Schema = new OpenApiSchema { Type = JsonSchemaType.String, Description = "Category filter from schema." }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        };
+
+        var model = await new SwaggerDocumentProjector().ProjectAsync("v1", document, TestContext.Current.CancellationToken);
+        var param = Assert.Single(Assert.Single(model.Operations).Parameters);
+        Assert.Equal("Category filter from schema.", param.Description);
+    }
 }

@@ -11,6 +11,7 @@ using Monica.WebApi.UI.UISwagger.Components;
 using Monica.WebApi.UI.UISwagger.Models;
 using Monica.WebApi.UI.UISwagger.Services;
 using Monica.WebApi.UI.UISwagger.Support;
+using MudBlazor;
 
 namespace Monica.WebApi.UI.Pages;
 
@@ -23,6 +24,7 @@ public partial class UISwaggerPage
     [Inject] public ShellState Shell { get; set; } = null!;
     [Inject] private ShellHomeResolver HomeResolver { get; set; } = null!;
     [Inject] public NavigationManager Navigation { get; set; } = null!;
+    [Inject] private IDialogService DialogService { get; set; } = null!;
     [Inject] private IOptions<ModuleSwaggerUIOption> Options { get; set; } = null!;
     [Inject] private IOptions<ModuleShellUIOption> ShellOptions { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
@@ -36,8 +38,9 @@ public partial class UISwaggerPage
     private IDisposable? _exitOwner;
     private SwaggerHttpInteropSession? _http;
     private DotNetObjectReference<UISwaggerPage>? _callback;
+    private IDialogReference? _quickSearchDialog;
     private ElementReference _root, _resizer;
-    private bool _disposed, _authOpen, _jsonOpen, _quickSearchOpen, _focusSearch, _focusRailToggle;
+    private bool _disposed, _authOpen, _authBatchMode, _jsonOpen, _focusSearch, _focusRailToggle;
     private string? _authDocument;
     private SwaggerDocumentModel? _jsonDocument;
     private SwaggerSchemaInspectorSheet? _schemaSheet;
@@ -175,7 +178,6 @@ public partial class UISwaggerPage
     private void Select(string? document, SwaggerWorkbenchView view, string? key = null)
     {
         if (DrawerOpen) { DrawerOpen = false; _focusRailToggle = true; }
-        _quickSearchOpen = false;
         NavigateSelection(document, view, key);
         Changed();
     }
@@ -207,15 +209,39 @@ public partial class UISwaggerPage
     public async Task RetryAsync(string name) => await Index.LoadDocumentAsync(name, true, _lifetime.Token);
     public void OpenRawJson(SwaggerDocumentModel document) { _jsonDocument = document; _jsonOpen = true; Changed(); }
     public string RawJsonHref(SwaggerDocumentModel document) => Navigation.ToAbsoluteUri($"swagger/{Uri.EscapeDataString(document.Name)}/swagger.json").AbsoluteUri;
-    public void OpenAuth(string name) { _authDocument = name; _authOpen = true; Changed(); }
+    public void OpenAuth(string name) { _authDocument = name; _authBatchMode = false; _authOpen = true; Changed(); }
+    public void OpenBatchAuth() { _authDocument = Session.ActiveDocument; _authBatchMode = true; _authOpen = true; Changed(); }
     public void InspectSchema(string document, string name) => _schemaSheet?.Show(document, name);
 
     private string StorageKey(string name) => $"mo:swagger:auth:{Navigation.BaseUri}:{name}";
+
     public async Task SaveCredentialAsync(string document, string scheme, SwaggerAuthCredential? credential)
     {
         Session.SetCredential(document, scheme, credential);
         Changed();
-        if (!Configuration.PersistAuthorization || _http is null) return;
+        await PersistDocumentCredentialsAsync(document);
+    }
+
+    public async Task SaveCredentialsBatchAsync(IReadOnlyCollection<string> documents, IReadOnlyDictionary<string, SwaggerAuthCredential?> updates)
+    {
+        foreach (var (scheme, credential) in updates)
+            Session.SetCredentialsBatch(documents, scheme, credential);
+        Changed();
+        foreach (var document in documents)
+            await PersistDocumentCredentialsAsync(document);
+    }
+
+    public async Task ClearCredentialsBatchAsync(IReadOnlyCollection<string> documents)
+    {
+        Session.ClearCredentials(documents);
+        Changed();
+        foreach (var document in documents)
+            await PersistDocumentCredentialsAsync(document);
+    }
+
+    private async Task PersistDocumentCredentialsAsync(string document)
+    {
+        if (!Configuration.PersistAuthorization || _http is null || _disposed) return;
         var values = Session.Credentials(document);
         if (values.Count == 0)
             await _http.InvokeVoidAsync("removeSessionAuth", StorageKey(document));
@@ -224,11 +250,35 @@ public partial class UISwaggerPage
     }
 
     [JSInvokable]
-    public Task OpenQuickSearchAsync()
+    public async Task OpenQuickSearchAsync()
     {
-        if (_disposed) return Task.CompletedTask;
-        _quickSearchOpen = true;
-        return InvokeAsync(StateHasChanged);
+        if (_disposed || _quickSearchDialog is not null) return;
+        IDialogReference? reference = null;
+        try
+        {
+            reference = await DialogService.ShowAsync<SwaggerQuickSearchDialog>(L["Top:QuickSearch"], new DialogOptions
+            {
+                NoHeader = true,
+                CloseOnEscapeKey = true,
+                Position = DialogPosition.Center,
+                MaxWidth = MaxWidth.False,
+                FullWidth = false,
+                BackgroundClass = "mo-shell-dialog-backdrop"
+            });
+            _quickSearchDialog = reference;
+            var result = await reference.Result;
+            if (!_disposed && result is { Canceled: false, Data: SwaggerQuickSearchSelection selection })
+            {
+                if (selection.Kind == SwaggerQuickSearchKind.Api) ShowOperation(selection.Document, selection.Key);
+                else if (selection.Kind == SwaggerQuickSearchKind.Schema) ShowSchema(selection.Document, selection.Key);
+                else Navigation.NavigateTo(selection.Key);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_quickSearchDialog, reference))
+                _quickSearchDialog = null;
+        }
     }
 
     [JSInvokable]
@@ -335,6 +385,8 @@ public partial class UISwaggerPage
         Shell.OnChanged -= ExternalChanged;
         _exitOwner?.Dispose();
         _lifetime.Cancel();
+        if (_quickSearchDialog is { } dialog && !dialog.Result.IsCompleted)
+            dialog.Dismiss(DialogResult.Cancel());
         try
         {
             if (_interopInitialization is not null) await _interopInitialization;
@@ -348,4 +400,3 @@ public partial class UISwaggerPage
         }
     }
 }
-

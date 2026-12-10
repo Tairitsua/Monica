@@ -64,5 +64,56 @@ public sealed class SwaggerPureServiceTests
         Assert.Null(SwaggerJwtPeek.Decode("opaque"));
         Assert.Null(SwaggerJwtPeek.Decode("x.!.x"));
     }
+
+    [Fact]
+    public void Generate_WhenStatusCodeMatchesEnvelopeEnum_ShouldPopulateMatchingErrorCodeAndMessage()
+    {
+        var schema = new SwaggerSchemaModel
+        {
+            Type = "object",
+            Properties =
+            [
+                new("message", false, new SwaggerSchemaModel { Type = "string", Nullable = true }),
+                new("code", false, new SwaggerSchemaModel
+                {
+                    Type = "integer",
+                    EnumValues =
+                    [
+                        new("0", "Unknown", null),
+                        new("200", "Ok", null),
+                        new("401", "Unauthorized", null),
+                        new("500", "InternalError", null)
+                    ]
+                })
+            ]
+        };
+
+        var unauthorized = JsonNode.Parse(SwaggerSampleGenerator.Generate(schema, statusCode: "401"))!;
+        Assert.Equal(401, unauthorized["code"]!.GetValue<int>());
+        Assert.Equal("Unauthorized", unauthorized["message"]!.GetValue<string>());
+
+        var ok = JsonNode.Parse(SwaggerSampleGenerator.Generate(schema, statusCode: "200"))!;
+        Assert.Equal(200, ok["code"]!.GetValue<int>());
+        Assert.Equal("string", ok["message"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void QuickSearchMatcher_WhenFilteringMultiWordQuery_ShouldRankMatchesAndHighlightSegments()
+    {
+        var entries = new[]
+        {
+            new SwaggerQuickSearchEntry(SwaggerQuickSearchKind.Api, "List Flights", "/api/v1/flights", "v1", "op1", "GET"),
+            new SwaggerQuickSearchEntry(SwaggerQuickSearchKind.Api, "Export Configuration", "/api/configuration/export", "v1", "op2", "GET"),
+            new SwaggerQuickSearchEntry(SwaggerQuickSearchKind.Schema, "ConfigurationItemDto", "Config API", "v1", "ConfigurationItemDto")
+        };
+
+        var matches = SwaggerQuickSearchMatcher.Filter(entries, "config export", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal("op2", Assert.Single(matches).Key);
+
+        var words = SwaggerQuickSearchMatcher.SplitWords("config export");
+        var segments = SwaggerQuickSearchMatcher.Highlight("Export Configuration", words, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains(segments, segment => segment.Highlighted && segment.Text == "Export");
+        Assert.Contains(segments, segment => segment.Highlighted && segment.Text == "Config");
+    }
 }
 

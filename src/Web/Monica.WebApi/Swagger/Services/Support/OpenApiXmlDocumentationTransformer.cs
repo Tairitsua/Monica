@@ -33,12 +33,15 @@ internal sealed class OpenApiXmlDocumentationTransformer(OpenApiXmlDocumentation
             var property = description.ModelMetadata?.ContainerType?.GetProperty(description.ModelMetadata.PropertyName!);
             var parameterName = description.ParameterDescriptor?.Name ?? description.Name;
             var text = OpenApiXmlDocumentation.Text(property is null
-                ? member?.Elements("param").FirstOrDefault(element => (string?)element.Attribute("name") == parameterName)
+                ? member?.Elements("param").FirstOrDefault(element =>
+                    string.Equals((string?)element.Attribute("name"), parameterName, StringComparison.OrdinalIgnoreCase))
                 : documentation.Find(property)?.Element("summary"));
             if (text is null) continue;
             if (description.Source == BindingSource.Body && operation.RequestBody is OpenApiRequestBody body)
                 body.Description ??= text;
-            else if (operation.Parameters?.FirstOrDefault(p => p.Name == description.Name) is OpenApiParameter parameter)
+            else if (operation.Parameters?.FirstOrDefault(p =>
+                string.Equals(p.Name, description.Name, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(p.Name, parameterName, StringComparison.OrdinalIgnoreCase)) is OpenApiParameter parameter)
                 parameter.Description ??= text;
         }
 

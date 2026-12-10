@@ -12,8 +12,8 @@
     {
         <section class="sw-surface">
             <header class="sw-surface__head"><h2>@L["SignalR:Arguments"]</h2><div class="sw-segmented"><button aria-pressed="@(!_example ? "true" : "false")" @onclick="@(() => _example = false)">@L["Schema:Schema"]</button><button aria-pressed="@(_example ? "true" : "false")" @onclick="@(() => _example = true)">@L["Schema:Example"]</button></div></header>
-            @if (_example) { <div class="sw-section"><MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" ReadOnly="true" /></div> }
-            else { <SwaggerSchemaTree Schema="@media.Schema" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" /> }
+            @if (_example) { <div class="sw-response-json"><MoJson Value="@SwaggerSampleGenerator.Generate(media.Schema, media.ExampleJson)" ReadOnly="true" /></div> }
+            else { <SwaggerSchemaTree Schema="@media.Schema" Flush="true" ReferenceSelected="@((string name) => Work.InspectSchema(Document.Name, name))" /> }
         </section>
     }
     <SwaggerResponseContracts Document="@Document" Operation="@Operation" />
