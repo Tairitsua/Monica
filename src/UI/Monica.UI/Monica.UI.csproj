@@ -16,6 +16,8 @@
   <ItemGroup>
     <PackageReference Include="MudBlazor" Version="9.14.0" />
     <PackageReference Include="Markdig" Version="1.5.1" />
+    <!-- Pin the transitive Blazor Forms dependency to the first patched release for CVE-2026-136568. -->
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
