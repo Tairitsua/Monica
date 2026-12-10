@@ -26,6 +26,13 @@
     font-size: 17px;
 }
 
+/* Square corner-bracket silhouettes carry more optical area than circular icons at the same box size. */
+.navbar-actions ::deep .action-button--focus :is(.mud-icon-root, .mo-icon) {
+    width: 15px;
+    height: 15px;
+    font-size: 15px;
+}
+
 .navbar-actions ::deep .action-button:hover {
     color: var(--mo-color-shell-frame-text);
     background: var(--mo-color-shell-frame-hover);
@@ -37,53 +44,54 @@
     box-shadow: var(--mo-shell-selected-shadow);
 }
 
-.user-menu-host {
+.user-menu-host,
+.user-menu-host ::deep .mud-menu,
+.user-menu-host ::deep .mud-menu-activator {
     display: inline-flex;
     align-items: center;
 }
 
-.navbar-actions ::deep .user-button {
+.user-menu-host ::deep .mud-menu-activator {
+    border-radius: 8px;
+}
+
+.user-menu-host ::deep .mud-menu-activator:focus-visible {
+    outline: 2px solid var(--mud-palette-primary);
+    outline-offset: 2px;
+}
+
+.user-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     height: 34px;
     padding: 3px 8px 3px 3px;
     min-width: 0;
     border-radius: 8px;
     color: var(--mo-color-shell-frame-text);
-    text-transform: none;
+    cursor: pointer;
+    user-select: none;
     transition: background-color 120ms ease, box-shadow 120ms ease;
 }
 
-.navbar-actions ::deep .user-button .mud-button-label {
-    gap: 8px;
-}
-
-.navbar-actions ::deep .user-button:hover {
+.user-button:hover {
     background: var(--mo-color-shell-frame-hover);
 }
 
-.navbar-actions ::deep .user-button.is-open {
+.user-button.is-open {
     background: var(--mud-palette-surface);
     box-shadow: var(--mo-shell-selected-shadow);
 }
 
-.navbar-actions ::deep .user-chevron {
+.user-button ::deep .user-chevron {
     flex: none;
     color: var(--mo-color-shell-frame-muted);
     transition: transform 140ms ease, color 120ms ease;
 }
 
-.navbar-actions ::deep .user-button.is-open .user-chevron {
+.user-button.is-open ::deep .user-chevron {
     color: var(--mud-palette-primary);
     transform: rotate(180deg);
-}
-
-.user-identity {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    height: 34px;
-    padding: 3px 4px 3px 3px;
-    color: var(--mo-color-shell-frame-text);
 }
 
 .user-avatar {
@@ -101,7 +109,7 @@
     letter-spacing: .02em;
 }
 
-.navbar-actions ::deep .user-name {
+.user-name {
     font-size: 13px;
     font-weight: 500;
     max-width: 140px;
@@ -119,11 +127,12 @@
 }
 
 @media (max-width: 1060px) {
-    .navbar-actions ::deep :is(.user-name, .user-chevron) {
+    .user-name,
+    .user-button ::deep .user-chevron {
         display: none;
     }
 
-    .navbar-actions ::deep .user-button {
+    .user-button {
         padding: 3px;
     }
 }
@@ -149,7 +158,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .navbar-actions ::deep :is(.action-button, .user-button, .user-chevron) {
+    .navbar-actions ::deep .action-button,
+    .user-button,
+    .user-button ::deep .user-chevron {
         transition: none;
     }
 }

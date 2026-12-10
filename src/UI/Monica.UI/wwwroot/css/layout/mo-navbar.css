@@ -33,7 +33,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 12px;
     margin: 0 6px 4px;
     padding: 5px 10px 7px;
     border-bottom: 1px solid var(--mud-palette-divider);
@@ -49,8 +49,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.mud-popover.mo-shell-action-popover .mo-shell-menu-header__meta {
+    flex: none;
+    font-family: var(--mo-font-family-mono);
+    font-size: 11px;
+    font-weight: 400;
+    opacity: 0.85;
+}
 .mud-popover.mo-shell-action-popover .mo-shell-menu-divider {
     margin: 4px 8px;
+}
+.mud-popover.mo-shell-action-popover .mud-menu-item-icon {
+    width: 15px;
+    height: 15px;
+    min-width: auto;
+    margin-inline-end: 10px;
+    font-size: 15px;
 }
 .mud-popover.mo-shell-action-popover .mo-culture-option {
     display: flex;
