@@ -23,7 +23,8 @@ public sealed class ChatAttachmentImageTests : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         var module = JSInterop.SetupModule("./_content/Monica.AI.UI/UIChat/Components/ChatAttachmentImage.razor.js");
-        module.SetupModule("observeThumbnail", _ => true);
+        var thumbnail = module.SetupModule("observeThumbnail", _ => true);
+        thumbnail.Setup<string?>("createSource", _ => true).SetResult("blob:thumbnail");
         Services.AddMudServices();
         Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
@@ -44,7 +45,7 @@ public sealed class ChatAttachmentImageTests : BunitContext
 
         _store.ReadCount.Should().Be(1);
         _store.Scope.Should().Be(("trusted-partition", "conversation", "image"));
-        view.Find("img").GetAttribute("src").Should().Be("data:image/png;base64,AQID");
+        view.Find("img").GetAttribute("src").Should().Be("blob:thumbnail");
     }
 
     [Fact]

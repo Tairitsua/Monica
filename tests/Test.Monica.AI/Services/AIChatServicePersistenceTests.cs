@@ -400,6 +400,35 @@ public sealed class AIChatServicePersistenceTests
             .Should().NotContain("test-api-key");
     }
 
+    [Fact]
+    public async Task Send_WhenValidationEchoesInput_ShouldBoundLiveAndRestoredErrors()
+    {
+        const string summary = "HTTP 400 (Bad Request). Parameter body.input. 248 validation errors";
+        var echoed = $"{summary}: {{'type': 'string_type', 'input': 'private conversation data:image/png;base64,{new string('A', 200_000)}'}}";
+        using var fixture = new RuntimeFixture();
+        fixture.Client.Stream = (_, _, _) => throw new InvalidOperationException(echoed);
+        var ct = TestContext.Current.CancellationToken;
+        await using var session = await fixture.Service.CreateSessionAsync("provider", ct: ct);
+
+        var run = () => fixture.Service.SendMessageAsync(session, "Inspect this", ct);
+
+        await run.Should().ThrowAsync<InvalidOperationException>().WithMessage(summary + "…");
+        session.Turns.Single().ErrorMessages.Single().Content.Should().Be(summary + "…");
+        session.ExecutionSteps.Single().Error.Should().Be(summary + "…");
+
+        var snapshot = await fixture.Service.CreateSnapshotAsync(session, ct);
+        var oldTurn = snapshot.Turns.Single();
+        var oldError = oldTurn.ErrorMessages.Single() with { Parts = [ChatContentPart.FromText(echoed)] };
+        await using var restored = fixture.Service.RestoreSession(snapshot with
+        {
+            Turns = [oldTurn with { ErrorMessages = [oldError] }],
+            ExecutionSteps = [snapshot.ExecutionSteps.Single() with { Error = echoed }]
+        });
+
+        restored.Turns.Single().ErrorMessages.Single().Content.Should().Be(summary + "…");
+        restored.ExecutionSteps.Single().Error.Should().Be(summary + "…");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

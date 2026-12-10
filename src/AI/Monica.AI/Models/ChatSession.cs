@@ -2,6 +2,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.AI.Abstractions;
 using Monica.AI.Chat.Models;
+using Monica.AI.Chat.Services;
 using Monica.AI.Models.Internal;
 using Monica.AI.Services.Support;
 
@@ -104,12 +105,12 @@ public sealed class ChatSession : IAsyncDisposable
         PersistenceRevision = snapshot.Revision;
         ContextMessages = snapshot.ContextMessages;
         ContextUsage = snapshot.ContextUsage;
-        _turns.AddRange(snapshot.Turns.Select(Chat.Services.ChatSessionSnapshotMapper.FromSnapshot));
+        _turns.AddRange(snapshot.Turns.Select(ChatSessionSnapshotMapper.FromSnapshot));
         foreach (var step in snapshot.ExecutionSteps)
         {
             SetStep(step.Status == ChatExecutionStatus.Running
                 ? step with { Status = ChatExecutionStatus.Interrupted, Error = "Execution was interrupted before completion." }
-                : step);
+                : step.Error is { } error ? step with { Error = ChatInspectionRedactor.SummarizeFailure(error) } : step);
         }
         _nextSequence = _steps.Count == 0 ? 0 : _steps.Max(step => step.Sequence);
         UpdatedAt = snapshot.UpdatedAt;
@@ -227,7 +228,11 @@ public sealed class ChatSession : IAsyncDisposable
         Touch();
     }
 
-    internal void RecordError(ChatTurn turn, string error) { turn.AddError(error); Touch(); }
+    internal void RecordError(ChatTurn turn, string error)
+    {
+        turn.AddError(ChatInspectionRedactor.SummarizeFailure(error, RunContext?.RedactDiagnostic));
+        Touch();
+    }
     internal void RecordError(string error) => RecordError(_turns.LastOrDefault()
         ?? throw new InvalidOperationException("There is no turn for the error entry."), error);
 

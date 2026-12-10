@@ -16,7 +16,7 @@
 ## Operational caveats
 
 - **Explicit billing checks:** `/ai-providers` uses `AIConfigurationFacade.TestProviderAsync` (metadata listing) by default; `TestModelAsync` (live inference) runs only on explicit user confirmation for Chat models.
-- **Drafts vs durable uploads:** unsent text drafts stay in transient browser-visit state per conversation, whereas uploaded attachments persist independently until discarded.
+- **Chat attachments:** attach a file with the picker or paste an image or file into the composer when the browser exposes it as a clipboard file. Both inputs use the same upload limits and file validation. Image thumbnails appear in the composer and transcript, and open a full preview when selected. Unsent text drafts stay in transient browser-visit state per conversation, whereas uploaded attachments persist independently until discarded.
 - **External script approval:** when a file skill requires authorization at runtime, the transcript shows its script and arguments. Approve or reject there, or open the review for source details. Closing the review leaves the request pending. Use Stop to cancel the whole turn.
 - **History read barrier:** if the history catalog fails to load, the UI blocks automatic history writes until an explicit reload succeeds rather than overwriting with an empty catalog.
 - **Shared viewers:** JSON tool schemas/payloads use `$monica-ui-components` (`references/json.md`), and timestamps follow `$monica-ui-components` (`references/time-display.md`).

@@ -19,6 +19,8 @@ builder.AddMonica(monica =>
 - Supported registrations: `AddOpenAIProvider(...)`, `AddAnthropicProvider(...)`, `AddProvider<TProvider>(...)`, and `AddFakeProvider(...)` (development). Use `ResolveHostModels` / `ResolveHostOpenAiProviders` on `ModuleAIOption` to supply baseline defaults from host services (captured once at startup).
 - **Custom models & validation:** register models outside the built-in catalog via `AddModel(...)` before referencing them in `SupportedModels`, and keep provider IDs stable so persisted sessions resolve. Invalid provider/model startup configs disable the affected provider by default (`ModuleAIOption.ConfigurationValidationMode = Disable`; set `Throw` to fail startup). Runtime edits always validate strictly.
 - **SDK alignment caveat:** keep `Microsoft.Extensions.AI.OpenAI` aligned with the `OpenAI` SDK version (e.g., adapter `10.10.1` for OpenAI `2.14.0`; `10.10.0` can throw `TypeLoadException` on Responses MCP types).
+- **Responses image inputs:** enable image input on the selected model and use an endpoint that accepts Responses image items. Monica supplies `detail: "auto"` when the caller leaves it unset.
+- **Cache counters:** the workbench shows cache reuse from the provider's cached-input token count. A reported zero means the provider reported no cached tokens for that request. Cache eligibility depends on the provider's shared-prefix rules.
 - **Optional discovery endpoint:** `AddAIEndpoints().MapAIEndpoints()` exposes provider discovery at `/ai/providers` only (not a chat streaming API).
 
 ## Stream chat sessions, history, and attachments

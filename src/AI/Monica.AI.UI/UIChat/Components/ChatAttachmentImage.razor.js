@@ -1,5 +1,6 @@
 export function observeThumbnail(root, callback) {
     let stopped = false;
+    let sourceUrl = null;
     let pending = Promise.resolve();
     const visible = new IntersectionObserver(entries => {
         if (stopped || !entries.some(entry => entry.isIntersecting)) return;
@@ -13,7 +14,17 @@ export function observeThumbnail(root, callback) {
         stopped = true;
         visible.disconnect();
         removal.disconnect();
+        if (sourceUrl !== null) {
+            URL.revokeObjectURL(sourceUrl);
+            sourceUrl = null;
+        }
         return pending;
     }
-    return { shutdown };
+    async function createSource(stream, mediaType) {
+        const data = await stream.arrayBuffer();
+        if (stopped) return null;
+        sourceUrl = URL.createObjectURL(new Blob([data], { type: mediaType }));
+        return sourceUrl;
+    }
+    return { createSource, shutdown };
 }

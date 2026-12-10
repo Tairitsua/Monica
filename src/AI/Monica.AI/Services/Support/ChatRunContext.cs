@@ -1,6 +1,7 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Monica.AI.Chat.Models;
+using Monica.AI.Chat.Services;
 using Monica.AI.Models;
 
 namespace Monica.AI.Services.Support;
@@ -20,12 +21,12 @@ internal sealed class ChatRunContext(ChatSession session, ChatTurn? turn, ChatSe
     internal Func<string, string>? RedactDiagnostic { get; init; }
 
     internal string? Redact(string? value) => value is null ? null
-        : Chat.Services.ChatInspectionRedactor.Redact(RedactDiagnostic?.Invoke(value) ?? value);
+        : ChatInspectionRedactor.Redact(RedactDiagnostic?.Invoke(value) ?? value);
 
     internal ChatContentPart Redact(ChatContentPart part) => part with
     {
         Text = Redact(part.Text), Error = Redact(part.Error),
-        Data = part.Data is { } data ? Chat.Services.ChatInspectionRedactor.Redact(data, RedactDiagnostic) : null
+        Data = part.Data is { } data ? ChatInspectionRedactor.Redact(data, RedactDiagnostic) : null
     };
 
     internal ValueTask PublishAsync(ChatStreamEvent update)
@@ -33,6 +34,8 @@ internal sealed class ChatRunContext(ChatSession session, ChatTurn? turn, ChatSe
 
     internal ValueTask RecordAsync(ChatExecutionStep step)
     {
+        if (step.Error is { } error)
+            step = step with { Error = ChatInspectionRedactor.SummarizeFailure(error, RedactDiagnostic) };
         Session.SetStep(step);
         return PublishAsync(new ChatStepChangedEvent(step));
     }

@@ -35,7 +35,10 @@ internal static class ChatSessionSnapshotMapper
 
     private static AIChatMessage Restore(ChatMessageSnapshot message) => new()
     {
-        Id = message.Id, Role = message.Role, Kind = message.Kind, Parts = message.Parts,
+        Id = message.Id, Role = message.Role, Kind = message.Kind,
+        Parts = message.Kind == AIChatMessageKind.Error
+            ? [ChatContentPart.FromText(ChatInspectionRedactor.SummarizeFailure(string.Concat(message.Parts.Select(part => part.Text))))]
+            : message.Parts,
         CreatedAt = message.CreatedAt, ModelName = message.ModelName, ProviderId = message.ProviderId
     };
 }

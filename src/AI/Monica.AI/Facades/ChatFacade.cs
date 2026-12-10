@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Monica.AI.Abstractions;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Models;
+using Monica.AI.Chat.Services;
 using Monica.AI.Models;
 using Monica.AI.Services;
 using Monica.AI.Services.Support;
@@ -117,7 +118,7 @@ public sealed class ChatFacade
             session.BindPartition(await _partitionResolver.ResolveAsync(ct));
             enumerator = createStream().GetAsyncEnumerator(ct);
         }
-        catch (Exception ex) { error = ex.GetMessageRecursively(); }
+        catch (Exception ex) { error = ChatInspectionRedactor.SummarizeFailure(ex.Message); }
         if (error is not null) { yield return Result.Failure<ChatStreamEvent>(error); yield break; }
 
         var streamEnumerator = enumerator!;
@@ -128,7 +129,7 @@ public sealed class ChatFacade
                 bool hasNext = false;
                 try { hasNext = await streamEnumerator.MoveNextAsync(); }
                 catch (OperationCanceledException) { yield break; }
-                catch (Exception ex) { error = ex.GetMessageRecursively(); }
+                catch (Exception ex) { error = ChatInspectionRedactor.SummarizeFailure(ex.Message); }
                 if (error is not null) { yield return Result.Failure<ChatStreamEvent>(error); yield break; }
                 if (!hasNext) yield break;
                 yield return Result.Success<ChatStreamEvent>(streamEnumerator.Current);

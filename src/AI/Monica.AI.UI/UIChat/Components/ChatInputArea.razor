@@ -10,7 +10,7 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="input-area" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
-    <div class="composer-column">
+    <div class="composer-column" @ref="_composerRoot">
     @if (ImageIncompatible || DocumentIncompatible)
     {
         <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
@@ -19,7 +19,7 @@
     }
     <ChatAttachments Attachments="@Attachments" SessionId="@SessionId" Removable="true" Disabled="@(IsSending || IsUploading || Disabled)" OnRemove="@OnRemoveAttachment" />
     <MudPaper Elevation="0" Class="input-container mo-self-painted">
-        <div class="input-top" @ref="_inputTopRef">
+        <div class="input-top">
             <div class="composer-editor"
                  contenteditable="@EditorContentEditable"
                  data-composer-editor
@@ -73,7 +73,7 @@
         </div>
         <div class="input-bottom">
             <div class="input-actions-left">
-                <InputFile id="@_uploadId" class="file-input" aria-label="@L["Workbench:Attach"]" OnChange="@OnUpload" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
+                <InputFile id="@_uploadId" class="file-input" data-attachment-input="" aria-label="@L["Workbench:Attach"]" OnChange="@HandleUploadAsync" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
                 <MudIconButton Ripple="false" HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="mo-vl-icon-button attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]" />
                 @if (KnowledgeBases is { Count: > 0 })
                 {
@@ -145,7 +145,7 @@
     [Parameter] public EventCallback<List<string>> SelectedKnowledgeBaseIdsChanged { get; set; }
 
     public string InputText { get; set; } = string.Empty;
-    private ElementReference _inputTopRef;
+    private ElementReference _composerRoot;
     private ChatComposerInteropSession? _interopSession;
     private bool _disposed;
     private readonly Dictionary<string, (string Text, int Caret, long Generation)> _sessionDrafts = new(StringComparer.Ordinal);
@@ -219,7 +219,7 @@
         {
             _interopSession = new ChatComposerInteropSession(JSRuntime, this);
             await _interopSession.InitializeAsync(
-                _inputTopRef,
+                _composerRoot,
                 InputText,
                 _placeholderText,
                 ReferenceUi,
@@ -231,6 +231,22 @@
         {
             await SynchronizeEditorAsync(focus: false);
         }
+    }
+
+    private async Task HandleUploadAsync(InputFileChangeEventArgs files)
+    {
+        if (_disposed || _interopSession is not { } interop) return;
+        var session = SessionId;
+        var generation = _draftGeneration;
+        try
+        {
+            if (await interop.MatchesAttachmentSelectionAsync(session, generation)
+                && !_disposed && SessionId == session && _draftGeneration == generation)
+            {
+                await OnUpload.InvokeAsync(files);
+            }
+        }
+        finally { await interop.CompleteAttachmentSelectionAsync(); }
     }
 
     private async Task HandleSend()

@@ -4,9 +4,12 @@ const TOKEN_END = "]";
 
 export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder, referenceIcons, initialSessionId, initialSessionGeneration = 0) {
     const editor = root?.querySelector("[data-composer-editor]");
-    if (!editor) {
+    const upload = root?.querySelector("[data-attachment-input]");
+    if (!editor || !upload) {
         return {
             synchronize: () => false,
+            matchesAttachmentSelection: () => false,
+            completeAttachmentSelection: () => false,
             dispose: () => {},
             shutdown: () => Promise.resolve()
         };
@@ -22,6 +25,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
     let restoredVersion = -1;
     let disposed = false;
     let compositionTimeout = null;
+    let attachmentSelection = null;
     const pendingCallbacks = new Set();
 
     let shutdownPromise = null;
@@ -38,6 +42,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
         editor.removeEventListener("compositionstart", handleCompositionStart);
         editor.removeEventListener("compositionend", handleCompositionEnd);
         editor.removeEventListener("paste", handlePaste);
+        upload.removeEventListener("change", handleAttachmentSelection, true);
         if (compositionTimeout !== null) {
             clearTimeout(compositionTimeout);
             compositionTimeout = null;
@@ -150,18 +155,30 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
         }, 0);
     };
 
-    const handlePaste = event => {
-        if (!canEdit()) {
-            event.preventDefault();
+    const handleAttachmentSelection = event => {
+        // Keep InputFile's browser file IDs valid until Blazor has consumed this selection.
+        if (upload.disabled || attachmentSelection || !canEdit() || !upload.files.length) {
+            event.stopImmediatePropagation();
             return;
         }
-        const text = event.clipboardData?.getData("text/plain");
-        if (text === undefined) {
+        attachmentSelection = { sessionId, sessionGeneration };
+    };
+
+    const handlePaste = event => {
+        const clipboard = event.clipboardData;
+        if (!clipboard) return;
+        event.preventDefault();
+        if (!canEdit()) return;
+
+        if (clipboard.files.length) {
+            if (!upload.disabled && !attachmentSelection) {
+                upload.files = clipboard.files;
+                upload.dispatchEvent(new Event("change", { bubbles: true }));
+            }
             return;
         }
 
-        event.preventDefault();
-        insertPlainText(text);
+        insertPlainText(clipboard.getData("text/plain"));
     };
 
     const handleTokenClick = event => {
@@ -193,8 +210,17 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
     editor.addEventListener("compositionstart", handleCompositionStart);
     editor.addEventListener("compositionend", handleCompositionEnd);
     editor.addEventListener("paste", handlePaste);
+    upload.addEventListener("change", handleAttachmentSelection, true);
 
     return {
+        matchesAttachmentSelection: (id, generation) => attachmentSelection !== null
+            && attachmentSelection.sessionId === id && attachmentSelection.sessionGeneration === generation
+            && canEdit(),
+        completeAttachmentSelection: () => {
+            attachmentSelection = null;
+            upload.value = "";
+            return true;
+        },
         synchronize: (pickerOpen, nextDisabled, value, caretIndex, focus, force, nextSessionId, nextGeneration = 0, version = 0) => {
             const nextSession = nextSessionId ?? null;
             if (disposed || !matchesRenderedOrigin(nextSession, nextGeneration)) return false;

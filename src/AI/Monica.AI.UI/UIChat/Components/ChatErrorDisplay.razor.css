@@ -6,5 +6,10 @@
     justify-content: space-between;
     gap: 8px 12px;
 }
-.error-content > span { min-width: 0; }
+.error-content > span {
+    min-width: 0;
+    max-height: min(8em, 20dvh);
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
 .error-actions { display: flex; flex: none; align-items: center; gap: 6px; }

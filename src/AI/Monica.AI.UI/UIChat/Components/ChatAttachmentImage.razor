@@ -69,9 +69,16 @@
             if (_disposed) return;
             var data = result.Data;
             if (result.IsSuccess() && data is not null && data.Reference.Kind == ChatAttachmentKind.Image)
-                _source = $"data:{data.Reference.MediaType};base64,{Convert.ToBase64String(data.Data)}";
+            {
+                if (_initialization is not null) await _initialization;
+                if (_disposed || _controller is null) return;
+                using var stream = new DotNetStreamReference(new MemoryStream(data.Data, writable: false));
+                var source = await _controller.InvokeAsync<string?>("createSource", stream, data.Reference.MediaType);
+                if (!_disposed) _source = source;
+            }
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (JSException) { }
         finally
         {
             if (!_disposed) { _loading = false; await InvokeAsync(StateHasChanged); }
@@ -89,11 +96,11 @@
         {
             if (_initialization is not null) await _initialization;
             if (_controller is not null) await _controller.InvokeVoidAsync("shutdown");
-            if (_load is not null) await _load;
         }
         catch (JSDisconnectedException) { }
         finally
         {
+            if (_load is not null) await _load;
             _callback?.Dispose();
             await DisposeReferenceAsync(_controller);
             await DisposeReferenceAsync(_module);

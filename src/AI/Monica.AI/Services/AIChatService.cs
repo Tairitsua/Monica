@@ -10,7 +10,6 @@ using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Services;
 using Monica.AI.Models;
 using Monica.AI.Services.Support;
-using Monica.Core.Extensions;
 using Monica.Modules;
 
 namespace Monica.AI.Services;
@@ -142,8 +141,7 @@ internal sealed class AIChatService(
             lifetime.Cancel();
             CaptureContext(session, turn);
             if (failure is not null && failure is not OperationCanceledException)
-                session.RecordError(turn, session.RunContext?.Redact(failure.GetMessageRecursively())
-                    ?? ChatInspectionRedactor.Redact(failure.GetMessageRecursively())!);
+                session.RecordError(turn, failure.Message);
             session.CompleteTurn(turn, failure is not null && failure is not OperationCanceledException ? ChatExecutionStatus.Failed
                 : !completed ? ChatExecutionStatus.Cancelled
                 : awaitingApproval ? ChatExecutionStatus.AwaitingApproval : ChatExecutionStatus.Completed);
@@ -211,8 +209,9 @@ internal sealed class AIChatService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            var safe = ChatInspectionRedactor.Redact(lease.RedactDiagnostic(ex.GetMessageRecursively()))!;
-            if (safe == ex.GetMessageRecursively()) throw;
+            var message = ex.Message;
+            var safe = ChatInspectionRedactor.SummarizeFailure(message, lease.RedactDiagnostic);
+            if (safe == message) throw;
             throw new InvalidOperationException(safe);
         }
         finally { if (!transferred) lease.Dispose(); }
@@ -252,8 +251,8 @@ internal sealed class AIChatService(
     private static void ThrowDiagnosticFailure(ChatRunContext? run, Exception failure)
     {
         if (failure is OperationCanceledException) ExceptionDispatchInfo.Capture(failure).Throw();
-        var message = failure.GetMessageRecursively();
-        var safe = run?.Redact(message) ?? ChatInspectionRedactor.Redact(message)!;
+        var message = failure.Message;
+        var safe = ChatInspectionRedactor.SummarizeFailure(message, run?.RedactDiagnostic);
         if (safe == message) ExceptionDispatchInfo.Capture(failure).Throw();
         throw new InvalidOperationException(safe);
     }

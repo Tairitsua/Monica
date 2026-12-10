@@ -13,6 +13,12 @@
     max-width: var(--mo-chat-reading-width, 880px);
     margin-inline: auto;
 }
+.composer-column ::deep .attachments {
+    max-height: min(206px, 30dvh);
+    overflow: auto;
+    padding: 6px;
+    margin: -6px;
+}
 .composer-column ::deep .input-container {
     position: relative;
     min-width: 0;

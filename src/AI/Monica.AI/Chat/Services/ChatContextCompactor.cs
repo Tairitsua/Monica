@@ -76,7 +76,7 @@ internal static class ChatContextCompactor
             await run.RecordAsync(step with
             {
                 Status = ex is OperationCanceledException ? ChatExecutionStatus.Cancelled : ChatExecutionStatus.Failed,
-                CompletedAt = DateTimeOffset.UtcNow, Error = run.Redact(ex.Message), Compaction = result
+                CompletedAt = DateTimeOffset.UtcNow, Error = ex.Message, Compaction = result
             });
             throw;
         }

@@ -176,7 +176,7 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
         await context.RecordAsync(step with
         {
             Request = request, Status = status, CompletedAt = DateTimeOffset.UtcNow,
-            Error = context.Redact(error?.Message)
+            Error = error?.Message
         });
         if (!context.IsCompaction && request.Usage?.InputTokens is { } input)
         {

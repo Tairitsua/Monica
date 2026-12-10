@@ -7,6 +7,8 @@ namespace Monica.AI.Chat.Services;
 /// <summary>Removes credential-shaped values from the durable diagnostic surface.</summary>
 internal static partial class ChatInspectionRedactor
 {
+    private const int MAX_FAILURE_LENGTH = 512;
+
     private static readonly HashSet<string> SECRET_KEYS = new(StringComparer.OrdinalIgnoreCase)
     {
         "apikey", "authorization", "password", "secret", "clientsecret", "accesstoken", "refreshtoken", "credential", "credentials"
@@ -14,6 +16,21 @@ internal static partial class ChatInspectionRedactor
 
     internal static string? Redact(string? value)
         => value is null ? null : SecretAssignment().Replace(Bearer().Replace(value, "Bearer [REDACTED]"), "$1[REDACTED]");
+
+    // Provider validation responses can repeat conversation data and inline image bytes.
+    internal static string SummarizeFailure(string message, Func<string, string>? redactSecret = null)
+    {
+        var prefix = message[..Math.Min(message.Length, MAX_FAILURE_LENGTH)];
+        var echo = EchoedInput().Match(prefix);
+        if (echo.Success) prefix = prefix[..echo.Index];
+        var safe = Redact(redactSecret?.Invoke(prefix) ?? prefix)!;
+        if (prefix.Length == message.Length && safe.Length <= MAX_FAILURE_LENGTH) return safe;
+
+        var end = Math.Min(safe.Length, MAX_FAILURE_LENGTH - 1);
+        if (end > 0 && char.IsHighSurrogate(safe[end - 1])) end--;
+        var summary = safe[..end].TrimEnd(' ', '\t', '\r', '\n', ':');
+        return summary.Length == 0 ? "The provider returned a request validation error." : summary + "…";
+    }
 
     internal static JsonElement Redact(JsonElement value, Func<string, string>? redactSecret = null)
     {
@@ -48,4 +65,7 @@ internal static partial class ChatInspectionRedactor
     private static partial Regex Bearer();
     [GeneratedRegex(@"((?:api[_-]?key|password|client[_-]?secret|access[_-]?token|authorization)\s*[:=]\s*[""']?)[^\s,""'}]+", RegexOptions.IgnoreCase)]
     private static partial Regex SecretAssignment();
+
+    [GeneratedRegex("""\{\s*["']type["']\s*:|["'](?:input|input_value)["']\s*:|\binput_value\s*=|\bdata:[\w.+/-]+;base64,""", RegexOptions.IgnoreCase)]
+    private static partial Regex EchoedInput();
 }

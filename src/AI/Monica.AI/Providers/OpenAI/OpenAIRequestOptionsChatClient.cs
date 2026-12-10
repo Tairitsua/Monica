@@ -62,7 +62,42 @@ internal sealed class OpenAIRequestOptionsChatClient(
     }
 
     private IEnumerable<ChatMessage> ConfigureMessages(IEnumerable<ChatMessage> messages) =>
-        _apiMode == OpenAIProviderApiMode.Chat ? OpenAIChatProtocol.RestoreReasoning(messages) : messages;
+        _apiMode == OpenAIProviderApiMode.Chat
+            ? OpenAIChatProtocol.RestoreReasoning(messages)
+            : messages.Select(ApplyDefaultResponseImageDetail);
+
+    private static ChatMessage ApplyDefaultResponseImageDetail(ChatMessage message)
+    {
+        if (message.Role != ChatRole.User) return message;
+
+        AIContent[]? contents = null;
+        for (var index = 0; index < message.Contents.Count; index++)
+        {
+            var content = message.Contents[index];
+            if (content.AdditionalProperties?.GetValueOrDefault("detail") is not null) continue;
+
+            AIContent? image = content switch
+            {
+                DataContent data when data.HasTopLevelMediaType("image") => new DataContent(data.Data, data.MediaType) { Name = data.Name },
+                UriContent uri when uri.HasTopLevelMediaType("image") => new UriContent(uri.Uri, uri.MediaType),
+                HostedFileContent file when file.HasTopLevelMediaType("image") => new HostedFileContent(file.FileId) { MediaType = file.MediaType },
+                _ => null
+            };
+            if (image is null) continue;
+
+            // Strict Responses servers require the field even for automatic image detail.
+            image.Annotations = content.Annotations;
+            image.RawRepresentation = content.RawRepresentation;
+            image.AdditionalProperties = content.AdditionalProperties?.Clone() ?? [];
+            image.AdditionalProperties["detail"] = "auto";
+            (contents ??= message.Contents.ToArray())[index] = image;
+        }
+
+        if (contents is null) return message;
+        var configured = message.Clone();
+        configured.Contents = contents;
+        return configured;
+    }
 
     private ChatOptions ConfigureOptions(ChatOptions? options)
     {

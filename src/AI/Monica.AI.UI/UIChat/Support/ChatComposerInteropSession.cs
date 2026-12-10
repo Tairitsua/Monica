@@ -118,6 +118,12 @@ internal sealed class ChatComposerInteropSession(
             sessionId, sessionGeneration, synchronizationVersion).AsTask());
     }
 
+    internal Task<bool> MatchesAttachmentSelectionAsync(string? sessionId, long sessionGeneration)
+        => InvokeControllerAsync(controller => controller.InvokeAsync<bool>("matchesAttachmentSelection", sessionId, sessionGeneration).AsTask());
+
+    internal Task CompleteAttachmentSelectionAsync()
+        => InvokeControllerAsync(controller => controller.InvokeAsync<bool>("completeAttachmentSelection").AsTask());
+
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
