@@ -258,8 +258,11 @@ public sealed class ConfigurationFacade(IServiceProvider services)
         }
     }
 
-    /// <summary>Reads original managed values, per-path source ownership and the paired persistence revisions.
-    /// Retry after reloading when a file or document differs from its loaded contribution.</summary>
+    /// <summary>Reads original managed values, per-path source ownership, and the paired persistence revisions.</summary>
+    /// <returns>
+    /// The editable snapshot, or <see cref="ResultStatus.Conflict"/> when loaded configuration differs from persistence.
+    /// Reload the configuration before requesting a new snapshot after a conflict.
+    /// </returns>
     public async Task<Result<ConfigurationEditableScopeSnapshot>> GetEditableScopeSnapshotAsync(string definitionKey, LogicalPath scopePath)
     {
         try
@@ -273,6 +276,10 @@ public sealed class ConfigurationFacade(IServiceProvider services)
                 current.SchemaVersion != definition.SchemaVersion || current.SectionPath != definition.SectionPath)
                 return Result.Failure<ConfigurationEditableScopeSnapshot>("The configuration definition changed. Reopen the editor.");
             return Result.Success(snapshot);
+        }
+        catch (ConfigurationConcurrencyConflictException ex)
+        {
+            return Result.Failure<ConfigurationEditableScopeSnapshot>(ex.Message, ResultStatus.Conflict);
         }
         catch (Exception ex)
         {

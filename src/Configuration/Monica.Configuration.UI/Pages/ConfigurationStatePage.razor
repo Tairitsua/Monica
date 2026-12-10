@@ -157,6 +157,7 @@
                             var kind = loadedDef?.Kind ?? _selectedSummary.Kind;
                             var displayName = loadedDef?.DisplayName ?? _selectedSummary.DisplayName;
                             var definitionKey = loadedDef?.DefinitionKey ?? _selectedSummary.DefinitionKey;
+                            var clrTypeName = ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(loadedDef?.ClrTypeName ?? _selectedSummary.ClrTypeName);
                             var description = loadedDef?.Description ?? _selectedSummary.Description;
                             <section class="configuration-definition-shell" aria-busy="@(_loadingDefinition ? "true" : "false")">
                                     <header class="configuration-definition-header">
@@ -263,7 +264,10 @@
                                             {
                                                 <span class="cfg-store-receipt">@(_selectedStoreVersion is { } stored ? L["Console:State:StoreDocument", stored] : L["Console:State:NoStoreDocument"])</span>
                                             }
-                                            <code class="cfg-type-name">@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(loadedDef?.ClrTypeName ?? _selectedSummary.ClrTypeName)</code>
+                                            @if (!string.Equals(definitionKey, clrTypeName, StringComparison.Ordinal))
+                                            {
+                                                <code class="cfg-type-name">@clrTypeName</code>
+                                            }
                                         </div>
                                         @if (!string.IsNullOrWhiteSpace(description))
                                         {
@@ -345,6 +349,12 @@
                                     {
                                         <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">@mutationReadOnlyReason</MudAlert>
                                     }
+                                    @if (_editableScopeNeedsReload)
+                                    {
+                                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
+                                            @L["Console:State:EditableScopeNeedsReload", L["Console:State:GateReload"], L["State:ReloadStatus:ManualReload"]]
+                                        </MudAlert>
+                                    }
                                     @if (HasSelectedDefinitionDriftedDrafts)
                                     {
                                         <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
@@ -392,6 +402,7 @@
                                                                        HighlightedPath="@(_highlightedRowPath?.Equals(node.RelativePath) == true ? _highlightedPath : null)" Issues="@reviewIssues"
                                                                        ReadOnly="@(!CanMutateSelectedDefinition)"
                                                                        Changed="RefreshPendingCount"
+                                                                       ReloadRequired="@(() => ClearEditableScope(needsReload: true))"
                                                                        CommittedChanged="ReloadSelectedEffectiveValuesAndValidationAsync" />
                                             }
                                         </div>

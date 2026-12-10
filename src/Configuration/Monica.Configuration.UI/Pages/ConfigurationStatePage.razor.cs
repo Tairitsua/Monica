@@ -30,6 +30,7 @@ public partial class ConfigurationStatePage
     private ConfigurationDefinitionSummary? _selectedSummary;
     private ConfigurationDefinition? _selectedDefinition;
     private ConfigurationEditableScopeSnapshot? _selectedEditableScope;
+    private bool _editableScopeNeedsReload;
     private long? _selectedStoreVersion;
     private ConfigurationStartupCandidate? _startupCandidate;
     private Monica.Configuration.Models.ConfigurationStartupStatus? _startupStatus;
@@ -92,7 +93,8 @@ public partial class ConfigurationStatePage
     private bool CanInspectSelectedDefinitionSources =>
         _selectedDefinition?.Origin == ConfigurationDefinitionOrigin.LocalScan;
 
-    private bool CanMutateSelectedDefinition => !_loadingDefinition && _definitionCatalogHealthy && _selectedSummary?.CanMutate is true;
+    private bool CanMutateSelectedDefinition =>
+        !_loadingDefinition && !_editableScopeNeedsReload && _definitionCatalogHealthy && _selectedSummary?.CanMutate is true;
 
     private bool IsSelectedDefinitionRetired =>
         _selectedSummary?.LifecycleState == ConfigurationDefinitionLifecycleState.Retired;
@@ -431,7 +433,7 @@ public partial class ConfigurationStatePage
     private void ResetSelectedDefinitionState()
     {
         _selectedDefinition = null;
-        _selectedEditableScope = null;
+        ClearEditableScope();
         _selectedStoreVersion = null;
         _startupCandidate = null;
         _startupStatus = null;
@@ -689,7 +691,7 @@ public partial class ConfigurationStatePage
     {
         var selectedPath = resetSelection ? LogicalPath.Root : _selectedNode?.RelativePath ?? LogicalPath.Root;
         _selectedDefinition = state.Definition;
-        _selectedEditableScope = null;
+        ClearEditableScope();
         _selectedStoreVersion = state.EffectiveValueVersion;
         _startupCandidate = state.StartupCandidate;
         _startupStatus = state.StartupStatus;
@@ -723,8 +725,7 @@ public partial class ConfigurationStatePage
             if (!IsCurrent()) return;
             if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
             {
-                _selectedEditableScope = null;
-                Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {snapshotResult.Message}", Severity.Error);
+                ReportEditableScopeFailure(snapshotResult);
             }
             else AdoptEditableScopeSnapshot(snapshot);
             return;
@@ -755,6 +756,19 @@ public partial class ConfigurationStatePage
         }
     }
 
+    private void ClearEditableScope(bool needsReload = false)
+    {
+        _selectedEditableScope = null;
+        _editableScopeNeedsReload = needsReload;
+    }
+
+    private void ReportEditableScopeFailure(Result<ConfigurationEditableScopeSnapshot> result)
+    {
+        ClearEditableScope(result.Status == ResultStatus.Conflict);
+        if (!_editableScopeNeedsReload)
+            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {result.Message}", Severity.Error);
+    }
+
     private void AdoptEditableScopeSnapshot(ConfigurationEditableScopeSnapshot snapshot)
     {
         var selectedPath = _selectedNode?.RelativePath ?? LogicalPath.Root;
@@ -776,6 +790,7 @@ public partial class ConfigurationStatePage
         }
 
         _selectedEditableScope = snapshot;
+        _editableScopeNeedsReload = false;
         _searchValues[snapshot.Definition.DefinitionKey] = snapshot.Values.Select(entry => entry.Value).ToArray();
     }
 
@@ -1349,8 +1364,7 @@ public partial class ConfigurationStatePage
                 || !ReferenceEquals(definition, _selectedDefinition)) return;
             if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
             {
-                _selectedEditableScope = null;
-                Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {snapshotResult.Message}", Severity.Error);
+                ReportEditableScopeFailure(snapshotResult);
                 return;
             }
 
@@ -1598,7 +1612,7 @@ public partial class ConfigurationStatePage
             if (snapshotResult.IsFailure() || snapshotResult.Data is not { } snapshot)
             {
                 if (appliesToSelection)
-                    _selectedEditableScope = null;
+                    ClearEditableScope(snapshotResult.Status == ResultStatus.Conflict);
                 refreshedChanges.AddRange(definitionChanges.Select(static change => change with { IsBaselineDrifted = true }));
                 continue;
             }

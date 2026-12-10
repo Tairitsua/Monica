@@ -1339,6 +1339,7 @@
       "CopyDefinition": "复制定义键",
       "StoreDocument": "存储文档 v{0}",
       "NoStoreDocument": "暂无存储版本",
+      "EditableScopeNeedsReload": "本实例的配置与存储内容尚未同步。请在「{0}」中执行「{1}」后再编辑。",
       "AttentionLabel": "需关注的配置定义",
       "OfRegistered": "/ {0} 个已注册定义",
       "Validation": "验证异常",

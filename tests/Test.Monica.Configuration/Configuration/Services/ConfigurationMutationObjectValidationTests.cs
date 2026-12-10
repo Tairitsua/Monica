@@ -4,6 +4,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
+using Monica.Core.Results;
 using NSubstitute;
 using Xunit;
 
@@ -17,10 +18,12 @@ public sealed class ConfigurationMutationObjectValidationTests
         await using var fixture = await ConfigurationMutationObjectValidationFixture.CreateAsync();
         var facade = new ConfigurationFacade(fixture.Services);
         var current = await facade.GetEditableScopeSnapshotAsync(fixture.Definition.DefinitionKey, LogicalPath.Root);
+        current.Status.Should().Be(ResultStatus.Ok);
         current.Data.Should().NotBeNull(current.Message);
         current.Data!.Scope.Value.Version.Should().Be(current.Data.PersistedDocument!.Version);
         await fixture.ChangeStoredDocumentWithoutReloadAsync("""{"Maximum":99}""");
         var stale = await facade.GetEditableScopeSnapshotAsync(fixture.Definition.DefinitionKey, LogicalPath.Root);
+        stale.Status.Should().Be(ResultStatus.Conflict);
         stale.Data.Should().BeNull();
         stale.Message.Should().Contain("Reload");
     }

@@ -1339,6 +1339,7 @@
       "CopyDefinition": "Copy definition key",
       "StoreDocument": "Store doc v{0}",
       "NoStoreDocument": "No stored version",
+      "EditableScopeNeedsReload": "The running configuration is out of sync with storage. Open {0} and choose {1} before editing.",
       "AttentionLabel": "Definitions needing attention",
       "OfRegistered": "/ {0} registered definitions",
       "Validation": "Validation issues",

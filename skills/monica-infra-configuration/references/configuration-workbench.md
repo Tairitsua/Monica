@@ -32,5 +32,6 @@ On State, all search terms must match one definition or option. **Values** adds 
 - **Startup definitions are read-only:** `/configuration/state` shows the frozen running value beside the current deployment candidate and restart status; Startup definitions have no managed editing, history, or import/export.
 - **Manual missing documents:** labeled **Temporary · not persisted** with no stored version until the deployed owner creates the document.
 - **Three independent gates:** source validation, observed default-options attempts, and runtime reload status are tracked separately—an unobserved options attempt is not a passing check.
+- **Editor reload warning:** current values remain available for inspection. Open **Runtime reload sync** and choose **Reload now** to synchronize this instance before editing.
 - **Storage & notifier flags:** indicate registered capabilities and recorded in-process operations, not live health probes or delivery guarantees.
 - **Versions & Debug caveats:** `/configuration/versions` lists at most 200 newest saved captures (latest capture is not proof of runtime adoption). `/configuration/debug` applies heuristic masking. Review [runtime changes](runtime-changes.md) before mutating or rolling back values.

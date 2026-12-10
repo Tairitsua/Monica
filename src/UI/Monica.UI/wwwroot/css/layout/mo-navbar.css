@@ -57,6 +57,7 @@
     opacity: 0.85;
 }
 .mud-popover.mo-shell-action-popover .mo-shell-menu-divider {
+    width: auto;
     margin: 4px 8px;
 }
 .mud-popover.mo-shell-action-popover .mud-menu-item-icon {

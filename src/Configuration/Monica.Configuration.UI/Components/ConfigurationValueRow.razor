@@ -150,6 +150,8 @@
     [Parameter] public bool ReadOnly { get; set; }
     /// <summary>Gets the active-row callback after staged changes or validation issues change.</summary>
     [Parameter] public EventCallback Changed { get; set; }
+    /// <summary>Gets the active-row callback when the editable scope requires a configuration reload.</summary>
+    [Parameter] public EventCallback ReloadRequired { get; set; }
     /// <summary>Gets the active-row callback after a native history operation returns an actual persisted outcome.</summary>
     [Parameter] public EventCallback CommittedChanged { get; set; }
 
@@ -659,11 +661,16 @@
     {
         var result = await Facade.GetEditableScopeSnapshotAsync(context.Definition.DefinitionKey, context.Node.RelativePath);
         if (!IsCurrent(context)) return null;
-        var error = result;
+        if (result.Status == ResultStatus.Conflict && ReloadRequired.HasDelegate)
+        {
+            await ReloadRequired.InvokeAsync();
+            return null;
+        }
+
         var snapshot = result.Data;
         if (result.IsFailure() || snapshot is null)
         {
-            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+            Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {result.Message}", Severity.Error);
             return null;
         }
 
