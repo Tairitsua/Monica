@@ -41,6 +41,8 @@ await writer.WriteAsync(new KafkaOutboundMessage("order-42"u8.ToArray()), cancel
 
 ## Native Kafka delivery
 
+Declare Kafka DataChannel topics, including dead-letter topics, or provision them externally before use; see `$monica-application-deployment` (`references/05-kafka-topic-delivery.md`).
+
 `KafkaOptions` defaults to SASL plaintext (`SCRAM-SHA-512`) and `AutoOffsetReset.Error` (fails visibly without a committed offset; set `Earliest` explicitly for new local groups).
 
 - **Output:** accepts UTF-8 `string`, `byte[]`, `Memory<byte>`, `ReadOnlyMemory<byte>`, or null tombstone (`Acks.All`, idempotent producer, `ProducerDeliveryTimeout` 2 min, `ProducerShutdownTimeout` 10 s). Set partition keys via `IDataChannelPartitionKeyResolver` or metadata `KafkaMessageMetadata.OUTPUT_KEY_METADATA_KEY` (`Kafka.Key`); set raw headers via `KafkaMessageMetadata.OUTPUT_HEADERS_METADATA_KEY` (`Kafka.Headers`).

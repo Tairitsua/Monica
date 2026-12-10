@@ -28,7 +28,7 @@ helm upgrade "$release" "$package" --kube-context "$context" -n "$namespace" \
 
 For the offline comparison, archive the manifest of the successfully deployed revision with its receipt. When connected, `helm get manifest "$release" -n "$namespace" --kube-context "$context"` retrieves that baseline. Compare Kubernetes object identity (kind, namespace and name) and the object contents with the candidate. Confirm any removal or change of ownership before the upgrade.
 
-Serialize upgrades to the same release. Complete any [database migration](03-database-migration-delivery.md) before advancing workloads. Verify the deployed revision, ready replicas, pulled image identity for the node platform and a business operation. Record the effective placement and the previous compatible release revision.
+Serialize upgrades to the same release. Complete any [database migration](03-database-migration-delivery.md) before advancing workloads. When topic topology or settings change, complete [Kafka topic delivery](05-kafka-topic-delivery.md) before advancing workloads as well. Verify the deployed revision, ready replicas, pulled image identity for the node platform and a business operation. Record the effective placement and the previous compatible release revision.
 
 ## Qualify a project's chart
 

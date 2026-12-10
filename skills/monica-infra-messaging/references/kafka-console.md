@@ -22,6 +22,8 @@ Use `Monica.EventBus.Kafka` and `AddKafkaManagement()` for the management backen
 | `/eventbus-kafka/workspaces/consumer-groups` | Group states, members, partition assignments, and lag/offset inspection. |
 | `/eventbus-kafka/workspaces/performance` | Offset-based rate/skew sampling (default 5 s auto-refresh once verified). |
 
+Use topic inventory, consumer-group lag and write-rate samples for drift audits and manual retirement; see `$monica-application-deployment` (`references/05-kafka-topic-delivery.md`) for declarative creation and retirement.
+
 The overview distinguishes native EventBus, local Kafka DataChannels, both transports, management only and no configuration. Cluster and group provenance comes from live registrations on this host. A DataChannel can set `KafkaOptions.ClusterId` for an explicit management identity. Otherwise the console requires a unique full bootstrap endpoint set and security protocol match. Identical group names in different clusters are independent.
 
 The consumer-group table shows current members and the partitions observed by the latest offset sample, including unassigned partitions. The inspector reports assigned partitions separately. For a group owned by the local Kafka EventBus runtime, the inspector offers **View EventBus subscriptions** when this host registers `AddEventBusUI()` and its page-access policy admits `/event-bus-monitor/subscriptions`.

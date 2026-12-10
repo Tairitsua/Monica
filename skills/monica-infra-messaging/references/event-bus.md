@@ -31,6 +31,8 @@ await localEventBus.PublishAsync(new OrderApproved(orderId), cancellationToken: 
 
 ## Native Kafka setup and consumer ownership
 
+Monica Kafka EventBus runtime does not create, modify or delete topics, and consumers default to no automatic creation; see `$monica-application-deployment` (`references/05-kafka-topic-delivery.md`).
+
 ```csharp
 builder.AddMonica(monica =>
 {
