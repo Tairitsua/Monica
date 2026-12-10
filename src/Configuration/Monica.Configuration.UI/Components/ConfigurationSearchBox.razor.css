@@ -34,3 +34,25 @@
 }
 .cfg-search-box button:hover { background: var(--mud-palette-action-default-hover); }
 .cfg-search-box button:focus-visible { outline: 2px solid var(--mud-palette-primary); }
+.cfg-search-box.has-shortcut { position: relative; width: 100%; }
+.cfg-search-box.has-shortcut input { padding-inline-end: 36px; }
+.cfg-search-box.has-shortcut button { position: absolute; inset-inline-end: 8px; margin: 0; }
+.cfg-kbd-hint {
+    position: absolute;
+    inset-inline-end: 8px;
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: var(--mud-palette-background-gray);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    color: var(--mud-palette-text-secondary);
+    font: 600 11px/1 var(--mo-font-family-mono);
+    pointer-events: none;
+}
+@container page (max-width: 980px) {
+    .cfg-kbd-hint { display: none; }
+    .cfg-search-box.has-shortcut:has(.cfg-kbd-hint) input { padding-inline-end: 0; }
+}

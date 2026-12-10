@@ -4,7 +4,6 @@
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
 @inject ConfigurationStateStore StateStore
-@inject ConfigurationParameterPackageService PackageService
 @inject NavigationManager NavigationManager
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
@@ -96,7 +95,7 @@
                                                    Dismissed="ClosePublication" />
     }
 
-            @if (_loadingDefinitions)
+            @if (!_catalogObservedAt.HasValue && _loadingDefinitions)
             {
                 <MudPaper Outlined="true">
                     <MoContentState Loading="true">
@@ -112,25 +111,25 @@
                                                 <ConfigurationDefinitionList Actions="@PackageActions" Definitions="@_definitions"
                                                      SelectedDefinition="@_selectedSummary"
                                                      SelectedDefinitionChanged="SelectDefinitionAsync"
-                                                     PurgeRequested="OpenDefinitionPurgeAsync"
+                                                     PurgeRequested="OpenDefinitionPurgeAsync" ProblemDetailsRequested="ShowDefinitionMetadataProblemAsync"
                                                      LifecycleFilter="@_lifecycleFilter"
                                                      LifecycleFilterChanged="OnLifecycleFilterChangedAsync"
-                                                     NodeSearchMatches="@NodeSearchMatches"
+                                                     NodeSearchMatches="@_nodeSearchMatches"
+                                                     DefinitionDetails="@_definitionDetails"
+                                                     DriftedDefinitionKeys="@DriftedDefinitionKeys"
+                                                     RestartDefinitionKeys="@RestartDefinitionKeys"
+                                                     IndexingSearch="@_indexingSearch"
+                                                     IndexedDefinitionCount="@_indexedDefinitionCount"
+                                                     TotalIndexableDefinitions="@_totalIndexableDefinitions"
                                                      NodeSearchMatchSelected="SelectSearchMatchAsync"
                                                      SearchText="@_searchText"
                                                      SearchTextChanged="OnSearchChanged"
                                                      PendingCountsByDefinition="@PendingCountsByDefinition"
-                                                     RuntimeValidationCountsByDefinition="@ConsoleIssueCounts"
-                                                     PendingCount="@_pendingCount"
-                                                     ValidationIssueCount="@_validationIssueCount"
-                                                     RuntimeValidationIssueCount="@RuntimeValidationIssueCount"
-                                                     CanSaveGroup="@CanSavePendingGroup"
-                                                     SaveGroup="OpenSaveGroupDialog"
-                                                     UndoAll="UndoAll" />
+                                                     RuntimeValidationCountsByDefinition="@ConsoleIssueCounts" />
                     </aside>
 
                     <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">
-                        @if (_selectedDefinition is null)
+                        @if (_selectedSummary is null)
                         {
                             @if (_selectionNotice is not null) { <MudAlert Severity="Severity.Warning">@_selectionNotice</MudAlert> }
                             else if (_definitions.Count == 0)
@@ -153,16 +152,22 @@
                         }
                         else
                         {
-                            <section class="configuration-definition-shell">
+                            var loadedDef = _selectedDefinition is not null && SameDefinition(_selectedDefinition.DefinitionKey, _selectedSummary.DefinitionKey)
+                                ? _selectedDefinition : null;
+                            var kind = loadedDef?.Kind ?? _selectedSummary.Kind;
+                            var displayName = loadedDef?.DisplayName ?? _selectedSummary.DisplayName;
+                            var definitionKey = loadedDef?.DefinitionKey ?? _selectedSummary.DefinitionKey;
+                            var description = loadedDef?.Description ?? _selectedSummary.Description;
+                            <section class="configuration-definition-shell" aria-busy="@(_loadingDefinition ? "true" : "false")">
                                     <header class="configuration-definition-header">
                                         <div class="cfg-editor-top">
                                             <div class="cfg-editor-title">
-                                                <h2 class="configuration-definition-name">@_selectedDefinition.DisplayName</h2>
-                                                @if (_selectedDefinition.Kind == ConfigurationKind.Startup)
+                                                <h2 class="configuration-definition-name">@displayName</h2>
+                                                @if (kind == ConfigurationKind.Startup)
                                                 {
                                                     <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge>
                                                 }
-                                                @if (_selectedDefinition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata)
+                                                @if ((loadedDef?.Origin ?? _selectedSummary.Origin) == ConfigurationDefinitionOrigin.PublishedMetadata)
                                                 {
                                                     <MudTooltip Text="@L["State:Definitions:PublishedMetadataTooltip"]">
                                                         <ConfigurationBadge Outline="true">@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge>
@@ -175,21 +180,26 @@
                                             </div>
                                             <div class="configuration-definition-meta-actions">
                                                 <div class="cfg-editor-capsules">
-                                                    @if (_selectedDefinition.Kind != ConfigurationKind.Startup)
+                                                    @if (loadedDef is { Kind: not ConfigurationKind.Startup })
                                                     {
-                                                        <button type="button" class="cfg-reload-capsule @ConfigurationReloadBehaviorFormatter.Role(_selectedDefinition.ReloadBehavior).ToCssClass()"
-                                                                aria-haspopup="dialog" title="@L["State:Definitions:ReloadContributorsTooltip", ReloadBehaviorLabel(_selectedDefinition.ReloadBehavior)]"
+                                                        <button type="button" class="cfg-reload-capsule @ConfigurationReloadBehaviorFormatter.Role(loadedDef.ReloadBehavior).ToCssClass()"
+                                                                aria-haspopup="dialog" title="@L["State:Definitions:ReloadContributorsTooltip", ReloadBehaviorLabel(loadedDef.ReloadBehavior)]"
                                                                 @onclick='() => OpenDefinitionSheet("contributors")'>
-                                                            <MoIcon Icon="@(_selectedDefinition.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable ? MoIcons.Refresh : MoIcons.Lock)" Size="12px" />
-                                                            @ReloadBehaviorLabel(_selectedDefinition.ReloadBehavior)
+                                                            <MoIcon Icon="@(loadedDef.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable ? MoIcons.Refresh : MoIcons.Lock)" Size="12px" />
+                                                            @ReloadBehaviorLabel(loadedDef.ReloadBehavior)
                                                         </button>
-                                                        <ConfigurationSchemaMetadataChip SchemaVersion="@_selectedDefinition.SchemaVersion"
-                                                                                         DefinitionRevision="@_selectedDefinition.DefinitionRevision"
-                                                                                         SchemaHash="@_selectedDefinition.SchemaHash"
-                                                                                         ValidationContract="@_selectedDefinition.ValidationContract"
-                                                                                         OnClick='() => OpenDefinitionSheet("publication")' />
+                                                    }
+                                                    @if (kind != ConfigurationKind.Startup)
+                                                    {
+                                                        <ConfigurationSchemaMetadataChip SchemaVersion="@(loadedDef?.SchemaVersion ?? _selectedSummary.SchemaVersion)"
+                                                                                         DefinitionRevision="@(loadedDef?.DefinitionRevision ?? _selectedSummary.DefinitionRevision)"
+                                                                                         SchemaHash="@(loadedDef?.SchemaHash ?? _selectedSummary.SchemaHash)"
+                                                                                         ValidationContract="@loadedDef?.ValidationContract"
+                                                                                         OnClick='@(loadedDef is null ? default(EventCallback) : EventCallback.Factory.Create(this, () => OpenDefinitionSheet("publication")))' />
                                                     }
                                                 </div>
+                                                @if (loadedDef is not null)
+                                                {
                                                 <div class="cfg-editor-icons" role="group" aria-label="@L["History:Workbench:Actions"]">
                                                     @if (CanMutateSelectedDefinition)
                                                     {
@@ -201,7 +211,7 @@
                                                                            OnClick="OpenSelectedDefinitionJsonEditAsync" />
                                                         </MudTooltip>
                                                     }
-                                                    @if (_selectedDefinition.Kind != ConfigurationKind.Startup)
+                                                    @if (loadedDef.Kind != ConfigurationKind.Startup)
                                                     {
                                                         <MudTooltip Text="@L["History:Actions:ViewDefinitionHistory"]">
                                                             <MudIconButton Icon="@MoIcons.History"
@@ -218,7 +228,7 @@
                                                                            Size="Size.Small"
                                                                            Variant="Variant.Outlined"
                                                                            aria-label="@L["ImportExport:Export:DefinitionAction"]"
-                                                                           OnClick="() => OpenExportDialog(_selectedDefinition.DefinitionKey, _selectedDefinition.DisplayName)" />
+                                                                           OnClick="() => OpenExportDialog(loadedDef.DefinitionKey, loadedDef.DisplayName)" />
                                                         </MudTooltip>
                                                     }
                                                     @if (CanInspectSelectedDefinitionSources)
@@ -238,30 +248,84 @@
                                                                            Size="Size.Small"
                                                                            Color="Color.Error"
                                                                            Variant="Variant.Outlined"
-                                                                           aria-label="@L["DefinitionPurge:Actions:PreviewAria", _selectedDefinition.DisplayName]"
+                                                                           aria-label="@L["DefinitionPurge:Actions:PreviewAria", loadedDef.DisplayName]"
                                                                            OnClick="OpenSelectedDefinitionPurgeAsync" />
                                                         </MudTooltip>
                                                     }
                                                 </div>
+                                                }
                                             </div>
                                         </div>
                                         <div class="cfg-editor-identity">
-                                            <code class="configuration-definition-key">@_selectedDefinition.DefinitionKey</code>
-                                            <MoCopyButton Value="@_selectedDefinition.DefinitionKey" Label="@L["Console:State:CopyDefinition"]" />
-                                            @if (_selectedDefinition.Kind != ConfigurationKind.Startup)
+                                            <code class="configuration-definition-key">@definitionKey</code>
+                                            <MoCopyButton Value="@definitionKey" Label="@L["Console:State:CopyDefinition"]" />
+                                            @if (loadedDef is { Kind: not ConfigurationKind.Startup })
                                             {
                                                 <span class="cfg-store-receipt">@(_selectedStoreVersion is { } stored ? L["Console:State:StoreDocument", stored] : L["Console:State:NoStoreDocument"])</span>
                                             }
-                                            <code class="cfg-type-name">@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(_selectedDefinition.ClrTypeName)</code>
+                                            <code class="cfg-type-name">@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(loadedDef?.ClrTypeName ?? _selectedSummary.ClrTypeName)</code>
                                         </div>
-                                        @if (!string.IsNullOrWhiteSpace(_selectedDefinition.Description))
+                                        @if (!string.IsNullOrWhiteSpace(description))
                                         {
-                                            <p class="configuration-definition-description">@_selectedDefinition.Description</p>
+                                            <p class="configuration-definition-description">@description</p>
+                                        }
+                                        @if (_loadingDefinition)
+                                        {
+                                            <div class="cfg-ed-progress" role="progressbar" aria-label="@L["Console:State:LoadingDefinition"]"><span></span></div>
                                         }
                                     </header>
                                 <div class="configuration-definition-content">
 
-                                    @if (_selectedDefinition.Kind == ConfigurationKind.Startup)
+                                    @if (_selectedSummary is { CanManage: false } faultSummary)
+                                    {
+                                        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Variant="Variant.Outlined">
+                                            <strong>@ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(faultSummary.Availability, L)</strong>
+                                            <p>@(faultSummary.MetadataDiagnostic is { } diagnostic
+                                                ? ConfigurationDefinitionMetadataDiagnosticFormatter.IssueLabel(diagnostic.Kind, L)
+                                                : L["State:Definitions:MetadataStoreUnavailableForDefinition"].Value)</p>
+                                            @if (faultSummary.MetadataDiagnostic is not null)
+                                            {
+                                                <MudButton Class="mo-vl-button mt-2" Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
+                                                           StartIcon="@MoIcons.ScanSearch" OnClick="() => ShowDefinitionMetadataProblemAsync(faultSummary)">
+                                                    @L["State:Definitions:ViewProblemDetails"]
+                                                </MudButton>
+                                            }
+                                        </MudAlert>
+                                    }
+                                    else if (_loadingDefinition && loadedDef is null)
+                                    {
+                                        <div class="cfg-ed-skeleton" aria-hidden="true">
+                                            <div class="cfg-ed-skel-pills">
+                                                <span class="cfg-skel-bar is-pill"></span>
+                                                <span class="cfg-skel-bar is-pill is-short"></span>
+                                                <span class="cfg-skel-bar is-pill is-short"></span>
+                                            </div>
+                                            <div class="cfg-ed-skel-panel">
+                                                @for (var row = 0; row < 4; row++)
+                                                {
+                                                    <div class="cfg-ed-skel-row">
+                                                        <div class="cfg-ed-skel-meta">
+                                                            <span class="cfg-skel-bar is-title"></span>
+                                                            <span class="cfg-skel-bar is-code"></span>
+                                                            <span class="cfg-skel-bar is-desc"></span>
+                                                        </div>
+                                                        <div class="cfg-ed-skel-ctrl">
+                                                            <span class="cfg-skel-bar is-input"></span>
+                                                            <span class="cfg-skel-bar is-ic"></span>
+                                                            <span class="cfg-skel-bar is-ic"></span>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (_selectionNotice is not null)
+                                    {
+                                        <MudAlert Severity="Severity.Error">@_selectionNotice</MudAlert>
+                                    }
+                                    else if (loadedDef is not null)
+                                    {
+                                    @if (kind == ConfigurationKind.Startup)
                                     {
                                         <ConfigurationStartupStatus Candidate="@_startupCandidate" Admission="@_startupStatus" />
                                     }
@@ -292,12 +356,6 @@
                                         </MudAlert>
                                     }
 
-                                    @if (_loadingDefinition)
-                                    {
-                                        <MudProgressLinear Indeterminate="true" />
-                                    }
-                                    else
-                                    {
                                         <nav class="configuration-section-navigation" aria-label="@L["State:Sections:Title"]">
                                             <div class="configuration-section-list">
                                                 @foreach (var sectionItem in SectionItems)
@@ -326,12 +384,12 @@
                                         <div class="configuration-values-panel">
                                             @foreach (var node in VisibleNodes)
                                             {
-                                                <ConfigurationValueRow @key="(_selectedDefinition.DefinitionKey, node.RelativePath)" Definition="@_selectedDefinition"
+                                                <ConfigurationValueRow @key="(loadedDef.DefinitionKey, node.RelativePath)" Definition="@loadedDef"
                                                                        Node="@node"
                                                                        EffectiveValue="@GetEffectiveValue(node)"
                                                                        EditableScope="@_selectedEditableScope"
                                                                        ExternalEffectiveSource="@GetExternalEffectiveSource(node)"
-                                                                       HighlightedPath="@_highlightedPath" Issues="@reviewIssues"
+                                                                       HighlightedPath="@(_highlightedRowPath?.Equals(node.RelativePath) == true ? _highlightedPath : null)" Issues="@reviewIssues"
                                                                        ReadOnly="@(!CanMutateSelectedDefinition)"
                                                                        Changed="RefreshPendingCount"
                                                                        CommittedChanged="ReloadSelectedEffectiveValuesAndValidationAsync" />
@@ -373,7 +431,11 @@
 
 @code {
     private RenderFragment PackageActions => @<div class="cfg-package-actions">
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="mo-vl-button" StartIcon="@MoIcons.FileUpload" Ripple="false" Disabled="@(!CanUseCatalogOperations)" OnClick="OpenImportDialog">@L["Common:Actions:Import"]</MudButton>
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Class="mo-vl-button" StartIcon="@MoIcons.Download" Ripple="false" Disabled="@(!CanUseCatalogOperations)" OnClick="() => OpenExportDialog(null, null)">@L["Common:Actions:Export"]</MudButton>
+        <button type="button" class="cfg-package-action" disabled="@(!CanUseCatalogOperations)" @onclick="OpenImportDialog">
+            <MoIcon Icon="@MoIcons.FileUpload" Size="12px" />@L["Common:Actions:Import"]
+        </button>
+        <button type="button" class="cfg-package-action" disabled="@(!CanUseCatalogOperations)" @onclick="() => OpenExportDialog(null, null)">
+            <MoIcon Icon="@MoIcons.Download" Size="12px" />@L["Common:Actions:Export"]
+        </button>
     </div>;
 }

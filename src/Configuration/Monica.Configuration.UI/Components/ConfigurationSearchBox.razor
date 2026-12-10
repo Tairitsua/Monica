@@ -1,12 +1,17 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<div class="cfg-search-box">
+<div class="cfg-search-box @(ShortcutHint is not null ? "has-shortcut" : null)">
     <MoIcon Icon="@MoIcons.Search" Size="15px" />
     <input @ref="_input" type="search" value="@Value" aria-label="@Label" placeholder="@(Placeholder ?? Label)" title="@Help"
+           data-prevent-arrow-enter-default="@(PreventArrowEnterDefault ? "true" : null)"
            @oninput="OnInput" @onkeydown="OnKeyDown" />
     @if (!string.IsNullOrEmpty(Value))
     {
         <button type="button" aria-label="@L["Console:ClearSearch"]" @onclick="ClearAsync"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
+    }
+    else if (!string.IsNullOrEmpty(ShortcutHint))
+    {
+        <kbd class="cfg-kbd-hint" aria-hidden="true">@ShortcutHint</kbd>
     }
 </div>
 
@@ -26,15 +31,28 @@
     /// <summary>Gets or sets optional details about the search scope.</summary>
     [Parameter] public string? Help { get; set; }
 
+    /// <summary>Gets the optional owner callback for search input keyboard navigation, including Escape.</summary>
+    [Parameter] public EventCallback<KeyboardEventArgs> KeyDown { get; set; }
+
+    /// <summary>Suppresses the native arrow and Enter actions when the catalog keyboard listener is registered.</summary>
+    [Parameter] public bool PreventArrowEnterDefault { get; set; }
+
+    /// <summary>Gets the optional shortcut hint displayed when the search is empty.</summary>
+    [Parameter] public string? ShortcutHint { get; set; }
+
     private ElementReference _input;
+
+    /// <summary>Gets the input reference for owner-scoped keyboard interop after rendering.</summary>
+    public ElementReference InputElement => _input;
 
     /// <summary>Restores focus to the search input without scrolling its containing workbench.</summary>
     public ValueTask FocusAsync() => _input.FocusAsync(preventScroll: true);
 
     private Task OnInput(ChangeEventArgs args) => ValueChanged.InvokeAsync(args.Value?.ToString() ?? string.Empty);
 
-    private Task OnKeyDown(KeyboardEventArgs args) =>
-        args.Key == "Escape" && !string.IsNullOrEmpty(Value) ? ValueChanged.InvokeAsync(string.Empty) : Task.CompletedTask;
+    private Task OnKeyDown(KeyboardEventArgs args) => KeyDown.HasDelegate
+        ? KeyDown.InvokeAsync(args)
+        : args.Key == "Escape" && !string.IsNullOrEmpty(Value) ? ValueChanged.InvokeAsync(string.Empty) : Task.CompletedTask;
 
     private async Task ClearAsync()
     {

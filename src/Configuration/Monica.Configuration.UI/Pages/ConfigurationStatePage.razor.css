@@ -5,15 +5,57 @@
 .configuration-runtime-validation-banner-content { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 .configuration-runtime-validation-banner-message { min-width: 0; overflow-wrap: anywhere; }
 .configuration-runtime-validation-banner-action { flex-shrink: 0; }
-.configuration-state-grid { display: grid; grid-template-columns: minmax(276px, 320px) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
-.configuration-state-catalog { min-width: 0; }
+.configuration-state-grid { display: grid; grid-template-columns: minmax(288px, 336px) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
+.configuration-state-catalog { position: sticky; top: 14px; align-self: start; min-width: 0; }
 .configuration-state-editor { min-width: 0; }
 .configuration-definition-shell { min-width: 0; border: 1px solid var(--mud-palette-lines-default); border-radius: 12px; background: var(--mud-palette-surface); }
 .configuration-definition-content { display: grid; gap: 16px; padding: 18px 24px 24px; min-width: 0; }
 .configuration-definition-name { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.018em; line-height: 1.25; overflow-wrap: anywhere; }
 .configuration-definition-key { display: block; font: 500 12px/1.6 var(--mo-font-family-mono); color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
 .configuration-definition-description { margin: 0; max-width: 76ch; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
-.configuration-definition-header { display: grid; gap: 10px; min-width: 0; padding: 20px 24px 16px; border-bottom: 1px solid var(--mud-palette-divider); }
+.configuration-definition-header { position: relative; display: grid; gap: 10px; min-width: 0; padding: 20px 24px 16px; border-bottom: 1px solid var(--mud-palette-divider); }
+
+.cfg-ed-progress {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--mud-palette-primary) 16%, transparent);
+}
+.cfg-ed-progress span { display: block; width: 38%; height: 100%; border-radius: 999px; background: var(--mud-palette-primary); animation: cfg-indeterminate 1.05s ease infinite; }
+@keyframes cfg-indeterminate {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(310%); }
+}
+.cfg-ed-skeleton { display: flex; flex-direction: column; gap: 14px; }
+.cfg-ed-skel-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.cfg-ed-skel-panel { display: flex; flex-direction: column; border: 1px solid var(--mud-palette-divider); border-radius: 8px; overflow: clip; }
+.cfg-ed-skel-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 44%); align-items: start; gap: 16px 24px; padding: 16px 18px; }
+.cfg-ed-skel-row + .cfg-ed-skel-row { border-top: 1px solid var(--mud-palette-divider); }
+.cfg-ed-skel-meta { display: flex; flex-direction: column; gap: 7px; }
+.cfg-ed-skel-ctrl { display: flex; align-items: center; gap: 6px; }
+.cfg-skel-bar {
+    display: block;
+    border-radius: 5px;
+    background: linear-gradient(90deg, var(--mud-palette-background-gray), color-mix(in srgb, var(--mud-palette-text-primary) 7%, var(--mud-palette-background-gray)), var(--mud-palette-background-gray));
+    background-size: 200% 100%;
+    animation: cfg-shimmer 1.4s ease-in-out infinite;
+}
+.cfg-skel-bar.is-pill { width: 88px; height: 28px; border-radius: 999px; }
+.cfg-skel-bar.is-pill.is-short { width: 66px; }
+.cfg-skel-bar.is-title { width: 48%; height: 15px; }
+.cfg-skel-bar.is-code { width: 32%; height: 12px; }
+.cfg-skel-bar.is-desc { width: 84%; height: 12px; }
+.cfg-skel-bar.is-input { flex: 1 1 auto; height: 34px; border-radius: 6px; }
+.cfg-skel-bar.is-ic { flex: none; width: 28px; height: 28px; border-radius: 6px; }
+@keyframes cfg-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .cfg-ed-progress span, .cfg-skel-bar { animation: none; }
+}
 
 .cfg-editor-top, .cfg-editor-title, .configuration-definition-meta-actions, .cfg-editor-capsules, .cfg-editor-icons, .cfg-editor-identity {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0;
@@ -55,14 +97,34 @@
 .cfg-reasons b { font-weight: 500; font-variant-numeric: tabular-nums; }
 .cfg-reasons i { width: 9px; height: 9px; border-radius: 2px; background: var(--mo-vl-role); }
 .cfg-reasons [data-empty="true"] i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role); }
-.cfg-package-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding: 0; margin-inline-start: auto; }
-.configuration-state-grid.cfg-is-docked { grid-template-columns: minmax(210px, 236px) minmax(0, 1fr) minmax(304px, 348px); gap: 14px; }
+.cfg-package-actions { display: inline-flex; flex: none; gap: 4px; margin-inline-start: auto; }
+.cfg-package-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 6px;
+    background: var(--mud-palette-surface);
+    color: var(--mud-palette-text-primary);
+    font: 500 12px/1.4 var(--mo-font-family-body);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.cfg-package-action:hover:not(:disabled) { background: var(--mud-palette-action-default-hover); }
+.cfg-package-action:disabled { color: var(--mud-palette-text-disabled); cursor: default; }
+.cfg-package-action:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 1px; }
+.configuration-state-grid.cfg-is-docked { grid-template-columns: minmax(240px, 272px) minmax(0, 1fr) minmax(304px, 348px); gap: 14px; }
 .cfg-is-docked :is(.configuration-definition-header, .configuration-definition-content) { padding-inline: 18px; }
+.cfg-is-docked .cfg-ed-skel-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 @container page (max-width: 980px) {
     .configuration-state-grid, .configuration-state-grid.cfg-is-docked { grid-template-columns: minmax(0,1fr); }
+    .configuration-state-catalog { position: static; }
 }
 @container page (max-width: 780px) {
     .cfg-gates { grid-template-columns: minmax(0, 1fr); }
+    .cfg-ed-skel-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
 }
 @container page (max-width: 720px) {
     .configuration-definition-content, .configuration-definition-header { padding: 16px; }

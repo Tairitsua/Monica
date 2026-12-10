@@ -13,6 +13,45 @@ export function downloadText(fileName, contentType, content) {
 }
 
 const entryScrollOwners = new Map();
+const catalogShortcutOwners = new Map();
+
+export function releaseCatalogSlashShortcut(ownerId) {
+    catalogShortcutOwners.get(ownerId)?.abort();
+    catalogShortcutOwners.delete(ownerId);
+}
+
+export function registerCatalogSlashShortcut(ownerId, inputElement) {
+    releaseCatalogSlashShortcut(ownerId);
+    const controller = new AbortController();
+    catalogShortcutOwners.set(ownerId, controller);
+    const options = { signal: controller.signal };
+
+    document.addEventListener("keydown", event => {
+        if (event.key !== "/" || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+            event.defaultPrevented || !inputElement.isConnected) return;
+        const active = document.activeElement;
+        if (active?.matches("input, textarea, select") || active?.isContentEditable ||
+            document.querySelector('.mud-dialog, .mud-overlay-dialog, [aria-modal="true"]')) return;
+        event.preventDefault();
+        inputElement.focus({ preventScroll: true });
+        inputElement.select();
+    }, options);
+
+    inputElement.addEventListener("keydown", event => {
+        if (inputElement.dataset.preventArrowEnterDefault === "true" &&
+            ["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(event.key)) event.preventDefault();
+    }, options);
+}
+
+export function scrollCatalogElementIntoView(scrollContainer, selector) {
+    const item = scrollContainer.querySelector(selector);
+    if (!item) return;
+    const bounds = scrollContainer.getBoundingClientRect();
+    const itemBounds = item.getBoundingClientRect();
+    const top = bounds.top + 40;
+    if (itemBounds.top < top) scrollContainer.scrollTop += itemBounds.top - top;
+    else if (itemBounds.bottom > bounds.bottom - 8) scrollContainer.scrollTop += itemBounds.bottom - bounds.bottom + 8;
+}
 
 export function releaseEntryScroll(ownerId) {
     entryScrollOwners.get(ownerId)?.controller.abort();

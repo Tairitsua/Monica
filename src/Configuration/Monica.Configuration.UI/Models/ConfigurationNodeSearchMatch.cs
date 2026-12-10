@@ -31,4 +31,16 @@ public sealed record ConfigurationNodeSearchMatch
     /// Gets the optional node description.
     /// </summary>
     public string? Description { get; init; }
+
+    /// <summary>Gets whether the description was needed to match all search terms.</summary>
+    public bool MatchedInDescription { get; init; }
+
+    /// <summary>Gets the matching excerpt of the node description.</summary>
+    public string? DescriptionSnippet { get; init; }
+
+    /// <summary>Gets whether a non-sensitive effective value was needed to match all search terms.</summary>
+    public bool MatchedInValue { get; init; }
+
+    /// <summary>Gets the matching excerpt of the non-sensitive effective value.</summary>
+    public string? ValueSnippet { get; init; }
 }

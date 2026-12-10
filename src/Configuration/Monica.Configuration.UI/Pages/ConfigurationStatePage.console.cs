@@ -41,10 +41,10 @@ public partial class ConfigurationStatePage
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed || _openingDefinitionSheet || _loadingDefinitions || _selectedDefinition is null ||
+        if (_disposed || _openingDefinitionSheet || _loadingDefinition || _selectedDefinition is null ||
             Sheet is not ("history" or "sources")) return;
         var sheet = Sheet;
-        var owner = _routeLifetime;
+        var selection = _selectionGeneration;
         _openingDefinitionSheet = true;
         try
         {
@@ -54,7 +54,7 @@ public partial class ConfigurationStatePage
         finally
         {
             _openingDefinitionSheet = false;
-            if (!_disposed && !owner.IsRetired && Sheet == sheet) SetQuery("sheet", null);
+            if (!_disposed && selection == _selectionGeneration && Sheet == sheet) SetQuery("sheet", null);
             else if (!_disposed) StateHasChanged();
         }
     }
@@ -63,6 +63,9 @@ public partial class ConfigurationStatePage
     private readonly Dictionary<string, IReadOnlyList<ConfigurationEffectiveValue>> _searchValues = new(StringComparer.OrdinalIgnoreCase);
     private string[] _restartKeys = [];
     private ConfigurationReloadStatusReport? _reloadReport;
+    private IReadOnlySet<string> DriftedDefinitionKeys => (_reloadReport?.Definitions ?? [])
+        .Where(d => d.HasVersionDrift).Select(d => d.DefinitionKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlySet<string> RestartDefinitionKeys => _restartKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
     private void AcceptReloadReport(ConfigurationReloadStatusReport? report) => _reloadReport = report;
     private Task UndoDocked(ConfigurationPendingReviewUndoRequest request) =>
         RunOwnedAsync((route, token) => UndoPendingReviewAsync(request, route, StateStore, StateStore.GetPending(), StateStore.GetValidationIssues()));

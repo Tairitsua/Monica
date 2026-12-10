@@ -18,7 +18,8 @@ internal sealed class ConfigurationUiTestContext : BunitContext
 
     internal ConfigurationUiTestContext(
         ConfigurationFacade? facade = null,
-        ModuleConfigurationUIOption? option = null)
+        ModuleConfigurationUIOption? option = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
@@ -33,6 +34,7 @@ internal sealed class ConfigurationUiTestContext : BunitContext
             Services.AddSingleton(facade);
         }
 
+        configureServices?.Invoke(Services);
         _ = Render<MudPopoverProvider>();
         DialogProvider = Render<MudDialogProvider>();
     }

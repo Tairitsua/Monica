@@ -1,115 +1,61 @@
-@inject IDialogService DialogService
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<div class="configuration-definition-unavailable-item"
-     role="listitem">
-    <div class="configuration-definition-unavailable-icon" aria-hidden="true">
-        <MoIcon Icon="@MoIcons.Warning" Style="color:var(--mud-palette-warning)" Size="1.5rem" />
-    </div>
-    <div class="configuration-definition-unavailable-content">
-        <div class="configuration-definition-unavailable-disabled-content" aria-disabled="true">
-            <div class="configuration-definition-unavailable-title-row">
-                <MudText Typo="Typo.body2" Color="Color.Secondary">
-                    <MudHighlighter Text="@Definition.DisplayName" HighlightedTexts="@SearchTerms" />
-                </MudText>
-                <MudChip T="string"
-                         Size="Size.Small"
-                         Color="Color.Warning"
-                         Variant="Variant.Outlined">
-                    @StatusText
-                </MudChip>
+<div class="configuration-definition-unavailable-item @(Selected ? "is-selected" : null)">
+    <button type="button" class="cfg-cat-item @(Selected ? "is-selected" : null) @(KeyboardActive ? "is-kbd-active" : null)"
+            aria-current="@(Selected ? "true" : null)" @onclick="() => SelectedRequested.InvokeAsync(Definition)">
+        <span class="configuration-definition-unavailable-icon" aria-hidden="true">
+            <MoIcon Icon="@MoIcons.Error" Size="12px" />
+        </span>
+        <span class="configuration-definition-unavailable-content">
+            <span class="configuration-definition-unavailable-title-row">
+                <strong title="@Definition.DisplayName"><MudHighlighter Text="@Definition.DisplayName" HighlightedTexts="@SearchTerms" /></strong>
+                <ConfigurationBadge Role="MoVisualRole.Error">@StatusText</ConfigurationBadge>
                 @if (Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                 {
-                    <MudChip T="string"
-                             Size="Size.Small"
-                             Color="Color.Warning"
-                             Variant="Variant.Filled"
-                             Icon="@MoIcons.Package">
-                        @L["State:Definitions:Retired"]
-                    </MudChip>
+                    <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge>
                 }
-            </div>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                <MudHighlighter Text="@Definition.DefinitionKey" HighlightedTexts="@SearchTerms" />
-            </MudText>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                @L["State:Definitions:FromProjectValue", ProjectText]
-            </MudText>
-            <div class="configuration-definition-unavailable-problem">
-                <MudHighlighter Text="@ProblemText" HighlightedTexts="@SearchTerms" />
-            </div>
+            </span>
+            <code class="cfg-fault-key" title="@Definition.DefinitionKey"><MudHighlighter Text="@Definition.DefinitionKey" HighlightedTexts="@SearchTerms" /></code>
+            <span class="configuration-definition-unavailable-problem"><MudHighlighter Text="@ProblemText" HighlightedTexts="@SearchTerms" /></span>
+        </span>
+    </button>
+    @if (Definition.MetadataDiagnostic is not null || Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
+    {
+        <div class="configuration-definition-unavailable-action">
+            @if (Definition.MetadataDiagnostic is not null)
+            {
+                <button type="button" @onclick="() => ProblemDetailsRequested.InvokeAsync(Definition)"
+                        aria-label="@L["State:Definitions:ViewProblemDetailsAria", Definition.DisplayName]">
+                    <MoIcon Icon="@MoIcons.ScanSearch" Size="12px" />@L["State:Definitions:ViewProblemDetails"]
+                </button>
+            }
+            @if (Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
+            {
+                <button type="button" class="cfg-fault-purge" @onclick="() => PurgeRequested.InvokeAsync(Definition)"
+                        aria-label="@L["DefinitionPurge:Actions:PreviewAria", Definition.DisplayName]">
+                    <MoIcon Icon="@MoIcons.Delete" Size="12px" />@L["DefinitionPurge:Actions:Preview"]
+                </button>
+            }
         </div>
-        @if (Definition.MetadataDiagnostic is not null
-             || Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-        {
-            <div class="configuration-definition-unavailable-action">
-                @if (Definition.MetadataDiagnostic is not null)
-                {
-                    <MudButton Variant="Variant.Text"
-                               Size="Size.Small"
-                               Color="Color.Warning"
-                               StartIcon="@MoIcons.ScanSearch"
-                               OnClick="ShowProblemDetailsAsync"
-                               aria-label="@L["State:Definitions:ViewProblemDetailsAria", Definition.DisplayName]">
-                        @L["State:Definitions:ViewProblemDetails"]
-                    </MudButton>
-                }
-                @if (Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-                {
-                    <MudButton Variant="Variant.Text"
-                               Size="Size.Small"
-                               Color="Color.Error"
-                               StartIcon="@MoIcons.Delete"
-                               OnClick="RequestPurgeAsync"
-                               aria-label="@L["DefinitionPurge:Actions:PreviewAria", Definition.DisplayName]">
-                        @L["DefinitionPurge:Actions:Preview"]
-                    </MudButton>
-                }
-            </div>
-        }
-    </div>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public ConfigurationDefinitionSummary Definition { get; set; } = null!;
-
     [Parameter] public IReadOnlyList<string> SearchTerms { get; set; } = [];
-
+    /// <summary>Gets whether this unavailable definition is the current editor target.</summary>
+    [Parameter] public bool Selected { get; set; }
+    /// <summary>Gets whether this definition is the active catalog keyboard target.</summary>
+    [Parameter] public bool KeyboardActive { get; set; }
+    /// <summary>Gets the callback for inspecting the unavailable definition in the editor.</summary>
+    [Parameter] public EventCallback<ConfigurationDefinitionSummary> SelectedRequested { get; set; }
+    /// <summary>Gets the callback for opening the authoritative metadata diagnostic.</summary>
+    [Parameter] public EventCallback<ConfigurationDefinitionSummary> ProblemDetailsRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationDefinitionSummary> PurgeRequested { get; set; }
 
-    private string StatusText =>
-        ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(Definition.Availability, L);
-
-    private string ProjectText => string.IsNullOrWhiteSpace(Definition.FromProject)
-        ? L["State:Definitions:UnknownProject"].Value
-        : Definition.FromProject;
+    private string StatusText => ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(Definition.Availability, L);
 
     private string ProblemText => Definition.MetadataDiagnostic is { } diagnostic
         ? ConfigurationDefinitionMetadataDiagnosticFormatter.IssueLabel(diagnostic.Kind, L)
         : L["State:Definitions:MetadataStoreUnavailableForDefinition"].Value;
-
-    private async Task ShowProblemDetailsAsync()
-    {
-        if (Definition.MetadataDiagnostic is null)
-        {
-            return;
-        }
-
-        var parameters = new DialogParameters<ConfigurationDefinitionMetadataProblemDialog>();
-        parameters.Add(dialog => dialog.Definition, Definition);
-        await DialogService.ShowAsync<ConfigurationDefinitionMetadataProblemDialog>(
-            L["State:Definitions:ProblemDetailsTitle", Definition.DisplayName],
-            parameters,
-            new DialogOptions
-            {
-                MaxWidth = MaxWidth.Medium,
-                FullWidth = true,
-                CloseButton = true
-            });
-    }
-
-    private Task RequestPurgeAsync()
-    {
-        return PurgeRequested.InvokeAsync(Definition);
-    }
 }

@@ -25,6 +25,8 @@ The six Configuration pages register with the Shell without a page access policy
 | `/configuration/versions` | Browse and compare up to 200 unified-version captures and run unified rollbacks. |
 | `/configuration/debug` | Inspect the raw Microsoft configuration debug view with heuristic credential masking. |
 
+On State, all search terms must match one definition or option. **Values** adds effective-value search but excludes sensitive fields and aggregates containing sensitive descendants. Use `/` to focus search, arrows to navigate visible hits, Enter to inspect, and Escape to clear. Searching temporarily expands matching groups. Switching definitions reads fresh effective values; path jumps reveal the field or nearest container without restarting the catalog.
+
 ## Diagnostic semantics to keep straight
 
 - **Startup definitions are read-only:** `/configuration/state` shows the frozen running value beside the current deployment candidate and restart status; Startup definitions have no managed editing, history, or import/export.
