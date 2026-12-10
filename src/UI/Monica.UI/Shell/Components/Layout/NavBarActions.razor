@@ -26,10 +26,10 @@
                        title="@L["Layout:NotificationsTooltip"]" />
     }
 
-    <MudIconButton Icon="@MoIcons.Maximize"
+    <MudIconButton Icon="@MoIcons.Scan"
                    Color="Color.Inherit"
                    Size="Size.Medium"
-                   Class="action-button action-button--secondary"
+                   Class="action-button action-button--secondary action-button--focus"
                    OnClick="@Shell.ToggleFocusMode"
                    aria-label="@L["Layout:EnterFocus"]"
                    title="@L["Layout:EnterFocus"]" />
@@ -40,69 +40,62 @@
     {
         <CultureSelector />
     }
-    @if (HasUserActions)
-    {
-        <span class="user-divider" aria-hidden="true"></span>
-        <div class="user-menu-host" @onkeydown="HandleUserMenuKeyDownAsync">
-            <MudMenu @ref="_userMenu"
-                     @bind-Open="_userMenuOpen"
-                     AnchorOrigin="Origin.BottomRight"
-                     TransformOrigin="Origin.TopRight"
-                     PopoverClass="mo-shell-action-popover"
-                     ListClass="mo-appbar-menu-list mo-shell-action-list"
-                     Class="user-menu">
-                <ActivatorContent Context="menu">
-                    <MudButton Variant="Variant.Text"
-                               Class="@(_userMenuOpen ? "user-button is-open" : "user-button")"
-                               aria-expanded="@(_userMenuOpen ? "true" : "false")"
-                               aria-haspopup="menu"
-                               OnClick="@(() => menu.ToggleAsync())">
-                        <span class="user-avatar" aria-hidden="true">@UserInitials</span>
-                        <span class="user-name">@UserContext.UserName</span>
-                        <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" Class="user-chevron" />
-                    </MudButton>
-                </ActivatorContent>
-                <ChildContent>
-                    @if (!string.IsNullOrWhiteSpace(UserContext.UserName))
-                    {
-                        <div class="mo-shell-menu-header" role="presentation">
-                            <span>@UserContext.UserName</span>
-                        </div>
-                    }
-                    @if (Options.Value.UserProfileAction is not null)
-                    {
-                        <MudMenuItem Icon="@MoIcons.User" OnClick="OpenProfileAsync">
-                            @L["Layout:UserMenu:Profile"]
-                        </MudMenuItem>
-                    }
-                    @if (Options.Value.UserSettingsAction is not null)
-                    {
-                        <MudMenuItem Icon="@MoIcons.Sliders" OnClick="OpenSettingsAsync">
-                            @L["Layout:UserMenu:Settings"]
-                        </MudMenuItem>
-                    }
-                    @if (HasAccountActions && Options.Value.UserLogoutAction is not null)
-                    {
-                        <MudDivider Class="mo-shell-menu-divider" />
-                    }
-                    @if (Options.Value.UserLogoutAction is not null)
-                    {
-                        <MudMenuItem Icon="@MoIcons.Logout" OnClick="LogoutAsync">
-                            @L["Layout:UserMenu:Logout"]
-                        </MudMenuItem>
-                    }
-                </ChildContent>
-            </MudMenu>
-        </div>
-    }
-    else
-    {
-        <span class="user-divider" aria-hidden="true"></span>
-        <div class="user-identity" aria-label="@UserContext.UserName">
-            <span class="user-avatar" aria-hidden="true">@UserInitials</span>
-            <span class="user-name">@UserContext.UserName</span>
-        </div>
-    }
+
+    <span class="user-divider" aria-hidden="true"></span>
+    <div class="user-menu-host" @onkeydown="HandleUserMenuKeyDownAsync">
+        <MudMenu @ref="_userMenu"
+                 @bind-Open="_userMenuOpen"
+                 Dense="true"
+                 AnchorOrigin="Origin.BottomRight"
+                 TransformOrigin="Origin.TopRight"
+                 PopoverClass="mo-shell-action-popover mo-user-menu-popover"
+                 ListClass="mo-appbar-menu-list mo-shell-action-list"
+                 AriaLabel="@UserContext.UserName"
+                 Class="user-menu">
+            <ActivatorContent Context="menu">
+                <span class="@(_userMenuOpen ? "user-button is-open" : "user-button")"
+                      @onclick="@(args => menu.ToggleAsync(args))">
+                    <span class="user-avatar" aria-hidden="true">@UserInitials</span>
+                    <span class="user-name">@UserContext.UserName</span>
+                    <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" Class="user-chevron" />
+                </span>
+            </ActivatorContent>
+            <ChildContent>
+                @if (!string.IsNullOrWhiteSpace(UserContext.UserName) || !string.IsNullOrWhiteSpace(UserContext.UserRole))
+                {
+                    <div class="mo-shell-menu-header" role="presentation">
+                        <span class="mo-shell-menu-header__title">@UserContext.UserName</span>
+                        @if (!string.IsNullOrWhiteSpace(UserContext.UserRole))
+                        {
+                            <span class="mo-shell-menu-header__meta">@UserContext.UserRole</span>
+                        }
+                    </div>
+                }
+                @if (ShowProfileItem)
+                {
+                    <MudMenuItem Icon="@MoIcons.User" OnClick="OpenProfileAsync">
+                        @L["Layout:UserMenu:Profile"]
+                    </MudMenuItem>
+                }
+                @if (ShowSettingsItem)
+                {
+                    <MudMenuItem Icon="@MoIcons.Sliders" OnClick="OpenSettingsAsync">
+                        @L["Layout:UserMenu:Settings"]
+                    </MudMenuItem>
+                }
+                @if (ShowLogoutDivider)
+                {
+                    <MudDivider Class="mo-shell-menu-divider" />
+                }
+                @if (ShowLogoutItem)
+                {
+                    <MudMenuItem Icon="@MoIcons.Logout" OnClick="LogoutAsync">
+                        @L["Layout:UserMenu:Logout"]
+                    </MudMenuItem>
+                }
+            </ChildContent>
+        </MudMenu>
+    </div>
 </div>
 
 @code {
@@ -117,9 +110,14 @@
         Options.Value.UserSettingsAction is not null ||
         Options.Value.UserLogoutAction is not null;
 
-    private bool HasAccountActions =>
-        Options.Value.UserProfileAction is not null ||
-        Options.Value.UserSettingsAction is not null;
+    // Render the full menu structure as placeholders until the host wires explicit account callbacks.
+    private bool ShowProfileItem => !HasUserActions || Options.Value.UserProfileAction is not null;
+
+    private bool ShowSettingsItem => !HasUserActions || Options.Value.UserSettingsAction is not null;
+
+    private bool ShowLogoutItem => !HasUserActions || Options.Value.UserLogoutAction is not null;
+
+    private bool ShowLogoutDivider => (ShowProfileItem || ShowSettingsItem) && ShowLogoutItem;
 
     private Task HandleUserMenuKeyDownAsync(KeyboardEventArgs args)
     {
