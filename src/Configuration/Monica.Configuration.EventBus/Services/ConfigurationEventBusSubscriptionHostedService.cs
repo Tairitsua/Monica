@@ -35,6 +35,7 @@ public sealed class ConfigurationEventBusSubscriptionHostedService(
             EventType = typeof(ConfigurationReloadSignal),
             TopicName = currentOptions.TopicName,
             Scope = EventSubscriptionScope.Distributed,
+            ReceiveOnEachInstance = true,
             HandlerFactory = new ConfigurationReloadEventHandlerFactory(serviceScopeFactory, receiver),
             IsAutoDiscovered = false
         }, cancellationToken);

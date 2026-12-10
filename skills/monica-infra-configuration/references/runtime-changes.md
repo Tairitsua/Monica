@@ -82,8 +82,10 @@ In Manual hosts (`Application:AutonomousWork = false`), inspect `ConfigurationDe
 
 After a commit, the coordinator attempts targeted local reload (or full reload for writable JSON files); inspect `PostCommitIssues` if reload fails. Use `GetRuntimeReloadStatusAsync()` to detect drift, `ReloadRuntimeConfigurationAsync()` to recover locally, and `BroadcastReloadAllAsync()` for best-effort remote refresh.
 
-For cross-replica invalidation, chain `.UseEventBus()` on `AddConfiguration(...)` with a default or keyed `IDistributedEventBus`:
-- The bridge publishes invalidation metadata (not values) on topic `monica.configuration.reload` by default.
+For cross-replica invalidation, chain `.UseEventBus()` on `AddConfiguration(...)` with a default or keyed `IDistributedEventBus` that supports per-instance subscriptions, such as native Kafka.
+
+- Each online Automatic host gets its own subscription to the reload topic. The bridge publishes only invalidation metadata on `monica.configuration.reload` by default, and receivers refresh their local projection from the store.
+- Startup loads the current stored values. Distributed notifications are best effort, so use the reload status check to detect missed updates and reload the affected instance.
 - Set a stable `ModuleConfigurationOption.PublisherKey` per logical service shared across replicas (defaults to application name).
-- The bridge handler runs with `ExecutionTransactionMode.None` so reload signals never open an application UnitOfWork. Manual hosts do not start the automatic reload subscription.
+- The bridge handler uses `ExecutionTransactionMode.None` to run outside an application UnitOfWork. Manual hosts reload on demand.
 - For operator UI setup and workspace diagnostics, see [configuration workbench](configuration-workbench.md).

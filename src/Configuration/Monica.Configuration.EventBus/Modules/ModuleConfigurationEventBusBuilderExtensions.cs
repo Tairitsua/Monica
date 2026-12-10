@@ -10,8 +10,9 @@ namespace Monica.Modules;
 public static class ModuleConfigurationEventBusBuilderExtensions
 {
     /// <summary>
-    /// Registers the optional EventBus bridge for distributed Monica configuration reload signals.
+    /// Registers the optional EventBus bridge to deliver Monica configuration reload signals to each subscribed host.
     /// </summary>
+    /// <remarks>The selected distributed EventBus must support per-instance subscriptions.</remarks>
     /// <param name="module">The Configuration registration that will include the EventBus bridge.</param>
     /// <param name="action">Optional bridge option configuration.</param>
     /// <returns>The EventBus bridge module registration.</returns>
@@ -26,6 +27,7 @@ public static class ModuleConfigurationEventBusBuilderExtensions
     /// <summary>
     /// Registers the EventBus bridge and binds it to a keyed distributed EventBus provider.
     /// </summary>
+    /// <remarks>The selected distributed EventBus must support per-instance subscriptions.</remarks>
     /// <param name="module">The Configuration registration that will include the EventBus bridge.</param>
     /// <param name="distributedEventBusServiceKey">The keyed <see cref="IDistributedEventBus"/> service key.</param>
     /// <param name="action">Optional bridge option configuration.</param>

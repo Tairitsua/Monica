@@ -51,6 +51,7 @@ public sealed class ConfigurationReloadTransactionTests
             Assert.Equal(TOPIC, subscription.TopicName);
             Assert.Equal(keyed ? SERVICE_KEY : null, subscription.ServiceKey);
             Assert.Equal(EventSubscriptionScope.Distributed, subscription.Scope);
+            Assert.NotNull(subscription.ReceiverInstanceId);
             Assert.Equal(EventSubscriptionState.Active, subscription.State);
             Assert.False(subscription.IsAutoDiscovered);
             Assert.NotNull(subscription.HandlerType);
