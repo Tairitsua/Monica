@@ -37,7 +37,9 @@ app.Run();
 
 Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page; dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. `AddUIHost()` alone retains its body layout.
 
-`ShellHomeResolver.ResolveHrefAsync(excludeCurrentRoute)` tries configured `ModuleShellUIOption.HomeRoute`, authorized system-info, active non-looping root, then the first authorized navigation entry in hierarchy order. Null means no distinct home; omit the recovery link. It never enables System Info. `AddUIShell(...).MapRootToHome()` opts into a resolved root redirect.
+The Shell brand targets a stable home. Set `ModuleShellUIOption.HomeRoute` to select a host-owned home. With the default settings, the brand links to an authorized System Info page or an active root route. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
+
+Recovery links can choose the first authorized concrete navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when the configured home and authorized System Info are unavailable.
 
 ## Operational page access and error boundaries
 

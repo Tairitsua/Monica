@@ -28,6 +28,7 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
     [Inject] private ILocalizationCatalog LocalizationCatalog { get; set; } = default!;
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
     [Inject] private PageAccessEvaluator PageAccess { get; set; } = default!;
+    [Inject] private ShellHomeResolver HomeResolver { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
     [Inject] private ShellState Shell { get; set; } = default!;
@@ -36,6 +37,7 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
     private readonly List<Task> _pendingCallbacks = [];
     private readonly CancellationTokenSource _lifetimeCancellation = new();
 
+    private string? _homeHref;
     private ElementReference _desktopNavRef;
     private ElementReference _categoryRailRef;
     private ElementReference _measurementRailRef;
@@ -142,11 +144,13 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
             }
         }
 
+        var home = await HomeResolver.ResolveHomeHrefAsync(cancellationToken);
         if (_disposed || refreshVersion != Volatile.Read(ref _navigationRefreshVersion))
         {
             return false;
         }
 
+        _homeHref = home is null ? null : NavigationManager.ToAbsoluteUri(home.TrimStart('/')).AbsoluteUri;
         _navigationGroups.Clear();
         _navigationGroups.AddRange(NavigationTreeBuilder.Build(
             PageCatalog.GetNavigationCategories(), navigationItems, LocalizationCatalog));

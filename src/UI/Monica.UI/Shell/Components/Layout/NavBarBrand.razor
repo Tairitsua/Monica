@@ -1,17 +1,13 @@
 @using Microsoft.Extensions.Options
-@using Monica.UI.Shell.Support
 @using Monica.Modules
 @using Monica.UI.Shared.Components.Branding
 @using Microsoft.Extensions.Hosting
 @inject IOptions<ModuleShellUIOption> Options
 @inject IHostEnvironment HostEnvironment
 
-@inject ShellHomeResolver HomeResolver
-@inject NavigationManager Navigation
-
-@if (_homeHref is not null)
+@if (HomeHref is not null)
 {
-    <a class="@BrandClass" href="@_homeHref" aria-label="@Options.Value.GetAppName()">@BrandContent</a>
+    <a class="@BrandClass" href="@HomeHref" aria-label="@Options.Value.GetAppName()">@BrandContent</a>
 }
 else
 {
@@ -20,7 +16,6 @@ else
 
 @code {
     private string BrandClass => $"navbar-brand {(Contextual ? "navbar-brand--contextual" : null)}";
-    private string? _homeHref;
     private RenderFragment BrandContent => @<text>
     @if (ShowIcon)
     {
@@ -41,12 +36,8 @@ else
     }
     </text>;
 
-    protected override async Task OnParametersSetAsync()
-    {
-        var route = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
-        var href = await HomeResolver.ResolveHrefAsync(route.Length == 0 ? "/" : route);
-        _homeHref = href is null ? null : new Uri(new Uri(Navigation.BaseUri), href.TrimStart('/')).ToString();
-    }
+    /// <summary>The Shell home link. A null value renders the brand as static identity.</summary>
+    [Parameter] public string? HomeHref { get; set; }
 
     /// <summary>Shows only the themed Monica mark in the category rail.</summary>
     [Parameter] public bool IconOnly { get; set; }

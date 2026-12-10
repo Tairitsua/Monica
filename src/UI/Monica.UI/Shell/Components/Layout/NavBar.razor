@@ -7,7 +7,7 @@
         <MudIconButton @ref="_mobileNavigationTrigger" Icon="@MoIcons.Menu" OnClick="OpenMobileNavigation"
                        aria-label="@L["NavBar:OpenNavigation"]" />
     </div>
-    <div class="topbar-brand"><NavBarBrand /></div>
+    <div class="topbar-brand"><NavBarBrand HomeHref="@_homeHref" /></div>
     <div class="sidebar-breadcrumb">
         <MoIcon Icon="@(ActiveCategory?.Icon ?? MoIcons.Shapes)" Size="16px" />
         <span class="breadcrumb-category">@ActiveCategory?.DisplayName</span>
@@ -57,7 +57,7 @@
 
 <aside class="mo-sidebar" aria-label="@L["NavBar:Navigation"]" data-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()">
     <div class="category-rail">
-        <div class="rail-brand"><NavBarBrand IconOnly="true" /></div>
+        <div class="rail-brand"><NavBarBrand HomeHref="@_homeHref" IconOnly="true" /></div>
         <nav class="rail-categories" @ref="_categoryRailRef" aria-label="@L["NavBar:Navigation"]" @onkeydown="HandleContextDrawerKeyDown">
             @foreach (var category in AllCategories)
             {
@@ -91,7 +91,7 @@
         </div>
     </div>
     <div class="sidebar-context">
-        <div class="sidebar-identity"><NavBarBrand ShowIcon="false" Contextual="true" /></div>
+        <div class="sidebar-identity"><NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" /></div>
         <div class="sidebar-pages">
         @if (SelectedCategory is { } selected)
         {
@@ -118,7 +118,7 @@
     {
         <div class="context-navigation-content" @onkeydown="HandleContextDrawerKeyDown">
             <div class="context-navigation-header">
-                <div class="sidebar-identity"><NavBarBrand ShowIcon="false" Contextual="true" /></div>
+                <div class="sidebar-identity"><NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" /></div>
                 <MudIconButton Icon="@MoIcons.Close" OnClick="CloseContextNavigation" Size="Size.Small"
                                aria-label="@L["NavBar:CloseNavigation"]" />
             </div>
@@ -141,7 +141,7 @@
         {
         <MudFocusTrap>
             <div class="mobile-navigation-header">
-                <NavBarBrand ShowIcon="false" Contextual="true" />
+                <NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" />
                 <MudIconButton Icon="@MoIcons.Close" OnClick="CloseMobileNavigation"
                                aria-label="@L["NavBar:CloseNavigation"]" />
             </div>

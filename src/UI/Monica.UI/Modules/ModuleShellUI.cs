@@ -46,7 +46,8 @@ public static class ModuleShellUIBuilderExtensions
 
     extension(ModuleRegistration<ModuleShellUI, ModuleShellUIOption> registration)
     {
-        /// <summary>Opts in to a root redirect to the current user's resolved Shell home. The default leaves root routing to the host.</summary>
+        /// <summary>Maps root to the configured home, authorized System Info, or first authorized navigation entry.</summary>
+        /// <remarks>Root routing belongs to the host by default.</remarks>
         public ModuleRegistration<ModuleShellUI, ModuleShellUIOption> MapRootToHome()
             => registration.Configure(options => options.RedirectRootToHome = true);
 
@@ -141,7 +142,9 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     private readonly List<(Action<INavigationRegistryBuilder> Contribution, string? FocusScope)> _navigationContributions = [];
     internal bool RedirectRootToHome { get; set; }
 
-    /// <summary>Gets or sets an explicit application-local home route. Null uses the current user's enabled destinations.</summary>
+    /// <summary>Gets or sets the host's application-local home route.</summary>
+    /// <remarks>Defaults to null, which prefers an authorized System Info page and then an active root route.
+    /// The host makes an explicitly configured route available to its intended users.</remarks>
     public string? HomeRoute { get; set; }
 
     /// <summary>

@@ -15,12 +15,12 @@ namespace Test.Monica.UI.Shell.Support;
 public sealed class ShellHomeResolverTests
 {
     [Fact]
-    public async Task ResolveHrefAsync_WhenHomeConfigured_ShouldNormalizeAndPreferIt()
+    public async Task ResolveHomeHrefAsync_WhenHomeConfigured_ShouldNormalizeAndPreferIt()
     {
         var registry = Registry(systemInfo: true);
         using var provider = Services();
         var resolver = Resolve(registry, provider, new ModuleShellUIOption { HomeRoute = " /custom/ " }, Root());
-        Assert.Equal("/custom", await resolver.ResolveHrefAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal("/custom", await resolver.ResolveHomeHrefAsync(TestContext.Current.CancellationToken));
         Assert.Equal("/system-info", await resolver.ResolveHrefAsync("/CUSTOM", TestContext.Current.CancellationToken));
     }
 
@@ -34,10 +34,23 @@ public sealed class ShellHomeResolverTests
     }
 
     [Fact]
+    public async Task ResolveHomeHrefAsync_WhenRootRedirectsToSystemInfo_ShouldKeepSystemInfoAsHome()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = Services();
+        var root = Root(new ShellRouteRedirect("/system-info"));
+        var resolver = Resolve(Registry(systemInfo: true), provider, new(), root);
+
+        Assert.Equal("/system-info", await resolver.ResolveHomeHrefAsync(ct));
+        Assert.Equal("/first", await resolver.ResolveHrefAsync("/system-info", ct));
+    }
+
+    [Fact]
     public async Task ResolveHrefAsync_WhenSystemInfoDeniedAndRootActive_ShouldReturnRoot()
     {
         using var provider = Services();
         var resolver = Resolve(Registry(systemInfo: true, protect: true), provider, new(), Root());
+        Assert.Equal("/", await resolver.ResolveHomeHrefAsync(TestContext.Current.CancellationToken));
         Assert.Equal("/", await resolver.ResolveHrefAsync("/other", TestContext.Current.CancellationToken));
     }
 
@@ -49,6 +62,7 @@ public sealed class ShellHomeResolverTests
         var looping = Resolve(registry, provider, new(), Root(new ShellRouteRedirect("/other")));
         Assert.Equal("/first", await looping.ResolveHrefAsync("/other", TestContext.Current.CancellationToken));
         var suppressed = Resolve(registry, provider, new(), Root(new SuppressMatchingMetadata()));
+        Assert.Null(await suppressed.ResolveHomeHrefAsync(TestContext.Current.CancellationToken));
         Assert.Equal("/first", await suppressed.ResolveHrefAsync(cancellationToken: TestContext.Current.CancellationToken));
     }
 

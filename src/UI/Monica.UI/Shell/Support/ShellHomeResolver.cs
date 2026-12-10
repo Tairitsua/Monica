@@ -9,28 +9,51 @@ namespace Monica.UI.Shell.Support;
 /// <summary>Identifies a Shell-owned HTTP redirect; null denotes the dynamic root-to-home mapping.</summary>
 internal sealed record ShellRouteRedirect(string? Target);
 
-/// <summary>Resolves the current user's Shell home without enabling additional modules or inventing a root route.</summary>
+/// <summary>Resolves Shell home and recovery destinations for the current user.</summary>
 public sealed class ShellHomeResolver(
     IOptions<ModuleShellUIOption> options,
     IPageCatalog catalog,
     PageAccessEvaluator access,
     IEnumerable<EndpointDataSource> endpointSources)
 {
-    /// <summary>Returns an application-root-relative local href, or null when no distinct home is available.</summary>
+    /// <summary>Returns the brand's home href, independent of the active route, or null when the host has no home.</summary>
+    internal Task<string?> ResolveHomeHrefAsync(CancellationToken cancellationToken = default)
+        => ResolvePreferredHrefAsync(excluded: null, cancellationToken);
+
+    /// <summary>Returns a local destination other than the excluded route, or null when none is available.</summary>
+    /// <remarks>Prefers the Shell home and falls back to the first authorized concrete navigation entry.</remarks>
     public async Task<string?> ResolveHrefAsync(string? excludeCurrentRoute = null, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         var excluded = Normalize(excludeCurrentRoute);
+        if (await ResolvePreferredHrefAsync(excluded, cancellationToken) is { } href)
+            return href;
+
+        var items = catalog.GetNavItems().ToLookup(item => item.CategoryId);
+        foreach (var category in OrderedCategories(null))
+        {
+            foreach (var item in items[category.Id].OrderBy(item => item.Order).ThenBy(item => item.Href, StringComparer.OrdinalIgnoreCase))
+            {
+                var itemHref = "/" + item.Href;
+                if (!item.Href.Contains('{') && !IsExcluded(itemHref, excluded) && await access.IsRouteAuthorizedAsync(item.Page.ComponentType, cancellationToken))
+                    return itemHref;
+            }
+        }
+        return null;
+    }
+
+    private async Task<string?> ResolvePreferredHrefAsync(string? excluded, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var configured = Normalize(options.Value.HomeRoute);
-        if (configured is not null && !IsExcluded(configured))
+        if (configured is not null && !IsExcluded(configured, excluded))
             return configured;
 
         var systemInfo = catalog.GetRegisteredPages().FirstOrDefault(page =>
-            page.ComponentType == typeof(UISystemInfoPage) && !IsExcluded("/" + page.Route));
+            page.ComponentType == typeof(UISystemInfoPage) && !IsExcluded("/" + page.Route, excluded));
         if (systemInfo is not null && await access.IsRouteAuthorizedAsync(systemInfo.ComponentType, cancellationToken))
             return "/" + systemInfo.Route;
 
-        if (!IsExcluded("/"))
+        if (!IsExcluded("/", excluded))
         {
             foreach (var endpoint in endpointSources.SelectMany(source => source.Endpoints).OfType<RouteEndpoint>())
             {
@@ -43,41 +66,30 @@ public sealed class ShellHomeResolver(
                 if (endpoint.Metadata.GetMetadata<ShellRouteRedirect>() is not { } redirect)
                     return "/";
 
-                // The dynamic endpoint computes the same chain with root excluded, so it cannot recurse.
+                // An opted-in root endpoint resolves a destination with root excluded.
                 var target = redirect.Target is null ? await ResolveHrefAsync("/", cancellationToken) : Normalize(redirect.Target);
-                if (target is not null && target != "/" && !IsExcluded(target))
+                if (target is not null && target != "/" && !IsExcluded(target, excluded))
                     return "/";
             }
         }
-
-        var items = catalog.GetNavItems().ToLookup(item => item.CategoryId);
-        foreach (var category in OrderedCategories(null))
-        {
-            foreach (var item in items[category.Id].OrderBy(item => item.Order).ThenBy(item => item.Href, StringComparer.OrdinalIgnoreCase))
-            {
-                var href = "/" + item.Href;
-                if (!item.Href.Contains('{') && !IsExcluded(href) && await access.IsRouteAuthorizedAsync(item.Page.ComponentType, cancellationToken))
-                    return href;
-            }
-        }
         return null;
+    }
 
-        bool IsExcluded(string href) =>
-            string.Equals(href, excluded, StringComparison.OrdinalIgnoreCase) ||
-            (excluded is not null && catalog.GetRegisteredPages().Any(page =>
-                string.Equals("/" + page.Route, href, StringComparison.OrdinalIgnoreCase) &&
-                catalog.GetRegisteredPages().Any(alias => alias.ComponentType == page.ComponentType &&
-                    Matches(alias.Route, excluded.Trim('/')))));
+    private bool IsExcluded(string href, string? excluded) =>
+        string.Equals(href, excluded, StringComparison.OrdinalIgnoreCase) ||
+        (excluded is not null && catalog.GetRegisteredPages().Any(page =>
+            string.Equals("/" + page.Route, href, StringComparison.OrdinalIgnoreCase) &&
+            catalog.GetRegisteredPages().Any(alias => alias.ComponentType == page.ComponentType &&
+                Matches(alias.Route, excluded.Trim('/')))));
 
-        IEnumerable<NavigationCategoryDefinition> OrderedCategories(NavigationCategoryId? parent)
+    private IEnumerable<NavigationCategoryDefinition> OrderedCategories(NavigationCategoryId? parent)
+    {
+        foreach (var category in catalog.GetNavigationCategories().Where(category => category.ParentId == parent)
+                     .OrderBy(category => category.Order).ThenBy(category => category.Id.Value, StringComparer.Ordinal))
         {
-            foreach (var category in catalog.GetNavigationCategories().Where(category => category.ParentId == parent)
-                         .OrderBy(category => category.Order).ThenBy(category => category.Id.Value, StringComparer.Ordinal))
-            {
-                yield return category;
-                foreach (var child in OrderedCategories(category.Id))
-                    yield return child;
-            }
+            yield return category;
+            foreach (var child in OrderedCategories(category.Id))
+                yield return child;
         }
     }
 
